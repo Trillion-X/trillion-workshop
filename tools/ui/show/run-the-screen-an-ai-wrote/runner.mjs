@@ -4,7 +4,8 @@
 // Any AI that answers through the door may write the screen for its answer: one HTML document, any CSS and script, in
 // the call's `screen` field (laid on the door's one tool by the door's row, trillion-rust src/mcp/hosts.rs `tool_input`).
 // This page holds that code and runs it, while the AI is still typing it, and hands it the answer and one way to act.
-// It draws nothing of its own: no parts, no list of kinds, no rule about what an answer looks like. The code decides.
+// It draws nothing of its own while there is code: no parts, no list of kinds, no rule about what an answer looks like.
+// The code decides. Only an answer no screen came for is drawn, by the shared view of a value (`drawAnswer`).
 //
 // Invariants
 // - The code is put into the page as it grows, at most once per animation frame, with its scripts inert; once the call's
@@ -16,9 +17,11 @@
 //   the door refuses never looks like an empty answer. A call names only its method: the door finds the owner that
 //   answers it. `tell` says words in the conversation as the person, so the AI hears what was picked. Nothing else of
 //   ours reaches the code.
-// - When the call carried no code, the screens to try come in the order the page's own words give (`order`): each a
-//   request the words name, run as the person. The first that answers code is run. When none does, the answer's own
-//   text is shown as text.
+// - When the call carried no code, the screens to try come in the order the page's own words give (`order`), once the
+//   result is in: each a request the words name, run as the person (such as the screen kept for this kind of operation),
+//   or the words' rule for the screen the called tool declares (a request with `list` and `page`, below). The first that
+//   answers code is run. When none does, the answer is drawn as the shared designed view of a value (`drawAnswer`,
+//   draw-the-answer.tsx): a list as rows with their labels, a record as labelled facts, words as words; never raw JSON.
 // - A shared screen runs in the opaque screen surface. Only this page holds the account bridge and the consent control.
 // - A screen the call carried is kept, once per distinct code (its BLAKE3), through the words' `keep` request; so is one a
 //   request marked `keep_what_it_wrote` answered.
@@ -29,18 +32,27 @@
 //   on every change, and when it is taller than its frame and the app can show it full screen, one press asks for that.
 // - A script that throws shows its words above the screen, with one press that asks for a new version, through the
 //   words' `fix_order` (else `order`), given the error and the code that threw.
-// - Nothing here branches on what an answer, a screen or an operation is.
+// - A request of `order` with `list` and `page` (the words' tool screen) is read while the call runs, when the call
+//   carries no code and runs a tool (`method`, the tool's id at `tool_at`): the page asks the door (the `list` request)
+//   whether that tool declares pages; if it does, it reads the `entry` file through the `page` request, checks the
+//   answer's size and BLAKE3 against the bytes it received, and holds those bytes until the order reaches them, shown as a
+//   screen by the words' maker (`made_by`, never one of `mine`, so it asks before it acts). `window.door.input` is the
+//   call's input; the answer is the call's result. A file whose bytes do not match, a tool with no pages and a lookup the
+//   door refuses give no screen, and a refusal or a mismatch is said.
+// - Nothing here branches on what an answer, a screen or an operation is, and no tool is named here: the method that runs a
+//   tool, where its id is in the call, and the door's requests that find and read its pages are all the owner's words.
 
 import { blake3 } from '@noble/hashes/blake3.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { connectModuleSurface, moduleSurfaceDocument, MOST_PENDING_REQUESTS } from '../isolated-module-surface/module-surface-document.mjs';
 
-/** Starts the page. `app` is the AI app's bridge (ai-app-bridge.mjs connectToAiApp), `words` the page's own words. */
-export function runScreens(win, { connect, words = {} }) {
+/** Starts the page. `connect` opens the AI app's bridge (ai-app-bridge.mjs connectToAiApp), `words` are the page's own
+ * words, `drawAnswer(box, value)` draws an answer no screen came for and answers the function that takes it down. */
+export function runScreens(win, { connect, words = {}, drawAnswer }) {
   const doc = win.document;
   const host = doc.getElementById(words.host ?? 'screen');
   let code = null, ran = null, wanted = null, call = null, answer = null, text = '', madeBy = null, tried = false;
-  let shared = null;
+  let shared = null, looked = null, toolScreen = null, undraw = null;
   const css = Array.from(doc.head.querySelectorAll('style'), style => style.textContent).join('\n');
   const hearers = new Set();
   const app = connect({ onToolInput, onToolResult, content: host });
@@ -89,6 +101,7 @@ export function runScreens(win, { connect, words = {} }) {
     const run = (method, input) => send(method, input).catch(refused);
     return {
       get answer() { return answer; },
+      get input() { return call?.input ?? null; },
       onAnswer(hear) { hearers.add(hear); if (answer !== null) hear(answer); return () => hearers.delete(hear); },
       run,
       tell: text => Promise.resolve().then(() => app.sendMessage(String(text))).catch(refused),
@@ -111,7 +124,7 @@ export function runScreens(win, { connect, words = {} }) {
     return line;
   }
 
-  const screenInput = () => ({ html: code, whole: call?.whole === true });
+  const screenInput = () => ({ html: code, whole: call?.whole === true, input: call?.input ?? null });
 
   function updateShared(surfaceInput) {
     if (shared?.connected) shared.port.postMessage({ type: 'update', id: 'screen', surfaceInput });
@@ -219,6 +232,8 @@ export function runScreens(win, { connect, words = {} }) {
   const soon = () => { if (wanted === null) wanted = win.requestAnimationFrame(paint); };
 
   function show(newCode, maker) {
+    undraw?.();
+    undraw = null;
     if (maker !== madeBy || (shared?.whole && newCode !== code)) {
       closeShared();
       if (maker !== madeBy) ran = null;
@@ -233,7 +248,38 @@ export function runScreens(win, { connect, words = {} }) {
     // A call that carries the answer it shows (a show tool's `answer`) hands it over with its arguments.
     if (!partial && 'answer' in args) setAnswer(args.answer);
     if (typeof args.screen === 'string') show(args.screen, words.chat_maker ?? 'ai:chat');
-    else if (!partial) soon();
+    else if (!partial) { soon(); toolScreen = lookForScreenOfCalledTool() ?? toolScreen; }
+  }
+
+  // A request of the order that reads the screen a called tool declares (it has `list` and `page`).
+  const pagedRule = request => Boolean(request?.list && request?.page);
+
+  // The screen the tool this call runs declares for itself, read through the door while the call runs and held for the
+  // order. One lookup per distinct tool; null when the call runs no tool or this tool was already looked up.
+  function lookForScreenOfCalledTool() {
+    const rule = (words.order ?? []).map(name => words[name]).find(pagedRule);
+    const tool = rule && typeof call.screen !== 'string' && call.method === rule.method ? at(call, rule.tool_at) : null;
+    if (typeof tool !== 'string' || !tool || tool === looked) return null;
+    looked = tool;
+    return screenOfTool(rule, tool);
+  }
+
+  // Answers { code, made_by } for the tool's own screen, or null when it declares none or its bytes do not match.
+  async function screenOfTool(rule, tool) {
+    try {
+      const listed = await send(rule.list.method, asked(rule.list, { tool }));
+      if (at(listed, rule.pages_at) == null) return null;
+      const page = await send(rule.page.method, asked(rule.page, { tool, path: rule.entry }));
+      const bytes = Uint8Array.from(win.atob(page.base64), char => char.charCodeAt(0));
+      if (bytes.length !== page.total || bytesToHex(blake3(bytes)) !== page.blake3 || !String(page.content_type).startsWith('text/html')) {
+        say(words.page_unmatched ?? 'This tool\'s screen did not match what the door said it was, so it was not shown.');
+        return null;
+      }
+      return { code: new TextDecoder().decode(bytes), made_by: rule.made_by ?? 'tool:page' };
+    } catch (error) {
+      say(`${words.not_found ?? 'A kept screen could not be read:'} ${error?.message ?? error}`);
+      return null;
+    }
   }
 
   function setAnswer(next) {
@@ -265,6 +311,12 @@ export function runScreens(win, { connect, words = {} }) {
     for (const name of order) {
       const request = words[name];
       if (!request) continue;
+      // The called tool's own screen is read while the call runs; a fix asks for a new version, which a declared page is not.
+      if (pagedRule(request)) {
+        const own = error ? null : await toolScreen;
+        if (own) { call = { ...call, whole: true }; show(own.code, own.made_by); return; }
+        continue;
+      }
       const values = { for_operation: forOperation(), answer: JSON.stringify(answer), error, code };
       const found = await send(request.method, asked(request, values)).then(reply => at(reply, request.code_at), error => {
         say(`${words.not_found ?? 'A kept screen could not be read:'} ${error?.message ?? error}`);
@@ -279,14 +331,20 @@ export function runScreens(win, { connect, words = {} }) {
         return;
       }
     }
-    if (code === null) {
-      const said = doc.createElement('p');
-      said.textContent = text || JSON.stringify(answer, null, 2);
-      said.style.whiteSpace = 'pre-wrap';
-      host.replaceChildren(said);
-      app.reportSize();
-    }
+    if (code === null) drawn();
   }
+
+  // The answer no screen came for, drawn as the shared designed view: the structured answer, else the result's words
+  // (read as the value they hold when they are JSON).
+  function drawn() {
+    undraw?.();
+    const box = doc.createElement('div');
+    host.replaceChildren(box);
+    undraw = drawAnswer(box, answer ?? valueOf(text));
+    app.reportSize();
+  }
+
+  const valueOf = said => { try { return JSON.parse(said); } catch { return said || null; } };
 
   function screenError(message) {
     return say(message, words.fix ?? 'Fix', () => {
@@ -300,7 +358,8 @@ export function runScreens(win, { connect, words = {} }) {
   win.addEventListener('error', event => screenError(event.message));
 
   // Opened as a page (an answer's link, outside any app), the answer comes in the address's fragment, under the name the
-  // words give (`fragment_answer`), as base64url JSON. With no app there is nothing to ask, so the answer is shown as text.
+  // words give (`fragment_answer`), as base64url JSON. With no app there is nothing to ask, so the answer is drawn as the
+  // shared view of a value.
   const carried = words.fragment_answer && new URLSearchParams(win.location.hash.slice(1)).get(words.fragment_answer);
   if (carried) {
     try {

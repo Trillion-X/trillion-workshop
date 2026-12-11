@@ -31,7 +31,8 @@
 // already-verified event.
 
 import { readFileSync } from 'node:fs';
-import { invoicedOrderOf, settledOrderOf } from '../read-data/order-lines.mjs';
+import { settledOrderOf, settledInvoiceOrderOf, endedSubscriptionOrderOf, subscriptionOfInvoice } from '../read-data/order-lines.mjs';
+import { signedQuoteReceiptOf } from '../read-data/signed-quote-receipt.mjs';
 
 function isRecord(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -148,9 +149,18 @@ export function mapStripeWebhookEvent(stripeEvent, eventMap, paymentIntent = nul
   // The items one payment paid for, when it names more than one (a cart): from the completed checkout, or from a paid
   // invoice of a cart that repeats, whichever of the payment's events arrives first.
   const isCheckout = stripeEvent.type === 'checkout.session.completed' || stripeEvent.type === 'checkout.session.async_payment_succeeded';
-  const orderLines = isCheckout ? settledOrderOf(stripeEvent.data?.object)
-    : stripeEvent.type === 'invoice.paid' ? invoicedOrderOf(stripeEvent.data?.object) : undefined;
+  const orderLines = isCheckout ? settledOrderOf(stripeEvent.data?.object, paymentIntent)
+    : stripeEvent.type === 'invoice.paid' ? settledInvoiceOrderOf(stripeEvent.data?.object, paymentIntent)
+      : stripeEvent.type === 'customer.subscription.deleted' ? endedSubscriptionOrderOf(stripeEvent.data?.object) : undefined;
   if (orderLines === null) return null;
+  const providerObject = stripeEvent.data?.object;
+  const quoteMetadata = stripeEvent.type === 'invoice.paid'
+    ? providerObject?.parent?.subscription_details?.metadata ?? providerObject?.subscription_details?.metadata ?? providerObject?.metadata
+    : providerObject?.metadata;
+  const quoteReceipt = signedQuoteReceiptOf(quoteMetadata);
+  if (quoteReceipt === null) return null;
+  // A signed receipt says what was reserved, not that money arrived.
+  if (quoteReceipt && isCheckout && !['paid', 'no_payment_required'].includes(providerObject?.payment_status)) return null;
   if (skipWhenHolds(stripeEvent, rule.skip_when)) return null; // the one-time Checkout's PaymentIntent: its completed session is the payment
   if (invoiceNeedingPaymentIntent(stripeEvent) && !paymentIntent) {
     throw new Error(`webhook-event-map: ${stripeEvent.type} ${stripeEvent.data?.object?.id} needs its PaymentIntent before it is mapped.`);
@@ -173,8 +183,22 @@ export function mapStripeWebhookEvent(stripeEvent, eventMap, paymentIntent = nul
   if (key) attributes.provider_object_ref = key;
   // Provenance the revenue/audit trail always carries.
   attributes.provider_event_id = stripeEvent.id;
-  if (orderLines) attributes.order_lines = orderLines;
+  if (quoteReceipt) attributes.quote_receipt = quoteReceipt;
+  if (orderLines) {
+    attributes.order_lines = orderLines;
+    if (stripeEvent.type === 'invoice.paid') {
+      attributes.payment_status = 'paid';
+      const subscription = subscriptionOfInvoice(stripeEvent.data.object);
+      if (subscription) attributes.subscription_id = subscription;
+    }
+    if (stripeEvent.type === 'customer.subscription.deleted') attributes.subscription_id = stripeEvent.data.object.id;
+  }
   if (stripeEvent.type === 'charge.dispute.created') attributes.full_reversal = true;
+  // A real provider Charge states whether it was fully refunded. Historical
+  // records without that field retain the existing receipt-based reconciliation.
+  if (stripeEvent.type === 'charge.refunded' && typeof stripeEvent.data.object.refunded === 'boolean') {
+    attributes.full_reversal = stripeEvent.data.object.refunded;
+  }
 
   return {
     event_id: paymentEventIdOf(stripeEvent, paymentIntent),

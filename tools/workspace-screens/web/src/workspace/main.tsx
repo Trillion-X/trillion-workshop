@@ -32,7 +32,7 @@
 import { installTitleTooltips } from '../../../../ui/show/tooltip/title-tooltips';
 import { installCopyGuard } from '../../../../ui/show/clipboard/copy-guard';
 import { personalHoldApplies } from '../../../../set-up-my-account/read-data/personal-hold.mjs';
-import { installMenuRows } from './menu-rows';
+import { installMenuRows } from '../../../../organize-the-sidebar/show/workspace/menu-rows';
 import { registerSoundTargets } from '../../../../ui/show/sound-signal/sound-targets';
 import { markPageOpen, whenPageOpen } from '../../../../ui/show/page-backdrop';
 import { followLights } from '../../../../ambience/show/sound-followers';
@@ -53,41 +53,41 @@ import { mountScreenState } from '../../../../ui/show/screen-state';
 import { watchIntent } from '../../../../ui/show/intent-prefetch';
 import { publishUnsavedWork } from './unsaved-work';
 import { publishQuitQuestion } from './quit-question';
-import { failedState } from './failure';
+import { failedState } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { screens } from './screen-mounts';
-import { goTo } from './open-screen';
+import { goTo } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { mountWorkspace, newWorkspaceRoot, openScreens, openSurface } from './mount-workspace';
-import { installScreenRunner, mountScreen, type Around } from './screen-runner';
-import surfaces, { screenOpenedEvent } from './screens.mjs';
-import { replaceWorkspaceAddress } from './addresses.mjs';
+import { installScreenRunner, mountScreen, type Around } from '../../../../screens/web/src/workspace/screen-runner';
+import surfaces, { screenOpenedEvent } from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
+import { replaceWorkspaceAddress } from '../../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
 import { addressOpener } from './address-open.mjs';
 import { takeSpaceInviteAfterCheckout } from './pending-space-invite.mjs';
-import { offeredScreens, startScreenRecords, type ScreenRow as Row } from './offered-screens';
-import { onFocusChange } from './scope-focus';
+import { offeredScreens, startScreenRecords, type ScreenRow as Row } from '../../../../screens/web/src/workspace/offered-screens';
+import { onFocusChange } from '../../../../keep-goals-and-focus/web/src/workspace/scope-focus';
 import { createScreenCatalog, pursuitRowsOf, SCREEN_CATALOG_CONVERSATIONS_EVERY_MS, screenCatalogWords } from './screen-catalog.mjs';
-import { aloneRow, startAlone } from './alone-page';
-import { leaveHost, standForHost } from './host-channel';
-import { AI_MESSAGES, onStoreChange } from './store-changes';
-import { addressLabelForInput, readStartupRecords, showRecords, takeStartupRecords } from './records';
-import { startupRecordsPath } from './startup-records.mjs';
+import { aloneRow, startAlone } from '../../../../screens/web/src/workspace/alone-page';
+import { leaveHost, standForHost } from '../../../../screens/web/src/workspace/host-channel';
+import { AI_MESSAGES, onStoreChange } from '../../../../records-door/show/store-changes';
+import { addressLabelForInput, readStartupRecords, showRecords, takeStartupRecords } from '../../../../records-door/show/records';
+import { startupRecordsPath } from '../../../../records-door/show/startup-records.mjs';
 import { answerTargets } from './targets';
-import { PlanNeeded, readJson, warmReads } from './api';
-import { WAIT_MOST_MS, feltFrom, panesShown, screenShown } from './felt-speed';
+import { PlanNeeded, readJson, warmReads } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { WAIT_MOST_MS, feltFrom, panesShown, screenShown } from '../../../../measurement-workspace/show/workspace/felt-speed';
 import { onKeptAnswerReplaced, readWithKeptAnswers } from '../../../../ui/show/request/kept-answers';
 import { coverLifting } from './opening-cover.mjs';
 import { showOf } from '../../../../ui/show/show-rules/show-of';
 import firstAnswers from './first-answers.json';
-import looks from './looks.json';
+import looks from '../../../../choose-and-publish-screen-looks/src/workspace/looks.json';
 import { applyChosenScreenLook } from '../../../../screen-look/show/apply-chosen-screen-look';
 import { readSignedOutScreenLook } from '../../../../screen-look/read-data/read-current-screen-look';
-import inputs from './inputs.json';
-import failureWords from './failure-words.json' with { type: 'json' };
-import takeMeThere from '../take-me-there.json';
+import inputs from '../../../../choose-and-publish-screen-looks/src/workspace/inputs.json';
+import failureWords from '../../../../say-why-a-call-failed/show/workspace/failure-words.json' with { type: 'json' };
+import takeMeThere from '../../../../tours-screen/web/src/take-me-there.json';
 import { keepCatchUp } from '../../../../compare-each-device-copy-with-the-store-and-settle-conflicts/web/src/workspace/catch-up.tsx';
 import { keepMeetingRecordingTriggers } from './meeting-recording-runtime';
-import { keepShowRules, type AppliedShowRules } from './show-rules-live';
+import { keepShowRules, type AppliedShowRules } from '../../../../decide-when-things-show/web/src/workspace/show-rules-live';
 import { notify } from '../../../../ui/show/coss/notifications';
-import { readOnlyPage } from './quiet-writes';
+import { readOnlyPage } from '../../../../records-door/show/quiet-writes';
 import { emitWalkthroughEventWhenShown } from '../../../../guided-overlay/show/walkthrough-events';
 import type { HostEvent } from '../../../../guided-overlay/engine/trigger-intake';
 import { chooseStillWorkingWords } from '../../../../ui/show/still-working/still-working';
@@ -179,7 +179,7 @@ async function start() {
   const openAddress = addressOpener();
   // The tray picks from what the pointer is over and adds its two rows to the right-click menu; its code arrives
   // while the first screens draw, since nothing is picked before then.
-  void import('./tray').then(({ startTray }) => startTray(offered));
+  void import('../../../../send-to-a-place/web/src/workspace/tray').then(({ startTray }) => startTray(offered));
   // The app's DATA first (its screens, its looks, the look a new account starts with), then the person's own records.
   await startScreenRecords(offered, saved);
   // Assigned profiles are current before the first workspace paint, including a page opened on one screen.
@@ -208,7 +208,7 @@ async function start() {
   if (alone) {
     dropOpeningNote();
     installScreenRunner(screens, surfaces.address_label);
-    void import('./global-composer').then(module => module.publishMessageBox());
+    void import('../../../../messages-screen/web/src/workspace/global-composer').then(module => module.publishMessageBox());
     await startAlone(alone, offered, { place: mountScreen, mountPersonalHold });
     return;
   }
@@ -256,13 +256,13 @@ async function start() {
     .then(async ([host, definitions, connection]) => host.default({ el: tours, props: { definitions: forViewer(await definitions.default), presentationSource: connection.currentTourPresentation, subscribe: onStoreChange } }));
   // A small moment when something good happens (a tour finished, work done, a phrase typed): the moments are DATA in
   // records/delight-moments.json, played by tools/delight-moments, fetched once the page has started.
-  void Promise.all([import('../../../../delight-moments/show/mount-delight-moments'), import('./presentation-rows.mjs').then(source=>source.presentationRows('delight'))])
-    .then(([player, rows]) => { const moments = document.createElement('div'); root.append(moments); player.default({ el: moments, props: { rows: rows as never, subscribe:onStoreChange, source:()=>import('./presentation-rows.mjs').then(source=>source.presentationRows('delight')) } }); });
+  void Promise.all([import('../../../../delight-moments/show/mount-delight-moments'), import('../../../../feel/show/workspace/presentation-rows.mjs').then(source=>source.presentationRows('delight'))])
+    .then(([player, rows]) => { const moments = document.createElement('div'); root.append(moments); player.default({ el: moments, props: { rows: rows as never, subscribe:onStoreChange, source:()=>import('../../../../feel/show/workspace/presentation-rows.mjs').then(source=>source.presentationRows('delight')) } }); });
   // How each thing that happens feels on this device (touch, sound, motion): rows in records/feel-moments.json, played by
   // tools/feel through the device's own players (the iPhone and Mac apps play touch natively), quieted or changed by
   // the person's show rules (subject feel).
-  void Promise.all([import('../../../../feel/show/mount-feel'), import('./presentation-rows.mjs').then(source=>source.presentationRows('feel'))])
-    .then(([feel, rows]) => { feel.default({ props: { rows: rows as never, subscribe:onStoreChange, source:()=>import('./presentation-rows.mjs').then(source=>source.presentationRows('feel')) } }); });
+  void Promise.all([import('../../../../feel/show/mount-feel'), import('../../../../feel/show/workspace/presentation-rows.mjs').then(source=>source.presentationRows('feel'))])
+    .then(([feel, rows]) => { feel.default({ props: { rows: rows as never, subscribe:onStoreChange, source:()=>import('../../../../feel/show/workspace/presentation-rows.mjs').then(source=>source.presentationRows('feel')) } }); });
   // The same catalog owner serves the browser and the AI-app view. Available rows stay usable while later tool pages
   // and conversations arrive. Newer answers cancel older traversals, and a failed read keeps its rows with a retry.
   const catalog = createScreenCatalog({
@@ -365,7 +365,7 @@ async function start() {
   // What the person did just before they ask their AI for something (recent-steps), kept on this device and sent with each press.
   watchSteps();
   // The person's records kept in this browser, settled with their store in one request (device-copy.ts), once idle.
-  idle(() => { void import('./device-copy').then(module => module.startDeviceCopy()); });
+  idle(() => { void import('../../../../device-copy/show/workspace/device-copy').then(module => module.startDeviceCopy()); });
   // The floating cards and microphone pill of a recording in progress (recording-widgets.ts), for the person's own page only.
   if (!(viewer as { looking?: unknown; throwaway?: boolean }).looking && !(viewer as { throwaway?: boolean }).throwaway) {
     idle(() => { void import('./recording-widgets').then(module => module.keepRecordingWidgets()); });
@@ -377,15 +377,15 @@ async function start() {
   // Whether this tab's build may keep working (client-version.ts) is not asked: /work/api/client-version has no owner in
   // the engine, which carries the page it serves, so a tab and its store move together.
   // Shares this device kept to send again (share-outbox.ts) are sent once idle; the outbox is not part of the first load.
-  idle(() => { void import('./share-outbox').then(module => module.keepSendingShares()); });
+  idle(() => { void import('../../../../send-to-a-place/web/src/workspace/share-outbox').then(module => module.keepSendingShares()); });
   // The message box's shortcut and the entry point the iPhone and Mac apps hand a share through
   // (window.trillionComposer.open) are published once the page has started; both open its screen in its layer.
-  void import('./global-composer').then(module => module.publishMessageBox());
+  void import('../../../../messages-screen/web/src/workspace/global-composer').then(module => module.publishMessageBox());
   // Find anything's key (command-palette.json): opens and closes it from anywhere.
-  void import('./command-palette').then(module => module.publishCommandPalette());
+  void import('../../../../find-anything-from-one-box/show/workspace-find').then(module => module.publishCommandPalette());
   // The one keymap (keymap.json): every chord the verbs above (and the Calendar's) answer, the person's own keys, and the
   // global keys the Mac app registers.
-  void import('./keymap-runtime').then(module => module.publishKeymap());
+  void import('../../../../settings/web/src/workspace/keymap-runtime').then(module => module.publishKeymap());
   // Answer any selected words where they are (responses.tsx): a comment or reaction kept with the thing's audience.
   void import('./responses').then(module => module.publishResponses());
   void import('./live-instructions').then(module => module.publishLiveInstructions());

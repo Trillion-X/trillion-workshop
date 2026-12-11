@@ -129,7 +129,9 @@ def main():
             collect([w for w in waiting if w.done()])
             if spent >= budget:
                 break
-            while int(run("select count(*) c from pg_stat_activity")[0]["c"]) > limit:
+            # Only the owner's own database's connections count: Dec 8 2026 the server held 60 across all its databases
+            # (11 on ethos_for_who_runs_it), the limit is 40, and the backfill waited 2 h with nothing running.
+            while int(run("select count(*) c from pg_stat_activity where datname = current_database()")[0]["c"]) > limit:
                 time.sleep(30)
             waiting.append(pool.submit(one, run, request, row_id, identity))
             while len(waiting) >= width:

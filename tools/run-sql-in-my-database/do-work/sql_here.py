@@ -38,7 +38,10 @@ Settings are this computer's, never a caller's input (a program named in an inpu
 command, Dec 3 2026): SETTINGS_FILE holds `held_value_reader` (the vault's one reader, a JSON list: the program and its
 leading words; it answers `names` and `read NAME`), `engine_operation_command` (the words that run an engine operation,
 used only to ask a holder), `local_reader` (what other tools run to reach this entry, ending in --lines; read by
-sql_reader.py and sql-reader.mjs) and `direct_connections` (the defaults of read-data/sql-here.json, overridden key by key).
+sql_reader.py and sql-reader.mjs), `identity_cache` ({dir, budget_mb}: the folder and byte budget in megabytes of this computer's
+cache of what is read by an identity, read by live-namespace local-identity-cache.mjs for merge-changes-from-branches; rendered
+from the work place's declared `caches` row, so no caller passes them) and `direct_connections` (the defaults of
+read-data/sql-here.json, overridden key by key).
 The person or their AI keeps them with `sql_here.py --keep-settings '{...}'`, which takes only those keys. The file's path is
 read-data/sql-here.json `settings_file`.
 
@@ -156,7 +159,7 @@ def keep_settings(given):
         raise HeldDatabaseError("--keep-settings takes an object of settings")
     with open(DEFAULTS, encoding="utf-8") as handle:
         known = json.load(handle)["direct_connections"]
-    unknown = sorted(given.keys() - {"held_value_reader", "engine_operation_command", "local_reader", "direct_connections"})
+    unknown = sorted(given.keys() - {"held_value_reader", "engine_operation_command", "local_reader", "identity_cache", "direct_connections"})
     unknown += sorted(f"direct_connections.{key}" for key in (given.get("direct_connections") or {}).keys() - known.keys())
     if unknown:
         raise HeldDatabaseError(f"not a setting of this tool: {', '.join(unknown)}")
@@ -164,6 +167,11 @@ def keep_settings(given):
         words = given.get(key, ["kept"])
         if not isinstance(words, list) or not words or not all(isinstance(word, str) and word for word in words):
             raise HeldDatabaseError(f"{key} is a JSON list: the program and its leading words")
+    cache = given.get("identity_cache")
+    if "identity_cache" in given and not (
+            isinstance(cache, dict) and set(cache) == {"dir", "budget_mb"} and isinstance(cache["dir"], str) and os.path.isabs(cache["dir"])
+            and isinstance(cache["budget_mb"], (int, float)) and not isinstance(cache["budget_mb"], bool) and cache["budget_mb"] > 0):
+        raise HeldDatabaseError("identity_cache is {dir: an absolute folder, budget_mb: megabytes above zero}")
     if not isinstance(given.get("direct_connections", {}), dict):
         raise HeldDatabaseError("direct_connections is an object")
     path = in_account_home(SETTINGS_FILE)
@@ -344,6 +352,46 @@ def _read(conn, sql, params=None):
 def _holds_page_words(conn):
     """Whether CONN's database declares page words (a page_words_places table with a row)."""
     return _read(conn, door()["declared"])[0]["declared"] and _read(conn, door()["holds_page_words"])[0]["holds"]
+
+
+def _set_autocommit(conn, value):
+    """The driver's own setter, past KeptConnection's: the gate on autocommit (page words kept unjudged) is for sessions that can write,
+    and _read_only_session only calls this for a read-only session on a database it found holds none."""
+    import psycopg2.extensions as ext
+    ext.connection.autocommit.__set__(conn, value)
+
+
+def _read_only_session(conn):
+    """Put CONN in a read-only autocommit session for one read and say True, or say False and leave it as it was. A read that cannot
+    write needs no transaction around it: BEGIN, the statement and COMMIT are three round trips to a far server (0.75 to 1.6 s a
+    query against 0.2 s for the statement alone, Dec 10 2026), and one without. The page-words gate judges writes at commit(), so a
+    read-only session keeps nothing unjudged; but a connection to a database that holds page words keeps the gate's own road, which
+    refuses autocommit. Whether the database holds page words is decided once for the connection (on first use) and kept on it."""
+    import psycopg2.extensions as ext
+    if conn.autocommit or conn.info.transaction_status != ext.TRANSACTION_STATUS_IDLE:
+        return False
+    free = getattr(conn, "page_words_free", None)
+    if free is None:
+        try:
+            free = not _holds_page_words(conn)
+        except Exception:  # fail closed: a database that cannot be asked keeps the gate's road
+            free = False
+        finally:
+            if not conn.closed:
+                conn.rollback()
+        conn.page_words_free = free
+    if not free:
+        return False
+    conn.set_session(readonly=True)
+    _set_autocommit(conn, True)
+    return True
+
+
+def _end_read_only_session(conn):
+    """Back to the kept connection's ordinary session, so the next request on it gets a transaction as always."""
+    if not conn.closed:
+        _set_autocommit(conn, False)
+        conn.set_session(readonly=False)
 
 
 def _refuse_where_page_words(conn, how):
@@ -878,8 +926,14 @@ def run_request(request, whole):
             conn.commit() if commit else conn.rollback()
             return _told_statements(told, whole, failed=False) if whole else 0
         if whole:
-            columns, found, count = _columns_and_rows(conn, request["sql"], request.get("params"))
-            conn.commit()
+            if request.get("read_only") is True and _read_only_session(conn):
+                try:
+                    columns, found, count = _columns_and_rows(conn, request["sql"], request.get("params"))
+                finally:
+                    _end_read_only_session(conn)
+            else:
+                columns, found, count = _columns_and_rows(conn, request["sql"], request.get("params"))
+                conn.commit()
             _line({"result": {"columns": columns, "rows": found, "row_count": count}})
             return 0
         _print(*statement(conn, request["sql"], request.get("params")))

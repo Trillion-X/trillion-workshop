@@ -9,8 +9,10 @@ The colour grade files (`read-data/luts/*.cube`) are supplied by the account and
 | File | Purpose |
 |------|---------|
 | `what-this-tool-does-and-how-to-run-it.json` | The `tool-row-source` that lists this folder's `records.json` rows into the Workshop, and `tool:apply-a-pair-state-message`, a container row run by `tools/records-door`'s `run-an-export.mjs` (no records door). |
-| `records.json` | The 24 `ai-tool-descriptor` rows. Each is a `container` invoke that packs `do-work/` and `read-data/` here (`tool:suggest-media-cuts` packs only its six files), `tools/content-identity`, and `@noble/hashes`. |
+| `records.json` | The 25 `ai-tool-descriptor` rows. Each is a `container` invoke that packs `do-work/` and `read-data/` here (`tool:suggest-media-cuts` packs only its six files), `tools/content-identity`, and `@noble/hashes`. |
 | `do-work/detect-events.mjs` | `tool:find-events-against-a-running-baseline`: runs the detector row `read-data/detect-events.json` names and answers `{ kind, time, confidence }` events in source seconds. A `stream` row walks `do-work/stream-features.mjs` frames (loudness rise and picture change) through `do-work/stream-core.mjs`, which carries a running baseline per feature and lets head rows say what stood out; a `program` row runs a module of this folder such as `find-action-moments.mjs`. |
+| `do-work/edit-cuts.mjs` | The one reading of an edit's cuts: `cutsOf(edl)` places every spine segment on one timeline by frames (start and end in seconds and frames, the source ranges it shows), `framesPerSecond`, `secondsOf` and `withAbsoluteSources(edl, root)`. The dry-run diff of `tools/play-an-edit-from-its-recipe` and the cut-list exports read cuts here, so a time range means one thing everywhere. Pure. |
+| `do-work/export-edit-list.mjs` | `tool:export-an-edit-cut-list`: an edit's cuts and layers as `otio` (OpenTimelineIO; a split cell, each overlay, the music and each narration placement on its own track, a retime as a LinearTimeWarp) or `edl_json` (the cuts as plain JSON). A source is written by name and identity, its path only on `withPaths`. Nothing is kept unless a person asks for the export. |
 | `do-work/video-compose.mjs` | The one renderer: an edit (JSON) to a video with ffmpeg. Every tool that makes a video renders through it, by way of `do-work/render-an-edit.mjs`. |
 | `do-work/` | One script per tool (`find-action-moments.mjs`, `reframe-to-a-size.mjs`, `change-speed-over-a-range.mjs`, `cut-and-caption.mjs`, `grade-a-video.mjs`, `layer-over-video.mjs`, `measure-loudness.mjs`, `save-cover-frame.mjs`, `export-editor-timeline.mjs`, `relink-editor-projects.mjs`, ...) and the helpers they import. |
 | `do-work/match-shots.mjs` | The shot match: an edit in, the same edit out with each clip that names `shot_match: {group}` graded toward its group's one look (Reinhard L*a*b* transfer, measured through the clip's own grade, written as one `.cube` per clip and appended to its `grade` as `lut3d`); `shot_match: {like: <segment id>}` takes that segment's LUT. Used before render-an-edit. |
@@ -82,3 +84,9 @@ The colour grade files (`read-data/luts/*.cube`) are supplied by the account and
 **Depends on:** ffmpeg, ffprobe and Node in the tool container image; `tools/content-identity` for file identities; Python with onnxruntime, rembg and the face and voice models the container holds, for the `.py` scripts.
 
 **Depended on by:** the Workshop's container runner, through this folder's rows (`tool:apply-a-pair-state-message` also needs `tools/records-door`'s `run-an-export.mjs`); in Trillion-X/trillion, `tools/media-composition/do-work/cut-the-action.mjs` still imports its own copy of `src/session-pairing.mjs` until it moves; `tools/assemble-a-plan-into-a-cut`, which lays a plan out as one edit and renders it through `render-an-edit.mjs` after `match-shots.mjs`.
+
+## How its tests run
+
+`package.json` names this tool's own test command, `npm test` here (the Workshop's `npm test` runs it in this folder,
+test-helpers/run-each-tools-tests.mjs). Its `.test.ts` files that import `vitest` run with vitest: its `vitest` field names them
+(test-helpers/vitest-config.mjs reads it), and `package-lock.json` pins vitest; its other tests run with `node --test`, as the script names them.

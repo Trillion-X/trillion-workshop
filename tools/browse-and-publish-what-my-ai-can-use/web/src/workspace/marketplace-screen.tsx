@@ -34,9 +34,9 @@ import { mountSharedContent } from '../../../../ui/show/coss/shared-content';
 import { notify } from '../../../../ui/show/coss/notifications';
 import { loadScreen } from '../../../../ui/show/screen-state';
 import { PLACEABLE_SURFACE_MIME } from '../../../../ui/show/placeable-surface-intent/placeable-surface-intent';
-import { readJson } from './api';
-import { recordFilter } from './record-filter';
-import { askFor, reasonOf, refusal } from './failure';
+import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { recordFilter } from '../../../../formula-engine/show/record-filter';
+import { askFor, reasonOf, refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
 
 type Fact = { label: string; value: string; icon?: string };
 type Item = {

@@ -1,0 +1,5 @@
+{
+  "public": [
+    "scripts/advance-shared-checkout.mjs"
+  ]
+}

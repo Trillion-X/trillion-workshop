@@ -43,6 +43,7 @@ import { ChatMessage } from './ChatMessage';
 import { AgentActivityRenderer } from './AgentActivityRenderer';
 import { ToolUseBlock } from './ToolUseBlock';
 import { ChatComposer } from './input';
+import type { ChatAttachments } from './ChatInput';
 import type { InputMode } from './IdeaModePill';
 import { Badge, Card, Icon, Text, Container, Button } from '../../ui';
 import type { PlaceableSurfacePayload } from '../../ui/show/placeable-surface-intent';
@@ -96,6 +97,8 @@ export interface ChatPanelProps {
   onPresetDismiss?: () => void;
   /** Read-only chip for context attached to the next message (selected text). */
   selectedContext?: { label: string; excerpt?: string } | null;
+  /** Stored files for the next message, dropped onto the composer (ChatInput). */
+  attachments?: ChatAttachments;
   /** Called when the user clicks stop during streaming */
   onStop?: () => void;
   /** Input mode owned by the parent chat view */
@@ -616,6 +619,7 @@ export function ChatPanel({
   activePreset,
   onPresetDismiss,
   selectedContext,
+  attachments,
   onStop,
   inputMode = 'chat',
   reactionPalette,
@@ -860,6 +864,7 @@ export function ChatPanel({
             activePreset={activePreset}
             onPresetDismiss={onPresetDismiss}
             selectedContext={selectedContext}
+            attachments={attachments}
             inputMode={inputMode}
           />
         </Container>

@@ -1,0 +1,24 @@
+[Unit]
+Description=Original signed event effects authority
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={user}
+WorkingDirectory={state}
+EnvironmentFile={settings_file}
+{credential_lines}
+{file_lines}
+ExecStart=/bin/sh -c '{credential_env}exec "{builds}/{current}/{program}"'
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec={stop_seconds}
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths={state}
+
+[Install]
+WantedBy=multi-user.target

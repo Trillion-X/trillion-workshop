@@ -10,6 +10,8 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { PACKAGE_FILES, packageFilesText } from '../test-helpers/write-package-files.mjs';
 import { duplicateLayouts } from '../tools/workflows/do-work/pin-a-commit-by-its-files.mjs';
+import { build } from 'esbuild';
+import { rows as toolRows } from '../test-helpers/tool-rows.mjs';
 
 const repo = resolve(import.meta.dirname, '..');
 
@@ -28,8 +30,27 @@ test('package-files.json is the laid-out files every tool row needs, made from t
   let made;
   try { made = packageFilesText({ repo, ref }); } finally { for (const key of Object.keys(env)) { if (key in saved) process.env[key] = saved[key]; else delete process.env[key]; } }
   assert.equal(readFileSync(join(repo, PACKAGE_FILES), 'utf8'), made, `${PACKAGE_FILES} is stale: run node test-helpers/write-package-files.mjs and commit it.`);
-  const rows = JSON.parse(made);
-  assert.ok(rows['tool:run-workflow-definition'].some(item => item.package === 'decide-with-a-method' && item.paths.includes('read-data/decision-outcome.mjs')), 'the workflow runner is laid out with the decision outcome module its kit check imports');
+});
+
+test('the workflow runner is laid out with every Workshop file its programs reach', async () => {
+  // Every workflow runs through this row, so a module it reaches but is not laid out with stops them all. Its programs are the
+  // files its run names under /opt (run-a-function.mjs loads the workflow module by the path it is given); what they reach
+  // is measured with esbuild here, independently of the generator. (Until Dec 4 2026 this named one module, decide-with-a-
+  // method's decision-outcome.mjs; the runner was packed from its current closure then (c0f4305d7a) and reaches it no more.)
+  const row = JSON.parse(readFileSync(join(repo, PACKAGE_FILES), 'utf8'))['tool:run-workflow-definition'];
+  const { payload } = toolRows().find(item => item.payload.id === 'tool:run-workflow-definition');
+  const laid = row.filter(item => item.package && item.at === `/opt/${item.package}`);
+  const programs = payload.invoke.run.filter(word => typeof word === 'string' && /^\/opt\/.+\.m?[jt]s$/.test(word))
+    .map(word => join(repo, 'tools', word.slice('/opt/'.length)));
+  assert.ok(programs.length >= 2, 'the runner names its programs under /opt');
+  const { metafile } = await build({ entryPoints: programs, absWorkingDir: repo, bundle: true, write: false, outdir: 'out', platform: 'node',
+    format: 'esm', packages: 'external', metafile: true, logLevel: 'silent', loader: { '.json': 'json', '.wasm': 'empty' } });
+  const reached = Object.keys(metafile.inputs).filter(file => file.startsWith('tools/'));
+  const unlaid = reached.filter(file => !laid.some(item => item.paths.some(path => {
+    const at = `tools/${item.package}/${path.replace(/\/$/, '')}`;
+    return file === at || file.startsWith(`${at}/`);
+  })));
+  assert.deepEqual(unlaid, [], 'files the workflow runner reaches but is not laid out with');
 });
 
 test('every file a tool row is laid out with is in this tree', () => {

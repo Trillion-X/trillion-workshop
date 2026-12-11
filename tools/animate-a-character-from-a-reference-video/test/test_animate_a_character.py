@@ -1,0 +1,342 @@
+"""The model-free pieces of animate_a_character.py: every source frame is made exactly once, segments are 4k+1 and
+fit the model, the crop stays inside the frame on the model's grid, and COCO-17 joints become the OpenPose drawing.
+
+Run: <tool env>/bin/python -m unittest discover -s tools/animate-a-character-from-a-reference-video/test   (no model, no torch needed)
+"""
+import os
+import sys
+
+import tempfile
+import hashlib
+import json
+from unittest.mock import patch
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "do-work"))
+
+import animate_a_character as a  # noqa: E402
+
+
+class CharacterTransformTests(unittest.TestCase):
+    def test_every_frame_made_once_in_model_sized_segments(self):
+        for frames, length, overlap in [(96, 81, 8), (96, 97, 8), (81, 81, 8), (21, 21, 4), (200, 81, 8), (5, 81, 2), (82, 81, 8), (150, 49, 12)]:
+            with self.subTest(frames=frames, length=length, overlap=overlap):
+                plan = a.segment_plan(frames, length, overlap)
+                made = []
+                for start, seg, keep in plan:
+                    assert (seg - 1) % 4 == 0 and 5 <= seg <= length
+                    assert start >= 0 and start + seg <= frames
+                    assert 0 <= keep < seg
+                    assert made == [] or keep >= 1  # a later segment always carries made frames into its start
+                    assert made[start:start + keep] == list(range(start, start + keep))
+                    made.extend(range(start + keep, start + seg))
+                assert made == list(range(frames))
+
+    def test_the_forehand_clip_is_two_segments(self):
+        assert a.segment_plan(96, 81, 8) == [(0, 81, 0), (71, 25, 10)]
+
+    def test_bad_segment_sizes_are_refused(self):
+        for length in (80, 3):
+            with self.assertRaises(a.Refusal):
+                a.segment_plan(96, length, 4)
+        with self.assertRaises(a.Refusal):
+            a.segment_plan(4, 81, 2)
+
+    def test_model_grid_keeps_shape_on_multiples_of_16(self):
+        w, h = a.model_grid(700, 820, 480 * 480)
+        assert w % 16 == 0 and h % 16 == 0
+        assert abs(w / h - 700 / 820) < 0.05
+        assert abs(w * h - 480 * 480) / (480 * 480) < 0.1
+
+    def test_crop_window_holds_the_box_and_stays_in_frame(self):
+        x, y, w, h = a.crop_window((900, 1500, 1200, 2100), 1080, 1920, 0.85)
+        assert x >= 0 and y >= 0 and x + w <= 1080 and y + h <= 1920
+        assert abs(w / h - 0.85) < 0.01
+        x, y, w, h = a.crop_window((300, 700, 900, 1450), 1080, 1920, 0.8)
+        assert x <= 300 and y <= 700 and x + w >= 900 and y + h >= 1450
+
+    def test_openpose_points_neck_and_unseen_joints(self):
+        kp = [[10.0 * i, 20.0 * i, 0.9] for i in range(17)]
+        kp[0][2] = 0.1  # the nose unseen
+        pts = a.openpose_points(kp, 0.3)
+        assert pts[0] is None
+        assert pts[1] == ((kp[5][0] + kp[6][0]) / 2, (kp[5][1] + kp[6][1]) / 2)
+        assert pts[2] == (kp[6][0], kp[6][1]) and pts[5] == (kp[5][0], kp[5][1])  # right shoulder, left shoulder
+        assert len(pts) == 18
+
+    def test_person_box_grows_by_body_heights(self):
+        kp = [[100.0, 100.0 + 10 * i, 0.9] for i in range(17)]
+        x0, y0, x1, y1 = a.person_box(kp, 0.3, 0.5)
+        assert (y0, y1) == (100 - 80, 260 + 80)
+        assert a.person_box([[0, 0, 0.0]] * 17, 0.3, 0.5) is None
+
+    def test_follow_windows_are_one_size_inside_the_frame_and_hold_each_box(self):
+        boxes = [(100 + 20 * i, 700, 400 + 20 * i, 1400) for i in range(30)]
+        wins = a.crop_windows(boxes, 1080, 1920, 480 * 480, "follow", 3)
+        assert len({(w, h) for _, _, w, h in wins}) == 1
+        for (x, y, w, h), b in zip(wins, boxes):
+            assert 0 <= x and 0 <= y and x + w <= 1080 and y + h <= 1920
+            assert x <= b[0] and x + w >= b[2]
+            assert y <= b[1] and y + h >= b[3]
+        fixed = a.crop_windows(boxes, 1080, 1920, 480 * 480, "fixed")
+        assert len(set(fixed)) == 1 and fixed[0][2] > wins[0][2]
+
+    def test_parts_missing_from_the_model_folder_are_read_from_components_dir(self):
+        with tempfile.TemporaryDirectory() as directory:
+            tmp_path = Path(directory)
+            big, small = tmp_path / "14B", tmp_path / "1.3B"
+            (big / "transformer").mkdir(parents=True)
+            for name in ("vae", "text_encoder", "tokenizer"):
+                (small / name).mkdir(parents=True)
+            assert a.component_folder(big, small, "transformer") == (big, "transformer")
+            assert a.component_folder(big, small, "vae") == (small, "vae")
+            assert a.component_folder(small, None, "vae") == (small, "vae")
+            with self.assertRaises(a.Refusal):
+                a.component_folder(big, tmp_path / "empty", "vae")
+
+    def test_control_is_checked_before_any_work(self):
+        for settings, request_extra, why in [({'control': 'edges'}, {}, 'control must be'), ({'control': 'depth'}, {}, 'needs depth_model_dir'), ({'control': 'depth_pose'}, {}, 'needs depth_model_dir')]:
+            with self.subTest(settings=settings), tempfile.TemporaryDirectory() as directory:
+                tmp_path = Path(directory)
+                request = {"source_video": str(tmp_path / "missing.mp4"), "pose_track": "x", "reference_image": "x",
+                           "model_dir": "x", "work": str(tmp_path), "out": str(tmp_path / "o.mp4"), "settings": settings,
+                           **request_extra}
+                with self.assertRaisesRegex(a.Refusal, why):
+                    a.run(request)
+
+    def test_the_jointed_mannequin_is_darker_at_each_joint(self):
+        import make_a_mannequin_picture as m
+        plain, jointed = m.draw(256, 416, 150), m.draw(256, 416, 150, joints=True)
+        x, y = m.JOINTS["l_knee"]
+        side = min(256, 416 * 0.62)
+        at = (int((256 - side) / 2 + x * side), int(y * 416))
+        assert sum(jointed.getpixel(at)) < sum(plain.getpixel(at)) - 60
+
+    def test_follow_crop_never_clips_visible_region_when_smoothing_lags(self):
+        for boxes in [[(100, 100, 400, 600), (650, 300, 950, 800), (100, 100, 400, 600)], [(-10.4, 90.5, 285.3, 590.8), (780.2, 1300.4, 1090.4, 1930.3)]]:
+            with self.subTest(boxes=boxes):
+                wins = a.crop_windows(boxes, 1080, 1920, 480 * 480, "follow", 6)
+                assert len({(w, h) for _, _, w, h in wins}) == 1
+                for (x, y, w, h), b in zip(wins, boxes):
+                    assert 0 <= x and 0 <= y and x + w <= 1080 and y + h <= 1920
+                    assert x <= max(0, b[0]) and x + w >= min(1080, b[2])
+                    assert y <= max(0, b[1]) and y + h >= min(1920, b[3])
+
+    def test_the_face_gives_the_head_a_front_and_the_side_cue_darkens_only_the_left_limbs(self):
+        import make_a_mannequin_picture as m
+        w, h = 256, 416
+        side = min(w, h * 0.62)
+
+        def at(name):
+            return int((w - side) / 2 + m.JOINTS[name][0] * side), int(m.JOINTS[name][1] * h)
+
+        def mid(a_, b_):
+            return tuple((p + q) // 2 for p, q in zip(at(a_), at(b_)))
+
+        plain, faced = m.draw(w, h, 150), m.draw(w, h, 150, face=True)
+        eye = (at("head")[0] - int(0.028 * side), at("head")[1])
+        assert sum(faced.getpixel(eye)) < sum(plain.getpixel(eye)) - 60      # an eye socket
+        cued = m.draw(w, h, 150, side_cue=True)
+        assert sum(cued.getpixel(mid("r_hip", "r_knee"))) < sum(plain.getpixel(mid("r_hip", "r_knee"))) - 60
+        assert cued.getpixel(mid("l_hip", "l_knee")) == plain.getpixel(mid("l_hip", "l_knee"))
+
+    def test_pose_opacity_blends_the_skeleton_over_the_depth(self):
+        from PIL import Image
+        grey = Image.new("RGB", (64, 64), (100, 100, 100))
+        kp = [[0, 0, 0]] * 17
+        kp[5], kp[7] = [10, 32, 1], [54, 32, 1]  # left shoulder to left elbow, a horizontal limb
+        pts = a.openpose_points(kp, 0.3)
+        full, faint = a.pose_over(grey, pts, (0, 0), (1, 1), 4, 1.0), a.pose_over(grey, pts, (0, 0), (1, 1), 4, 0.4)
+        assert full.getpixel((32, 32)) != (100, 100, 100)
+        for f, g in zip(full.getpixel((32, 32)), faint.getpixel((32, 32))):
+            assert abs(g - (100 + 0.4 * (f - 100))) <= 1
+        assert a.pose_over(grey, pts, (0, 0), (1, 1), 4, 0.0).getpixel((32, 32)) == (100, 100, 100)
+
+    def test_source_pose_binding_and_no_overwrite_before_decoding(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source, pose, reference, model, out = (root / name for name in
+                ("source.mp4", "pose.json", "reference.png", "model", "result.mp4"))
+            source.write_bytes(b"source video fixture")
+            reference.write_bytes(b"reference fixture")
+            model.mkdir()
+            request = {"source_video": str(source), "pose_track": str(pose),
+                       "reference_image": str(reference), "model_dir": str(model),
+                       "work": str(root / "work"), "out": str(out)}
+            digest = "blake2b:" + hashlib.blake2b(source.read_bytes(), digest_size=32).hexdigest()
+            good = {"schema": "pose.keypoints.v1", "video": {"content_digest": digest},
+                    "persons": [{"track_id": 1, "frames": []}]}
+            for invalid in ({}, {**good, "schema": "wrong"}, {**good, "video": {}},
+                            {**good, "video": {"content_digest": "blake2b:" + "0" * 64}}):
+                with self.subTest(invalid=invalid), patch.object(a, "probe") as probe:
+                    pose.write_text(json.dumps(invalid))
+                    with self.assertRaisesRegex(a.Refusal, "not bound"):
+                        a.run(request)
+                    probe.assert_not_called()
+            pose.write_text(json.dumps(good))
+            self.assertEqual(a.read_bound_pose(source, pose), good)
+            with patch.object(a, "probe", side_effect=RuntimeError("reached probe")):
+                with self.assertRaisesRegex(RuntimeError, "reached probe"):
+                    a.run(request)
+            out.write_bytes(b"existing derivative")
+            with patch.object(a, "probe") as probe:
+                with self.assertRaisesRegex(a.Refusal, "output already exists"):
+                    a.run(request)
+                with self.assertRaisesRegex(a.Refusal, "output already exists"):
+                    a.run({**request, "out": str(source)})
+                probe.assert_not_called()
+            self.assertEqual(out.read_bytes(), b"existing derivative")
+            self.assertEqual(source.read_bytes(), b"source video fixture")
+            self.assertFalse((root / "work").exists())
+
+    def test_encode_never_overwrites_an_output_that_appears_during_generation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            out = root / "result.mp4"
+
+            def encode_fixture(argv, **kwargs):
+                self.assertNotEqual(Path(argv[-1]), out)
+                Path(argv[-1]).write_bytes(b"new derivative")
+                a.made_from_of(argv[-1]).write_text("encoder receipt")
+                out.write_bytes(b"concurrent derivative")
+
+            with patch.object(a.subprocess, "run", side_effect=encode_fixture):
+                with self.assertRaisesRegex(a.Refusal, "output already exists"):
+                    a.encode(root, "24/1", out)
+            self.assertEqual(out.read_bytes(), b"concurrent derivative")
+            self.assertEqual(list(root.glob(".character-*")), [])
+            out.unlink()
+            def successful_encode(argv, **kw):
+                Path(argv[-1]).write_bytes(b"new derivative")
+                a.made_from_of(argv[-1]).write_text("encoder receipt")
+            with patch.object(a.subprocess, "run", side_effect=successful_encode):
+                a.encode(root, "24/1", out)
+            self.assertEqual(out.read_bytes(), b"new derivative")
+            self.assertEqual(a.made_from_of(out).read_text(), "encoder receipt")
+            self.assertEqual(list(root.glob(".character-*")), [])
+
+    def test_actual_encoded_frame_grid_and_variable_rate_refusal(self):
+        import subprocess
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source, variable, shifted = (root / name for name in
+                                         ("source.mp4", "variable.mp4", "shifted.mp4"))
+            common = ["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+                      "testsrc2=size=64x48:rate=24:duration=0.5"]
+            subprocess.run(common + ["-c:v", "libx264", "-pix_fmt", "yuv420p",
+                                     str(source)], check=True)
+            source_meta = a.probe(source)
+            grid = a.checked_frame_grid(source, source_meta)
+            self.assertEqual(grid["frames"], 12)
+            self.assertEqual(a.check_encoded_grid(source, grid, source_meta),
+                             (source_meta, 0.0))
+            # Drop an interior frame without resetting the timestamp grid.
+            subprocess.run(common + ["-vf", "select=not(eq(n\\,3))",
+                                      "-fps_mode", "vfr", "-c:v", "libx264",
+                                      "-pix_fmt", "yuv420p", str(variable)], check=True)
+            with self.assertRaisesRegex(a.Refusal, "frame timing|frame grid"):
+                a.checked_frame_grid(variable, a.probe(variable))
+            # A different rate is never accepted merely because frame counts agree.
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+                            "testsrc2=size=64x48:rate=25", "-frames:v", "12",
+                            "-c:v", "libx264", "-pix_fmt", "yuv420p", str(shifted)],
+                           check=True)
+            self.assertEqual(a.probe(shifted)[3], source_meta[3])
+            with self.assertRaisesRegex(a.Refusal, "output metadata"):
+                a.check_encoded_grid(shifted, grid, source_meta)
+
+    def test_source_pose_grid_refuses_missing_duplicate_and_retimed_frames(self):
+        from copy import deepcopy
+        sys.path.insert(0, str(Path(a.__file__).resolve().parent.parent.parent /
+                               "track-and-compare-movement" / "read-data"))
+        from pose_schema import COCO
+
+        grid = {"frames": 5, "fps": 24000 / 1001, "width": 64, "height": 48}
+        track = {"schema": "pose.keypoints.v1", "keypoint_names": COCO,
+                 "video": {"frames": 5, "fps": 23.976, "width": 64, "height": 48},
+                 "persons": [{"track_id": 1, "frames": [
+                     {"i": i, "t": round(i / grid["fps"], 4), "kp": [[1, 2, 1]] * 17}
+                     for i in range(5)]}]}
+        self.assertEqual(a.checked_pose_frames(track, track["persons"][0], grid),
+                         track["persons"][0]["frames"])
+        for defect in ("missing", "duplicate", "shifted", "wrong_size", "wrong_names", "duplicate_subject"):
+            with self.subTest(defect=defect):
+                bad = deepcopy(track)
+                frames = bad["persons"][0]["frames"]
+                if defect == "missing":
+                    frames.pop(2)
+                elif defect == "duplicate":
+                    frames[2]["i"] = 1
+                elif defect == "shifted":
+                    frames[2]["t"] += .01
+                elif defect == "wrong_size":
+                    bad["video"]["width"] = 65
+                elif defect == "wrong_names":
+                    bad["keypoint_names"] = list(reversed(COCO))
+                elif defect == "duplicate_subject":
+                    bad["persons"].append(deepcopy(bad["persons"][0]))
+                with self.assertRaisesRegex(a.Refusal, "source pose grid is invalid"):
+                    a.checked_pose_frames(bad, bad["persons"][0], grid)
+
+    def test_failed_private_candidate_check_never_retains_output(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            out = root / "result.mp4"
+            def fail(candidate):
+                self.assertNotEqual(candidate, out)
+                self.assertTrue(candidate.exists())
+                self.assertFalse(out.exists())
+                raise a.Refusal("timing mismatch")
+            def encode_fixture(argv, **kw):
+                Path(argv[-1]).write_bytes(b"candidate")
+                a.made_from_of(argv[-1]).write_text("encoder receipt")
+            with patch.object(a.subprocess, "run", side_effect=encode_fixture):
+                with self.assertRaisesRegex(a.Refusal, "timing mismatch"):
+                    a.encode(root, "24/1", out, verify=fail)
+            self.assertFalse(out.exists())
+            self.assertEqual(list(root.glob(".character-*")), [])
+
+    def test_missing_or_colliding_receipt_never_retains_candidate(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            out = root / "result.mp4"
+            sidecar = a.made_from_of(out)
+            def missing(argv, **kw):
+                Path(argv[-1]).write_bytes(b"candidate")
+            with patch.object(a.subprocess, "run", side_effect=missing):
+                with self.assertRaisesRegex(a.Refusal, "no made-from receipt"):
+                    a.encode(root, "24/1", out)
+            self.assertFalse(out.exists())
+            self.assertFalse(sidecar.exists())
+            self.assertEqual(list(root.glob(".character-*")), [])
+            def collision(argv, **kw):
+                missing(argv, **kw)
+                a.made_from_of(argv[-1]).write_text("candidate receipt")
+                sidecar.write_text("other receipt")
+            with patch.object(a.subprocess, "run", side_effect=collision):
+                with self.assertRaisesRegex(a.Refusal, "could not retain output provenance"):
+                    a.encode(root, "24/1", out)
+            self.assertFalse(out.exists())
+            self.assertEqual(sidecar.read_text(), "other receipt")
+            self.assertEqual(list(root.glob(".character-*")), [])
+            with patch.object(a.subprocess, "run") as runner:
+                with self.assertRaisesRegex(a.Refusal, "output provenance already exists"):
+                    a.encode(root, "24/1", out)
+                runner.assert_not_called()
+
+    def test_actual_encoder_retains_exact_frame_input_receipt(self):
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for i in range(1, 6):
+                Image.new("RGB", (64, 48), (i * 20, 30, 40)).save(root / f"{i:05d}.png")
+            out = root / "result.mp4"
+            a.encode(root, "24/1", out)
+            receipt = json.loads(a.made_from_of(out).read_text())
+            self.assertEqual(receipt["bytes"], out.stat().st_size)
+            self.assertRegex(receipt["output"], r"^1f:[0-9a-f]{64}$")
+            self.assertEqual([Path(item["path"]).name for item in receipt["inputs"]],
+                             [f"{i:05d}.png" for i in range(1, 6)])
+            self.assertEqual(a.probe(out), (64, 48, "24/1", 5))
+            self.assertEqual(list(root.glob(".character-*")), [])

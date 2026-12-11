@@ -21,10 +21,10 @@ import { Button, Container, Text } from '../../../../ui';
 import { FunnelCanvas } from '../../../../funnel-offer-graph/show/FunnelCanvas';
 import { type Funnel } from '../../../../funnels-screen/read-data/stage-projection';
 import { FUNNELS_FOLDER as FOLDER, loadFunnel as loadFunnelFrom } from '../funnel-read.mjs';
-import { bodyOf, readFileText, readJson, readListing } from './api';
-import { refusal } from './failure';
-import { recordFilter } from './record-filter';
-import { goTo } from './open-screen';
+import { bodyOf, readFileText, readJson, readListing } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
+import { recordFilter } from '../../../../formula-engine/show/record-filter';
+import { goTo } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 type Listed = { name: string; identity: string | null };

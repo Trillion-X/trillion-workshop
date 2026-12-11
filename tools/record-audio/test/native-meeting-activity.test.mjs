@@ -16,8 +16,8 @@ async function loadModule(entry) {
 
 // Both exports must share the same bundled invocation registry, just as the
 // real workspace does. Independent bundles would invent two runtime sessions.
-const module = await build({ stdin: { contents: `export * from 'trillion-workshop/tools/record-audio/do-work/native-meeting-activity.ts';
-  export * from 'trillion-workshop/tools/record-audio/do-work/meeting-application-recording.ts';`, resolveDir: root, loader: 'ts' },
+const module = await build({ stdin: { contents: `export * from './do-work/native-meeting-activity.ts';
+  export * from './do-work/meeting-application-recording.ts';`, resolveDir: root, loader: 'ts' },
   bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'silent' });
 const activity = await importSource(module.outputFiles[0].text);
 const invocationOwner = activity;

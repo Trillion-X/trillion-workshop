@@ -56,6 +56,44 @@
         "\\bsendAnInstagramReply\\b",
         "\\binstagram-reply\\b"
       ]
+    },
+    {
+      "path": "tools/command-the-trading-agent-and-its-cockpit",
+      "replaced_by": "tools/trading part.json: the Trading Center parts screen (/trading-center) of the shared parts, whose load request runs tool:show-my-trading-center (tools/trading/read-data/show-my-trading-center.mjs), a read of the trading pursuit own trading_agent_cycles table",
+      "retired_at": "2026-12-10",
+      "tag": "retired/trading-center-bitfield-panel-2026-12-10",
+      "reason": "dec8-f7, Dec 10 2026: the Bitfield Trading Center panel read the retired runtime (useBitfieldData, its package paths and its paper cycle action), so no tool row could open it; the screen is now a parts screen and a fixed read of the pursuit own database. Two byte-for-byte copies of the panel go together.",
+      "decision": {
+        "by": "the owner (his Dec 8 2026 program)",
+        "words": "Trading screen moves off the retired Bitfield runtime",
+        "source": "the calendar task dec8-f7 of the owner's Dec 8 2026 program, lane F (screens, apps and sharing)"
+      },
+      "allowed_exceptions": [],
+      "reference_patterns": [
+        "\\bcommand-the-trading-agent-and-its-cockpit\\b",
+        "\\bInvestmentCommandPanel\\b",
+        "\\bmount-investment-command\\b",
+        "\\brun-investment-command-action\\b"
+      ]
+    },
+    {
+      "path": "tools/trading/packages/investment-command",
+      "replaced_by": "tools/trading part.json: the Trading Center parts screen (/trading-center) of the shared parts, whose load request runs tool:show-my-trading-center (tools/trading/read-data/show-my-trading-center.mjs), a read of the trading pursuit own trading_agent_cycles table",
+      "retired_at": "2026-12-10",
+      "tag": "retired/trading-center-bitfield-panel-2026-12-10",
+      "reason": "dec8-f7, Dec 10 2026: the Bitfield Trading Center panel read the retired runtime (useBitfieldData, its package paths and its paper cycle action), so no tool row could open it; the screen is now a parts screen and a fixed read of the pursuit own database. Two byte-for-byte copies of the panel go together.",
+      "decision": {
+        "by": "the owner (his Dec 8 2026 program)",
+        "words": "Trading screen moves off the retired Bitfield runtime",
+        "source": "the calendar task dec8-f7 of the owner's Dec 8 2026 program, lane F (screens, apps and sharing)"
+      },
+      "allowed_exceptions": [],
+      "reference_patterns": [
+        "\\bcommand-the-trading-agent-and-its-cockpit\\b",
+        "\\bInvestmentCommandPanel\\b",
+        "\\bmount-investment-command\\b",
+        "\\brun-investment-command-action\\b"
+      ]
     }
   ],
   "awaiting_switch": []

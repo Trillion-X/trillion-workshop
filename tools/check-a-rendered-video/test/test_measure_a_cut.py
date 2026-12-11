@@ -13,6 +13,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / 'do-work'))
 
+import drawn_spec  # noqa: E402
 import measure_a_cut  # noqa: E402
 
 STAND_IN = HERE / 'fixtures' / 'stand_in_word_timer.py'
@@ -171,6 +172,17 @@ class MeasureACut(unittest.TestCase):
         c = r['checks'][0]
         self.assertEqual((code, c['value'], c['passed'], c['detail']['script_from']), (0, 0, True, 'timeline'))
 
+    def test_a_timeline_given_as_an_object_is_read_from_its_segments(self):
+        # a continued cut hands {segments, audio_segments}; Dec 8 2026 its keys were read as segments and the run failed
+        check = [{'id': 'words', 'measure': 'words_vs_script', 'at_most': 0}]
+        code, listed = run(self.request(check, timeline=TIMELINE), self.folder / 'tl-list')
+        code2, whole = run(self.request(check, timeline={'segments': TIMELINE, 'audio_segments': [], 'length_s': 3.5}), self.folder / 'tl-object')
+        self.assertEqual((code, code2), (0, 0))
+        self.assertEqual(whole['checks'][0]['value'], listed['checks'][0]['value'])
+        self.assertEqual(whole['checks'][0]['detail']['script_from'], 'timeline')
+        code3, refused = run(self.request(check, timeline={'audio_segments': []}), self.folder / 'tl-bad')
+        self.assertNotEqual(code3, 0, 'an object with no segments list is refused, never measured on its keys')
+
     def test_loudness_within_a_target_and_tolerance(self):
         code, r = run(self.request([{'id': 'lufs', 'measure': 'loudness_lufs', 'within': [{'row': 'loudness.integrated_lufs'}, 40]}]), self.folder / 'w3')
         self.assertEqual((code, r['checks'][0]['limit'], r['checks'][0]['passed']), (0, [-16, 40], True))
@@ -265,29 +277,72 @@ class MeasureACut(unittest.TestCase):
         problems = r['checks'][0]['detail']['problems']
         self.assertTrue(any('no sound' in x['problem'] and x['at'] == 1.5 for x in problems), problems)
 
-    def test_the_script_is_held_to_the_edits_own_words_found_in_the_sound_and_two_reads_agree(self):
-        edit_words = WORDS['words']
+    def test_the_script_is_held_to_the_words_heard_in_the_final_mix_whatever_words_the_edit_hands(self):
+        # Dec 9 2026: an edit's words built from its caption timings matched the script by construction; what was said is heard
         checks = [{'id': 'words', 'measure': 'words_vs_script', 'at_most': 0, 'tics': ['okay?', 'right?']}]
-        saved, verdicts = WORDS['words'], []
+        saved = WORDS['words']
         try:
-            for k, timer_words in enumerate((saved, [dict(w, text='pulled') for w in saved])):  # a timer that hears other words
-                WORDS['words'] = timer_words
-                code, r = run(self.request(checks, cut_words=edit_words, timeline=None, script=['alpha bravo gonna charlie']), self.folder / f'w14-{k}')
-                verdicts.append({key: r['checks'][0][key] for key in ('value', 'passed', 'detail')})
+            WORDS['words'] = [dict(saved[0]), dict(saved[1], text='pulled,'), {'text': 'okay.', 'start': 0.9, 'end': 0.98}, *saved[2:]]
+            code, r = run(self.request(checks, cut_words=saved, timeline=None, script=['alpha bravo gonna charlie']), self.folder / 'w14')
         finally:
             WORDS['words'] = saved
-        self.assertEqual(verdicts[0], verdicts[1])
-        self.assertEqual((verdicts[0]['value'], verdicts[0]['detail']['words_from']), (0, 'the edit'))
-        # a script word the edit does not say, a word the edit says over silence, and a line-end tic it keeps: each counted, with times
-        said = [dict(edit_words[0]), dict(edit_words[1], text='bravo,'), {'text': 'okay.', 'start': 0.9, 'end': 0.98},
-                {'text': 'echo', 'start': 1.5, 'end': 1.8}, *edit_words[2:]]
-        code, r = run(self.request(checks, cut_words=said, timeline=None, script=['alpha bravo delta echo gonna charlie']), self.folder / 'w15')
-        d = r['checks'][0]['detail']
-        self.assertEqual(d['missing'], ['delta'])
-        self.assertEqual([x['word'] for x in d['unheard']], ['echo'])
-        self.assertEqual([x['tic'] for x in d['tics']], ['okay'])
-        self.assertEqual(r['checks'][0]['value'], 3)
-        self.assertEqual(d['said_not_in_script'], ['okay'], 'a word said beyond the script is listed, and fails only as a tic')
+        c = r['checks'][0]
+        self.assertEqual((code, c['value'], c['passed']), (0, 2, False), 'bravo heard as pulled, and an okay the script does not hold')
+        self.assertEqual((c['detail']['words_from'], c['detail']['missing'], c['detail']['extra']), ('heard in the cut', ['bravo'], ['pulled', 'okay']))
+        self.assertEqual(c['detail']['tics'], [{'tic': 'okay', 'start': 0.9, 'end': 0.98}])
+        self.assertIn('word_timer', r, 'the final mix was heard')
+        code, r = run(self.request(checks, cut_words=saved, timeline=None, script=['alpha bravo gonna charlie']), self.folder / 'w15')
+        self.assertEqual((r['checks'][0]['value'], r['checks'][0]['passed'], r['checks'][0]['detail']['tics']), (0, True, []))
+
+    def test_the_overlay_renderers_request_is_read_for_the_spec_it_drew(self):
+        request = {'settings': {'recipe': {}}, 'spec': {'id': 'cut', 'duration_s': 3.5, **SPEC}, 'assets': '/a', 'out': '/o'}
+        path = self.folder / 'overlay-request.json'
+        path.write_text(json.dumps(request))
+        checks = [{'id': 'read', 'measure': 'overlay_seconds', 'follows_speech': False, 'at_least': 1.0},
+                  {'id': 'captions', 'measure': 'caption_sync', 'at_most': 0},
+                  {'id': 'zone', 'measure': 'inside_zone', 'zone': {'row': 'zone.safe.rect_px'}, 'boxes': BOXES, 'at_most': 0}]
+        for given in (request, str(path), dict(request, spec=str(self.folder / 'inner-spec.json'))):
+            (self.folder / 'inner-spec.json').write_text(json.dumps(request['spec']))
+            with self.subTest(given=str(given)[:40]):
+                code, r = run(self.request(checks, spec=given), self.folder / 'w16')
+                got = {c['id']: c for c in r['checks']}
+                self.assertEqual((got['read']['value'], got['read']['detail']['overlays']), (2.85, 1))
+                self.assertEqual((got['captions']['value'], got['captions']['detail']['groups']), (0, 2))
+                self.assertEqual(got['zone']['value'], 1)
+
+    def test_a_cut_with_none_of_a_kind_meets_its_check_once_its_spec_is_read_and_is_not_run_without_one(self):
+        # Dec 9 2026: a cut with no timed text overlay came back passed null; its verdict was written failed and the piece gate refused it
+        checks = [{'id': 'read', 'measure': 'overlay_seconds', 'follows_speech': False, 'at_least': 1.0},
+                  {'id': 'captions', 'measure': 'caption_sync', 'at_most': 0}]
+        captions_only = {'events': [SPEC['events'][1]]}
+        nothing_on_it = {'settings': {}, 'spec': {'id': 'cut', 'events': []}, 'out': '/o'}
+        for spec, met in ((captions_only, {'read'}), (nothing_on_it, {'read', 'captions'})):
+            with self.subTest(events=len(drawn_spec.drawn_spec(spec)['events'])):
+                code, r = run(self.request(checks, spec=spec), self.folder / 'w18')
+                got = {c['id']: c for c in r['checks']}
+                for name in met:
+                    self.assertEqual((got[name]['passed'], got[name]['value']), (True, None))
+                    self.assertIn('nothing of this kind', got[name]['empty_set'])
+                self.assertEqual((code, r['not_run'], r['passed']), (0, [], True))
+        self.assertEqual(got['read']['detail'], {'overlays': 0, 'events_in_spec': 0, 'follows_speech': False})
+        code, r = run(self.request(checks, spec=None), self.folder / 'w19')
+        self.assertEqual((sorted(r['not_run']), r['passed']), (['captions', 'read'], False), 'no spec handed: what is on screen was never read')
+        self.assertTrue(all('no overlay spec was handed' in c['not_run'] and c['passed'] is None for c in r['checks']))
+
+    def test_a_spec_or_words_in_a_shape_it_does_not_read_are_refused_by_name_and_only_their_checks_are_not_run(self):
+        # Dec 9 2026, cut 1f:a4f6a8bc: a spec read as "nothing of this kind in the cut" and words read as none failed nothing honestly
+        checks = [{'id': 'read', 'measure': 'overlay_seconds', 'follows_speech': False, 'at_least': 1.0},
+                  {'id': 'captions', 'measure': 'caption_sync', 'at_most': 0},
+                  {'id': 'breath', 'measure': 'breath_s', 'at_least': 0.3},
+                  {'id': 'peak', 'measure': 'true_peak_db', 'at_most': -1}]
+        word_keyed = [{'word': w['text'], 'start': w['start'], 'end': w['end']} for w in WORDS['words']]
+        code, r = run(self.request(checks, spec={'settings': {}, 'events_list': []}, cut_words=word_keyed), self.folder / 'w17')
+        got = {c['id']: c for c in r['checks']}
+        self.assertEqual((code, sorted(r['not_run']), r['passed']), (0, ['breath', 'captions', 'read'], False))
+        self.assertIn("overlay spec {events", got['read']['not_run'])
+        self.assertIn('cut_words are the edit\'s words [{text, start, end}]', got['breath']['not_run'])
+        self.assertIn('"word": "alpha"', got['breath']['not_run'])
+        self.assertIsInstance(got['peak']['value'], float)
 
     def test_word_timed_text_is_a_caption_whatever_its_mark(self):
         marked_read = {'events': [SPEC['events'][0], dict(SPEC['events'][1], follows_speech=False)]}
@@ -391,6 +446,35 @@ class BarFill(unittest.TestCase):
         self.assertEqual(measure_a_cut.bar_fill({'fill': {'fill_mode': 'blur'}}, None, geometry, TIMELINE, read=lambda t: blurred)[0], 0)
         self.assertEqual(measure_a_cut.bar_fill({'fill': 'black'}, None, geometry, TIMELINE, read=lambda t: brown)[0], 1, 'brown is not black')
         self.assertEqual(measure_a_cut.bar_fill({'fill': '#20170f'}, None, geometry, TIMELINE, read=lambda t: brown)[0], 0)
+
+
+class AtStage(unittest.TestCase):
+    """rows.stages (limits.stages of the format's render-check limits row) says, per check id, the stage it runs at; none named runs at both."""
+    CHECKS = [{'id': 'loudness'}, {'id': 'render-width'}, {'id': 'captions-follow-the-speech'}]
+    ROWS = {'stages': {'loudness': 'preview', 'render-width': 'final'}}
+
+    def test_each_stage_takes_its_checks_and_the_ones_naming_none(self):
+        shown, later = measure_a_cut.at_stage(self.CHECKS, self.ROWS, 'preview')
+        self.assertEqual(([c['id'] for c in shown], later), (['loudness', 'captions-follow-the-speech'], ['render-width']))
+        shown, later = measure_a_cut.at_stage(self.CHECKS, self.ROWS, 'final')
+        self.assertEqual(([c['id'] for c in shown], later), (['render-width', 'captions-follow-the-speech'], ['loudness']))
+
+    def test_no_stage_asked_runs_every_check_and_a_wrong_one_is_refused(self):
+        self.assertEqual(measure_a_cut.at_stage(self.CHECKS, self.ROWS, None), (self.CHECKS, []))
+        with self.assertRaisesRegex(measure_a_cut.Refused, 'stage must be preview or final'):
+            measure_a_cut.at_stage(self.CHECKS, self.ROWS, 'someday')
+        with self.assertRaisesRegex(measure_a_cut.Refused, 'rows.stages must be'):
+            measure_a_cut.at_stage(self.CHECKS, {'stages': {'loudness': 'later'}}, 'final')
+
+    def test_a_run_at_a_stage_measures_only_that_stages_checks_and_names_the_rest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            request = {'cut': str(made_cut(folder)), 'rows': {**ROWS, 'stages': {'loudness': 'final', 'true-peak': 'preview'}}, 'stage': 'preview',
+                       'checks': [{'id': 'loudness', 'measure': 'loudness_lufs', 'within': [{'row': 'loudness.integrated_lufs'}, {'row': 'loudness.tolerance_lu'}]},
+                                  {'id': 'true-peak', 'measure': 'true_peak_db', 'at_most': {'row': 'loudness.true_peak_max_db'}}]}
+            result = measure_a_cut.run(request, folder)
+        self.assertEqual([c['id'] for c in result['checks']], ['true-peak'])
+        self.assertEqual((result['stage'], result['left_for_the_other_stage']), ('preview', ['loudness']))
 
 
 if __name__ == '__main__':
@@ -549,3 +633,76 @@ class RoomJoin(unittest.TestCase):
         check = {'id': 'room-join', 'measure': 'room_join', 'at_most': 3}
         code, r = run(self.request(check, None), self.folder / 'w4')
         self.assertIn('timeline', json.dumps(r['checks'][0]))
+
+
+class KeptAnswers(unittest.TestCase):
+    """a measured answer is kept by what it was measured from (Kept): the same cut and request reuse it, a changed cut measures again, and
+    a segment check measures only the segments whose recipe (timeline entry, edit spine, overlays and geometry in its window) changed"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.folder = Path(cls.tmp.name)
+        cls.cut = made_cut(cls.folder)
+        cls.kept = cls.folder / 'kept'
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def measured(self, name, cut=None, timeline=TIMELINE, edit=None, checks=None):
+        req = self.folder / f'{name}.json'
+        req.write_text(json.dumps({'cut': str(cut or self.cut), 'timeline': timeline, 'spec': SPEC, 'rows': ROWS,
+                                   'checks': checks or [{'id': 'loudness', 'measure': 'loudness_lufs', 'within': [{'row': 'loudness.integrated_lufs'}, 3]},
+                                                        {'id': 'width', 'measure': 'probe', 'field': 'width', 'equals': 1080}],
+                                   'reuse': {'folder': str(self.kept / self._testMethodName)}, **({'edit': edit} if edit else {})}))
+        work = self.folder / f'{name}-work'
+        work.mkdir(exist_ok=True)
+        return run(req, work)
+
+    def test_the_same_cut_reuses_every_check_and_a_changed_cut_measures_again(self):
+        _, first = self.measured('first')
+        self.assertTrue(all('reused_from' not in c for c in first['checks']), first)
+        _, again = self.measured('again')
+        self.assertTrue(all(c.get('reused_from', '').startswith('1f:') for c in again['checks']), again)
+        self.assertEqual([c['value'] for c in again['checks']], [c['value'] for c in first['checks']])
+        other = self.folder / 'other.mp4'
+        subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-y', '-i', str(self.cut), '-af', 'volume=-6dB', '-c:v', 'copy', str(other)], check=True)
+        _, changed = self.measured('changed', cut=other)
+        self.assertTrue(all('reused_from' not in c for c in changed['checks']), 'a cut with other bytes is measured again')
+
+    def test_a_changed_limit_measures_that_check_again(self):
+        self.measured('limit-a')
+        _, got = self.measured('limit-b', checks=[{'id': 'loudness', 'measure': 'loudness_lufs', 'within': [{'row': 'loudness.integrated_lufs'}, 3]},
+                                                  {'id': 'width', 'measure': 'probe', 'field': 'width', 'equals': 1920}])
+        self.assertIn('reused_from', got['checks'][0])
+        self.assertNotIn('reused_from', got['checks'][1])
+        self.assertFalse(got['checks'][1]['passed'])
+
+    def test_without_a_folder_or_a_work_place_nothing_is_kept(self):
+        saved = os.environ.pop('WF_WORK_PLACE', None)
+        try:
+            self.assertIsNone(measure_a_cut.Kept({'cut': str(self.cut), 'checks': []}).folder)
+        finally:
+            if saved is not None:
+                os.environ['WF_WORK_PLACE'] = saved
+
+    def test_a_segment_check_measures_only_the_segments_whose_recipe_changed(self):
+        timeline = [dict(TIMELINE[0], span='a'), dict(TIMELINE[1], span='b')]
+        edit = {'encode': {'crf': 18}, 'spine': {'segments': [{'id': 'a', 'source': 'one.mp4', 'in': 0, 'out': 2.5},
+                                                              {'id': 'b', 'source': 'two.mp4', 'in': 0, 'out': 1}]}}
+        check = [{'id': 'picture', 'measure': 'span_picture', 'at_most': 2, 'limits': {'median_L': [0, 100], 'clipped_share_max': 1, 'cast_max': 100}}]
+        _, first = self.measured('seg-first', timeline=timeline, edit=edit, checks=check)
+        self.assertIn('detail', first['checks'][0], first['checks'][0])
+        self.assertTrue(all('reused_from' not in s for s in first['checks'][0]['detail']['spans']), first)
+        changed = json.loads(json.dumps(edit))
+        changed['spine']['segments'][1]['in'] = 0.5
+        other = self.folder / 'seg-other.mp4'
+        subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-y', '-i', str(self.cut), '-c', 'copy', '-metadata', 'title=v2', str(other)], check=True)
+        _, second = self.measured('seg-second', cut=other, timeline=timeline, edit=changed, checks=check)
+        c = second['checks'][0]
+        self.assertNotIn('reused_from', c, 'the cut changed, so the whole check is measured again')
+        spans = c['detail']['spans']
+        self.assertIn('reused_from', spans[0], 'segment a\'s recipe is unchanged')
+        self.assertNotIn('reused_from', spans[1], 'segment b\'s spine changed')
+        self.assertEqual(spans[0]['median_L'], first['checks'][0]['detail']['spans'][0]['median_L'])

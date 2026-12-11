@@ -376,6 +376,480 @@
      }
     ]
    }
+  },
+  {
+   "type": "record",
+   "id": "package::funnels-and-offers::tool::write-offer-rows",
+   "address": "package::funnels-and-offers::tool::write-offer-rows",
+   "path": [
+    "current-item",
+    "published-record"
+   ],
+   "payload": {
+    "kind": "ai-tool-descriptor",
+    "id": "tool:write-offer-rows",
+    "label": "Write offers and their price parts",
+    "status": "active",
+    "job": "Put an offer on sale or change its words, prices, bundle contents, variants and next offers in my pursuit database",
+    "description": "The single writer of offers and offer_price_parts. Give each row its id and only the fields to change. The original offer owner validates every supplied field against read-data/offer-columns.json, validates the whole resulting offer set, checks that the rows have not changed since they were read, and commits the schema, writer guard and requested upserts in one transaction. Omitted fields stay as they are. To retire an offer set for_sale false; it deletes nothing. The connection is handed privately by the engine and SQL runs through run-sql-in-my-database with that owner's transaction, timeout and page-word gates.",
+    "input_schema": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "database": {
+       "type": "string",
+       "minLength": 1,
+       "description": "The pursuit database; its connection is held under this name with -connection."
+      },
+      "credential_name": {
+       "type": "string",
+       "minLength": 1,
+       "description": "The held connection name, instead of database."
+      },
+      "offers": {
+       "type": "array",
+       "minItems": 1,
+       "items": {
+        "type": "object",
+        "required": [
+         "id"
+        ],
+        "properties": {
+         "id": {
+          "type": "string",
+          "minLength": 1
+         }
+        }
+       },
+       "description": "Offer ids and the fields to change. read-data/offer-columns.json is the one column schema."
+      },
+      "price_parts": {
+       "type": "array",
+       "minItems": 1,
+       "items": {
+        "type": "object",
+        "required": [
+         "id"
+        ],
+        "properties": {
+         "id": {
+          "type": "string",
+          "minLength": 1
+         }
+        }
+       },
+       "description": "Offer price-part ids and the fields to change, checked against the same column schema."
+      }
+     },
+     "oneOf": [
+      {
+       "required": [
+        "database"
+       ]
+      },
+      {
+       "required": [
+        "credential_name"
+       ]
+      }
+     ],
+     "anyOf": [
+      {
+       "required": [
+        "offers"
+       ]
+      },
+      {
+       "required": [
+        "price_parts"
+       ]
+      }
+     ]
+    },
+    "output_schema": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "written",
+      "offers_in_set"
+     ],
+     "properties": {
+      "written": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "offers",
+        "offer_price_parts"
+       ],
+       "properties": {
+        "offers": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "offer_price_parts": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        }
+       }
+      },
+      "offers_in_set": {
+       "type": "integer",
+       "minimum": 0
+      }
+     }
+    },
+    "invoke": {
+     "kind": "container",
+     "max_run_ms": 300000,
+     "may_reach": [],
+     "workdir": "/opt/funnels-and-offers",
+     "stdout": "json",
+     "run": [
+      "node",
+      "/opt/funnels-and-offers/do-work/write-offer-rows-in-database.mjs"
+     ],
+     "stdin": {
+      "input": {
+       "fill": {
+        "from": "input"
+       }
+      },
+      "cause": {
+       "fill": {
+        "from": "task",
+        "field": "cause.write_tag"
+       }
+      }
+     },
+     "key": [
+      {
+       "secret_name_from_input": "credential_name",
+       "fd": 3,
+       "only_when": {
+        "input": "credential_name",
+        "present": true
+       }
+      },
+      {
+       "secret_name_from_input": "database",
+       "held_suffix": "-connection",
+       "fd": 3,
+       "only_when": {
+        "input": "database",
+        "present": true
+       }
+      }
+     ],
+     "files": {
+      "package_files": [
+       {
+        "package": "funnels-and-offers",
+        "paths": [
+         "do-work/write-offer-rows.mjs",
+         "do-work/write-offer-rows-in-database.mjs",
+         "read-data/offer-columns.json",
+         "read-data/offer-variants.mjs"
+        ],
+        "at": "/opt/funnels-and-offers"
+       },
+       {
+        "package": "run-sql-in-my-database",
+        "paths": [
+         "do-work/run-sql.mjs",
+         "do-work/through-the-run-proxy.mjs",
+         "read-data/role-recipes.json",
+         "read-data/time-limits.json",
+         "read-data/page-words-door.json",
+         "what-this-tool-does-and-how-to-run-it.json"
+        ],
+        "at": "/opt/run-sql-in-my-database"
+       },
+       {
+        "packages": [
+         "pg"
+        ],
+        "at": "/opt/node_modules/pg"
+       },
+       {
+        "packages": [
+         "pg-connection-string"
+        ],
+        "at": "/opt/node_modules/pg-connection-string"
+       },
+       {
+        "packages": [
+         "pg-pool"
+        ],
+        "at": "/opt/node_modules/pg-pool"
+       },
+       {
+        "packages": [
+         "pg-protocol"
+        ],
+        "at": "/opt/node_modules/pg-protocol"
+       },
+       {
+        "packages": [
+         "pg-types"
+        ],
+        "at": "/opt/node_modules/pg-types"
+       },
+       {
+        "packages": [
+         "pg-int8"
+        ],
+        "at": "/opt/node_modules/pg-int8"
+       },
+       {
+        "packages": [
+         "postgres-array"
+        ],
+        "at": "/opt/node_modules/postgres-array"
+       },
+       {
+        "packages": [
+         "postgres-bytea"
+        ],
+        "at": "/opt/node_modules/postgres-bytea"
+       },
+       {
+        "packages": [
+         "postgres-date"
+        ],
+        "at": "/opt/node_modules/postgres-date"
+       },
+       {
+        "packages": [
+         "postgres-interval"
+        ],
+        "at": "/opt/node_modules/postgres-interval"
+       },
+       {
+        "packages": [
+         "xtend"
+        ],
+        "at": "/opt/node_modules/xtend"
+       },
+       {
+        "packages": [
+         "pgpass"
+        ],
+        "at": "/opt/node_modules/pgpass"
+       },
+       {
+        "packages": [
+         "split2"
+        ],
+        "at": "/opt/node_modules/split2"
+       }
+      ]
+     },
+     "packages": {
+      "pg": {
+       "version": "8.23.1",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/pg/-/pg-8.23.1.tgz",
+         "blake3": "d9fa473dbb66d6ebb3f9ed639504645825d90f0e581940545e394b97d540b827",
+         "checked_against": "https://registry.npmjs.org/pg/8.23.1"
+        }
+       }
+      },
+      "pg-connection-string": {
+       "version": "2.14.1",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/pg-connection-string/-/pg-connection-string-2.14.1.tgz",
+         "blake3": "3ebf322e73fbb3789b12506529485c3d34d2e0b496fa8b57ae0237dbfd605965",
+         "checked_against": "https://registry.npmjs.org/pg-connection-string/2.14.1"
+        }
+       }
+      },
+      "pg-pool": {
+       "version": "3.14.0",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/pg-pool/-/pg-pool-3.14.0.tgz",
+         "blake3": "936d28ee7461005bc3b8fdb2003e6333a7079d654e21fa3f83fb85f1fe08cd1e",
+         "checked_against": "https://registry.npmjs.org/pg-pool/3.14.0"
+        }
+       }
+      },
+      "pg-protocol": {
+       "version": "1.16.1",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/pg-protocol/-/pg-protocol-1.16.1.tgz",
+         "blake3": "3604bc8340c62cb2451d63bf49496831fcf157a0da3c759f3794f64223a4bbb4",
+         "checked_against": "https://registry.npmjs.org/pg-protocol/1.16.1"
+        }
+       }
+      },
+      "pg-types": {
+       "version": "2.2.0",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/pg-types/-/pg-types-2.2.0.tgz",
+         "blake3": "6c9524b7c592b94d3aad0399acf47ddf22c1eb53a24b9ae3ab14d4180a572945",
+         "checked_against": "https://registry.npmjs.org/pg-types/2.2.0"
+        }
+       }
+      },
+      "pg-int8": {
+       "version": "1.0.1",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/pg-int8/-/pg-int8-1.0.1.tgz",
+         "blake3": "8f4971d42324eae73a49354f8e120dce0a6a95e159316a753558fc4644512efa",
+         "checked_against": "https://registry.npmjs.org/pg-int8/1.0.1"
+        }
+       }
+      },
+      "postgres-array": {
+       "version": "2.0.0",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/postgres-array/-/postgres-array-2.0.0.tgz",
+         "blake3": "71fc338a8920999897cbaf581dc843d4ff3a910fe478f863b12c8a5da3dc0836",
+         "checked_against": "https://registry.npmjs.org/postgres-array/2.0.0"
+        }
+       }
+      },
+      "postgres-bytea": {
+       "version": "1.0.1",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/postgres-bytea/-/postgres-bytea-1.0.1.tgz",
+         "blake3": "d1b058156ca51001e64ebe0efea72ef9befe365ba66b4731f5b591052f060553",
+         "checked_against": "https://registry.npmjs.org/postgres-bytea/1.0.1"
+        }
+       }
+      },
+      "postgres-date": {
+       "version": "1.0.7",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/postgres-date/-/postgres-date-1.0.7.tgz",
+         "blake3": "005396786ab1c87c62c9f2422040e90711000bdf26d3d673e1073b9972e1a079",
+         "checked_against": "https://registry.npmjs.org/postgres-date/1.0.7"
+        }
+       }
+      },
+      "postgres-interval": {
+       "version": "1.2.0",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/postgres-interval/-/postgres-interval-1.2.0.tgz",
+         "blake3": "24a6078fab15e22e6ffc864acab92746d6bfcb0ee9569b0c2bed3d1fc12856f2",
+         "checked_against": "https://registry.npmjs.org/postgres-interval/1.2.0"
+        }
+       }
+      },
+      "xtend": {
+       "version": "4.0.2",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/xtend/-/xtend-4.0.2.tgz",
+         "blake3": "3ac366571ec5d13e6beb846cd1eeb69193d47d833a19f6cada5ccdd0fcb0a8be",
+         "checked_against": "https://registry.npmjs.org/xtend/4.0.2"
+        }
+       }
+      },
+      "pgpass": {
+       "version": "1.0.5",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/pgpass/-/pgpass-1.0.5.tgz",
+         "blake3": "d0f6f693abc27625c5ef62c1e75aa91cf0cf2769f74908bbdc541f748ad67a2d",
+         "checked_against": "https://registry.npmjs.org/pgpass/1.0.5"
+        }
+       }
+      },
+      "split2": {
+       "version": "4.2.0",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/split2/-/split2-4.2.0.tgz",
+         "blake3": "5e0899c8843b75de6d7326c029931a636b3d19e854d05e53967ffde6d6b92005",
+         "checked_against": "https://registry.npmjs.org/split2/4.2.0"
+        }
+       }
+      }
+     }
+    },
+    "needs": {
+     "expected_seconds": 30,
+     "network_egress": false,
+     "memory_mb": 256
+    },
+    "licence_class": "licence:maker-own",
+    "placements": [
+     "placement:small-container"
+    ],
+    "maker": "maker:funnels-and-offers",
+    "result_selector": "$.result",
+    "provenance": {
+     "source": "Recovered the existing offer owner, schema and tests without changing their bytes; added its missing catalog row and the current run-sql-in-my-database process transport."
+    },
+    "verify": [
+     {
+      "kind": "sample-run",
+      "input": {
+       "database": "sample-shop",
+       "offers": [
+        {
+         "id": "offer:bread-box",
+         "label": "Bread box",
+         "for_sale": true,
+         "price_options": [
+          {
+           "id": "price:bread-box-monthly",
+           "label": "$40 a month",
+           "amount_cents": 4000,
+           "currency": "usd",
+           "payment_timing": "subscription",
+           "interval": "month"
+          }
+         ]
+        }
+       ]
+      },
+      "held": {
+        "sample-shop": "postgresql://sample:made-up@database.invalid/shop"
+      },
+      "task": {
+       "cause": {
+        "write_tag": "task.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+       }
+      },
+      "laid_files": [
+       {
+        "path": "/opt/run-sql-in-my-database/do-work/run-sql.mjs",
+        "text": "import assert from 'node:assert/strict';\nexport async function runSql({ connection, input, cause }) {\n  assert.equal(connection, 'postgresql://sample:made-up@database.invalid/shop');\n  assert.equal(cause, 'task.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');\n  if (input.sql) return { rows: [{ offers: [], changed_at: null, count: 0 }] };\n  assert.equal(input.then, 'commit');\n  assert.ok(input.statements.some(s => s.sql === 'SELECT offer_rows_unchanged_since($1, $2)'));\n  assert.deepEqual(input.statements.find(s => s.sql === 'SELECT set_config($1, $2, true)').params, ['offers.writer', 'tool:write-offer-rows']);\n  return { rows: input.statements.map((s, statement) => ({ statement, rows: [{ id: s.params?.[0] }] })) };\n}\nexport function sayWithout(error) { return error.message; }\n"
+       }
+      ],
+      "output_selector": "$.result.written.offers",
+      "contains": "offer:bread-box"
+     }
+    ]
+   }
   }
  ]
 }

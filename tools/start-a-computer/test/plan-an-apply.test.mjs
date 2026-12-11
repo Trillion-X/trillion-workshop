@@ -66,9 +66,9 @@ test('a file that differs is planned as written and its unit as restarted, the o
 test('readsOnly sends the apply\'s reads and holds back every write, redirect, download and restart', async () => {
   const { run, sent } = computer({ '/etc/example': 'x\n' });
   const reads = readsOnly(run);
-  for (const command of ["if [ -f '/etc/example' ]; then cat '/etc/example'; else exit 3; fi", "test -x '/usr/bin/node'", "systemctl is-active --quiet 'example.service' || exit 3", "dpkg -s 'curl' >/dev/null 2>&1 || exit 3", "docker inspect --type container -f '{{.State.Status}}' 'old-build' >/dev/null 2>&1 || exit 3", "[ \"$(cat '/etc/cap.conf' 2>/dev/null)\" = 'x' ] || exit 3"]) await reads.run(null, command);
+  for (const command of ["if [ -f '/etc/example' ]; then cat '/etc/example'; else exit 3; fi", "test -x '/usr/bin/node'", "systemctl is-active --quiet 'example.service' || exit 3", "systemctl is-failed --quiet 'example.service' || exit 3", "dpkg -s 'curl' >/dev/null 2>&1 || exit 3", "docker inspect --type container -f '{{.State.Status}}' 'old-build' >/dev/null 2>&1 || exit 3", "[ \"$(cat '/etc/cap.conf' 2>/dev/null)\" = 'x' ] || exit 3"]) await reads.run(null, command);
   for (const command of ["cat > '/etc/example'", "test -d /x && rm -rf -- '/x'", "systemctl restart 'example.service'", "if [ -f '/a' ]; then curl -fsS https://example.test; fi", "cp -p '/a' '/b'", 'sh -s -- {}', "docker rm -f 'old-build'"]) assert.equal(await reads.run(null, command), '');
-  assert.equal(sent.length, 6);
+  assert.equal(sent.length, 7);
   assert.equal(reads.notRun.length, 7);
 });
 
@@ -77,6 +77,22 @@ test('plannedFrom reads the files, units and removals from held-back commands', 
     "install -d -m 0755 '/etc/x' && t=$(mktemp '/etc/x/.write.XXXXXX') && cat > \"$t\" && chmod 0644 \"$t\" && chown root:root \"$t\" && mv -f \"$t\" '/etc/x/a.conf'",
     "systemctl restart 'a.service'", "systemctl enable --now 'b.service' >/dev/null 2>&1", "rm -rf -- '/etc/old'", "systemctl restart 'a.service'",
   ]), { written: ['/etc/x/a.conf'], restarted: ['a.service', 'b.service'], removed: ['/etc/old'] });
+});
+
+test('readsOnly treats a Compose override path as a literal and still withholds chained writes', async () => {
+  const path = '/opt/app/example/docker-compose.override.yml';
+  const read = "if [ -f '" + path + "' ]; then cat '" + path + "'; else exit 3; fi";
+  const { run, sent } = computer({ [path]: 'services: {}\n' });
+  const reads = readsOnly(run);
+  assert.equal(await reads.run(null, read), 'services: {}\n');
+  const writes = [
+    read + ' && docker compose up -d',
+    read.replace('else exit 3;', "else docker rm -f 'example';"),
+    read.replace('/opt/app/example/docker-compose.override.yml', "/tmp/x' ]; then rm -f '/tmp/x"),
+  ];
+  for (const command of writes) assert.equal(await reads.run(null, command), '');
+  assert.deepEqual(sent, [read]);
+  assert.deepEqual(reads.notRun, writes);
 });
 
 test('a unit that names folder_mode has its state folder and folders at that mode: another mode is set up again with it, and a bad mode is refused', async () => {

@@ -16,16 +16,17 @@
  * 4. Failures name what was wrong (the times, the transcript) and exit non-zero.
  *
  * Usage: node cut-and-caption.mjs --video <address> [--from <seconds>] [--to <seconds>] --output <file.mp4>
- *          [--transcript <json>] [--transcript-from <seconds>] [--style <style id | json style row>]
+ *          [--transcript <json>] [--transcript-from <seconds>] [--style <style id | json style row>] [--final true]
+ * Without --final true the file is a preview: 540 rows tall, no more than 2 Mbps (the answer says mbps and preview true).
  * `--transcript-from` is where in the video the transcript's zero is: 0 for a transcript of the whole video, the
  * cut's start for a transcript of the cut's own audio.
  * Without --from and --to the whole video is kept (captioning a finished clip).
- * Prints the measured render (render-an-edit.mjs) with the expected length and the caption count on its last line.
+ * Prints { result } on its last line: the measured render (render-an-edit.mjs) with the expected length, the rate and the caption count.
  */
 import { execFileSync } from 'node:child_process';
 import { captionLinesForCut, wordsOf } from '../read-data/caption-lines.ts';
 import { captionAss, resolveCaptionStyle } from '../read-data/caption-styles.mjs';
-import { renderEdl } from './render-an-edit.mjs';
+import { renderEdl, renderPreview } from './render-an-edit.mjs';
 import { pathToFileURL } from 'node:url';
 import { readFileSync, realpathSync } from 'node:fs';
 
@@ -44,9 +45,10 @@ export function styleFromArgument(text) {
 export function cutCaptionEdl({ video, from, to, lines = [], style, width, height }) {
   if (typeof video !== 'string' || !video) throw new Error('A video address is needed.');
   if (!(Number.isFinite(from) && Number.isFinite(to) && from >= 0 && to > from)) throw new Error(`The cut must start at 0 or later and end after it starts; it was ${from} to ${to}.`);
-  // The output keeps the video's own frame size; without it the render would use its default canvas and stretch
-  // anything that is not that shape (a vertical clip, a square one).
-  const edl = { ...(width > 0 && height > 0 ? { encode: { width, height } } : {}), spine: { segments: [{ kind: 'clip', id: 'cut', source: video, in: from, out: to }] } };
+  // The edit keeps the video's own frame size; without it the render would use its default canvas and stretch
+  // anything that is not that shape (a vertical clip, a square one). A preview is this edit rendered by renderPreview.
+  const encode = { width, height };
+  const edl = { ...(width > 0 && height > 0 ? { encode } : {}), spine: { segments: [{ kind: 'clip', id: 'cut', source: video, in: from, out: to }] } };
   const ass = lines.length ? captionAss(lines, style, { width, height }) : undefined;
   if (ass) edl.subtitles = { ass };
   return edl;
@@ -82,8 +84,9 @@ if (import.meta.url === (process.argv[1] ? pathToFileURL(realpathSync(process.ar
     const transcriptFrom = Number(args.get('transcript-from') ?? 0);
     if (!Number.isFinite(transcriptFrom)) throw new Error('--transcript-from must be a number of seconds.');
     const lines = transcript ? captionLinesForCut(wordsOf(transcript), from, to, style.grouping, transcriptFrom) : [];
-    const edl = cutCaptionEdl({ video, from, to, lines, style, width, height });
-    process.stdout.write(`${JSON.stringify({ expected_duration_seconds: Math.round((to - from) * 1000) / 1000, ...renderEdl(edl, output), captions: lines.length })}\n`);
+    const preview = args.get('final') !== 'true';
+    const rendered = (preview ? renderPreview : renderEdl)(cutCaptionEdl({ video, from, to, lines, style, width, height }), output);
+    process.stdout.write(`${JSON.stringify({ result: { expected_duration_seconds: Math.round((to - from) * 1000) / 1000, ...rendered, preview, captions: lines.length } })}\n`);
   } catch (error) {
     process.stderr.write(`${error.message}\n`);
     process.exit(1);

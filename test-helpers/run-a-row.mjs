@@ -74,8 +74,10 @@ function fill(template, sources) {
   if (template === null || typeof template !== 'object') return template;
   if (template.fill) {
     if (template.fill.fetch) throw new Unfillable('it fetches an input file, which this runner does not');
+    if (!Object.hasOwn(sources,template.fill.from)) throw new Unfillable(`this runner has no fill source ${template.fill.from}`);
     const value = at(sources[template.fill.from], template.fill.field);
-    if (value === undefined) throw new Unfillable(`the sample has no ${template.fill.from}.${template.fill.field ?? ''}`);
+    // Native Filler::fill returns None for a missing fact; the enclosing object
+    // omits that field. This matters for adapters projecting optional input.
     return value;
   }
   if ('const' in template && Object.keys(template).length === 1) return template.const;
@@ -97,14 +99,20 @@ function fill(template, sources) {
 let packageFiles = null;
 const laidByTheEngine = () => (packageFiles ??= existsSync(join(root, 'package-files.json')) ? JSON.parse(readFileSync(join(root, 'package-files.json'), 'utf8')) : {});
 
-function lay(specs, there) {
+// The engine lays a row out with its items in package-files.json (test-helpers/write-package-files.mjs): the card's own
+// items, then every file its programs reach through relative imports in other tools (the one main guard,
+// tools/shared-code/src/started-as-this-program.mjs, among them) and the npm packages its bare imports need. A row that
+// file does not name is laid by its card.
+export const laidSpecs = row => laidByTheEngine()[row.id] ?? [row.invoke?.files?.package_files ?? []].flat();
+
+export function lay(specs, there) {
   for (const spec of specs) {
     if (spec.packages !== undefined) {
       // A pinned library of this checkout's node_modules is laid as the module form lays it; any other pin (a wheel) is not here.
       for (const pinned of spec.packages) {
         const library = String(pinned).replace(/^node_modules\//, '');
         if (library === pinned) continue;
-        lay([{ module: library, paths: spec.paths, at: spec.at }], there);
+        lay([{ module: library, paths: spec.paths ?? ['.'], at: spec.at }], there);
       }
       continue;
     }
@@ -222,10 +230,7 @@ export async function runRow(row, sampleInput, sample = {}) {
   const why = cannotRun(row);
   if (why) return { cannot: why };
   const { invoke } = row;
-  // The engine lays a row out with its items in package-files.json (test-helpers/write-package-files.mjs): the card's own
-  // items, then every file its programs reach through relative imports in other tools (the one main guard,
-  // tools/shared-code/src/started-as-this-program.mjs, among them). A row that file does not name is laid by its card.
-  const specs = laidByTheEngine()[row.id] ?? [invoke.files?.package_files ?? []].flat();
+  const specs = laidSpecs(row);
   // The real path of the temp folder: on macOS it is reached through the /var link, and a program that runs only when
   // it is the started script (argv[1] equal to its own module path) would otherwise do nothing and print nothing.
   const there = mkdtempSync(join(realpathSync(tmpdir()), 'workshop-row-'));
@@ -286,7 +291,10 @@ export async function runRow(row, sampleInput, sample = {}) {
     for (const [name, script] of Object.entries(standIns)) writeFileSync(join(standInFolder, name), `#!/bin/sh\n${script}\n`, { mode: 0o755 });
     let argv, stdin, rights;
     try {
-      argv = fill(invoke.run, { input, task }).map(word => placed(word, specs, there));
+      // A declared output (invoke.outputs, its path or folder) is written inside the run's own root, as the engine's container
+      // writes it: a word naming it is placed under the folder that stands for `/`, like a laid file.
+      const outputsAt = (invoke.outputs ?? []).map(output => ({ at: output.path ?? output.folder }));
+      argv = fill(invoke.run, { input, task }).map(word => placed(word, [...specs, ...outputsAt], there));
       // `stdin` hands the program a standard input verbatim instead of the row's own fill: only for a test that proves
       // the program refuses what the engine's fill would never build.
       stdin = 'stdin' in sample ? placedGrants(sample.stdin) : invoke.stdin === undefined ? undefined : fill(invoke.stdin, { input, task });
@@ -333,7 +341,7 @@ export async function runRow(row, sampleInput, sample = {}) {
     }
     const workdir = invoke.workdir ? join(there, invoke.workdir) : there;
     mkdirSync(workdir, { recursive: true });
-    for (const output of invoke.outputs ?? []) mkdirSync(dirname(join(there, output.path)), { recursive: true });
+    for (const output of invoke.outputs ?? []) mkdirSync(dirname(join(there, output.path ?? output.folder)), { recursive: true });
     const stdio = ['pipe', 'pipe', 'pipe'];
     if (fake) stdio[invoke.records.fd ?? 3] = openSync(fake.descriptor, 'r');
     for (const [fd, read] of piped) stdio[fd] = read;

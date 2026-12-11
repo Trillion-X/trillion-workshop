@@ -1,11 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ensureServiceUsagePricing, pinServiceResourceTerms, serviceUsageResources } from '../../shared-code/src/service-resource-pricing.mjs';
-// Consumer test uses the real Workshop functions, records/CAS and pricing rules.
-import { manageUsagePricing, priceResourceUsage } from '../../take-payments/do-work/resource-usage.mjs';
-function owner(){const records=new Map(),requests=new Map(),calls=[];
- const door={async read(type,id){const r=records.get(id);return r?.type===type?structuredClone(r.value):null;},async *list({type,reverse,below}={}){assert.equal(reverse,true);for(const[id,row]of [...records].sort(([a],[b])=>b.localeCompare(a)))if(row.type===type&&(!below||id<below))yield{id,...structuredClone(row)};},async write(rows,{key}={}){if(requests.has(key))return requests.get(key);for(const r of rows)if(Object.hasOwn(r,'expected'))assert.deepEqual(records.get(r.id)??null,r.expected);for(const r of rows)records.set(r.id,{type:r.type,value:structuredClone(r.value)});requests.set(key,{changed:true});return{changed:true};}};
- const runTool=async(id,input)=>{calls.push({id,input});if(id==='tool:manage-usage-pricing')return manageUsagePricing(input,{door});if(id==='tool:price-resource-usage')return priceResourceUsage(input);throw Error('unexpected tool');};return{runTool,records,calls};
+// Consumer test uses the real Workshop functions and pricing rules. The pricing tool reads no store since b5d578ebea
+// (Nov 19 2026): its caller hands in the rows it read (current, rows) and writes back the answer's keep. The runTool
+// bound here is that caller over a made-up seller's store, as the person's AI is.
+import { manageUsagePricing, priceResourceUsage, usageRecordTypes } from '../../take-payments/do-work/resource-usage.mjs';
+function owner(){const records=new Map(),calls=[];
+ const newestFirst=type=>[...records].filter(([,row])=>row.type===type).sort(([a],[b])=>b.localeCompare(a)).map(([id,row])=>({id,type:row.type,value:structuredClone(row.value)}));
+ const head=ruleId=>{const row=records.get(`${usageRecordTypes.rule}:${encodeURIComponent(ruleId)}`);return row?structuredClone(row.value):null;};
+ const priorReceipt=key=>newestFirst(usageRecordTypes.receipt).find(row=>row.value.request_key===key)?.value;
+ const manage=input=>{
+  const handed=input.action==='list'?{...input,rows:newestFirst(input.versions?usageRecordTypes.ruleVersion:usageRecordTypes.rule)}
+   :{...input,current:head(input.rule_id),...(input.request_key&&priorReceipt(input.request_key)?{prior_receipt:priorReceipt(input.request_key)}:{})};
+  const{keep=[],...answer}=manageUsagePricing(handed);
+  for(const row of keep)records.set(row.id,{type:row.type,value:structuredClone(row.value)});
+  return answer;
+ };
+ const runTool=async(id,input)=>{calls.push({id,input});if(id==='tool:manage-usage-pricing')return manage(input);if(id==='tool:price-resource-usage')return priceResourceUsage(input);throw Error('unexpected tool');};return{runTool,records,calls};
 }
 const at='2026-10-31T12:00:00Z';
 test('new source-read contracts explicitly include zero by default and never claim a funding receipt',async()=>{

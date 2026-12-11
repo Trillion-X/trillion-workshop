@@ -10,6 +10,7 @@ a reason counts as preserved and stays visible. --check exits 1 unless every jud
 threshold, no unexcused word was inserted and every slot fill has a source.
 """
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -51,7 +52,7 @@ def main(argv=None):
         settings = tool_settings(a.settings_record, parse_scopes(a.scope)) if a.settings_record else None
         reg = registry_for(tpl.get("registry"), None, settings)
         exc = load_json(a.exceptions, "exceptions file") if a.exceptions else []
-        out = drift(tpl, load_target(a.target), reg, a.root or str(Path.cwd()), exc, a.threshold, a.column)
+        out = drift(tpl, load_target(a.target), reg, a.root or str(Path(os.environ.get("WF_WORK_PLACE") or ".").resolve()), exc, a.threshold, a.column)
         rep = out["notes"]["drift"]
         rep["target"] = a.target if rep["target"] == "script text" else rep["target"]
         print(render_drift_text(rep, a.lines))

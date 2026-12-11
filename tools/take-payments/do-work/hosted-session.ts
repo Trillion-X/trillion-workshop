@@ -3,6 +3,7 @@ import { paymentScheduleFromTheWire } from '../read-data/when-money-is-taken.ts'
 import webhookEventMap from '../read-data/webhook-event-map.json' with { type: 'json' };
 import { checkoutPaymentIntentMetadata } from './map-webhook-event.mjs';
 import { ORDER_LINES_KEY } from '../read-data/order-lines.mjs';
+import { quoteMetadataFrom, signedQuoteMetadataOf, SIGNED_QUOTE_METADATA_KEYS } from '../read-data/signed-quote-receipt.mjs';
 import {
   howStripeTakesASchedule,
   whatTheCheckoutDoes,
@@ -66,8 +67,12 @@ export type CreateHostedSessionInput = {
     offer_id?: string;
     price_option_id?: string;
     validated_amount_cents?: number;
-    /** The payment owner's encoded one-time order receipt. */
+    /** The payment owner's encoded order receipt and quoted per-item terms. */
     order_lines?: string;
+    order_terms?: string;
+    order_recurring_cents?: string;
+    /** Receipt from the bound, original signed commerce authority, not buyer metadata. */
+    quote_receipt?: { attemptId: string; quoteReservationId: string; policyHash: string; effectsHash: string; subject: string };
     /** Authoritative total expected on the first subscription invoice. */
     initial_amount_cents?: number;
     cadence?: string;
@@ -264,6 +269,10 @@ export function sessionRequestBody(session: CreateHostedSessionInput['session'])
   const metadata = callerMetadataOf(session.metadata);
   if (offerId) metadata.offer_id = offerId;
   if (clientRef) metadata.checkout_attempt_id = clientRef;
+  if (session.quote_receipt) {
+    if (session.quote_receipt.attemptId !== clientRef) throw new HostedSessionError('The admitted quote belongs to a different checkout attempt.', 400);
+    Object.assign(metadata, signedQuoteMetadataOf(session.quote_receipt));
+  }
   if (unitCount > 0) metadata.unit_count = String(unitCount);
   const priceOptionId = text(session.price_option_id);
   const validatedAmountCents = positiveInt(session.validated_amount_cents);
@@ -276,6 +285,11 @@ export function sessionRequestBody(session: CreateHostedSessionInput['session'])
   if (session.order_lines) {
     metadata[ORDER_LINES_KEY] = session.order_lines;
     metadata.order_currency = currency;
+    if (session.order_terms) {
+      metadata.order_version = '2';
+      metadata.order_terms = session.order_terms;
+      metadata.order_recurring_cents = session.order_recurring_cents ?? '0';
+    }
   }
 
   const body: Record<string, unknown> = {
@@ -388,9 +402,10 @@ function subscriptionRecurringCents(subscription: Record<string, unknown>): numb
 
 /** The keys this file writes into a checkout session's and its subscription's metadata for the grant path. A caller's metadata may not use them. */
 const GRANT_METADATA_KEYS = [
+  ...SIGNED_QUOTE_METADATA_KEYS,
   'offer_id', 'checkout_attempt_id', 'unit_count', 'price_option_id', 'validated_amount_cents', 'cadence',
   'initial_amount_cents', 'installment_count', 'installments_paid', 'customer_email',
-  ORDER_LINES_KEY, 'order_currency',
+  ORDER_LINES_KEY, 'order_currency', 'order_version', 'order_terms', 'order_recurring_cents',
 ];
 
 /** The caller's metadata, checked against Stripe's limits and kept apart from the grant keys above. */
@@ -454,10 +469,30 @@ export async function createHostedSession(input: unknown, { send }: { send: Send
  */
 export async function readHostedSession(input: unknown, { send }: { send: Send }): Promise<HostedSessionResult> {
   const row = isRecord(input) ? input : {};
-  const sessionId = text(row.provider_session_id ?? row.session_id ?? row.id);
-  if (!sessionId) throw new HostedSessionError('provider_session_id is required.', 400);
+  let sessionId = text(row.provider_session_id ?? row.session_id ?? row.id);
+  const subscriptionRef = text(row.subscription_id);
+  // A verified invoice can arrive before its completed-checkout row. Recover
+  // only the session for that exact provider subscription, never the buyer's
+  // newest checkout. The following ordinary reads still prove its actual terms.
+  if (!sessionId) {
+    if (!subscriptionRef) throw new HostedSessionError('provider_session_id is required.', 400);
+    if (!/^sub_[A-Za-z0-9_]+$/.test(subscriptionRef)) {
+      throw new HostedSessionError('subscription_id must name the verified Stripe subscription.', 400);
+    }
+    const page = await call(send, 'operation:list-sessions', { subscription: subscriptionRef, status: 'complete', limit: '2' });
+    const candidates = Array.isArray(page.data) ? page.data : [];
+    if (page.has_more === true || candidates.length !== 1 || !isRecord(candidates[0])
+      || text(candidates[0].subscription) !== subscriptionRef || text(candidates[0].status) !== 'complete'
+      || !/^cs_[A-Za-z0-9_]+$/.test(text(candidates[0].id))) {
+      throw new HostedSessionError('Stripe did not identify one completed checkout for the verified subscription.');
+    }
+    sessionId = text(candidates[0].id);
+  }
 
   const session = await call(send, 'operation:read-session', null, { ref: sessionId });
+  if (subscriptionRef && text(session.subscription) !== subscriptionRef) {
+    throw new HostedSessionError('The checkout belongs to a different subscription.');
+  }
 
   const result = toResult(session);
   result.created = typeof session.created === 'number' && Number.isSafeInteger(session.created)
@@ -588,7 +623,10 @@ export type CompletedCheckout = {
   payment_intent: string | null;
   invoice_id: string | null;
   journey_visitor: string | null;
-  order_receipt?: { order_lines: unknown; order_currency: unknown; validated_amount_cents: unknown; payment_status: unknown };
+  quote_metadata?: Record<string, unknown>;
+  payment_status?: string | null;
+  order_receipt?: { order_lines: unknown; order_currency: unknown; validated_amount_cents: unknown; payment_status: unknown;
+    order_version?: unknown; order_terms?: unknown; order_recurring_cents?: unknown; cadence?: unknown };
 };
 
 /**
@@ -637,9 +675,13 @@ export async function listCompletedHostedSessions(input: unknown, { send }: { se
         payment_intent: text(candidate.payment_intent) || null,
         invoice_id: text(candidate.invoice) || null,
         journey_visitor: text(metadata.journey_visitor) || null,
+        ...(quoteMetadataFrom(metadata) ? { quote_metadata: quoteMetadataFrom(metadata), payment_status: text(candidate.payment_status) || null } : {}),
         ...(Object.hasOwn(metadata, ORDER_LINES_KEY) ? { order_receipt: {
           order_lines: metadata[ORDER_LINES_KEY], order_currency: metadata.order_currency,
           validated_amount_cents: metadata.validated_amount_cents, payment_status: candidate.payment_status,
+          ...(metadata.order_version || Object.hasOwn(metadata, 'order_terms') || Object.hasOwn(metadata, 'order_recurring_cents')
+            ? { order_version: metadata.order_version, order_terms: metadata.order_terms,
+                order_recurring_cents: metadata.order_recurring_cents, cadence: metadata.cadence } : {}),
         } } : {}),
       });
     }

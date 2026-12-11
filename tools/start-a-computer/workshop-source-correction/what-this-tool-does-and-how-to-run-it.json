@@ -1,0 +1,212 @@
+{
+  "kind": "tool-cards",
+  "record_set": "workshop-source-correction-cards",
+  "records": [
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "status": "active",
+        "licence_class": "licence:maker-own",
+        "maker": "maker:start-a-computer",
+        "id": "tool:prepare-the-reviewed-workshop-task-correction",
+        "label": "Prepare the reviewed Workshop task correction",
+        "job": "Derive a separate immutable source from the currently kept Workshop and apply only the reviewed task-preparation correction, preserving the original source and its runtime dependencies",
+        "description": "Prepare only: this never places source, deploys a program, starts an AI or reads a held value. The packaged correction fixes exactly the six reviewed PR515 files and requires its exact current parent and before blobs. Give the SHA-256 of the current workshop.json bytes, computer.use-git-in-a-folder.folder for that exact Workshop checkout, and computer.read-a-folder.folder for the native tool-places folder holding workshop.json. It derives an independent local clone in this tool's kept state, retains the source's existing Git hooks and identity, copies only declared dependency/page runtime entries, refuses unexpected source drift, runs the fixed planner regression files, verifies all tracked source and copied runtime file bytes, preserves existing external dependency link targets, and freezes the result. It returns the candidate path and commit with placed:false. Adoption remains a separate owner tools:place operation after a fresh expected-entry read. Native capability is explicit for the existing Git hooks and already-installed dependency links outside the checkout; no command, environment, patch or held-key name comes from input.",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "expected_entry_sha256",
+            "computer"
+          ],
+          "properties": {
+            "expected_entry_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "description": "SHA-256 of the exact current workshop.json bytes, independently read before this preparation."
+            },
+            "computer": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "use-git-in-a-folder",
+                "read-a-folder"
+              ],
+              "properties": {
+                "use-git-in-a-folder": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "folder"
+                  ],
+                  "properties": {
+                    "folder": {
+                      "type": "string",
+                      "minLength": 1,
+                      "pattern": "^/"
+                    }
+                  }
+                },
+                "read-a-folder": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "folder"
+                  ],
+                  "properties": {
+                    "folder": {
+                      "type": "string",
+                      "minLength": 1,
+                      "pattern": "^/"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "prepared",
+            "placed",
+            "source",
+            "commit",
+            "parent",
+            "changed_paths",
+            "checks",
+            "original_source_unchanged"
+          ],
+          "properties": {
+            "prepared": {
+              "const": true
+            },
+            "placed": {
+              "const": false
+            },
+            "source": {
+              "type": "string"
+            },
+            "commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "parent": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "changed_paths": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "checks": {
+              "type": "object"
+            },
+            "original_source_unchanged": {
+              "const": true
+            }
+          }
+        },
+        "invoke": {
+          "kind": "computer",
+          "capabilities": [
+            "use-git-in-a-folder",
+            "read-a-folder",
+            "use-this-computer-as-you",
+            "read-processes"
+          ],
+          "max_run_ms": 900000,
+          "kept_folder": true,
+          "may_reach": [],
+          "workdir": "/opt/workshop-source-correction",
+          "stdout": "json",
+          "programs": {
+            "node": {
+              "fetch": {
+                "macos-aarch64": {
+                  "url": "https://nodejs.org/dist/v26.13.0/node-v26.13.0-darwin-arm64.tar.gz",
+                  "version": "26.13.0",
+                  "blake3": "83953e43803ef8cc00a350d6bc55d5f466281ea51268c8d06740dde84b8e3333",
+                  "executable": "bin/node",
+                  "checked_against": "https://nodejs.org/dist/v26.13.0/SHASUMS256.txt"
+                },
+                "macos-x86_64": {
+                  "url": "https://nodejs.org/dist/v26.13.0/node-v26.13.0-darwin-x64.tar.gz",
+                  "version": "26.13.0",
+                  "blake3": "be2a02e1ee47044688e916fa5950836e3082cbf935abe0f0d066aefc6f400daf",
+                  "executable": "bin/node",
+                  "checked_against": "https://nodejs.org/dist/v26.13.0/SHASUMS256.txt"
+                },
+                "linux-x86_64": {
+                  "url": "https://nodejs.org/dist/v26.13.0/node-v26.13.0-linux-x64.tar.gz",
+                  "version": "26.13.0",
+                  "blake3": "fe87dbd0d76de1168c42ae26a2a0eee3aabd698b641e126dfae1f497c8dfa102",
+                  "executable": "bin/node",
+                  "checked_against": "https://nodejs.org/dist/v26.13.0/SHASUMS256.txt"
+                },
+                "linux-aarch64": {
+                  "url": "https://nodejs.org/dist/v26.13.0/node-v26.13.0-linux-arm64.tar.gz",
+                  "version": "26.13.0",
+                  "blake3": "33e1c0deeca64f313b18beca4c00a406cb21b5d1aa9bbb3d6e4bd995af2cf424",
+                  "executable": "bin/node",
+                  "checked_against": "https://nodejs.org/dist/v26.13.0/SHASUMS256.txt"
+                }
+              }
+            },
+            "git": {
+              "search": "git",
+              "search_path": [
+                "/Library/Developer/CommandLineTools/usr/bin",
+                "/Applications/Xcode.app/Contents/Developer/usr/bin",
+                "/opt/homebrew/bin",
+                "/usr/local/bin",
+                "/usr/bin"
+              ]
+            }
+          },
+          "run": [
+            "node",
+            "/opt/workshop-source-correction/prepare-workshop-correction.mjs",
+            {
+              "fill": {
+                "from": "task",
+                "field": "grants.use-git-in-a-folder.folder"
+              }
+            },
+            {
+              "fill": {
+                "from": "task",
+                "field": "grants.read-a-folder.folder"
+              }
+            },
+            {
+              "fill": {
+                "from": "task",
+                "field": "kept_folder"
+              }
+            }
+          ],
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "files": {
+            "package_files": [
+              {
+                "package": "workshop-source-correction",
+                "paths": [
+                  "prepare-workshop-correction.mjs",
+                  "task-preparation-correction.json"
+                ],
+                "at": "/opt/workshop-source-correction"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

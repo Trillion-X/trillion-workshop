@@ -57,7 +57,7 @@ test('the layering job renders sounds and pictures over a real video', { timeout
       '--sounds', JSON.stringify([{ file: at('music.wav'), start: 0, volume: 0.5, fade_in: 0.5, fade_out: 0.5, duck: true }]),
       '--pictures', JSON.stringify([{ file: at('logo.png'), start: 0, x: 1, y: 0, size: 0.25 }]),
       '--output', at('layered.mp4')], { encoding: 'utf8' }).trim().split('\n').at(-1);
-    const result = JSON.parse(out);
+    const result = JSON.parse(out).result;
     assert.equal(result.width, 320);
     assert.equal(result.has_audio, true);
     assert.ok(Math.abs(result.duration_seconds - result.expected_duration_seconds) < 0.3, out);

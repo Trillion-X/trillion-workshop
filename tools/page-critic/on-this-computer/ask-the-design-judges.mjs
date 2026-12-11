@@ -63,6 +63,9 @@ const IN_PAGE = String.raw`
   const box = element => { const b = element.getBoundingClientRect(); return { left: Math.round(b.left), right: Math.round(b.right), width: Math.round(b.width), top: Math.round(b.top + scrollY), height: Math.round(b.height), middle_x: Math.round(b.left + b.width / 2), middle_y: Math.round(b.top + b.height / 2) }; };
   const firstShown = selectors => { for (const selector of selectors) for (const element of document.querySelectorAll(selector)) if (shown(element)) return element; return null; };
   const allShown = selectors => [...new Set(selectors.flatMap(selector => [...document.querySelectorAll(selector)]))].filter(shown);
+  // A disabled control is shown information, not an available pointer target. Native :disabled includes a disabled
+  // fieldset (and its first-legend exception); aria-disabled and inert can belong to the control's containing region.
+  const pressable = element => !element.matches(':disabled') && !element.closest('[aria-disabled="true"], [inert]');
   // Words drawn in a box of a pixel or two are for screen readers only (a visually hidden label), not shown copy, so
   // the shown words of an element leave out every such descendant (a plan line's "Included:" said to a screen reader).
   const hiddenLabel = element => { const b = element.getBoundingClientRect(); return b.width <= 2 || b.height <= 2; };
@@ -106,7 +109,7 @@ async function controlHitAreas(page, reads) {
   const readings = [], notRead = [];
   try {
     const listed = await page.send('Runtime.evaluate', { objectGroup: group, returnByValue: false,
-      expression: inPage("return allShown(args.controls).filter(control => getComputedStyle(control).display !== 'inline');", reads) });
+      expression: inPage("return allShown(args.controls).filter(pressable).filter(control => getComputedStyle(control).display !== 'inline');", reads) });
     if (listed.exceptionDetails) throw new Error(listed.exceptionDetails.text);
     const { result: properties } = await page.send('Runtime.getProperties', { objectId: listed.result.objectId, ownProperties: true });
     for (const property of properties.filter(one => /^\d+$/.test(one.name))) {
@@ -318,7 +321,7 @@ const READERS = {
   async controls(page, reads) {
     if (reads.minimum_hit_size !== undefined) return controlHitAreas(page, reads);
     // A link set inside a sentence (display inline) is exempt from the size rule (WCAG 2.5.8, its inline exception).
-    const read = await evaluate(page, inPage(`return allShown(args.controls).filter(control => getComputedStyle(control).display !== 'inline').map(control => { const at = box(control); return { text: (words(control) || control.getAttribute('aria-label') || '').slice(0, 40), width: at.width, height: at.height, smaller: Math.min(at.width, at.height) }; });`, reads));
+    const read = await evaluate(page, inPage(`return allShown(args.controls).filter(pressable).filter(control => getComputedStyle(control).display !== 'inline').map(control => { const at = box(control); return { text: (words(control) || control.getAttribute('aria-label') || '').slice(0, 40), width: at.width, height: at.height, smaller: Math.min(at.width, at.height) }; });`, reads));
     if (!read.length) return { readings: [], why: 'no shown control the selectors name' };
     return { readings: read.map(control => ({ values: control, where: control.text })) };
   },
@@ -357,7 +360,9 @@ const READERS = {
   // Every shown piece of words inside the scopes: its text, its tag and the heading or button it is drawn in (in_tag), how many words, whether it is a whole sentence, whether it
   // sits right above or below a heading (a label line), whether its own box cuts it off, and whether it ends in an
   // ellipsis or opens with a joining word. reads: { scopes: [selectors], skip_inside: [selectors], headings: selector,
-  // heading_scale, include_headings, skip_tags: [tag names never read as a line], most_words, joining_words: [words], most }
+  // heading_scale, include_headings, skip_tags: [tag names never read as a line], most_words, joining_words: [words], most.
+  // Optional subject_roots add a separate complete history per matching container; optional context_headings and
+  // context_paragraphs add the literal adjacent heading and paragraphs. Neither changes the global before or removes a line. }
   async 'text-lines'(page, reads) {
     const read = await evaluate(page, inPage(`
       const skip = args.skip_inside.join(', ');
@@ -377,29 +382,88 @@ const READERS = {
       // The words shown before each line, in page order, so a judge can tell whether a thing the line names was introduced.
       const trail = [];
       const spoken = new Set();
+      // Optional subject context is separate from the page-wide history. It never excludes a reading.
+      const subjectTrails = new Map();
+      const subjectSelector = (args.subject_roots ?? []).join(', ');
+      const subjects = subjectSelector ? [...document.querySelectorAll(subjectSelector)] : [];
+      // A paragraph's inline children format one reading. Copy only their shown text: an unseen label or a pending
+      // face must not become copy merely because its paragraph is shown. A visible aria-hidden span is still drawn copy.
+      const inlineWords = unit => {
+        const parts = [];
+        const visit = node => {
+          if (node.nodeType === 3) { parts.push(node.textContent); return; }
+          if (node.nodeType !== 1) return;
+          const look = getComputedStyle(node);
+          if (node !== unit && (look.display === 'none' || look.visibility === 'hidden' || Number(look.opacity) <= 0)) return;
+          // A shown line break has no width of its own; decide it before the box-size test for hidden labels.
+          if (node.tagName === 'BR') { parts.push('\\n'); return; }
+          if (node !== unit && look.display !== 'contents' && (!shown(node) || hiddenLabel(node))) return;
+          // innerText separates block children but not adjacent inline text (a price and its cadence). Preserve that
+          // rendered boundary when excluding hidden descendants; display:contents contributes its visible children.
+          const separate = node !== unit && look.display !== 'contents' && !/^(inline|ruby)/.test(look.display);
+          if (separate) parts.push('\\n');
+          for (const child of node.childNodes) visit(child);
+          if (separate) parts.push('\\n');
+        };
+        visit(unit);
+        return parts.join('').trim().replace(/\\s+/g, ' ');
+      };
+      const contextShown = element => shown(element) && !hiddenLabel(element);
+      // Literal adjacent structure, only when a rule asks for it. It does not decide whether the author sounds doubtful.
+      const adjacentContext = unit => {
+        const empty = { context_heading: '', context_after: '', context_complete: false };
+        if (!args.context_headings) return empty;
+        let heading = unit.matches(args.context_headings) ? unit : null;
+        if (!heading && unit.matches('h1, h2, h3, h4, h5, h6')) return empty;
+        if (!heading) for (let before = unit.previousElementSibling; before; before = before.previousElementSibling) {
+          if (before.matches('h1, h2, h3, h4, h5, h6')) { if (before.matches(args.context_headings) && contextShown(before)) heading = before; break; }
+        }
+        if (!heading) return empty;
+        const after = []; let complete = true;
+        for (let next = heading.nextElementSibling; next; next = next.nextElementSibling) {
+          if (next.matches('h1, h2, h3, h4, h5, h6')) break;
+          if (!contextShown(next)) continue;
+          if (!next.matches(args.context_paragraphs ?? 'p')) { complete = false; continue; }
+          const text = inlineWords(next); if (text) after.push(text);
+        }
+        return { context_heading: inlineWords(heading), context_after: after.join('\\n'), context_complete: complete && after.length > 0 };
+      };
       const lineValues = ${lineValues.toString()};
       for (const scope of inScopes(args.scopes)) for (const element of [scope, ...scope.querySelectorAll('*')]) {
         if (seen.has(element) || !shown(element)) continue;
         if (![...element.childNodes].some(node => node.nodeType === 3 && node.textContent.trim())) continue;
         seen.add(element);
         if (hiddenLabel(element)) continue;
-        const before = trail.slice(-args.before_words).join(' ');
-        trail.push(...[...element.childNodes].filter(node => node.nodeType === 3).map(node => node.textContent).join(' ').trim().split(/\\s+/).filter(Boolean));
-        if ((!args.include_headings && element.closest(args.headings)) || (skip && element.closest(skip)) || (args.skip_tags ?? []).includes(element.tagName.toLowerCase())) continue;
-        // A heading, or a button drawn as one line of words, is read as one line, its whole words, however many inner blocks
-        // draw them (a headline with one highlighted word is one claim, not two); a button laid out as a card of several lines
-        // keeps its lines. in_tag names the heading or button, else the element's own tag.
-        const label = element.closest('button');
-        const whole = element.closest('h1, h2, h3, h4, h5, h6') ?? (label && !/\\n/.test((label.innerText || '').trim()) ? label : null);
+        // A heading, paragraph, or single-line control is one complete reading, however many inline children draw it.
+        // A multiline control laid out as a card keeps its lines. Identity is the DOM node, never the text: two separate
+        // CTAs with equal words remain two readings. The history stays global across sections and overlapping scopes.
+        const label = element.closest('button, a');
+        const whole = element.closest('h1, h2, h3, h4, h5, h6') ?? element.closest('p')
+          ?? (label && !/\\n/.test((label.innerText || '').trim()) ? label : null);
         if (whole && spoken.has(whole)) continue;
         if (whole) spoken.add(whole);
         const unit = whole ?? element;
-        const text = words(unit); if (!text) continue;
-        const style = getComputedStyle(element);
+        const text = whole ? inlineWords(unit) : words(unit); if (!text) continue;
+        const before = trail.slice(-args.before_words).join(' ');
+        const subject = subjectSelector ? unit.closest(subjectSelector) : null;
+        const subjectTrail = subject ? (subjectTrails.get(subject) ?? []) : null;
+        const subjectTitle = subject ? [...subject.querySelectorAll('h1, h2, h3, h4, h5, h6, strong')].find(title => contextShown(title) && title.closest(subjectSelector) === subject) : null;
+        const subjectValues = {
+          subject_number: subject ? subjects.indexOf(subject) + 1 : 0,
+          subject_heading: subjectTitle ? inlineWords(subjectTitle) : subject ? subject.tagName.toLowerCase() : 'page',
+          // An identified card keeps its complete earlier text. Existing capacity refusal handles oversized model input.
+          subject_before: subjectTrail ? subjectTrail.join(' ') : before,
+        };
+        const prior = whole ? text : [...element.childNodes].filter(node => node.nodeType === 3).map(node => node.textContent).join(' ');
+        const priorWords = prior.trim().split(/\\s+/).filter(Boolean);
+        trail.push(...priorWords);
+        if (subject) { subjectTrail.push(...priorWords); subjectTrails.set(subject, subjectTrail); }
+        if ((!args.include_headings && unit.closest(args.headings)) || (skip && unit.closest(skip)) || (args.skip_tags ?? []).includes(unit.tagName.toLowerCase())) continue;
+        const style = getComputedStyle(unit);
         const values = lineValues(text, args.joining_words);
         const clippedBox = box => { const look = getComputedStyle(box); return (look.overflow !== 'visible' || look.textOverflow === 'ellipsis' || look.webkitLineClamp !== 'none') && (box.scrollWidth > box.clientWidth + 1 || box.scrollHeight > box.clientHeight + 1); };
-        const cut = clippedBox(element) || (unit !== element && clippedBox(unit));
-        out.push({ ...values, tag: element.tagName.toLowerCase(), in_tag: unit.tagName.toLowerCase(), before, next_to_heading: near(unit),
+        const cut = clippedBox(unit) || (whole && [...unit.querySelectorAll('*')].filter(shown).filter(node => !hiddenLabel(node)).some(clippedBox));
+        out.push({ ...values, ...subjectValues, ...adjacentContext(unit), tag: unit.tagName.toLowerCase(), in_tag: unit.tagName.toLowerCase(), before, next_to_heading: near(unit),
           capitals: values.capitals || /^upper/.test(style.textTransform), clipped: cut });
         if (out.length >= args.most) break;
       }
@@ -476,7 +540,8 @@ const READERS = {
   // Every shown element the selectors name, measured as drawn, with how it sits beside the rest of the page. One reading
   // per element; a rule compares the values it needs (see ELEMENT_VALUES below for each value's meaning).
   // reads: { selectors: [selectors], skip_inside?: [selectors], column?: { within: [selectors], parts: selector },
-  //          inside?: selector, controls?: [selectors], reach?: px, most? }
+  //          inside?: selector, controls?: [selectors], reach?: px, most?,
+  //          bottom_border?: true, control_sizes?: { within_row?: selector, within_list?: selector } }
   async elements(page, reads) {
     const read = await evaluate(page, inPage(String.raw`
       const skip = (args.skip_inside ?? []).join(', ');
@@ -520,6 +585,45 @@ const READERS = {
       const sizesByTag = new Map();
       for (const element of all) { const size = drawnSize(element); if (!size) continue; const tag = element.tagName; sizesByTag.set(tag, [...(sizesByTag.get(tag) ?? []), size]); }
       const controls = args.controls ? allShown(args.controls) : all;
+      const controlName = element => (element.getAttribute('aria-label') || words(element)).trim();
+      const controlSizes = new Map();
+      const rowsOfControls = new Map();
+      const listsOfControls = new Map();
+      const addIn = (groups, scope, member) => {
+        if (!scope) return;
+        if (!groups.has(scope)) groups.set(scope, []);
+        groups.get(scope).push(member);
+      };
+      if (args.control_sizes) for (const element of controls) {
+        const box = element.getBoundingClientRect();
+        const row = args.control_sizes.within_row ? element.closest(args.control_sizes.within_row) : null;
+        const list = args.control_sizes.within_list ? element.closest(args.control_sizes.within_list) : null;
+        const name = controlName(element);
+        const member = { box, row, list, name, role: element.getAttribute('role') || element.tagName };
+        controlSizes.set(element, member);
+        addIn(rowsOfControls, row, member);
+        addIn(listsOfControls, list, member);
+      }
+      const sizeDeltas = element => {
+        const member = controlSizes.get(element);
+        if (!member) return {};
+        const { box, row, list, name, role } = member;
+        const beside = (rowsOfControls.get(row) ?? []).filter(({ box: peer }) =>
+          (peer.left >= box.right - 0.5 || peer.right <= box.left + 0.5)
+          && Math.min(peer.bottom, box.bottom) - Math.max(peer.top, box.top) >= Math.min(peer.height, box.height) / 2);
+        const repeated = name ? (listsOfControls.get(list) ?? []).filter(peer => peer.name === name && peer.role === role) : [];
+        const delta = (peers, dimension) => round(Math.max(0, ...peers.map(peer => Math.abs(box[dimension] - peer.box[dimension]))));
+        return {
+          row_height_delta: delta(beside, 'height'),
+          repeated_height_delta: delta(repeated, 'height'),
+          repeated_width_delta: delta(repeated, 'width'),
+        };
+      };
+      const bottomBorder = element => {
+        const style = getComputedStyle(element);
+        if (style.borderBottomStyle === 'none' || style.borderBottomStyle === 'hidden' || paint(style.borderBottomColor).a === 0) return 0;
+        return parseFloat(style.borderBottomWidth);
+      };
       const control = 'a[href], button, [role=button], input, select, textarea';
       // What is drawn under a box: the nearest words or picture (never another control) that starts at or below its bottom, across it, within reach.
       // Read only for a rule that names reach (the page's drawn words and pictures are measured once, then searched per element).
@@ -565,6 +669,8 @@ const READERS = {
           after_h1: afterH1.get(element) ?? 0,
           inside: args.inside ? Boolean(element.closest(args.inside)) : null,
           default_marker: summary ? getComputedStyle(summary).display === 'list-item' : false,
+          ...(args.bottom_border ? { bottom_border: bottomBorder(element) } : {}),
+          ...(args.control_sizes ? sizeDeltas(element) : {}),
         });
       }
       return out;`, reads));
@@ -583,6 +689,9 @@ const READERS = {
 //   by " | "); h1_size (px of the page's h1 words); level_spread (px between the largest and smallest drawn size of the
 //   elements of its tag); after_h1 (1 for the first block of words after the h1, 2 the next, 0 otherwise); inside (whether
 //   it sits inside reads.inside); default_marker (a details or summary drawn with the browser's own disclosure triangle).
+//   With bottom_border, bottom_border is the width in px of a painted bottom border or 0. With control_sizes, the
+//   row_height_delta compares side-by-side controls in the nearest row and repeated_width_delta and repeated_height_delta
+//   compare controls with the same name and role in the nearest list. Each delta is the largest difference in px or 0.
 
 // The page is opened once per width and read only after the browser says it has loaded, then left to settle. A width
 // with color_scheme is read with the browser saying that scheme is preferred (prefers-color-scheme), so a page is judged
@@ -760,3 +869,4 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     process.exitCode = 1;
   }
 }
+

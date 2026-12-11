@@ -43,8 +43,9 @@ STRIP = {'type': 'strip', 'id': 'line', 'text': 'made-up words', 'font': 'typewr
 class ChipsAndBoxedWords(unittest.TestCase):
     """pill and boxed_words: a chip in its fill colour, and caption words in a box, said words in ink, words to come dimmer"""
 
-    def still(self, out, events, t):
-        code, answer, p = run(request(out, events, duration_s=2.0, stills=[t], spec_extra={'still_bg': 'none', 'still_format': 'png', 'subtitles': False}))
+    def still(self, out, events, t, look=None):
+        code, answer, p = run({**request(out, events, duration_s=2.0, stills=[t], spec_extra={'still_bg': 'none', 'still_format': 'png', 'subtitles': False}),
+                               **({'settings': {**LOOK, **look}} if look else {})})
         self.assertEqual(code, 0, p.stderr[-800:] + p.stdout[-400:])
         return np.asarray(Image.open(answer['result']['stills'][0]).convert('RGBA')).astype(int)
 
@@ -88,6 +89,35 @@ class ChipsAndBoxedWords(unittest.TestCase):
         self.assertGreater(up[..., 3].max(), 0, 'up until 0.6 + 0.25')
         self.assertEqual(gone[..., 3].max(), 0, 'gone after its last word and hold, long before out')
 
+    def test_the_last_caption_stays_to_the_end_when_the_picture_runs_on_by_no_more_than_the_looks_caption_tail(self):
+        def cap(name, text, times, ends):
+            return {'type': 'boxed_words', 'id': name, 'text': text, 'times': times, 'ends': ends, 'out': 2.0, 'size': 22, 'fill': 'white',
+                    'ink': '#000000', 'upcoming': '#ff0000', 'height': 40, 'pad_x': 12, 'radius': 10, 'center_x': 320, 'bottom': 300,
+                    'group': {'max_words': 3, 'break_after': '.', 'hold_s': 0.25}}
+        closing = cap('cap', 'one two.', [0.2, 0.4], [0.35, 0.6])
+        with tempfile.TemporaryDirectory() as out:
+            kept = self.still(os.path.join(out, 'a'), [closing], 1.9, {'caption_tail': {'hold_to_end_s': 2}})
+            ends = self.still(os.path.join(out, 'b'), [closing], 1.9, {'caption_tail': {'hold_to_end_s': 1}})
+            none = self.still(os.path.join(out, 'c'), [closing], 1.9)
+            first = {**cap('first', 'zero.', [0.1], [0.2]), 'bottom': 100}
+            two = self.still(os.path.join(out, 'd'), [first, {**closing, 'id': 'last'}], 1.9, {'caption_tail': {'hold_to_end_s': 2}})
+        self.assertGreater(kept[..., 3].max(), 0, 'the picture runs on 1.4 s after the last word, within 2 s: the caption is still up at 1.9 s')
+        self.assertEqual(ends[..., 3].max(), 0, 'it runs on 1.4 s, more than the 1 s given: the caption ended with its words')
+        self.assertEqual(none[..., 3].max(), 0, 'a look without caption_tail holds nothing to the end')
+        self.assertGreater(two[260:300, ..., 3].max(), 0, 'the last of two captions is the one held to the end')
+        self.assertEqual(two[60:100, ..., 3].max(), 0, 'a caption that is not the last of the cut ends where its words end')
+
+    def test_a_caption_held_to_the_end_is_on_the_last_frame_without_the_last_frame_check_refusing_it(self):
+        cap = {'type': 'boxed_words', 'id': 'cap', 'text': 'one two.', 'times': [0.2, 0.4], 'ends': [0.35, 0.6], 'out': 2.0, 'size': 22,
+               'fill': 'white', 'ink': '#000000', 'upcoming': '#ff0000', 'height': 40, 'pad_x': 12, 'radius': 10, 'center_x': 320, 'bottom': 300,
+               'group': {'max_words': 3, 'break_after': '.', 'hold_s': 0.25}}
+        with tempfile.TemporaryDirectory() as out:
+            held = run({**request(out, [cap], duration_s=2.0, spec_extra={'subtitles': False}), 'settings': {**LOOK, 'caption_tail': {'hold_to_end_s': 2}}})
+            self.assertEqual(held[0], 0, held[2].stdout[-400:] + held[2].stderr[-400:])
+            code, _, p = run(request(os.path.join(out, 'plain'), [{**cap, 'ends': [0.35, 2.0], 'times': [0.2, 1.9], 'group': {'max_words': 3, 'break_after': '.', 'hold_s': 5}}], duration_s=2.0, spec_extra={'subtitles': False}))
+            self.assertNotEqual(code, 0, 'a caption still up on the last frame without the hold is still refused')
+            self.assertIn('last overlay frame', p.stdout + p.stderr)
+
     def test_a_caption_with_a_time_short_or_wider_than_the_safe_area_stops_by_name(self):
         cap = {'type': 'boxed_words', 'id': 'cap', 'text': 'one two', 'times': [0.2], 'out': 1.0, 'size': 22, 'center_x': 320, 'bottom': 300}
         with tempfile.TemporaryDirectory() as out:
@@ -97,8 +127,118 @@ class ChipsAndBoxedWords(unittest.TestCase):
             wide = {**cap, 'text': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'times': [0.2]}
             code, answer, p = run(request(out, [wide], stills=[0.5], spec_extra={'still_bg': 'none', 'still_format': 'png'}))
             self.assertNotEqual(code, 0)
-            self.assertIn('cap-0-1', p.stdout + p.stderr)
-            self.assertIn('title-safe', p.stdout + p.stderr)
+            self.assertIn('"aaaaaaaa', p.stdout + p.stderr)
+            self.assertIn('wider than the', p.stdout + p.stderr)
+
+
+V30 = json.load(open(os.path.join(HERE, 'fixtures', 'v30-forehand-captions.json')))
+ZONE = V30['safe_zone']
+CAP = {'type': 'boxed_words', 'id': 'cap', 'size': 56, 'fill': 'white', 'ink': '#000000', 'upcoming': '#ff0000', 'height': 104, 'pad_x': 32,
+       'radius': 26, 'center_x': 540, 'bottom': 1050, 'group': {'max_words': 4, 'break_after': '.,?', 'hold_s': 0.25}}
+
+
+class CaptionsInsideTheSafeZone(unittest.TestCase):
+    """Every caption box and graphic over a vertical video stays inside the spec's safe_zone (the edit's): a wide group is broken
+    into boxes shown one after another, a box asked past the zone is moved inside it, a word that cannot fit stops the render by name,
+    and the comma ending a box is left off when the caption asks (drop_ending_comma)."""
+
+    def video(self, out, events, zone=ZONE, duration_s=2.0, canvas=(1080, 1920)):
+        extra = {'subtitles': False, 'encode': ['-c:v', 'qtrle', '-pix_fmt', 'argb']}
+        if zone is not None:
+            extra['safe_zone'] = zone
+        return run(request(out, events, duration_s=duration_s, canvas=canvas, spec_extra=extra))
+
+    def boxes(self, answer):
+        return json.load(open(answer['result']['timeline']))['boxes']
+
+    def assertInside(self, boxes):
+        for box in boxes:
+            x0, y0, x1, y1 = box['box']
+            self.assertTrue(ZONE['x0'] <= x0 and x1 <= ZONE['x1'] and ZONE['y0'] <= y0 and y1 <= ZONE['y1'], f"{box['id']} at {box['box']} leaves the zone")
+
+    def test_the_v30_captions_all_sit_inside_the_edits_safe_zone(self):
+        with tempfile.TemporaryDirectory() as out:
+            # the v30 look names its colours; the made-up example look is given them as plain colours
+            events = [{**e, 'fill': 'white', 'ink': '#000000', 'upcoming': '#969696'} for e in V30['events']]
+            code, answer, p = self.video(out, events, duration_s=V30['duration_s'])
+            self.assertEqual(code, 0, p.stdout[-600:] + p.stderr[-600:])
+            boxes = self.boxes(answer)
+        self.assertGreaterEqual(len(boxes), 105, 'every lit step of every v30 caption is a placed box')
+        self.assertInside(boxes)
+
+    def test_a_box_asked_past_the_zone_is_moved_just_inside_it(self):
+        with tempfile.TemporaryDirectory() as out:
+            code, answer, p = self.video(out, [{**CAP, 'text': 'powerful forehands.', 'times': [0.2, 0.5], 'ends': [0.5, 0.8], 'out': 1.5, 'bottom': 1400}])
+            self.assertEqual(code, 0, p.stdout[-600:] + p.stderr[-600:])
+            boxes = self.boxes(answer)
+        self.assertInside(boxes)
+        self.assertEqual(boxes[0]['box'][3], ZONE['y1'], 'asked below the zone, it sits on the zone bottom')
+
+    def test_a_group_too_wide_for_the_zone_becomes_two_boxes_each_inside_from_its_first_words_time(self):
+        text = 'whippy looking effect everywhere'
+        with tempfile.TemporaryDirectory() as out:
+            code, answer, p = self.video(out, [{**CAP, 'size': 90, 'height': 150, 'text': text, 'times': [0.2, 0.5, 0.8, 1.1], 'ends': [0.5, 0.8, 1.1, 1.4], 'out': 1.8}])
+            self.assertEqual(code, 0, p.stdout[-600:] + p.stderr[-600:])
+            boxes = self.boxes(answer)
+        self.assertInside(boxes)
+        firsts = {b['id'].rsplit('-', 1)[0]: b['t0'] for b in reversed(boxes)}
+        self.assertGreaterEqual(len(firsts), 2, f'one group of four words at size 90 is broken into boxes: {sorted(firsts)}')
+        self.assertIn(firsts['cap-1'], (0.5, 0.8, 1.1), 'the second box opens at its own first word')
+
+    def test_a_long_word_or_a_zone_narrower_than_one_word_stops_by_name(self):
+        narrow = {**ZONE, 'x0': 500, 'x1': 580}
+        with tempfile.TemporaryDirectory() as out:
+            code, answer, _ = self.video(os.path.join(out, 'a'), [{**CAP, 'text': 'supercalifragilisticexpialidocious', 'times': [0.2], 'out': 1.0}])
+            self.assertNotEqual(code, 0)
+            self.assertIn('"supercalifragilisticexpialidocious"', answer['error'])
+            code, answer, _ = self.video(os.path.join(out, 'b'), [{**CAP, 'text': 'the ball', 'times': [0.2, 0.4], 'out': 1.0}], zone=narrow)
+            self.assertNotEqual(code, 0)
+            self.assertIn('"the"', answer['error'])
+            self.assertIn('[500..580]', answer['error'])
+
+    def test_the_comma_ending_a_box_is_left_off_only_when_the_caption_asks(self):
+        def width(out, text, **ask):
+            words = text.split()  # breaking only after a full stop, so 'up, top' is one box with its comma inside
+            code, answer, p = self.video(out, [{**CAP, 'text': text, 'times': [0.2 + 0.2 * k for k in range(len(words))], 'out': 1.5,
+                                                'group': {'max_words': 4, 'break_after': '.', 'hold_s': 0.25}, **ask}])
+            self.assertEqual(code, 0, p.stdout[-600:] + p.stderr[-600:])
+            box = next(b['box'] for b in self.boxes(answer) if b['id'] == 'cap-0-1')
+            return box[2] - box[0]
+        with tempfile.TemporaryDirectory() as out:
+            ending = width(os.path.join(out, 'a'), 'up top,', drop_ending_comma=True)
+            plain = width(os.path.join(out, 'b'), 'up top')
+            inside = width(os.path.join(out, 'c'), 'up, top', drop_ending_comma=True)
+            kept = width(os.path.join(out, 'd'), 'up top,')
+        self.assertEqual(ending, plain, 'asked, the comma that ends a box is left off it')
+        self.assertGreater(inside, plain, 'a comma inside a box stays')
+        self.assertGreater(kept, plain, 'not asked, the words are shown as given')
+
+    def test_a_graphic_outside_the_zone_stops_the_render_by_name(self):
+        chip = {'type': 'pill', 'id': 'chip', 'text': 'made-up', 'size': 40, 'fill': '#008000', 'ink': 'white', 'height': 70, 'pad_x': 20,
+                'pos': [100, 200], 'anchor': 'center', 'at': 0.3, 'out': 1.2, 'fade_s': 0.1}
+        with tempfile.TemporaryDirectory() as out:
+            code, _, p = self.video(out, [chip])
+        self.assertNotEqual(code, 0)
+        self.assertIn('leaves the safe zone [120,288,780,1130]', p.stdout)
+
+    def test_a_vertical_overlay_with_no_zone_places_nothing_and_a_zone_outside_its_frame_is_refused(self):
+        cap = {**CAP, 'text': 'the ball', 'times': [0.2, 0.4], 'out': 1.0}
+        with tempfile.TemporaryDirectory() as out:
+            code, _, p = self.video(os.path.join(out, 'a'), [cap], zone=None)
+            self.assertNotEqual(code, 0)
+            self.assertIn('names no safe_zone', p.stdout)
+            code, _, p = self.video(os.path.join(out, 'b'), [cap], zone={**ZONE, 'x1': 2000})
+            self.assertNotEqual(code, 0)
+            self.assertIn('is not a rectangle inside its 1080x1920 frame', p.stdout)
+
+    def test_a_zone_in_another_frame_is_scaled_to_the_canvas(self):
+        with tempfile.TemporaryDirectory() as out:
+            code, answer, p = self.video(out, [{**CAP, 'size': 28, 'height': 52, 'pad_x': 16, 'center_x': 270, 'bottom': 700, 'text': 'powerful forehands.',
+                                                'times': [0.2, 0.5], 'out': 1.5}], canvas=(540, 960))
+            self.assertEqual(code, 0, p.stdout[-600:] + p.stderr[-600:])
+            box = self.boxes(answer)[0]['box']
+        self.assertLessEqual(box[3], ZONE['y1'] / 2, 'the 1080x1920 zone bottom 1130 is 565 on a 540x960 canvas')
+        self.assertLessEqual(box[2], ZONE['x1'] / 2)
 
 
 class Render(unittest.TestCase):
@@ -117,6 +257,12 @@ class Render(unittest.TestCase):
             self.assertIn('whoosh', [s['kind'] for s in timeline['sounds']])
             self.assertTrue(all(s['file'] == os.path.join(EXAMPLE, 'tick.wav') for s in timeline['sound_events']), 'sound files are read from assets')
             self.assertTrue(os.path.getsize(got['sound']) > 1000)
+            # what drew each file is recorded beside it by the renderer itself: no actor declares it
+            sent = json.dumps(request(out, [STRIP, {'type': 'exit', 'at': 1.2}])).encode()
+            for made in (got['overlay'], got['sound']):
+                record = json.load(open(made + '.made-from.json'))
+                self.assertEqual((record['tool'], record['bytes']), ('tool:render-a-motion-graphics-overlay', os.path.getsize(made)))
+                self.assertEqual(record['recipe'], '1f:' + subprocess.run(['b3sum', '--no-names'], input=sent, capture_output=True).stdout.decode().split()[0])
 
     def test_the_spec_can_choose_the_overlay_codec_and_keeps_its_alpha(self):
         qtrle = ['-c:v', 'qtrle', '-pix_fmt', 'argb']

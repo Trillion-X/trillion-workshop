@@ -1,4 +1,5 @@
 {
+  "public": ["src/page-account.json"],
   "exports": {
     "kept-answers": "src/kept-answers.mjs"
   },

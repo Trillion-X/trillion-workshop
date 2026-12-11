@@ -23,7 +23,7 @@ def run(ctx):
     out, seen = [], 0
     for ev in ctx.spec.get('events', []):
         at = ctx.element_start(ev)
-        t = at + (ctx.overlay_t0 or 0.0) if at is not None else None
+        t = at + ctx.overlay_t0 if at is not None else None
         for s in element_strings(ev, skip):
             if not s.strip() or s.startswith('/') or s.lower().endswith(('.ttf', '.otf')):
                 continue

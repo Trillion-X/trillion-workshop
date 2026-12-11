@@ -10,12 +10,14 @@ import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSyn
 import { builtinModules } from 'node:module';
 import { join, posix, resolve } from 'node:path';
 import { CARD, folders, json, programOf, root, rows as readRows, tools } from '../test-helpers/tool-rows.mjs';
+import { laidSpecs } from '../test-helpers/run-a-row.mjs';
 
 const classes = new Set(json(resolve(root, 'licence-classes.json')).records.map(record => record.payload.id));
 const rows = readRows();
 
-// A folder with no row of its own is a library: some row packs files from it (invoke.files.package_files).
-const packed = new Set(rows.flatMap(({ payload }) => [payload.invoke?.files?.package_files ?? []].flat().map(item => item.package)));
+// A folder with no row of its own is a library: some row is laid out with files from it (the items the engine lays it out
+// with, package-files.json, else its card's invoke.files.package_files: run-a-row laidSpecs).
+const packed = new Set(rows.flatMap(({ payload }) => (payload.invoke ? laidSpecs(payload) : []).map(item => item.package)));
 
 // Or it is a part another code tree imports from this package (moved here by tools/move-code-between-trees): its
 // part.json names that tree in imported_by, and its moved-from.json names where each file came from.
@@ -122,9 +124,10 @@ function packedFiles(specs) {
     for (const entry of readdirSync(here)) lay(join(here, entry), posix.join(there, entry));
   };
   for (const spec of specs) {
-    // A module's files come from the install, which a fresh checkout may not have yet: its places count as packed.
-    if (spec.module !== undefined) {
-      for (const path of spec.paths ?? []) placed.set(posix.join(spec.at, path), null);
+    // A pinned package's files (`packages`, the one form the engine reads) are fetched by its pin, which a fresh checkout may
+    // not have: its places count as packed, the whole folder when the item names no paths.
+    if (spec.packages !== undefined) {
+      for (const path of spec.paths ?? ['.']) placed.set(posix.join(spec.at, path), null);
       continue;
     }
     for (const path of spec.paths ?? []) lay(join(tools, spec.package, path), posix.join(spec.at, path));
@@ -164,7 +167,8 @@ function packedAt(placed, place) {
 test('every import a row\'s run loads is packed by that row: its relative imports and its modules', () => {
   const missing = [];
   for (const { payload } of rows) {
-    const specs = [payload.invoke?.files?.package_files ?? []].flat();
+    // The layout the engine lays the row out with: its items in package-files.json, else its card's (run-a-row laidSpecs).
+    const specs = payload.invoke ? laidSpecs(payload) : [];
     if (!specs.length) continue;
     const placed = packedFiles(specs);
     // A run loads the packed files its run names, then every file those import, and so on.
@@ -176,7 +180,7 @@ test('every import a row\'s run loads is packed by that row: its relative import
         if (!name.startsWith('.')) {
           // A run has only what its row packs: Node finds a bare import in a node_modules folder beside the importing file
           // or in a folder above it, as the file the import names (a subpath) or the package's package.json.
-          if (name.startsWith('node:') || builtinModules.includes(name)) continue;
+          if (/^[a-z][a-z0-9+.-]*:/.test(name) || builtinModules.includes(name)) continue;
           const owner = packageOf(name);
           const file = name === owner ? 'package.json' : moduleFile(owner, name.slice(owner.length + 1));
           const folders = posix.dirname(there).split('/').map((_, at, parts) => parts.slice(0, at + 1).join('/') || '/');
@@ -201,9 +205,23 @@ test('every import a row\'s run loads is packed by that row: its relative import
 // the files it needs) has no run to declare, so its part.json is its declaration: the entry may name that.
 test('every capability names a what-this-tool-does-and-how-to-run-it.json that exists in its owner folder, or the part.json of a part with no row', () => {
   const { capabilities } = json(resolve(root, 'capabilities.json'));
-  const broken = capabilities.flatMap(({ capability, owner, entry }) => {
-    const [, folder, file] = entry.match(/^tools\/([^/]+)\/([^/]+)$/) ?? [];
-    const named = existsSync(join(root, entry)) && (file === CARD || file === 'part.json' && !existsSync(join(root, 'tools', folder, CARD)));
+  const broken = capabilities.flatMap(({ capability, owner, entry, lives_at: livesAt, moves_to: movesTo }) => {
+    // A row whose code still lives elsewhere (capabilities.json "about") names where it is now and the folder here that will own it:
+    // its owner is that folder, which exists, and its entry is one of the files it lives in.
+    if (livesAt !== undefined) {
+      const sound = Array.isArray(owner) && owner.length > 0 && owner.every(glob => typeof glob === 'string')
+        && typeof movesTo === 'string' && existsSync(join(root, movesTo)) && owner.some(glob => movesTo === glob || movesTo.startsWith(glob.replace(/\/$/, '') + '/'))
+        && Array.isArray(livesAt) && livesAt.includes(entry);
+      return sound ? [] : [`${capability}: lives at ${[livesAt].flat().join(', ')} and moves to ${movesTo}, which is not an existing folder its owner ${[owner].flat().join(', ')} covers, or its entry ${entry} is not one of those files`];
+    }
+    // A job a workflow does names that workflow as its entry, owned by it: the workflow's definition is kept by the workflow owner, not in this tree.
+    if (/^workflow:/.test(entry)) return [owner].flat().includes(entry) ? [] : [`${capability}: the workflow ${entry} is not an owner of its own row (${[owner].flat().join(', ')})`];
+    const [, folder, inside] = entry.match(/^tools\/([^/]+)\/(.+)$/) ?? [];
+    // The entry is the folder's row, the part.json of a part with no row, or a file that part.json names public (a registered library:
+    // the one form every-tool-row's first test reads, so a library's capability keeps the file that does the job).
+    const partFile = join(root, 'tools', folder ?? '', 'part.json');
+    const published = existsSync(partFile) && Array.isArray(json(partFile).public) && json(partFile).public.includes(inside);
+    const named = existsSync(join(root, entry)) && (inside === CARD || inside === 'part.json' && !existsSync(join(root, 'tools', folder, CARD)) || published);
     const covered = [owner].flat().some(glob => entry === glob || entry.startsWith(glob.replace(/\/$/, '') + '/'));
     return named && covered ? [] : [`${capability}: ${entry} is not a tool row (or the part.json of a part with no row) in ${[owner].flat().join(', ')}`];
   });

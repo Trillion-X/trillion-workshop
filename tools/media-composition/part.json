@@ -31,9 +31,13 @@
     "video-compose": "do-work/video-compose.mjs",
     "video-pipeline": "do-work/video-pipeline.mjs",
     "video-pipeline.json": "do-work/video-pipeline.json",
-    "visual-overlay-order": "do-work/visual-overlay-order.mjs"
+    "visual-overlay-order": "do-work/visual-overlay-order.mjs",
+    "transformation-provenance": "read-data/transformation-provenance.mjs"
   },
   "public": [
+    "do-work/edit-cuts.mjs",
+    "do-work/safe-zone.mjs",
+    "do-work/split-cells.mjs",
     "do-work/stage-reuse.mjs",
     "read-data/layers-to-edit.mjs",
     "do-work/export-xmeml.mjs",
@@ -46,7 +50,8 @@
     "read-data/edit-command-log.json",
     "do-work/cut-and-caption.mjs",
     "read-data/position-track.mjs",
-    "read-data/preview-grade.mjs"
+    "read-data/preview-grade.mjs",
+    "read-data/transformation-provenance.mjs"
   ],
   "imported_by": [
     "Trillion-X/trillion-apps"

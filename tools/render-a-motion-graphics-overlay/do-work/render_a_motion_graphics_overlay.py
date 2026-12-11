@@ -18,6 +18,8 @@ Request:
   lock      optional: {file, wait_while?: {file, says, poll_s, max_s}}; one render at a time on this computer
 Answer: {"result": {"id", "frames", "duration_s", "overlay", "sound"?, "sfx_only"?, "timeline"}} or {"result": {"id", "stills"}};
 {"error": "..."} on the last line, exit 1, when the request is refused.
+Each video and sound it writes gets its made-from record beside it (content-identity made_from.py): the recipe is the identity
+of the request exactly as handed, the inputs every file the spec names, so nobody declares afterwards what drew it.
 
 Run from anywhere: python3 tools/render-a-motion-graphics-overlay/do-work/render_a_motion_graphics_overlay.py < request.json
 Python puts this file's folder first on its search path, so the overlay package beside it is found."""
@@ -29,6 +31,7 @@ NEEDED = ('spec', 'assets', 'out')
 FOLDER = 'render-a-motion-graphics-overlay'
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(1, os.path.join(HERE, '..', '..', 'settings', 'read-data'))  # tools/settings, packed at /opt/settings
+sys.path.insert(1, os.path.join(HERE, '..', '..', 'content-identity', 'read-data'))  # packed at /opt/content-identity
 # keys of a spec whose string value names a file: read against the request's root unless absolute
 FILE_KEYS = {'src', 'image', 'photo', 'matte', 'wav', 'file', 'still_bg', 'picture', 'mask'}
 
@@ -99,6 +102,26 @@ def read_request(text):
     return req, resolve_files(spec, root), root
 
 
+def record_what_was_drawn(answer, text, spec):
+    """The made-from record of each file the render wrote: this tool, the request as handed, every file the spec names."""
+    from made_from import identity_of_bytes, record_made_from
+    named = sorted({v for k, v in walk_files(spec) if os.path.isfile(v)})
+    for key in ('overlay', 'sound'):
+        if isinstance(answer.get(key), str) and os.path.isfile(answer[key]):
+            record_made_from(answer[key], tool=f'tool:{FOLDER}', recipe=identity_of_bytes(text.encode('utf-8')),
+                             inputs=[{'path': path} for path in named])
+
+
+def walk_files(node):
+    """(key, path) of every file name in a resolved spec."""
+    if isinstance(node, list):
+        return [found for item in node for found in walk_files(item)]
+    if not isinstance(node, dict):
+        return []
+    return [found for k, v in node.items() for found in
+            ([(k, v)] if isinstance(v, str) and (k in FILE_KEYS or (k == 'words' and v.endswith('.json'))) else walk_files(v))]
+
+
 def main():
     try:
         run(sys.stdin.read())
@@ -123,6 +146,7 @@ def run(text):
         refuse(f'spec {spec["id"]}: no event type {unknown}; the types are the ev_<type> functions in do-work/overlay/events/')
     with render_lock(req.get('lock')):
         answer = render(spec, req.get('stills'))
+    record_what_was_drawn(answer, text, spec)
     print(json.dumps({'result': answer}))
 
 

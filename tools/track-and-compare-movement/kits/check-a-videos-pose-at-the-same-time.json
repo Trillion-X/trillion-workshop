@@ -1,0 +1,36 @@
+{
+  "drafted_from": "The existing Workshop tool row, do-work/check_same_time_pose.py, read-data/same_time_pose.py, read-data/same_time_landmarks.py, and the encoded-video and unit tests. The committed clean-checkout check at 5b3677130c9de9f8b4268ea9b50a9757ce5f2df3 passed all 33 synthetic-fixture tests; no real transformation has been approved by these tests.",
+  "start_here": "Say to your AI: \"Check whether /work/original.mp4 and /work/restyle.mp4 keep the same movement, using the already measured pose tracks, the same camera and full decoded frame grid. Compare the independently marked object landmarks and contact in /work/original.marks.json and /work/restyle.marks.json with the review policy in /work/check.json.\" It reads this tool's row and runs the existing local checker.",
+  "lists": [],
+  "no_lists_because": "This tool reads local video, track and annotation files and returns bounded evidence; the caller's existing evidence owner keeps it, without another list.",
+  "workflows": [],
+  "tools": [
+    "tool:check-a-videos-pose-at-the-same-time",
+    "tool:read-peoples-poses-from-a-video",
+    "tool:read-a-videos-shape"
+  ],
+  "instructions": [
+    "1. Obtain permission for the intended processing of both exact files and review camera registration and framing. Use the existing pose reader to measure every decoded frame with the same model/checkpoint; do not retime either file.",
+    "2. Write the local request spec from the tool's input contract, selecting one track on each side and explicit limits on joint confidence, coverage, time and position. If independently marked landmarks or events are required, provide both annotation files and their explicit frame/point/axis/event policy. Missing or obscured observations must not be fabricated.",
+    "3. Read the row with tools:list and run its existing local Python command using the spec. Read stdout even when the exit is nonzero. Exit 0 means the requested evidence passed, 1 means a check failed, and 2 means invalid or insufficient input.",
+    "4. Keep the source and derivative identities with the existing recording/check owner. This is only limited 2D movement evidence; separate camera, implement/contact visual review, audio/background/privacy, rights and publication approval are still required."
+  ],
+  "worked_examples": [
+    {
+      "title": "Reject a shifted contact even with passing joints",
+      "ask": "Compare the movement in these two exact encoded video files and independently marked contact frames.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:list",
+          "input": {
+            "tool": "tool:check-a-videos-pose-at-the-same-time"
+          }
+        }
+      },
+      "given": "The committed test test_landmark_contact_failure_cannot_be_hidden_by_pose_pass uses two 4-frame 160x120 generated videos at 30 fps, passing synthetic poses, independently supplied fixture marks, source contact at frame 2 and derivative contact at frame 3, with max_error_frames 0. The actual clean-checkout run passed this rejection test.",
+      "hands_back": "Exit 1, result.pose_passed true, result.passed false, result.landmark_evidence.passed false, and result.reasons includes \"landmarks:error:event:contact\". Fixture marks are not real-world motion or privacy evidence."
+    }
+  ]
+}

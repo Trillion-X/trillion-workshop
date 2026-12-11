@@ -3,13 +3,14 @@
 // sound is read from it and not extracted, one known to have no sound is skipped, and a done recording is not done again.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { compactArgs, dayOf, keepStatements, soundThingStatement, transcribeRecordings as transcribeWithDeps } from '../batch/transcribe-an-owners-recordings.mjs';
+import { compactArgs, dayOf, embedIndexIds, keepStatements, soundThingStatement, timedSegmentQuery, transcribeRecordings as transcribeWithDeps } from '../batch/transcribe-an-owners-recordings.mjs';
+import { requestOneRecording, settledKeys, untimedFootageQuery } from '../batch/request-one-recording.mjs';
 
 // This computer's own run-sql settings never reach these tests: each call is given a home of the test's own (deps.home), with
 // no settings file (the engine road), unless a test names its own local_reader. HOME is never read for them.
@@ -76,6 +77,50 @@ test('kept sound is read, no sound is skipped, done is not redone', async () => 
     assert.deepEqual(made, [ID(6)], 'only the recording with no kept sound is extracted');
     assert.equal(written.length, 2);
   } finally { rmSync(state, { recursive: true, force: true }); }
+});
+
+test('confirmed missing sound settles the requested recording for the automatic picker', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'transcribe-no-sound-'));
+  try {
+    const jobs = [1, 2, 3, 4].map(n => ({ identity: ID(n), name: 'C' + n + '.MP4', owner_db: 'a_db' }));
+    const input = { cli: 'x', state_root: root, find_next: { owner_db: 'a_db' }, owner_keep_shape: ROWS };
+    const select = () => requestOneRecording(input, { sql: async (_database, [statement]) => {
+      const picked = statement.sql.startsWith('select t.identity')
+        ? jobs.find(job => !statement.params.at(-2).includes(job.identity.slice(3, 19)))
+        : null;
+      return { rows: [{ rows: picked ? [picked] : [] }] };
+    } });
+    const recorded = [];
+    const read = async () => assert.fail('no range read expected');
+    read.call = async (op, args) => {
+      if (op === 'read_file_results') return { results: args.identity === ID(1) ? [{ value: { present: false } }] : [] };
+      assert.equal(op, 'record_file_results');
+      if (args.results[0].identity === ID(3)) return { recorded: 0, unchanged: 0, refused: [{ reason: 'store_unavailable' }] };
+      recorded.push(args.results[0]);
+      return { recorded: 1, unchanged: 0, refused: [] };
+    };
+    const deps = { skipEmbed: true, read, sql: async () => ({ rows: [{ rows: [] }, { rows: [] }] }),
+      makeSound: async () => { throw new Error('The video has no sound track.'); },
+      hear: async () => assert.fail('missing audio cannot reach hearing') };
+
+    for (const job of jobs.slice(0, 2)) {
+      const { request } = await select();
+      const batch = JSON.parse(readFileSync(request, 'utf8'));
+      assert.deepEqual(batch.jobs, [job]);
+      const { skipped, done } = await transcribeRecordings(batch, deps);
+      assert.deepEqual({ skipped, done }, { skipped: 1, done: 0 });
+      const receipt = JSON.parse(readFileSync(join(batch.state, 'done.jsonl'), 'utf8'));
+      assert.deepEqual([receipt.identity, receipt.outcome], [job.identity, 'no_sound_track']);
+      assert.equal((await transcribeRecordings(batch, deps)).before, 1);
+    }
+    assert.deepEqual(recorded.map(result => [result.identity, result.value.present]), [[ID(2), false]]);
+    const failed = JSON.parse(readFileSync((await select()).request, 'utf8'));
+    assert.deepEqual(failed.jobs, [jobs[2]]);
+    assert.equal((await transcribeRecordings(failed, deps)).failed, 1);
+    assert.throws(() => readFileSync(join(failed.state, 'done.jsonl')), { code: 'ENOENT' });
+    assert.match(readFileSync(join(failed.state, 'failed.jsonl'), 'utf8'), /refused the sound-track result: store_unavailable/);
+    assert.deepEqual(JSON.parse(readFileSync((await select()).request, 'utf8')).jobs, [jobs[3]]);
+  } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
 test('a run with nothing left to do opens no reader', async () => {
@@ -308,4 +353,107 @@ test('the workflow handback envelope reads the same batch request as bare stdin'
     };
     assert.deepEqual(call(JSON.stringify({ request })), call(input));
   } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+test('the timed-segment query finds a recording by its entry reference or by its media and replace_where, and counts only non-empty words when the shape keeps them', () => {
+  const entry = timedSegmentQuery({ ...ENTRY, segment: { ...ENTRY.segment, words: 'words' } }, { identity: ID(1) });
+  assert.equal(entry.sql, "select 1 as timed from talk_line where talk_ref = $1 and words is not null and words not in ('', '[]') limit 1");
+  assert.deepEqual(entry.params, [`talk:${ID(1).slice(3, 19)}`]);
+  const rows = timedSegmentQuery({ ...ROWS, segment: { ...ROWS.segment, words: 'word_timings' } }, { identity: ID(2) });
+  assert.match(rows.sql, /^select 1 as timed from lines where media = \$1 and line_kind = \$2 and word_timings is not null and word_timings not in \('', '\[\]'\) limit 1$/);
+  assert.deepEqual(rows.params, [ID(2), 'own recording']);
+  assert.doesNotMatch(timedSegmentQuery(ROWS, { identity: ID(2) }).sql, /word/);
+  assert.throws(() => timedSegmentQuery({ segment: { ...ROWS.segment, media: 'm; drop' } }, { identity: ID(2) }), /plain lower-case name/);
+});
+
+test('one footage row makes one request file, zero jobs when it is already timed, and a refusal when its owner names no shape', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'request-one-'));
+  try {
+    const footage = { row_id: 'thing:a', identity: ID(3), name: 'C0001.MP4', owner_db: 'a_db' };
+    const asked = [];
+    const sqlWith = timed => async (database, statements, then) => { asked.push({ database, statements, then }); return { rows: [{ rows: timed ? [{ timed: 1 }] : [] }] }; };
+    const input = { footage, owner_keep_shape: ROWS, cli: 'x', computer: 'a-pin', state_root: root };
+    const made = await requestOneRecording(input, { sql: sqlWith(false) });
+    assert.equal(made.jobs, 1);
+    assert.equal(made.request, join(root, ID(3).slice(3, 19), 'request.json'));
+    assert.deepEqual(JSON.parse(readFileSync(made.request, 'utf8')), { cli: 'x', computer: 'a-pin', state: join(root, ID(3).slice(3, 19)),
+      jobs: [{ identity: ID(3), name: 'C0001.MP4', owner_db: 'a_db' }], keep: { a_db: ROWS }, videos_at_once: 1,
+      caller: `transcribe:${ID(3).slice(3)}` });
+    const retry = await requestOneRecording(input, { sql: sqlWith(false) });
+    const next = await requestOneRecording({ ...input, footage: { ...footage, identity: ID(4) } }, { sql: sqlWith(false) });
+    const callerOf = ({ request }) => JSON.parse(readFileSync(request, 'utf8')).caller;
+    assert.equal(callerOf(retry), callerOf(made), 'retrying the same recording keeps its Files accounting');
+    assert.notEqual(callerOf(next), callerOf(made), 'another recording has its own Files accounting');
+    assert.deepEqual([asked[0].database, asked[0].then], ['a_db', 'rollback'], 'the lookup writes nothing');
+    assert.deepEqual(await requestOneRecording(input, { sql: sqlWith(true) }), { request: '', jobs: 0 });
+    await assert.rejects(requestOneRecording({ ...input, owner_keep_shape: null }, { sql: sqlWith(false) }), /names no segment shape for a_db/);
+    await assert.rejects(requestOneRecording({ ...input, footage: { ...footage, identity: 'nope' } }, { sql: sqlWith(false) }), /footage needs identity/);
+    await assert.rejects(requestOneRecording({ ...input, footage: { ...footage, owner_db: 'a; drop' } }, { sql: sqlWith(false) }), /footage needs identity/);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('run as a program the request builder answers one error line with exit 2 when the shape is missing', () => {
+  const program = fileURLToPath(new URL('../batch/request-one-recording.mjs', import.meta.url));
+  const r = spawnSync(process.execPath, [program], { input: JSON.stringify({ footage: { identity: ID(3), name: 'C.MP4', owner_db: 'a_db' }, cli: 'x' }), encoding: 'utf8' });
+  assert.equal(r.status, 2);
+  assert.match(JSON.parse(r.stdout.trim()).error, /names no segment shape/);
+});
+
+test('find_next chooses the owner\'s next footage with no timed segments, leaving out what this computer already settled', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'find-next-'));
+  try {
+    const heard = ID(5).slice(3, 19), failedNow = ID(6).slice(3, 19), failedLongAgo = ID(7).slice(3, 19);
+    for (const [key, file, age] of [[heard, 'done.jsonl', 0], [failedNow, 'failed.jsonl', 0], [failedLongAgo, 'failed.jsonl', 3 * 86_400_000]]) {
+      mkdirSync(join(root, key));
+      writeFileSync(join(root, key, file), '{}\n');
+      if (age) { const old = new Date(Date.now() - age); utimesSync(join(root, key, file), old, old); }
+    }
+    mkdirSync(join(root, 'not-a-key'));
+    assert.deepEqual(settledKeys(root, 86_400_000).sort(), [heard, failedNow].sort(), 'heard and lately failed are settled; an old failure is tried again');
+    assert.deepEqual(settledKeys(join(root, 'missing'), 1), []);
+    const query = untimedFootageQuery({ ...ROWS, segment: { ...ROWS.segment, words: 'word_timings' } }, 7, [heard]);
+    assert.match(query.sql, /from public\.things t\s+where t\.kind = 'footage'/);
+    assert.match(query.sql, /not exists \(\s+select 1 from public\.things damaged where damaged\.identity = t\.identity/);
+    assert.match(query.sql, /substr\(t\.identity, 4, 16\) <> all\(\$3::text\[\]\)/);
+    assert.match(query.sql, /t\.identity not in \(select media from lines where media is not null and line_kind = \$2 and word_timings is not null and word_timings not in \('', '\[\]'\)\)/);
+    assert.deepEqual(query.params, [query.params[0], 'own recording', [heard], 7]);
+    assert.match(untimedFootageQuery(ENTRY, undefined, []).sql, /'talk:' \|\| substr\(t\.identity, 4, 16\) not in \(select talk_ref from talk_line/);
+    assert.throws(() => untimedFootageQuery({ segment: { table: 'lines; drop', media: 'media' } }, 1), /segment\.table must be a plain lower-case name/);
+
+    const asked = [];
+    const sqlGives = rows => async (database, statements, then) => { asked.push({ database, statements, then }); return { rows: [{ rows }] }; };
+    const input = { find_next: { owner_db: 'a_db' }, owner_keep_shape: ROWS, cli: 'x', state_root: root };
+    const made = await requestOneRecording(input, { sql: async (database, statements, then) => {
+      asked.push({ database, statements, then });
+      return { rows: [{ rows: statements[0].sql.startsWith('select t.identity') ? [{ identity: ID(8), name: 'C0008.MP4' }] : [] }] };
+    } });
+    assert.equal(made.jobs, 1);
+    assert.deepEqual(JSON.parse(readFileSync(made.request, 'utf8')).jobs, [{ identity: ID(8), name: 'C0008.MP4', owner_db: 'a_db' }]);
+    assert.deepEqual(asked[0].statements[0].params.at(-2), [heard, failedNow].sort(), 'the settled keys go to the query, so they never fill its window');
+    assert.deepEqual(await requestOneRecording(input, { sql: sqlGives([]) }), { request: '', jobs: 0 }, 'nothing left to hear is zero jobs');
+    await assert.rejects(requestOneRecording({ ...input, owner_keep_shape: null }, { sql: sqlGives([]) }), /names no segment shape for a_db/);
+    await assert.rejects(requestOneRecording({ ...input, find_next: { owner_db: 'a; drop' } }, { sql: sqlGives([]) }), /find_next needs owner_db/);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('only the vector indexes the keep shape names are made after a recording is kept; a shape that names none refreshes every index', async () => {
+  assert.deepEqual(embedIndexIds({ a_db: { ...ROWS, embed_index_ids: ['idx:a'] } }, 'a_db'), ['idx:a']);
+  assert.equal(embedIndexIds({ a_db: ROWS }, 'a_db'), null);
+  assert.equal(embedIndexIds({ a_db: { ...ROWS, embed_index_ids: [] } }, 'a_db'), null);
+  assert.equal(embedIndexIds({ a_db: ROWS }, 'other_db'), null);
+  const asked = [];
+  const run = async (keep) => {
+    const state = mkdtempSync(join(tmpdir(), 'transcribe-'));
+    try {
+      const read = async () => ({ total: 0, bytes: Buffer.alloc(0) });
+      read.call = async () => ({ results: [{ value: null }] });
+      const sql = async (db, statements) => (/recording_sound/.test(statements[0].sql) ? { rows: [{ rows: [] }] } : { rows: [] });
+      return await transcribeRecordings({ cli: 'x', computer: 'a-pin', state, keep, jobs: [{ identity: ID(7), name: '/d/C1.MP4', owner_db: 'a_db' }] },
+        { read, sql, makeSound: async () => ({ read_bytes: 1 }), hear: async () => ({ seconds: 0.1, segments: [{ start: 1, end: 2, text: 'hi' }] }),
+          keepVectors: async input => { asked.push(input); return { database: input.database, embedded: 1 }; } });
+    } finally { rmSync(state, { recursive: true, force: true }); }
+  };
+  await run({ a_db: { ...ROWS, embed_index_ids: ['idx:a'] } });
+  await run({ a_db: ROWS });
+  assert.deepEqual(asked, [{ cli: 'x', database: 'a_db', computer: 'a-pin', index_ids: ['idx:a'] }, { cli: 'x', database: 'a_db', computer: 'a-pin' }]);
 });

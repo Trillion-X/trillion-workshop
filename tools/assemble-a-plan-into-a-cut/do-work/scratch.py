@@ -1,11 +1,14 @@
-"""Edit-step runs write only inside their own run scratch, and keep every video they make before it drains.
+"""Edit-step runs write only inside their own run scratch, and keep the cut they make (what can be made again is recorded, not kept).
 
 The request names `scratch`, a folder made for this run (the person's tooling makes it and reclaims it when the run ends). Every
 folder or file the tool writes (folders.work, folders.seen, folders.specs, folders.holds_log, a reel's work, out and index) must lie
 inside it; anything else is refused before a process starts, naming the field. The request's `keep` row ({"argv": [...]}, filled with
 {"fill": "path"}, {"fill": "role"} and {"fill": "slug"}) keeps one file in the person's own file store: the tool runs it for the
-finished cut (role deliverable) and for every other video the run left in the work folder (role intermediate) and refuses the cut when
-a keep fails, so nothing a run made is lost when the scratch drains.
+finished cut (role deliverable) and refuses the cut when a keep fails. A video the run left in the work folder that is not the cut (the
+overlay) is an intermediate: it is not sent to Files. The cut's row records it as facts.made_from {recipe, run, step, tool, inputs,
+intermediates} (Dec 8 2026, space-and-editing T12: a byte that can be made again from held inputs is never uploaded), and each such file
+gets a `<name>.made-from.json` beside it naming the recipe and the identity of every source recording, which the scratch road
+(ai-command-center lib/made_from.py) reads to drain it without an upload; a file with no such record is an original and is kept first.
 
 The keep row is also filled with {"fill": "run"}, {"fill": "recipe"} and {"fill": "step"}: the workflow run, recipe and step that
 asked for the build, from the request's `made_by_run` ({run, recipe, step}), else the environment's WF_RUN, WF_RECIPE and WF_STEP,
@@ -16,11 +19,15 @@ import json
 import os
 import re
 import subprocess
+import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from fill import Refused, fill
+
+sys.path.insert(1, str(Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import record_made_from  # noqa: E402  the one made-from writer (content-identity)
 
 VIDEO = {'.mp4', '.mov', '.m4v', '.mkv', '.webm'}
 
@@ -125,20 +132,22 @@ class Keeper:
         self.pool = ThreadPoolExecutor(max_workers=max(1, int(req['keep'].get('at_once', 4))))
         self.started, self.files, self.t0 = {}, [], time.monotonic()
 
-    def _one(self, path, role):
+    def _one(self, path, role, facts=None):
         argv = [str(a) for a in fill(self.req['keep']['argv'], {'path': str(path), 'role': role, 'slug': self.slug, **self.run})]
         a = time.monotonic()
-        r = subprocess.run(argv, capture_output=True, text=True)
+        # facts the keep command merges into the thing's row (keep_first.py reads KEEP_FIRST_FACTS): how the cut's made_from gets there
+        env = {**os.environ, 'KEEP_FIRST_FACTS': json.dumps(facts)} if facts else None
+        r = subprocess.run(argv, capture_output=True, text=True, env=env)
         b = time.monotonic()
         size = path.stat().st_size if path.exists() else 0
         self.files.append({'file': path.name, 'role': role, 'bytes': size, 'start_s': round(a - self.t0, 2), 'end_s': round(b - self.t0, 2),
                            'seconds': round(b - a, 2), 'mb_s': round(size / 1e6 / max(b - a, 1e-6), 2), 'exit': r.returncode})
         return path, role, r
 
-    def start(self, path, role='intermediate'):
+    def start(self, path, role='intermediate', facts=None):
         path = Path(path).resolve()
         if path.is_file() and path not in self.started:
-            self.started[path] = self.pool.submit(self._one, path, role)
+            self.started[path] = self.pool.submit(self._one, path, role, facts)
 
     def _many(self, items, work):
         """keep.many_argv run once for every file left ({list}: a JSON-lines file of {path, role, facts}): one send for all of
@@ -169,19 +178,35 @@ class Keeper:
             out.append((path, role, subprocess.CompletedProcess(argv, 0 if ok else (r.returncode or 1), line + '\n', '')))
         return out
 
-    def finish(self, work, final, facts=None):
-        """keep the deliverable (with `facts` on its row) and every other video left in work; [{path, role, kept}] in start order; a
-        failed keep refuses the cut. With keep.many_argv, everything not already started is kept by one run of it (one send)."""
+    def made_from(self, work, final, inputs):
+        """The made-from fact of this build: its recipe, run and step, tool, the identity of every source recording, and each video the
+        run left beside the cut (the intermediates). Each intermediate gets its `.made-from.json` record when the build names its
+        recipe and at least one input; one without it stays an original for the scratch road."""
+        intermediates = sorted({p.resolve() for p in Path(work).rglob('*') if p.is_file() and p.suffix.lower() in VIDEO} - {Path(final).resolve()})
+        fact = {**self.run, 'tool': 'tool:assemble-a-plan-into-a-cut', 'inputs': sorted(set(inputs)),
+                'intermediates': [{'file': str(p.relative_to(Path(work).resolve())), 'bytes': p.stat().st_size} for p in intermediates]}
+        if fact['inputs'] and self.run.get('recipe'):
+            owner = owner_of(self.req)
+            for p in intermediates:
+                record_made_from(p, tool=fact['tool'], recipe=self.run['recipe'],
+                                 inputs=[{'identity': i, **({'owner': owner} if owner else {})} for i in fact['inputs']],
+                                 environment={'WF_RUN': self.run.get('run') or os.environ.get('WF_RUN', ''),
+                                              'WF_ACTOR': os.environ.get('WF_ACTOR', '')})
+        return fact
+
+    def finish(self, work, final, facts=None, inputs=()):
+        """keep the deliverable (with `facts` and its made_from on its row); the other videos left in work are intermediates, recorded in
+        made_from and left in the run scratch to drain, not kept; [{path, role, kept}]; a failed keep refuses the cut."""
         final = Path(final).resolve()
-        left = [(p, 'intermediate') for p in sorted({p.resolve() for p in Path(work).rglob('*') if p.is_file() and p.suffix.lower() in VIDEO} - {final})
-                if p not in self.started] + [(final, 'deliverable')]
+        facts = {**(facts or {}), 'made_from': self.made_from(work, final, inputs)}
+        left = [(final, 'deliverable')]
         if self.req['keep'].get('many_argv'):
             items = [(p, role, facts if role == 'deliverable' else None) for p, role in left if p.is_file()]
             many = self.pool.submit(self._many, items, work) if items else None
             done = [f.result() for f in self.started.values()] + (many.result() if many else [])
         else:
             for p, role in left:
-                self.start(p, role)
+                self.start(p, role, facts if role == 'deliverable' else None)
             done = [f.result() for f in self.started.values()]
         self.pool.shutdown()
         failed = [(path, role, r) for path, role, r in done if r.returncode]

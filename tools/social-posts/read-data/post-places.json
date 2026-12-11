@@ -217,6 +217,25 @@
         "graph.instagram.com",
         "graph.facebook.com"
       ],
+      "publishing_limit": {
+        "url": "https://graph.instagram.com/v23.0/me/content_publishing_limit",
+        "query": {
+          "fields": {
+            "value": "config,quota_usage"
+          },
+          "access_token": {
+            "held": "access_token"
+          }
+        },
+        "total_at": ["data", 0, "config", "quota_total"],
+        "used_at": ["data", 0, "quota_usage"],
+        "window_seconds_at": ["data", 0, "config", "quota_duration"],
+        "source": {
+          "kind": "read",
+          "from": "GET graph.instagram.com/v23.0/me/content_publishing_limit?fields=config,quota_usage through the Composio relay for a connected account answered quota_total 50, quota_duration 86400, quota_usage 0",
+          "read_on": "2026-12-10"
+        }
+      },
       "media_from": "address",
       "default_settings": {},
       "format": {
@@ -298,7 +317,29 @@
             "read_on": "2026-12-03"
           }
         }
-      ]
+      ],
+      "synthetic_disclosure": {
+        "setting": "is_ai_generated",
+        "value": true,
+        "the_sender_sets_it": true,
+        "source": {
+          "kind": "hand-typed",
+          "from": "https://developers.facebook.com/documentation/instagram-platform/content-publishing#ai-content and https://developers.facebook.com/documentation/instagram-platform/changelog (June 22, 2026): is_ai_generated=true on media containers for both login variants; carousel children must omit it. The sender injects the field into the actual outgoing container JSON.",
+          "read_on": "2026-12-04"
+        },
+        "sent_in": {
+          "path_ends_with": "/media",
+          "body_path": [
+            "is_ai_generated"
+          ],
+          "skip_when_body": {
+            "is_carousel_item": [
+              true,
+              "true"
+            ]
+          }
+        }
+      }
     },
     {
       "id": "post-place:facebook",
@@ -377,6 +418,25 @@
       "hosts": [
         "graph.facebook.com"
       ],
+      "publishing_limit": {
+        "url": "https://graph.facebook.com/v23.0/{account}/content_publishing_limit",
+        "query": {
+          "fields": {
+            "value": "config,quota_usage"
+          },
+          "access_token": {
+            "held": "page_access_token"
+          }
+        },
+        "total_at": ["data", 0, "config", "quota_total"],
+        "used_at": ["data", 0, "quota_usage"],
+        "window_seconds_at": ["data", 0, "config", "quota_duration"],
+        "source": {
+          "kind": "hand-typed",
+          "from": "developers.facebook.com/docs/instagram-platform/content-publishing (GET /<IG_ID>/content_publishing_limit); the same answer shape as the Instagram Login read of 2026-12-10",
+          "read_on": "2026-12-10"
+        }
+      },
       "media_from": "address",
       "default_settings": {},
       "format": {
@@ -404,6 +464,28 @@
           "kind": "hand-typed",
           "from": "@opencoredev/social-sdk dist/platforms/instagram.js (auth.flavor facebook-login) and developers.facebook.com/documentation/instagram-platform/content-publishing",
           "read_on": "2026-10-05"
+        }
+      },
+      "synthetic_disclosure": {
+        "setting": "is_ai_generated",
+        "value": true,
+        "the_sender_sets_it": true,
+        "source": {
+          "kind": "hand-typed",
+          "from": "https://developers.facebook.com/documentation/instagram-platform/content-publishing#ai-content and https://developers.facebook.com/documentation/instagram-platform/changelog (June 22, 2026): is_ai_generated=true on media containers for both login variants; carousel children must omit it. The sender injects the field into the actual outgoing container JSON.",
+          "read_on": "2026-12-04"
+        },
+        "sent_in": {
+          "path_ends_with": "/media",
+          "body_path": [
+            "is_ai_generated"
+          ],
+          "skip_when_body": {
+            "is_carousel_item": [
+              true,
+              "true"
+            ]
+          }
         }
       }
     },

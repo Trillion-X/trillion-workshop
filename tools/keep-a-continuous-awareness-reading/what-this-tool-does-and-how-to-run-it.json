@@ -11,6 +11,13 @@
         "published-record"
       ],
       "payload": {
+        "uses_tools": [
+          "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
+          "trillion-workshop/place-pursuits-on-a-life-map",
+          "trillion-workshop/route-model-calls",
+          "trillion-workshop/shared-code",
+          "trillion-workshop/workflows"
+        ],
         "kind": "ai-tool-descriptor",
         "id": "tool:keep-a-continuous-awareness-reading",
         "label": "Read the picture of a person and when the next reading is due",

@@ -66,6 +66,8 @@ import time
 
 import files_stream
 import grade_cells
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PERCEPTION = os.path.join(HERE, "process-scripts", "perception")
@@ -469,7 +471,7 @@ def sound_of(job, clip, kept):
             # the sound-only road does not count its own bytes; the stream counts every byte it read of the recording
             meta["read_bytes"] = int((job["_streams"].status(ident) or {}).get("read") or 0)
             meta["read_bytes_from"] = "the stream's count for the recording"
-        made = subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", wav, "-ac", "1", "-ar",
+        made = subprocess.run([FFMPEG, "-nostdin", "-loglevel", "error", "-y", "-i", wav, "-ac", "1", "-ar",
                                str(SOUND_RATE), "-c:a", "flac", "-f", "flac", path + ".part"], capture_output=True, text=True)
         if made.returncode != 0:
             return None
@@ -793,7 +795,10 @@ def match(job):
       {"name": "footwork", "channels": ["approach", ...]} the scorecard channels named, closest first (each channel's
                                                          rank among the admitted partners, summed: no units to weigh)
     When a clip carries a playing hand or a forehand side, its swing must read as the movement (its measured
-    stroke_side.py reading), and so must each partner's. Each pair says its choice and which orderings it tops."""
+    stroke_side.py reading), and so must each partner's; a person's stroke mark inside a target's swing is its stroke.
+    Each pair says its choice and which orderings it tops."""
+    sys.path.insert(0, HERE)
+    import stroke_side
     t_index, r_index = (os.path.join(job["work"], f"{s}-index") for s in ("targets", "references"))
     refs_by_src = {os.path.realpath(c["path"]): c for c in job["references"]}
     env = {**os.environ, "MATCH_VENDOR_ROOT": job["models"], "MATCH_PERCEPTION_BACKEND": job.get("backend", "onnx")}
@@ -833,6 +838,8 @@ def match(job):
             except RuntimeError as unmeasured:   # its recording could not be read in measure: that swing waits for
                 refused.append({"target": k, "window": w, "reason": str(unmeasured)})  # the next run, the batch goes on
                 continue
+            # a person's word of the stroke (a stroke-mark row) is the stroke of the swing it falls in, over both readings
+            side_check = stroke_side.marked(side_check, window, (job.get("stroke_marks") or {}).get(clip.get("identity")))
             if side_check["stroke"] != job.get("movement"):
                 refused.append({"target": k, "window": w, "reason": f"the swing reads as {side_check['stroke'] or 'unclear'}",
                                 "stroke_side": side_check, "class_check": got.get("class_check")})
@@ -1095,7 +1102,8 @@ def render(job):
     for pair in pairs:
         base = os.path.join(folder, clip_name(job, pair)[:-4])
         formats = [f["id"] for f in variants["formats"]]
-        if all(os.path.exists(f"{base}.{fid}.mp4") and made_as_graded(job, base, fid) for fid in formats):
+        if all(os.path.exists(f"{base}.{fid}.mp4") and made_as_graded(job, base, fid) and made_with_the_marks(job, pair, base, fid)
+               for fid in formats):
             made += [already_made(pair, base, fmt) for fmt in variants["formats"]]
             continue
         steps = {}
@@ -1175,6 +1183,26 @@ def made_as_graded(job, base, fid):
         return True
     kept = f"{base}.{fid}.made.json"
     return os.path.exists(kept) and bool(((read(kept).get("steps") or {}).get("grade") or {}).get("graded"))
+
+
+def made_with_the_marks(job, pair, base, fid):
+    """A clip made before is reused only when each side's contact it was made with is the person's mark now inside that
+    side's swing, if one is (Dec 9 2026: a contact mark kept after a clip was refused on contact-in-sync never reached it;
+    the next run reused the clip made from the sound). A clip with no made record, or sides with no mark, keeps reuse."""
+    kept = f"{base}.{fid}.made.json"
+    if not os.path.exists(kept):
+        return True
+    made = (read(kept).get("steps") or {}).get("contact") or {}
+    sides = (("target", "targets", pair.get("target_t")), ("reference", "references", pair.get("reference_t")))
+    for name, side, span in sides:
+        clip = by_key(job, side).get(pair[name])
+        if not clip or not span:
+            continue
+        marks = [float(m) for m in (job.get("contact_marks") or {}).get(clip.get("identity"), []) if span[0] <= float(m) <= span[1]]
+        used = made.get(name) or {}
+        if marks and not (used.get("source") == "mark" and any(abs(float(used.get("time", -1)) - m) < 1e-6 for m in marks)):
+            return False
+    return True
 
 
 def already_made(pair, base, fmt):
@@ -1837,6 +1865,16 @@ def job_spec(spec):
     return merged
 
 
+def with_named_targets(spec, find):
+    """The targets the find step answered, plus each of spec.target_names it did not answer, looked up by find(call,
+    names) (files_road.find_names: tool:your-files find_file). The find step reads the old name table; a dated name
+    (/{YYYY-MM-DD}/{original}) is only in Files' own names, so without this a run named by it had no target."""
+    targets = list(spec.get("targets") or [])
+    have = {t.get("name") for t in targets}
+    missing = [n for n in (spec.get("target_names") or []) if n not in have]
+    return targets + (find(spec["call"], missing) if missing else [])
+
+
 def prepare(spec):
     """Fetch the models and record how to read each clip by identity, then write the job the other stages read.
     spec: {work, call, models: [{name, identity}], targets: [{name, identity}], references: [{name, identity}],
@@ -1851,6 +1889,7 @@ def prepare(spec):
     import measured_facts
     spec = {"stream_media": True, **job_spec(spec)}
     work, call = spec["work"], spec["call"]  # the engine command that holds the Files right, given by the caller
+    spec["targets"] = with_named_targets(spec, lambda c, names: files_road.find_names(c, names))
     models, media = os.path.join(work, "models"), os.path.join(work, "media")
     os.makedirs(models, exist_ok=True)
     os.makedirs(media, exist_ok=True)
@@ -1939,6 +1978,7 @@ def prepare(spec):
         return out
     settings = {k: v for k, v in spec.items() if k not in ("models", "targets", "references", "target_people", "reference_people")}
     job = {**settings, "work": work, "models": models, "call": call, "contact_marks": measured_facts.marks_of(rows),
+           "stroke_marks": measured_facts.stroke_marks_of(rows),
            "model_identities": {m["name"]: m["identity"] for m in spec["models"]},
            "targets": clips(spec["targets"], spec.get("target_people") or [], "target"),
            "references": clips(spec["references"], spec.get("reference_people") or [], "reference")}

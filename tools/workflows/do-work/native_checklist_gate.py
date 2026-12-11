@@ -22,7 +22,7 @@ from checklist_gate import main as gate_main
 
 
 READ_ONLY_COMMANDS = {'gate', 'scope', 'audit', 'checklist', 'library-pending'}
-WRITE_COMMANDS = {'answer', 'answers-from-report', 'sweep', 'run-gates', 'run-files', 'library-assess', 'library-remove'}
+WRITE_COMMANDS = {'add-item', 'answer', 'answers-from-report', 'sweep', 'run-gates', 'run-files', 'library-assess', 'library-remove'}
 ALL_COMMANDS = READ_ONLY_COMMANDS | WRITE_COMMANDS
 
 
@@ -101,7 +101,7 @@ def execute(payload: dict, allow_writes: bool = False) -> dict:
     root = Path(argv[1])
     stdout = io.StringIO()
     stderr = io.StringIO()
-    old_cwd = Path.cwd()
+    old_cwd = Path(os.environ.get("WF_WORK_PLACE") or ".").resolve()
     try:
         os.chdir(root)
         with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
@@ -120,7 +120,7 @@ def execute(payload: dict, allow_writes: bool = False) -> dict:
     if isinstance(result, dict):
         # The CLI's answer_with paths point at sys.argv[0]. A native run's package copy is private and removed when
         # it ends, so do not present those temporary paths as commands a person can run later.
-        for key in ('unanswered_must', 'failed_must', 'waits_for_person_picked_design', 'advisory'):
+        for key in ('unanswered_must', 'failed_must', 'waits_for_person_picked_design', 'advisory', 'waits_for_a_later_stage'):
             for row in result.get(key, []):
                 if isinstance(row, dict):
                     row.pop('answer_with', None)

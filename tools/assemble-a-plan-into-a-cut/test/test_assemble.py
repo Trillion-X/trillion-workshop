@@ -246,6 +246,55 @@ class CommandChecks(unittest.TestCase):
         self.assertEqual((checked['process_exit'], checked['exit'], checked['passed']), (0, 1, False))
         self.assertEqual(output['result']['plans'][0]['slug'], 'second')
 
+    def test_run_cli_cannot_report_success_when_no_plan_was_selected(self):
+        plans_folder = self.work / 'plans'
+        plans_folder.mkdir()
+        req = {'plans': {'folder': str(plans_folder)}, 'folders': {'work': str(self.work / 'work')}}
+        code, output = run_tool('run', req)
+        self.assertNotEqual(code, 0, output)
+        self.assertIn('no plan with segments was selected for run', output['error'])
+
+    def test_run_cli_preserves_the_failed_check_and_exits_nonzero(self):
+        plans_folder = self.work / 'plans'
+        plans_folder.mkdir()
+        (plans_folder / 'selected.json').write_text(json.dumps({
+            'slug': 'selected', 'format': {'option': 'made-up'}, 'segments': [{'kind': 'note'}]}))
+        row = self.row({'response': {'result': {'exit': 73}}}, advisory_exit_codes=[73])
+        req = {'plans': {'folder': str(plans_folder)}, 'folders': {'work': str(self.work / 'work')},
+               'pieces': {'formats': {'made-up': {}}}, 'plan_checks': [row], 'advisory_stops': True}
+        code, output = run_tool('run', req)
+        self.assertNotEqual(code, 0, output)
+        self.assertFalse(output['result']['all_made'])
+        (plan,) = output['result']['plans']
+        self.assertEqual(plan['status'], 'plan check stopped it')
+        self.assertEqual(plan['plan_checks'][0]['exit'], 73)
+
+    def test_run_cli_keeps_a_build_refusal_and_exits_nonzero(self):
+        plans_folder = self.work / 'plans'
+        plans_folder.mkdir()
+        (plans_folder / 'selected.json').write_text(json.dumps({
+            'slug': 'selected', 'format': {'option': 'made-up'}, 'segments': [{'kind': 'note'}]}))
+        req = {'plans': {'folder': str(plans_folder)}, 'folders': {'work': str(self.work / 'work')},
+               'pieces': {'formats': {'made-up': {}}}, 'owner': 'made_up', 'scratch': str(self.work)}
+        code, output = run_tool('run', req)
+        self.assertNotEqual(code, 0, output)
+        self.assertFalse(output['result']['all_made'])
+        (plan,) = output['result']['plans']
+        self.assertEqual(plan['status'], 'refused')
+        self.assertTrue(plan['why'])
+
+    def test_run_cli_cannot_call_an_unrenderable_plan_made(self):
+        plans_folder = self.work / 'plans'
+        plans_folder.mkdir()
+        (plans_folder / 'selected.json').write_text(json.dumps({
+            'slug': 'selected', 'format': {'option': 'unknown'}, 'segments': [{'kind': 'note'}]}))
+        req = {'plans': {'folder': str(plans_folder)}, 'folders': {'work': str(self.work / 'work')},
+               'pieces': {'formats': {'made-up': {}}}}
+        code, output = run_tool('run', req)
+        self.assertNotEqual(code, 0, output)
+        self.assertFalse(output['result']['all_made'])
+        self.assertEqual(output['result']['plans'][0]['status'], 'format not renderable')
+
 
 class Times(unittest.TestCase):
     def test_every_time_at_any_depth_moves_and_nothing_else_does(self):
@@ -523,13 +572,15 @@ class VoicedRegionFilters(unittest.TestCase):
                            if not (4 <= j // 96 < 28 and any(lo <= j % 96 < hi for lo, hi in columns)))
                 self.assertLess(max(outside), 8, f)
 
-    def test_invalid_mask_and_a_hold_that_would_show_its_raw_frame_refuse(self):
+    def test_an_invalid_mask_refuses_and_a_breath_after_a_masked_span_keeps_its_masks(self):
         mask = {'x': 0.625, 'y': 0.0625, 'w': 0.25, 'h': 0.125, 'filter': 'negate'}
         over = {'clip': 'a', 'from': 1, 'region_filters': [mask]}
         with self.assertRaisesRegex(Refused, 'fully inside the normalized frame'):
             self.pictures('unused', {**over, 'region_filters': [{**mask, 'x': 0.9}]}, Path('.'))
-        with self.assertRaisesRegex(Refused, 'would hold a raw frame of a masked span'):
-            self.pictures('unused', over, Path('.'), tail_pause=10)
+        # the breath is more frames of the masked clip itself, so its masks hold over the breath too
+        masked, after = self.pictures('unused', over, Path('.'), tail_pause=10)
+        self.assertEqual((masked['id'], masked['frames'], masked['region_filters']), ('00', 130, [mask]))
+        self.assertEqual((after['id'], after['frames']), ('01', 30))
 
 
 class KeepMadeBy(unittest.TestCase):
@@ -725,7 +776,8 @@ class World(unittest.TestCase):
         self.assertEqual(memo['ken_burns'], {'zoom_from': 1, 'zoom_to': 1.04})
         self.assertTrue(first['muted'] and second['muted'])
         sounds = edit['audio_graph']['narration']
-        self.assertEqual(len(sounds), 7, 'four spans, the voiced line, the room under it and the overlay sound')
+        self.assertEqual(len(sounds), 6, 'four spans, the voiced line and the overlay sound (the room beside the voiced line cannot '
+                                         'cover it without being looped, so it has no bed: test_2e)')
         self.assertEqual(sounds[0]['level'], {'lufs': -16.0, 'gain_db': [-12.0, 14.0], 'tolerance_lu': 1.0})
         self.assertEqual(sounds[0]['audio_filters'], 'alimiter=limit=0.89:level=false')
         self.assertTrue(sounds[0]['name'], 'a span is named, so a refusal names it')
@@ -772,30 +824,20 @@ class World(unittest.TestCase):
         self.assertEqual(code, 0, out)
         sounds = json.loads(Path(out['result']['edit']).read_text())['audio_graph']['narration']
         levelled = [x for x in sounds if 'level' in x]
-        self.assertEqual(len(levelled), 6, 'four spans, the voiced line and the room under it')
+        self.assertEqual(len(levelled), 5, 'four spans and the voiced line (its neighbour\'s 0.52 s of room cannot cover it, so it has no bed)')
         self.assertTrue(all({k: v for k, v in x['level'].items() if k != 'like'} == {'lufs': -18.0, 'gain_db': [-12.0, 14.0], 'tolerance_lu': 0.5, 'floor_db': -50.0} for x in levelled))
 
-    def test_2e_a_voiced_line_beside_a_recorded_span_gets_that_spans_room_under_it(self):
+    def test_2e_a_voiced_line_gets_its_neighbours_room_only_as_long_as_the_room_lasts_never_looped(self):
+        # the fixture's span beside the voiced line holds one 0.52 s pause between its words and the line lasts 2.63 s: its room
+        # cannot cover the line without playing the pause again, so the line has no bed (Dec 9 2026: a 0.31 s room sample looped
+        # under speech read as 'hh hh hh hh'). A bed that fits is room_fill's (test_room_fill).
         req = self.fresh('room-bed')
         run_tool('voice-lines', req)
         code, out = run_tool('lay-out', req, 'chain-fixture')
         self.assertEqual(code, 0, out)
         sounds = json.loads(Path(out['result']['edit']).read_text())['audio_graph']['narration']
-        beds = [x for x in sounds if x.get('name', '').startswith('room under voiced line')]
-        self.assertTrue(beds, 'the voiced line has a bed')
-        for bed in beds:
-            span = next(x for x in sounds if x['artifact'] == bed['artifact'] and x.get('name') and not x['name'].startswith('room'))
-            self.assertEqual(bed['level']['like'], {'in': span['in'], 'out': span['out']}, 'carried at its span\'s gain')
-            self.assertGreaterEqual(bed['out'] - bed['in'], 0.25, 'a pause of at least min_gap_s')
-            self.assertIn('aloop=loop=-1', bed['audio_filters'])
-            self.assertNotIn('fade_in', bed, 'its fades are in its filters, timed on the line')
-        req = self.fresh('room-bed-refused')
-        req['rules'] = {**req.get('rules', {}), 'audio': {'room_bed': {'min_gap_s': 30, 'bridge_joins': False}}}
-        run_tool('voice-lines', req)
-        code, out = run_tool('lay-out', req, 'chain-fixture')
-        self.assertEqual(code, 1)
-        self.assertIn('has no room to sit on', out['error'])
-        self.assertIn('room_bed', out['error'])
+        self.assertFalse([x for x in sounds if x.get('name', '').startswith('room under voiced line')], 'no bed shorter than the line, so none')
+        self.assertFalse([x for x in sounds if 'aloop' in (x.get('audio_filters') or '')], 'nothing in the mix is looped')
         req = self.fresh('room-bed-off')
         req['rules'] = {**req.get('rules', {}), 'audio': {'room_bed': None}}
         run_tool('voice-lines', req)
@@ -812,7 +854,7 @@ class World(unittest.TestCase):
         self.assertEqual(quiet, {'lufs': -16.0, 'gain_db': [-12.0, 14.0], 'wordless': True}, 'no tolerance, so no refusal for gain, and no floor cap')
         self.assertEqual(cut.wordless_level(speech, {**au, 'room_floor_db': -55})['room_floor_db'], -55)
 
-    def test_2b_every_video_a_run_made_is_kept_and_the_cut_is_the_deliverable(self):
+    def test_2b_the_cut_is_kept_and_the_videos_beside_it_are_recorded_as_made_from(self):
         req = self.fresh('kept')
         run_tool('voice-lines', req)
         code, out = run_tool('build', req, 'chain-fixture')
@@ -820,10 +862,11 @@ class World(unittest.TestCase):
         kept = out['result']['kept']
         self.assertEqual([k['role'] for k in kept].count('deliverable'), 1)
         self.assertEqual(kept[-1]['path'], str(Path(req['folders']['work']).resolve() / 'chain-fixture' / 'chain-fixture.mp4'))
-        self.assertTrue(all(k['kept'].startswith('1f:') for k in kept))
-        self.assertTrue(any(k['role'] == 'intermediate' and k['path'].endswith('.mov') for k in kept), kept)
+        self.assertEqual(len(kept), 1, 'only the cut is kept; the overlay beside it is recorded, not sent')
+        self.assertTrue(kept[0]['kept'].startswith('1f:'))
         lines = (Path(req['scratch']) / 'kept.log').read_text().splitlines()
-        self.assertEqual(sorted(line.split('\t')[1] for line in lines[-len(kept):]), sorted(k['path'] for k in kept), 'kept at once, every one logged')
+        self.assertEqual([line.split('\t')[1] for line in lines[-1:]], [kept[0]['path']])
+        self.assertTrue(list(Path(req['folders']['work']).rglob('*.mov')), 'the overlay stays in the run scratch to drain')
 
     def test_2d_the_edit_records_each_clips_source_crop_output_scale_and_bitrate(self):
         req = self.fresh('geometry')
@@ -902,7 +945,9 @@ class World(unittest.TestCase):
             made = out['result']
             return made, json.loads(Path(made['edit']).read_text()), json.loads(Path(made['timeline']).read_text())
 
-        over = {'clip': 'take-two', 'from': 5.0, 'to': 6.0, 'at': 1.5, 'own_sound': 'keep'}
+        # the over is another moment of the span's own recording: an over of take-two would leave 13 frames of take-one between it and
+        # the next segment's take-two picture, an insert too short to read that the cutter refuses (rules.seen.insert)
+        over = {'clip': 'take-one', 'from': 5.0, 'to': 6.0, 'at': 1.5, 'own_sound': 'keep'}
         plain, plain_edit, plain_tl = build('no-over', None)
         made, edit, timeline = build('over', over)
         fr = 1001 / 24000
@@ -910,7 +955,7 @@ class World(unittest.TestCase):
         self.assertEqual([c['id'] for c in parts], ['00', '00b', '00c'])
         shown = parts[1]
         self.assertEqual((shown['in'], shown['muted']), (5.0, True))
-        self.assertTrue(shown['source'].endswith(next(c['source'] for c in edit['spine']['segments'] if c['id'] == '02')[-20:]), 'the over clip')
+        self.assertEqual(shown['source'], parts[0]['source'], 'the over clip')
         self.assertAlmostEqual(shown['frames'] * fr, 1.0, delta=fr, msg='the over is up for exactly its from-to')
         self.assertEqual(sum(c['frames'] for c in parts), next(c for c in plain_edit['spine']['segments'] if c['id'] == '00')['frames'],
                          'the span keeps its length')
@@ -929,7 +974,7 @@ class World(unittest.TestCase):
             return r.stdout
         seconds = timeline[0]['dur'] - 0.1
         self.assertEqual(pcm(made['cut'], seconds), pcm(plain['cut'], seconds), "the span's sound is unchanged by its over")
-        self.assertEqual(timeline[0]['over'], 'take-two')
+        self.assertEqual(timeline[0]['over'], 'take-one')
         said = json.loads(Path(made['words']).read_text())['words']
         self.assertTrue(said and all(a['start'] <= b['start'] for a, b in zip(said, said[1:])), 'the cut word times, in cut seconds, for the checks')
         bad = {**over, 'own_sound': 'replace'}
@@ -988,6 +1033,36 @@ class World(unittest.TestCase):
         self.assertFalse((Path(req['folders']['work']) / 'chain-fixture' / 'stills').exists())
         self.assertEqual([c['reads'] for c in plan_checks.CHECKS], ['plan', 'plan'], 'every check says what it reads')
 
+    def test_3a_a_preview_build_is_checked_with_its_stage_keeps_nothing_and_the_final_is_the_plan_built_again(self):
+        """preview: true is what the person looks at (540 rows at most, at most 2 Mbps): checked with stage preview, never kept or moved.
+        The same plan built without it is the final: stage final, kept and moved once."""
+        row = {'id': 'stage-check', 'argv': [PY, '-c', 'import sys; print("stage=" + sys.argv[1])', {'fill': 'stage'}]}
+        req = self.fresh('preview', checks=[row])
+        run_tool('voice-lines', req)
+        code, out = run_tool('build', {**req, 'preview': True}, 'chain-fixture')
+        self.assertEqual(code, 0, out)
+        shown = out['result']
+        self.assertEqual(shown['stage'], 'preview')
+        self.assertEqual([c['output_tail'] for c in shown['checks']], ['stage=preview'])
+        self.assertTrue(Path(shown['preview']).is_file())
+        self.assertTrue(shown['preview'].endswith('.preview.mp4'))
+        self.assertLessEqual(shown['preview_measured']['height'], 540)
+        self.assertLessEqual(shown['preview_measured']['mbps'], 2)
+        self.assertNotIn('cut', shown)
+        self.assertNotIn('kept', shown)
+        self.assertFalse((Path(req['folders']['seen']) / 'chain-fixture.mp4').exists())
+        code, out = run_tool('build', req, 'chain-fixture')
+        self.assertEqual(code, 0, out)
+        self.assertEqual([c['output_tail'] for c in out['result']['checks']], ['stage=final'])
+        self.assertTrue((Path(req['folders']['seen']) / 'chain-fixture.mp4').is_file())
+        self.assertIn('kept', out['result'])
+
+    def test_3b_preview_must_be_true_or_false(self):
+        req = self.fresh('preview-word')
+        code, out = run_tool('build', {**req, 'preview': 'yes'}, 'chain-fixture')
+        self.assertEqual(code, 1)
+        self.assertIn('preview must be true or false', out['error'])
+
     def test_3_a_failed_check_keeps_the_cut_out_of_the_seen_folder(self):
         failing = [{'id': 'strict-check', 'argv': [PY, str(FIX / 'fake_checker.py'), '1', 'FAIL made-up fault', {'fill': 'cut'}], 'fail_line_contains': 'FAIL'}]
         req = self.fresh('gate', checks=failing)
@@ -1021,11 +1096,12 @@ class World(unittest.TestCase):
         drawn = [spec['events'][0] for _, spec in g.slide_specs({**deck, 'basis': 'taken, withdrawn'}, rows, ('4:5 400x500', 400, 500))]
         self.assertEqual([(e['text'], e['cover']) for e in drawn], [('First made-up page.', False), ('Second made-up page.', False)])
 
-    def test_5_run_checks_each_plan_first_and_skips_formats_with_no_row(self):
+    def test_5_run_checks_each_plan_first_and_reports_formats_with_no_row(self):
         req = self.fresh('run')
         req['plan_checks'] = [{'id': 'plan-look', 'argv': [PY, str(FIX / 'fake_checker.py'), '2', 'unsure', {'fill': 'plan_file'}], 'advisory_exit_codes': [2]}]
         code, out = run_tool('run', req, 'deck-fixture', 'other-fixture')
-        self.assertEqual(code, 0, out)
+        self.assertEqual(code, 1, out)
+        self.assertFalse(out['result']['all_made'])
         status = {p['slug']: p['status'] for p in out['result']['plans']}
         self.assertEqual(status, {'deck-fixture': 'slides', 'other-fixture': 'format not renderable'})
         code, out = run_tool('run', {**req, 'advisory_stops': True}, 'deck-fixture')
@@ -1341,7 +1417,7 @@ class World(unittest.TestCase):
         (e,) = cut.credits(devices, windows, 0)
         self.assertEqual((e['fade_s'], e['out']), (0.2, 2.7), 'the renderer\'s own fade when the device names none')
 
-    def test_credit_continues_only_over_a_hold_of_its_actual_last_picture(self):
+    def test_credit_continues_over_the_breath_of_its_own_clip(self):
         from types import SimpleNamespace
 
         rules = cut.rules_of({'rules': {'frame': {'fps': [30, 1]}}}, (640, 360))
@@ -1367,18 +1443,16 @@ class World(unittest.TestCase):
             return e['at'], round(e['out'] + e['fade_s'], 3)
 
         lay, clips = plan_pictures(credit)
-        self.assertEqual([(c['id'], c['source'], c['frames']) for c in clips[0:2]],
-                         [('00', 'source-reference', 187), ('01p', 'source-reference', 6)])
+        # the breath is more frames of the credited clip itself (its last picture held), so the credit stays over it
+        self.assertEqual([(c['id'], c['source'], c['frames']) for c in clips], [('00', 'source-reference', 193), ('01', 'source-original', 30)])
         self.assertEqual(times(lay, clips), (0.033, 6.466))
-        clips[1] = {**clips[1], 'source': 'source-original'}
-        self.assertEqual(times(lay, clips), (0.033, 6.266))
 
         lay, clips = plan_pictures({**credit, 'to': 6.021, 'then': [original]})
-        self.assertEqual((clips[0]['frames'], clips[2]['source']), (31, 'source-original'))
+        self.assertEqual([(c['id'], c['source'], c['frames']) for c in clips[:2]], [('00', 'source-reference', 31), ('00b', 'source-original', 162)])
         self.assertEqual(times(lay, clips), (0.033, 1.066))
 
         lay, clips = plan_pictures({**original, 'to': 10.021, 'then': [credit]})
-        self.assertEqual((clips[0]['frames'], clips[2]['source']), (31, 'source-reference'))
+        self.assertEqual([(c['id'], c['source'], c['frames']) for c in clips[:2]], [('00', 'source-original', 31), ('00b', 'source-reference', 162)])
         self.assertEqual(times(lay, clips), (1.066, 6.466))
 
     def test_8a_a_voiced_line_plays_over_several_spans_each_with_its_own_sound_and_credit(self):

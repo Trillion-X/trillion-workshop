@@ -101,13 +101,14 @@ class ChecklistCommand(GateCase):
         doc['stages'][1]['checks'].append(dict(doc['stages'][0]['checks'][0]))                    # a repeated id
         doc['stages'][0]['checks'][1]['must'] = 'yes'                                            # a must that is not true or false
         doc['stages'][0]['checks'][1]['advisory_passes_at'] = ['someday']                        # an advisory stage that is not a delivery stage
+        doc['stages'][0]['checks'][0]['required_at'] = ['later']                                 # a required stage that is not a delivery stage
         del doc['stages'][0]['checks'][3]['rule_id']                                             # a per-item check with no rule id
         doc['after_phase'] = ['B9.9']                                                            # a phase that names no check
         path.write_text(json.dumps(doc))
         code, out, _ = self.cli('checklist', '--problems')
         self.assertEqual(code, 1)
         text = '\n'.join(out['problems'])
-        for word in ('repeats the id', 'must is true or false', 'someday', 'names no rule_id', 'B9.9'):
+        for word in ('repeats the id', 'must is true or false', 'someday', 'required_at names later', 'names no rule_id', 'B9.9'):
             self.assertIn(word, text)
 
     def test_problems_is_clean_on_a_generated_document(self):
@@ -245,6 +246,37 @@ class GateAndAnswers(GateCase):
         _, out, _ = self.gate('m2')
         self.assertEqual(self.ids(out, 'failed_must'), [('B1.R1', 'm2')])
 
+    def test_a_check_of_an_older_version_never_passes_the_current_one_even_on_equal_bytes(self):
+        """A piece whose schema names piece.header.version_field: each row records the version it judged and the gate names the version it judged;
+        once the piece is a newer version (its main ref moved), every row of the older one is stale, though not one byte of the items changed."""
+        schema = json.loads(self.schema.read_text())
+        schema['piece']['header']['version_field'] = 'version'
+        self.schema.write_text(json.dumps(schema))
+        older, newer = '1f:' + 'a' * 64, '1f:' + 'b' * 64
+        bakery.write(self.piece / 'BATCH.md', f'# monday\n\n## Batch header\n\n```\nmedium: bread\nsource: own\nflags: \nversion: {older}\n```\n')
+        self.assertEqual(self.answer('B1.R1', option='m2')[0], 0)
+        self.assertEqual(self.rows()[-1]['version'], older)
+        _, out, _ = self.gate('m2')
+        self.assertEqual(out['version'], older)
+        self.assertNotIn(('B1.R1', 'm2'), self.ids(out))
+        bakery.write(self.piece / 'BATCH.md', f'# monday\n\n## Batch header\n\n```\nmedium: bread\nsource: own\nflags: \nversion: {newer}\n```\n')
+        _, out, _ = self.gate('m2')
+        self.assertEqual(out['version'], newer)
+        self.assertFalse(out['all_passed'])
+        stale = next(i for i in out['unanswered_must'] if (i['id'], i['option']) == ('B1.R1', 'm2'))
+        self.assertIn(f'answered for version {older}', stale['stale'])
+        self.answer('B1.R1', option='m2')                                                          # answered again for the current version
+        _, out, _ = self.gate('m2')
+        self.assertNotIn(('B1.R1', 'm2'), self.ids(out))
+        self.assertEqual(self.rows()[-1]['version'], newer)
+
+    def test_a_piece_with_no_version_field_records_and_judges_no_version(self):
+        self.answer('B1.R1', option='m2')
+        self.assertNotIn('version', self.rows()[-1])
+        _, out, _ = self.gate('m2')
+        self.assertIsNone(out['version'])
+        self.assertNotIn(('B1.R1', 'm2'), self.ids(out))
+
     def test_a_human_row_never_stands_in_for_a_checker_row(self):
         self.answer('B1.Q1', option='m2', evidence='I looked at the crust myself')
         _, out, _ = self.gate('m2')
@@ -322,6 +354,24 @@ class AdvisoryAndPicks(GateCase):
         self.assertIn('advisory passes only at review', final['failed_must'][0]['evidence'])
         self.assertEqual(final['advisory'], [])
 
+    def test_a_check_required_at_a_later_stage_is_carried_there_and_never_dropped(self):
+        # Dec 9 2026: "the person listened to the cut" was an unanswered must at the checks before the person had been shown the cut
+        checks = {c['id']: c for s in json.loads((self.lib / 'checklist.json').read_text())['stages'] for c in s['checks']}
+        self.assertEqual(checks['B1.1']['required_at'], ['final'])
+        _, review, _ = self.gate('m2', at='review')
+        self.assertNotIn(('B1.1', None), self.ids(review))
+        self.assertEqual([(i['id'], i['required_at']) for i in review['waits_for_a_later_stage']], [('B1.1', ['final'])])
+        self.assertIn('--check B1.1', review['waits_for_a_later_stage'][0]['answer_with'], 'the carried check says how it is answered')
+        _, final, _ = self.gate('m2', at='final')
+        self.assertIn(('B1.1', None), self.ids(final))
+        self.assertEqual((final['waits_for_a_later_stage'], final['all_passed']), ([], False))
+        self.answer('B1.1', answer='fail', evidence='the baker tasted it and said no')
+        _, review, _ = self.gate('m2', at='review')
+        self.assertEqual((self.ids(review, 'failed_must')[:1], review['waits_for_a_later_stage']), ([('B1.1', None)], []), 'an answer given early is judged')
+        self.answer('B1.1', evidence='the baker tasted it and said yes')
+        _, final, _ = self.gate('m2', at='final')
+        self.assertNotIn(('B1.1', None), self.ids(final) + self.ids(final, 'failed_must'))
+
     def test_a_failed_judgment_on_a_rebuild_of_a_picked_item_waits_for_the_person(self):
         bakery.write(self.piece / 'verdicts.jsonl', json.dumps({'option_id': 'm1-r1', 'verdict': 'picked'}) + '\n')
         bakery.write(self.piece / 'lane-a/specs-round-2/m1-r2.json', json.dumps({'recipe': {}, 'rebuild_of': 'm1-r1'}))
@@ -367,7 +417,8 @@ class Audit(GateCase):
         code, out, _ = self.cli('audit', self.piece)
         self.assertEqual(code, 1)
         self.assertEqual([o['option'] for o in out['offenders']], ['m2'])
-        self.assertIn('B1.1 (open)', out['offenders'][0]['rows'])
+        self.assertIn('B1.R1 (open)', out['offenders'][0]['rows'])
+        self.assertNotIn('B1.1 (open)', out['offenders'][0]['rows'], 'a check required only at final is carried there, not an offender of a linked file')
         self.assertTrue(link.exists())
         code, out, _ = self.cli('audit', self.piece, '--hold')
         held = self.piece / 'lane-a' / 'held-back' / 'm2.txt'
@@ -406,7 +457,7 @@ class Audit(GateCase):
         code, out, _ = self.cli('audit', self.piece, '--file', offered, '--file', stranger)
         self.assertEqual(code, 1)
         files = {o['file']: o for o in out['offenders']}
-        self.assertIn('B1.1 (open)', files[str(offered)]['rows'])
+        self.assertIn('B1.R1 (open)', files[str(offered)]['rows'])
         self.assertIn('no check covers it', files[str(stranger)]['rows'][0])
 
 
@@ -541,6 +592,16 @@ class ReportAndSweep(GateCase):
         self.answers_from(report)
         self.assertEqual({r['check_id'] for r in self.rows()}, {'B1.Q2', 'B1.Q3'})
 
+    def test_current_pins_at_reads_pins_the_command_wraps_in_its_last_line(self):
+        bakery.write(self.lib / 'tools/checker_pins_wrapped.py', "import json\nprint(json.dumps({'result': {'pins': {'crust': 'p-crust-1', 'crumb': 'p-crumb-1'}, 'changed': []}}))\n")
+        schema = json.loads(self.schema.read_text())
+        schema['checkers']['current_pins_command'] = ['python3', '-I', '{library}/tools/checker_pins_wrapped.py']
+        schema['checkers']['current_pins_at'] = ['result', 'pins']
+        wrapped = bakery.write(self.lib / 'wrapped-pins-schema.json', json.dumps(schema))
+        code, out, _ = self.cli('answers-from-report', self.piece, '--json', self.clean_report(), schema=wrapped)
+        self.assertEqual(code, 0, out)
+        self.assertEqual({(r['check_id'], r['answer']) for r in out['rows']}, {('B1.Q1', 'pass'), ('B1.Q2', 'pass'), ('B1.Q3', 'pass')})
+
     def test_a_report_with_no_current_pins_command_is_a_plain_error(self):
         schema = json.loads(self.schema.read_text())
         del schema['checkers']['current_pins_command']
@@ -562,6 +623,19 @@ class ReportAndSweep(GateCase):
         self.assertEqual(out['options_not_fully_measured'], [], 'a failed rule is a measured one: the sweep row is recorded and the fault is listed')
         self.assertIn(('B1.Q4', 'm1-r2'), rows)
         self.assertEqual(len(list((self.piece / 'lane-a').glob('sweep-*-report.json'))), 1)
+
+    def test_a_sweep_whose_rule_no_checklist_item_names_records_only_the_checker_rows(self):
+        schema = json.loads(self.schema.read_text())
+        schema['checkers']['sweep']['rule'] = 'sweep-of-no-item'
+        own = bakery.write(self.lib / 'sweep-rule-of-no-item.json', json.dumps(schema))
+        (self.piece / 'lane-a/previews-round-2/m1-r2.txt').write_text('a BURNT loaf')
+        code, out, _ = self.cli('sweep', self.piece, '--previews', 'lane-a/previews-round-2', schema=own)
+        self.assertEqual(code, 1)
+        self.assertEqual(out['sweep_rows_recorded_for'], [])
+        self.assertEqual([f['option'] for f in out['faults_by_rule']['B1.Q1']], ['m1-r2'])
+        rows = self.rows()
+        self.assertNotIn('sweeper', {r['by'] for r in rows}, 'no checklist item carries the sweep rule, so the sweep records no row of its own')
+        self.assertIn('taste-checker', {r['by'] for r in rows})
 
     def test_the_sweep_lists_items_with_no_spec_and_refuses_a_missing_folder(self):
         (self.piece / 'lane-a/specs-round-2/m2.json').unlink()
@@ -715,6 +789,85 @@ class SchemaReading(GateCase):
     def answers_ok(self):
         report = bakery.write(self.lib / 'reports' / 'checker-1.json', json.dumps({'_taste': {'check_pins': {'crust': 'p-crust-1', 'crumb': 'p-crumb-1'}, 'config_overridden': False}}))
         return self.cli('answers-from-report', self.piece, '--json', report)[0]
+
+
+class AddItem(GateCase):
+    """A cut handed in after the piece began is an item only once a glob of the piece matches it (Dec 9 2026: two sweeps ran every check of a
+    handed-in cut and stopped at "unknown option cut-20b", so no answer was ever recorded). add-item writes that glob."""
+
+    def piece_with_no_config(self):
+        piece = self.lib / 'pieces' / 'short'
+        bakery.header(piece)
+        return piece
+
+    def cut(self, piece, name, folder='cuts'):
+        return bakery.write(piece / folder / f'{name}.txt', 'plain loaf')
+
+    def test_a_cut_no_glob_matches_is_refused_by_every_answer_until_it_is_offered(self):
+        piece = self.piece_with_no_config()
+        cut = self.cut(piece, 'cut-20b')
+        code, _, err = self.answer('B1.R1', option='cut-20b', piece=piece)
+        self.assertEqual(code, 2)
+        self.assertIn('unknown option cut-20b', err)
+        code, out, _ = self.cli('add-item', piece, '--file', cut)
+        self.assertEqual(code, 0)
+        self.assertEqual([(i['item'], i['added'], i['glob']) for i in out['items']], [('cut-20b', True, 'cuts/cut-20b.txt')])
+        self.assertEqual(json.loads((piece / 'batch.json').read_text())['item_globs'], ['cuts/cut-20b.txt'])
+        code, _, err = self.answer('B1.R1', option='cut-20b', piece=piece)
+        self.assertEqual((code, err), (0, ''))
+        rows = [json.loads(x) for x in (piece / 'answers.jsonl').read_text().splitlines()]
+        self.assertEqual([(r['check_id'], r['option_id'], r['answer']) for r in rows], [('B1.R1', 'cut-20b', 'pass')])
+
+    def test_the_gate_asks_the_offered_cut_and_a_later_cut_joins_it(self):
+        piece = self.piece_with_no_config()
+        first, second = self.cut(piece, 'cut-20b'), self.cut(piece, 'cut-21')
+        self.cli('add-item', piece, '--file', first)
+        _, out, _ = self.gate('cut-20b', piece=piece)
+        self.assertIn(('B1.R1', 'cut-20b'), self.ids(out))
+        code, _, err = self.gate('cut-21', piece=piece)
+        self.assertEqual(code, 2)
+        self.assertIn('unknown option cut-21', err)
+        self.cli('add-item', piece, '--file', second)
+        self.assertEqual(json.loads((piece / 'batch.json').read_text())['item_globs'], ['cuts/cut-20b.txt', 'cuts/cut-21.txt'])
+        self.assertEqual(self.answer('B1.R1', option='cut-21', piece=piece)[0], 0)
+
+    def test_offering_a_cut_twice_or_one_a_glob_already_matches_changes_nothing(self):
+        piece = self.piece_with_no_config()
+        cut = self.cut(piece, 'cut-20b')
+        self.cli('add-item', piece, '--file', cut)
+        before = (piece / 'batch.json').read_text()
+        _, out, _ = self.cli('add-item', piece, '--file', cut)
+        self.assertEqual([(i['added'], i['glob']) for i in out['items']], [(False, None)])
+        self.assertEqual((piece / 'batch.json').read_text(), before)
+        _, out, _ = self.cli('add-item', self.piece, '--file', next(self.piece.glob('lane-a/previews-round-*/m2.txt')))
+        self.assertEqual([i['added'] for i in out['items']], [False])
+        self.assertFalse((self.piece / 'batch.json').exists(), 'a piece the schema defaults already cover gets no config of its own')
+
+    def test_a_piece_the_defaults_cover_keeps_them_when_it_takes_a_cut(self):
+        cut = self.cut(self.piece, 'cut-20b', folder='cuts')
+        self.cli('add-item', self.piece, '--file', cut)
+        globs = json.loads((self.piece / 'batch.json').read_text())['item_globs']
+        self.assertEqual(globs, ['lane-*/previews-round-*/*.txt', 'lane-*/previews-round-*/*.wav', 'cuts/cut-20b.txt'])
+        self.assertEqual(self.answer('B1.R1', option='cut-20b')[0], 0)
+        self.assertEqual(self.answer('B1.R1', option='m2')[0], 0)
+
+    def test_a_path_with_glob_characters_is_matched_as_written(self):
+        piece = self.piece_with_no_config()
+        cut = self.cut(piece, 'cut [20b]*')
+        self.cli('add-item', piece, '--file', cut)
+        self.cut(piece, 'cut 2')
+        self.assertEqual(self.answer('B1.R1', option='cut [20b]*', piece=piece)[0], 0)
+        self.assertEqual(self.answer('B1.R1', option='cut 2', piece=piece)[0], 2)
+
+    def test_a_file_outside_the_piece_a_work_folder_a_compilation_or_nothing_is_refused(self):
+        piece = self.piece_with_no_config()
+        outside = bakery.write(self.lib / 'elsewhere' / 'cut.txt', 'x')
+        for file, words in ((outside, 'is not inside the piece'), (self.cut(piece, 'cut-1', folder='scratch-1'), 'does not take deliverables'),
+                            (self.cut(piece, '_ALL-cuts'), 'stands for every item'), (piece / 'cuts' / 'missing.txt', 'is not a file')):
+            code, _, err = self.cli('add-item', piece, '--file', file)
+            self.assertEqual(code, 2)
+            self.assertIn(words, err)
+        self.assertFalse((piece / 'batch.json').exists())
 
 
 class NativeAdapter(GateCase):

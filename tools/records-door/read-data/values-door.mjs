@@ -54,7 +54,7 @@ export function valuesDoor({ records = [], files = {}, workspace = {} } = {}, { 
       const holds = record => { const words = wordsOf(JSON.stringify(record.value ?? {})); return terms.every(term => words.some(word => word.startsWith(term))); };
       const found = terms.length ? [...kept.values()].filter(record => (!type || record.type === type) && holds(record)).slice(0, limit) : [];
       return { question, terms, pending: [], unavailable: [], results: found.map((record, at) => ({ id: `record:${record.id}`, record: record.id, type: record.type, found_in: ['written'], score: 1 / (61 + at),
-        address: { resource: '@own-records', operation: 'records:read', input: { id: record.id, type: record.type } } })) };
+        address: { address: '@own-records', method: 'records:read', input: { id: record.id, type: record.type } } })) };
     },
     'records:write': ({ records: items }) => {
       for (const { expected, ...item } of items) {
@@ -87,7 +87,7 @@ export function valuesDoor({ records = [], files = {}, workspace = {} } = {}, { 
       const terms = [...new Set(wordsOf(String(question ?? '')))].filter(word => word.length >= 2);
       const hits = terms.length ? [...stored.keys()].filter(name => { const words = wordsOf(name.split('/').at(-1)); return terms.every(term => words.some(word => word.startsWith(term))); }).sort().slice(0, limit) : [];
       return { question, terms, pending: [], unavailable: [], results: hits.map((path, at) => ({ id: `file:${path}`, source: 'files', name: path.split('/').at(-1), path, found_in: ['name'], score: 0.8 / (61 + at),
-        address: { resource: FILES, operation: 'find_file', input: { name_or_identity: path } } })) };
+        address: { address: FILES, method: 'find_file', input: { name_or_identity: path } } })) };
     },
     write_file_start: ({ upload_id: id, name, byte_length: length }) => {
       const upload = uploads.get(id) ?? { name, length, pieces: new Map() };

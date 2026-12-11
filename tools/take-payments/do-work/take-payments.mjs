@@ -27,6 +27,9 @@ import { applyOfferEligibility } from '../read-data/offer-eligibility.ts';
 import { assertPaidAmountMatchesOffer, paidAmountMatchesSignedQuote, normalizePaidCurrency } from '../read-data/verify-paid-amount.ts';
 import { cartSessionIntentFromQuotes, checkoutMaterialFromQuote, serializeQuote, sessionIntentFromQuote } from './session-intent.ts';
 import { quoteACart } from '../read-data/cart-quote.ts';
+import { assertReviewedOrder, buildOrderQuote, materialOfOrder, sessionOfOrder } from '../read-data/order-quote.ts';
+import { makeHashCodeHexFromJson } from '../../content-identity/read-data/identity.mjs';
+import { signedQuoteMetadataOf } from '../read-data/signed-quote-receipt.mjs';
 import {
   advanceInstallment,
   cancelSubscription,
@@ -48,6 +51,7 @@ import { listStripeEvents } from './list-stripe-events.mjs';
 import { heldKey, makeStripeSender, StripeError } from './stripe-send.mjs';
 import { assertTestKey, rehearseAPaymentSchedule } from './rehearse-a-payment-schedule.mjs';
 import { rehearseABillingPage } from './rehearse-a-billing-page.mjs';
+import { rehearseAPayment } from './rehearse-a-payment.mjs';
 import { readStripeObjects } from './read-stripe-objects.mjs';
 export { manageUsagePricing, priceResourceUsage, keepResourceUsageObservation, settleSharedResourceCost, correctResourceUsageSettlement, readResourceUsageSettlement } from './resource-usage.mjs';
 
@@ -107,6 +111,7 @@ export function priceASale(input) {
 function cartOf(input, quoteOne) {
   const { quotes, totals } = quoteACart(offersOf(input), input, adjustmentsOf(input), quoteOne);
   return {
+    rawQuotes: quotes,
     quotes: quotes.map(serializeQuote),
     totals: {
       currency: totals.currency, paymentMode: totals.paymentMode, interval: totals.interval, trialDays: totals.trialDays,
@@ -137,6 +142,58 @@ export function priceACart(input) {
   return cartMaterial(cartOf(input, buildCheckoutMaterialQuote));
 }
 
+/** Reserve exactly the already-validated checkout in the original authority.
+ * Only trusted server context can bind the native commerce owner. The request
+ * cannot select a signer, invent a receipt or supply a second set of amounts.
+ * Keep the original Stripe idempotency key: switching modes or changing receipt
+ * metadata must never create a second session for the same provider request.
+ */
+async function withSignedOrderReservation(intent, lines, input, context) {
+  if (context.signedCommerce === undefined) return intent;
+  if (typeof context.signedCommerce?.reserveOrder !== 'function') {
+    throw Object.assign(new Error('Bind the original signed commerce owner before starting checkout.'), { code: 'signed_authority_not_configured' });
+  }
+  const attemptId = intent.session.client_reference_id;
+  const quoteReceipt = await context.signedCommerce.reserveOrder({
+    order: { lines: lines.map(({ quote, quantity }) => ({ quote, quantity })) },
+    attemptId,
+    startedAt: input.checkoutStartedAt,
+    verifiedIdentity: context.verifiedIdentity,
+  });
+  // A refusal or malformed receipt stops before even a coupon can be created.
+  signedQuoteMetadataOf(quoteReceipt);
+  if (quoteReceipt.attemptId !== attemptId) throw new Error('The admitted quote belongs to a different checkout attempt.');
+  return { ...intent, session: { ...intent.session, quote_receipt: quoteReceipt } };
+}
+
+async function withSignedReservation(intent, quotes, input, context) {
+  return withSignedOrderReservation(intent, quotes.map(quote => ({ quote, quantity: 1 })), input, context);
+}
+
+/** The same order owner used by the live cart: exact quantities and commitments. */
+export function priceAnOrder(input) {
+  return materialOfOrder(buildOrderQuote(offersOf(input), input, adjustmentsOf(input)));
+}
+
+/** Reserve the reviewed order with the native authority before any provider effect. */
+export async function startAStripeOrder(input, context = {}) {
+  const order = buildOrderQuote(offersOf(input), input, adjustmentsOf(input), true);
+  assertReviewedOrder(order, input);
+  const { session, firstInvoiceDiscount: discount } = sessionOfOrder(order, input);
+  const reserved = await withSignedOrderReservation({ session }, order.lines, input, context);
+  const send = sender(context, input);
+  if (discount) reserved.session.discounts = [{ coupon: (await call(send, 'operation:create-coupon', {
+    amount_off: discount.amount_cents, currency: discount.currency, duration: 'once',
+    metadata: { adjustment_id: discount.adjustment_id },
+  }, { idempotencyKey: `checkout-coupon:${discount.adjustment_id}:${discount.amount_cents}:${discount.currency}` })).id }];
+  // Keep the existing unsigned order key stable across authority selection.
+  // A retry of an earlier attempt must never create a second provider session.
+  const { quote_receipt: _receipt, ...keyMaterial } = reserved.session;
+  const idempotency_key = `checkout-order:create:${order.lines[0].quote.checkoutAttemptId}:${makeHashCodeHexFromJson(keyMaterial)}`;
+  const made = await createHostedSession({ session: reserved.session, idempotency_key }, { send });
+  return { providerSessionId: made.provider_session_id, redirectUrl: made.url };
+}
+
 /** The coupon a code of duration once is taken off the first invoice by (the same amount the quote took off), on the intent. */
 async function withFirstInvoiceCoupon(intent, send) {
   const discount = intent.session.first_invoice_discount;
@@ -160,10 +217,11 @@ async function withFirstInvoiceCoupon(intent, send) {
 export async function startAStripeCartCheckout(input, context = {}) {
   const cart = cartOf(input, buildCheckoutQuote);
   const send = sender(context, input);
-  const intent = await withFirstInvoiceCoupon(
+  const reserved = await withSignedReservation(
     cartSessionIntentFromQuotes(cart.quotes, cart.totals, { success_url: input.success_url, cancel_url: input.cancel_url }, input.metadata),
-    send,
+    cart.rawQuotes, input, context,
   );
+  const intent = await withFirstInvoiceCoupon(reserved, send);
   const session = await createHostedSession(intent, { send });
   return { ...cartMaterial(cart), providerSessionId: session.provider_session_id, redirectUrl: session.url };
 }
@@ -177,9 +235,14 @@ export async function startAStripeCartCheckout(input, context = {}) {
 export async function startAStripeCheckout(input, context = {}) {
   const offers = offersOf(input);
   const adjustments = adjustmentsOf(input);
-  const quote = serializeQuote(buildCheckoutQuote(offers, input, adjustments));
+  const rawQuote = buildCheckoutQuote(offers, input, adjustments);
+  const quote = serializeQuote(rawQuote);
   const send = sender(context, input);
-  const intent = await withFirstInvoiceCoupon(sessionIntentFromQuote(quote, { success_url: input.success_url, cancel_url: input.cancel_url }, input.metadata), send);
+  const reserved = await withSignedReservation(
+    sessionIntentFromQuote(quote, { success_url: input.success_url, cancel_url: input.cancel_url }, input.metadata),
+    [rawQuote], input, context,
+  );
+  const intent = await withFirstInvoiceCoupon(reserved, send);
   const session = await createHostedSession(intent, { send });
   return { ...checkoutMaterialFromQuote(quote), providerSessionId: session.provider_session_id, redirectUrl: session.url };
 }
@@ -307,11 +370,12 @@ function checkoutAsStripeEvent(checkout) {
       amount_total: checkout.amount_total_cents,
       currency: checkout.currency,
       // A listed session is a completed one: it holds money when it charged anything, and none is owed when it charged 0.
-      payment_status: checkout.order_receipt ? checkout.order_receipt.payment_status : checkout.amount_total_cents > 0 ? 'paid' : 'no_payment_required',
+      payment_status: checkout.quote_metadata ? checkout.payment_status : checkout.order_receipt ? checkout.order_receipt.payment_status : checkout.amount_total_cents > 0 ? 'paid' : 'no_payment_required',
       subscription: checkout.subscription_id,
       customer_details: { email: checkout.customer_email },
       metadata: {
         ...checkout.order_receipt,
+        ...checkout.quote_metadata,
         offer_id: checkout.offer_id,
         ...(checkout.price_option_id ? { price_option_id: checkout.price_option_id } : {}),
         ...(checkout.journey_visitor ? { journey_visitor: checkout.journey_visitor } : {}),
@@ -416,6 +480,15 @@ export async function rehearseASchedule(input, context = {}) {
  */
 export async function rehearseABillingPageInTestMode(input, context = {}) {
   return rehearseABillingPage(input, testSender(context));
+}
+
+/**
+ * Drive one payment through its life in Stripe TEST MODE, one step per run (pay, advance the clock, refund, cancel,
+ * remove), so the seller's own webhook can be watched at each step. The key is the person's held test key; anything that
+ * is not a test key is refused first.
+ */
+export async function rehearseAPaymentInTestMode(input, context = {}) {
+  return rehearseAPayment(input, testSender(context));
 }
 
 // `seller_connection` and `secret_name` are the engine's: they name the key the row mounts, and are not inputs of the read,

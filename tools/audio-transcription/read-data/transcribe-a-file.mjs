@@ -8,12 +8,16 @@
 //
 // Non-negotiable invariants
 //   1. A word or segment without finite times is dropped, never given guessed times.
-//   2. The person's file is never changed; hearARecording copies its bytes into a folder that is removed once heard.
-//   3. The model is the one named here (MODEL_REPO), not an input: the answer says which engine heard it.
+//   2. The person's file is never changed; the engine places a read-only copy in this run's folder and owns its cleanup.
+//   3. The model is an explicit supported choice or MODEL_REPO; the answer says which engine heard it. A native run reads
+//      models only from its existing model grant and keeps its writable cache in its own temporary folder.
 //   4. Refuses without `file`, in words; nothing is heard on a guess.
+//   5. A tool call names one Files identity at its namespace-file input. An identity left unplaced is refused before a
+//      host read: silently falling back to JSON pages can spend the whole run downloading without hearing anything.
 
 import { execFile } from 'node:child_process';
-import { readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -22,7 +26,7 @@ import { hearARecording } from './hear-here.mjs';
 const run = promisify(execFile);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
-/** The Hugging Face repo the MLX engine reads from the local cache; it is not an input. */
+/** The existing default, retained when a caller does not explicitly choose another supported model. */
 export const MODEL_REPO = 'mlx-community/whisper-small-mlx';
 /** The seam the MLX engine is called through (argv: transcribe --audio F --out F.json --model-path REPO). */
 export const MLX_SCRIPT = path.join(HERE, '..', 'do-work', 'transcribe_mlx.py');
@@ -49,21 +53,29 @@ export function transcriptOfHeard(heard, { language = '', produced_by = 'mlx_whi
 }
 
 /** Hears one copied recording with the MLX seam; throws the seam's last line when it cannot hear it. */
-export async function hearWithMlx(file, { language = '', python } = {}) {
-  const out = `${file}.heard.json`;
+export async function hearWithMlx(file, { language = '', python, model = MODEL_REPO, models } = {}) {
+  const work = mkdtempSync(path.join(os.tmpdir(), 'transcribe-'));
+  const out = path.join(work, 'heard.json');
   try {
-    await run(python, [MLX_SCRIPT, 'transcribe', '--audio', file, '--out', out, '--model-path', MODEL_REPO], { maxBuffer: 16 * 1024 * 1024 });
+    const scoped = models ? ['--models-dir', models, '--work-dir', work] : [];
+    await run(python, [MLX_SCRIPT, 'transcribe', '--audio', file, '--out', out, '--model-path', model,
+      ...scoped, ...(language ? ['--language', language] : [])], {
+      maxBuffer: 16 * 1024 * 1024,
+      env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' },
+    });
+    const heard = JSON.parse(readFileSync(out, 'utf8'));
+    return transcriptOfHeard(heard, { language, produced_by: heard.engine ?? 'mlx_whisper' });
   } catch (error) {
     throw new Error(String(error.stderr ?? '').trim().split('\n').pop() || error.message);
+  } finally {
+    rmSync(work, { recursive: true, force: true });
   }
-  const heard = JSON.parse(readFileSync(out, 'utf8'));
-  rmSync(out, { force: true });
-  return transcriptOfHeard(heard, { language, produced_by: heard.engine ?? 'mlx_whisper' });
 }
 
 /**
- * tool:transcribe-file: { file, program, language? } -> { text, segments: [{ start, end, text, words }], language, heard_whole, produced_by }.
- * `file` is the recording's name or identity in the person's files, read by the run's host. `program` is the path of the
+ * tool:transcribe-file: { file, program, computer, model?, language? } -> { text, segments: [{ start, end, text, words }], language, heard_whole, produced_by }.
+ * The tool row takes a recording's Files identity and the engine replaces it with its read-only staged path. Internal
+ * callers may still use a host-backed name; that compatibility is not the tool's public input. `program` is the path of the
  * Python with mlx_whisper that the person granted to this run (computer.start-a-program, program_kind voice-model); it is
  * never a default, so a run without a grant is refused in words.
  */
@@ -74,7 +86,21 @@ export async function transcribeAFile(input, host, { hear = hearWithMlx } = {}) 
   if (!String(input?.program ?? '').trim()) {
     throw Object.assign(new Error('Give `program`: the Python with mlx_whisper that the person granted to this run.'), { status: 400 });
   }
-  return hearARecording({ file: input.file, model_path: MODEL_REPO, language: input.language ?? '' }, host, {
-    hear: (file, _hearing) => hear(file, { language: input.language ?? '', python: input.program }),
+  if (/^(?:1f|12):[0-9a-f]{64}$/.test(String(input.file))) {
+    throw Object.assign(new Error('The recording was not placed in this run. Call this tool with its namespace-file input through the engine so it reads the file in raw spans before transcription.'), { code: 'recording_not_placed' });
+  }
+  const grant = input.computer?.['start-a-program'];
+  // Optional runtime-folder reads must not turn a public call into one without its required program grant.
+  // Existing in-process callers that do not pass `computer` keep their host-backed compatibility path.
+  if (Object.hasOwn(input, 'computer') && !grant) {
+    throw Object.assign(new Error('Give computer.start-a-program: the Python, environment and model folder granted to this run.'), { status: 400 });
+  }
+  if (grant && (grant.program !== input.program || !String(grant.models ?? '').trim())) {
+    throw Object.assign(new Error('Use the granted Python and give its existing model folder in computer.start-a-program.models.'), { status: 400 });
+  }
+  const model = input.model ?? MODEL_REPO;
+  return hearARecording({ file: input.file, model_path: model, language: input.language ?? '' }, host, {
+    hear: (file, _hearing) => hear(file, { language: input.language ?? '', python: input.program, model, models: grant?.models }),
   });
 }
+

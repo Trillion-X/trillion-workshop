@@ -49,6 +49,7 @@ import colour
 import converted_original
 import scratch
 import segment_index
+import room_fill
 import streams
 import graphics
 import media
@@ -57,6 +58,8 @@ from fill import Devices, Refused, fill, merged, stdin_json
 from plan_pieces import aspects_of, is_slides, pieces_of
 from spans import clip_words, source_for, span_key
 from timing import room
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 HERE = Path(__file__).resolve().parent
 DEFAULT_RULES = HERE.parent / 'read-data' / 'cut-rules.json'
@@ -65,6 +68,10 @@ DEFAULT_RULES = HERE.parent / 'read-data' / 'cut-rules.json'
 sys.path.insert(0, str(HERE.parents[1] / 'audio-transcription' / 'do-work'))
 import wordtime  # noqa: E402
 import room_and_quiet  # noqa: E402  (what counts as quiet: the measure step's breath check calls the same functions)
+# a cut in the wrong place has one measure, check-a-rendered-video's cut-placement: the cutter runs it on every cut it makes
+sys.path.insert(0, str(HERE.parents[1] / 'check-a-rendered-video' / 'do-work'))
+from rendercheck.checks import cut_placement  # noqa: E402
+from rendercheck.ctx import Context as RenderedCut  # noqa: E402
 
 
 def rules_of(req, frame=None):
@@ -122,12 +129,12 @@ def take_by_sound(take, words, rules):
         return words
     with tempfile.TemporaryDirectory() as tmp:
         wav = Path(tmp) / 'take.wav'
-        r = subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-y', '-i', str(take), '-vn', '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', str(wav)],
+        r = subprocess.run([FFMPEG, '-nostdin', '-loglevel', 'error', '-y', '-i', str(take), '-vn', '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', str(wav)],
                            capture_output=True, text=True)
         if r.returncode or not wav.is_file():
             raise Refused(f'the take {take} could not be read to set its word edges: {r.stderr.strip()[-300:]}')
         levels, step = wordtime.levels_of(str(wav), wordtime.LEVEL_WINDOW_S)
-        lufs = media_lufs(str(wav))
+        lufs = media.lufs(str(wav))
     au = rules['audio']
     lo, hi = au['piece_gain_db']
     gain = min(hi, max(lo, au['piece_lufs'] - lufs)) if lufs is not None else 0.0
@@ -287,13 +294,13 @@ class Plan:
             audio = streams.exact_sound(str(source), a, b)
         with tempfile.TemporaryDirectory() as tmp:
             wav = Path(tmp) / 'heard.wav'
-            r = subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-y', '-ss', f'{a - first:.3f}', '-t', f'{b - a:.3f}', '-i', str(audio),
+            r = subprocess.run([FFMPEG, '-nostdin', '-loglevel', 'error', '-y', '-ss', f'{a - first:.3f}', '-t', f'{b - a:.3f}', '-i', str(audio),
                                 '-vn', '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', str(wav)], capture_output=True, text=True)
             if r.returncode or not wav.is_file():
                 raise Refused(f'{self.slug}: the sound of span {k} could not be read to set its word edges: {r.stderr.strip()[-300:]}')
             l5, s5 = wordtime.levels_of(str(wav), wordtime.LEVEL_WINDOW_S)
             l10, s10 = wordtime.levels_of(str(wav), 0.01)
-            lufs = media_lufs(str(wav))
+            lufs = media.lufs(str(wav))
         lo, hi = au['piece_gain_db']
         gain = min(hi, max(lo, au['piece_lufs'] - lufs)) if lufs is not None else 0.0
         self._sound[k] = {'a': a, 'l5': l5, 's5': s5, 'l10': l10, 's10': s10, 'gain': gain}
@@ -515,14 +522,6 @@ def lay_out(p, rules):
             'takes': takes, 'frames': frames, 'timeline': timeline, 'seconds': t, 'over': over, 'moving': moving, 'audible': audible,
             'shown_over': shown_over,
             'pause': pause}
-
-
-def media_lufs(wav):
-    """the integrated loudness of a sound file (ffmpeg ebur128), or None when it has none"""
-    err = subprocess.run(['ffmpeg', '-nostdin', '-hide_banner', '-nostats', '-i', wav, '-af', 'ebur128', '-f', 'null', '-'],
-                         capture_output=True, text=True).stderr
-    m = re.search(r'I:\s+(-?[\d.]+) LUFS', err[err.rfind('Summary:'):])
-    return float(m.group(1)) if m else None
 
 
 def free_room(p, s, rules, srcs=None):
@@ -765,7 +764,7 @@ def check_exit(row, completed):
 
 
 def run_checks(rows, values, work):
-    """every check row run on the made cut (all of them, so every report is complete): passed when its exit code is in
+    """every check row run on the made cut (all of them, so every report is complete; a row that checks by stage takes `stage` filled): passed when its exit code is in
     pass_exit_codes (default [0]) and no line of its output holds fail_line_contains; advisory when its exit code is in
     advisory_exit_codes"""
     out = []
@@ -797,10 +796,6 @@ def over_clip_id(i, k):
     return seg_id(i) + ('' if k == 0 else chr(ord('a') + k))
 
 
-def last_picture_second(clip, fr):
-    return clip['still']['at'] if 'still' in clip else max(clip['in'], clip['out'] - fr)
-
-
 def shot_of(spans, clip, t):
     """the recorded span whose shot match a held frame of clip at source second t takes: the span of that clip holding t, else
     the nearest one (None when the clip has no recorded span in the cut)"""
@@ -816,6 +811,58 @@ def held(p, i, clip, src, t, n, spans):
     if shot is not None:
         seg['shot_match'] = {'like': seg_id(shot)}
     return seg
+
+
+def flashed(x):
+    """the marks the plan entry x (a segment, or an over span of one) gives its edit clip: {"flash": true} when its picture is a
+    deliberate flash, and "shows_between": "<what>" when the join into it is meant to show something between two moments. The edit
+    clip carries them, so the render check (check-a-rendered-video cut-placement) reads the same words from the edit"""
+    between = x.get('shows_between')
+    return {**({'flash': True} if x.get('flash') is True else {}),
+            **({'shows_between': between} if isinstance(between, str) and between.strip() else {})}
+
+
+def refuse_a_cut_mid_movement(p, cut, rules):
+    """refuse the made cut when the render check's cut-placement finds a cut in the wrong place in it: a movement cut part-way or two
+    movements spliced into one across a cut (a correction, Dec 9 2026: "they did two different swings merged together"), and every
+    other case it measures, by rules.seen and rules.cut_placement (the edit beside the cut is found by its edit_globs). Shorten the
+    line so the cut lands after the movement ends, or continue from the frame it stopped; never pad the footage. A join meant to show
+    something between says so in the plan ("shows_between"). Returns every finding, for the result."""
+    found = cut_placement.run(RenderedCut(str(cut), {}, {'seen': rules['seen'], 'cut_placement': rules['cut_placement']}))
+    wrong = [x.message for x in found if x.status == 'FAIL']
+    if wrong:
+        raise Refused(f'{p.slug}: a cut in the wrong place in {cut}:\n' + '\n'.join(wrong))
+    return [x.__dict__ for x in found]
+
+
+def refuse_misplaced_cuts(p, clips, rules):
+    """refuse the cut when a cut is in the wrong place (a correction, Dec 9 2026: "there are several frames in here that are blips from another
+    frame that shouldnt have been there"; "this is not just an issue for tennis but for anything"), each by the numbers of rules.seen,
+    the person's one table of how long a thing must be on screen to be seen:
+      - an edit clip shown for fewer frames than seen.shot;
+      - an insert: a clip of another source between two clips of one source (A, B, A) shown for fewer frames than seen.insert;
+      - a replay: a moving clip that shows again seconds of its source the moving clip just before it showed.
+    A clip whose plan entry says "flash": true is meant and kept. The fix is in the plan: lengthen the span or over, join it to the
+    picture beside it, continue from the frame the last one stopped, or mark the flash it is meant to be."""
+    seen, fr = rules['seen'], media.frame_s(rules)
+    shot, insert = media.frames(seen['shot'], rules), media.frames(seen['insert'], rules)
+    wrong = []
+    for k, c in enumerate(clips):
+        if c.get('flash'):
+            continue
+        if c['frames'] < shot:
+            wrong.append(f"{c['id']} is shown for {c['frames']} frames, under seen.shot {seen['shot']} s ({shot} frames)")
+        elif 0 < k < len(clips) - 1 and c['frames'] < insert and clips[k - 1].get('source') == clips[k + 1].get('source') != c.get('source'):
+            wrong.append(f"{c['id']} is an insert of {c['frames']} frames between {clips[k - 1]['id']} and {clips[k + 1]['id']} of one source, "
+                         f"under seen.insert {seen['insert']} s ({insert} frames)")
+        before = clips[k - 1] if k else None
+        if (before and before.get('source') == c.get('source') and 'in' in before and 'in' in c
+                and c['in'] < before['in'] + before['frames'] * fr - fr / 2 and c['in'] + c['frames'] * fr > before['in'] + fr / 2
+                and abs(c['in'] - (before['in'] + before['frames'] * fr)) > fr / 2):
+            wrong.append(f"{c['id']} shows again {c['in']:.3f} s onward of its source, which {before['id']} showed just before it")
+    if wrong:
+        raise Refused(f"{p.slug}: a cut in the wrong place: {'; '.join(wrong)}. Lengthen it, join it to the picture beside it, continue from "
+                      'the frame the last clip stopped, or mark its plan entry "flash": true when it is meant')
 
 
 def pictures(p, lay, reader, work, rules):
@@ -863,21 +910,17 @@ def pictures(p, lay, reader, work, rules):
     dissolve = rules['hold']['dissolve_frames']
     for i, s in enumerate(segs):
         if (lay.get('pause') or {}).get(i):
-            # a breath before this segment: the earlier span's last frame held, in silence (lay_out's breath_pauses)
-            # the frame the viewer saw last, whatever kind the earlier segment is: a voiced line has no 'clip' of its own
-            # (its picture is its 'over' span or a held frame), so the last edit clip with a source names it
-            prev = next(c for c in reversed(clips) if c.get('source'))
-            clip = next(c for c, src in srcs.items() if src == prev['source'])
-            if prev.get('region_filters'):
-                raise Refused(f'{p.slug}: segment {i} would hold a raw frame of a masked span. End the preceding beat on an unmasked shot.')
-            t = last_picture_second(prev, fr)
-            hold = held(p, i, clip, prev['source'], t, lay['pause'][i], spans)
-            hold['id'] = seg_id(i) + 'p'
-            clips.append(hold)
+            # a breath before this segment (lay_out's breath_pauses) is more frames of the edit clip the viewer saw last, never
+            # an edit clip of its own: the renderer cuts that clip's picture at its out and holds its last composed frame
+            # (crop, grade, masks and all) to its frames, so the breath shows exactly the picture before it. A breath kept as
+            # its own few-frame clip was a shown run of 5 to 10 frames that a later edit could fill from another moment
+            # (a correction, Dec 9 2026: "there are several frames in here that are blips from another frame that shouldnt have
+            # been there"; a short-form cut version 20b, spans 03p, 04p, 05p and 06p)
+            clips[-1]['frames'] += lay['pause'][i]
         n = lay['frames'][i]
         if piece[i] == 'card':
             text, c = card_of(p, s)
-            clips.append({**cards.card(seg_id(i), text, c, round(n * fr, 4)), 'frames': n})
+            clips.append({**cards.card(seg_id(i), text, c, round(n * fr, 4)), 'frames': n, **flashed(s)})
             continue
         if i in lay['over']:
             parts = spans_of(lay['over'][i])
@@ -886,7 +929,7 @@ def pictures(p, lay, reader, work, rules):
             for k, (o, m) in enumerate(zip(parts, counts)):
                 seg = {'id': over_clip_id(i, k), 'kind': 'clip', 'source': srcs[o['clip']],
                        'in': round(o['from'], 3), 'out': round(o['from'] + m * fr, 4), 'frames': m, 'muted': True, 'reframe': FIT,
-                       'shot_match': {'group': SHOTS}, **({'region_filters': o['region_filters']} if 'region_filters' in o else {})}
+                       'shot_match': {'group': SHOTS}, **({'region_filters': o['region_filters']} if 'region_filters' in o else {}), **flashed(o)}
                 seg.update(p.look_fields(o['clip']))
                 clips.append(seg)
             stills[i] = work / f'{seg_id(i)}.png'
@@ -894,7 +937,7 @@ def pictures(p, lay, reader, work, rules):
         if piece[i] == 'clip' and i in spans:
             a = max(0.0, s['from'] - edge[i][2])
             seg = {'id': seg_id(i), 'kind': 'clip', 'source': srcs[s['clip']], 'in': round(a, 3), 'out': round(a + n * fr, 4), 'frames': n,
-                   'muted': True, 'reframe': FIT, 'shot_match': {'group': SHOTS}}
+                   'muted': True, 'reframe': FIT, 'shot_match': {'group': SHOTS}, **flashed(s)}
             seg.update(p.look_fields(s['clip']))
             o = (lay.get('shown_over') or {}).get(i)
             if not o:
@@ -907,7 +950,7 @@ def pictures(p, lay, reader, work, rules):
             k3 = n - k1 - k2
             over_seg = {'id': seg_id(i) + 'b', 'kind': 'clip', 'source': srcs[o['clip']], 'in': round(o['from'], 3), 'out': round(o['from'] + k2 * fr, 4),
                         'frames': k2, 'muted': True, 'reframe': FIT, 'shot_match': {'group': SHOTS},
-                        **({'region_filters': o['region_filters']} if 'region_filters' in o else {})}
+                        **({'region_filters': o['region_filters']} if 'region_filters' in o else {}), **flashed(o)}
             over_seg.update(p.look_fields(o['clip']))
             parts = [({**seg, 'out': round(a + k1 * fr, 4), 'frames': k1}, k1), (over_seg, k2),
                      ({**seg, 'id': seg_id(i) + 'c', 'in': round(a + (k1 + k2) * fr, 4), 'frames': k3}, k3)]
@@ -915,7 +958,7 @@ def pictures(p, lay, reader, work, rules):
             continue
         if piece[i] == 'clip':
             clip, t = stand[i]
-            seg = held(p, i, clip, srcs[clip], t, n, spans)
+            seg = {**held(p, i, clip, srcs[clip], t, n, spans), **flashed(s)}
             seg['ken_burns'] = {'zoom_from': 1, 'zoom_to': 1 + p.req['devices']['stand_in']['push']}
             clips.append(seg)
             stills[i] = work / f'{seg_id(i)}.png'
@@ -938,13 +981,14 @@ def pictures(p, lay, reader, work, rules):
                 t, eyes, mouth, ok, _ = found[f'q{i:02d}']
         holds.append({'seg': i, 'line': s['text'], 'clip': clip, 't': round(t, 3), 'eyes': eyes, 'mouth': mouth, 'open_eyed': ok})
         # a dissolve overlaps the next span's first frames: the held frame runs that much longer under it, so the timeline keeps
-        clips.append(held(p, i, clip, srcs[clip], t, n + (dissolve if joins else 0), spans))
+        clips.append({**held(p, i, clip, srcs[clip], t, n + (dissolve if joins else 0), spans), **flashed(s)})
         if joins:
             transitions[i] = {'renderer': 'xfade', 'type': 'fade', 'duration': round(dissolve * fr, 4)}
         stills[i] = work / f'{seg_id(i)}.png'
     # a segment over several spans is several edit clips: its transition follows its last clip, none between its own clips
     seg_of = [int(c['id'][:2]) for c in clips]
     per_clip = [transitions[s] if k + 1 == len(clips) or seg_of[k + 1] != s else None for k, s in enumerate(seg_of)]
+    refuse_misplaced_cuts(p, clips, rules)
     return clips, per_clip, holds, stills
 
 
@@ -1098,6 +1142,12 @@ def build(req, plan_file, make=True):
                                       moment='plan', devices=devices)]
     took('layout_check_plan')
     final = seen / (req.get('cut_file') or f'{p.slug}.mp4')
+    # a build is the final cut unless the request says preview: true: then it is what the person looks at (540 rows, at most 2 Mbps),
+    # checked at the preview stage and never kept or moved; the final is this plan built again without it, after the person accepts
+    if not isinstance(req.get('preview', False), bool):
+        raise Refused('preview must be true or false')
+    is_final = not req.get('preview', False)
+    stage = 'final' if is_final else 'preview'
     grades = p.grades()
     fr, au = media.frame_s(rules), rules['audio']
     # where each clip's sound is read from, settled before any picture is laid out
@@ -1208,7 +1258,8 @@ def build(req, plan_file, make=True):
             line_ids = g.line_ids(style)
             caps += renderer.prefixed([e for e in ev if e.get('id') in line_ids], t_start, sid)
             if o:
-                credit_events = credits(devices, credited_windows[i], i, t_start)
+                credit_events = credits(devices, credited_windows[i], i, t_start,
+                                        clear_by=lay['seconds'] - fr - rules['layout_check']['end_margin_s'])
                 ev += credit_events
                 ov = max([ov] + [e['out'] + e['fade_s'] for e in credit_events])
             specs.append((t_start, sid, ev, graphics.voiced_spec(g, sid, ov, ev, dur)))
@@ -1251,7 +1302,10 @@ def build(req, plan_file, make=True):
             'master_loudnorm': ln['I'], 'master_true_peak_dbfs': ln['TP'], 'master_loudness_range': ln['LRA'], 'master_loudnorm_linear': True}
     # what each clip's picture is and how far it is scaled (check R20: scale cap and source bitrate floor), beside the edit
     try:
-        (work / 'geometry.json').write_text(json.dumps(clip_geometry.geometry(edit, rules['frame']), indent=1))
+        geometry = clip_geometry.geometry(edit, rules['frame'])
+        if framed is not None:
+            geometry['framing'] = json.loads((work / 'framing.json').read_text())
+        (work / 'geometry.json').write_text(json.dumps(geometry, indent=1))
     except RuntimeError as e:
         raise Refused(f"{p.slug}: the picture of a clip's source could not be read for its geometry: {e}")
     took('geometry')
@@ -1264,30 +1318,36 @@ def build(req, plan_file, make=True):
         return result
     od = renderer.render(work / 'gfx', spec['for_render'], oid)
     took('overlay_render')
-    # every video made is kept; the overlay is not read after the cut, so it uploads while the edit renders and the checks run
-    keeper = scratch.Keeper(req, p.slug)
-    keeper.start(overlay)
+    # the cut is kept; the overlay is made from the plan and the recordings, so it is recorded as made-from, never uploaded
+    keeper = scratch.Keeper(req, p.slug) if is_final else None
     if sound and not sound.is_file():
         edit['audio_graph']['narration'] = placed
     (work / 'edit.json').write_text(json.dumps(edit, indent=1))
-    unfinished = work / final.name
-    media.render({**edit, 'segment_store': store} if store else edit, unfinished, work / 'edit')
+    unfinished = work / (final.name if is_final else f'{final.stem}.preview{final.suffix}')
+    rendered = media.render({**edit, 'segment_store': store} if store else edit, unfinished, work / 'edit', preview=not is_final)
     took('edit_render')
     Path(f'{unfinished}.result.json').unlink(missing_ok=True)
     whole = media.end_sound_with_picture(unfinished, t_start, rules)
     result['wholeness'] = whole
     if not whole['whole']:
         raise Refused(f'{p.slug}: {unfinished} is not a whole cut of {t_start:.3f} s: {whole["why"]}; not moved to {final}')
+    result['cut_placement'] = refuse_a_cut_mid_movement(p, unfinished, rules)
+    took('cut_placement')
     values = {'cut': str(unfinished), 'spec': spec['file'], 'overlay': str(overlay), 'timeline': str(od / outs['timeline']),
               'work': str(work), 'plan_file': str(p.file), 'plan': p.plan, 'plan_text': json.dumps(p.plan),
-              'cut_timeline': str(work / 'timeline.json')}
+              'cut_timeline': str(work / 'timeline.json'), 'stage': stage}
     checks = run_checks(req.get('checks', []), values, work)
     took('checks')
     result['checks'] = checks
     failed = [c for c in checks if not c['passed']]
     if failed:
-        raise Refused(f'{p.slug}: {", ".join(c["id"] for c in failed)} did not pass on {unfinished}; not moved to {final}\n'
+        raise Refused(f'{p.slug}: {", ".join(c["id"] for c in failed)} did not pass on {unfinished}; not {"moved to " + str(final) if is_final else "shown"}\n'
                       + '\n'.join(line for c in failed for line in (c['fail_lines'] or [c['output_tail']])))
+    result['stage'] = stage
+    if not is_final:
+        # a preview is the edit's recipe made visible: nothing is kept in Files or moved; the final is this plan built again without preview: true
+        result.update({'preview': str(unfinished), 'preview_measured': rendered, 'seconds_made': round(media.probe_dur(unfinished), 3), 'took_s': took.seconds})
+        return result
     # the bytes this build asked Files for and handed to its readers, read from its streams before they close
     result['files_bytes'] = streams.read_so_far()
     took.also('files_bytes', result['files_bytes'])
@@ -1295,7 +1355,8 @@ def build(req, plan_file, make=True):
     # diagnosed from them
     shutil.rmtree(work / 'eyes', ignore_errors=True)
     shutil.rmtree(work / 'edit', ignore_errors=True)
-    result['kept'] = keeper.finish(work, unfinished, {'files_bytes': result['files_bytes']} if result['files_bytes'] else None)
+    result['kept'] = keeper.finish(work, unfinished, {'files_bytes': result['files_bytes']} if result['files_bytes'] else None,
+                                   inputs=[p.source(c) for c in srcs])
     took('keep')
     result['took_s'] = took.seconds
     result['keep_files'] = keeper.files
@@ -1489,28 +1550,19 @@ def card_of(p, s):
 
 
 def picture_credit_windows(over, clips, fr):
-    """Credit windows follow frame-rounded edit clips and any hold of the final clip's last picture."""
+    """Credit windows follow the frame-rounded edit clips each over part is shown in (a breath after the last part is that
+    clip's own frames)."""
     by_id = {clip['id']: clip for clip in clips}
-    windows = {}
-    for i, o in over.items():
-        parts = spans_of(o)
-        shown = [by_id[over_clip_id(i, k)] for k in range(len(parts))]
-        frames = [clip['frames'] for clip in shown]
-        last = shown[-1]
-        pause = by_id.get(seg_id(i + 1) + 'p')
-        if (pause and pause.get('source') == last['source']
-                and pause.get('still', {}).get('at') == round(last_picture_second(last, fr), 3)):
-            frames[-1] += pause['frames']
-        windows[i] = [(part, count * fr) for part, count in zip(parts, frames)]
-    return windows
+    return {i: [(part, by_id[over_clip_id(i, k)]['frames'] * fr) for k, part in enumerate(spans_of(o))] for i, o in over.items()}
 
 
-def credits(devices, windows, i, cut_at=0.0):
+def credits(devices, windows, i, cut_at=0.0, *, clear_by=None):
     """the on-screen credit of each span over which a voiced line plays that names one (credit: its words), drawn from the devices'
     credit event over that span's seconds (third-party footage shown under a grant that asks for a credit). A credit is seen only
     over its own clip: the renderer keeps an event fading for fade_s after its out, so out is the clip's end less the fade (its
     fade_s written on the event, the renderer's 0.2 when the device names none), and the voiced line's tail never carries it into
-    the next clip"""
+    the next clip. clear_by, in cut seconds, also reserves the cut's clear last frame and its configured end margin: a credit
+    fading until the cut's duration is still visible on its last frame, one frame earlier."""
     out, at = [], 0.0
     for k, (o, secs) in enumerate(windows):
         if o.get('credit'):
@@ -1518,10 +1570,16 @@ def credits(devices, windows, i, cut_at=0.0):
                 raise Refused(f"segment {i}: a span over {o['clip']} names a credit, and the devices hold no credit event to draw it")
             e = graphics.with_why(fill(devices['credit']['event'], {'id': f'credit{k}', 'text': o['credit'], 'at': round(at, 3), 'out': round(at + secs, 3)}),
                                   devices['credit']['event'].get('why'), devices['credit'].get('why'), o.get('why'))
-            fade = min(float(e.get('fade_s', CREDIT_FADE_S)), secs / 2)
-            e['fade_s'] = round(fade, 3)
             # The renderer moves each event to the cut clock at millisecond precision. Round the fade end down on that clock.
-            cut_end = math.floor((cut_at + at + secs) * 1000 + 1e-7) / 1000
+            end = cut_at + at + secs
+            if clear_by is not None:
+                end = min(end, clear_by)
+            cut_end = math.floor(end * 1000 + 1e-7) / 1000
+            available = cut_end - cut_at - at
+            if available <= 0:
+                raise Refused(f'segment {i}: the credited picture has no time before the cut\'s clear final frame; extend the picture tail')
+            fade = min(float(e.get('fade_s', CREDIT_FADE_S)), available / 2)
+            e['fade_s'] = round(fade, 3)
             e['out'] = round(max(e['at'], cut_end - cut_at - e['fade_s']), 6)
             out.append(e)
         at += secs
@@ -1530,15 +1588,16 @@ def credits(devices, windows, i, cut_at=0.0):
 
 def room_beds(p, segs, piece, is_clip, sound_only, over, heard_from, span_placed, at_start, rules, au, level):
     """a bed of recorded room under each voiced line that has a recorded span beside it: a made voice is near silence between its
-    words, so the room drops out where it joins recorded speech. The bed is the neighbouring span's own quiet (the longest pause
-    between its words, at least room_bed.min_gap_s, kept clear of the words by room_bed.clear_s), looped under the whole line and
-    brought to the level its span is brought to (level.like), so its room is the span's room, gain only. The span before the line is
-    the neighbour, else the one after. A line over a moving clip has that clip's own sound under it and takes none. A neighbour with
-    no such pause is refused by name."""
+    words, so the room drops out where it joins recorded speech. The bed is the neighbouring span's own quiet (its pauses between its
+    words, each at least room_bed.min_gap_s and kept clear of the words by room_bed.clear_s), laid under the whole line by room_fill
+    (one pause as long as the line, else distinct pauses joined by crossfades, never one pause looped) and brought to the level its
+    span is brought to (level.like), so its room is the span's room, gain only. The span before the line is the neighbour, else the
+    one after. A line over a moving clip has that clip's own sound under it and takes none. A line whose neighbour's pauses do not add
+    up to it has no bed. Every bed draws from one room_fill.Pool, so no pause is played under two lines."""
     rule = rules['audio'].get('room_bed')
     if not rule:
         return []
-    out = []
+    out, pool = [], room_fill.Pool()
     for i, s in enumerate(segs):
         if piece[i] != 'voiced_line' or i in over:
             continue
@@ -1546,91 +1605,57 @@ def room_beds(p, segs, piece, is_clip, sound_only, over, heard_from, span_placed
         if j is None:
             continue
         n = segs[j]
-        heard, first = heard_from[j]
+        first = heard_from[j][1]
         here = span_placed[j]
         words = sorted(p.clip_words(n['clip']), key=lambda w: w['start'])
         lo, hi = n['from'] - 0.15, n['to'] + 0.15
-        best = None
+        pauses = []
         for a, b in zip(words, words[1:]):
             gap_from, gap_to = max(a['end'], lo) + rule['clear_s'], min(b['start'], hi) - rule['clear_s']
-            if gap_to - gap_from >= rule['min_gap_s'] and (best is None or gap_to - gap_from > best[1] - best[0]):
-                best = (gap_from, gap_to)
-        if best is None:
-            raise Refused(f"segment {i}: the voiced line has no room to sit on: span {span_key(n)} beside it has no pause of {rule['min_gap_s']} s "
-                          f"between its words (kept {rule['clear_s']} s clear of them) to take its room from; give room_bed.min_gap_s a smaller number or "
-                          f"leave the line without a bed with room_bed: null")
+            if gap_to - gap_from >= rule['min_gap_s']:
+                pauses.append((round(gap_from - first, 3), round(gap_to - first, 3), 0.0))
         start, dur = at_start[i]
-        a, b = round(best[0] - first, 3), round(best[1] - first, 3)
+        source, offset = room_source(here)
+        pieces = pool.fill(source, pauses, dur, rule['join_s'], offset)
+        if not pieces:
+            continue  # its pauses do not add up to the line: the line has no bed, never a looped one
         fades = au['edge_fade_s']
-        out.append(room_placement(here, level, a, b, start, dur, fades['head'], fades['tail'],
-                                  f'room under voiced line {i}, from {span_key(n)}'))
+        out += room_fill.placements(here['artifact'], pieces, start, fades['head'], fades['tail'], f'room under voiced line {i}, from {span_key(n)}',
+                                    curve='tri', level={**level, 'like': {'in': here['in'], 'out': here['out']}})
     return out
 
 
-def room_placement(source, level, a, b, start, dur, head, tail, name, curve='tri', gain_db=None):
-    # The fades apply after the source loop: the placement's own trim is only one sample of room.
-    size = round((b - a) * 48000)
-    fade_in = f',afade=t=in:d={head}:curve={curve}' if head else ''
-    fade_out = f',afade=t=out:st={round(max(0.0, dur - tail), 4)}:d={tail}:curve={curve}' if tail else ''
-    gain = f'volume={gain_db}dB,' if gain_db is not None else ''
-    return {'artifact': source['artifact'], 'start': round(start, 4), 'in': a, 'out': b, 'name': name,
-            **({'level': {**level, 'like': {'in': source['in'], 'out': source['out']}}} if gain_db is None else {}),
-            'audio_filters': f'{gain}aloop=loop=-1:size={size},atrim=0:{round(dur, 4)},asetpts=PTS-STARTPTS{fade_in}{fade_out}'}
+def room_source(span):
+    """(the room_fill.Pool source a placed span's room is played from, source second minus file second): its recording, else its file"""
+    recording = span.get('recording')
+    return (recording['identity'], recording['in'] - span['in']) if recording else (span['artifact'], 0.0)
 
 
-def room_sample(p, seg, src, placement, first, rules):
-    """Find a level-checked, word-free stretch inside the recording's placed span, on its source clock."""
+def span_room(p, seg, src, placement, first, rules):
+    """The room inside a recording's placed span, on the placed file's clock: room_fill.stretches over the span's own sound, clear of
+    its edged words, inside the placed in-out."""
     spec = rules['audio']['room_bed']
-    window = (placement['in'] + first, placement['out'] + first)
     sound = p.span_sound(seg, rules, src)
-    offset, levels, step = sound['a'], sound['l10'], sound['s10']
-    words = sorted(edged_words(p, seg, rules, {seg['clip']: src}, 'breath'), key=lambda w: w['start'])
-    spoken = [(w['start'], w['end']) for w in words]
-    line, _ = room_and_quiet.room_line(levels, step, spoken, offset=offset)
-    gaps, at = [], window[0]
-    clear = spec['clear_s']
-    for a, b in spoken:
-        if b + clear <= at:
-            continue
-        if a - clear >= window[1]:
-            break
-        gaps.append((at, a - clear))
-        at = max(at, b + clear)
-    gaps.append((at, window[1]))
-    quiet = room_and_quiet.quiet_runs(levels, step, line, spec['min_gap_s'], offset=offset)
-    candidates = []
-    for start, duration in quiet:
-        for lo, hi in gaps:
-            a, b = max(start, lo), min(start + duration, hi)
-            if b - a < spec['min_gap_s']:
-                continue
-            measured = sorted(db for i, db in enumerate(levels) if a <= offset + (i + 0.5) * step < b)
-            # A stretch whose middle frame is at the meter's digital silence floor carries no room.
-            if measured and measured[len(measured) // 2] > -120:
-                candidates.append((a, b))
-    best = max(candidates, key=lambda ab: ab[1] - ab[0], default=None)
-    return None if best is None else (round(float(best[0] - first), 3), round(float(best[1] - first), 3))
+    spoken = [(w['start'], w['end']) for w in edged_words(p, seg, rules, {seg['clip']: src}, 'breath')]
+    found = room_fill.stretches(sound['l10'], sound['s10'], spoken, offset=sound['a'], min_s=spec['min_gap_s'], clear_s=spec['clear_s'],
+                                within=(placement['in'] + first, placement['out'] + first), percentile_without_words=10)
+    return [(round(a - first, 3), round(b - first, 3), db) for a, b, db in found]
 
 
-ROOM_SCAN_S = 8.0  # how far before a recording's first saved word and after its last the donor search listens
+ROOM_SCAN_S = 60.0  # how far after a recording's last saved word the donor search listens (before its first word it listens from its start)
 
 
-def found_room_donor(p, lay, spec, rules):
-    """The room a cut's pauses and silent stretches are filled with when the request names none: a stretch of at least 0.3 s
-    (min_gap_s if longer) of steady, audible, word-free room on one of the recordings in the edit, found where a recording is
-    quiet of speech: before its first saved word, after its last, and in its pauses between words (never a stretch near a saved
-    word). The one whose room is nearest the spans' own room tone is taken, and it must pass the same test as a named donor
-    (selected_room_donor). Refused, naming what was looked at, when no recording in the edit has such a stretch. Why (Dec 3
-    2026, a rotation cut): no span of the edit had a quiet stretch inside its placed words, the breath pauses the cutter lays were
-    digital silence, and the room-join check read a 60 dB step at every one of them."""
-    win, clear, found, looked = max(spec['min_gap_s'], 0.3), spec['clear_s'], [], []
-    tones = []
-    for seg in lay['segs']:
-        if seg.get('clip') in lay['srcs']:
-            snd = p.span_sound(seg, rules, lay['srcs'][seg['clip']])
-            spoken = [(w['start'], w['end']) for w in edged_words(p, seg, rules, lay['srcs'], 'breath')]
-            tones.append(room_and_quiet.room_line(snd['l10'], snd['s10'], spoken, offset=snd['a'])[1]['room_tone_db'])
-    target = sorted(tones)[len(tones) // 2] if tones else None
+def room_donors(p, lay, spec):
+    """{clip: {'src', 'identity', 'stretches': [(from, to, room dB)]}}: the recorded room a cut's pauses and uncovered stretches are
+    filled from where the spans beside them hold too little of their own. A named audio.room_bed.donor is the one stretch the editor
+    names (named_room_donor). Else every recording in the edit with saved words is heard where it is quiet of speech (before its first
+    saved word, after its last, and in its pauses between words, never near a saved word), and its steady, audible runs of at least
+    0.3 s (min_gap_s if longer) are its room (room_fill.stretches). Refused, naming what was looked at, when no recording has any. Why
+    (Dec 3 2026, a rotation cut): no span of the edit had a quiet stretch inside its placed words, the breath pauses the cutter lays
+    were digital silence, and the room-join check read a 60 dB step at every one of them."""
+    if 'donor' in spec:
+        return named_room_donor(p, lay, spec)
+    win, clear, donors, looked = max(spec['min_gap_s'], 0.3), spec['clear_s'], {}, []
     for clip, src in lay['srcs'].items():
         try:
             words = sorted(p.clip_words(clip), key=lambda w: w['start'])
@@ -1638,47 +1663,30 @@ def found_room_donor(p, lay, spec, rules):
             continue  # no saved words: nothing says where it is speech-free, so it is not looked at
         if not words:
             continue
-        lo, hi = words[0]['start'], words[-1]['end']
-        regions = [(max(0.0, lo - ROOM_SCAN_S), lo), (hi, hi + ROOM_SCAN_S)]
+        regions = [(0.0, words[0]['start']), (words[-1]['end'], words[-1]['end'] + ROOM_SCAN_S)]
         regions += [(a['end'], b['start']) for a, b in zip(words, words[1:]) if b['start'] - a['end'] >= win + 2 * clear]
+        found = []
         for a0, b0 in regions:
             a0, b0 = a0 + clear, b0 - clear
             if b0 - a0 < win:
                 continue
             looked.append(f'{clip} {a0:.1f}-{b0:.1f}')
-            with tempfile.TemporaryDirectory() as tmp:
-                wav = Path(tmp) / 'scan.wav'
-                try:
-                    url = streams.exact_sound(src, a0, b0)
-                    reply = subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-y', '-ss', str(a0), '-t', str(round(b0 - a0, 3)),
-                                            '-i', url, '-vn', '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', str(wav)], capture_output=True, text=True)
-                    levels, step = wordtime.levels_of(str(wav), 0.01) if reply.returncode == 0 and wav.is_file() else ([], 0.01)
-                except (OSError, ValueError, Refused):
-                    levels, step = [], 0.01
-            n = int(round(win / step))
-            for i in range(0, len(levels) - n + 1, 10):
-                t = a0 + i * step
-                if any(w['start'] < t + win + clear and w['end'] > t - clear for w in words):
-                    continue
-                seg = levels[i:i + n]
-                line, tone = room_and_quiet.room_line(seg, step, [], percentile_without_words=50)
-                if tone['room_tone_db'] > -120 and max(seg) < line:
-                    found.append((abs(tone['room_tone_db'] - target) if target is not None else 0.0, clip, round(t, 3), round(t + win, 3)))
-    found.sort()
-    for _, clip, a, b in found[:6]:
-        try:
-            return selected_room_donor(p, lay, {**spec, 'donor': {'clip': clip, 'from': a, 'to': b}})
-        except Refused:
-            continue
-    raise Refused(f'{p.slug}: no recording in the edit has {win} s of steady, audible room clear of its words (looked at '
-                  f'{", ".join(looked) or "nothing"}); name one with audio.room_bed.donor {{clip, from, to}}')
+            try:
+                levels = room_fill.levels_of_file(streams.exact_sound(src, a0, b0), a0, b0 - a0)
+            except (OSError, ValueError, Refused):
+                continue
+            found += room_fill.stretches(levels, room_fill.STEP_S, [], offset=a0, min_s=win, clear_s=0.0)
+        if found:
+            donors[clip] = {'src': src, 'identity': p.source(clip), 'stretches': found}
+    if not donors:
+        raise Refused(f'{p.slug}: no recording in the edit has {win} s of steady, audible room clear of its words (looked at '
+                      f'{", ".join(looked) or "nothing"}); name one with audio.room_bed.donor {{clip, from, to}}')
+    return donors
 
 
-def selected_room_donor(p, lay, spec, rules=None):
-    """Read only an editor's named source interval, or (none named) the one found_room_donor finds. It must be separated from saved
-    words and have steady, audible room."""
-    if 'donor' not in spec:
-        return found_room_donor(p, lay, spec, rules)
+def named_room_donor(p, lay, spec):
+    """The editor's named source interval as room_donors' one donor. It must be separated from saved words and have steady, audible
+    room."""
     donor = spec['donor']
     if not isinstance(donor, dict) or set(donor) != {'clip', 'from', 'to'}:
         raise Refused(f'{p.slug}: audio.room_bed.donor needs clip, from and to')
@@ -1692,22 +1700,17 @@ def selected_room_donor(p, lay, spec, rules=None):
     clear = spec['clear_s']
     if any(w['start'] < end + clear and w['end'] > start - clear for w in p.clip_words(clip)):
         raise Refused(f'{p.slug}: audio.room_bed.donor {clip} {start}–{end} overlaps a saved word or its guard')
-    url = streams.exact_sound(lay['srcs'][clip], start, end)
-    with tempfile.TemporaryDirectory() as tmp:
-        wav = Path(tmp) / 'room.wav'
-        reply = subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-y', '-ss', str(start), '-t', str(round(end - start, 3)),
-                                '-i', url, '-vn', '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', str(wav)],
-                               capture_output=True, text=True)
-        if reply.returncode or not wav.is_file():
-            raise Refused(f'{p.slug}: audio.room_bed.donor {clip} could not be read: {reply.stderr.strip()[-250:]}')
-        levels, step = wordtime.levels_of(str(wav), 0.01)
+    try:
+        levels = room_fill.levels_of_file(streams.exact_sound(lay['srcs'][clip], start, end), start, end - start)
+    except OSError as error:
+        raise Refused(f'{p.slug}: audio.room_bed.donor {clip} could not be read: {error}') from None
+    step = room_fill.STEP_S
     if not levels or len(levels) * step < end - start - step:
         raise Refused(f'{p.slug}: audio.room_bed.donor {clip} ends before {end} s')
     line, tone = room_and_quiet.room_line(levels, step, [], percentile_without_words=50)
     if tone['room_tone_db'] <= -120 or max(levels) >= line:
         raise Refused(f'{p.slug}: audio.room_bed.donor {clip} {start}–{end} does not contain steady, audible room')
-    return {'artifact': url, 'identity': p.source(clip), 'clip': clip, 'from': start, 'to': end,
-            'source_room_db': tone['room_tone_db']}
+    return {clip: {'src': lay['srcs'][clip], 'identity': p.source(clip), 'stretches': [(start, end, tone['room_tone_db'])]}}
 
 
 def bridge_room(p, lay, heard_from, spans, at_start, rules):
@@ -1715,7 +1718,11 @@ def bridge_room(p, lay, heard_from, spans, at_start, rules):
 
     Preserve the moving clip's own sound mode and each voice placement. A card owns its own bed, including a silent card. Where
     one recording ends or starts, overlap the bed with that recording's own equal-power fade. A gap between two rooms fades from
-    one to the other; a more distant donor is tried only when a neighbouring recording has no room clear of its words.
+    one to the other. Each bed is laid by room_fill: from the room inside the nearest span that holds enough of it (the span beside
+    the gap first), else from the recordings' room (room_donors) brought to the cut's room level, else it stays silent. Room is
+    never looped (Dec 9 2026: a 0.31 s sample looped for 11.87 s under speech read as 'hh hh hh hh'), and every bed draws from one
+    room_fill.Pool, so no recorded second of room is played in two beds (Dec 9 2026: beds laid each from the same ranked stretches
+    repeated the same order of room three times in one cut).
     """
     if not at_start:
         return []
@@ -1729,76 +1736,71 @@ def bridge_room(p, lay, heard_from, spans, at_start, rules):
     # read digital silence, a 59.5 dB step on the room-join check)
     coverage = sorted([r for r in records if not spans[r[-1]].get('converted_voice')] + cards, key=lambda item: item[0])
     spec = rules['audio']['room_bed']
-    room, samples, donor = [], {}, None
+    room, own, donors, pool = [], {}, None, room_fill.Pool()
     levels = room_levels(p, lay, spans, rules)  # {span: its room at piece gain}, and the cut's room each recording is brought to
 
-    def nearest(at, preferred):
-        order = sorted(records, key=lambda record: (record[-1] != preferred, min(abs(at - record[0]), abs(at - record[1]))))
-        for _, _, _, _, i in order:
-            if i not in samples:
-                seg = lay['segs'][i]
-                samples[i] = room_sample(p, seg, lay['srcs'][seg['clip']], spans[i], heard_from[i][1], rules)
-            if samples[i] is not None:
-                return i, False
-        if order:  # the edit's own recordings hold no clear room of their own: a donor, named or found (selected_room_donor)
-            return order[0][-1], True
-        raise Refused(f'{p.slug}: no audible, word-free recorded room is available for the gap at {at:.3f} s')
+    def neighbours(at, preferred):
+        return [record[-1] for record in sorted(records, key=lambda record: (record[-1] != preferred, min(abs(at - record[0]), abs(at - record[1]))))]
 
-    def place(sample, a, b, head, tail, lift_db=None):
-        nonlocal donor
-        i, selected = sample
-        span = lay['segs'][i]
-        source = spans[i]
+    def own_room(i):
+        if i not in own:
+            seg = lay['segs'][i]
+            own[i] = span_room(p, seg, lay['srcs'][seg['clip']], spans[i], heard_from[i][1], rules)
+        return own[i]
+
+    def place(order, a, b, head, tail, lift_db=None):
+        nonlocal donors
         duration = b - a
-        level = source['level']
-        gain = None
-        if selected or lift_db is not None:
-            if donor is None:
-                donor = selected_room_donor(p, lay, spec, rules)
-            source = donor
-            start_in, end_in = donor['from'], donor['to']
-            # Compare like measurements from the donor and neighboring recording. Dial the loop to the neighbor's room at
-            # its speech gain; copying that gain to a raw sample with a different source floor would leave the step in place.
-            src = lay['srcs'][span['clip']]
-            sound = p.span_sound(span, rules, src)
-            words = edged_words(p, span, rules, lay['srcs'], 'breath')
-            _, detail = room_and_quiet.room_line(sound['l10'], sound['s10'], [(w['start'], w['end']) for w in words], sound['a'])
-            target = rules['audio'].get('room_floor_db')
-            if target is None:
-                target = round(detail['room_tone_db'] + sound['gain'], 3)
-            if levels['cut'] is not None:
-                target = levels['cut']  # every bed is at the cut's room, so the rooms of different recordings meet at it
-            if lift_db is not None:
-                target = lift_db  # the room this bed adds under a span whose own is quieter than the cut's
-            lo, hi = level['gain_db']
-            gain = round(min(hi, max(lo, target - donor['source_room_db'])), 3)
-            # the bed as the room-join check will read it: this gain on the donor's room, its median level over 10 ms frames; the gain is
-            # trimmed by what the read misses the target by, so the cutter and the check have one definition of the bed's level
-            read = bed_read_db(donor, start_in, end_in, gain)
-            if read is not None:
-                gain = round(min(hi, max(lo, gain + target - read)), 3)
-            ambient = {'identity': donor['identity'], 'in': start_in, 'out': end_in}
-            named_source = donor['clip']
-        else:
-            start_in, end_in = samples[i]
-            named_source = span_key(span)
-            ambient = None
-            if recording := source.get('recording'):
-                source_at = recording['in'] + start_in - source['in']
-                ambient = {'identity': recording['identity'], 'in': round(source_at, 3), 'out': round(source_at + end_in - start_in, 3)}
-        bed = room_placement(source, level, start_in, end_in, a, duration,
-                             round(min(head, duration / 2), 4), round(min(tail, duration / 2), 4),
-                             f'room bridge at {a:.3f} s, from {named_source}', curve='qsin', gain_db=gain)
-        if ambient:
-            bed['ambient_from'] = ambient
-        room.append(bed)
+        head, tail = round(min(head, duration / 2), 4), round(min(tail, duration / 2), 4)
+        for i in ([] if lift_db is not None else order):
+            source, offset = room_source(spans[i])
+            pieces = pool.fill(source, own_room(i), duration, spec['join_s'], offset)
+            if pieces:
+                source, recording = spans[i], spans[i].get('recording')
+                room.extend(room_fill.placements(source['artifact'], pieces, a, head, tail, f'room bridge at {a:.3f} s, from {span_key(lay["segs"][i])}',
+                                                 level={**source['level'], 'like': {'in': source['in'], 'out': source['out']}},
+                                                 ambient=(recording['identity'], recording['in'] - source['in']) if recording else None))
+                return
+        if not order:
+            raise Refused(f'{p.slug}: no audible, word-free recorded room is available for the gap at {a:.3f} s')
+        # the edit's own spans hold too little clear room: the recordings' room, at the level of the room beside it. Compare like
+        # measurements from the donor and the neighbouring recording: each piece is dialled to the neighbour's room at its speech
+        # gain by its own measured room (the median of its 10 ms frames, as the room-join check reads a quiet stretch)
+        span = lay['segs'][order[0]]
+        sound = p.span_sound(span, rules, lay['srcs'][span['clip']])
+        words = edged_words(p, span, rules, lay['srcs'], 'breath')
+        _, detail = room_and_quiet.room_line(sound['l10'], sound['s10'], [(w['start'], w['end']) for w in words], sound['a'])
+        target = rules['audio'].get('room_floor_db')
+        if target is None:
+            target = round(detail['room_tone_db'] + sound['gain'], 3)
+        if levels['cut'] is not None:
+            target = levels['cut']  # every bed is at the cut's room, so the rooms of different recordings meet at it
+        if lift_db is not None:
+            target = lift_db  # the room this bed adds under a span whose own is quieter than the cut's
+        if donors is None:
+            donors = room_donors(p, lay, spec)
+        made = []
+        for clip, donor in donors.items():
+            pieces = room_fill.fill(pool.left(donor['identity'], donor['stretches']), duration, spec['join_s'])
+            if pieces:
+                tones = sorted(piece[3] for piece in pieces)
+                made.append((abs(tones[len(tones) // 2] - target), clip, pieces))
+        if not made:
+            return  # no recording in the edit holds room enough this cut has not played: it stays silent, never a loop or a repeat
+        _, clip, pieces = min(made, key=lambda m: (m[0], m[1]))
+        donor = donors[clip]
+        for _, start_in, end_in, _ in pieces:
+            pool.take(donor['identity'], start_in, end_in)
+        room.extend(room_fill.placements(lambda start_in, end_in: streams.exact_sound(donor['src'], start_in, end_in), pieces, a, head, tail,
+                                         f'room bridge at {a:.3f} s, from {clip}', target_db=target,
+                                         gain_db=tuple(spans[order[0]]['level']['gain_db']), ambient=(donor['identity'], 0.0)))
 
     # a recorded span whose own room is quieter than the cut's gets a bed under it that brings it up by the difference, never more
     # than the cap, so a join between two recordings has the same room on both sides
     for start, stop, fade_in, fade_out, i in records:
         lift = levels['lift'].get(i)
         if lift is not None and not spans[i].get('converted_voice'):
-            place((i, True), max(0, start), stop, fade_in, fade_out, lift_db=lift)
+            place([i], max(0, start), stop, fade_in, fade_out, lift_db=lift)
     previous = (0, 0, 0, 0, None)
     for upcoming in coverage + [(end, end, 0, 0, None)]:
         left, right = previous[1], upcoming[0]
@@ -1806,9 +1808,9 @@ def bridge_room(p, lay, heard_from, spans, at_start, rules):
             head = previous[3] if left else edges['head']
             tail = upcoming[2] if right < end else edges['tail']
             a, b = max(0, left - previous[3]), min(end, right + upcoming[2])
-            outgoing = nearest(left, previous[-1])
-            incoming = nearest(right, upcoming[-1])
-            if outgoing == incoming:
+            outgoing = neighbours(left, previous[-1])
+            incoming = neighbours(right, upcoming[-1])
+            if outgoing[:1] == incoming[:1]:
                 place(outgoing, a, b, head, tail)
             else:
                 middle = (left + right) / 2
@@ -1818,20 +1820,6 @@ def bridge_room(p, lay, heard_from, spans, at_start, rules):
         if upcoming[1] > previous[1]:
             previous = upcoming
     return room
-
-
-def bed_read_db(donor, start_in, end_in, gain_db):
-    """the level (dB, the median of its 10 ms frames) of the donor's room stretch at gain_db, read the way the room-join check reads a
-    quiet stretch; None when it could not be read"""
-    with tempfile.TemporaryDirectory() as tmp:
-        wav = Path(tmp) / 'bed.wav'
-        reply = subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-y', '-ss', str(start_in), '-t', str(round(min(0.6, end_in - start_in), 3)),
-                                '-i', donor['artifact'], '-vn', '-ac', '1', '-ar', '16000', '-af', f'volume={gain_db}dB', '-c:a', 'pcm_s16le', str(wav)],
-                               capture_output=True, text=True)
-        if reply.returncode or not wav.is_file():
-            return None
-        levels, _ = wordtime.levels_of(str(wav), 0.01)
-    return sorted(levels)[len(levels) // 2] if levels else None
 
 
 def room_levels(p, lay, spans, rules):

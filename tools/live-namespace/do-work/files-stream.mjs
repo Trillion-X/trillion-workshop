@@ -185,12 +185,25 @@ export async function filesReader(cli = shellModule, invoked) {
  * run's own door, so the bytes arrive as they are and are checked by the same range reader as the engine road's. The capability
  * is a bearer: it is never printed, logged or returned, and a 401 (the run ended) is final.
  */
-export function capabilityReader(route) {
+export function capabilityReader(route, { sourceName, pinnedIdentity } = {}) {
+  // The folder-scoped right names a path; the response must still identify
+  // the exact immutable recording requested by the caller.
+  if (sourceName !== undefined || pinnedIdentity !== undefined) {
+    if (typeof sourceName !== 'string' || !sourceName.startsWith('/') ||
+        /[\\\x00-\x1f\x7f]/.test(sourceName) ||
+        sourceName.slice(1).split('/').some(part => !part || part === '.' || part === '..') ||
+        typeof pinnedIdentity !== 'string' || !identityPattern.test(pinnedIdentity)) {
+      throw new Error('A canonical Files name and pinned immutable identity are required');
+    }
+  }
   if (typeof route?.url !== 'string' || !route.url || typeof route.capability !== 'string' || !route.capability ||
       typeof route.files_resource !== 'string' || !route.files_resource) {
     throw new Error('This run was not handed a files right');
   }
   const ask = async (identity, from, length, signal) => {
+    if (sourceName !== undefined && identity !== pinnedIdentity) {
+      throw Object.assign(new Error('Files read does not match the pinned identity'), { permanent: true });
+    }
     const response = await fetch(route.url, { method: 'POST', redirect: 'error', signal, headers: {
       authorization: 'Bearer ' + route.capability,
       accept: 'application/json, text/event-stream, application/octet-stream',
@@ -200,7 +213,7 @@ export function capabilityReader(route) {
       name: 'do_one_thing_in_my_account', arguments: {
         address: route.tools_resource ?? '@tools', method: 'tools:run', request_key: randomUUID(),
         input: { tool: route.files_resource, call: { name: 'read_file_span',
-          arguments: { name_or_identity: identity, offset: from, length, raw: true } } },
+          arguments: { name_or_identity: sourceName ?? identity, offset: from, length, raw: true } } },
       },
     } }) });
     if (response.status === 401) {
@@ -1064,13 +1077,22 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
     }
   }
 
-  const server = createServer(async (request, response) => {
+  // A request that throws is answered 503 with its reason, and the stream keeps serving. Dec 9 2026: the caller book (a SQLite file
+  // every stream on this computer shares) stayed locked past its busy wait while other streams wrote to it, `status` threw
+  // "database is locked" out of this handler, the rejection ended the whole stream, and four matched-movement runs failed
+  // with "the local Files stream reader stopped".
+  const server = createServer((request, response) => serve(request, response).catch(error => {
+    if (response.headersSent) response.destroy();
+    else response.writeHead(503, { 'content-type': 'application/json' }).end(JSON.stringify({ code: 'stream_busy', error: error.message }));
+  }));
+  const serve = async (request, response) => {
     const host = '127.0.0.1:' + server.address().port;
     if (request.url === route + 'status' && request.method === 'GET' &&
         request.headers.host === host && !request.headers.origin) {
       const used = [...records.values()].filter(record => record.total !== null || record.error);
       const holds = holding.size && read.holds ? await read.holds() : {};
-      response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({
+      // the answer is made before its head is written, so a read of the caller book that fails is answered 503, not cut off
+      const body = JSON.stringify({
         recordings: used.length,
         failed: used.filter(record => record.error).length,
         source_bytes: used.reduce((total, record) => total + (record.total ?? 0), 0),
@@ -1084,7 +1106,8 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
           ...(caps.has(who) ? { read_cap_bytes: caps.get(who), read_cap_reached: spent.has(who), read_budget: callerReadBudget(proxiesAt, who) } : {}),
           ...(holding.has(who) ? { holding: true, held_bytes_by_identity: holds[streamId + ':' + who] ?? {} } : {}),
         }])),
-      }));
+      });
+      response.writeHead(200, { 'content-type': 'application/json' }).end(body);
       return;
     }
     if ((request.url ?? '').startsWith(route + 'release?') && request.headers.host === host && !request.headers.origin) {
@@ -1306,10 +1329,20 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
       if (response.headersSent) response.destroy();
       else response.writeHead(502).end();
     }
-  });
+  };
+  // A reader such as ffmpeg opens its inputs at the start and may read the second one many seconds later (a lay run reads a 222 MB video for 44 s before it reads its sound): node's 5 s idle limit closed that connection and the late read failed with an I/O error (space-and-editing T11, Dec 9 2026). This server is local and ends with its caller, so an idle connection may wait.
+  server.keepAliveTimeout = 10 * 60 * 1000;
+  server.headersTimeout = server.keepAliveTimeout + 1000;
   // Every hold of this stream ends (its owner calls this when the stream ends).
   const releaseAll = () => Promise.all([...holding].map(releaseHold));
-  return { server, route, releaseAll };
+  // A reader that stays open (the edit player, one stream for every version it shows) names more recordings as it meets them.
+  const admit = more => {
+    for (const identity of more) {
+      if (!identityPattern.test(identity)) throw new Error(refusal + ' (got ' + JSON.stringify(String(identity).slice(0, 80)) + ')');
+      if (!records.has(identity)) records.set(identity, { identity, total: null, error: null, requested: 0, read: 0, pieces: [] });
+    }
+  };
+  return { server, route, releaseAll, admit };
 }
 
 // Run as a program when the file node was asked to run is this one, compared by real paths: the place is a link to a tree (since
@@ -1323,7 +1356,11 @@ if (isProgram()) {
       const options = JSON.parse(line);
       const read = await readerFor(options);
       console.error('files-stream: reading Files on the ' + read.road + ' road');
-      const { server, route, releaseAll } = streamServer({ ...options, read });
+      const { server, route, releaseAll, admit } = streamServer({ ...options, read });
+      // Later lines name more recordings: {"admit": ["1f:...", ...]}. A line that is not one is ignored, as the stream's other input is.
+      input.on('line', more => {
+        try { const named = JSON.parse(more); if (Array.isArray(named.admit)) admit(named.admit); } catch (error) { console.error('files-stream: ' + error.message); }
+      });
       input.once('close', () => {
         server.closeAllConnections();
         server.close(() => Promise.all([read.tellDelivered?.(), releaseAll()]).finally(() => process.exit(0)));

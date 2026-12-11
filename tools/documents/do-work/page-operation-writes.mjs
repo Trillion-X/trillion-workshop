@@ -12,7 +12,7 @@
 //   2. A page the store cannot open as operations is saved exactly as before: `open` answers null and the caller writes
 //      the whole page unchanged. A page is never lost to the merge.
 //   3. The write the caller makes for a merge is the only write; this module names no route (the transport is given).
-import { blocksFromPage, documentOperationSession, pageFromBlocks, sameBlocks } from '#workspace/document-operation-sync.mjs';
+import { blocksFromPage, documentOperationSession, pageFromBlocks, sameBlocks } from './document-operation-sync.mjs';
 
 /** The page's address among document operations: its record label, kept apart from file documents by its prefix. */
 export const pageOperationsAddress = label => `page:${label}`;

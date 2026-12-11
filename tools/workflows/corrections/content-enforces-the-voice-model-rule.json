@@ -1,0 +1,3344 @@
+{
+  "version": 1,
+  "recipe": "workflow:make-one-piece-of-content-from-audience-to-publish",
+  "why": "The spoken-output check on person-sees and person-sees#again was a sentence in the step's checks that nothing ran (T12, Dec 9 2026). It is now a grade-rule check (tools/workflows/recipe-check-kinds.json): after the step answers, the engine runs the Workshop's rule judge (tools/page-critic/do-work/judge-database-rules.mjs) on grade_rule:one-voice-model-is-ming-tiny-with-sound-tags over exactly the rows the step names in its new speech answer (the database it kept them in and each take's Files identity), with no AI turn. A take with another voice model, or one no row holds, refuses the step; a judge that does not answer refuses it too. The step's words now say to keep each take as a thing row with its voice_model and to answer speech.",
+  "source_key": "content_enforces_the_voice_model_rule",
+  "steps": [
+    {
+      "step": "person-sees",
+      "original_step_sha256": "e182621fd1de5d5c1fa839121186c5d6093b6ad6c6bd34c78c36a16bd2610b82",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "value_before": "Show the ready cuts to the person with workflow:tell-the-person, with the titles and hooks, each with the library rows it came from and the checks it passed. Each checklist check the checks carried to this step (steps.checks#done.output.carried: required only once the person has seen the cut, such as that they listened to it) is asked of the person here, beside the cut; their answer is recorded with the check's how (the checklist gate's answer command, by: the person) and the piece is gated at the stage the check names (required_at) before publish reads the decision. A carried check is never dropped: while it is unanswered the cut does not move on to publish, and when the approval setting answers this step without showing the person, it is the one thing said to be waiting for them. Keep each stand they take, in their own words, with tool:keep-where-you-stand (kind title, hook or cut). A disagree goes back to the step that made the thing, with their words as the reason. The engine settles this step before anyone is asked: it reads the person's approval_setting for this scope (else the '*' row) through approval_covers and, when that says auto, answers it with the decision row. Only when it says ask is the person shown this. Then nothing is shown and no stand is kept; publish reads the decision. Apply standing_rules (the owner's rows for this step, handed): each is a rule the person set; name the ids you applied and say where one does not fit.",
+          "value_after": "Show the ready cuts to the person with workflow:tell-the-person, with the titles and hooks, each with the library rows it came from and the checks it passed. Each checklist check the checks carried to this step (steps.checks#done.output.carried: required only once the person has seen the cut, such as that they listened to it) is asked of the person here, beside the cut; their answer is recorded with the check's how (the checklist gate's answer command, by: the person) and the piece is gated at the stage the check names (required_at) before publish reads the decision. A carried check is never dropped: while it is unanswered the cut does not move on to publish, and when the approval setting answers this step without showing the person, it is the one thing said to be waiting for them. Keep each stand they take, in their own words, with tool:keep-where-you-stand (kind title, hook or cut). A disagree goes back to the step that made the thing, with their words as the reason. The engine settles this step before anyone is asked: it reads the person's approval_setting for this scope (else the '*' row) through approval_covers and, when that says auto, answers it with the decision row. Only when it says ask is the person shown this. Then nothing is shown and no stand is kept; publish reads the decision. Apply standing_rules (the owner's rows for this step, handed): each is a rule the person set; name the ids you applied and say where one does not fit. Keep each speech take this step made or kept as its owner's thing row through workflow:keep-a-thing, with facts.voice_model (the model that said it) and its Files identity, and answer speech: the database those rows are in and each take's Files identity. The grade-rule check then runs the Workshop's rule judge on exactly those rows with no AI turn, and any take that records another voice model, or that no row holds, refuses this step."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "checks"
+          ],
+          "value_before": [
+            "Only cuts that passed every check are shown",
+            "The owner's active grade_rule rows judged by media file, kept thing or repository (chosen by each row's reads.kind and run through the Workshop's judge-database-rules) report no finding and no refused rule for what this step made or kept",
+            "The owner's active grade_rule rows for spoken output (a row whose reads.sql names a database, such as grade_rule:one-voice-model-is-ming-tiny-with-sound-tags, which reads the voice_model every kept speech take records), run through the Workshop's judge-database-rules over the owner's database, report no finding and no refused rule for the speech this step made or kept; a take that records any other voice model is a finding and refuses this step"
+          ],
+          "value_after": [
+            "Only cuts that passed every check are shown",
+            "The owner's active grade_rule rows judged by media file, kept thing or repository (chosen by each row's reads.kind and run through the Workshop's judge-database-rules) report no finding and no refused rule for what this step made or kept",
+            "The speech this step made or kept keeps grade_rule:one-voice-model-is-ming-tiny-with-sound-tags: every take it names in speech.files is a kept row that records mlx-community/Ming-3.0-tts-tiny-bf16 as its voice_model"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "required"
+          ],
+          "value_before": [
+            "shown"
+          ],
+          "value_after": [
+            "shown",
+            "speech"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "speech"
+          ],
+          "value_after": {
+            "type": "object",
+            "required": [
+              "database",
+              "files"
+            ],
+            "additionalProperties": false,
+            "description": "The speech this step made or kept, as its owner's rows: the database the rows are in and each take's Files identity",
+            "properties": {
+              "database": {
+                "type": "string",
+                "minLength": 1
+              },
+              "files": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "pattern": "^1f:[0-9a-f]{64}$"
+                }
+              }
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "value_before": "Show the ready cuts to the person with workflow:tell-the-person, with the titles and hooks, each with the library rows it came from and the checks it passed. Each checklist check the checks carried to this step (steps.checks#done.output.carried: required only once the person has seen the cut, such as that they listened to it) is asked of the person here, beside the cut; their answer is recorded with the check's how (the checklist gate's answer command, by: the person) and the piece is gated at the stage the check names (required_at) before publish reads the decision. A carried check is never dropped: while it is unanswered the cut does not move on to publish, and when the approval setting answers this step without showing the person, it is the one thing said to be waiting for them. Keep each stand they take, in their own words, with tool:keep-where-you-stand (kind title, hook or cut). A disagree goes back to the step that made the thing, with their words as the reason. The engine settles this step before anyone is asked: it reads the person's approval_setting for this scope (else the '*' row) through approval_covers and, when that says auto, answers it with the decision row. Only when it says ask is the person shown this. Then nothing is shown and no stand is kept; publish reads the decision. Apply standing_rules (the owner's rows for this step, handed): each is a rule the person set; name the ids you applied and say where one does not fit.",
+          "value_after": "Show the ready cuts to the person with workflow:tell-the-person, with the titles and hooks, each with the library rows it came from and the checks it passed. Each checklist check the checks carried to this step (steps.checks#done.output.carried: required only once the person has seen the cut, such as that they listened to it) is asked of the person here, beside the cut; their answer is recorded with the check's how (the checklist gate's answer command, by: the person) and the piece is gated at the stage the check names (required_at) before publish reads the decision. A carried check is never dropped: while it is unanswered the cut does not move on to publish, and when the approval setting answers this step without showing the person, it is the one thing said to be waiting for them. Keep each stand they take, in their own words, with tool:keep-where-you-stand (kind title, hook or cut). A disagree goes back to the step that made the thing, with their words as the reason. The engine settles this step before anyone is asked: it reads the person's approval_setting for this scope (else the '*' row) through approval_covers and, when that says auto, answers it with the decision row. Only when it says ask is the person shown this. Then nothing is shown and no stand is kept; publish reads the decision. Apply standing_rules (the owner's rows for this step, handed): each is a rule the person set; name the ids you applied and say where one does not fit. Keep each speech take this step made or kept as its owner's thing row through workflow:keep-a-thing, with facts.voice_model (the model that said it) and its Files identity, and answer speech: the database those rows are in and each take's Files identity. The grade-rule check then runs the Workshop's rule judge on exactly those rows with no AI turn, and any take that records another voice model, or that no row holds, refuses this step."
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "checks"
+          ],
+          "value_before": [
+            {
+              "of": [
+                [
+                  "steps",
+                  "checks#gate",
+                  "ready_passed",
+                  "*"
+                ],
+                [
+                  "steps",
+                  "checks#gate#again",
+                  "ready_passed",
+                  "*"
+                ]
+              ],
+              "kind": "subset-of",
+              "path": [
+                "this",
+                "shown",
+                "*"
+              ],
+              "says": "Only cuts that passed every check are shown"
+            },
+            {
+              "kind": "distinct-at-least",
+              "path": [
+                "this",
+                "shown",
+                "*"
+              ],
+              "says": "At least one checked cut is shown",
+              "count": 1
+            },
+            "The owner's active grade_rule rows judged by media file, kept thing or repository (chosen by each row's reads.kind and run through the Workshop's judge-database-rules) report no finding and no refused rule for what this step made or kept",
+            "The owner's active grade_rule rows for spoken output (a row whose reads.sql names a database, such as grade_rule:one-voice-model-is-ming-tiny-with-sound-tags, which reads the voice_model every kept speech take records), run through the Workshop's judge-database-rules over the owner's database, report no finding and no refused rule for the speech this step made or kept; a take that records any other voice model is a finding and refuses this step"
+          ],
+          "value_after": [
+            {
+              "of": [
+                [
+                  "steps",
+                  "checks#gate",
+                  "ready_passed",
+                  "*"
+                ],
+                [
+                  "steps",
+                  "checks#gate#again",
+                  "ready_passed",
+                  "*"
+                ]
+              ],
+              "kind": "subset-of",
+              "path": [
+                "this",
+                "shown",
+                "*"
+              ],
+              "says": "Only cuts that passed every check are shown"
+            },
+            {
+              "kind": "distinct-at-least",
+              "path": [
+                "this",
+                "shown",
+                "*"
+              ],
+              "says": "At least one checked cut is shown",
+              "count": 1
+            },
+            "The owner's active grade_rule rows judged by media file, kept thing or repository (chosen by each row's reads.kind and run through the Workshop's judge-database-rules) report no finding and no refused rule for what this step made or kept",
+            {
+              "kind": "grade-rule",
+              "says": "The speech this step made or kept keeps grade_rule:one-voice-model-is-ming-tiny-with-sound-tags: every take it names in speech.files is a kept row that records mlx-community/Ming-3.0-tts-tiny-bf16 as its voice_model",
+              "rule": "grade_rule:one-voice-model-is-ming-tiny-with-sound-tags",
+              "database_at": [
+                "this",
+                "speech",
+                "database"
+              ],
+              "scope": [
+                "this",
+                "speech",
+                "files",
+                "*"
+              ],
+              "scope_column": "file"
+            }
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "submit",
+            "properties",
+            "speech"
+          ],
+          "value_after": {
+            "type": "object",
+            "required": [
+              "database",
+              "files"
+            ],
+            "additionalProperties": false,
+            "description": "The speech this step made or kept, as its owner's rows: the database the rows are in and each take's Files identity",
+            "properties": {
+              "database": {
+                "type": "string",
+                "minLength": 1
+              },
+              "files": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "pattern": "^1f:[0-9a-f]{64}$"
+                }
+              }
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "submit",
+            "required"
+          ],
+          "value_after": [
+            "speech"
+          ]
+        }
+      ],
+      "corrected_step_sha256": "ac0ecc46c46f24033a8c89d33e4aedaf5f6973933308db6ea963be4e7606b003"
+    },
+    {
+      "step": "person-sees#checks",
+      "original_step_sha256": "1dcf44a916a8f95c50d00b6c8c5af3f32e506026aac62d6dd17bd2b54830e24e",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "held"
+          ],
+          "value_before": [
+            {
+              "take": "all",
+              "$kind": "binding",
+              "values": [
+                "steps",
+                "person-sees",
+                "shown",
+                "*"
+              ],
+              "transform": [
+                {
+                  "op": "op:core.map_to_nodes",
+                  "args": {
+                    "item_var": "$v",
+                    "template": {
+                      "$kind": "binding",
+                      "select": {
+                        "key": "$v",
+                        "from": "vars"
+                      },
+                      "transform": [
+                        {
+                          "op": "op:core.type_of"
+                        },
+                        {
+                          "op": "op:core.equals",
+                          "args": {
+                            "value": "string"
+                          }
+                        },
+                        {
+                          "op": "op:core.if",
+                          "args": {
+                            "else": {
+                              "$kind": "binding",
+                              "select": {
+                                "key": "$v",
+                                "from": "vars"
+                              }
+                            },
+                            "then": {
+                              "$kind": "binding",
+                              "select": {
+                                "key": "$v",
+                                "from": "vars"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.to_string"
+                                },
+                                {
+                                  "op": "op:core.trim"
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "op": "op:core.concat_arrays",
+                  "args": {
+                    "value": {
+                      "take": "all",
+                      "$kind": "binding",
+                      "values": [
+                        [
+                          "steps",
+                          "checks#gate",
+                          "ready_passed",
+                          "*"
+                        ],
+                        [
+                          "steps",
+                          "checks#gate#again",
+                          "ready_passed",
+                          "*"
+                        ]
+                      ],
+                      "transform": [
+                        {
+                          "op": "op:core.map_to_nodes",
+                          "args": {
+                            "item_var": "$v",
+                            "template": {
+                              "$kind": "binding",
+                              "select": {
+                                "key": "$v",
+                                "from": "vars"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.type_of"
+                                },
+                                {
+                                  "op": "op:core.equals",
+                                  "args": {
+                                    "value": "string"
+                                  }
+                                },
+                                {
+                                  "op": "op:core.if",
+                                  "args": {
+                                    "else": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "key": "$v",
+                                        "from": "vars"
+                                      }
+                                    },
+                                    "then": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "key": "$v",
+                                        "from": "vars"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.to_string"
+                                        },
+                                        {
+                                          "op": "op:core.trim"
+                                        }
+                                      ]
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "op": "op:core.array_unique"
+                },
+                {
+                  "op": "op:core.array_length"
+                },
+                {
+                  "op": "op:core.eq",
+                  "args": {
+                    "value": {
+                      "take": "all",
+                      "$kind": "binding",
+                      "values": [
+                        [
+                          "steps",
+                          "checks#gate",
+                          "ready_passed",
+                          "*"
+                        ],
+                        [
+                          "steps",
+                          "checks#gate#again",
+                          "ready_passed",
+                          "*"
+                        ]
+                      ],
+                      "transform": [
+                        {
+                          "op": "op:core.map_to_nodes",
+                          "args": {
+                            "item_var": "$v",
+                            "template": {
+                              "$kind": "binding",
+                              "select": {
+                                "key": "$v",
+                                "from": "vars"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.type_of"
+                                },
+                                {
+                                  "op": "op:core.equals",
+                                  "args": {
+                                    "value": "string"
+                                  }
+                                },
+                                {
+                                  "op": "op:core.if",
+                                  "args": {
+                                    "else": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "key": "$v",
+                                        "from": "vars"
+                                      }
+                                    },
+                                    "then": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "key": "$v",
+                                        "from": "vars"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.to_string"
+                                        },
+                                        {
+                                          "op": "op:core.trim"
+                                        }
+                                      ]
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        {
+                          "op": "op:core.array_unique"
+                        },
+                        {
+                          "op": "op:core.array_length"
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "take": "all",
+              "$kind": "binding",
+              "values": [
+                "steps",
+                "person-sees",
+                "shown",
+                "*"
+              ],
+              "transform": [
+                {
+                  "op": "op:core.map_to_nodes",
+                  "args": {
+                    "item_var": "$v",
+                    "template": {
+                      "$kind": "binding",
+                      "select": {
+                        "key": "$v",
+                        "from": "vars"
+                      },
+                      "transform": [
+                        {
+                          "op": "op:core.type_of"
+                        },
+                        {
+                          "op": "op:core.equals",
+                          "args": {
+                            "value": "string"
+                          }
+                        },
+                        {
+                          "op": "op:core.if",
+                          "args": {
+                            "else": {
+                              "$kind": "binding",
+                              "select": {
+                                "key": "$v",
+                                "from": "vars"
+                              }
+                            },
+                            "then": {
+                              "$kind": "binding",
+                              "select": {
+                                "key": "$v",
+                                "from": "vars"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.to_string"
+                                },
+                                {
+                                  "op": "op:core.trim"
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "op": "op:core.array_unique"
+                },
+                {
+                  "op": "op:core.array_length"
+                },
+                {
+                  "op": "op:core.ge",
+                  "args": {
+                    "value": 1
+                  }
+                }
+              ]
+            }
+          ],
+          "value_after": [
+            {
+              "$kind": "binding",
+              "values": [
+                "steps",
+                "person-sees",
+                "shown",
+                "*"
+              ],
+              "take": "all",
+              "transform": [
+                {
+                  "op": "op:core.map_to_nodes",
+                  "args": {
+                    "item_var": "$v",
+                    "template": {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "vars",
+                        "key": "$v"
+                      },
+                      "transform": [
+                        {
+                          "op": "op:core.type_of"
+                        },
+                        {
+                          "op": "op:core.equals",
+                          "args": {
+                            "value": "string"
+                          }
+                        },
+                        {
+                          "op": "op:core.if",
+                          "args": {
+                            "then": {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$v"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.to_string"
+                                },
+                                {
+                                  "op": "op:core.trim"
+                                }
+                              ]
+                            },
+                            "else": {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$v"
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "op": "op:core.concat_arrays",
+                  "args": {
+                    "value": {
+                      "$kind": "binding",
+                      "values": [
+                        [
+                          "steps",
+                          "checks#gate",
+                          "ready_passed",
+                          "*"
+                        ],
+                        [
+                          "steps",
+                          "checks#gate#again",
+                          "ready_passed",
+                          "*"
+                        ]
+                      ],
+                      "take": "all",
+                      "transform": [
+                        {
+                          "op": "op:core.map_to_nodes",
+                          "args": {
+                            "item_var": "$v",
+                            "template": {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$v"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.type_of"
+                                },
+                                {
+                                  "op": "op:core.equals",
+                                  "args": {
+                                    "value": "string"
+                                  }
+                                },
+                                {
+                                  "op": "op:core.if",
+                                  "args": {
+                                    "then": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.to_string"
+                                        },
+                                        {
+                                          "op": "op:core.trim"
+                                        }
+                                      ]
+                                    },
+                                    "else": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      }
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "op": "op:core.array_unique"
+                },
+                {
+                  "op": "op:core.array_length"
+                },
+                {
+                  "op": "op:core.eq",
+                  "args": {
+                    "value": {
+                      "$kind": "binding",
+                      "values": [
+                        [
+                          "steps",
+                          "checks#gate",
+                          "ready_passed",
+                          "*"
+                        ],
+                        [
+                          "steps",
+                          "checks#gate#again",
+                          "ready_passed",
+                          "*"
+                        ]
+                      ],
+                      "take": "all",
+                      "transform": [
+                        {
+                          "op": "op:core.map_to_nodes",
+                          "args": {
+                            "item_var": "$v",
+                            "template": {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$v"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.type_of"
+                                },
+                                {
+                                  "op": "op:core.equals",
+                                  "args": {
+                                    "value": "string"
+                                  }
+                                },
+                                {
+                                  "op": "op:core.if",
+                                  "args": {
+                                    "then": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.to_string"
+                                        },
+                                        {
+                                          "op": "op:core.trim"
+                                        }
+                                      ]
+                                    },
+                                    "else": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      }
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        {
+                          "op": "op:core.array_unique"
+                        },
+                        {
+                          "op": "op:core.array_length"
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "$kind": "binding",
+              "values": [
+                "steps",
+                "person-sees",
+                "shown",
+                "*"
+              ],
+              "take": "all",
+              "transform": [
+                {
+                  "op": "op:core.map_to_nodes",
+                  "args": {
+                    "item_var": "$v",
+                    "template": {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "vars",
+                        "key": "$v"
+                      },
+                      "transform": [
+                        {
+                          "op": "op:core.type_of"
+                        },
+                        {
+                          "op": "op:core.equals",
+                          "args": {
+                            "value": "string"
+                          }
+                        },
+                        {
+                          "op": "op:core.if",
+                          "args": {
+                            "then": {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$v"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.to_string"
+                                },
+                                {
+                                  "op": "op:core.trim"
+                                }
+                              ]
+                            },
+                            "else": {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$v"
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "op": "op:core.array_unique"
+                },
+                {
+                  "op": "op:core.array_length"
+                },
+                {
+                  "op": "op:core.ge",
+                  "args": {
+                    "value": 1
+                  }
+                }
+              ]
+            },
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "person-sees#run-2",
+                "path": "output.held"
+              },
+              "transform": [
+                {
+                  "op": "op:core.equals",
+                  "args": {
+                    "value": true
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "corrected_step_sha256": "21af95a0eddd7c9a4763bc5bfd8432a1b3bd0ad8e1a6a163bbdf825e97ecd3c8"
+    },
+    {
+      "step": "person-sees#wrong",
+      "original_step_sha256": "302ed45d23a4a8cf877220c8941ca8453ecfd789bf168916012e1bb319a778f7",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "problems"
+          ],
+          "value_before": [
+            {
+              "held": {
+                "$kind": "binding",
+                "select": {
+                  "key": "person-sees#checks",
+                  "from": "steps",
+                  "path": "output.held.0"
+                }
+              },
+              "says": "Only cuts that passed every check are shown",
+              "wrong": {
+                "take": "all",
+                "$kind": "binding",
+                "values": [
+                  "steps",
+                  "person-sees",
+                  "shown",
+                  "*"
+                ],
+                "transform": [
+                  {
+                    "op": "op:core.map_to_nodes",
+                    "args": {
+                      "item_var": "$v",
+                      "template": {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "$v",
+                          "from": "vars"
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.type_of"
+                          },
+                          {
+                            "op": "op:core.equals",
+                            "args": {
+                              "value": "string"
+                            }
+                          },
+                          {
+                            "op": "op:core.if",
+                            "args": {
+                              "else": {
+                                "$kind": "binding",
+                                "select": {
+                                  "key": "$v",
+                                  "from": "vars"
+                                }
+                              },
+                              "then": {
+                                "$kind": "binding",
+                                "select": {
+                                  "key": "$v",
+                                  "from": "vars"
+                                },
+                                "transform": [
+                                  {
+                                    "op": "op:core.to_string"
+                                  },
+                                  {
+                                    "op": "op:core.trim"
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "op": "op:core.filter_where",
+                    "args": {
+                      "predicate": [
+                        {
+                          "op": "op:core.in_list",
+                          "args": {
+                            "values": {
+                              "take": "all",
+                              "$kind": "binding",
+                              "values": [
+                                [
+                                  "steps",
+                                  "checks#gate",
+                                  "ready_passed",
+                                  "*"
+                                ],
+                                [
+                                  "steps",
+                                  "checks#gate#again",
+                                  "ready_passed",
+                                  "*"
+                                ]
+                              ],
+                              "transform": [
+                                {
+                                  "op": "op:core.map_to_nodes",
+                                  "args": {
+                                    "item_var": "$v",
+                                    "template": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "key": "$v",
+                                        "from": "vars"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.type_of"
+                                        },
+                                        {
+                                          "op": "op:core.equals",
+                                          "args": {
+                                            "value": "string"
+                                          }
+                                        },
+                                        {
+                                          "op": "op:core.if",
+                                          "args": {
+                                            "else": {
+                                              "$kind": "binding",
+                                              "select": {
+                                                "key": "$v",
+                                                "from": "vars"
+                                              }
+                                            },
+                                            "then": {
+                                              "$kind": "binding",
+                                              "select": {
+                                                "key": "$v",
+                                                "from": "vars"
+                                              },
+                                              "transform": [
+                                                {
+                                                  "op": "op:core.to_string"
+                                                },
+                                                {
+                                                  "op": "op:core.trim"
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        {
+                          "op": "op:core.not"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "op": "op:core.array_unique"
+                  },
+                  {
+                    "op": "op:core.take",
+                    "args": {
+                      "count": 8
+                    }
+                  },
+                  {
+                    "op": "op:core.map_to_nodes",
+                    "args": {
+                      "item_var": "$value",
+                      "template": {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "$value",
+                          "from": "vars"
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.stringify",
+                            "args": {
+                              "format": "json"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "held": {
+                "$kind": "binding",
+                "select": {
+                  "key": "person-sees#checks",
+                  "from": "steps",
+                  "path": "output.held.1"
+                }
+              },
+              "says": "At least one checked cut is shown",
+              "wrong": {
+                "take": "all",
+                "$kind": "binding",
+                "values": [
+                  "steps",
+                  "person-sees",
+                  "shown",
+                  "*"
+                ],
+                "transform": [
+                  {
+                    "op": "op:core.map_to_nodes",
+                    "args": {
+                      "item_var": "$v",
+                      "template": {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "$v",
+                          "from": "vars"
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.type_of"
+                          },
+                          {
+                            "op": "op:core.equals",
+                            "args": {
+                              "value": "string"
+                            }
+                          },
+                          {
+                            "op": "op:core.if",
+                            "args": {
+                              "else": {
+                                "$kind": "binding",
+                                "select": {
+                                  "key": "$v",
+                                  "from": "vars"
+                                }
+                              },
+                              "then": {
+                                "$kind": "binding",
+                                "select": {
+                                  "key": "$v",
+                                  "from": "vars"
+                                },
+                                "transform": [
+                                  {
+                                    "op": "op:core.to_string"
+                                  },
+                                  {
+                                    "op": "op:core.trim"
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "op": "op:core.array_unique"
+                  },
+                  {
+                    "op": "op:core.take",
+                    "args": {
+                      "count": 8
+                    }
+                  },
+                  {
+                    "op": "op:core.map_to_nodes",
+                    "args": {
+                      "item_var": "$value",
+                      "template": {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "$value",
+                          "from": "vars"
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.stringify",
+                            "args": {
+                              "format": "json"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "value_after": [
+            {
+              "says": "Only cuts that passed every check are shown",
+              "held": {
+                "$kind": "binding",
+                "select": {
+                  "from": "steps",
+                  "key": "person-sees#checks",
+                  "path": "output.held.0"
+                }
+              },
+              "wrong": {
+                "$kind": "binding",
+                "values": [
+                  "steps",
+                  "person-sees",
+                  "shown",
+                  "*"
+                ],
+                "take": "all",
+                "transform": [
+                  {
+                    "op": "op:core.map_to_nodes",
+                    "args": {
+                      "item_var": "$v",
+                      "template": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "vars",
+                          "key": "$v"
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.type_of"
+                          },
+                          {
+                            "op": "op:core.equals",
+                            "args": {
+                              "value": "string"
+                            }
+                          },
+                          {
+                            "op": "op:core.if",
+                            "args": {
+                              "then": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$v"
+                                },
+                                "transform": [
+                                  {
+                                    "op": "op:core.to_string"
+                                  },
+                                  {
+                                    "op": "op:core.trim"
+                                  }
+                                ]
+                              },
+                              "else": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$v"
+                                }
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "op": "op:core.filter_where",
+                    "args": {
+                      "predicate": [
+                        {
+                          "op": "op:core.in_list",
+                          "args": {
+                            "values": {
+                              "$kind": "binding",
+                              "values": [
+                                [
+                                  "steps",
+                                  "checks#gate",
+                                  "ready_passed",
+                                  "*"
+                                ],
+                                [
+                                  "steps",
+                                  "checks#gate#again",
+                                  "ready_passed",
+                                  "*"
+                                ]
+                              ],
+                              "take": "all",
+                              "transform": [
+                                {
+                                  "op": "op:core.map_to_nodes",
+                                  "args": {
+                                    "item_var": "$v",
+                                    "template": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.type_of"
+                                        },
+                                        {
+                                          "op": "op:core.equals",
+                                          "args": {
+                                            "value": "string"
+                                          }
+                                        },
+                                        {
+                                          "op": "op:core.if",
+                                          "args": {
+                                            "then": {
+                                              "$kind": "binding",
+                                              "select": {
+                                                "from": "vars",
+                                                "key": "$v"
+                                              },
+                                              "transform": [
+                                                {
+                                                  "op": "op:core.to_string"
+                                                },
+                                                {
+                                                  "op": "op:core.trim"
+                                                }
+                                              ]
+                                            },
+                                            "else": {
+                                              "$kind": "binding",
+                                              "select": {
+                                                "from": "vars",
+                                                "key": "$v"
+                                              }
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        {
+                          "op": "op:core.not"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "op": "op:core.array_unique"
+                  },
+                  {
+                    "op": "op:core.take",
+                    "args": {
+                      "count": 8
+                    }
+                  },
+                  {
+                    "op": "op:core.map_to_nodes",
+                    "args": {
+                      "item_var": "$value",
+                      "template": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "vars",
+                          "key": "$value"
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.stringify",
+                            "args": {
+                              "format": "json"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "says": "At least one checked cut is shown",
+              "held": {
+                "$kind": "binding",
+                "select": {
+                  "from": "steps",
+                  "key": "person-sees#checks",
+                  "path": "output.held.1"
+                }
+              },
+              "wrong": {
+                "$kind": "binding",
+                "values": [
+                  "steps",
+                  "person-sees",
+                  "shown",
+                  "*"
+                ],
+                "take": "all",
+                "transform": [
+                  {
+                    "op": "op:core.map_to_nodes",
+                    "args": {
+                      "item_var": "$v",
+                      "template": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "vars",
+                          "key": "$v"
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.type_of"
+                          },
+                          {
+                            "op": "op:core.equals",
+                            "args": {
+                              "value": "string"
+                            }
+                          },
+                          {
+                            "op": "op:core.if",
+                            "args": {
+                              "then": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$v"
+                                },
+                                "transform": [
+                                  {
+                                    "op": "op:core.to_string"
+                                  },
+                                  {
+                                    "op": "op:core.trim"
+                                  }
+                                ]
+                              },
+                              "else": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$v"
+                                }
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "op": "op:core.array_unique"
+                  },
+                  {
+                    "op": "op:core.take",
+                    "args": {
+                      "count": 8
+                    }
+                  },
+                  {
+                    "op": "op:core.map_to_nodes",
+                    "args": {
+                      "item_var": "$value",
+                      "template": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "vars",
+                          "key": "$value"
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.stringify",
+                            "args": {
+                              "format": "json"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "says": "The speech this step made or kept keeps grade_rule:one-voice-model-is-ming-tiny-with-sound-tags: every take it names in speech.files is a kept row that records mlx-community/Ming-3.0-tts-tiny-bf16 as its voice_model",
+              "held": {
+                "$kind": "binding",
+                "select": {
+                  "from": "steps",
+                  "key": "person-sees#checks",
+                  "path": "output.held.2"
+                }
+              },
+              "wrong": {
+                "$kind": "binding",
+                "select": {
+                  "from": "steps",
+                  "key": "person-sees#run-2",
+                  "path": "output.problems"
+                },
+                "transform": [
+                  {
+                    "op": "op:core.take",
+                    "args": {
+                      "count": 8
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "corrected_step_sha256": "5ae56c568fdac7936e3bba7697e28c452a8d488562687c732587ba946d1bcee7"
+    },
+    {
+      "step": "person-sees#again",
+      "original_step_sha256": "30a9582271720d5aacda522b14b8837df8e1eb3edbfe9e366dab3aa9c9555a09",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "value_before": "Show the ready cuts to the person with workflow:tell-the-person, with the titles and hooks, each with the library rows it came from and the checks it passed. Keep each stand they take, in their own words, with tool:keep-where-you-stand (kind title, hook or cut). A disagree goes back to the step that made the thing, with their words as the reason. The engine settles this step before anyone is asked: it reads the person's approval_setting for this scope (else the '*' row) through approval_covers and, when that says auto, answers it with the decision row. Only when it says ask is the person shown this. Then nothing is shown and no stand is kept; publish reads the decision. Apply standing_rules (the owner's rows for this step, handed): each is a rule the person set; name the ids you applied and say where one does not fit.",
+          "value_after": "Show the ready cuts to the person with workflow:tell-the-person, with the titles and hooks, each with the library rows it came from and the checks it passed. Keep each stand they take, in their own words, with tool:keep-where-you-stand (kind title, hook or cut). A disagree goes back to the step that made the thing, with their words as the reason. The engine settles this step before anyone is asked: it reads the person's approval_setting for this scope (else the '*' row) through approval_covers and, when that says auto, answers it with the decision row. Only when it says ask is the person shown this. Then nothing is shown and no stand is kept; publish reads the decision. Apply standing_rules (the owner's rows for this step, handed): each is a rule the person set; name the ids you applied and say where one does not fit. Keep each speech take this step made or kept as its owner's thing row through workflow:keep-a-thing, with facts.voice_model (the model that said it) and its Files identity, and answer speech: the database those rows are in and each take's Files identity. The grade-rule check then runs the Workshop's rule judge on exactly those rows with no AI turn, and any take that records another voice model, or that no row holds, refuses this step."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "checks"
+          ],
+          "value_before": [
+            "Only cuts that passed every check are shown",
+            "The owner's active grade_rule rows judged by media file, kept thing or repository (chosen by each row's reads.kind and run through the Workshop's judge-database-rules) report no finding and no refused rule for what this step made or kept",
+            "The owner's active grade_rule rows for spoken output (a row whose reads.sql names a database, such as grade_rule:one-voice-model-is-ming-tiny-with-sound-tags, which reads the voice_model every kept speech take records), run through the Workshop's judge-database-rules over the owner's database, report no finding and no refused rule for the speech this step made or kept; a take that records any other voice model is a finding and refuses this step"
+          ],
+          "value_after": [
+            "Only cuts that passed every check are shown",
+            "The owner's active grade_rule rows judged by media file, kept thing or repository (chosen by each row's reads.kind and run through the Workshop's judge-database-rules) report no finding and no refused rule for what this step made or kept",
+            "The speech this step made or kept keeps grade_rule:one-voice-model-is-ming-tiny-with-sound-tags: every take it names in speech.files is a kept row that records mlx-community/Ming-3.0-tts-tiny-bf16 as its voice_model"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "required"
+          ],
+          "value_before": [
+            "shown"
+          ],
+          "value_after": [
+            "shown",
+            "speech"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "speech"
+          ],
+          "value_after": {
+            "type": "object",
+            "required": [
+              "database",
+              "files"
+            ],
+            "additionalProperties": false,
+            "description": "The speech this step made or kept, as its owner's rows: the database the rows are in and each take's Files identity",
+            "properties": {
+              "database": {
+                "type": "string",
+                "minLength": 1
+              },
+              "files": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "pattern": "^1f:[0-9a-f]{64}$"
+                }
+              }
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "value_before": "Show the ready cuts to the person with workflow:tell-the-person, with the titles and hooks, each with the library rows it came from and the checks it passed. Keep each stand they take, in their own words, with tool:keep-where-you-stand (kind title, hook or cut). A disagree goes back to the step that made the thing, with their words as the reason. The engine settles this step before anyone is asked: it reads the person's approval_setting for this scope (else the '*' row) through approval_covers and, when that says auto, answers it with the decision row. Only when it says ask is the person shown this. Then nothing is shown and no stand is kept; publish reads the decision. Apply standing_rules (the owner's rows for this step, handed): each is a rule the person set; name the ids you applied and say where one does not fit.",
+          "value_after": "Show the ready cuts to the person with workflow:tell-the-person, with the titles and hooks, each with the library rows it came from and the checks it passed. Keep each stand they take, in their own words, with tool:keep-where-you-stand (kind title, hook or cut). A disagree goes back to the step that made the thing, with their words as the reason. The engine settles this step before anyone is asked: it reads the person's approval_setting for this scope (else the '*' row) through approval_covers and, when that says auto, answers it with the decision row. Only when it says ask is the person shown this. Then nothing is shown and no stand is kept; publish reads the decision. Apply standing_rules (the owner's rows for this step, handed): each is a rule the person set; name the ids you applied and say where one does not fit. Keep each speech take this step made or kept as its owner's thing row through workflow:keep-a-thing, with facts.voice_model (the model that said it) and its Files identity, and answer speech: the database those rows are in and each take's Files identity. The grade-rule check then runs the Workshop's rule judge on exactly those rows with no AI turn, and any take that records another voice model, or that no row holds, refuses this step."
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "checks"
+          ],
+          "value_before": [
+            {
+              "of": [
+                [
+                  "steps",
+                  "checks#gate",
+                  "ready_passed",
+                  "*"
+                ],
+                [
+                  "steps",
+                  "checks#gate#again",
+                  "ready_passed",
+                  "*"
+                ]
+              ],
+              "kind": "subset-of",
+              "path": [
+                "this",
+                "shown",
+                "*"
+              ],
+              "says": "Only cuts that passed every check are shown"
+            },
+            {
+              "kind": "distinct-at-least",
+              "path": [
+                "this",
+                "shown",
+                "*"
+              ],
+              "says": "At least one checked cut is shown",
+              "count": 1
+            },
+            "The owner's active grade_rule rows judged by media file, kept thing or repository (chosen by each row's reads.kind and run through the Workshop's judge-database-rules) report no finding and no refused rule for what this step made or kept",
+            "The owner's active grade_rule rows for spoken output (a row whose reads.sql names a database, such as grade_rule:one-voice-model-is-ming-tiny-with-sound-tags, which reads the voice_model every kept speech take records), run through the Workshop's judge-database-rules over the owner's database, report no finding and no refused rule for the speech this step made or kept; a take that records any other voice model is a finding and refuses this step"
+          ],
+          "value_after": [
+            {
+              "of": [
+                [
+                  "steps",
+                  "checks#gate",
+                  "ready_passed",
+                  "*"
+                ],
+                [
+                  "steps",
+                  "checks#gate#again",
+                  "ready_passed",
+                  "*"
+                ]
+              ],
+              "kind": "subset-of",
+              "path": [
+                "this",
+                "shown",
+                "*"
+              ],
+              "says": "Only cuts that passed every check are shown"
+            },
+            {
+              "kind": "distinct-at-least",
+              "path": [
+                "this",
+                "shown",
+                "*"
+              ],
+              "says": "At least one checked cut is shown",
+              "count": 1
+            },
+            "The owner's active grade_rule rows judged by media file, kept thing or repository (chosen by each row's reads.kind and run through the Workshop's judge-database-rules) report no finding and no refused rule for what this step made or kept",
+            {
+              "kind": "grade-rule",
+              "says": "The speech this step made or kept keeps grade_rule:one-voice-model-is-ming-tiny-with-sound-tags: every take it names in speech.files is a kept row that records mlx-community/Ming-3.0-tts-tiny-bf16 as its voice_model",
+              "rule": "grade_rule:one-voice-model-is-ming-tiny-with-sound-tags",
+              "database_at": [
+                "this",
+                "speech",
+                "database"
+              ],
+              "scope": [
+                "this",
+                "speech",
+                "files",
+                "*"
+              ],
+              "scope_column": "file"
+            }
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "submit",
+            "properties",
+            "speech"
+          ],
+          "value_after": {
+            "type": "object",
+            "required": [
+              "database",
+              "files"
+            ],
+            "additionalProperties": false,
+            "description": "The speech this step made or kept, as its owner's rows: the database the rows are in and each take's Files identity",
+            "properties": {
+              "database": {
+                "type": "string",
+                "minLength": 1
+              },
+              "files": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "pattern": "^1f:[0-9a-f]{64}$"
+                }
+              }
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "submit",
+            "required"
+          ],
+          "value_after": [
+            "speech"
+          ]
+        }
+      ],
+      "corrected_step_sha256": "be43d087fb38ac58cedd51a70a73b42654dbe3b0ff027c20a52387c6fc356483"
+    },
+    {
+      "step": "person-sees#again#checks",
+      "original_step_sha256": "533b9caa61d5795d2fa4a94ee93713d8a7365bc25c5fdfbc83aa9fe42b71c516",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "held"
+          ],
+          "value_before": [
+            {
+              "take": "all",
+              "$kind": "binding",
+              "values": [
+                "steps",
+                "person-sees#again",
+                "shown",
+                "*"
+              ],
+              "transform": [
+                {
+                  "op": "op:core.map_to_nodes",
+                  "args": {
+                    "item_var": "$v",
+                    "template": {
+                      "$kind": "binding",
+                      "select": {
+                        "key": "$v",
+                        "from": "vars"
+                      },
+                      "transform": [
+                        {
+                          "op": "op:core.type_of"
+                        },
+                        {
+                          "op": "op:core.equals",
+                          "args": {
+                            "value": "string"
+                          }
+                        },
+                        {
+                          "op": "op:core.if",
+                          "args": {
+                            "else": {
+                              "$kind": "binding",
+                              "select": {
+                                "key": "$v",
+                                "from": "vars"
+                              }
+                            },
+                            "then": {
+                              "$kind": "binding",
+                              "select": {
+                                "key": "$v",
+                                "from": "vars"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.to_string"
+                                },
+                                {
+                                  "op": "op:core.trim"
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "op": "op:core.concat_arrays",
+                  "args": {
+                    "value": {
+                      "take": "all",
+                      "$kind": "binding",
+                      "values": [
+                        [
+                          "steps",
+                          "checks#gate",
+                          "ready_passed",
+                          "*"
+                        ],
+                        [
+                          "steps",
+                          "checks#gate#again",
+                          "ready_passed",
+                          "*"
+                        ]
+                      ],
+                      "transform": [
+                        {
+                          "op": "op:core.map_to_nodes",
+                          "args": {
+                            "item_var": "$v",
+                            "template": {
+                              "$kind": "binding",
+                              "select": {
+                                "key": "$v",
+                                "from": "vars"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.type_of"
+                                },
+                                {
+                                  "op": "op:core.equals",
+                                  "args": {
+                                    "value": "string"
+                                  }
+                                },
+                                {
+                                  "op": "op:core.if",
+                                  "args": {
+                                    "else": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "key": "$v",
+                                        "from": "vars"
+                                      }
+                                    },
+                                    "then": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "key": "$v",
+                                        "from": "vars"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.to_string"
+                                        },
+                                        {
+                                          "op": "op:core.trim"
+                                        }
+                                      ]
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "op": "op:core.array_unique"
+                },
+                {
+                  "op": "op:core.array_length"
+                },
+                {
+                  "op": "op:core.eq",
+                  "args": {
+                    "value": {
+                      "take": "all",
+                      "$kind": "binding",
+                      "values": [
+                        [
+                          "steps",
+                          "checks#gate",
+                          "ready_passed",
+                          "*"
+                        ],
+                        [
+                          "steps",
+                          "checks#gate#again",
+                          "ready_passed",
+                          "*"
+                        ]
+                      ],
+                      "transform": [
+                        {
+                          "op": "op:core.map_to_nodes",
+                          "args": {
+                            "item_var": "$v",
+                            "template": {
+                              "$kind": "binding",
+                              "select": {
+                                "key": "$v",
+                                "from": "vars"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.type_of"
+                                },
+                                {
+                                  "op": "op:core.equals",
+                                  "args": {
+                                    "value": "string"
+                                  }
+                                },
+                                {
+                                  "op": "op:core.if",
+                                  "args": {
+                                    "else": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "key": "$v",
+                                        "from": "vars"
+                                      }
+                                    },
+                                    "then": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "key": "$v",
+                                        "from": "vars"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.to_string"
+                                        },
+                                        {
+                                          "op": "op:core.trim"
+                                        }
+                                      ]
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        {
+                          "op": "op:core.array_unique"
+                        },
+                        {
+                          "op": "op:core.array_length"
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "take": "all",
+              "$kind": "binding",
+              "values": [
+                "steps",
+                "person-sees#again",
+                "shown",
+                "*"
+              ],
+              "transform": [
+                {
+                  "op": "op:core.map_to_nodes",
+                  "args": {
+                    "item_var": "$v",
+                    "template": {
+                      "$kind": "binding",
+                      "select": {
+                        "key": "$v",
+                        "from": "vars"
+                      },
+                      "transform": [
+                        {
+                          "op": "op:core.type_of"
+                        },
+                        {
+                          "op": "op:core.equals",
+                          "args": {
+                            "value": "string"
+                          }
+                        },
+                        {
+                          "op": "op:core.if",
+                          "args": {
+                            "else": {
+                              "$kind": "binding",
+                              "select": {
+                                "key": "$v",
+                                "from": "vars"
+                              }
+                            },
+                            "then": {
+                              "$kind": "binding",
+                              "select": {
+                                "key": "$v",
+                                "from": "vars"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.to_string"
+                                },
+                                {
+                                  "op": "op:core.trim"
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "op": "op:core.array_unique"
+                },
+                {
+                  "op": "op:core.array_length"
+                },
+                {
+                  "op": "op:core.ge",
+                  "args": {
+                    "value": 1
+                  }
+                }
+              ]
+            }
+          ],
+          "value_after": [
+            {
+              "$kind": "binding",
+              "values": [
+                "steps",
+                "person-sees#again",
+                "shown",
+                "*"
+              ],
+              "take": "all",
+              "transform": [
+                {
+                  "op": "op:core.map_to_nodes",
+                  "args": {
+                    "item_var": "$v",
+                    "template": {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "vars",
+                        "key": "$v"
+                      },
+                      "transform": [
+                        {
+                          "op": "op:core.type_of"
+                        },
+                        {
+                          "op": "op:core.equals",
+                          "args": {
+                            "value": "string"
+                          }
+                        },
+                        {
+                          "op": "op:core.if",
+                          "args": {
+                            "then": {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$v"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.to_string"
+                                },
+                                {
+                                  "op": "op:core.trim"
+                                }
+                              ]
+                            },
+                            "else": {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$v"
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "op": "op:core.concat_arrays",
+                  "args": {
+                    "value": {
+                      "$kind": "binding",
+                      "values": [
+                        [
+                          "steps",
+                          "checks#gate",
+                          "ready_passed",
+                          "*"
+                        ],
+                        [
+                          "steps",
+                          "checks#gate#again",
+                          "ready_passed",
+                          "*"
+                        ]
+                      ],
+                      "take": "all",
+                      "transform": [
+                        {
+                          "op": "op:core.map_to_nodes",
+                          "args": {
+                            "item_var": "$v",
+                            "template": {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$v"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.type_of"
+                                },
+                                {
+                                  "op": "op:core.equals",
+                                  "args": {
+                                    "value": "string"
+                                  }
+                                },
+                                {
+                                  "op": "op:core.if",
+                                  "args": {
+                                    "then": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.to_string"
+                                        },
+                                        {
+                                          "op": "op:core.trim"
+                                        }
+                                      ]
+                                    },
+                                    "else": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      }
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "op": "op:core.array_unique"
+                },
+                {
+                  "op": "op:core.array_length"
+                },
+                {
+                  "op": "op:core.eq",
+                  "args": {
+                    "value": {
+                      "$kind": "binding",
+                      "values": [
+                        [
+                          "steps",
+                          "checks#gate",
+                          "ready_passed",
+                          "*"
+                        ],
+                        [
+                          "steps",
+                          "checks#gate#again",
+                          "ready_passed",
+                          "*"
+                        ]
+                      ],
+                      "take": "all",
+                      "transform": [
+                        {
+                          "op": "op:core.map_to_nodes",
+                          "args": {
+                            "item_var": "$v",
+                            "template": {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$v"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.type_of"
+                                },
+                                {
+                                  "op": "op:core.equals",
+                                  "args": {
+                                    "value": "string"
+                                  }
+                                },
+                                {
+                                  "op": "op:core.if",
+                                  "args": {
+                                    "then": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.to_string"
+                                        },
+                                        {
+                                          "op": "op:core.trim"
+                                        }
+                                      ]
+                                    },
+                                    "else": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      }
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        {
+                          "op": "op:core.array_unique"
+                        },
+                        {
+                          "op": "op:core.array_length"
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "$kind": "binding",
+              "values": [
+                "steps",
+                "person-sees#again",
+                "shown",
+                "*"
+              ],
+              "take": "all",
+              "transform": [
+                {
+                  "op": "op:core.map_to_nodes",
+                  "args": {
+                    "item_var": "$v",
+                    "template": {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "vars",
+                        "key": "$v"
+                      },
+                      "transform": [
+                        {
+                          "op": "op:core.type_of"
+                        },
+                        {
+                          "op": "op:core.equals",
+                          "args": {
+                            "value": "string"
+                          }
+                        },
+                        {
+                          "op": "op:core.if",
+                          "args": {
+                            "then": {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$v"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.to_string"
+                                },
+                                {
+                                  "op": "op:core.trim"
+                                }
+                              ]
+                            },
+                            "else": {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$v"
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "op": "op:core.array_unique"
+                },
+                {
+                  "op": "op:core.array_length"
+                },
+                {
+                  "op": "op:core.ge",
+                  "args": {
+                    "value": 1
+                  }
+                }
+              ]
+            },
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "person-sees#again#run-2",
+                "path": "output.held"
+              },
+              "transform": [
+                {
+                  "op": "op:core.equals",
+                  "args": {
+                    "value": true
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "corrected_step_sha256": "7990bb1f2adc3f6c2ba1deba8667dfeb7fae35c61861621fbc1f5682812af710"
+    },
+    {
+      "step": "person-sees#again#wrong",
+      "original_step_sha256": "fd5a3a8efa060ff0801917ec4cee97b0a4de0b670fad8e6f412574f89a0f65e3",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "problems"
+          ],
+          "value_before": [
+            {
+              "held": {
+                "$kind": "binding",
+                "select": {
+                  "key": "person-sees#again#checks",
+                  "from": "steps",
+                  "path": "output.held.0"
+                }
+              },
+              "says": "Only cuts that passed every check are shown",
+              "wrong": {
+                "take": "all",
+                "$kind": "binding",
+                "values": [
+                  "steps",
+                  "person-sees#again",
+                  "shown",
+                  "*"
+                ],
+                "transform": [
+                  {
+                    "op": "op:core.map_to_nodes",
+                    "args": {
+                      "item_var": "$v",
+                      "template": {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "$v",
+                          "from": "vars"
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.type_of"
+                          },
+                          {
+                            "op": "op:core.equals",
+                            "args": {
+                              "value": "string"
+                            }
+                          },
+                          {
+                            "op": "op:core.if",
+                            "args": {
+                              "else": {
+                                "$kind": "binding",
+                                "select": {
+                                  "key": "$v",
+                                  "from": "vars"
+                                }
+                              },
+                              "then": {
+                                "$kind": "binding",
+                                "select": {
+                                  "key": "$v",
+                                  "from": "vars"
+                                },
+                                "transform": [
+                                  {
+                                    "op": "op:core.to_string"
+                                  },
+                                  {
+                                    "op": "op:core.trim"
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "op": "op:core.filter_where",
+                    "args": {
+                      "predicate": [
+                        {
+                          "op": "op:core.in_list",
+                          "args": {
+                            "values": {
+                              "take": "all",
+                              "$kind": "binding",
+                              "values": [
+                                [
+                                  "steps",
+                                  "checks#gate",
+                                  "ready_passed",
+                                  "*"
+                                ],
+                                [
+                                  "steps",
+                                  "checks#gate#again",
+                                  "ready_passed",
+                                  "*"
+                                ]
+                              ],
+                              "transform": [
+                                {
+                                  "op": "op:core.map_to_nodes",
+                                  "args": {
+                                    "item_var": "$v",
+                                    "template": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "key": "$v",
+                                        "from": "vars"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.type_of"
+                                        },
+                                        {
+                                          "op": "op:core.equals",
+                                          "args": {
+                                            "value": "string"
+                                          }
+                                        },
+                                        {
+                                          "op": "op:core.if",
+                                          "args": {
+                                            "else": {
+                                              "$kind": "binding",
+                                              "select": {
+                                                "key": "$v",
+                                                "from": "vars"
+                                              }
+                                            },
+                                            "then": {
+                                              "$kind": "binding",
+                                              "select": {
+                                                "key": "$v",
+                                                "from": "vars"
+                                              },
+                                              "transform": [
+                                                {
+                                                  "op": "op:core.to_string"
+                                                },
+                                                {
+                                                  "op": "op:core.trim"
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        {
+                          "op": "op:core.not"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "op": "op:core.array_unique"
+                  },
+                  {
+                    "op": "op:core.take",
+                    "args": {
+                      "count": 8
+                    }
+                  },
+                  {
+                    "op": "op:core.map_to_nodes",
+                    "args": {
+                      "item_var": "$value",
+                      "template": {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "$value",
+                          "from": "vars"
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.stringify",
+                            "args": {
+                              "format": "json"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "held": {
+                "$kind": "binding",
+                "select": {
+                  "key": "person-sees#again#checks",
+                  "from": "steps",
+                  "path": "output.held.1"
+                }
+              },
+              "says": "At least one checked cut is shown",
+              "wrong": {
+                "take": "all",
+                "$kind": "binding",
+                "values": [
+                  "steps",
+                  "person-sees#again",
+                  "shown",
+                  "*"
+                ],
+                "transform": [
+                  {
+                    "op": "op:core.map_to_nodes",
+                    "args": {
+                      "item_var": "$v",
+                      "template": {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "$v",
+                          "from": "vars"
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.type_of"
+                          },
+                          {
+                            "op": "op:core.equals",
+                            "args": {
+                              "value": "string"
+                            }
+                          },
+                          {
+                            "op": "op:core.if",
+                            "args": {
+                              "else": {
+                                "$kind": "binding",
+                                "select": {
+                                  "key": "$v",
+                                  "from": "vars"
+                                }
+                              },
+                              "then": {
+                                "$kind": "binding",
+                                "select": {
+                                  "key": "$v",
+                                  "from": "vars"
+                                },
+                                "transform": [
+                                  {
+                                    "op": "op:core.to_string"
+                                  },
+                                  {
+                                    "op": "op:core.trim"
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "op": "op:core.array_unique"
+                  },
+                  {
+                    "op": "op:core.take",
+                    "args": {
+                      "count": 8
+                    }
+                  },
+                  {
+                    "op": "op:core.map_to_nodes",
+                    "args": {
+                      "item_var": "$value",
+                      "template": {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "$value",
+                          "from": "vars"
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.stringify",
+                            "args": {
+                              "format": "json"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "value_after": [
+            {
+              "says": "Only cuts that passed every check are shown",
+              "held": {
+                "$kind": "binding",
+                "select": {
+                  "from": "steps",
+                  "key": "person-sees#again#checks",
+                  "path": "output.held.0"
+                }
+              },
+              "wrong": {
+                "$kind": "binding",
+                "values": [
+                  "steps",
+                  "person-sees#again",
+                  "shown",
+                  "*"
+                ],
+                "take": "all",
+                "transform": [
+                  {
+                    "op": "op:core.map_to_nodes",
+                    "args": {
+                      "item_var": "$v",
+                      "template": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "vars",
+                          "key": "$v"
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.type_of"
+                          },
+                          {
+                            "op": "op:core.equals",
+                            "args": {
+                              "value": "string"
+                            }
+                          },
+                          {
+                            "op": "op:core.if",
+                            "args": {
+                              "then": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$v"
+                                },
+                                "transform": [
+                                  {
+                                    "op": "op:core.to_string"
+                                  },
+                                  {
+                                    "op": "op:core.trim"
+                                  }
+                                ]
+                              },
+                              "else": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$v"
+                                }
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "op": "op:core.filter_where",
+                    "args": {
+                      "predicate": [
+                        {
+                          "op": "op:core.in_list",
+                          "args": {
+                            "values": {
+                              "$kind": "binding",
+                              "values": [
+                                [
+                                  "steps",
+                                  "checks#gate",
+                                  "ready_passed",
+                                  "*"
+                                ],
+                                [
+                                  "steps",
+                                  "checks#gate#again",
+                                  "ready_passed",
+                                  "*"
+                                ]
+                              ],
+                              "take": "all",
+                              "transform": [
+                                {
+                                  "op": "op:core.map_to_nodes",
+                                  "args": {
+                                    "item_var": "$v",
+                                    "template": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.type_of"
+                                        },
+                                        {
+                                          "op": "op:core.equals",
+                                          "args": {
+                                            "value": "string"
+                                          }
+                                        },
+                                        {
+                                          "op": "op:core.if",
+                                          "args": {
+                                            "then": {
+                                              "$kind": "binding",
+                                              "select": {
+                                                "from": "vars",
+                                                "key": "$v"
+                                              },
+                                              "transform": [
+                                                {
+                                                  "op": "op:core.to_string"
+                                                },
+                                                {
+                                                  "op": "op:core.trim"
+                                                }
+                                              ]
+                                            },
+                                            "else": {
+                                              "$kind": "binding",
+                                              "select": {
+                                                "from": "vars",
+                                                "key": "$v"
+                                              }
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        {
+                          "op": "op:core.not"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "op": "op:core.array_unique"
+                  },
+                  {
+                    "op": "op:core.take",
+                    "args": {
+                      "count": 8
+                    }
+                  },
+                  {
+                    "op": "op:core.map_to_nodes",
+                    "args": {
+                      "item_var": "$value",
+                      "template": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "vars",
+                          "key": "$value"
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.stringify",
+                            "args": {
+                              "format": "json"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "says": "At least one checked cut is shown",
+              "held": {
+                "$kind": "binding",
+                "select": {
+                  "from": "steps",
+                  "key": "person-sees#again#checks",
+                  "path": "output.held.1"
+                }
+              },
+              "wrong": {
+                "$kind": "binding",
+                "values": [
+                  "steps",
+                  "person-sees#again",
+                  "shown",
+                  "*"
+                ],
+                "take": "all",
+                "transform": [
+                  {
+                    "op": "op:core.map_to_nodes",
+                    "args": {
+                      "item_var": "$v",
+                      "template": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "vars",
+                          "key": "$v"
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.type_of"
+                          },
+                          {
+                            "op": "op:core.equals",
+                            "args": {
+                              "value": "string"
+                            }
+                          },
+                          {
+                            "op": "op:core.if",
+                            "args": {
+                              "then": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$v"
+                                },
+                                "transform": [
+                                  {
+                                    "op": "op:core.to_string"
+                                  },
+                                  {
+                                    "op": "op:core.trim"
+                                  }
+                                ]
+                              },
+                              "else": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$v"
+                                }
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "op": "op:core.array_unique"
+                  },
+                  {
+                    "op": "op:core.take",
+                    "args": {
+                      "count": 8
+                    }
+                  },
+                  {
+                    "op": "op:core.map_to_nodes",
+                    "args": {
+                      "item_var": "$value",
+                      "template": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "vars",
+                          "key": "$value"
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.stringify",
+                            "args": {
+                              "format": "json"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "says": "The speech this step made or kept keeps grade_rule:one-voice-model-is-ming-tiny-with-sound-tags: every take it names in speech.files is a kept row that records mlx-community/Ming-3.0-tts-tiny-bf16 as its voice_model",
+              "held": {
+                "$kind": "binding",
+                "select": {
+                  "from": "steps",
+                  "key": "person-sees#again#checks",
+                  "path": "output.held.2"
+                }
+              },
+              "wrong": {
+                "$kind": "binding",
+                "select": {
+                  "from": "steps",
+                  "key": "person-sees#again#run-2",
+                  "path": "output.problems"
+                },
+                "transform": [
+                  {
+                    "op": "op:core.take",
+                    "args": {
+                      "count": 8
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "corrected_step_sha256": "5a407c8235a27698973adb111cbf7c2bc6c6fe575512ea3ffbed168b91e91a1f"
+    },
+    {
+      "step": "person-sees#unjudged-2",
+      "added_step": {
+        "id": "person-sees#unjudged-2",
+        "kind": "fail",
+        "config": {
+          "error": {
+            "$kind": "binding",
+            "select": {
+              "from": "literal",
+              "value": 0
+            },
+            "resolve_nested_bindings": true,
+            "transform": [
+              {
+                "op": "op:core.concat",
+                "args": {
+                  "values": [
+                    "The grade rule ",
+                    "grade_rule:one-voice-model-is-ming-tiny-with-sound-tags",
+                    " was not judged, so this step is refused: its judge gave no report. ",
+                    {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "steps",
+                        "key": "person-sees#run-2",
+                        "path": "error"
+                      },
+                      "transform": [
+                        {
+                          "op": "op:core.stringify",
+                          "args": {
+                            "format": "json"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      "corrected_step_sha256": "16644b22d748b626840e1bdb13ae8c1a08df06992c8b8267df4cf688277ae282"
+    },
+    {
+      "step": "person-sees#run-2",
+      "added_step": {
+        "id": "person-sees#run-2",
+        "kind": "ask",
+        "config": {
+          "name": "sh",
+          "input": {
+            "argv": [
+              "-c",
+              "exec node \"$WF_WORKSHOP_PLACE/tools/page-critic/do-work/judge-database-rules.mjs\""
+            ],
+            "stdin": {
+              "rules": [
+                "grade_rule:one-voice-model-is-ming-tiny-with-sound-tags"
+              ],
+              "rules_in": {
+                "$kind": "binding",
+                "select": {
+                  "from": "literal",
+                  "value": 0
+                },
+                "resolve_nested_bindings": true,
+                "transform": [
+                  {
+                    "op": "op:core.coalesce",
+                    "args": {
+                      "values": [
+                        {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "input",
+                            "path": "kept_in.database"
+                          }
+                        },
+                        {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "input",
+                            "path": "store"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              "subjects": [
+                {
+                  "kind": "database",
+                  "name": {
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "person-sees",
+                      "speech",
+                      "database"
+                    ],
+                    "take": "all",
+                    "transform": [
+                      {
+                        "op": "op:core.first"
+                      }
+                    ]
+                  },
+                  "only": {
+                    "column": "file",
+                    "values": {
+                      "$kind": "binding",
+                      "values": [
+                        "steps",
+                        "person-sees",
+                        "speech",
+                        "files",
+                        "*"
+                      ],
+                      "take": "all"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "context": {
+            "step_id": "person-sees#run-2",
+            "title": "The speech this step made or kept keeps grade_rule:one-voice-model-is-ming-tiny-with-sound-tags: every take it names in speech.files is a kept row that records mlx-community/Ming-3.0-tts-tiny-bf16 as its voice_model",
+            "checks_for": "person-sees"
+          }
+        }
+      },
+      "corrected_step_sha256": "28b1fe7299e0fd53b0cda9cf9cd92174430d1e014ea68edb0858d1d310c51ab1"
+    },
+    {
+      "step": "person-sees#again#unjudged-2",
+      "added_step": {
+        "id": "person-sees#again#unjudged-2",
+        "kind": "fail",
+        "config": {
+          "error": {
+            "$kind": "binding",
+            "select": {
+              "from": "literal",
+              "value": 0
+            },
+            "resolve_nested_bindings": true,
+            "transform": [
+              {
+                "op": "op:core.concat",
+                "args": {
+                  "values": [
+                    "The grade rule ",
+                    "grade_rule:one-voice-model-is-ming-tiny-with-sound-tags",
+                    " was not judged, so this step is refused: its judge gave no report. ",
+                    {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "steps",
+                        "key": "person-sees#again#run-2",
+                        "path": "error"
+                      },
+                      "transform": [
+                        {
+                          "op": "op:core.stringify",
+                          "args": {
+                            "format": "json"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      "corrected_step_sha256": "525d1aef80598f8c9b8b7b03a0b90a4bf43a5f32a1f83fec0f937a13be09ff1b"
+    },
+    {
+      "step": "person-sees#again#run-2",
+      "added_step": {
+        "id": "person-sees#again#run-2",
+        "kind": "ask",
+        "config": {
+          "name": "sh",
+          "input": {
+            "argv": [
+              "-c",
+              "exec node \"$WF_WORKSHOP_PLACE/tools/page-critic/do-work/judge-database-rules.mjs\""
+            ],
+            "stdin": {
+              "rules": [
+                "grade_rule:one-voice-model-is-ming-tiny-with-sound-tags"
+              ],
+              "rules_in": {
+                "$kind": "binding",
+                "select": {
+                  "from": "literal",
+                  "value": 0
+                },
+                "resolve_nested_bindings": true,
+                "transform": [
+                  {
+                    "op": "op:core.coalesce",
+                    "args": {
+                      "values": [
+                        {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "input",
+                            "path": "kept_in.database"
+                          }
+                        },
+                        {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "input",
+                            "path": "store"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              "subjects": [
+                {
+                  "kind": "database",
+                  "name": {
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "person-sees#again",
+                      "speech",
+                      "database"
+                    ],
+                    "take": "all",
+                    "transform": [
+                      {
+                        "op": "op:core.first"
+                      }
+                    ]
+                  },
+                  "only": {
+                    "column": "file",
+                    "values": {
+                      "$kind": "binding",
+                      "values": [
+                        "steps",
+                        "person-sees#again",
+                        "speech",
+                        "files",
+                        "*"
+                      ],
+                      "take": "all"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "context": {
+            "step_id": "person-sees#again#run-2",
+            "title": "The speech this step made or kept keeps grade_rule:one-voice-model-is-ming-tiny-with-sound-tags: every take it names in speech.files is a kept row that records mlx-community/Ming-3.0-tts-tiny-bf16 as its voice_model",
+            "checks_for": "person-sees#again"
+          }
+        }
+      },
+      "corrected_step_sha256": "86f2b754ec80d5a8e702555ecb32a79a0c54a239c68d503074c16e6d9d1f4053"
+    },
+    {
+      "edges_changed": [
+        {
+          "before": {
+            "to": "person-sees#checks",
+            "from": "person-sees",
+            "kind": "always"
+          }
+        },
+        {
+          "before": {
+            "to": "person-sees#again#checks",
+            "from": "person-sees#again",
+            "kind": "always"
+          }
+        },
+        {
+          "after": {
+            "from": "person-sees",
+            "to": "person-sees#run-2",
+            "kind": "always"
+          }
+        },
+        {
+          "after": {
+            "from": "person-sees#run-2",
+            "to": "person-sees#unjudged-2",
+            "kind": "on_failure"
+          }
+        },
+        {
+          "after": {
+            "from": "person-sees#run-2",
+            "to": "person-sees#checks",
+            "kind": "always"
+          }
+        },
+        {
+          "after": {
+            "from": "person-sees#again",
+            "to": "person-sees#again#run-2",
+            "kind": "always"
+          }
+        },
+        {
+          "after": {
+            "from": "person-sees#again#run-2",
+            "to": "person-sees#again#unjudged-2",
+            "kind": "on_failure"
+          }
+        },
+        {
+          "after": {
+            "from": "person-sees#again#run-2",
+            "to": "person-sees#again#checks",
+            "kind": "always"
+          }
+        }
+      ]
+    }
+  ]
+}

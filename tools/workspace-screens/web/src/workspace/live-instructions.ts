@@ -11,9 +11,9 @@
 //   2. What was said is told to the person before the page acts.
 //   3. Nothing here names an instruction: the actions are the data's (live-protocol.json boot.actions).
 
-import { LIVE } from '../live-protocol.mjs';
-import { signInAddress } from './addresses.mjs';
-import { clearKept } from './api';
+import { LIVE } from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/live-protocol.mjs';
+import { signInAddress } from '../../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
+import { clearKept } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { notify } from '../../../../ui/show/coss/notifications';
 
 const GUARD = 'live-now-instruction-at';

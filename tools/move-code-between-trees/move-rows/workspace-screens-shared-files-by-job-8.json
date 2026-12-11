@@ -1,0 +1,47 @@
+{
+  "id": "move:workspace-screens-shared-files-by-job-8",
+  "about": "Shared files of the retired workspace app move to the tool whose job each is, and files only one tool imports move into that tool (33-A C2, lead decision Dec 9 2026, dec8-d4), batch 8 of 9. A copy byte-identical to a file its owner already holds gives way to that file (replaces). Each owner names the moved files public in its part.json.",
+  "moves": [
+    {
+      "from": "tools/workspace-screens/web/src/workspace/owner-place.ts",
+      "to": "tools/settings/web/src/workspace/owner-place.ts"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/queue-job.ts",
+      "to": "tools/turn-a-button-press-like-ask-my-ai/show/workspace/queue-job.ts"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/record-model-inspection.tsx",
+      "to": "tools/see-what-my-ais-did/web/src/workspace/record-model-inspection.tsx"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/show-rules-settings.tsx",
+      "to": "tools/notifications/web/src/workspace/show-rules-settings.tsx"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/file-picture.ts",
+      "to": "tools/show-any-file-as-itself/web/src/workspace/file-picture.ts"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/record-source.ts",
+      "to": "tools/records-door/show/workspace/record-source.ts"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/send-to-seeds.ts",
+      "to": "tools/messages-screen/web/src/workspace/send-to-seeds.ts"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/upload.ts",
+      "to": "tools/browse-and-upload-my-files/web/src/workspace/upload.ts"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/write-with-my-ai.tsx",
+      "to": "tools/record-video-with-teleprompter/web/src/workspace/write-with-my-ai.tsx"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/share-outbox.ts",
+      "to": "tools/send-to-a-place/web/src/workspace/share-outbox.ts"
+    }
+  ],
+  "replaces": []
+}

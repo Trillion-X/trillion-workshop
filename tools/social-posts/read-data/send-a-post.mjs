@@ -96,11 +96,15 @@ function signed(value, sign) {
 // A setting the place takes in a request of its own that the publisher does not carry (the place row's synthetic_disclosure.sent_in:
 // the address part of the request, and the path in its JSON body): the sender puts the value there as the request leaves, and a send
 // that never made that request says so rather than leave the place untold.
-export function injectingSend(send, { url_includes: urlIncludes, path_ends_with: pathEnds, body_path: path }, value, seen = { count: 0 }) {
+export function injectingSend(send, { url_includes: urlIncludes, path_ends_with: pathEnds, body_path: path, skip_when_body: skip = {} }, value, seen = { count: 0 }) {
   const matches = url => (urlIncludes !== undefined ? String(url).includes(urlIncludes) : URL.canParse(String(url)) && new URL(String(url)).pathname.endsWith(pathEnds));
   return async (url, init = {}) => {
     if ((init.method ?? 'GET') === 'POST' && matches(url) && typeof init.body === 'string') {
       const body = JSON.parse(init.body);
+      // A place can accept a setting on a parent container while rejecting it on
+      // its children. Keep excluded requests byte-for-byte and do not count them
+      // as evidence that the setting reached the actual published container.
+      if (Object.entries(skip).some(([key, values]) => values.includes(body[key]))) return send(url, init);
       let at = body;
       for (const key of path.slice(0, -1)) at = at[key] = object(at[key]) ? at[key] : {};
       at[path.at(-1)] = value;
@@ -255,7 +259,15 @@ export function publisherFor(place, connection, { held, send = fetch, publishers
   if (typeof make !== 'function') throw new Refused(`This tool cannot post to ${place.label} yet.`);
   const publisherOptions = { ...options, fetch: heldFetch({ standIns, hosts, send }) };
   const publisher = make(publisherOptions);
-  return { social: createSocial({ backend: publisher }), account: connectedAccountRef({ backend: 'default', platform: place.platform, accountId }), options: publisherOptions };
+  // The place's publishing limit, when its row says where it is read: the address with the account in it and each query
+  // value filled like the options (a held one stays a stand-in until the request leaves, or the relay's own sign-in).
+  const limit = object(place.publishing_limit) ? place.publishing_limit : null;
+  const limitUrl = limit ? (() => {
+    const url = new URL(String(limit.url).split('{account}').join(encodeURIComponent(accountId)));
+    for (const [name, value] of Object.entries(filled(limit.query ?? {}, { plain, standIn, label: place.label }))) url.searchParams.set(name, value);
+    return url.toString();
+  })() : null;
+  return { social: createSocial({ backend: publisher }), account: connectedAccountRef({ backend: 'default', platform: place.platform, accountId }), options: publisherOptions, limitUrl };
 }
 
 // The words for a failed or unknown destination.
@@ -283,6 +295,22 @@ function fromOutcome(place, outcome, attempt) {
     ...(waiting ? { error: waiting } : status === 'failed' ? { error: wordsFor(place, { code: outcome?.code ?? outcome?.reason, message: detail, retry: outcome?.retryDisposition?.kind }) } : {}),
     ...(status === 'not known' ? { error: fillWords(settings.not_known_words, { platform: place.label }) } : {}),
   };
+}
+
+// How many posts the place still takes in its window, read where its row's publishing_limit says, or null when the row names
+// no limit or the read does not answer a count (the place still enforces its own limit on the send itself).
+const at = (value, path) => (path ?? []).reduce((inner, key) => (inner === null || inner === undefined ? undefined : inner[key]), value);
+async function postsLeft(place, limitUrl, send) {
+  if (!limitUrl) return null;
+  try {
+    const reply = await send(limitUrl, { method: 'GET' });
+    if (!reply.ok) return null;
+    const answer = await reply.json();
+    const total = at(answer, place.publishing_limit.total_at);
+    const used = at(answer, place.publishing_limit.used_at);
+    if (!Number.isFinite(total) || !Number.isFinite(used)) return null;
+    return { left: total - used, total, hours: Number.isFinite(at(answer, place.publishing_limit.window_seconds_at)) ? at(answer, place.publishing_limit.window_seconds_at) / 3600 : null };
+  } catch { return null; }
 }
 
 // The overall state of a post from the state of each destination.
@@ -451,7 +479,16 @@ export async function sendAPost(input = {}, { now = () => new Date(), send = fet
     // Through a relay the run holds the relay's key (descriptor 4) and no value of the account's own.
     const relayed = relay ? relaySend({ relay, connection, hosts: place.hosts.filter(item => typeof item === 'string'), upload: relay.upload_sessions?.[askedSlug], proxy: relayProxy ?? await relayProxyFromKey(send), share: mediaUrl ? { url: mediaUrl, media_type: post.media?.media_type } : null }) : send;
     const viaAdded = added.reduce((inner, item) => injectingSend(inner, item.sent_in, asked[item.setting], item.seen), relayed);
-    const { social, account, options } = publisherFor(place, connection, { held: relay ? () => RELAYED : held ?? heldFromDescriptors(place), send: disclosure ? injectingSend(viaAdded, disclosure.sent_in, asked[disclosure.setting], injection) : viaAdded, publishers });
+    const { social, account, options, limitUrl } = publisherFor(place, connection, { held: relay ? () => RELAYED : held ?? heldFromDescriptors(place), send: disclosure ? injectingSend(viaAdded, disclosure.sent_in, asked[disclosure.setting], injection) : viaAdded, publishers });
+    // A place whose posts for its window are used up: the destination waits with the reason before any file is read, and the
+    // post stays queued for the next send after the count resets.
+    const limit = await postsLeft(place, limitUrl, options.fetch);
+    if (limit && limit.left <= 0) {
+      deliveries[accountId] = { platform: place.platform, label: place.label, status: 'waiting', attempt, error: fillWords(settings.limit_words.used_up, { platform: place.label, total: String(limit.total), hours: String(limit.hours ?? 24) }) };
+      keepRows(kept, settle());
+      const shown = shaped(post);
+      return withKept({ post_id: post.post_id, status: post.status, post: shown, said: deliveries[accountId].error }, kept);
+    }
     const byFormat = formatOf(post.format);
     if (byFormat && byFormat.platform !== place.platform) throw new Refused(`${byFormat.label} posts go to ${byFormat.platform}, not ${place.label}. Nothing was sent.`);
     if (byFormat && replyTo !== undefined) throw new Refused(`${byFormat.label} posts cannot be sent as a reply yet. Nothing was sent.`);

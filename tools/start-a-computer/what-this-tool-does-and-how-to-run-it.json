@@ -6,187 +6,46 @@
     {
       "payload": {
         "uses_tools": [
-          "trillion-workshop/account-dashboard",
-          "trillion-workshop/account-session",
-          "trillion-workshop/addressed-marks",
-          "trillion-workshop/agents-hub",
-          "trillion-workshop/ai-execution-history",
-          "trillion-workshop/ai-guided-work",
-          "trillion-workshop/ai-memory",
-          "trillion-workshop/ai-records-producer",
-          "trillion-workshop/ai-tool-catalog",
-          "trillion-workshop/ambience",
-          "trillion-workshop/arrange-screens-in-panes",
-          "trillion-workshop/ask-a-small-model-for-a-verdict",
-          "trillion-workshop/audio-transcription",
-          "trillion-workshop/away-summary",
-          "trillion-workshop/background-runner-control",
-          "trillion-workshop/bring-in-new-items-from-this-computer",
+          "trillion-workshop/administer-a-rented-host",
+          "trillion-workshop/better-auth-official",
           "trillion-workshop/browse-and-upload-my-files",
-          "trillion-workshop/browse-inspiration-clips",
           "trillion-workshop/browse-public-page",
-          "trillion-workshop/build-a-screen-from-patches",
-          "trillion-workshop/build-engine-modules-for-web-hosts",
-          "trillion-workshop/calibrate-a-camera-frame",
-          "trillion-workshop/chat",
-          "trillion-workshop/check-a-packages-declared-permissions",
-          "trillion-workshop/check-against-a-persons-rules-and-verdicts",
-          "trillion-workshop/check-bundle-package-boundaries",
-          "trillion-workshop/check-consent-to-an-introduction",
           "trillion-workshop/choose-and-publish-screen-looks",
-          "trillion-workshop/command-palette",
-          "trillion-workshop/compare-each-device-copy-with-the-store-and-settle-conflicts",
-          "trillion-workshop/composition-scene-renderer",
-          "trillion-workshop/computer-programs",
           "trillion-workshop/connect-a-service-and-seal-its-key",
           "trillion-workshop/content-identity",
-          "trillion-workshop/content-media-evidence",
-          "trillion-workshop/conversations",
-          "trillion-workshop/copy-a-site",
-          "trillion-workshop/decide-when-things-show",
-          "trillion-workshop/decide-with-a-method",
-          "trillion-workshop/delight-moments",
-          "trillion-workshop/describe-the-workshop",
-          "trillion-workshop/documents",
-          "trillion-workshop/documents-as-list-rows",
-          "trillion-workshop/draw-lists-on-a-canvas",
-          "trillion-workshop/draw-the-apps-icon-in-every-size-from",
-          "trillion-workshop/drive-the-screen",
-          "trillion-workshop/edit-a-document-together",
-          "trillion-workshop/edit-a-site-visually",
-          "trillion-workshop/feel",
-          "trillion-workshop/file-content-renderer",
-          "trillion-workshop/fill-a-list-from-a-feed",
-          "trillion-workshop/find-anything-from-one-box",
           "trillion-workshop/formula-engine",
-          "trillion-workshop/founder-growth-engine-screens",
-          "trillion-workshop/funnel-offer-graph",
-          "trillion-workshop/funnels-screen",
-          "trillion-workshop/graph-canvas",
-          "trillion-workshop/guided-overlay",
-          "trillion-workshop/hand-off-jobs-between-agents",
-          "trillion-workshop/hand-work-to-ais",
-          "trillion-workshop/headless-browser",
-          "trillion-workshop/hold-one-thing-until-done",
-          "trillion-workshop/http-client",
-          "trillion-workshop/introduce-two-people",
           "trillion-workshop/judge-words",
+          "trillion-workshop/keep-a-caddy-front-door-on-a-computer",
+          "trillion-workshop/keep-a-postgres-database-on-a-computer",
+          "trillion-workshop/keep-an-engine-on-a-computer",
           "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
-          "trillion-workshop/keep-lists-of-rows",
-          "trillion-workshop/keep-records-only-my-devices-can-read",
-          "trillion-workshop/know-the-projects-on-this-computer",
-          "trillion-workshop/know-who-is-in-this",
-          "trillion-workshop/learn-a-workflow-from-a-job",
-          "trillion-workshop/learn-from-everyones-results",
-          "trillion-workshop/leave-a-makers-private-starting-values-out",
-          "trillion-workshop/lessons-and-learning-paths",
-          "trillion-workshop/let-someone-look-at-my-account-read",
-          "trillion-workshop/list-tools-for-an-ai",
-          "trillion-workshop/listen-for-a-while",
-          "trillion-workshop/live-namespace",
-          "trillion-workshop/local-files",
-          "trillion-workshop/look-at-screen",
-          "trillion-workshop/make-a-video-playable-at-ingest",
-          "trillion-workshop/make-screen-layouts-and-controls",
-          "trillion-workshop/make-things-feel-good",
-          "trillion-workshop/marketplace-defaults",
-          "trillion-workshop/media-composition",
-          "trillion-workshop/media-identity",
-          "trillion-workshop/media-playback",
-          "trillion-workshop/messages-screen",
-          "trillion-workshop/model-response",
-          "trillion-workshop/models-on-this-computer",
+          "trillion-workshop/move-a-place-to-a-commit",
           "trillion-workshop/move-records-through-declared-states",
           "trillion-workshop/move-the-public-door",
-          "trillion-workshop/native-space-source-release",
-          "trillion-workshop/network-people",
-          "trillion-workshop/operation-records",
-          "trillion-workshop/organize-my-files",
-          "trillion-workshop/organize-the-sidebar",
-          "trillion-workshop/outside-conversations",
-          "trillion-workshop/paid-access",
-          "trillion-workshop/pair-unknown-senders",
-          "trillion-workshop/permission-lease",
-          "trillion-workshop/person-list",
-          "trillion-workshop/pick-a-screen-as-you-type",
-          "trillion-workshop/pick-where-one-piece-of-work-runs-the-device",
-          "trillion-workshop/pin-files-by-content",
+          "trillion-workshop/page-critic",
           "trillion-workshop/plan-tasks-and-todo-lists",
           "trillion-workshop/process-session",
-          "trillion-workshop/query-and-change-list-rows",
-          "trillion-workshop/quote-untrusted-words",
           "trillion-workshop/reach-a-computer-with-no-open-incoming-port",
-          "trillion-workshop/read-and-write-mail",
-          "trillion-workshop/recently-deleted-and-storage",
-          "trillion-workshop/record-audio",
-          "trillion-workshop/record-graph",
-          "trillion-workshop/record-log",
-          "trillion-workshop/record-video",
-          "trillion-workshop/record-video-with-teleprompter",
-          "trillion-workshop/record-voice-and-meetings",
           "trillion-workshop/records-door",
           "trillion-workshop/refuse-requests-to-private-addresses",
+          "trillion-workshop/render-a-workflow-file-from-its-row",
           "trillion-workshop/require-that-a-workflow-steps-ai-answer-comes",
-          "trillion-workshop/review-what-a-list-says",
-          "trillion-workshop/run-a-workflow-definition-on-the-workflow-engine-in-one-call",
-          "trillion-workshop/run-experiments",
-          "trillion-workshop/run-on-a-persons-computer",
           "trillion-workshop/run-sql-in-my-database",
-          "trillion-workshop/run-tools-in-my-signed-in-browser",
           "trillion-workshop/run-work-later-or-on-a-repeat",
+          "trillion-workshop/running-programs",
           "trillion-workshop/screen-arrangement",
           "trillion-workshop/screen-look",
           "trillion-workshop/screen-looks",
-          "trillion-workshop/screen-ready-records",
-          "trillion-workshop/screen-recording",
-          "trillion-workshop/sealed-records",
-          "trillion-workshop/see-a-pursuit-through-the-lens",
           "trillion-workshop/see-what-is-being-worked-on",
-          "trillion-workshop/see-what-my-ais-did",
-          "trillion-workshop/selected-agent",
-          "trillion-workshop/send-requests-to-an-engine",
-          "trillion-workshop/send-to-trillion-from-my-browser",
-          "trillion-workshop/serialized-content",
-          "trillion-workshop/set-storage-release-rules",
-          "trillion-workshop/set-up-my-account",
-          "trillion-workshop/set-up-my-devices-and-cameras",
-          "trillion-workshop/settings",
-          "trillion-workshop/settle-amounts-and-reconcile",
           "trillion-workshop/shared-code",
-          "trillion-workshop/show-any-file-as-itself",
-          "trillion-workshop/show-each-setup-step-with-the-real-things-found",
-          "trillion-workshop/show-ideas-as-records",
-          "trillion-workshop/show-one-shelf-of-everything-a-person-or-their-ai-can",
-          "trillion-workshop/sidebar",
-          "trillion-workshop/slot-table",
           "trillion-workshop/social-posts",
-          "trillion-workshop/start-from-any-landing-page",
-          "trillion-workshop/starting-set",
-          "trillion-workshop/stream-an-answer-in-keyed-parts",
-          "trillion-workshop/take-pictures-out-of-a-zip-archive",
-          "trillion-workshop/tell-one-person-something-through-every-way-they",
-          "trillion-workshop/tell-the-person-something-on-all-of-their-own-phones-computers",
-          "trillion-workshop/tours-screen",
-          "trillion-workshop/transcript-reader",
-          "trillion-workshop/turn-a-list-column-that-holds-names-into",
-          "trillion-workshop/turn-frames-into-slides",
-          "trillion-workshop/tweak-live-controls",
+          "trillion-workshop/traffic-attribution",
           "trillion-workshop/ui",
-          "trillion-workshop/view-as",
-          "trillion-workshop/walk-a-new-person-through-first-setup",
-          "trillion-workshop/walk-nested-input-within-limits",
+          "trillion-workshop/use-your-tools-from-a-shell",
           "trillion-workshop/watch-my-sources",
-          "trillion-workshop/what-is-waiting-on-me",
-          "trillion-workshop/where-a-person-stands",
-          "trillion-workshop/who-does-each-step",
-          "trillion-workshop/work-map",
-          "trillion-workshop/workflow-canvas",
-          "trillion-workshop/workflow-interruptions",
           "trillion-workshop/workflows",
-          "trillion-workshop/workspace-pieces",
           "trillion-workshop/workspace-screens",
-          "trillion-workshop/write-a-job-done-in-several-steps-have",
-          "trillion-workshop/write-a-post-for-each-place"
+          "trillion-workshop/write-a-job-done-in-several-steps-have"
         ],
         "kind": "ai-tool-descriptor",
         "id": "tool:start-a-computer",
@@ -269,187 +128,46 @@
     {
       "payload": {
         "uses_tools": [
-          "trillion-workshop/account-dashboard",
-          "trillion-workshop/account-session",
-          "trillion-workshop/addressed-marks",
-          "trillion-workshop/agents-hub",
-          "trillion-workshop/ai-execution-history",
-          "trillion-workshop/ai-guided-work",
-          "trillion-workshop/ai-memory",
-          "trillion-workshop/ai-records-producer",
-          "trillion-workshop/ai-tool-catalog",
-          "trillion-workshop/ambience",
-          "trillion-workshop/arrange-screens-in-panes",
-          "trillion-workshop/ask-a-small-model-for-a-verdict",
-          "trillion-workshop/audio-transcription",
-          "trillion-workshop/away-summary",
-          "trillion-workshop/background-runner-control",
-          "trillion-workshop/bring-in-new-items-from-this-computer",
+          "trillion-workshop/administer-a-rented-host",
+          "trillion-workshop/better-auth-official",
           "trillion-workshop/browse-and-upload-my-files",
-          "trillion-workshop/browse-inspiration-clips",
           "trillion-workshop/browse-public-page",
-          "trillion-workshop/build-a-screen-from-patches",
-          "trillion-workshop/build-engine-modules-for-web-hosts",
-          "trillion-workshop/calibrate-a-camera-frame",
-          "trillion-workshop/chat",
-          "trillion-workshop/check-a-packages-declared-permissions",
-          "trillion-workshop/check-against-a-persons-rules-and-verdicts",
-          "trillion-workshop/check-bundle-package-boundaries",
-          "trillion-workshop/check-consent-to-an-introduction",
           "trillion-workshop/choose-and-publish-screen-looks",
-          "trillion-workshop/command-palette",
-          "trillion-workshop/compare-each-device-copy-with-the-store-and-settle-conflicts",
-          "trillion-workshop/composition-scene-renderer",
-          "trillion-workshop/computer-programs",
           "trillion-workshop/connect-a-service-and-seal-its-key",
           "trillion-workshop/content-identity",
-          "trillion-workshop/content-media-evidence",
-          "trillion-workshop/conversations",
-          "trillion-workshop/copy-a-site",
-          "trillion-workshop/decide-when-things-show",
-          "trillion-workshop/decide-with-a-method",
-          "trillion-workshop/delight-moments",
-          "trillion-workshop/describe-the-workshop",
-          "trillion-workshop/documents",
-          "trillion-workshop/documents-as-list-rows",
-          "trillion-workshop/draw-lists-on-a-canvas",
-          "trillion-workshop/draw-the-apps-icon-in-every-size-from",
-          "trillion-workshop/drive-the-screen",
-          "trillion-workshop/edit-a-document-together",
-          "trillion-workshop/edit-a-site-visually",
-          "trillion-workshop/feel",
-          "trillion-workshop/file-content-renderer",
-          "trillion-workshop/fill-a-list-from-a-feed",
-          "trillion-workshop/find-anything-from-one-box",
           "trillion-workshop/formula-engine",
-          "trillion-workshop/founder-growth-engine-screens",
-          "trillion-workshop/funnel-offer-graph",
-          "trillion-workshop/funnels-screen",
-          "trillion-workshop/graph-canvas",
-          "trillion-workshop/guided-overlay",
-          "trillion-workshop/hand-off-jobs-between-agents",
-          "trillion-workshop/hand-work-to-ais",
-          "trillion-workshop/headless-browser",
-          "trillion-workshop/hold-one-thing-until-done",
-          "trillion-workshop/http-client",
-          "trillion-workshop/introduce-two-people",
           "trillion-workshop/judge-words",
+          "trillion-workshop/keep-a-caddy-front-door-on-a-computer",
+          "trillion-workshop/keep-a-postgres-database-on-a-computer",
+          "trillion-workshop/keep-an-engine-on-a-computer",
           "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
-          "trillion-workshop/keep-lists-of-rows",
-          "trillion-workshop/keep-records-only-my-devices-can-read",
-          "trillion-workshop/know-the-projects-on-this-computer",
-          "trillion-workshop/know-who-is-in-this",
-          "trillion-workshop/learn-a-workflow-from-a-job",
-          "trillion-workshop/learn-from-everyones-results",
-          "trillion-workshop/leave-a-makers-private-starting-values-out",
-          "trillion-workshop/lessons-and-learning-paths",
-          "trillion-workshop/let-someone-look-at-my-account-read",
-          "trillion-workshop/list-tools-for-an-ai",
-          "trillion-workshop/listen-for-a-while",
-          "trillion-workshop/live-namespace",
-          "trillion-workshop/local-files",
-          "trillion-workshop/look-at-screen",
-          "trillion-workshop/make-a-video-playable-at-ingest",
-          "trillion-workshop/make-screen-layouts-and-controls",
-          "trillion-workshop/make-things-feel-good",
-          "trillion-workshop/marketplace-defaults",
-          "trillion-workshop/media-composition",
-          "trillion-workshop/media-identity",
-          "trillion-workshop/media-playback",
-          "trillion-workshop/messages-screen",
-          "trillion-workshop/model-response",
-          "trillion-workshop/models-on-this-computer",
+          "trillion-workshop/move-a-place-to-a-commit",
           "trillion-workshop/move-records-through-declared-states",
           "trillion-workshop/move-the-public-door",
-          "trillion-workshop/native-space-source-release",
-          "trillion-workshop/network-people",
-          "trillion-workshop/operation-records",
-          "trillion-workshop/organize-my-files",
-          "trillion-workshop/organize-the-sidebar",
-          "trillion-workshop/outside-conversations",
-          "trillion-workshop/paid-access",
-          "trillion-workshop/pair-unknown-senders",
-          "trillion-workshop/permission-lease",
-          "trillion-workshop/person-list",
-          "trillion-workshop/pick-a-screen-as-you-type",
-          "trillion-workshop/pick-where-one-piece-of-work-runs-the-device",
-          "trillion-workshop/pin-files-by-content",
+          "trillion-workshop/page-critic",
           "trillion-workshop/plan-tasks-and-todo-lists",
           "trillion-workshop/process-session",
-          "trillion-workshop/query-and-change-list-rows",
-          "trillion-workshop/quote-untrusted-words",
           "trillion-workshop/reach-a-computer-with-no-open-incoming-port",
-          "trillion-workshop/read-and-write-mail",
-          "trillion-workshop/recently-deleted-and-storage",
-          "trillion-workshop/record-audio",
-          "trillion-workshop/record-graph",
-          "trillion-workshop/record-log",
-          "trillion-workshop/record-video",
-          "trillion-workshop/record-video-with-teleprompter",
-          "trillion-workshop/record-voice-and-meetings",
           "trillion-workshop/records-door",
           "trillion-workshop/refuse-requests-to-private-addresses",
+          "trillion-workshop/render-a-workflow-file-from-its-row",
           "trillion-workshop/require-that-a-workflow-steps-ai-answer-comes",
-          "trillion-workshop/review-what-a-list-says",
-          "trillion-workshop/run-a-workflow-definition-on-the-workflow-engine-in-one-call",
-          "trillion-workshop/run-experiments",
-          "trillion-workshop/run-on-a-persons-computer",
           "trillion-workshop/run-sql-in-my-database",
-          "trillion-workshop/run-tools-in-my-signed-in-browser",
           "trillion-workshop/run-work-later-or-on-a-repeat",
+          "trillion-workshop/running-programs",
           "trillion-workshop/screen-arrangement",
           "trillion-workshop/screen-look",
           "trillion-workshop/screen-looks",
-          "trillion-workshop/screen-ready-records",
-          "trillion-workshop/screen-recording",
-          "trillion-workshop/sealed-records",
-          "trillion-workshop/see-a-pursuit-through-the-lens",
           "trillion-workshop/see-what-is-being-worked-on",
-          "trillion-workshop/see-what-my-ais-did",
-          "trillion-workshop/selected-agent",
-          "trillion-workshop/send-requests-to-an-engine",
-          "trillion-workshop/send-to-trillion-from-my-browser",
-          "trillion-workshop/serialized-content",
-          "trillion-workshop/set-storage-release-rules",
-          "trillion-workshop/set-up-my-account",
-          "trillion-workshop/set-up-my-devices-and-cameras",
-          "trillion-workshop/settings",
-          "trillion-workshop/settle-amounts-and-reconcile",
           "trillion-workshop/shared-code",
-          "trillion-workshop/show-any-file-as-itself",
-          "trillion-workshop/show-each-setup-step-with-the-real-things-found",
-          "trillion-workshop/show-ideas-as-records",
-          "trillion-workshop/show-one-shelf-of-everything-a-person-or-their-ai-can",
-          "trillion-workshop/sidebar",
-          "trillion-workshop/slot-table",
           "trillion-workshop/social-posts",
-          "trillion-workshop/start-from-any-landing-page",
-          "trillion-workshop/starting-set",
-          "trillion-workshop/stream-an-answer-in-keyed-parts",
-          "trillion-workshop/take-pictures-out-of-a-zip-archive",
-          "trillion-workshop/tell-one-person-something-through-every-way-they",
-          "trillion-workshop/tell-the-person-something-on-all-of-their-own-phones-computers",
-          "trillion-workshop/tours-screen",
-          "trillion-workshop/transcript-reader",
-          "trillion-workshop/turn-a-list-column-that-holds-names-into",
-          "trillion-workshop/turn-frames-into-slides",
-          "trillion-workshop/tweak-live-controls",
+          "trillion-workshop/traffic-attribution",
           "trillion-workshop/ui",
-          "trillion-workshop/view-as",
-          "trillion-workshop/walk-a-new-person-through-first-setup",
-          "trillion-workshop/walk-nested-input-within-limits",
+          "trillion-workshop/use-your-tools-from-a-shell",
           "trillion-workshop/watch-my-sources",
-          "trillion-workshop/what-is-waiting-on-me",
-          "trillion-workshop/where-a-person-stands",
-          "trillion-workshop/who-does-each-step",
-          "trillion-workshop/work-map",
-          "trillion-workshop/workflow-canvas",
-          "trillion-workshop/workflow-interruptions",
           "trillion-workshop/workflows",
-          "trillion-workshop/workspace-pieces",
           "trillion-workshop/workspace-screens",
-          "trillion-workshop/write-a-job-done-in-several-steps-have",
-          "trillion-workshop/write-a-post-for-each-place"
+          "trillion-workshop/write-a-job-done-in-several-steps-have"
         ],
         "kind": "ai-tool-descriptor",
         "id": "tool:rent-a-machine",
@@ -517,187 +235,46 @@
     {
       "payload": {
         "uses_tools": [
-          "trillion-workshop/account-dashboard",
-          "trillion-workshop/account-session",
-          "trillion-workshop/addressed-marks",
-          "trillion-workshop/agents-hub",
-          "trillion-workshop/ai-execution-history",
-          "trillion-workshop/ai-guided-work",
-          "trillion-workshop/ai-memory",
-          "trillion-workshop/ai-records-producer",
-          "trillion-workshop/ai-tool-catalog",
-          "trillion-workshop/ambience",
-          "trillion-workshop/arrange-screens-in-panes",
-          "trillion-workshop/ask-a-small-model-for-a-verdict",
-          "trillion-workshop/audio-transcription",
-          "trillion-workshop/away-summary",
-          "trillion-workshop/background-runner-control",
-          "trillion-workshop/bring-in-new-items-from-this-computer",
+          "trillion-workshop/administer-a-rented-host",
+          "trillion-workshop/better-auth-official",
           "trillion-workshop/browse-and-upload-my-files",
-          "trillion-workshop/browse-inspiration-clips",
           "trillion-workshop/browse-public-page",
-          "trillion-workshop/build-a-screen-from-patches",
-          "trillion-workshop/build-engine-modules-for-web-hosts",
-          "trillion-workshop/calibrate-a-camera-frame",
-          "trillion-workshop/chat",
-          "trillion-workshop/check-a-packages-declared-permissions",
-          "trillion-workshop/check-against-a-persons-rules-and-verdicts",
-          "trillion-workshop/check-bundle-package-boundaries",
-          "trillion-workshop/check-consent-to-an-introduction",
           "trillion-workshop/choose-and-publish-screen-looks",
-          "trillion-workshop/command-palette",
-          "trillion-workshop/compare-each-device-copy-with-the-store-and-settle-conflicts",
-          "trillion-workshop/composition-scene-renderer",
-          "trillion-workshop/computer-programs",
           "trillion-workshop/connect-a-service-and-seal-its-key",
           "trillion-workshop/content-identity",
-          "trillion-workshop/content-media-evidence",
-          "trillion-workshop/conversations",
-          "trillion-workshop/copy-a-site",
-          "trillion-workshop/decide-when-things-show",
-          "trillion-workshop/decide-with-a-method",
-          "trillion-workshop/delight-moments",
-          "trillion-workshop/describe-the-workshop",
-          "trillion-workshop/documents",
-          "trillion-workshop/documents-as-list-rows",
-          "trillion-workshop/draw-lists-on-a-canvas",
-          "trillion-workshop/draw-the-apps-icon-in-every-size-from",
-          "trillion-workshop/drive-the-screen",
-          "trillion-workshop/edit-a-document-together",
-          "trillion-workshop/edit-a-site-visually",
-          "trillion-workshop/feel",
-          "trillion-workshop/file-content-renderer",
-          "trillion-workshop/fill-a-list-from-a-feed",
-          "trillion-workshop/find-anything-from-one-box",
           "trillion-workshop/formula-engine",
-          "trillion-workshop/founder-growth-engine-screens",
-          "trillion-workshop/funnel-offer-graph",
-          "trillion-workshop/funnels-screen",
-          "trillion-workshop/graph-canvas",
-          "trillion-workshop/guided-overlay",
-          "trillion-workshop/hand-off-jobs-between-agents",
-          "trillion-workshop/hand-work-to-ais",
-          "trillion-workshop/headless-browser",
-          "trillion-workshop/hold-one-thing-until-done",
-          "trillion-workshop/http-client",
-          "trillion-workshop/introduce-two-people",
           "trillion-workshop/judge-words",
+          "trillion-workshop/keep-a-caddy-front-door-on-a-computer",
+          "trillion-workshop/keep-a-postgres-database-on-a-computer",
+          "trillion-workshop/keep-an-engine-on-a-computer",
           "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
-          "trillion-workshop/keep-lists-of-rows",
-          "trillion-workshop/keep-records-only-my-devices-can-read",
-          "trillion-workshop/know-the-projects-on-this-computer",
-          "trillion-workshop/know-who-is-in-this",
-          "trillion-workshop/learn-a-workflow-from-a-job",
-          "trillion-workshop/learn-from-everyones-results",
-          "trillion-workshop/leave-a-makers-private-starting-values-out",
-          "trillion-workshop/lessons-and-learning-paths",
-          "trillion-workshop/let-someone-look-at-my-account-read",
-          "trillion-workshop/list-tools-for-an-ai",
-          "trillion-workshop/listen-for-a-while",
-          "trillion-workshop/live-namespace",
-          "trillion-workshop/local-files",
-          "trillion-workshop/look-at-screen",
-          "trillion-workshop/make-a-video-playable-at-ingest",
-          "trillion-workshop/make-screen-layouts-and-controls",
-          "trillion-workshop/make-things-feel-good",
-          "trillion-workshop/marketplace-defaults",
-          "trillion-workshop/media-composition",
-          "trillion-workshop/media-identity",
-          "trillion-workshop/media-playback",
-          "trillion-workshop/messages-screen",
-          "trillion-workshop/model-response",
-          "trillion-workshop/models-on-this-computer",
+          "trillion-workshop/move-a-place-to-a-commit",
           "trillion-workshop/move-records-through-declared-states",
           "trillion-workshop/move-the-public-door",
-          "trillion-workshop/native-space-source-release",
-          "trillion-workshop/network-people",
-          "trillion-workshop/operation-records",
-          "trillion-workshop/organize-my-files",
-          "trillion-workshop/organize-the-sidebar",
-          "trillion-workshop/outside-conversations",
-          "trillion-workshop/paid-access",
-          "trillion-workshop/pair-unknown-senders",
-          "trillion-workshop/permission-lease",
-          "trillion-workshop/person-list",
-          "trillion-workshop/pick-a-screen-as-you-type",
-          "trillion-workshop/pick-where-one-piece-of-work-runs-the-device",
-          "trillion-workshop/pin-files-by-content",
+          "trillion-workshop/page-critic",
           "trillion-workshop/plan-tasks-and-todo-lists",
           "trillion-workshop/process-session",
-          "trillion-workshop/query-and-change-list-rows",
-          "trillion-workshop/quote-untrusted-words",
           "trillion-workshop/reach-a-computer-with-no-open-incoming-port",
-          "trillion-workshop/read-and-write-mail",
-          "trillion-workshop/recently-deleted-and-storage",
-          "trillion-workshop/record-audio",
-          "trillion-workshop/record-graph",
-          "trillion-workshop/record-log",
-          "trillion-workshop/record-video",
-          "trillion-workshop/record-video-with-teleprompter",
-          "trillion-workshop/record-voice-and-meetings",
           "trillion-workshop/records-door",
           "trillion-workshop/refuse-requests-to-private-addresses",
+          "trillion-workshop/render-a-workflow-file-from-its-row",
           "trillion-workshop/require-that-a-workflow-steps-ai-answer-comes",
-          "trillion-workshop/review-what-a-list-says",
-          "trillion-workshop/run-a-workflow-definition-on-the-workflow-engine-in-one-call",
-          "trillion-workshop/run-experiments",
-          "trillion-workshop/run-on-a-persons-computer",
           "trillion-workshop/run-sql-in-my-database",
-          "trillion-workshop/run-tools-in-my-signed-in-browser",
           "trillion-workshop/run-work-later-or-on-a-repeat",
+          "trillion-workshop/running-programs",
           "trillion-workshop/screen-arrangement",
           "trillion-workshop/screen-look",
           "trillion-workshop/screen-looks",
-          "trillion-workshop/screen-ready-records",
-          "trillion-workshop/screen-recording",
-          "trillion-workshop/sealed-records",
-          "trillion-workshop/see-a-pursuit-through-the-lens",
           "trillion-workshop/see-what-is-being-worked-on",
-          "trillion-workshop/see-what-my-ais-did",
-          "trillion-workshop/selected-agent",
-          "trillion-workshop/send-requests-to-an-engine",
-          "trillion-workshop/send-to-trillion-from-my-browser",
-          "trillion-workshop/serialized-content",
-          "trillion-workshop/set-storage-release-rules",
-          "trillion-workshop/set-up-my-account",
-          "trillion-workshop/set-up-my-devices-and-cameras",
-          "trillion-workshop/settings",
-          "trillion-workshop/settle-amounts-and-reconcile",
           "trillion-workshop/shared-code",
-          "trillion-workshop/show-any-file-as-itself",
-          "trillion-workshop/show-each-setup-step-with-the-real-things-found",
-          "trillion-workshop/show-ideas-as-records",
-          "trillion-workshop/show-one-shelf-of-everything-a-person-or-their-ai-can",
-          "trillion-workshop/sidebar",
-          "trillion-workshop/slot-table",
           "trillion-workshop/social-posts",
-          "trillion-workshop/start-from-any-landing-page",
-          "trillion-workshop/starting-set",
-          "trillion-workshop/stream-an-answer-in-keyed-parts",
-          "trillion-workshop/take-pictures-out-of-a-zip-archive",
-          "trillion-workshop/tell-one-person-something-through-every-way-they",
-          "trillion-workshop/tell-the-person-something-on-all-of-their-own-phones-computers",
-          "trillion-workshop/tours-screen",
-          "trillion-workshop/transcript-reader",
-          "trillion-workshop/turn-a-list-column-that-holds-names-into",
-          "trillion-workshop/turn-frames-into-slides",
-          "trillion-workshop/tweak-live-controls",
+          "trillion-workshop/traffic-attribution",
           "trillion-workshop/ui",
-          "trillion-workshop/view-as",
-          "trillion-workshop/walk-a-new-person-through-first-setup",
-          "trillion-workshop/walk-nested-input-within-limits",
+          "trillion-workshop/use-your-tools-from-a-shell",
           "trillion-workshop/watch-my-sources",
-          "trillion-workshop/what-is-waiting-on-me",
-          "trillion-workshop/where-a-person-stands",
-          "trillion-workshop/who-does-each-step",
-          "trillion-workshop/work-map",
-          "trillion-workshop/workflow-canvas",
-          "trillion-workshop/workflow-interruptions",
           "trillion-workshop/workflows",
-          "trillion-workshop/workspace-pieces",
           "trillion-workshop/workspace-screens",
-          "trillion-workshop/write-a-job-done-in-several-steps-have",
-          "trillion-workshop/write-a-post-for-each-place"
+          "trillion-workshop/write-a-job-done-in-several-steps-have"
         ],
         "kind": "ai-tool-descriptor",
         "id": "tool:read-a-computer-price",
@@ -764,187 +341,46 @@
     {
       "payload": {
         "uses_tools": [
-          "trillion-workshop/account-dashboard",
-          "trillion-workshop/account-session",
-          "trillion-workshop/addressed-marks",
-          "trillion-workshop/agents-hub",
-          "trillion-workshop/ai-execution-history",
-          "trillion-workshop/ai-guided-work",
-          "trillion-workshop/ai-memory",
-          "trillion-workshop/ai-records-producer",
-          "trillion-workshop/ai-tool-catalog",
-          "trillion-workshop/ambience",
-          "trillion-workshop/arrange-screens-in-panes",
-          "trillion-workshop/ask-a-small-model-for-a-verdict",
-          "trillion-workshop/audio-transcription",
-          "trillion-workshop/away-summary",
-          "trillion-workshop/background-runner-control",
-          "trillion-workshop/bring-in-new-items-from-this-computer",
+          "trillion-workshop/administer-a-rented-host",
+          "trillion-workshop/better-auth-official",
           "trillion-workshop/browse-and-upload-my-files",
-          "trillion-workshop/browse-inspiration-clips",
           "trillion-workshop/browse-public-page",
-          "trillion-workshop/build-a-screen-from-patches",
-          "trillion-workshop/build-engine-modules-for-web-hosts",
-          "trillion-workshop/calibrate-a-camera-frame",
-          "trillion-workshop/chat",
-          "trillion-workshop/check-a-packages-declared-permissions",
-          "trillion-workshop/check-against-a-persons-rules-and-verdicts",
-          "trillion-workshop/check-bundle-package-boundaries",
-          "trillion-workshop/check-consent-to-an-introduction",
           "trillion-workshop/choose-and-publish-screen-looks",
-          "trillion-workshop/command-palette",
-          "trillion-workshop/compare-each-device-copy-with-the-store-and-settle-conflicts",
-          "trillion-workshop/composition-scene-renderer",
-          "trillion-workshop/computer-programs",
           "trillion-workshop/connect-a-service-and-seal-its-key",
           "trillion-workshop/content-identity",
-          "trillion-workshop/content-media-evidence",
-          "trillion-workshop/conversations",
-          "trillion-workshop/copy-a-site",
-          "trillion-workshop/decide-when-things-show",
-          "trillion-workshop/decide-with-a-method",
-          "trillion-workshop/delight-moments",
-          "trillion-workshop/describe-the-workshop",
-          "trillion-workshop/documents",
-          "trillion-workshop/documents-as-list-rows",
-          "trillion-workshop/draw-lists-on-a-canvas",
-          "trillion-workshop/draw-the-apps-icon-in-every-size-from",
-          "trillion-workshop/drive-the-screen",
-          "trillion-workshop/edit-a-document-together",
-          "trillion-workshop/edit-a-site-visually",
-          "trillion-workshop/feel",
-          "trillion-workshop/file-content-renderer",
-          "trillion-workshop/fill-a-list-from-a-feed",
-          "trillion-workshop/find-anything-from-one-box",
           "trillion-workshop/formula-engine",
-          "trillion-workshop/founder-growth-engine-screens",
-          "trillion-workshop/funnel-offer-graph",
-          "trillion-workshop/funnels-screen",
-          "trillion-workshop/graph-canvas",
-          "trillion-workshop/guided-overlay",
-          "trillion-workshop/hand-off-jobs-between-agents",
-          "trillion-workshop/hand-work-to-ais",
-          "trillion-workshop/headless-browser",
-          "trillion-workshop/hold-one-thing-until-done",
-          "trillion-workshop/http-client",
-          "trillion-workshop/introduce-two-people",
           "trillion-workshop/judge-words",
+          "trillion-workshop/keep-a-caddy-front-door-on-a-computer",
+          "trillion-workshop/keep-a-postgres-database-on-a-computer",
+          "trillion-workshop/keep-an-engine-on-a-computer",
           "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
-          "trillion-workshop/keep-lists-of-rows",
-          "trillion-workshop/keep-records-only-my-devices-can-read",
-          "trillion-workshop/know-the-projects-on-this-computer",
-          "trillion-workshop/know-who-is-in-this",
-          "trillion-workshop/learn-a-workflow-from-a-job",
-          "trillion-workshop/learn-from-everyones-results",
-          "trillion-workshop/leave-a-makers-private-starting-values-out",
-          "trillion-workshop/lessons-and-learning-paths",
-          "trillion-workshop/let-someone-look-at-my-account-read",
-          "trillion-workshop/list-tools-for-an-ai",
-          "trillion-workshop/listen-for-a-while",
-          "trillion-workshop/live-namespace",
-          "trillion-workshop/local-files",
-          "trillion-workshop/look-at-screen",
-          "trillion-workshop/make-a-video-playable-at-ingest",
-          "trillion-workshop/make-screen-layouts-and-controls",
-          "trillion-workshop/make-things-feel-good",
-          "trillion-workshop/marketplace-defaults",
-          "trillion-workshop/media-composition",
-          "trillion-workshop/media-identity",
-          "trillion-workshop/media-playback",
-          "trillion-workshop/messages-screen",
-          "trillion-workshop/model-response",
-          "trillion-workshop/models-on-this-computer",
+          "trillion-workshop/move-a-place-to-a-commit",
           "trillion-workshop/move-records-through-declared-states",
           "trillion-workshop/move-the-public-door",
-          "trillion-workshop/native-space-source-release",
-          "trillion-workshop/network-people",
-          "trillion-workshop/operation-records",
-          "trillion-workshop/organize-my-files",
-          "trillion-workshop/organize-the-sidebar",
-          "trillion-workshop/outside-conversations",
-          "trillion-workshop/paid-access",
-          "trillion-workshop/pair-unknown-senders",
-          "trillion-workshop/permission-lease",
-          "trillion-workshop/person-list",
-          "trillion-workshop/pick-a-screen-as-you-type",
-          "trillion-workshop/pick-where-one-piece-of-work-runs-the-device",
-          "trillion-workshop/pin-files-by-content",
+          "trillion-workshop/page-critic",
           "trillion-workshop/plan-tasks-and-todo-lists",
           "trillion-workshop/process-session",
-          "trillion-workshop/query-and-change-list-rows",
-          "trillion-workshop/quote-untrusted-words",
           "trillion-workshop/reach-a-computer-with-no-open-incoming-port",
-          "trillion-workshop/read-and-write-mail",
-          "trillion-workshop/recently-deleted-and-storage",
-          "trillion-workshop/record-audio",
-          "trillion-workshop/record-graph",
-          "trillion-workshop/record-log",
-          "trillion-workshop/record-video",
-          "trillion-workshop/record-video-with-teleprompter",
-          "trillion-workshop/record-voice-and-meetings",
           "trillion-workshop/records-door",
           "trillion-workshop/refuse-requests-to-private-addresses",
+          "trillion-workshop/render-a-workflow-file-from-its-row",
           "trillion-workshop/require-that-a-workflow-steps-ai-answer-comes",
-          "trillion-workshop/review-what-a-list-says",
-          "trillion-workshop/run-a-workflow-definition-on-the-workflow-engine-in-one-call",
-          "trillion-workshop/run-experiments",
-          "trillion-workshop/run-on-a-persons-computer",
           "trillion-workshop/run-sql-in-my-database",
-          "trillion-workshop/run-tools-in-my-signed-in-browser",
           "trillion-workshop/run-work-later-or-on-a-repeat",
+          "trillion-workshop/running-programs",
           "trillion-workshop/screen-arrangement",
           "trillion-workshop/screen-look",
           "trillion-workshop/screen-looks",
-          "trillion-workshop/screen-ready-records",
-          "trillion-workshop/screen-recording",
-          "trillion-workshop/sealed-records",
-          "trillion-workshop/see-a-pursuit-through-the-lens",
           "trillion-workshop/see-what-is-being-worked-on",
-          "trillion-workshop/see-what-my-ais-did",
-          "trillion-workshop/selected-agent",
-          "trillion-workshop/send-requests-to-an-engine",
-          "trillion-workshop/send-to-trillion-from-my-browser",
-          "trillion-workshop/serialized-content",
-          "trillion-workshop/set-storage-release-rules",
-          "trillion-workshop/set-up-my-account",
-          "trillion-workshop/set-up-my-devices-and-cameras",
-          "trillion-workshop/settings",
-          "trillion-workshop/settle-amounts-and-reconcile",
           "trillion-workshop/shared-code",
-          "trillion-workshop/show-any-file-as-itself",
-          "trillion-workshop/show-each-setup-step-with-the-real-things-found",
-          "trillion-workshop/show-ideas-as-records",
-          "trillion-workshop/show-one-shelf-of-everything-a-person-or-their-ai-can",
-          "trillion-workshop/sidebar",
-          "trillion-workshop/slot-table",
           "trillion-workshop/social-posts",
-          "trillion-workshop/start-from-any-landing-page",
-          "trillion-workshop/starting-set",
-          "trillion-workshop/stream-an-answer-in-keyed-parts",
-          "trillion-workshop/take-pictures-out-of-a-zip-archive",
-          "trillion-workshop/tell-one-person-something-through-every-way-they",
-          "trillion-workshop/tell-the-person-something-on-all-of-their-own-phones-computers",
-          "trillion-workshop/tours-screen",
-          "trillion-workshop/transcript-reader",
-          "trillion-workshop/turn-a-list-column-that-holds-names-into",
-          "trillion-workshop/turn-frames-into-slides",
-          "trillion-workshop/tweak-live-controls",
+          "trillion-workshop/traffic-attribution",
           "trillion-workshop/ui",
-          "trillion-workshop/view-as",
-          "trillion-workshop/walk-a-new-person-through-first-setup",
-          "trillion-workshop/walk-nested-input-within-limits",
+          "trillion-workshop/use-your-tools-from-a-shell",
           "trillion-workshop/watch-my-sources",
-          "trillion-workshop/what-is-waiting-on-me",
-          "trillion-workshop/where-a-person-stands",
-          "trillion-workshop/who-does-each-step",
-          "trillion-workshop/work-map",
-          "trillion-workshop/workflow-canvas",
-          "trillion-workshop/workflow-interruptions",
           "trillion-workshop/workflows",
-          "trillion-workshop/workspace-pieces",
           "trillion-workshop/workspace-screens",
-          "trillion-workshop/write-a-job-done-in-several-steps-have",
-          "trillion-workshop/write-a-post-for-each-place"
+          "trillion-workshop/write-a-job-done-in-several-steps-have"
         ],
         "kind": "ai-tool-descriptor",
         "id": "tool:read-a-computer",
@@ -1024,187 +460,46 @@
     {
       "payload": {
         "uses_tools": [
-          "trillion-workshop/account-dashboard",
-          "trillion-workshop/account-session",
-          "trillion-workshop/addressed-marks",
-          "trillion-workshop/agents-hub",
-          "trillion-workshop/ai-execution-history",
-          "trillion-workshop/ai-guided-work",
-          "trillion-workshop/ai-memory",
-          "trillion-workshop/ai-records-producer",
-          "trillion-workshop/ai-tool-catalog",
-          "trillion-workshop/ambience",
-          "trillion-workshop/arrange-screens-in-panes",
-          "trillion-workshop/ask-a-small-model-for-a-verdict",
-          "trillion-workshop/audio-transcription",
-          "trillion-workshop/away-summary",
-          "trillion-workshop/background-runner-control",
-          "trillion-workshop/bring-in-new-items-from-this-computer",
+          "trillion-workshop/administer-a-rented-host",
+          "trillion-workshop/better-auth-official",
           "trillion-workshop/browse-and-upload-my-files",
-          "trillion-workshop/browse-inspiration-clips",
           "trillion-workshop/browse-public-page",
-          "trillion-workshop/build-a-screen-from-patches",
-          "trillion-workshop/build-engine-modules-for-web-hosts",
-          "trillion-workshop/calibrate-a-camera-frame",
-          "trillion-workshop/chat",
-          "trillion-workshop/check-a-packages-declared-permissions",
-          "trillion-workshop/check-against-a-persons-rules-and-verdicts",
-          "trillion-workshop/check-bundle-package-boundaries",
-          "trillion-workshop/check-consent-to-an-introduction",
           "trillion-workshop/choose-and-publish-screen-looks",
-          "trillion-workshop/command-palette",
-          "trillion-workshop/compare-each-device-copy-with-the-store-and-settle-conflicts",
-          "trillion-workshop/composition-scene-renderer",
-          "trillion-workshop/computer-programs",
           "trillion-workshop/connect-a-service-and-seal-its-key",
           "trillion-workshop/content-identity",
-          "trillion-workshop/content-media-evidence",
-          "trillion-workshop/conversations",
-          "trillion-workshop/copy-a-site",
-          "trillion-workshop/decide-when-things-show",
-          "trillion-workshop/decide-with-a-method",
-          "trillion-workshop/delight-moments",
-          "trillion-workshop/describe-the-workshop",
-          "trillion-workshop/documents",
-          "trillion-workshop/documents-as-list-rows",
-          "trillion-workshop/draw-lists-on-a-canvas",
-          "trillion-workshop/draw-the-apps-icon-in-every-size-from",
-          "trillion-workshop/drive-the-screen",
-          "trillion-workshop/edit-a-document-together",
-          "trillion-workshop/edit-a-site-visually",
-          "trillion-workshop/feel",
-          "trillion-workshop/file-content-renderer",
-          "trillion-workshop/fill-a-list-from-a-feed",
-          "trillion-workshop/find-anything-from-one-box",
           "trillion-workshop/formula-engine",
-          "trillion-workshop/founder-growth-engine-screens",
-          "trillion-workshop/funnel-offer-graph",
-          "trillion-workshop/funnels-screen",
-          "trillion-workshop/graph-canvas",
-          "trillion-workshop/guided-overlay",
-          "trillion-workshop/hand-off-jobs-between-agents",
-          "trillion-workshop/hand-work-to-ais",
-          "trillion-workshop/headless-browser",
-          "trillion-workshop/hold-one-thing-until-done",
-          "trillion-workshop/http-client",
-          "trillion-workshop/introduce-two-people",
           "trillion-workshop/judge-words",
+          "trillion-workshop/keep-a-caddy-front-door-on-a-computer",
+          "trillion-workshop/keep-a-postgres-database-on-a-computer",
+          "trillion-workshop/keep-an-engine-on-a-computer",
           "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
-          "trillion-workshop/keep-lists-of-rows",
-          "trillion-workshop/keep-records-only-my-devices-can-read",
-          "trillion-workshop/know-the-projects-on-this-computer",
-          "trillion-workshop/know-who-is-in-this",
-          "trillion-workshop/learn-a-workflow-from-a-job",
-          "trillion-workshop/learn-from-everyones-results",
-          "trillion-workshop/leave-a-makers-private-starting-values-out",
-          "trillion-workshop/lessons-and-learning-paths",
-          "trillion-workshop/let-someone-look-at-my-account-read",
-          "trillion-workshop/list-tools-for-an-ai",
-          "trillion-workshop/listen-for-a-while",
-          "trillion-workshop/live-namespace",
-          "trillion-workshop/local-files",
-          "trillion-workshop/look-at-screen",
-          "trillion-workshop/make-a-video-playable-at-ingest",
-          "trillion-workshop/make-screen-layouts-and-controls",
-          "trillion-workshop/make-things-feel-good",
-          "trillion-workshop/marketplace-defaults",
-          "trillion-workshop/media-composition",
-          "trillion-workshop/media-identity",
-          "trillion-workshop/media-playback",
-          "trillion-workshop/messages-screen",
-          "trillion-workshop/model-response",
-          "trillion-workshop/models-on-this-computer",
+          "trillion-workshop/move-a-place-to-a-commit",
           "trillion-workshop/move-records-through-declared-states",
           "trillion-workshop/move-the-public-door",
-          "trillion-workshop/native-space-source-release",
-          "trillion-workshop/network-people",
-          "trillion-workshop/operation-records",
-          "trillion-workshop/organize-my-files",
-          "trillion-workshop/organize-the-sidebar",
-          "trillion-workshop/outside-conversations",
-          "trillion-workshop/paid-access",
-          "trillion-workshop/pair-unknown-senders",
-          "trillion-workshop/permission-lease",
-          "trillion-workshop/person-list",
-          "trillion-workshop/pick-a-screen-as-you-type",
-          "trillion-workshop/pick-where-one-piece-of-work-runs-the-device",
-          "trillion-workshop/pin-files-by-content",
+          "trillion-workshop/page-critic",
           "trillion-workshop/plan-tasks-and-todo-lists",
           "trillion-workshop/process-session",
-          "trillion-workshop/query-and-change-list-rows",
-          "trillion-workshop/quote-untrusted-words",
           "trillion-workshop/reach-a-computer-with-no-open-incoming-port",
-          "trillion-workshop/read-and-write-mail",
-          "trillion-workshop/recently-deleted-and-storage",
-          "trillion-workshop/record-audio",
-          "trillion-workshop/record-graph",
-          "trillion-workshop/record-log",
-          "trillion-workshop/record-video",
-          "trillion-workshop/record-video-with-teleprompter",
-          "trillion-workshop/record-voice-and-meetings",
           "trillion-workshop/records-door",
           "trillion-workshop/refuse-requests-to-private-addresses",
+          "trillion-workshop/render-a-workflow-file-from-its-row",
           "trillion-workshop/require-that-a-workflow-steps-ai-answer-comes",
-          "trillion-workshop/review-what-a-list-says",
-          "trillion-workshop/run-a-workflow-definition-on-the-workflow-engine-in-one-call",
-          "trillion-workshop/run-experiments",
-          "trillion-workshop/run-on-a-persons-computer",
           "trillion-workshop/run-sql-in-my-database",
-          "trillion-workshop/run-tools-in-my-signed-in-browser",
           "trillion-workshop/run-work-later-or-on-a-repeat",
+          "trillion-workshop/running-programs",
           "trillion-workshop/screen-arrangement",
           "trillion-workshop/screen-look",
           "trillion-workshop/screen-looks",
-          "trillion-workshop/screen-ready-records",
-          "trillion-workshop/screen-recording",
-          "trillion-workshop/sealed-records",
-          "trillion-workshop/see-a-pursuit-through-the-lens",
           "trillion-workshop/see-what-is-being-worked-on",
-          "trillion-workshop/see-what-my-ais-did",
-          "trillion-workshop/selected-agent",
-          "trillion-workshop/send-requests-to-an-engine",
-          "trillion-workshop/send-to-trillion-from-my-browser",
-          "trillion-workshop/serialized-content",
-          "trillion-workshop/set-storage-release-rules",
-          "trillion-workshop/set-up-my-account",
-          "trillion-workshop/set-up-my-devices-and-cameras",
-          "trillion-workshop/settings",
-          "trillion-workshop/settle-amounts-and-reconcile",
           "trillion-workshop/shared-code",
-          "trillion-workshop/show-any-file-as-itself",
-          "trillion-workshop/show-each-setup-step-with-the-real-things-found",
-          "trillion-workshop/show-ideas-as-records",
-          "trillion-workshop/show-one-shelf-of-everything-a-person-or-their-ai-can",
-          "trillion-workshop/sidebar",
-          "trillion-workshop/slot-table",
           "trillion-workshop/social-posts",
-          "trillion-workshop/start-from-any-landing-page",
-          "trillion-workshop/starting-set",
-          "trillion-workshop/stream-an-answer-in-keyed-parts",
-          "trillion-workshop/take-pictures-out-of-a-zip-archive",
-          "trillion-workshop/tell-one-person-something-through-every-way-they",
-          "trillion-workshop/tell-the-person-something-on-all-of-their-own-phones-computers",
-          "trillion-workshop/tours-screen",
-          "trillion-workshop/transcript-reader",
-          "trillion-workshop/turn-a-list-column-that-holds-names-into",
-          "trillion-workshop/turn-frames-into-slides",
-          "trillion-workshop/tweak-live-controls",
+          "trillion-workshop/traffic-attribution",
           "trillion-workshop/ui",
-          "trillion-workshop/view-as",
-          "trillion-workshop/walk-a-new-person-through-first-setup",
-          "trillion-workshop/walk-nested-input-within-limits",
+          "trillion-workshop/use-your-tools-from-a-shell",
           "trillion-workshop/watch-my-sources",
-          "trillion-workshop/what-is-waiting-on-me",
-          "trillion-workshop/where-a-person-stands",
-          "trillion-workshop/who-does-each-step",
-          "trillion-workshop/work-map",
-          "trillion-workshop/workflow-canvas",
-          "trillion-workshop/workflow-interruptions",
           "trillion-workshop/workflows",
-          "trillion-workshop/workspace-pieces",
           "trillion-workshop/workspace-screens",
-          "trillion-workshop/write-a-job-done-in-several-steps-have",
-          "trillion-workshop/write-a-post-for-each-place"
+          "trillion-workshop/write-a-job-done-in-several-steps-have"
         ],
         "kind": "ai-tool-descriptor",
         "id": "tool:check-a-sign-up",
@@ -1291,187 +586,46 @@
     {
       "payload": {
         "uses_tools": [
-          "trillion-workshop/account-dashboard",
-          "trillion-workshop/account-session",
-          "trillion-workshop/addressed-marks",
-          "trillion-workshop/agents-hub",
-          "trillion-workshop/ai-execution-history",
-          "trillion-workshop/ai-guided-work",
-          "trillion-workshop/ai-memory",
-          "trillion-workshop/ai-records-producer",
-          "trillion-workshop/ai-tool-catalog",
-          "trillion-workshop/ambience",
-          "trillion-workshop/arrange-screens-in-panes",
-          "trillion-workshop/ask-a-small-model-for-a-verdict",
-          "trillion-workshop/audio-transcription",
-          "trillion-workshop/away-summary",
-          "trillion-workshop/background-runner-control",
-          "trillion-workshop/bring-in-new-items-from-this-computer",
+          "trillion-workshop/administer-a-rented-host",
+          "trillion-workshop/better-auth-official",
           "trillion-workshop/browse-and-upload-my-files",
-          "trillion-workshop/browse-inspiration-clips",
           "trillion-workshop/browse-public-page",
-          "trillion-workshop/build-a-screen-from-patches",
-          "trillion-workshop/build-engine-modules-for-web-hosts",
-          "trillion-workshop/calibrate-a-camera-frame",
-          "trillion-workshop/chat",
-          "trillion-workshop/check-a-packages-declared-permissions",
-          "trillion-workshop/check-against-a-persons-rules-and-verdicts",
-          "trillion-workshop/check-bundle-package-boundaries",
-          "trillion-workshop/check-consent-to-an-introduction",
           "trillion-workshop/choose-and-publish-screen-looks",
-          "trillion-workshop/command-palette",
-          "trillion-workshop/compare-each-device-copy-with-the-store-and-settle-conflicts",
-          "trillion-workshop/composition-scene-renderer",
-          "trillion-workshop/computer-programs",
           "trillion-workshop/connect-a-service-and-seal-its-key",
           "trillion-workshop/content-identity",
-          "trillion-workshop/content-media-evidence",
-          "trillion-workshop/conversations",
-          "trillion-workshop/copy-a-site",
-          "trillion-workshop/decide-when-things-show",
-          "trillion-workshop/decide-with-a-method",
-          "trillion-workshop/delight-moments",
-          "trillion-workshop/describe-the-workshop",
-          "trillion-workshop/documents",
-          "trillion-workshop/documents-as-list-rows",
-          "trillion-workshop/draw-lists-on-a-canvas",
-          "trillion-workshop/draw-the-apps-icon-in-every-size-from",
-          "trillion-workshop/drive-the-screen",
-          "trillion-workshop/edit-a-document-together",
-          "trillion-workshop/edit-a-site-visually",
-          "trillion-workshop/feel",
-          "trillion-workshop/file-content-renderer",
-          "trillion-workshop/fill-a-list-from-a-feed",
-          "trillion-workshop/find-anything-from-one-box",
           "trillion-workshop/formula-engine",
-          "trillion-workshop/founder-growth-engine-screens",
-          "trillion-workshop/funnel-offer-graph",
-          "trillion-workshop/funnels-screen",
-          "trillion-workshop/graph-canvas",
-          "trillion-workshop/guided-overlay",
-          "trillion-workshop/hand-off-jobs-between-agents",
-          "trillion-workshop/hand-work-to-ais",
-          "trillion-workshop/headless-browser",
-          "trillion-workshop/hold-one-thing-until-done",
-          "trillion-workshop/http-client",
-          "trillion-workshop/introduce-two-people",
           "trillion-workshop/judge-words",
+          "trillion-workshop/keep-a-caddy-front-door-on-a-computer",
+          "trillion-workshop/keep-a-postgres-database-on-a-computer",
+          "trillion-workshop/keep-an-engine-on-a-computer",
           "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
-          "trillion-workshop/keep-lists-of-rows",
-          "trillion-workshop/keep-records-only-my-devices-can-read",
-          "trillion-workshop/know-the-projects-on-this-computer",
-          "trillion-workshop/know-who-is-in-this",
-          "trillion-workshop/learn-a-workflow-from-a-job",
-          "trillion-workshop/learn-from-everyones-results",
-          "trillion-workshop/leave-a-makers-private-starting-values-out",
-          "trillion-workshop/lessons-and-learning-paths",
-          "trillion-workshop/let-someone-look-at-my-account-read",
-          "trillion-workshop/list-tools-for-an-ai",
-          "trillion-workshop/listen-for-a-while",
-          "trillion-workshop/live-namespace",
-          "trillion-workshop/local-files",
-          "trillion-workshop/look-at-screen",
-          "trillion-workshop/make-a-video-playable-at-ingest",
-          "trillion-workshop/make-screen-layouts-and-controls",
-          "trillion-workshop/make-things-feel-good",
-          "trillion-workshop/marketplace-defaults",
-          "trillion-workshop/media-composition",
-          "trillion-workshop/media-identity",
-          "trillion-workshop/media-playback",
-          "trillion-workshop/messages-screen",
-          "trillion-workshop/model-response",
-          "trillion-workshop/models-on-this-computer",
+          "trillion-workshop/move-a-place-to-a-commit",
           "trillion-workshop/move-records-through-declared-states",
           "trillion-workshop/move-the-public-door",
-          "trillion-workshop/native-space-source-release",
-          "trillion-workshop/network-people",
-          "trillion-workshop/operation-records",
-          "trillion-workshop/organize-my-files",
-          "trillion-workshop/organize-the-sidebar",
-          "trillion-workshop/outside-conversations",
-          "trillion-workshop/paid-access",
-          "trillion-workshop/pair-unknown-senders",
-          "trillion-workshop/permission-lease",
-          "trillion-workshop/person-list",
-          "trillion-workshop/pick-a-screen-as-you-type",
-          "trillion-workshop/pick-where-one-piece-of-work-runs-the-device",
-          "trillion-workshop/pin-files-by-content",
+          "trillion-workshop/page-critic",
           "trillion-workshop/plan-tasks-and-todo-lists",
           "trillion-workshop/process-session",
-          "trillion-workshop/query-and-change-list-rows",
-          "trillion-workshop/quote-untrusted-words",
           "trillion-workshop/reach-a-computer-with-no-open-incoming-port",
-          "trillion-workshop/read-and-write-mail",
-          "trillion-workshop/recently-deleted-and-storage",
-          "trillion-workshop/record-audio",
-          "trillion-workshop/record-graph",
-          "trillion-workshop/record-log",
-          "trillion-workshop/record-video",
-          "trillion-workshop/record-video-with-teleprompter",
-          "trillion-workshop/record-voice-and-meetings",
           "trillion-workshop/records-door",
           "trillion-workshop/refuse-requests-to-private-addresses",
+          "trillion-workshop/render-a-workflow-file-from-its-row",
           "trillion-workshop/require-that-a-workflow-steps-ai-answer-comes",
-          "trillion-workshop/review-what-a-list-says",
-          "trillion-workshop/run-a-workflow-definition-on-the-workflow-engine-in-one-call",
-          "trillion-workshop/run-experiments",
-          "trillion-workshop/run-on-a-persons-computer",
           "trillion-workshop/run-sql-in-my-database",
-          "trillion-workshop/run-tools-in-my-signed-in-browser",
           "trillion-workshop/run-work-later-or-on-a-repeat",
+          "trillion-workshop/running-programs",
           "trillion-workshop/screen-arrangement",
           "trillion-workshop/screen-look",
           "trillion-workshop/screen-looks",
-          "trillion-workshop/screen-ready-records",
-          "trillion-workshop/screen-recording",
-          "trillion-workshop/sealed-records",
-          "trillion-workshop/see-a-pursuit-through-the-lens",
           "trillion-workshop/see-what-is-being-worked-on",
-          "trillion-workshop/see-what-my-ais-did",
-          "trillion-workshop/selected-agent",
-          "trillion-workshop/send-requests-to-an-engine",
-          "trillion-workshop/send-to-trillion-from-my-browser",
-          "trillion-workshop/serialized-content",
-          "trillion-workshop/set-storage-release-rules",
-          "trillion-workshop/set-up-my-account",
-          "trillion-workshop/set-up-my-devices-and-cameras",
-          "trillion-workshop/settings",
-          "trillion-workshop/settle-amounts-and-reconcile",
           "trillion-workshop/shared-code",
-          "trillion-workshop/show-any-file-as-itself",
-          "trillion-workshop/show-each-setup-step-with-the-real-things-found",
-          "trillion-workshop/show-ideas-as-records",
-          "trillion-workshop/show-one-shelf-of-everything-a-person-or-their-ai-can",
-          "trillion-workshop/sidebar",
-          "trillion-workshop/slot-table",
           "trillion-workshop/social-posts",
-          "trillion-workshop/start-from-any-landing-page",
-          "trillion-workshop/starting-set",
-          "trillion-workshop/stream-an-answer-in-keyed-parts",
-          "trillion-workshop/take-pictures-out-of-a-zip-archive",
-          "trillion-workshop/tell-one-person-something-through-every-way-they",
-          "trillion-workshop/tell-the-person-something-on-all-of-their-own-phones-computers",
-          "trillion-workshop/tours-screen",
-          "trillion-workshop/transcript-reader",
-          "trillion-workshop/turn-a-list-column-that-holds-names-into",
-          "trillion-workshop/turn-frames-into-slides",
-          "trillion-workshop/tweak-live-controls",
+          "trillion-workshop/traffic-attribution",
           "trillion-workshop/ui",
-          "trillion-workshop/view-as",
-          "trillion-workshop/walk-a-new-person-through-first-setup",
-          "trillion-workshop/walk-nested-input-within-limits",
+          "trillion-workshop/use-your-tools-from-a-shell",
           "trillion-workshop/watch-my-sources",
-          "trillion-workshop/what-is-waiting-on-me",
-          "trillion-workshop/where-a-person-stands",
-          "trillion-workshop/who-does-each-step",
-          "trillion-workshop/work-map",
-          "trillion-workshop/workflow-canvas",
-          "trillion-workshop/workflow-interruptions",
           "trillion-workshop/workflows",
-          "trillion-workshop/workspace-pieces",
           "trillion-workshop/workspace-screens",
-          "trillion-workshop/write-a-job-done-in-several-steps-have",
-          "trillion-workshop/write-a-post-for-each-place"
+          "trillion-workshop/write-a-job-done-in-several-steps-have"
         ],
         "kind": "ai-tool-descriptor",
         "id": "tool:give-back-a-computer",
@@ -1534,6 +688,2343 @@
         "placements": [
           "placement:your-computer"
         ]
+      }
+    },
+    {
+      "payload": {
+        "uses_tools": [
+          "trillion-workshop/administer-a-rented-host",
+          "trillion-workshop/better-auth-official",
+          "trillion-workshop/browse-and-upload-my-files",
+          "trillion-workshop/browse-public-page",
+          "trillion-workshop/choose-and-publish-screen-looks",
+          "trillion-workshop/connect-a-service-and-seal-its-key",
+          "trillion-workshop/content-identity",
+          "trillion-workshop/formula-engine",
+          "trillion-workshop/judge-words",
+          "trillion-workshop/keep-a-caddy-front-door-on-a-computer",
+          "trillion-workshop/keep-a-postgres-database-on-a-computer",
+          "trillion-workshop/keep-an-engine-on-a-computer",
+          "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
+          "trillion-workshop/move-a-place-to-a-commit",
+          "trillion-workshop/move-records-through-declared-states",
+          "trillion-workshop/move-the-public-door",
+          "trillion-workshop/page-critic",
+          "trillion-workshop/plan-tasks-and-todo-lists",
+          "trillion-workshop/process-session",
+          "trillion-workshop/reach-a-computer-with-no-open-incoming-port",
+          "trillion-workshop/records-door",
+          "trillion-workshop/refuse-requests-to-private-addresses",
+          "trillion-workshop/render-a-workflow-file-from-its-row",
+          "trillion-workshop/require-that-a-workflow-steps-ai-answer-comes",
+          "trillion-workshop/run-sql-in-my-database",
+          "trillion-workshop/run-work-later-or-on-a-repeat",
+          "trillion-workshop/running-programs",
+          "trillion-workshop/screen-arrangement",
+          "trillion-workshop/screen-look",
+          "trillion-workshop/screen-looks",
+          "trillion-workshop/see-what-is-being-worked-on",
+          "trillion-workshop/shared-code",
+          "trillion-workshop/social-posts",
+          "trillion-workshop/traffic-attribution",
+          "trillion-workshop/ui",
+          "trillion-workshop/use-your-tools-from-a-shell",
+          "trillion-workshop/watch-my-sources",
+          "trillion-workshop/workflows",
+          "trillion-workshop/workspace-screens",
+          "trillion-workshop/write-a-job-done-in-several-steps-have"
+        ],
+        "kind": "ai-tool-descriptor",
+        "id": "tool:prepare-a-computer-renderer",
+        "label": "Prepare a computer renderer",
+        "job": "Prepare the exact reviewed source that will render one computer release",
+        "description": "Runs directly under the original account owner, with no credential. Fetches only the fixed public Workshop repository and exact full commits. The renderer must be approved by the installed sealed owner source. Verifies real Git ancestry and creates a self-contained bundle. Native output keeping returns files.source_bundle.identity, which is the source_bundle and source_identity for the contained row owner. This neither adopts source nor contacts a computer.",
+        "status": "active",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "renderer_commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "baseline_commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            }
+          },
+          "required": [
+            "renderer_commit",
+            "baseline_commit"
+          ]
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "renderer_commit",
+            "baseline_commit",
+            "source_identity",
+            "source_bytes",
+            "ancestry_verified"
+          ],
+          "properties": {
+            "renderer_commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "baseline_commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "source_identity": {
+              "type": "string",
+              "pattern": "^1f:[0-9a-f]{64}$"
+            },
+            "source_bytes": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "ancestry_verified": {
+              "const": true
+            }
+          }
+        },
+        "invoke": {
+          "kind": "container",
+          "max_run_ms": 900000,
+          "may_reach": [],
+          "workdir": "/opt/start-a-computer",
+          "run": [
+            "node",
+            "/opt/start-a-computer/do-work/prepare-contained-source.mjs",
+            "/opt/start-a-computer/renderer.bundle"
+          ],
+          "files": {
+            "package_files": [
+              {
+                "package": "start-a-computer",
+                "paths": [
+                  "do-work/prepare-contained-source.mjs",
+                  "do-work/contained-source.mjs",
+                  "read-data/contained-renderers.json"
+                ],
+                "at": "/opt/start-a-computer"
+              },
+              {
+                "package": "content-identity",
+                "paths": [
+                  "read-data"
+                ],
+                "at": "/opt/content-identity"
+              },
+              {
+                "packages": [
+                  "node_modules/@noble/hashes"
+                ],
+                "paths": [
+                  "LICENSE",
+                  "package.json",
+                  "blake3.js",
+                  "blake2.js",
+                  "_blake.js",
+                  "_md.js",
+                  "_u64.js",
+                  "utils.js"
+                ],
+                "at": "/opt/node_modules/@noble/hashes"
+              }
+            ]
+          },
+          "packages": {
+            "node_modules/@noble/hashes": {
+              "version": "2.4.0",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/@noble/hashes/-/hashes-2.4.0.tgz",
+                  "blake3": "6af7788e29bad9e404a61eb5b6417187ae3b245b379d2875630631fc7617ebc3",
+                  "checked_against": "https://registry.npmjs.org/@noble/hashes/2.4.0"
+                }
+              }
+            }
+          },
+          "stdout": "json",
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "programs": {
+            "git": {
+              "search": "git",
+              "search_path": [
+                "/Library/Developer/CommandLineTools/usr/bin",
+                "/Applications/Xcode.app/Contents/Developer/usr/bin",
+                "/opt/homebrew/bin",
+                "/usr/local/bin",
+                "/usr/bin"
+              ]
+            },
+            "git-remote-https": {
+              "search": "git-remote-https",
+              "search_path": [
+                "/Library/Developer/CommandLineTools/usr/libexec/git-core",
+                "/Applications/Xcode.app/Contents/Developer/usr/libexec/git-core",
+                "/opt/homebrew/libexec/git-core",
+                "/usr/local/libexec/git-core",
+                "/usr/lib/git-core",
+                "/usr/libexec/git-core"
+              ]
+            }
+          },
+          "public_read": true,
+          "outputs": [
+            {
+              "name": "source_bundle",
+              "path": "/opt/start-a-computer/renderer.bundle",
+              "keep_in": "files",
+              "media_type": "application/x-git-bundle",
+              "max_bytes": 536870912
+            }
+          ]
+        },
+        "result_selector": "$",
+        "verify": [
+          {
+            "kind": "sample-run",
+            "input": {
+              "renderer_commit": "cd412189c5a1a2720305752170beaf90f79e57fe",
+              "baseline_commit": "cd412189c5a1a2720305752170beaf90f79e57fe"
+            },
+            "stand_in_programs": {
+              "git": "for arg in \"$@\"; do\n case \"$arg\" in\n --is-shallow-repository) printf 'false\\n'; exit 0;;\n 'refs/heads/row-renderer^{commit}'|'refs/heads/row-baseline^{commit}') printf 'cd412189c5a1a2720305752170beaf90f79e57fe\\n'; exit 0;;\n esac\ndone\nwhile [ \"$#\" -gt 0 ]; do\n if [ \"$1\" = bundle ] && [ \"$2\" = create ]; then printf 'synthetic source bundle fixture\\n' > \"$3\"; exit 0; fi\n shift\ndone\nexit 0"
+            }
+          }
+        ],
+        "needs": {
+          "expected_seconds": 30,
+          "memory_mb": 1024
+        },
+        "maker": "maker:start-a-computer",
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "provenance": {
+          "source": "Contained execution of the existing canonical computer row owner. The canonical apply, lock and renderer remain unchanged. Tests and bounded transport documentation are in this folder."
+        }
+      }
+    },
+    {
+      "payload": {
+        "uses_tools": [
+          "trillion-workshop/administer-a-rented-host",
+          "trillion-workshop/better-auth-official",
+          "trillion-workshop/browse-and-upload-my-files",
+          "trillion-workshop/browse-public-page",
+          "trillion-workshop/choose-and-publish-screen-looks",
+          "trillion-workshop/connect-a-service-and-seal-its-key",
+          "trillion-workshop/content-identity",
+          "trillion-workshop/formula-engine",
+          "trillion-workshop/judge-words",
+          "trillion-workshop/keep-a-caddy-front-door-on-a-computer",
+          "trillion-workshop/keep-a-postgres-database-on-a-computer",
+          "trillion-workshop/keep-an-engine-on-a-computer",
+          "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
+          "trillion-workshop/move-a-place-to-a-commit",
+          "trillion-workshop/move-records-through-declared-states",
+          "trillion-workshop/move-the-public-door",
+          "trillion-workshop/page-critic",
+          "trillion-workshop/plan-tasks-and-todo-lists",
+          "trillion-workshop/process-session",
+          "trillion-workshop/reach-a-computer-with-no-open-incoming-port",
+          "trillion-workshop/records-door",
+          "trillion-workshop/refuse-requests-to-private-addresses",
+          "trillion-workshop/render-a-workflow-file-from-its-row",
+          "trillion-workshop/require-that-a-workflow-steps-ai-answer-comes",
+          "trillion-workshop/run-sql-in-my-database",
+          "trillion-workshop/run-work-later-or-on-a-repeat",
+          "trillion-workshop/running-programs",
+          "trillion-workshop/screen-arrangement",
+          "trillion-workshop/screen-look",
+          "trillion-workshop/screen-looks",
+          "trillion-workshop/see-what-is-being-worked-on",
+          "trillion-workshop/shared-code",
+          "trillion-workshop/social-posts",
+          "trillion-workshop/traffic-attribution",
+          "trillion-workshop/ui",
+          "trillion-workshop/use-your-tools-from-a-shell",
+          "trillion-workshop/watch-my-sources",
+          "trillion-workshop/workflows",
+          "trillion-workshop/workspace-screens",
+          "trillion-workshop/write-a-job-done-in-several-steps-have"
+        ],
+        "kind": "ai-tool-descriptor",
+        "id": "tool:apply-a-computer-row",
+        "label": "Apply a computer row",
+        "job": "Inspect a running engine or apply one verified release while its computer row stays held",
+        "description": "Executes the existing canonical applyARow owner. plan validates exact compare-and-set edits and renderer ancestry without a hold, remote preflight, probe or writes. inspect reads current declared slot identities, resident executable bytes and public resource metadata without changing anything; use it for an already-deployed repair. apply requires one engine-slot scope, distinct source and executable pins, exact immutable artifact, canonical advisory hold, exact row CAS, pinned SSH, measured public probe and canonical receipts. The existing credentials stay in separate processes under unchanged host policies. It accepts no shell, SQL, replacement native caller context, whole-computer reconciliation or credential value. An uncertain outcome requires readback before another apply.",
+        "status": "active",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "operation": {
+              "enum": [
+                "contract",
+                "plan",
+                "inspect",
+                "apply"
+              ]
+            },
+            "credential_name": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{1,128}$"
+            },
+            "ssh_credential_name": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{1,128}$"
+            },
+            "host": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "ssh_port": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 65535
+                },
+                "admin_user": {
+                  "type": "string"
+                },
+                "host_key": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "ssh_port",
+                "admin_user",
+                "host_key"
+              ]
+            },
+            "source_bundle": {
+              "type": "string",
+              "pattern": "^1f:[0-9a-f]{64}$",
+              "format": "namespace-file"
+            },
+            "source_identity": {
+              "type": "string",
+              "pattern": "^1f:[0-9a-f]{64}$"
+            },
+            "renderer_commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "baseline_commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "artifact": {
+              "type": "string",
+              "pattern": "^1f:[0-9a-f]{64}$"
+            },
+            "artifact_identity": {
+              "type": "string",
+              "pattern": "^1f:[0-9a-f]{64}$"
+            },
+            "request": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "computer": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_.:-]{1,128}$"
+                },
+                "workshop_commit": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{40}$"
+                },
+                "scope": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "engine-slot"
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "incumbent": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "unit": {
+                          "type": "string"
+                        },
+                        "pid": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "invocation": {
+                          "type": "string",
+                          "pattern": "^(?!0{32}$)[0-9a-f]{32}$"
+                        }
+                      },
+                      "required": [
+                        "unit",
+                        "pid",
+                        "invocation"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "unit",
+                    "incumbent"
+                  ]
+                },
+                "edits": {
+                  "type": "array",
+                  "maxItems": 8,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "at": {
+                        "type": "string"
+                      },
+                      "from": {},
+                      "to": {},
+                      "remove": {
+                        "const": true
+                      },
+                      "add": {}
+                    },
+                    "required": [
+                      "at"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "computer",
+                "workshop_commit",
+                "scope"
+              ]
+            }
+          },
+          "required": [
+            "operation"
+          ],
+          "anyOf": [
+            {
+              "properties": {
+                "operation": {
+                  "const": "contract"
+                }
+              }
+            },
+            {
+              "required": [
+                "credential_name",
+                "ssh_credential_name",
+                "host",
+                "source_bundle",
+                "source_identity",
+                "renderer_commit",
+                "baseline_commit",
+                "request"
+              ]
+            }
+          ]
+        },
+        "output_schema": {
+          "type": "object",
+          "anyOf": [
+            {
+              "required": [
+                "contract"
+              ]
+            },
+            {
+              "required": [
+                "code"
+              ]
+            },
+            {
+              "required": [
+                "read_only",
+                "row_written",
+                "matches"
+              ]
+            }
+          ]
+        },
+        "invoke": {
+          "kind": "container",
+          "max_run_ms": 900000,
+          "may_reach": [],
+          "workdir": "/opt/start-a-computer",
+          "run": [
+            "node",
+            "/opt/start-a-computer/do-work/contained-row-owner.mjs"
+          ],
+          "files": {
+            "package_files": [
+              {
+                "package": "start-a-computer",
+                "paths": [
+                  "do-work",
+                  "read-data"
+                ],
+                "at": "/opt/start-a-computer"
+              },
+              {
+                "package": "keep-a-caddy-front-door-on-a-computer",
+                "paths": [
+                  "prepare-a-caddy-site.mjs",
+                  "routes",
+                  "sites",
+                  "storage.conf"
+                ],
+                "at": "/opt/keep-a-caddy-front-door-on-a-computer"
+              },
+              {
+                "package": "keep-a-postgres-database-on-a-computer",
+                "paths": [
+                  "do-work",
+                  "pool-drop-in.conf",
+                  "prepare-a-database-unit.mjs",
+                  "prepare-a-pool-unit.mjs",
+                  "read-data",
+                  "reads-copies-first.conf",
+                  "scripts",
+                  "serve-postgres.service"
+                ],
+                "at": "/opt/keep-a-postgres-database-on-a-computer"
+              },
+              {
+                "package": "keep-an-engine-on-a-computer",
+                "paths": [
+                  "caddy-route-engine-at-names.caddy",
+                  "caddy-route-engine-signed-in-pages.caddy",
+                  "caddy-route-engine.caddy",
+                  "serve-computer-key-sealed.service",
+                  "serve-computer.service"
+                ],
+                "at": "/opt/keep-an-engine-on-a-computer"
+              },
+              {
+                "package": "move-a-place-to-a-commit",
+                "paths": [
+                  "do-work"
+                ],
+                "at": "/opt/move-a-place-to-a-commit"
+              },
+              {
+                "package": "content-identity",
+                "paths": [
+                  "read-data"
+                ],
+                "at": "/opt/content-identity"
+              },
+              {
+                "packages": [
+                  "node_modules/@noble/hashes"
+                ],
+                "paths": [
+                  "LICENSE",
+                  "package.json",
+                  "blake3.js",
+                  "blake2.js",
+                  "_blake.js",
+                  "_md.js",
+                  "_u64.js",
+                  "utils.js"
+                ],
+                "at": "/opt/node_modules/@noble/hashes"
+              },
+              {
+                "package": "administer-a-rented-host",
+                "paths": [
+                  "do-work/administration-arguments.mjs"
+                ],
+                "at": "/opt/administer-a-rented-host"
+              },
+              {
+                "package": "records-door",
+                "paths": [
+                  "read-data"
+                ],
+                "at": "/opt/records-door"
+              },
+              {
+                "package": "move-the-public-door",
+                "paths": [
+                  "do-work/portable-dns-cutover.mjs"
+                ],
+                "at": "/opt/move-the-public-door"
+              },
+              {
+                "package": "run-sql-in-my-database",
+                "paths": [
+                  "do-work/sql-reader.mjs",
+                  "do-work/through-the-run-proxy.mjs"
+                ],
+                "at": "/opt/run-sql-in-my-database"
+              },
+              {
+                "package": "page-critic",
+                "paths": [
+                  "on-this-computer/gate-page-words.mjs",
+                  "do-work/gate-page-words.mjs",
+                  "do-work/judge-words.mjs",
+                  "read-data/page-words.json"
+                ],
+                "at": "/opt/page-critic"
+              },
+              {
+                "package": "reach-a-computer-with-no-open-incoming-port",
+                "paths": [
+                  "do-work/carry-a-computer.mjs",
+                  "read-data"
+                ],
+                "at": "/opt/reach-a-computer-with-no-open-incoming-port"
+              },
+              {
+                "package": "process-session",
+                "paths": [
+                  "do-work/computer-cache-folder.mjs"
+                ],
+                "at": "/opt/process-session"
+              },
+              {
+                "package": "screen-look",
+                "paths": [
+                  "do-work/check-one-look.mjs",
+                  "one-look-rules.json"
+                ],
+                "at": "/opt/screen-look"
+              },
+              {
+                "packages": [
+                  "node_modules/pg"
+                ],
+                "paths": [
+                  "."
+                ],
+                "at": "/opt/node_modules/pg"
+              },
+              {
+                "packages": [
+                  "node_modules/pg-connection-string"
+                ],
+                "paths": [
+                  "."
+                ],
+                "at": "/opt/node_modules/pg-connection-string"
+              },
+              {
+                "packages": [
+                  "node_modules/pg-pool"
+                ],
+                "paths": [
+                  "."
+                ],
+                "at": "/opt/node_modules/pg-pool"
+              },
+              {
+                "packages": [
+                  "node_modules/pg-protocol"
+                ],
+                "paths": [
+                  "."
+                ],
+                "at": "/opt/node_modules/pg-protocol"
+              },
+              {
+                "packages": [
+                  "node_modules/pg-types"
+                ],
+                "paths": [
+                  "."
+                ],
+                "at": "/opt/node_modules/pg-types"
+              },
+              {
+                "packages": [
+                  "node_modules/pg-int8"
+                ],
+                "paths": [
+                  "."
+                ],
+                "at": "/opt/node_modules/pg-int8"
+              },
+              {
+                "packages": [
+                  "node_modules/postgres-array"
+                ],
+                "paths": [
+                  "."
+                ],
+                "at": "/opt/node_modules/postgres-array"
+              },
+              {
+                "packages": [
+                  "node_modules/postgres-bytea"
+                ],
+                "paths": [
+                  "."
+                ],
+                "at": "/opt/node_modules/postgres-bytea"
+              },
+              {
+                "packages": [
+                  "node_modules/postgres-date"
+                ],
+                "paths": [
+                  "."
+                ],
+                "at": "/opt/node_modules/postgres-date"
+              },
+              {
+                "packages": [
+                  "node_modules/postgres-interval"
+                ],
+                "paths": [
+                  "."
+                ],
+                "at": "/opt/node_modules/postgres-interval"
+              },
+              {
+                "packages": [
+                  "node_modules/xtend"
+                ],
+                "paths": [
+                  "."
+                ],
+                "at": "/opt/node_modules/xtend"
+              },
+              {
+                "packages": [
+                  "node_modules/pgpass"
+                ],
+                "paths": [
+                  "."
+                ],
+                "at": "/opt/node_modules/pgpass"
+              },
+              {
+                "packages": [
+                  "node_modules/split2"
+                ],
+                "paths": [
+                  "."
+                ],
+                "at": "/opt/node_modules/split2"
+              },
+              {
+                "package": "browse-and-upload-my-files",
+                "paths": [
+                  "do-work/send-a-file-to-a-namespace.mjs",
+                  "do-work/send-retry.mjs",
+                  "do-work/send-window.mjs",
+                  "send-settings.json"
+                ],
+                "at": "/opt/browse-and-upload-my-files"
+              },
+              {
+                "package": "run-sql-in-my-database",
+                "paths": [
+                  "do-work/run-sql.mjs",
+                  "package.json",
+                  "read-data/page-words-door.json",
+                  "read-data/role-recipes.json",
+                  "read-data/sql-here.json",
+                  "read-data/time-limits.json",
+                  "what-this-tool-does-and-how-to-run-it.json"
+                ],
+                "at": "/opt/run-sql-in-my-database"
+              },
+              {
+                "package": "running-programs",
+                "paths": [
+                  "read-data/process-snapshot.mjs",
+                  "read-data/running-programs.json"
+                ],
+                "at": "/opt/running-programs"
+              },
+              {
+                "package": "run-sql-in-my-database",
+                "paths": [
+                  "do-work/serve-sql-calls.mjs"
+                ],
+                "at": "/opt/run-sql-in-my-database"
+              }
+            ]
+          },
+          "packages": {
+            "node_modules/@noble/hashes": {
+              "version": "2.4.0",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/@noble/hashes/-/hashes-2.4.0.tgz",
+                  "blake3": "6af7788e29bad9e404a61eb5b6417187ae3b245b379d2875630631fc7617ebc3",
+                  "checked_against": "https://registry.npmjs.org/@noble/hashes/2.4.0"
+                }
+              }
+            },
+            "node_modules/pg": {
+              "version": "8.23.1",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/pg/-/pg-8.23.1.tgz",
+                  "blake3": "d9fa473dbb66d6ebb3f9ed639504645825d90f0e581940545e394b97d540b827",
+                  "checked_against": "https://registry.npmjs.org/pg/8.23.1"
+                }
+              }
+            },
+            "node_modules/pg-connection-string": {
+              "version": "2.14.1",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/pg-connection-string/-/pg-connection-string-2.14.1.tgz",
+                  "blake3": "3ebf322e73fbb3789b12506529485c3d34d2e0b496fa8b57ae0237dbfd605965",
+                  "checked_against": "https://registry.npmjs.org/pg-connection-string/2.14.1"
+                }
+              }
+            },
+            "node_modules/pg-pool": {
+              "version": "3.14.0",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/pg-pool/-/pg-pool-3.14.0.tgz",
+                  "blake3": "936d28ee7461005bc3b8fdb2003e6333a7079d654e21fa3f83fb85f1fe08cd1e",
+                  "checked_against": "https://registry.npmjs.org/pg-pool/3.14.0"
+                }
+              }
+            },
+            "node_modules/pg-protocol": {
+              "version": "1.16.1",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/pg-protocol/-/pg-protocol-1.16.1.tgz",
+                  "blake3": "3604bc8340c62cb2451d63bf49496831fcf157a0da3c759f3794f64223a4bbb4",
+                  "checked_against": "https://registry.npmjs.org/pg-protocol/1.16.1"
+                }
+              }
+            },
+            "node_modules/pg-types": {
+              "version": "2.2.0",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/pg-types/-/pg-types-2.2.0.tgz",
+                  "blake3": "6c9524b7c592b94d3aad0399acf47ddf22c1eb53a24b9ae3ab14d4180a572945",
+                  "checked_against": "https://registry.npmjs.org/pg-types/2.2.0"
+                }
+              }
+            },
+            "node_modules/pg-int8": {
+              "version": "1.0.1",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/pg-int8/-/pg-int8-1.0.1.tgz",
+                  "blake3": "8f4971d42324eae73a49354f8e120dce0a6a95e159316a753558fc4644512efa",
+                  "checked_against": "https://registry.npmjs.org/pg-int8/1.0.1"
+                }
+              }
+            },
+            "node_modules/postgres-array": {
+              "version": "2.0.0",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/postgres-array/-/postgres-array-2.0.0.tgz",
+                  "blake3": "71fc338a8920999897cbaf581dc843d4ff3a910fe478f863b12c8a5da3dc0836",
+                  "checked_against": "https://registry.npmjs.org/postgres-array/2.0.0"
+                }
+              }
+            },
+            "node_modules/postgres-bytea": {
+              "version": "1.0.1",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/postgres-bytea/-/postgres-bytea-1.0.1.tgz",
+                  "blake3": "d1b058156ca51001e64ebe0efea72ef9befe365ba66b4731f5b591052f060553",
+                  "checked_against": "https://registry.npmjs.org/postgres-bytea/1.0.1"
+                }
+              }
+            },
+            "node_modules/postgres-date": {
+              "version": "1.0.7",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/postgres-date/-/postgres-date-1.0.7.tgz",
+                  "blake3": "005396786ab1c87c62c9f2422040e90711000bdf26d3d673e1073b9972e1a079",
+                  "checked_against": "https://registry.npmjs.org/postgres-date/1.0.7"
+                }
+              }
+            },
+            "node_modules/postgres-interval": {
+              "version": "1.2.0",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/postgres-interval/-/postgres-interval-1.2.0.tgz",
+                  "blake3": "24a6078fab15e22e6ffc864acab92746d6bfcb0ee9569b0c2bed3d1fc12856f2",
+                  "checked_against": "https://registry.npmjs.org/postgres-interval/1.2.0"
+                }
+              }
+            },
+            "node_modules/xtend": {
+              "version": "4.0.2",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/xtend/-/xtend-4.0.2.tgz",
+                  "blake3": "3ac366571ec5d13e6beb846cd1eeb69193d47d833a19f6cada5ccdd0fcb0a8be",
+                  "checked_against": "https://registry.npmjs.org/xtend/4.0.2"
+                }
+              }
+            },
+            "node_modules/pgpass": {
+              "version": "1.0.5",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/pgpass/-/pgpass-1.0.5.tgz",
+                  "blake3": "d0f6f693abc27625c5ef62c1e75aa91cf0cf2769f74908bbdc541f748ad67a2d",
+                  "checked_against": "https://registry.npmjs.org/pgpass/1.0.5"
+                }
+              }
+            },
+            "node_modules/split2": {
+              "version": "4.2.0",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/split2/-/split2-4.2.0.tgz",
+                  "blake3": "5e0899c8843b75de6d7326c029931a636b3d19e854d05e53967ffde6d6b92005",
+                  "checked_against": "https://registry.npmjs.org/split2/4.2.0"
+                }
+              }
+            }
+          },
+          "key": [
+            {
+              "secret_name_from_input": "credential_name",
+              "fd": 3,
+              "only_when": {
+                "input": "credential_name",
+                "present": true
+              }
+            }
+          ],
+          "stdout": "json",
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "records": {
+            "fd": 4,
+            "runs": [
+              "tool:run-a-held-engine-phase",
+              "tool:measure-an-engine-apply"
+            ]
+          },
+          "programs": {
+            "git": {
+              "search": "git",
+              "search_path": [
+                "/Library/Developer/CommandLineTools/usr/bin",
+                "/Applications/Xcode.app/Contents/Developer/usr/bin",
+                "/opt/homebrew/bin",
+                "/usr/local/bin",
+                "/usr/bin"
+              ]
+            }
+          }
+        },
+        "result_selector": "$",
+        "verify": [
+          {
+            "kind": "sample-run",
+            "input": {
+              "operation": "contract"
+            }
+          }
+        ],
+        "needs": {
+          "expected_seconds": 30,
+          "memory_mb": 768,
+          "max_input_bytes": 536870912
+        },
+        "maker": "maker:start-a-computer",
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "provenance": {
+          "source": "Contained execution of the existing canonical computer row owner. The canonical apply, lock and renderer remain unchanged. Tests and bounded transport documentation are in this folder."
+        }
+      }
+    },
+    {
+      "payload": {
+        "uses_tools": [
+          "trillion-workshop/administer-a-rented-host",
+          "trillion-workshop/better-auth-official",
+          "trillion-workshop/browse-and-upload-my-files",
+          "trillion-workshop/browse-public-page",
+          "trillion-workshop/choose-and-publish-screen-looks",
+          "trillion-workshop/connect-a-service-and-seal-its-key",
+          "trillion-workshop/content-identity",
+          "trillion-workshop/formula-engine",
+          "trillion-workshop/judge-words",
+          "trillion-workshop/keep-a-caddy-front-door-on-a-computer",
+          "trillion-workshop/keep-a-postgres-database-on-a-computer",
+          "trillion-workshop/keep-an-engine-on-a-computer",
+          "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
+          "trillion-workshop/move-a-place-to-a-commit",
+          "trillion-workshop/move-records-through-declared-states",
+          "trillion-workshop/move-the-public-door",
+          "trillion-workshop/page-critic",
+          "trillion-workshop/plan-tasks-and-todo-lists",
+          "trillion-workshop/process-session",
+          "trillion-workshop/reach-a-computer-with-no-open-incoming-port",
+          "trillion-workshop/records-door",
+          "trillion-workshop/refuse-requests-to-private-addresses",
+          "trillion-workshop/render-a-workflow-file-from-its-row",
+          "trillion-workshop/require-that-a-workflow-steps-ai-answer-comes",
+          "trillion-workshop/run-sql-in-my-database",
+          "trillion-workshop/run-work-later-or-on-a-repeat",
+          "trillion-workshop/running-programs",
+          "trillion-workshop/screen-arrangement",
+          "trillion-workshop/screen-look",
+          "trillion-workshop/screen-looks",
+          "trillion-workshop/see-what-is-being-worked-on",
+          "trillion-workshop/shared-code",
+          "trillion-workshop/social-posts",
+          "trillion-workshop/traffic-attribution",
+          "trillion-workshop/ui",
+          "trillion-workshop/use-your-tools-from-a-shell",
+          "trillion-workshop/watch-my-sources",
+          "trillion-workshop/workflows",
+          "trillion-workshop/workspace-screens",
+          "trillion-workshop/write-a-job-done-in-several-steps-have"
+        ],
+        "kind": "ai-tool-descriptor",
+        "id": "tool:run-a-held-engine-phase",
+        "label": "Run a held engine phase",
+        "job": "Carry out one fixed engine phase for the computer row owner",
+        "description": "Internal helper of tool:apply-a-computer-row. A bounded native calls session receives only the SSH credential and immutable materialized source/artifact files. It retains original native admission and accepts no replacement account context. It reconstructs its canonical request from raw row snapshots and their identities. Before every SSH command in prepare, preflight or apply, tool:verify-a-computer-row-hold confirms the actual canonical lock, fresh holder nonce, exact current row and site setting. Absolute deadlines survive restart, phase keys cannot be rebound and a replacement worker cannot apply without its own preparation and preflight. inspect is read-only. No command or script is input.",
+        "status": "active",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "operation": {
+              "enum": [
+                "contract"
+              ]
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{16,96}$"
+            },
+            "session_deadline_ms": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "source_bundle": {
+              "type": "string",
+              "pattern": "^1f:[0-9a-f]{64}$",
+              "format": "namespace-file"
+            },
+            "source_identity": {
+              "type": "string",
+              "pattern": "^1f:[0-9a-f]{64}$"
+            },
+            "renderer_commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "baseline_commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "artifact": {
+              "type": "string",
+              "pattern": "^1f:[0-9a-f]{64}$",
+              "format": "namespace-file"
+            },
+            "artifact_identity": {
+              "type": "string",
+              "pattern": "^1f:[0-9a-f]{64}$"
+            },
+            "host": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "address": {
+                  "type": "string"
+                },
+                "ssh_port": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 65535
+                },
+                "admin_user": {
+                  "type": "string"
+                },
+                "host_key": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "address",
+                "ssh_port",
+                "admin_user",
+                "host_key"
+              ]
+            },
+            "ssh_credential_name": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{1,128}$"
+            },
+            "credential_name": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{1,128}$"
+            },
+            "computer": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{1,128}$"
+            },
+            "holder_nonce": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "before_identity": {
+              "type": "string",
+              "pattern": "^1f:[0-9a-f]{64}$"
+            },
+            "after_identity": {
+              "type": "string",
+              "pattern": "^1f:[0-9a-f]{64}$"
+            },
+            "request_identity": {
+              "type": "string",
+              "pattern": "^1f:[0-9a-f]{64}$"
+            },
+            "phase": {
+              "enum": [
+                "inspect",
+                "prepare",
+                "preflight",
+                "apply"
+              ]
+            },
+            "call_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{1,128}$"
+            },
+            "request": {
+              "type": "object"
+            },
+            "snapshots": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "before",
+                "after",
+                "site_setting"
+              ],
+              "properties": {
+                "before": {
+                  "type": "object"
+                },
+                "after": {
+                  "type": "object"
+                },
+                "site_setting": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "anyOf": [
+            {
+              "required": [
+                "contract"
+              ]
+            },
+            {
+              "required": [
+                "inspected",
+                "changed",
+                "matches"
+              ]
+            },
+            {
+              "required": [
+                "incumbent",
+                "candidate"
+              ]
+            },
+            {
+              "required": [
+                "exit",
+                "receipt"
+              ]
+            }
+          ]
+        },
+        "invoke": {
+          "kind": "container",
+          "max_run_ms": 780000,
+          "may_reach": [],
+          "workdir": "/opt/start-a-computer",
+          "run": [
+            "node",
+            "/opt/start-a-computer/do-work/contained-ssh-worker.mjs",
+            {
+              "fill": {
+                "from": "input"
+              }
+            },
+            "/run/held/row-ssh-key"
+          ],
+          "files": {
+            "package_files": [
+              {
+                "package": "start-a-computer",
+                "paths": [
+                  "do-work",
+                  "read-data"
+                ],
+                "at": "/opt/start-a-computer"
+              },
+              {
+                "package": "content-identity",
+                "paths": [
+                  "read-data"
+                ],
+                "at": "/opt/content-identity"
+              },
+              {
+                "packages": [
+                  "node_modules/@noble/hashes"
+                ],
+                "paths": [
+                  "LICENSE",
+                  "package.json",
+                  "blake3.js",
+                  "blake2.js",
+                  "_blake.js",
+                  "_md.js",
+                  "_u64.js",
+                  "utils.js"
+                ],
+                "at": "/opt/node_modules/@noble/hashes"
+              },
+              {
+                "package": "administer-a-rented-host",
+                "paths": [
+                  "do-work/administration-arguments.mjs"
+                ],
+                "at": "/opt/administer-a-rented-host"
+              },
+              {
+                "package": "records-door",
+                "paths": [
+                  "read-data"
+                ],
+                "at": "/opt/records-door"
+              },
+              {
+                "package": "move-the-public-door",
+                "paths": [
+                  "do-work/portable-dns-cutover.mjs"
+                ],
+                "at": "/opt/move-the-public-door"
+              },
+              {
+                "package": "run-sql-in-my-database",
+                "paths": [
+                  "do-work/sql-reader.mjs",
+                  "do-work/through-the-run-proxy.mjs"
+                ],
+                "at": "/opt/run-sql-in-my-database"
+              },
+              {
+                "package": "page-critic",
+                "paths": [
+                  "on-this-computer/gate-page-words.mjs",
+                  "do-work/gate-page-words.mjs",
+                  "do-work/judge-words.mjs",
+                  "read-data/page-words.json"
+                ],
+                "at": "/opt/page-critic"
+              },
+              {
+                "package": "reach-a-computer-with-no-open-incoming-port",
+                "paths": [
+                  "do-work/carry-a-computer.mjs",
+                  "read-data"
+                ],
+                "at": "/opt/reach-a-computer-with-no-open-incoming-port"
+              },
+              {
+                "package": "process-session",
+                "paths": [
+                  "do-work/computer-cache-folder.mjs"
+                ],
+                "at": "/opt/process-session"
+              },
+              {
+                "package": "screen-look",
+                "paths": [
+                  "do-work/check-one-look.mjs",
+                  "one-look-rules.json"
+                ],
+                "at": "/opt/screen-look"
+              },
+              {
+                "package": "browse-and-upload-my-files",
+                "paths": [
+                  "do-work/send-a-file-to-a-namespace.mjs",
+                  "do-work/send-retry.mjs",
+                  "do-work/send-window.mjs",
+                  "send-settings.json"
+                ],
+                "at": "/opt/browse-and-upload-my-files"
+              },
+              {
+                "package": "run-sql-in-my-database",
+                "paths": [
+                  "read-data/sql-here.json"
+                ],
+                "at": "/opt/run-sql-in-my-database"
+              },
+              {
+                "package": "running-programs",
+                "paths": [
+                  "read-data/process-snapshot.mjs",
+                  "read-data/running-programs.json"
+                ],
+                "at": "/opt/running-programs"
+              }
+            ]
+          },
+          "packages": {
+            "node_modules/@noble/hashes": {
+              "version": "2.4.0",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/@noble/hashes/-/hashes-2.4.0.tgz",
+                  "blake3": "6af7788e29bad9e404a61eb5b6417187ae3b245b379d2875630631fc7617ebc3",
+                  "checked_against": "https://registry.npmjs.org/@noble/hashes/2.4.0"
+                }
+              }
+            }
+          },
+          "session": {
+            "calls": true,
+            "keep_open": false,
+            "runs": {
+              "call": "held-engine-phase",
+              "start_on": [
+                "operation",
+                "session_id",
+                "session_deadline_ms",
+                "source_bundle",
+                "source_identity",
+                "renderer_commit",
+                "baseline_commit",
+                "artifact",
+                "artifact_identity",
+                "host",
+                "ssh_credential_name",
+                "credential_name",
+                "computer",
+                "holder_nonce",
+                "before_identity",
+                "after_identity",
+                "request_identity",
+                "snapshots"
+              ]
+            }
+          },
+          "records": {
+            "fd": 4,
+            "runs": [
+              "tool:verify-a-computer-row-hold"
+            ]
+          },
+          "programs": {
+            "git": {
+              "search": "git",
+              "search_path": [
+                "/Library/Developer/CommandLineTools/usr/bin",
+                "/Applications/Xcode.app/Contents/Developer/usr/bin",
+                "/opt/homebrew/bin",
+                "/usr/local/bin",
+                "/usr/bin"
+              ]
+            },
+            "ssh": {
+              "search": "ssh",
+              "search_path": [
+                "/usr/bin",
+                "/opt/homebrew/bin",
+                "/usr/local/bin"
+              ]
+            },
+            "nc": {
+              "search": "nc",
+              "search_path": [
+                "/usr/bin",
+                "/opt/homebrew/bin",
+                "/usr/local/bin"
+              ]
+            }
+          },
+          "key": [
+            {
+              "secret_name_from_input": "ssh_credential_name",
+              "mount_path": "/run/held/row-ssh-key",
+              "only_when": {
+                "input": "ssh_credential_name",
+                "present": true
+              }
+            }
+          ],
+          "request_file": {
+            "fields": [
+              "snapshots"
+            ]
+          }
+        },
+        "result_selector": "$",
+        "verify": [
+          {
+            "kind": "sample-run",
+            "input": {
+              "operation": "contract"
+            },
+            "stdin": "{\"operation\":\"contract\"}\n"
+          }
+        ],
+        "needs": {
+          "expected_seconds": 30,
+          "memory_mb": 768,
+          "max_input_bytes": 1073741824
+        },
+        "maker": "maker:start-a-computer",
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "provenance": {
+          "source": "Contained execution of the existing canonical computer row owner. The canonical apply, lock and renderer remain unchanged. Tests and bounded transport documentation are in this folder."
+        }
+      }
+    },
+    {
+      "payload": {
+        "uses_tools": [
+          "trillion-workshop/administer-a-rented-host",
+          "trillion-workshop/better-auth-official",
+          "trillion-workshop/browse-and-upload-my-files",
+          "trillion-workshop/browse-public-page",
+          "trillion-workshop/choose-and-publish-screen-looks",
+          "trillion-workshop/connect-a-service-and-seal-its-key",
+          "trillion-workshop/content-identity",
+          "trillion-workshop/formula-engine",
+          "trillion-workshop/judge-words",
+          "trillion-workshop/keep-a-caddy-front-door-on-a-computer",
+          "trillion-workshop/keep-a-postgres-database-on-a-computer",
+          "trillion-workshop/keep-an-engine-on-a-computer",
+          "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
+          "trillion-workshop/move-a-place-to-a-commit",
+          "trillion-workshop/move-records-through-declared-states",
+          "trillion-workshop/move-the-public-door",
+          "trillion-workshop/page-critic",
+          "trillion-workshop/plan-tasks-and-todo-lists",
+          "trillion-workshop/process-session",
+          "trillion-workshop/reach-a-computer-with-no-open-incoming-port",
+          "trillion-workshop/records-door",
+          "trillion-workshop/refuse-requests-to-private-addresses",
+          "trillion-workshop/render-a-workflow-file-from-its-row",
+          "trillion-workshop/require-that-a-workflow-steps-ai-answer-comes",
+          "trillion-workshop/run-sql-in-my-database",
+          "trillion-workshop/run-work-later-or-on-a-repeat",
+          "trillion-workshop/running-programs",
+          "trillion-workshop/screen-arrangement",
+          "trillion-workshop/screen-look",
+          "trillion-workshop/screen-looks",
+          "trillion-workshop/see-what-is-being-worked-on",
+          "trillion-workshop/shared-code",
+          "trillion-workshop/social-posts",
+          "trillion-workshop/traffic-attribution",
+          "trillion-workshop/ui",
+          "trillion-workshop/use-your-tools-from-a-shell",
+          "trillion-workshop/watch-my-sources",
+          "trillion-workshop/workflows",
+          "trillion-workshop/workspace-screens",
+          "trillion-workshop/write-a-job-done-in-several-steps-have"
+        ],
+        "kind": "ai-tool-descriptor",
+        "id": "tool:measure-an-engine-apply",
+        "label": "Measure an engine apply",
+        "job": "Measure every public resource-metadata response while one engine release is applied",
+        "description": "Internal no-secret helper of tool:apply-a-computer-row. Uses the exact approved canonical probe in one bounded native calls session. start returns only after clean completed real responses; stop returns that same process\u2019s actual totals. Its immutable lifetime of at most twelve minutes survives restart. Disconnect and deadline stop the probe. A replacement process refuses stop because it has no samples. Only one HTTPS protected-resource metadata URL and its same-origin /mcp resource are accepted.",
+        "status": "active",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "operation": {
+              "enum": [
+                "contract"
+              ]
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{16,96}$"
+            },
+            "session_deadline_ms": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "source_bundle": {
+              "type": "string",
+              "pattern": "^1f:[0-9a-f]{64}$",
+              "format": "namespace-file"
+            },
+            "source_identity": {
+              "type": "string",
+              "pattern": "^1f:[0-9a-f]{64}$"
+            },
+            "renderer_commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "baseline_commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "urls": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 1,
+              "items": {
+                "type": "string"
+              }
+            },
+            "expected_resource": {
+              "type": "string"
+            },
+            "phase": {
+              "enum": [
+                "start",
+                "stop"
+              ]
+            },
+            "call_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{1,128}$"
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "anyOf": [
+            {
+              "required": [
+                "contract"
+              ]
+            },
+            {
+              "required": [
+                "started",
+                "session_id",
+                "source_identity"
+              ]
+            },
+            {
+              "required": [
+                "sent",
+                "ok",
+                "failed",
+                "retried",
+                "slow",
+                "started",
+                "stopped"
+              ]
+            }
+          ]
+        },
+        "invoke": {
+          "kind": "container",
+          "max_run_ms": 780000,
+          "may_reach": [],
+          "workdir": "/opt/start-a-computer",
+          "run": [
+            "node",
+            "/opt/start-a-computer/do-work/contained-probe.mjs",
+            {
+              "fill": {
+                "from": "input"
+              }
+            }
+          ],
+          "files": {
+            "package_files": [
+              {
+                "package": "start-a-computer",
+                "paths": [
+                  "do-work",
+                  "read-data"
+                ],
+                "at": "/opt/start-a-computer"
+              },
+              {
+                "package": "content-identity",
+                "paths": [
+                  "read-data"
+                ],
+                "at": "/opt/content-identity"
+              },
+              {
+                "packages": [
+                  "node_modules/@noble/hashes"
+                ],
+                "paths": [
+                  "LICENSE",
+                  "package.json",
+                  "blake3.js",
+                  "blake2.js",
+                  "_blake.js",
+                  "_md.js",
+                  "_u64.js",
+                  "utils.js"
+                ],
+                "at": "/opt/node_modules/@noble/hashes"
+              },
+              {
+                "package": "administer-a-rented-host",
+                "paths": [
+                  "do-work/administration-arguments.mjs"
+                ],
+                "at": "/opt/administer-a-rented-host"
+              },
+              {
+                "package": "records-door",
+                "paths": [
+                  "read-data"
+                ],
+                "at": "/opt/records-door"
+              },
+              {
+                "package": "move-the-public-door",
+                "paths": [
+                  "do-work/portable-dns-cutover.mjs"
+                ],
+                "at": "/opt/move-the-public-door"
+              },
+              {
+                "package": "run-sql-in-my-database",
+                "paths": [
+                  "do-work/sql-reader.mjs",
+                  "do-work/through-the-run-proxy.mjs"
+                ],
+                "at": "/opt/run-sql-in-my-database"
+              },
+              {
+                "package": "page-critic",
+                "paths": [
+                  "on-this-computer/gate-page-words.mjs",
+                  "do-work/gate-page-words.mjs",
+                  "do-work/judge-words.mjs",
+                  "read-data/page-words.json"
+                ],
+                "at": "/opt/page-critic"
+              },
+              {
+                "package": "reach-a-computer-with-no-open-incoming-port",
+                "paths": [
+                  "do-work/carry-a-computer.mjs",
+                  "read-data"
+                ],
+                "at": "/opt/reach-a-computer-with-no-open-incoming-port"
+              },
+              {
+                "package": "process-session",
+                "paths": [
+                  "do-work/computer-cache-folder.mjs"
+                ],
+                "at": "/opt/process-session"
+              },
+              {
+                "package": "screen-look",
+                "paths": [
+                  "do-work/check-one-look.mjs",
+                  "one-look-rules.json"
+                ],
+                "at": "/opt/screen-look"
+              },
+              {
+                "package": "browse-and-upload-my-files",
+                "paths": [
+                  "do-work/send-a-file-to-a-namespace.mjs",
+                  "do-work/send-retry.mjs",
+                  "do-work/send-window.mjs",
+                  "send-settings.json"
+                ],
+                "at": "/opt/browse-and-upload-my-files"
+              },
+              {
+                "package": "run-sql-in-my-database",
+                "paths": [
+                  "read-data/sql-here.json"
+                ],
+                "at": "/opt/run-sql-in-my-database"
+              },
+              {
+                "package": "running-programs",
+                "paths": [
+                  "read-data/process-snapshot.mjs",
+                  "read-data/running-programs.json"
+                ],
+                "at": "/opt/running-programs"
+              }
+            ]
+          },
+          "packages": {
+            "node_modules/@noble/hashes": {
+              "version": "2.4.0",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/@noble/hashes/-/hashes-2.4.0.tgz",
+                  "blake3": "6af7788e29bad9e404a61eb5b6417187ae3b245b379d2875630631fc7617ebc3",
+                  "checked_against": "https://registry.npmjs.org/@noble/hashes/2.4.0"
+                }
+              }
+            }
+          },
+          "session": {
+            "calls": true,
+            "keep_open": false,
+            "runs": {
+              "call": "engine-probe-phase",
+              "start_on": [
+                "operation",
+                "session_id",
+                "session_deadline_ms",
+                "source_bundle",
+                "source_identity",
+                "renderer_commit",
+                "baseline_commit",
+                "urls",
+                "expected_resource"
+              ]
+            }
+          },
+          "programs": {
+            "git": {
+              "search": "git",
+              "search_path": [
+                "/Library/Developer/CommandLineTools/usr/bin",
+                "/Applications/Xcode.app/Contents/Developer/usr/bin",
+                "/opt/homebrew/bin",
+                "/usr/local/bin",
+                "/usr/bin"
+              ]
+            }
+          },
+          "public_read": true
+        },
+        "result_selector": "$",
+        "verify": [
+          {
+            "kind": "sample-run",
+            "input": {
+              "operation": "contract"
+            },
+            "stdin": "{\"operation\":\"contract\"}\n"
+          }
+        ],
+        "needs": {
+          "expected_seconds": 30,
+          "memory_mb": 384,
+          "max_input_bytes": 536870912
+        },
+        "maker": "maker:start-a-computer",
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "provenance": {
+          "source": "Contained execution of the existing canonical computer row owner. The canonical apply, lock and renderer remain unchanged. Tests and bounded transport documentation are in this folder."
+        }
+      }
+    },
+    {
+      "payload": {
+        "uses_tools": [
+          "trillion-workshop/administer-a-rented-host",
+          "trillion-workshop/better-auth-official",
+          "trillion-workshop/browse-and-upload-my-files",
+          "trillion-workshop/browse-public-page",
+          "trillion-workshop/choose-and-publish-screen-looks",
+          "trillion-workshop/connect-a-service-and-seal-its-key",
+          "trillion-workshop/content-identity",
+          "trillion-workshop/formula-engine",
+          "trillion-workshop/judge-words",
+          "trillion-workshop/keep-a-caddy-front-door-on-a-computer",
+          "trillion-workshop/keep-a-postgres-database-on-a-computer",
+          "trillion-workshop/keep-an-engine-on-a-computer",
+          "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
+          "trillion-workshop/move-a-place-to-a-commit",
+          "trillion-workshop/move-records-through-declared-states",
+          "trillion-workshop/move-the-public-door",
+          "trillion-workshop/page-critic",
+          "trillion-workshop/plan-tasks-and-todo-lists",
+          "trillion-workshop/process-session",
+          "trillion-workshop/reach-a-computer-with-no-open-incoming-port",
+          "trillion-workshop/records-door",
+          "trillion-workshop/refuse-requests-to-private-addresses",
+          "trillion-workshop/render-a-workflow-file-from-its-row",
+          "trillion-workshop/require-that-a-workflow-steps-ai-answer-comes",
+          "trillion-workshop/run-sql-in-my-database",
+          "trillion-workshop/run-work-later-or-on-a-repeat",
+          "trillion-workshop/running-programs",
+          "trillion-workshop/screen-arrangement",
+          "trillion-workshop/screen-look",
+          "trillion-workshop/screen-looks",
+          "trillion-workshop/see-what-is-being-worked-on",
+          "trillion-workshop/shared-code",
+          "trillion-workshop/social-posts",
+          "trillion-workshop/traffic-attribution",
+          "trillion-workshop/ui",
+          "trillion-workshop/use-your-tools-from-a-shell",
+          "trillion-workshop/watch-my-sources",
+          "trillion-workshop/workflows",
+          "trillion-workshop/workspace-screens",
+          "trillion-workshop/write-a-job-done-in-several-steps-have"
+        ],
+        "kind": "ai-tool-descriptor",
+        "id": "tool:verify-a-computer-row-hold",
+        "label": "Verify a computer row hold",
+        "job": "Verify the live canonical row hold immediately before one engine command",
+        "description": "Fixed read-only DB helper of tool:run-a-held-engine-phase. One fixed query must observe the canonical exclusive advisory lock, current holder nonce, exact current computer-row identity and optional exact site-setting identity. It neither takes nor extends a lock. Each proof must finish within its absolute deadline of at most ten seconds and is an observation, never a lease. No SQL, relation name, connection value, row contents or holder marker is returned. The canonical hold cannot fence arbitrary unrelated host writers.",
+        "status": "active",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "operation": {
+              "enum": [
+                "contract"
+              ]
+            },
+            "computer": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{1,128}$"
+            },
+            "holder_nonce": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "row_identity": {
+              "type": "string",
+              "pattern": "^1f:[0-9a-f]{64}$"
+            },
+            "site_identity": {
+              "type": "string",
+              "pattern": "^1f:[0-9a-f]{64}$"
+            },
+            "credential_name": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{1,128}$"
+            },
+            "deadline_ms": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "anyOf": [
+            {
+              "required": [
+                "contract"
+              ]
+            },
+            {
+              "required": [
+                "held",
+                "row_matches",
+                "checked_at"
+              ]
+            }
+          ]
+        },
+        "invoke": {
+          "kind": "container",
+          "max_run_ms": 15000,
+          "may_reach": [],
+          "workdir": "/opt/start-a-computer",
+          "run": [
+            "node",
+            "/opt/start-a-computer/do-work/verify-contained-hold.mjs"
+          ],
+          "files": {
+            "package_files": [
+              {
+                "package": "start-a-computer",
+                "paths": [
+                  "do-work",
+                  "read-data"
+                ],
+                "at": "/opt/start-a-computer"
+              },
+              {
+                "package": "content-identity",
+                "paths": [
+                  "read-data"
+                ],
+                "at": "/opt/content-identity"
+              },
+              {
+                "packages": [
+                  "node_modules/@noble/hashes"
+                ],
+                "paths": [
+                  "LICENSE",
+                  "package.json",
+                  "blake3.js",
+                  "blake2.js",
+                  "_blake.js",
+                  "_md.js",
+                  "_u64.js",
+                  "utils.js"
+                ],
+                "at": "/opt/node_modules/@noble/hashes"
+              },
+              {
+                "packages": [
+                  "node_modules/pg"
+                ],
+                "paths": [
+                  "."
+                ],
+                "at": "/opt/node_modules/pg"
+              },
+              {
+                "packages": [
+                  "node_modules/pg-connection-string"
+                ],
+                "paths": [
+                  "."
+                ],
+                "at": "/opt/node_modules/pg-connection-string"
+              },
+              {
+                "packages": [
+                  "node_modules/pg-pool"
+                ],
+                "paths": [
+                  "."
+                ],
+                "at": "/opt/node_modules/pg-pool"
+              },
+              {
+                "packages": [
+                  "node_modules/pg-protocol"
+                ],
+                "paths": [
+                  "."
+                ],
+                "at": "/opt/node_modules/pg-protocol"
+              },
+              {
+                "packages": [
+                  "node_modules/pg-types"
+                ],
+                "paths": [
+                  "."
+                ],
+                "at": "/opt/node_modules/pg-types"
+              },
+              {
+                "packages": [
+                  "node_modules/pg-int8"
+                ],
+                "paths": [
+                  "."
+                ],
+                "at": "/opt/node_modules/pg-int8"
+              },
+              {
+                "packages": [
+                  "node_modules/postgres-array"
+                ],
+                "paths": [
+                  "."
+                ],
+                "at": "/opt/node_modules/postgres-array"
+              },
+              {
+                "packages": [
+                  "node_modules/postgres-bytea"
+                ],
+                "paths": [
+                  "."
+                ],
+                "at": "/opt/node_modules/postgres-bytea"
+              },
+              {
+                "packages": [
+                  "node_modules/postgres-date"
+                ],
+                "paths": [
+                  "."
+                ],
+                "at": "/opt/node_modules/postgres-date"
+              },
+              {
+                "packages": [
+                  "node_modules/postgres-interval"
+                ],
+                "paths": [
+                  "."
+                ],
+                "at": "/opt/node_modules/postgres-interval"
+              },
+              {
+                "packages": [
+                  "node_modules/xtend"
+                ],
+                "paths": [
+                  "."
+                ],
+                "at": "/opt/node_modules/xtend"
+              },
+              {
+                "packages": [
+                  "node_modules/pgpass"
+                ],
+                "paths": [
+                  "."
+                ],
+                "at": "/opt/node_modules/pgpass"
+              },
+              {
+                "packages": [
+                  "node_modules/split2"
+                ],
+                "paths": [
+                  "."
+                ],
+                "at": "/opt/node_modules/split2"
+              },
+              {
+                "package": "run-sql-in-my-database",
+                "paths": [
+                  "do-work/through-the-run-proxy.mjs"
+                ],
+                "at": "/opt/run-sql-in-my-database"
+              },
+              {
+                "package": "administer-a-rented-host",
+                "paths": [
+                  "do-work/administration-arguments.mjs"
+                ],
+                "at": "/opt/administer-a-rented-host"
+              },
+              {
+                "package": "move-the-public-door",
+                "paths": [
+                  "do-work/portable-dns-cutover.mjs"
+                ],
+                "at": "/opt/move-the-public-door"
+              },
+              {
+                "package": "page-critic",
+                "paths": [
+                  "do-work/gate-page-words.mjs",
+                  "do-work/judge-words.mjs",
+                  "on-this-computer/gate-page-words.mjs",
+                  "read-data/page-words.json"
+                ],
+                "at": "/opt/page-critic"
+              },
+              {
+                "package": "process-session",
+                "paths": [
+                  "do-work/computer-cache-folder.mjs"
+                ],
+                "at": "/opt/process-session"
+              },
+              {
+                "package": "reach-a-computer-with-no-open-incoming-port",
+                "paths": [
+                  "do-work/carry-a-computer.mjs"
+                ],
+                "at": "/opt/reach-a-computer-with-no-open-incoming-port"
+              },
+              {
+                "package": "records-door",
+                "paths": [
+                  "read-data/byte-pages.mjs",
+                  "read-data/large-file.json",
+                  "read-data/raw-pieces.mjs",
+                  "read-data/records-door.mjs",
+                  "read-data/settled-write.mjs"
+                ],
+                "at": "/opt/records-door"
+              },
+              {
+                "package": "run-sql-in-my-database",
+                "paths": [
+                  "do-work/sql-reader.mjs",
+                  "read-data/sql-here.json"
+                ],
+                "at": "/opt/run-sql-in-my-database"
+              },
+              {
+                "package": "running-programs",
+                "paths": [
+                  "read-data/process-snapshot.mjs",
+                  "read-data/running-programs.json"
+                ],
+                "at": "/opt/running-programs"
+              },
+              {
+                "package": "screen-look",
+                "paths": [
+                  "do-work/check-one-look.mjs",
+                  "one-look-rules.json"
+                ],
+                "at": "/opt/screen-look"
+              }
+            ]
+          },
+          "packages": {
+            "node_modules/@noble/hashes": {
+              "version": "2.4.0",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/@noble/hashes/-/hashes-2.4.0.tgz",
+                  "blake3": "6af7788e29bad9e404a61eb5b6417187ae3b245b379d2875630631fc7617ebc3",
+                  "checked_against": "https://registry.npmjs.org/@noble/hashes/2.4.0"
+                }
+              }
+            },
+            "node_modules/pg": {
+              "version": "8.23.1",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/pg/-/pg-8.23.1.tgz",
+                  "blake3": "d9fa473dbb66d6ebb3f9ed639504645825d90f0e581940545e394b97d540b827",
+                  "checked_against": "https://registry.npmjs.org/pg/8.23.1"
+                }
+              }
+            },
+            "node_modules/pg-connection-string": {
+              "version": "2.14.1",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/pg-connection-string/-/pg-connection-string-2.14.1.tgz",
+                  "blake3": "3ebf322e73fbb3789b12506529485c3d34d2e0b496fa8b57ae0237dbfd605965",
+                  "checked_against": "https://registry.npmjs.org/pg-connection-string/2.14.1"
+                }
+              }
+            },
+            "node_modules/pg-pool": {
+              "version": "3.14.0",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/pg-pool/-/pg-pool-3.14.0.tgz",
+                  "blake3": "936d28ee7461005bc3b8fdb2003e6333a7079d654e21fa3f83fb85f1fe08cd1e",
+                  "checked_against": "https://registry.npmjs.org/pg-pool/3.14.0"
+                }
+              }
+            },
+            "node_modules/pg-protocol": {
+              "version": "1.16.1",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/pg-protocol/-/pg-protocol-1.16.1.tgz",
+                  "blake3": "3604bc8340c62cb2451d63bf49496831fcf157a0da3c759f3794f64223a4bbb4",
+                  "checked_against": "https://registry.npmjs.org/pg-protocol/1.16.1"
+                }
+              }
+            },
+            "node_modules/pg-types": {
+              "version": "2.2.0",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/pg-types/-/pg-types-2.2.0.tgz",
+                  "blake3": "6c9524b7c592b94d3aad0399acf47ddf22c1eb53a24b9ae3ab14d4180a572945",
+                  "checked_against": "https://registry.npmjs.org/pg-types/2.2.0"
+                }
+              }
+            },
+            "node_modules/pg-int8": {
+              "version": "1.0.1",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/pg-int8/-/pg-int8-1.0.1.tgz",
+                  "blake3": "8f4971d42324eae73a49354f8e120dce0a6a95e159316a753558fc4644512efa",
+                  "checked_against": "https://registry.npmjs.org/pg-int8/1.0.1"
+                }
+              }
+            },
+            "node_modules/postgres-array": {
+              "version": "2.0.0",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/postgres-array/-/postgres-array-2.0.0.tgz",
+                  "blake3": "71fc338a8920999897cbaf581dc843d4ff3a910fe478f863b12c8a5da3dc0836",
+                  "checked_against": "https://registry.npmjs.org/postgres-array/2.0.0"
+                }
+              }
+            },
+            "node_modules/postgres-bytea": {
+              "version": "1.0.1",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/postgres-bytea/-/postgres-bytea-1.0.1.tgz",
+                  "blake3": "d1b058156ca51001e64ebe0efea72ef9befe365ba66b4731f5b591052f060553",
+                  "checked_against": "https://registry.npmjs.org/postgres-bytea/1.0.1"
+                }
+              }
+            },
+            "node_modules/postgres-date": {
+              "version": "1.0.7",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/postgres-date/-/postgres-date-1.0.7.tgz",
+                  "blake3": "005396786ab1c87c62c9f2422040e90711000bdf26d3d673e1073b9972e1a079",
+                  "checked_against": "https://registry.npmjs.org/postgres-date/1.0.7"
+                }
+              }
+            },
+            "node_modules/postgres-interval": {
+              "version": "1.2.0",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/postgres-interval/-/postgres-interval-1.2.0.tgz",
+                  "blake3": "24a6078fab15e22e6ffc864acab92746d6bfcb0ee9569b0c2bed3d1fc12856f2",
+                  "checked_against": "https://registry.npmjs.org/postgres-interval/1.2.0"
+                }
+              }
+            },
+            "node_modules/xtend": {
+              "version": "4.0.2",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/xtend/-/xtend-4.0.2.tgz",
+                  "blake3": "3ac366571ec5d13e6beb846cd1eeb69193d47d833a19f6cada5ccdd0fcb0a8be",
+                  "checked_against": "https://registry.npmjs.org/xtend/4.0.2"
+                }
+              }
+            },
+            "node_modules/pgpass": {
+              "version": "1.0.5",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/pgpass/-/pgpass-1.0.5.tgz",
+                  "blake3": "d0f6f693abc27625c5ef62c1e75aa91cf0cf2769f74908bbdc541f748ad67a2d",
+                  "checked_against": "https://registry.npmjs.org/pgpass/1.0.5"
+                }
+              }
+            },
+            "node_modules/split2": {
+              "version": "4.2.0",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/split2/-/split2-4.2.0.tgz",
+                  "blake3": "5e0899c8843b75de6d7326c029931a636b3d19e854d05e53967ffde6d6b92005",
+                  "checked_against": "https://registry.npmjs.org/split2/4.2.0"
+                }
+              }
+            }
+          },
+          "key": [
+            {
+              "secret_name_from_input": "credential_name",
+              "fd": 3,
+              "only_when": {
+                "input": "credential_name",
+                "present": true
+              }
+            }
+          ],
+          "stdout": "json",
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          }
+        },
+        "result_selector": "$",
+        "verify": [
+          {
+            "kind": "sample-run",
+            "input": {
+              "operation": "contract"
+            }
+          }
+        ],
+        "needs": {
+          "expected_seconds": 30,
+          "memory_mb": 192
+        },
+        "maker": "maker:start-a-computer",
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "provenance": {
+          "source": "Contained execution of the existing canonical computer row owner. The canonical apply, lock and renderer remain unchanged. Tests and bounded transport documentation are in this folder."
+        }
       }
     }
   ]

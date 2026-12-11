@@ -4,7 +4,6 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 import { confinementSettings, spawnConfined } from '../confined-run.mjs';
-import { programNode } from '../run-a-script.mjs';
 import { childArguments, makeHostCalls, runScript, sandboxSettings } from '../script-sandbox.mjs';
 
 const settings = sandboxSettings();
@@ -29,8 +28,7 @@ test('a script chains two host calls with a filter between them', async () => {
 
 // Runs `code` as a node program under the read-only tier, without node --permission, and returns what it printed as JSON.
 const underTier = async code => {
-  const node = programNode();
-  const child = await spawnConfined(node.path, ['--input-type=module', '--eval', code], { tier: node.tier, pin: { blake3: node.pin } });
+  const child = await spawnConfined(process.execPath, ['--input-type=module', '--eval', code], { tier: 'read-only' });
   let out = '';
   child.stdout.on('data', chunk => { out += chunk; });
   await new Promise(resolve => child.on('exit', resolve));
@@ -83,5 +81,11 @@ test('a heap that grows past the cap ends the child, and the host survives', asy
 
 test('an infinite loop is stopped by the wall clock, and the host answers', async () => {
   const result = await runScript({ settings: fast, code: 'while (true) {}' });
-  assert.match(result.error, /ran longer than|timed out/);
+  assert.equal(result.error, 'The script ran longer than 3000 ms and was stopped.');
+});
+
+test('vm\'s own stop at wall_ms is told to the parent as the timeout, never as a thrown error', () => {
+  const start = JSON.stringify({ type: 'start', code: 'while (true) {}', input: null, wall_ms: 200, libraries: {} }) + '\n';
+  const run = spawnSync(process.execPath, childArguments(64), { env: {}, encoding: 'utf8', input: start, timeout: 10000 });
+  assert.deepEqual(JSON.parse(run.stdout.split('\n')[0]), { type: 'done', timeout: true });
 });

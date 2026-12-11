@@ -38,7 +38,7 @@ import { MediaFrame } from '../../ui/show/media-frame/MediaFrame.tsx';
 import type { ResizeEdge } from '../../ui/index.ts';
 import type { NodeActionPack, NodeRef, BatchActionCapability } from '../../ui/show/node-actions/index.ts';
 import type { CanvasToolApi } from '../../ui/show/canvas-tools/index.ts';
-import type { FrameDef } from '../../ui/show/visual-layer-stack/index.ts';
+import type { CapabilityInvocation, FrameDef } from '../../ui/show/visual-layer-stack/index.ts';
 import { FolderPlus, Plus, Bookmark, Lock, ArrowLeft, Check, EyeOff, AppWindow, Sparkles, MessageSquare, ThumbsUp, Flame, Target, GitBranch, FileText, SlidersHorizontal } from 'lucide-react';
 import type { VisualLayerDescriptor, VisualLayerStackRecord } from '../../turn-frames-into-slides/read-data/visual-layer-types.ts';
 import type { AddressRef, GroupGraph } from '../../turn-frames-into-slides/read-data/group-graph.ts';

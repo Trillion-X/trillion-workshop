@@ -28,6 +28,8 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 HERE = Path(__file__).resolve()
 for candidate in (HERE.parents[2] / 'settings' / 'read-data', Path('/opt/settings/read-data')):
@@ -197,21 +199,21 @@ def mix(request: dict, settings: dict, subprocess) -> dict:
               'counts': {'voice_lines': sum(t is not None for t in VO), 'effects': len(CUES),
                          'recordings': len({c[1] for c in CUES}), 'inputs': len(labels)}}
     if loud['method'] == 'none':
-        subprocess.run(['ffmpeg', '-nostdin', '-y', '-v', 'error', *inputs, '-filter_complex', ';'.join(filters), '-map', '[pre]',
+        subprocess.run([FFMPEG, '-nostdin', '-y', '-v', 'error', *inputs, '-filter_complex', ';'.join(filters), '-map', '[pre]',
                         '-ar', '48000', '-ac', '2', str(out)], check=True)
         if not isinstance(subprocess, PlanRecorder):
             print('wrote', out, f'{DUR} s,', len(CUES), 'effects from', len(set(c[1] for c in CUES)), 'recordings')
         return answer
-    subprocess.run(['ffmpeg', '-nostdin', '-y', '-v', 'error', *inputs, '-filter_complex', ';'.join(filters), '-map', '[pre]',
+    subprocess.run([FFMPEG, '-nostdin', '-y', '-v', 'error', *inputs, '-filter_complex', ';'.join(filters), '-map', '[pre]',
                     '-ar', '48000', '-ac', '2', '-c:a', 'pcm_f32le', str(raw)], check=True)
 
     if loud['method'] == 'gain-then-limit':
         # two-pass level: measure, then one static gain to the target and a peak limiter
-        meas = subprocess.run(['ffmpeg', '-nostdin', '-v', 'info', '-i', str(raw), '-af', loud['measure'], '-f', 'null', '-'],
+        meas = subprocess.run([FFMPEG, '-nostdin', '-v', 'info', '-i', str(raw), '-af', loud['measure'], '-f', 'null', '-'],
                               capture_output=True, text=True).stderr
         m = json.loads(meas[meas.rindex('{'):meas.rindex('}') + 1])
         gain = loud['target_i'] - float(m['input_i'])
-        subprocess.run(['ffmpeg', '-nostdin', '-y', '-v', 'error', '-i', str(raw), '-af', f"volume={gain:.2f}dB,{loud['limiter']}",
+        subprocess.run([FFMPEG, '-nostdin', '-y', '-v', 'error', '-i', str(raw), '-af', f"volume={gain:.2f}dB,{loud['limiter']}",
                         '-ar', '48000', '-ac', '2', str(out)], check=True)
         raw.unlink()
         print('wrote', out, f'{DUR} s,', len(CUES), 'effects from', len(set(c[1] for c in CUES)), 'recordings')
@@ -219,7 +221,7 @@ def mix(request: dict, settings: dict, subprocess) -> dict:
 
     LOUDNORM = 'loudnorm=' + loud['loudnorm']
     def measure(extra=''):
-        r = subprocess.run(['ffmpeg', '-nostdin', '-hide_banner', '-i', str(raw), '-af', extra + LOUDNORM + ':print_format=json',
+        r = subprocess.run([FFMPEG, '-nostdin', '-hide_banner', '-i', str(raw), '-af', extra + LOUDNORM + ':print_format=json',
                             '-f', 'null', '-'], capture_output=True, text=True)
         return json.loads(re.findall(r'\{[^{}]*\}', r.stderr)[-1])
 
@@ -230,7 +232,7 @@ def mix(request: dict, settings: dict, subprocess) -> dict:
     m2 = measure(lim)
     af = (lim + f"{LOUDNORM}:linear=true:measured_I={m2['input_i']}:measured_TP={m2['input_tp']}:"
           f"measured_LRA={m2['input_lra']}:measured_thresh={m2['input_thresh']}:offset={m2['target_offset']}:print_format=json")
-    r = subprocess.run(['ffmpeg', '-nostdin', '-hide_banner', '-y', '-i', str(raw), '-af', af, '-ar', '48000', '-ac', '2', str(out)],
+    r = subprocess.run([FFMPEG, '-nostdin', '-hide_banner', '-y', '-i', str(raw), '-af', af, '-ar', '48000', '-ac', '2', str(out)],
                        capture_output=True, text=True, check=True)
     res = json.loads(re.findall(r'\{[^{}]*\}', r.stderr)[-1])
     print('loudnorm', res['normalization_type'], 'in', m['input_i'], 'LUFS -> out', res['output_i'], 'LUFS, TP', res['output_tp'], 'LRA', res['output_lra'])

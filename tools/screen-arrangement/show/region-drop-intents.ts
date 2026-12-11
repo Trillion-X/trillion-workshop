@@ -23,7 +23,7 @@
 
 import { readVisualLayerDrop, canPaintDataTransfer, type DropIntentCapability, type RegionDrop } from '../../ui'
 import { isOverSelectedRecordDropOwner } from '../../ui/show/selection'
-import { readPlaceableSurfaceSubject } from '../../ui/show/placeable-surface-intent'
+import { isOverPlaceableSurfaceFileDropOwner, readPlaceableSurfaceSubject } from '../../ui/show/placeable-surface-intent'
 import { type AddressRef, type VisualLayerDescriptor } from '../../ui/show/visual-layer-stack'
 import { controlShown } from '../../ui/show/show-rules/show-of'
 import { hasPlaceableSurface } from './placeable-surface-drag'
@@ -83,9 +83,17 @@ export function isArrangementTabDrag(dataTransfer: DataTransfer): boolean {
   return Array.from(dataTransfer.types ?? []).includes(TAB_REORDER_TYPE)
 }
 
+/** A child screen that takes this drag owns the drops inside its own bounds: one that takes selected records, or one
+ *  that takes the stored file a dragged surface carries (a message box). The arrangement neither opens a tab there nor
+ *  covers it with its drop zones. */
+export function isOverChildDropOwner(dataTransfer: DataTransfer, clientX: number, clientY: number): boolean {
+  return isOverSelectedRecordDropOwner(dataTransfer, clientX, clientY)
+    || isOverPlaceableSurfaceFileDropOwner(dataTransfer, clientX, clientY)
+}
+
 /** A tab or surface edge drop belongs to the arranger, which must stay visible above the region overlay. */
 export function isArrangementEdgeDrop(dataTransfer: DataTransfer, target: EventTarget | null, clientX: number, clientY: number): boolean {
-  if (isOverSelectedRecordDropOwner(dataTransfer, clientX, clientY)) return false
+  if (isOverChildDropOwner(dataTransfer, clientX, clientY)) return false
   if (!isArrangementTabDrag(dataTransfer) && !isArrangementSurfaceDrag(dataTransfer)) return false
   const element = target instanceof Element ? target : null
   const pane = element?.closest<HTMLElement>('[data-arrangement-pane]')
@@ -163,11 +171,11 @@ export function buildRegionDropIntents(args: RegionDropIntentArgs): DropIntentCa
       label: 'Open here',
       priority: 0,
       isDefault: true,
-      accepts: ({ dataTransfer, clientX, clientY }) => !isOverSelectedRecordDropOwner(dataTransfer, clientX, clientY)
+      accepts: ({ dataTransfer, clientX, clientY }) => !isOverChildDropOwner(dataTransfer, clientX, clientY)
         && (isArrangementSurfaceDrag(dataTransfer)
           || (Boolean(moveTab) && isArrangementTabDrag(dataTransfer))),
       apply: (drop) => {
-        if (isOverSelectedRecordDropOwner(drop.dataTransfer, drop.clientX, drop.clientY)) return false
+        if (isOverChildDropOwner(drop.dataTransfer, drop.clientX, drop.clientY)) return false
         if (isArrangementTabDrag(drop.dataTransfer)) {
           const tabId = drop.dataTransfer.getData(TAB_REORDER_TYPE)
           if (!tabId || !moveTab) return false
@@ -208,11 +216,11 @@ export function buildRegionDropIntents(args: RegionDropIntentArgs): DropIntentCa
       icon: 'expand',
       priority: 2,
       accepts: ({ dataTransfer, clientX, clientY }) => controlShown('arrangement.present-immersive')
-        && !isOverSelectedRecordDropOwner(dataTransfer, clientX, clientY)
+        && !isOverChildDropOwner(dataTransfer, clientX, clientY)
         && (isArrangementSurfaceDrag(dataTransfer)
           || (Boolean(moveTab) && isArrangementTabDrag(dataTransfer))),
       apply: async (drop) => {
-        if (isOverSelectedRecordDropOwner(drop.dataTransfer, drop.clientX, drop.clientY)) return false
+        if (isOverChildDropOwner(drop.dataTransfer, drop.clientX, drop.clientY)) return false
         // Guard on the same droppability the zone's `accepts` uses.
         const tabId = isArrangementTabDrag(drop.dataTransfer)
           ? drop.dataTransfer.getData(TAB_REORDER_TYPE)

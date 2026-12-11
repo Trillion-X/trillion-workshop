@@ -2,6 +2,9 @@
   "records": [
     {
       "payload": {
+        "uses_tools": [
+          "trillion-workshop/keep-an-elestio-firewall"
+        ],
         "kind": "ai-tool-descriptor",
         "status": "active",
         "id": "tool:keep-an-elestio-update-schedule",

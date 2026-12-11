@@ -175,7 +175,7 @@ class Detector:
     def __init__(self, path):
         self.path = path
 
-    def predict(self, frame, classes, verbose, imgsz, conf):
+    def predict(self, frame, classes, verbose, imgsz, conf, device=None):
         import numpy as np
         found = []
         for cls, mask in ((0, (frame[:, :, 0] > 200) & (frame[:, :, 1] > 200) & (frame[:, :, 2] > 200)),

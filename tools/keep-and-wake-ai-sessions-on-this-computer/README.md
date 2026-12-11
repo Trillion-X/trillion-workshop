@@ -73,3 +73,19 @@ The receipt's `not_carried` names each path.
 ## Files moved from the engine (trillion-rust, hooks)
 
 `from-the-engine-repository/` holds the engine's route for AI harness hook events byte for byte (`src/account/hooks.rs`, `hooks.json` and `hooks/`, 4,025 lines), removed from the engine on Nov 15 2026 because it is not one of the engine's five jobs. Receipt: `from-the-engine-repository/moved-from.json`. Not wired; `harness/` does this job here.
+
+## Update a running task taker's settings
+
+The existing settings owner can keep a reviewed configuration without starting another worker:
+
+```sh
+node harness/take-open-work-in-a-run.mjs --keep-settings-only --home /absolute/owner/home < settings-request.json
+```
+
+The request has exactly `settings` (the complete settings object) and `expected_sha256` (the SHA-256 of the existing `take-open-work.computer.json` bytes). The mode requires an existing regular file under the physical home and settings directory. It does not fill run placeholders, change `HOME`, read logins, import handlers or start a worker. The existing worker reads its settings again on its next pass. The answer gives the previous, written and independently read-back digests, whether the bytes changed, and `worker_started: false`; it never prints the settings.
+
+The writer takes one exclusive lock shared by all calls to `keepRunSettings`, checks the expected bytes while holding it, and publishes a complete 0600 file by atomic rename. A stale digest, active lock, malformed kept JSON or symbolic link refuses the update. An unchanged request keeps the same file. A crashed writer can leave its `.write-lock`; review the writer before removing that lock. Direct filesystem writers must use this owner to participate in its serialization. A failure after publication says `written_needs_readback`, never `not_changed`.
+
+Keep the same reviewed settings through the computer row's existing owner before applying them locally, and refuse disagreement between that row and the file. This command does not edit the row, task claims, saved rests or worker receipts. Changing a provider order does not establish provider availability or resume another task: verify the actual provider route first, and continue waiting tasks only through their existing owner.
+
+`checks/settings-only.json` runs synthetic settings and existing startup-contract checks. It updates only disposable test folders and never reads or changes this computer's actual task settings.

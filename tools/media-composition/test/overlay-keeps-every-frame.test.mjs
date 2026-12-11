@@ -13,6 +13,35 @@ const root = new URL('..', import.meta.url).pathname;
 const frameTimes = file => execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v', '-show_entries', 'frame=pts_time',
   '-of', 'csv=p=0', file], { encoding: 'utf8' }).trim().split('\n').map(line => Number(line.replace(/,$/, '')));
 
+test('an overlay laid on in slices is drawn on every frame, the first frame of each slice too', { timeout: 300_000 }, () => {
+  // Dec 8 2026: a 1092-frame cut laid on in 3 slices; the slice starting at frame 728 sought to round3(728 / 30) = 24.267 s,
+  // after that frame, and frame 728 came out with no caption
+  const work = tempFolder(join(tmpdir(), 'overlay-slices-'));
+  try {
+    const at = name => join(work, name);
+    const ff = (...args) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
+    ff('-f', 'lavfi', '-i', 'color=c=black:s=96x160:r=30:d=36.4', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', at('base.mp4'));
+    ff('-f', 'lavfi', '-i', 'color=black@0.0:s=96x160:r=30:d=36.4,format=rgba,drawbox=x=8:y=8:w=40:h=40:color=white@1:t=fill:replace=1',
+      '-c:v', 'prores_ks', '-profile:v', '4444', '-pix_fmt', 'yuva444p10le', at('overlay.mov'));
+    const edl = {
+      encode: { width: 96, height: 160, fps: '30/1', crf: 23, preset: 'veryfast' },
+      overlay_chunks: 3,
+      spine: { segments: [{ id: '00', kind: 'clip', source: at('base.mp4'), in: 0, out: 36.4, frames: 1092, muted: true }] },
+      video_overlays: [{ source_path: at('overlay.mov'), start: 0 }],
+    };
+    mkdirSync(at('work'));
+    execFileSync(process.execPath, [join(root, 'do-work/render-an-edit.mjs'), '--edl', JSON.stringify(edl),
+      '--output', at('cut.mp4'), '--workdir', at('work')], { encoding: 'utf8' });
+    const box = execFileSync('ffmpeg', ['-v', 'error', '-i', at('cut.mp4'), '-vf', 'crop=40:40:8:8,scale=1:1,format=gray',
+      '-f', 'rawvideo', '-'], { maxBuffer: 1 << 24 });
+    const missing = [...box].map((v, n) => [n, v]).filter(([, v]) => v < 200).map(([n]) => n);
+    assert.equal(box.length, 1092, 'every frame is there');
+    assert.deepEqual(missing, [], 'the overlay is drawn on every frame');
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+});
+
 test('a video overlay over a spine of clips from different clocks keeps every frame', { timeout: 300_000 }, () => {
   const work = tempFolder(join(tmpdir(), 'overlay-frames-'));
   try {

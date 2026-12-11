@@ -26,7 +26,7 @@
 import React from 'react';
 import { cn } from '../cn';
 import { ColorWheel } from '../color-wheel/ColorWheel';
-import { readMeshValue, type MeshPoint, type MeshValue } from './mesh-value';
+import { composeMeshBackground, readMeshValue, type MeshPoint, type MeshValue } from './mesh-value';
 
 // The value and its CSS live in ./mesh-value.ts, so a layer that only draws a mesh never carries this editor.
 export { composeMeshBackground, readMeshValue } from './mesh-value';

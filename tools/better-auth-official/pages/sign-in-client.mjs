@@ -15,8 +15,15 @@ import { safeNext } from './safe-next.mjs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { FormAlert } from '../../ui/show/form-alert/FormAlert.tsx';
+import { buttonClass } from '../../ui/show/button/index.ts';
+import { Icon } from '../../ui/show/icon/index.ts';
+import { Trash2 } from 'lucide-react';
 import busySentence from 'sign-in-busy-sentence';
 import { isBusy, busyWords } from './busy.mjs';
+import { TEAM_ACTIONS, invitationLink, refusedWords, teamRequest, teamsWords } from '../web/teams-guide.ts';
+import { deviceName, screenWords as accountWords } from '../web/account-guide.ts';
+import grantsWords from '../web/grants-words.json' with { type: 'json' };
+import { SHARE_REQUEST_PATHS, STATUS } from '../share-request-paths.mjs';
 
 const authBase = '/api/auth';
 const client = createAuthClient({ plugins: [passkeyClient(), emailOTPClient(), twoFactorClient()] });
@@ -212,6 +219,14 @@ async function submit(form) {
     return error ? (signedOut(error) ? toSignIn() : refusal(error)) : afterSignIn();
   }
   if (action === '/account/delete') return deleteAccount(form);
+  if (action === '/teams/make') return teamAction(TEAM_ACTIONS.makeTeam, {}, { team_name: field(form, 'team_name') });
+  if (action === '/teams/invite') {
+    const [organizationId, teamId] = field(form, 'team').split(' ');
+    return teamAction(TEAM_ACTIONS.invite, { organizationId, teamId }, { email: field(form, 'email') });
+  }
+  if (action === '/teams/join') return teamAction(TEAM_ACTIONS.accept, { invitationId: field(form, 'invitation_id') }, {});
+  if (action === '/teams/decline') return teamAction(TEAM_ACTIONS.decline, { invitationId: field(form, 'invitation_id') }, {});
+  if (action === '/grants/ask') return askToShare(form);
   if (action === '/sign-in/change-email') {
     const { error } = await client.changeEmail({ newEmail: field(form, 'new_email'), callbackURL: '/' });
     return error ? (signedOut(error) ? toSignIn() : refusal(error)) : status(words.email_change_sent);
@@ -394,6 +409,12 @@ async function disconnect(button) {
 // /account: the person's name, email and how they sign in, each with the page that changes it, and deleting the account. Deleting asks for the
 // password when the account has one; an account with none is deleted on a sign-in that is still recent (Better Auth's delete-user).
 let accountHasPassword = false;
+const accountControl = (node, variant = 'secondary', size = 'md') => {
+  node.className = buttonClass({ variant, size });
+  node.dataset.buttonFace = variant;
+  return node;
+};
+for (const node of document.querySelectorAll('[data-account-face]')) accountControl(node, node.dataset.accountFace);
 const accountRow = (heading, detail, change) => {
   const item = document.createElement('li'); item.className = 'page-item';
   const title = document.createElement('h2'); title.className = 'page-item-heading'; title.textContent = heading;
@@ -401,7 +422,7 @@ const accountRow = (heading, detail, change) => {
   item.append(title, text);
   if (change) {
     const actions = document.createElement('div'); actions.className = 'page-actions';
-    const link = document.createElement('a'); link.className = 'page-action page-action--link'; link.href = change.href; link.textContent = change.text;
+    const link = accountControl(document.createElement('a')); link.href = change.href; link.textContent = change.text;
     actions.append(link); item.append(actions);
   }
   return item;
@@ -418,28 +439,40 @@ const listRow = (heading, detail, action) => {
   return item;
 };
 const endingButton = (dataset, label) => { const button = document.createElement('button'); button.className = 'page-action'; button.type = 'button'; Object.assign(button.dataset, dataset); button.textContent = label; return button; };
+const accountAction = (dataset, label) => accountControl(endingButton(dataset, label));
 async function accountSessions(current) {
   const listed = await json(`${authBase}/list-sessions`);
   // Better Auth shows this list only to a sign-in made within its fresh window (a 403 SESSION_NOT_FRESH otherwise): the page says to
   // sign in again and comes back here, never "That did not work" (seen on /account Nov 20 2026, 6:40 AM CST).
   if (listed.status === 403) {
-    const again = document.createElement('a'); again.className = 'page-action page-action--link';
+    const again = accountControl(document.createElement('a'));
     again.href = `/sign-in?${new URLSearchParams({ next: location.pathname + location.search })}`; again.textContent = words.account_sessions_confirm_action;
     return document.querySelector('[data-fill-list="sessions"]').replaceChildren(listRow(words.account_sessions_confirm, '', again));
   }
   if (!listed.ok) return refusal(listed, words.failed);
-  document.querySelector('[data-fill-list="sessions"]').replaceChildren(...listed.data.map(found => listRow(
-    found.token === current ? words.account_session_this : words.account_session_other,
-    words.account_session_signed_in.replace('{when}', when(found.createdAt)),
-    found.token === current ? null : endingButton({ sessionEnd: found.token }, words.account_session_end))));
+  document.querySelector('[data-fill-list="sessions"]').replaceChildren(...listed.data.map(found => {
+    const here = found.token === current;
+    const action = here ? document.createElement('span') : accountAction({ sessionEnd: found.token }, words.account_session_end);
+    if (here) {
+      action.className = 'page-item-meta page-item-meta--good';
+      action.textContent = accountWords.this_device;
+    }
+    const name = found.userAgent ? deviceName(found.userAgent) : here ? words.account_session_this : words.account_session_other;
+    return listRow(name, words.account_session_signed_in.replace('{when}', when(found.createdAt)), action);
+  }));
 }
 function accountPasskeys(passkeys) {
   const none = document.querySelector('[data-fill-list="passkeys"]');
   if (!passkeys.length) return none.replaceChildren(listRow(words.account_passkeys_none));
-  none.replaceChildren(...passkeys.map(passkey => listRow(
-    passkey.name || words.account_passkey_unnamed,
-    words.account_passkey_made.replace('{when}', when(passkey.createdAt)),
-    endingButton({ passkeyRemove: passkey.id }, words.account_passkey_remove))));
+  const markup = renderToStaticMarkup(createElement(Icon, { icon: Trash2, size: 'lg' }));
+  const trash = new DOMParser().parseFromString(markup, 'image/svg+xml').documentElement;
+  none.replaceChildren(...passkeys.map(passkey => {
+    const remove = accountControl(endingButton({ passkeyRemove: passkey.id }, words.account_passkey_remove), 'danger-hover', 'icon');
+    remove.setAttribute('aria-label', words.account_passkey_remove);
+    remove.title = words.account_passkey_remove;
+    remove.replaceChildren(trash.cloneNode(true));
+    return listRow(passkey.name || words.account_passkey_unnamed, words.account_passkey_made.replace('{when}', when(passkey.createdAt)), remove);
+  }));
 }
 async function accountKeys() {
   const listed = await json(`${authBase}/api-key/list`);
@@ -447,7 +480,7 @@ async function accountKeys() {
   document.querySelector('[data-fill-list="keys"]').replaceChildren(...(listed.data.apiKeys ?? []).map(key => listRow(
     key.name || words.account_key_unnamed,
     words.account_key_made.replace('{when}', when(key.createdAt)),
-    endingButton({ keyOff: key.id }, words.account_key_off))));
+    accountAction({ keyOff: key.id }, words.account_key_off))));
 }
 // Each of these ends one line and takes it off the list; a refusal says so in the status box (busy, or try again).
 async function endSession(button) {
@@ -600,9 +633,150 @@ document.addEventListener('click', event => {
   finish();
 });
 
+// /teams: the person's teams and invitations, read from the sign-in's own organization plugin (organization/list, get-full-organization,
+// list-team-members, list-user-invitations) and changed through it with the routes web/teams-guide.ts plans (teamRequest), the planner and
+// words the Workspace's Teams screen uses too. A team is one organization with its one team. The controls are the section's own forms
+// (teams.html); this fills their words, the invitation they act on and the teams the invite form offers, and draws the teams as text rows.
+// An invitation's link is this page with ?invitation=<id>, the address the invitation email names (settings.teams.invitation_url).
+const T = teamsWords;
+const manages = role => String(role).split(',').some(one => ['owner', 'admin'].includes(one.trim()));
+const teamWhen = iso => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+const teamFill = (template, values) => template.replace(/\{(\w+)\}/g, (gap, key) => values[key] ?? gap);
+async function readTeam(organization, myId) {
+  const full = (await json(`${authBase}/organization/get-full-organization?${new URLSearchParams({ organizationId: organization.id })}`)).data;
+  const team = [...(full?.teams ?? [])].sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))[0];
+  if (!team) return null;
+  const inTeam = new Set(((await json(`${authBase}/organization/list-team-members?${new URLSearchParams({ teamId: team.id })}`)).data ?? []).map(row => row.userId));
+  return {
+    organizationId: full.id, teamId: team.id, name: full.name,
+    owns: manages(full.members.find(member => member.userId === myId)?.role ?? 'member'),
+    people: full.members.filter(member => inTeam.has(member.userId)).map(member => member.user.name?.trim() || member.user.email),
+    pending: full.invitations.filter(one => one.status === 'pending' && String(one.teamId ?? '').split(',').includes(team.id)),
+  };
+}
+async function teamsPage() {
+  for (const node of document.querySelectorAll('[data-teams-word]')) node.textContent = T[node.dataset.teamsWord];
+  const session = await signedInPerson();
+  if (!session) return;
+  const me = session.user;
+  const here = `${location.origin}${location.pathname}`;
+  const organizations = await json(`${authBase}/organization/list`);
+  if (!organizations.ok) return refusal(organizations, T.load_failed, 'try-again');
+  const teams = (await Promise.all(organizations.data.map(organization => readTeam(organization, me.id)))).filter(Boolean);
+  document.querySelector('[data-fill-list="teams"]').replaceChildren(...(teams.length ? teams.map(team => {
+    const row = listRow(team.name, teamFill(T.team_line, { people: team.people.join(', ') }));
+    for (const invitation of team.owns ? team.pending : []) {
+      const line = document.createElement('p'); line.className = 'page-item-detail';
+      line.textContent = teamFill(T.pending_line, { email: invitation.email, link: invitationLink(here, invitation.id) });
+      row.append(line);
+    }
+    return row;
+  }) : [listRow(T.teams_empty, '')]));
+  const owned = teams.filter(team => team.owns);
+  document.querySelector('[data-teams-invite]').hidden = !owned.length;
+  document.querySelector('[name="team"]').replaceChildren(...owned.map(team => new Option(team.name, `${team.organizationId} ${team.teamId}`)));
+  if (!me.emailVerified) {
+    document.querySelector('[data-teams-prove]').href = `/sign-in?${new URLSearchParams({ next: location.pathname + location.search })}`;
+    document.querySelector('[data-teams-unproven]').hidden = false;
+    document.querySelector('[data-teams-invited]').hidden = true;
+    return;
+  }
+  // The invitation this page acts on: the one its link names, else the person's first; joining or declining it shows the next.
+  const invited = (await json(`${authBase}/organization/list-user-invitations`)).data ?? [];
+  const chosen = invited.find(one => one.id === query.get('invitation')) ?? invited[0];
+  document.querySelector('[data-teams-invited]').hidden = !chosen;
+  if (!chosen) return;
+  document.querySelector('[data-teams-invitation]').textContent = teamFill(T.invitation_line, { team: chosen.organizationName, when: teamWhen(chosen.expiresAt) });
+  for (const box of document.querySelectorAll('[data-teams-invited] [name="invitation_id"]')) box.value = chosen.id;
+}
+// One change to a team, sent to the route teamRequest plans; the page is read again after it, so what it shows is what the sign-in holds.
+async function teamAction(kind, body, values) {
+  const planned = teamRequest(kind, body, values, Array.from(crypto.getRandomValues(new Uint8Array(4)), byte => byte.toString(16).padStart(2, '0')).join(''));
+  if ('problem' in planned) return fail(planned.problem);
+  const answer = await post(`${authBase}${planned.path}`, planned.body);
+  if (answer.status === 401) return toSignIn();
+  await teamsPage();
+  if (!answer.ok) return fail(refusedWords(answer.data?.code, answer.status), 'try-again');
+  if (kind === TEAM_ACTIONS.invite && answer.data?.id) status(`${teamFill(T.invited_reveal, { email: String(planned.body.email) })}: ${invitationLink(`${location.origin}${location.pathname}`, answer.data.id)}`);
+}
+
+// /grants: the share requests waiting for this person's decision, the ones they decided and the ones they asked (share-requests.mjs,
+// SHARE_REQUEST_PATHS). Each waiting request is a row with Allow and Refuse; Allow keeps the grant at the person's computer through the
+// sign-in, with their own pass, and the page is read again after each decision, so what it shows is what the sign-in holds. A member of a
+// team someone else owns may ask that owner for a tool from the form below the lists.
+const G = grantsWords;
+const grantFill = (template, values) => template.replace(/\{(\w+)\}/g, (gap, key) => values[key] ?? gap);
+const personName = person => person?.name || person?.email || '';
+const grantWhen = iso => (iso ? new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '');
+const requestValues = request => ({ person: personName(request.asked_by), tool: request.tool, computer: request.computer, team: request.team?.name ?? request.team?.id,
+  when: grantWhen(request.decided_at ?? request.asked_at), status: G.status_words[request.status] ?? request.status });
+const decideButton = (request, decision) => {
+  const button = endingButton({ grantDecide: decision, requestId: request.id }, G[decision]);
+  if (decision === 'refuse') button.className = 'page-action page-action--link';
+  return button;
+};
+const waitingRow = request => {
+  const values = requestValues(request);
+  const row = listRow(grantFill(G.request_title, values), grantFill(G.request_detail, values));
+  if (request.said) { const line = document.createElement('p'); line.className = 'page-item-detail'; line.textContent = grantFill(G.not_kept, { said: request.said }); row.append(line); }
+  const actions = document.createElement('div'); actions.className = 'page-item-actions';
+  actions.append(decideButton(request, 'allow'), decideButton(request, 'refuse'));
+  row.append(actions);
+  return row;
+};
+const lineRows = (rows, template) => rows.map(request => listRow(grantFill(template, requestValues(request)), ''));
+async function grantsPage() {
+  for (const node of document.querySelectorAll('[data-grants-word]')) node.textContent = G[node.dataset.grantsWord];
+  const session = await signedInPerson();
+  if (!session) return;
+  const listed = await json(`${authBase}${SHARE_REQUEST_PATHS.list}`);
+  if (listed.status === 401) return toSignIn();
+  if (!listed.ok) return refusal(listed, G.load_failed, 'try-again');
+  const requests = listed.data.requests;
+  const mine = requests.filter(request => request.yours_to_decide);
+  const waiting = mine.filter(request => request.status === STATUS.waiting);
+  const decided = mine.filter(request => request.status !== STATUS.waiting);
+  const asked = requests.filter(request => !request.yours_to_decide);
+  document.querySelector('[data-fill-list="grants-waiting"]').replaceChildren(...(waiting.length ? waiting.map(waitingRow) : [listRow(G.waiting_empty, '')]));
+  document.querySelector('[data-fill-list="grants-decided"]').replaceChildren(...lineRows(decided, G.decided_line));
+  document.querySelector('[data-grants-decided]').hidden = !decided.length;
+  document.querySelector('[data-fill-list="grants-asked"]').replaceChildren(...lineRows(asked, G.asked_line));
+  document.querySelector('[data-grants-asked]').hidden = !asked.length;
+  // The teams this person may ask as: the ones they are in that someone else owns.
+  const organizations = await json(`${authBase}/organization/list`);
+  const teams = organizations.ok ? (await Promise.all(organizations.data.map(organization => readTeam(organization, session.user.id)))).filter(team => team && !team.owns) : [];
+  document.querySelector('[data-grants-ask]').hidden = !teams.length;
+  document.querySelector('[data-grants-ask] [name="team"]').replaceChildren(...teams.map(team => new Option(team.name, team.teamId)));
+}
+// One decision on one waiting request. A refusal shares nothing, and the person can ask again.
+async function decideShare(button) {
+  clearAlerts();
+  const decision = button.dataset.grantDecide;
+  if (decision === 'allow') { button.disabled = true; button.textContent = G.allow_busy; }
+  const answer = await post(`${authBase}${SHARE_REQUEST_PATHS.decide}`, { id: button.dataset.requestId, decision });
+  if (answer.status === 401) return toSignIn();
+  await grantsPage();
+  if (answer.data?.said && answer.data.status === STATUS.waiting) return fail(grantFill(G.not_kept, { said: answer.data.said }), 'try-again');
+  if (!answer.ok) return fail(answer.data?.message ?? G.failed, 'try-again');
+  status(answer.data.status === STATUS.allowed ? grantFill(G.allowed_status, requestValues(answer.data)) : G.refused_status);
+}
+async function askToShare(form) {
+  const answer = await post(`${authBase}${SHARE_REQUEST_PATHS.ask}`, { teamId: field(form, 'team'), tool: field(form, 'tool'), computer: field(form, 'computer') });
+  if (answer.status === 401) return toSignIn();
+  if (!answer.ok) return fail(answer.data?.message ?? G.failed, 'try-again');
+  await grantsPage();
+  status(grantFill(G.asked_status, requestValues(answer.data)));
+}
+document.addEventListener('click', event => {
+  const button = event.target.closest('[data-grant-decide]');
+  if (!button) return;
+  event.preventDefault();
+  decideShare(button).catch(() => fail(G.failed, 'try-again'));
+});
+
 offerPasskeysInTheEmailBox();
 nameTheAsker().catch(() => {});
 // The pages that are for a signed-in person send one who is not to sign in and come back.
 const needsSession = async () => { await signedInPerson(); };
-const connectPage = { '/consent': consentPage, '/connected': connectedPage, '/account': accountPage, '/device': devicePage, '/sign-in/add-passkey': needsSession, '/sign-in/change-email': needsSession, '/sign-in/your-name': needsSession }[location.pathname];
+const connectPage = { '/consent': consentPage, '/connected': connectedPage, '/account': accountPage, '/teams': teamsPage, '/grants': grantsPage, '/device': devicePage, '/sign-in/add-passkey': needsSession, '/sign-in/change-email': needsSession, '/sign-in/your-name': needsSession }[location.pathname];
 connectPage?.().catch(() => fail(words.unavailable, 'try-again'));

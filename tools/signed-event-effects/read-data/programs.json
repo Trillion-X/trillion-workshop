@@ -1,0 +1,13 @@
+{
+  "owner": "tools/signed-event-effects",
+  "language": "rust",
+  "manifest": "rust/vendor/signed-event-effects/Cargo.toml",
+  "package": "signed-event-effects-program",
+  "build": "do-work/build-native.sh",
+  "output": "built/native",
+  "programs": [
+    "signed-event-effects",
+    "audit-retained-signed-events"
+  ],
+  "source_layout": "signed-event-effects builds from its own workspace (core, crypto, program); audit-retained-signed-events builds from rust/Cargo.toml (package check-license-online) while a retained old-client log exists"
+}

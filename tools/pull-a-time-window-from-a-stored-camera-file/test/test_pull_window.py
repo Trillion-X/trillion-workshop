@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -17,10 +18,10 @@ import pull_window as pw  # noqa: E402
 HAVE_FFMPEG = shutil.which('ffmpeg') and shutil.which('ffprobe')
 
 
-def make_camera_file(path):
-    """5 s of picture (a key frame every second) and a tone, moov at the end like a camera file."""
-    subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=size=320x240:rate=25:duration=5',
-                    '-f', 'lavfi', '-i', 'sine=frequency=440:duration=5', '-c:v', 'libx264', '-g', '25', '-pix_fmt', 'yuv420p',
+def make_camera_file(path, rate='25', gop='25'):
+    """5 s of picture (a key frame every `gop` frames) and a tone, moov at the end like a camera file."""
+    subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', f'testsrc=size=320x240:rate={rate}:duration=5',
+                    '-f', 'lavfi', '-i', 'sine=frequency=440:duration=5', '-c:v', 'libx264', '-g', gop, '-pix_fmt', 'yuv420p',
                     '-c:a', 'aac', '-shortest', str(path)], check=True)
 
 
@@ -108,6 +109,89 @@ class PullWindow(unittest.TestCase):
                    for v_pos, v_size in video if offset < v_pos + v_size and v_pos < offset + length}
         self.assertEqual(len(touched), 1, 'exactly one video packet is fetched')
 
+    def test_video_window_keeps_exact_decoded_frames_and_no_audio(self):
+        out = self.tmp / 'video-window.mp4'
+        req, log = self.request('video-window', mode='video', **{
+            'from': 1.12, 'to': 1.92, 'out': str(out), 'max_bytes': self.size})
+        done, answer = self.run_cli(req)
+        self.assertEqual(done.returncode, 0, done.stderr + done.stdout)
+        result = answer['result']
+        self.assertEqual(result['video_frames'], 20)
+        self.assertAlmostEqual(result['first_source_frame_s'], 1.12, places=5)
+        self.assertAlmostEqual(result['last_source_frame_s'], 1.88, places=5)
+        self.assertTrue(result['audio_removed'])
+        self.assertLess(result['bytes_fetched'], self.size)
+
+        def hashes(path, trim=None):
+            cmd = ['ffmpeg', '-v', 'error', '-i', str(path), '-map', '0:v:0']
+            if trim:
+                cmd += ['-vf', trim]
+            data = subprocess.run(cmd + ['-an', '-f', 'framemd5', '-'], check=True,
+                                  capture_output=True, text=True).stdout
+            return [line.rsplit(',', 1)[-1].strip() for line in data.splitlines()
+                    if line and not line.startswith('#')]
+        expected = hashes(self.store, 'trim=start=1.12:end=1.92,setpts=PTS-STARTPTS')
+        self.assertEqual(hashes(out), expected)
+        audio = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'a',
+                                '-show_entries', 'stream=index', '-of', 'csv=p=0', str(out)],
+                               check=True, capture_output=True, text=True).stdout
+        self.assertEqual(audio.strip(), '')
+
+    def test_video_window_of_a_file_whose_key_frames_are_not_on_a_millisecond(self):
+        """29.97 frames a second with a key frame every 15: the key frame before 0.8 s is at 0.5005 s, which a copy
+        written with the muxer's millisecond movie timescale would move to 0.501 s and the packet check would refuse
+        (C2979, 33.2 to 37.75 s: 33.041342 s came back as 33.041000 s)."""
+        store = self.tmp / 'ntsc.mp4'
+        make_camera_file(store, rate='30000/1001', gop='15')
+        out = self.tmp / 'ntsc-window.mp4'
+        req, log = self.request('ntsc-window', mode='video', store=str(store), **{
+            'from': 0.8, 'to': 1.6, 'out': str(out), 'max_bytes': store.stat().st_size})
+        done, answer = self.run_cli(req)
+        self.assertEqual(done.returncode, 0, done.stderr + done.stdout)
+        result = answer['result']
+        self.assertEqual(result['video_frames'], 24)
+        self.assertAlmostEqual(result['first_source_frame_s'], 24 * 1001 / 30000, places=5)
+        self.assertAlmostEqual(result['last_source_frame_s'], 47 * 1001 / 30000, places=5)
+
+    def test_video_read_budget_is_enforced_and_output_never_overwritten(self):
+        out = self.tmp / 'video-budget.mp4'
+        req, log = self.request('video-budget', mode='video', **{
+            'from': 1.12, 'to': 1.92, 'out': str(out), 'max_bytes': 32})
+        done, answer = self.run_cli(req)
+        self.assertEqual(done.returncode, 1, done.stdout)
+        self.assertIn('budget', answer['error'])
+        self.assertFalse(out.exists())
+        self.assertLessEqual(sum(n for _, n in served(log)), 32)
+        out.write_bytes(b'preserved')
+        done, answer = self.run_cli(dict(req, max_bytes=self.size))
+        self.assertEqual(done.returncode, 1)
+        self.assertIn('already exists', answer['error'])
+        self.assertEqual(out.read_bytes(), b'preserved')
+
+    def test_video_scratch_uses_selected_output_folder(self):
+        dest = self.tmp / 'selected-volume'
+        dest.mkdir(exist_ok=True)
+        req, _ = self.request('scratch-volume', mode='video', **{
+            'from': 1.12, 'to': 1.92, 'out': str(dest / 'clip.mp4'), 'max_bytes': 32})
+        with mock.patch.object(pw.tempfile, 'TemporaryDirectory',
+                               wraps=pw.tempfile.TemporaryDirectory) as make:
+            with self.assertRaisesRegex(pw.Refusal, 'budget'):
+                pw.run(req)
+            self.assertEqual(Path(make.call_args.kwargs['dir']), dest)
+        self.assertEqual(list(dest.iterdir()), [])
+
+    def test_video_refuses_missing_budget_and_unbounded_end(self):
+        out = self.tmp / 'video-unbounded.mp4'
+        req, _ = self.request('video-unbounded', mode='video', **{
+            'from': 4.5, 'to': 7, 'out': str(out)})
+        done, answer = self.run_cli(req)
+        self.assertEqual(done.returncode, 1)
+        self.assertIn('max_bytes', answer['error'])
+        done, answer = self.run_cli(dict(req, max_bytes=self.size * 2))
+        self.assertEqual(done.returncode, 1)
+        self.assertIn('GOP boundaries', answer['error'])
+        self.assertFalse(out.exists())
+
     def test_a_busy_reader_is_retried_and_a_dead_one_is_refused_with_what_was_asked(self):
         req, _ = self.request('retry', **{'from': 1.0, 'to': 1.5, 'out': str(self.tmp / 'r.wav')})
         req['reader']['env']['FAKE_READER_FAIL_FIRST'] = '2'
@@ -148,6 +232,34 @@ class PullWindow(unittest.TestCase):
 
 
 class Pure(unittest.TestCase):
+    def test_success_marker_cannot_reuse_an_earlier_range_or_failed_attempt(self):
+        req = {'store': 'made-up', 'account': 'acct', 'identity': '12:made-up',
+               'reader': {'argv': ['reader', '{out}', '{offset}', '{length}'],
+                          'retries': 2, 'retry_seconds': 0}}
+        for failed_attempt_writes in (False, True):
+            with self.subTest(failed_attempt_writes=failed_attempt_writes), tempfile.TemporaryDirectory() as tmp:
+                reader = pw.Reader(req)
+                calls = []
+
+                def fake_run(argv, **kwargs):
+                    target = Path(argv[1])
+                    self.assertFalse(target.exists(), 'each attempt starts without stale bytes')
+                    calls.append(argv)
+                    if len(calls) == 1:
+                        target.write_bytes(b'old!')
+                    elif len(calls) == 2 and failed_attempt_writes:
+                        target.write_bytes(b'bad!')
+                        return subprocess.CompletedProcess(argv, 1, '', 'retry')
+                    return subprocess.CompletedProcess(argv, 0, 'ok-range', '')
+
+                with mock.patch.object(pw.subprocess, 'run', side_effect=fake_run):
+                    self.assertEqual(reader.read('12:made-up', 0, 4, tmp), b'old!')
+                    with self.assertRaisesRegex(pw.Refusal, 'without writing a fresh range'):
+                        reader.read('12:made-up', 4, 4, tmp)
+                self.assertEqual(reader.reads, 1)
+                self.assertEqual(reader.bytes_fetched, 4)
+                self.assertEqual(reader.bytes_requested, 12 if failed_attempt_writes else 8)
+
     def test_join_ranges_joins_only_within_the_gap(self):
         self.assertEqual(pw.join_ranges([(100, 10), (115, 10), (1000, 10)], 10), [[100, 25], [1000, 10]])
         self.assertEqual(pw.join_ranges([(100, 10), (115, 10)], 0), [[100, 10], [115, 10]])

@@ -1,0 +1,618 @@
+#!/usr/bin/env python3
+"""Make a video of a reference character (a picture) doing the movement of the person in a source video, frame for frame.
+
+PURPOSE: the person in a source video is replaced, in place, by the character in a reference picture (for example a
+plain grey mannequin). The body follows the person's measured pose in every frame; everything outside the person's
+region is the source's own pixels. A pose-driven video model running on this computer (default: Wan 2.1 VACE 1.3B
+through diffusers, on Apple silicon's GPU) paints the region. No hosted provider is called.
+
+HOW (each piece small and checked by test/test_animate_a_character.py):
+  1. decode every source frame on its own grid (ffmpeg, no retiming);
+  2. read the person's joints per frame from a pose.keypoints.v1 track (tool:read-peoples-poses-from-a-video);
+  3. one fixed crop window around everywhere the person goes, sized to the model's grid (multiples of 16);
+  4. per frame, the person's region (joint box grown by `box_margin` body heights) is the mask; inside it the
+     control picture is the pose drawn as an OpenPose skeleton, outside it the source crop;
+  5. frames are made in segments of at most `segment_frames` (4k+1); each later segment starts `overlap_frames`
+     before the previous one ended and keeps those frames as already made, so the joins carry the same body;
+  6. the made crop goes back into the source frame through the feathered mask, and the frames are encoded at the
+     source's exact frame rate: one output frame per source frame, always.
+
+USAGE: <tool env>/bin/python animate_a_character.py --request REQUEST.json
+REQUEST.json:
+{
+  "source_video": "/path/source.mp4",
+  "pose_track": "/path/source.pose.json",          pose.keypoints.v1 of exactly that video
+  "track_id": 1,                                     optional; default the track seen in the most frames
+  "reference_image": "/path/mannequin.png",          the character (make_a_mannequin_picture.py makes a grey one)
+  "person_masks": "/path/folder",                    optional: person-00000.png... (255 = the person), as
+                                                     tool measure-graphics-on-the-person's analyze writes them; the
+                                                     region is that silhouette plus the posed limbs, grown by
+                                                     mask_grow body heights. Without it, the joint box is the region.
+  "model_dir": "/path/Wan2.1-VACE-1.3B-diffusers",   weights fetched by set_up_the_environment.sh
+  "components_dir": "/path/other-Wan-VACE",          optional: text_encoder, tokenizer and vae read from here when
+                                                     model_dir has none (the 1.3B and 14B ship the same files)
+  "depth_model_dir": "/path/Depth-Anything-V2",      needed for control "depth" or "depth_pose" (transformers
+                                                     depth estimation, run on the same crops the model sees)
+  "work": "/path/work-folder",                       frames and segments are written here
+  "out": "/path/out.mp4",
+  "settings": {"steps": 30, "guidance": 5.0, "seed": 0, "pixels": 230400, "segment_frames": 21,
+               "overlap_frames": 4, "box_margin": 0.35, "feather": 4, "device": "mps", "prompt": "...",
+               "negative_prompt": "...", "conditioning_scale": 1.0, "max_frames": null}
+}
+The last line printed is {"result": {...}} or {"error": "..."}; exit 0 or 2.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+import subprocess
+import tempfile
+import sys
+import time
+from pathlib import Path
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG, made_from_of  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
+
+DEFAULTS = {
+    "steps": 30,
+    "guidance": 5.0,
+    "seed": 0,
+    "pixels": 480 * 480,
+    "segment_frames": 21,
+    "overlap_frames": 4,
+    "box_margin": 0.35,
+    "feather": 4,
+    "mask_grow": 0.04,
+    "crop": "follow",
+    "carry_made_frames": False,   # True: a segment's first frames are the made ones (measured Dec 8 2026: later
+                                  # segments then drifted to a dark figure with skeleton lines); False: every segment
+                                  # is made fresh from the pose and the reference, and the overlap keeps the earlier one
+    "seed_per_segment": False,
+    "follow_smooth": 6,
+    "device": "mps",
+    "control": "pose",            # what the masked region shows the model: "pose" (an OpenPose skeleton on black),
+                                  # "depth" (the source's own depth there, so the body keeps the person's shape and
+                                  # limb widths) or "depth_pose" (that depth with the skeleton drawn over it)
+    "conditioning_scale": 1.0,
+    "pose_opacity": 1.0,          # "depth_pose" only: how strongly the skeleton shows over the depth (0..1); below 1
+                                  # the limbs' direction and left/right colours guide the model while the depth keeps
+                                  # the body's shape, and the lines are less likely to be painted onto the body
+    "max_frames": None,
+    "prompt": ("A smooth matte grey mannequin with a featureless oval head, no face, no hair and no clothes, "
+               "the same plain grey all over its body, moving exactly as posed. Natural daylight, sharp, realistic."),
+    "negative_prompt": ("human skin, face, eyes, hair, clothes, hoodie, shirt, shorts, shoes, text, watermark, "
+                        "blurry, distorted body, extra limbs, deformed hands, low quality, flicker"),
+}
+
+# OpenPose-18 drawing (the convention pose-control video models were trained on). COCO-17 is mapped to it and the
+# neck is the middle of the shoulders.
+COCO_TO_OPENPOSE = {0: 0, 6: 2, 8: 3, 10: 4, 5: 5, 7: 6, 9: 7, 12: 8, 14: 9, 16: 10, 11: 11, 13: 12, 15: 13,
+                    2: 14, 1: 15, 4: 16, 3: 17}
+LIMBS = [(1, 2), (1, 5), (2, 3), (3, 4), (5, 6), (6, 7), (1, 8), (8, 9), (9, 10), (1, 11), (11, 12), (12, 13),
+         (1, 0), (0, 14), (14, 16), (0, 15), (15, 17)]
+COLORS = [(255, 0, 0), (255, 85, 0), (255, 170, 0), (255, 255, 0), (170, 255, 0), (85, 255, 0), (0, 255, 0),
+          (0, 255, 85), (0, 255, 170), (0, 255, 255), (0, 170, 255), (0, 85, 255), (0, 0, 255), (85, 0, 255),
+          (170, 0, 255), (255, 0, 255), (255, 0, 170), (255, 0, 85)]
+
+
+class Refusal(Exception):
+    pass
+
+
+def log(message):
+    print(f"[animate] {message}", file=sys.stderr, flush=True)
+
+
+# ---------- pure pieces (tested without a model) ----------
+
+def openpose_points(kp, min_conf):
+    """COCO-17 [[x, y, c]] -> 18 OpenPose points (None where unseen)."""
+    pts = [None] * 18
+    for coco, op in COCO_TO_OPENPOSE.items():
+        x, y, c = kp[coco]
+        if c >= min_conf:
+            pts[op] = (float(x), float(y))
+    if kp[5][2] >= min_conf and kp[6][2] >= min_conf:
+        pts[1] = ((kp[5][0] + kp[6][0]) / 2.0, (kp[5][1] + kp[6][1]) / 2.0)
+    return pts
+
+
+def person_box(kp, min_conf, margin):
+    """The person's region: the box round the seen joints, grown by `margin` body heights on every side."""
+    seen = [(x, y) for x, y, c in kp if c >= min_conf]
+    if len(seen) < 3:
+        return None
+    xs, ys = [p[0] for p in seen], [p[1] for p in seen]
+    height = max(max(ys) - min(ys), max(xs) - min(xs), 1.0)
+    m = margin * height
+    return (min(xs) - m, min(ys) - m, max(xs) + m, max(ys) + m)
+
+
+def union_box(boxes):
+    boxes = [b for b in boxes if b]
+    return (min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes))
+
+
+def model_grid(crop_w, crop_h, pixels):
+    """Width and height for the model: the crop's shape, about `pixels` in area, each a multiple of 16."""
+    scale = math.sqrt(pixels / float(crop_w * crop_h))
+    w = max(16, int(round(crop_w * scale / 16.0)) * 16)
+    h = max(16, int(round(crop_h * scale / 16.0)) * 16)
+    return w, h
+
+
+def crop_window(box, frame_w, frame_h, aspect):
+    """A window of the given width/height aspect that holds `box`, moved (not cut) to stay inside the frame."""
+    x0, y0, x1, y1 = box
+    w, h = x1 - x0, y1 - y0
+    if w / h < aspect:
+        w = h * aspect
+    else:
+        h = w / aspect
+    w, h = min(w, frame_w), min(h, frame_h)
+    cx, cy = (x0 + x1) / 2.0, (y0 + y1) / 2.0
+    left = min(max(cx - w / 2.0, 0.0), frame_w - w)
+    top = min(max(cy - h / 2.0, 0.0), frame_h - h)
+    return int(round(left)), int(round(top)), int(round(w)), int(round(h))
+
+
+def crop_windows(boxes, frame_w, frame_h, pixels, mode="follow", smooth=6):
+    """One crop window (left, top, width, height) per frame, all the same size. "fixed": one window round everywhere
+    the person goes. "follow": a window the size of the person's largest single region, centred on their region in
+    each frame (centres averaged over +-smooth frames so the window glides), so the body fills the model's grid."""
+    if mode == "fixed":
+        whole = union_box(boxes)
+        gw, gh = model_grid(whole[2] - whole[0], whole[3] - whole[1], pixels)
+        return [crop_window(whole, frame_w, frame_h, gw / gh)] * len(boxes)
+    if mode != "follow":
+        raise Refusal('crop must be "follow" or "fixed"')
+    bw = max(b[2] - b[0] for b in boxes)
+    bh = max(b[3] - b[1] for b in boxes)
+    gw, gh = model_grid(bw, bh, pixels)
+    aspect = gw / gh
+    w, h = (bh * aspect, bh) if bw / bh < aspect else (bw, bw / aspect)
+    # Round the visible region outwards; the crop must contain it even when
+    # its edges are fractional or the person's region crosses the frame edge.
+    visible = [(max(0, min(frame_w, math.floor(b[0]))), max(0, min(frame_h, math.floor(b[1]))),
+                max(0, min(frame_w, math.ceil(b[2]))), max(0, min(frame_h, math.ceil(b[3]))))
+               for b in boxes]
+    w = min(frame_w, max(math.ceil(w), max(b[2] - b[0] for b in visible)))
+    h = min(frame_h, max(math.ceil(h), max(b[3] - b[1] for b in visible)))
+    centres = [((b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0) for b in boxes]
+    out = []
+    for i in range(len(boxes)):
+        near = centres[max(0, i - smooth): i + smooth + 1]
+        x = sum(c[0] for c in near) / len(near)
+        y = sum(c[1] for c in near) / len(near)
+        # Smoothing is a preference, not permission to cut off the person.
+        x0, y0, x1, y1 = visible[i]
+        left = min(max(round(x - w / 2.0), max(0, x1 - w)), min(frame_w - w, x0))
+        top = min(max(round(y - h / 2.0), max(0, y1 - h)), min(frame_h - h, y0))
+        out.append((left, top, w, h))
+    return out
+
+
+def segment_plan(frames, segment_frames, overlap):
+    """Segments [(start, length, keep)] covering frames 0..frames-1. Each length is 4k+1 and at most segment_frames;
+    `keep` frames at a segment's start are already made by the one before. Every frame is made exactly once."""
+    if segment_frames < 5 or (segment_frames - 1) % 4:
+        raise Refusal("segment_frames must be 4k+1 and at least 5")
+    if overlap < 1 or overlap >= segment_frames - 4:
+        raise Refusal("overlap_frames must be at least 1 and leave at least 4 new frames per segment")
+    if frames < 5:
+        raise Refusal("the clip needs at least 5 frames")
+
+    def at_most(x):
+        return ((x - 1) // 4) * 4 + 1
+
+    def at_least(x):
+        return ((x + 2) // 4) * 4 + 1
+
+    plan, made = [], 0
+    while made < frames:
+        if made == 0:
+            length = min(segment_frames, at_most(frames))
+            start = 0
+        else:
+            length = min(segment_frames, at_least(frames - made + overlap), at_most(frames))
+            start = max(0, min(made - overlap, frames - length))
+        plan.append((start, length, made - start))
+        made = start + length
+    return plan
+
+
+# ---------- pictures ----------
+
+def draw_skeleton(draw, pts, offset, scale, stick):
+    ox, oy = offset
+    for (a, b), color in zip(LIMBS, COLORS):
+        if pts[a] is None or pts[b] is None:
+            continue
+        xa, ya = (pts[a][0] - ox) * scale[0], (pts[a][1] - oy) * scale[1]
+        xb, yb = (pts[b][0] - ox) * scale[0], (pts[b][1] - oy) * scale[1]
+        draw.line([(xa, ya), (xb, yb)], fill=tuple(int(c * 0.6) for c in color), width=stick)
+    for i, p in enumerate(pts):
+        if p is None:
+            continue
+        x, y = (p[0] - ox) * scale[0], (p[1] - oy) * scale[1]
+        r = max(2, stick // 2 + 1)
+        draw.ellipse([x - r, y - r, x + r, y + r], fill=COLORS[i])
+
+
+def pose_over(picture, pts, offset, scale, stick, opacity=1.0):
+    """The skeleton drawn over a picture at `opacity` (1: the plain drawing; 0: the picture unchanged)."""
+    from PIL import Image, ImageDraw
+
+    drawn = picture.copy()
+    draw_skeleton(ImageDraw.Draw(drawn), pts, offset, scale, stick)
+    if opacity >= 1.0:
+        return drawn
+    return Image.blend(picture, drawn, max(0.0, float(opacity)))
+
+
+def draw_skeleton_mask(draw, pts, offset, scale, width):
+    """The body's limbs as thick white lines: the region a body in this pose covers, for the mask."""
+    ox, oy = offset
+    for a, b in LIMBS:
+        if pts[a] is None or pts[b] is None:
+            continue
+        draw.line([((pts[a][0] - ox) * scale[0], (pts[a][1] - oy) * scale[1]),
+                   ((pts[b][0] - ox) * scale[0], (pts[b][1] - oy) * scale[1])], fill=255, width=width)
+    for p in pts:
+        if p is not None:
+            x, y = (p[0] - ox) * scale[0], (p[1] - oy) * scale[1]
+            draw.ellipse([x - width / 2, y - width / 2, x + width / 2, y + width / 2], fill=255)
+
+
+def read_bound_pose(source, pose_file):
+    """Refuse stale or unrelated pose evidence before decoding or model work."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent /
+                           "track-and-compare-movement" / "do-work"))
+    from estimate_pose import content_digest
+
+    track = json.loads(Path(pose_file).read_text(encoding="utf-8"))
+    video = track.get("video") if isinstance(track, dict) else None
+    if (not isinstance(video, dict) or track.get("schema") != "pose.keypoints.v1"
+            or video.get("content_digest") != content_digest(source)):
+        raise Refusal("pose track is not bound to the exact source video bytes; measure that video again")
+    return track
+
+
+def pick_track(track, track_id):
+    persons = track.get("persons") or []
+    if not persons:
+        raise Refusal("the pose track has no person")
+    if track_id is not None:
+        for p in persons:
+            if p.get("track_id") == track_id:
+                return p
+        raise Refusal(f"track_id {track_id} is not in the pose track")
+    return max(persons, key=lambda p: len(p.get("frames") or []))
+
+
+def probe(video):
+    out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_frames", "-show_entries",
+                          "stream=width,height,r_frame_rate,nb_read_frames", "-of", "json", str(video)],
+                         capture_output=True, text=True, check=True).stdout
+    s = json.loads(out)["streams"][0]
+    return int(s["width"]), int(s["height"]), s["r_frame_rate"], int(s["nb_read_frames"])
+
+
+# One tenth of a millisecond allows container timestamp rounding but not a retimed frame.
+FRAME_GRID_TOLERANCE_S = 0.0001
+
+
+def checked_frame_grid(video, metadata):
+    """Reuse the independent decoded-timestamp owner; refuse unsupported VFR."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent /
+                           "read-a-videos-shape" / "do-work"))
+    from read_videos_shape import Refusal as GridRefusal, probe_frame_grid
+
+    try:
+        grid = probe_frame_grid(str(video), FRAME_GRID_TOLERANCE_S)
+    except GridRefusal as error:
+        raise Refusal(f"cannot preserve source frame timing: {error}") from error
+    width, height, rate, count = metadata
+    num, den = map(int, rate.split("/"))
+    if ((grid["width"], grid["height"], grid["frames"]) != (width, height, count)
+            or den <= 0 or num <= 0
+            or not math.isclose(grid["fps"], num / den, rel_tol=1e-9)):
+        raise Refusal("decoded frame grid disagrees with the encoding rate, size or count")
+    return grid
+
+
+def checked_pose_frames(track, person, source_grid):
+    """Check the exact selected pose grid before decoding or model work."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent /
+                           "track-and-compare-movement" / "read-data"))
+    from same_time_pose import validate_pose_track_grid
+
+    try:
+        frames, _ = validate_pose_track_grid(
+            track, person["track_id"], expected_frames=source_grid["frames"],
+            expected_fps=source_grid["fps"],
+            size=(source_grid["width"], source_grid["height"]),
+            tolerance=FRAME_GRID_TOLERANCE_S)
+    except (ValueError, TypeError, KeyError) as error:
+        raise Refusal(f"source pose grid is invalid: {error}") from error
+    return frames
+
+
+def check_encoded_grid(video, source_grid, expected_metadata):
+    """Check the private candidate before it can become the output file."""
+    metadata = probe(video)
+    if metadata != expected_metadata:
+        raise Refusal(f"output metadata {metadata} differs from expected {expected_metadata}")
+    grid = checked_frame_grid(video, metadata)
+    error = max(abs(a - b) for a, b in zip(
+        source_grid["timestamps_s"], grid["timestamps_s"]))
+    if error > FRAME_GRID_TOLERANCE_S:
+        raise Refusal(f"output frame timing differs from source by {error:.6f} s")
+    return metadata, error
+
+
+def decode(video, folder):
+    folder.mkdir(parents=True, exist_ok=True)
+    for old in folder.glob("*.png"):
+        old.unlink()
+    subprocess.run([FFMPEG, "-v", "error", "-y", "-i", str(video), "-fps_mode", "passthrough",
+                    str(folder / "%05d.png")], check=True)
+    return sorted(folder.glob("[0-9]*.png"))
+
+
+def encode(folder, rate, out, *, verify=None):
+    """Encode privately, then publish the new local file without replacing an existing path."""
+    out = Path(out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    sidecar = made_from_of(out)
+    if sidecar.exists() or sidecar.is_symlink():
+        raise Refusal("output provenance already exists; choose a new output path")
+    # FFmpeg -n alone can exit successfully when a destination already exists.
+    # A same-directory temporary file plus an exclusive hard link makes a late
+    # collision an explicit refusal even on those FFmpeg builds.
+    fd, name = tempfile.mkstemp(prefix=".character-", suffix=".mp4", dir=out.parent)
+    os.close(fd)
+    try:
+        subprocess.run([FFMPEG, "-v", "error", "-y", "-framerate", rate, "-i", str(folder / "%05d.png"),
+                        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "14", "-r", rate, name], check=True)
+        evidence = verify(Path(name)) if verify is not None else None
+        receipt = made_from_of(name)
+        if not receipt.is_file():
+            raise Refusal("encoded candidate has no made-from receipt")
+        try:
+            os.link(name, out)
+        except FileExistsError:
+            raise Refusal("output already exists; choose a new output path")
+        try:
+            # The receipt is bound to bytes, not the temporary output name.
+            # Keep the original encoder receipt rather than inventing one later.
+            os.link(receipt, sidecar)
+        except OSError as error:
+            if out.exists() and os.path.samefile(name, out):
+                out.unlink()
+            raise Refusal("could not retain output provenance; choose a new output path") from error
+        return evidence
+    finally:
+        made_from_of(name).unlink(missing_ok=True)
+        Path(name).unlink(missing_ok=True)
+
+
+# ---------- the model ----------
+
+def component_folder(model_dir, components_dir, name):
+    """Where a pipeline part is read: model_dir/name, else components_dir/name (the 14B download leaves out the text
+    encoder, tokenizer and VAE, which are byte-identical to the 1.3B's)."""
+    own = Path(model_dir) / name
+    if own.is_dir() or not components_dir:
+        return Path(model_dir), name
+    if not (Path(components_dir) / name).is_dir():
+        raise Refusal(f"neither model_dir nor components_dir has {name}")
+    return Path(components_dir), name
+
+
+def load_pipeline(model_dir, device, components_dir=None):
+    import torch
+    from diffusers import AutoencoderKLWan, WanVACEPipeline
+    from transformers import AutoTokenizer, UMT5EncoderModel
+
+    root, sub = component_folder(model_dir, components_dir, "vae")
+    vae = AutoencoderKLWan.from_pretrained(root, subfolder=sub, torch_dtype=torch.float32)
+    extra = {}
+    if components_dir and not (Path(model_dir) / "text_encoder").is_dir():
+        root, sub = component_folder(model_dir, components_dir, "text_encoder")
+        extra["text_encoder"] = UMT5EncoderModel.from_pretrained(root, subfolder=sub, torch_dtype=torch.bfloat16)
+        root, sub = component_folder(model_dir, components_dir, "tokenizer")
+        extra["tokenizer"] = AutoTokenizer.from_pretrained(root, subfolder=sub)
+    pipe = WanVACEPipeline.from_pretrained(model_dir, vae=vae, torch_dtype=torch.bfloat16, **extra)
+    return pipe.to(device)
+
+
+def depth_pictures(crops, model_dir, device):
+    """The depth of each crop as a grey picture (near is light), each scaled to its own 1st..99th percentile."""
+    import numpy as np
+    import torch
+    from PIL import Image
+    from transformers import AutoImageProcessor, AutoModelForDepthEstimation
+
+    processor = AutoImageProcessor.from_pretrained(model_dir)
+    model = AutoModelForDepthEstimation.from_pretrained(model_dir).to(device).eval()
+    out = []
+    for crop in crops:
+        inputs = {k: v.to(device) for k, v in processor(images=crop, return_tensors="pt").items()}
+        with torch.no_grad():
+            depth = model(**inputs).predicted_depth
+        depth = torch.nn.functional.interpolate(depth[:, None], size=(crop.height, crop.width), mode="bicubic",
+                                                align_corners=False)[0, 0].float().cpu().numpy()
+        lo, hi = np.percentile(depth, 1), np.percentile(depth, 99)
+        grey = np.clip((depth - lo) / max(hi - lo, 1e-6), 0, 1)
+        out.append(Image.fromarray((grey * 255).astype(np.uint8)).convert("RGB"))
+    del model
+    return out
+
+
+def run(request):
+    from PIL import Image, ImageChops, ImageDraw, ImageFilter
+
+    s = {**DEFAULTS, **(request.get("settings") or {})}
+    source = Path(request["source_video"])
+    work = Path(request["work"])
+    out = Path(request["out"])
+    if s["control"] not in ("pose", "depth", "depth_pose"):
+        raise Refusal('control must be "pose", "depth" or "depth_pose"')
+    if s["control"] != "pose" and not request.get("depth_model_dir"):
+        raise Refusal(f'control "{s["control"]}" needs depth_model_dir')
+    for key in ("source_video", "pose_track", "reference_image", "model_dir"):
+        if not Path(request[key]).exists():
+            raise Refusal(f"{key} not found: {request[key]}")
+    if out.exists() or out.is_symlink():
+        raise Refusal("output already exists; keep the original and derivatives and choose a new output path")
+    if made_from_of(out).exists() or made_from_of(out).is_symlink():
+        raise Refusal("output provenance already exists; choose a new output path")
+    track = read_bound_pose(source, request["pose_track"])
+    person = pick_track(track, request.get("track_id"))
+    started = time.time()
+    fw, fh, rate, nframes = probe(source)
+    source_grid = checked_frame_grid(source, (fw, fh, rate, nframes))
+    pose_frames = checked_pose_frames(track, person, source_grid)
+    frames = decode(source, work / "source-frames")
+    if len(frames) != nframes:
+        raise Refusal(f"decoded {len(frames)} frames but the stream says {nframes}")
+    if s["max_frames"]:
+        frames = frames[: int(s["max_frames"])]
+    n = len(frames)
+
+    by_index = {f["i"]: f["kp"] for f in pose_frames}
+    min_conf = float(s.get("min_confidence", 0.3))
+    boxes = [person_box(by_index[i], min_conf, s["box_margin"]) if i in by_index else None for i in range(n)]
+    if sum(b is not None for b in boxes) < n * 0.8:
+        raise Refusal(f"the person is seen in only {sum(b is not None for b in boxes)} of {n} frames")
+    # A frame without a box borrows its nearest neighbour's, so the region never vanishes.
+    for i in range(n):
+        if boxes[i] is None:
+            near = min((j for j in range(n) if boxes[j]), key=lambda j: abs(j - i))
+            boxes[i] = boxes[near]
+    windows = crop_windows(boxes, fw, fh, s["pixels"], s["crop"], int(s["follow_smooth"]))
+    cw, ch = windows[0][2], windows[0][3]
+    gw, gh = model_grid(cw, ch, s["pixels"])
+    sx, sy = gw / cw, gh / ch
+    log(f"{n} frames {fw}x{fh} @ {rate}; {s['crop']} crop {cw}x{ch} -> model {gw}x{gh}")
+
+    masks_dir = Path(request["person_masks"]) if request.get("person_masks") else None
+    if masks_dir and not (masks_dir / "person-00000.png").exists():
+        raise Refusal(f"person_masks has no person-00000.png: {masks_dir}")
+    controls, masks, crops = [], [], []
+    stick = max(2, int(round(4 * gw / 512)))
+    for i in range(n):
+        cx, cy = windows[i][0], windows[i][1]
+        frame = Image.open(frames[i]).convert("RGB")
+        crops.append(frame.crop((cx, cy, cx + cw, cy + ch)).resize((gw, gh), Image.LANCZOS))
+    depths = depth_pictures(crops, request["depth_model_dir"], s["device"]) if s["control"] != "pose" else None
+    for i in range(n):
+        cx, cy = windows[i][0], windows[i][1]
+        crop = crops[i]
+        x0, y0, x1, y1 = boxes[i]
+        box = ((x0 - cx) * sx, (y0 - cy) * sy, (x1 - cx) * sx, (y1 - cy) * sy)
+        mask = Image.new("L", (gw, gh), 0)
+        if masks_dir:
+            person = Image.open(masks_dir / f"person-{i:05d}.png").convert("L")
+            person = person.crop((cx, cy, cx + cw, cy + ch)).resize((gw, gh), Image.BILINEAR)
+            body_h = (box[3] - box[1]) / (1 + 2 * s["box_margin"])
+            if i in by_index:
+                body = Image.new("L", (gw, gh), 0)
+                draw_skeleton_mask(ImageDraw.Draw(body), openpose_points(by_index[i], min_conf), (cx, cy),
+                                   (sx, sy), max(4, int(body_h * 0.07)))
+                person = ImageChops.lighter(person.point(lambda v: 255 if v > 127 else 0), body)
+            grow = max(1, int(body_h * s["mask_grow"])) | 1
+            mask = person.filter(ImageFilter.MaxFilter(min(grow * 2 + 1, 61)))
+        else:
+            ImageDraw.Draw(mask).rectangle(box, fill=255)
+        control = crop.copy()
+        control.paste(depths[i] if depths else Image.new("RGB", (gw, gh), (0, 0, 0)), mask=mask)
+        if i in by_index and s["control"] != "depth":
+            opacity = float(s["pose_opacity"]) if s["control"] == "depth_pose" else 1.0
+            control = pose_over(control, openpose_points(by_index[i], min_conf), (cx, cy), (sx, sy), stick, opacity)
+        controls.append(control)
+        masks.append(mask)
+    (work / "control").mkdir(parents=True, exist_ok=True)
+    for i in (0, n // 2, n - 1):
+        controls[i].save(work / "control" / f"{i:05d}.png")
+
+    import torch
+
+    t0 = time.time()
+    pipe = load_pipeline(request["model_dir"], s["device"], request.get("components_dir"))
+    load_s = time.time() - t0
+    reference = Image.open(request["reference_image"]).convert("RGB")
+    made = [None] * n
+    plan = segment_plan(n, int(s["segment_frames"]), int(s["overlap_frames"]))
+    segments = []
+    for k, (start, length, keep) in enumerate(plan):
+        t1 = time.time()
+        idx = list(range(start, start + length))
+        video, mask = [], []
+        for j, i in enumerate(idx):
+            if j < keep and s["carry_made_frames"]:
+                video.append(made[i])
+                mask.append(Image.new("L", (gw, gh), 0))
+            else:
+                video.append(controls[i])
+                mask.append(masks[i])
+        result = pipe(video=video, mask=mask, reference_images=[reference], prompt=s["prompt"],
+                      negative_prompt=s["negative_prompt"], height=gh, width=gw, num_frames=length,
+                      num_inference_steps=int(s["steps"]), guidance_scale=float(s["guidance"]),
+                      conditioning_scale=float(s["conditioning_scale"]),
+                      generator=torch.Generator(device="cpu").manual_seed(int(s["seed"]) + (k if s["seed_per_segment"] else 0)),
+                      output_type="pil").frames[0]
+        if len(result) != length:
+            raise Refusal(f"segment {k} returned {len(result)} frames for {length}")
+        for j, i in enumerate(idx):
+            if j >= keep and made[i] is None:
+                made[i] = result[j]
+        seconds = round(time.time() - t1, 1)
+        segments.append({"start": start, "frames": length, "kept": keep, "seconds": seconds})
+        log(f"segment {k + 1}/{len(plan)} frames {start}..{start + length - 1} in {seconds}s")
+    if any(m is None for m in made):
+        raise Refusal("a frame was not made")
+
+    outdir = work / "out-frames"
+    outdir.mkdir(parents=True, exist_ok=True)
+    for old in outdir.glob("*.png"):
+        old.unlink()
+    for i in range(n):
+        frame = Image.open(frames[i]).convert("RGB")
+        patch = made[i].resize((cw, ch), Image.LANCZOS)
+        alpha = masks[i].resize((cw, ch), Image.BILINEAR).filter(ImageFilter.GaussianBlur(s["feather"]))
+        frame.paste(patch, (windows[i][0], windows[i][1]), alpha)
+        frame.save(outdir / f"{i + 1:05d}.png")
+    (ow, oh, orate, oframes), max_frame_time_error_s = encode(
+        outdir, rate, out, verify=lambda candidate: check_encoded_grid(
+            candidate, source_grid, (fw, fh, rate, n)))
+    return {"out": str(out), "frames": oframes, "source_frames": nframes, "size": [ow, oh], "rate": orate,
+            "model": Path(request["model_dir"]).name, "device": s["device"], "model_grid": [gw, gh],
+            "max_frame_time_error_s": max_frame_time_error_s,
+            "frame_grid_tolerance_s": FRAME_GRID_TOLERANCE_S,
+            "crop": {"mode": s["crop"], "size": [cw, ch], "first": list(windows[0][:2]), "last": list(windows[-1][:2])}, "segments": segments, "load_seconds": round(load_s, 1),
+            "seconds": round(time.time() - started, 1),
+            "settings": {k: s[k] for k in ("steps", "guidance", "seed", "pixels", "segment_frames",
+                                           "overlap_frames", "box_margin", "mask_grow", "conditioning_scale", "crop",
+                                           "carry_made_frames", "seed_per_segment", "control", "pose_opacity")},
+            "region": "person silhouette" if masks_dir else "joint box"}
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--request", required=True)
+    args = ap.parse_args(argv)
+    try:
+        result = run(json.loads(Path(args.request).read_text()))
+    except Refusal as why:
+        print(json.dumps({"error": str(why)}))
+        return 2
+    print(json.dumps({"result": result}))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

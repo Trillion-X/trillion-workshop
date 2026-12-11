@@ -26,15 +26,15 @@
 
 import manifest from '../../edit-a-document-together/things-to-store-and-run.json';
 import mountDocuments from '../../edit-a-document-together/show/mount-documents';
-import { partManifestFeeds } from '#workspace/part-records.ts';
+import { partManifestFeeds } from '../../records-door/show/part-records.ts';
 import { showMissing } from '#workspace-records';
 import settings from '../../edit-a-document-together/show/write-screen.json';
 import { writeScreenInput } from '../../edit-a-document-together/show/write-screen-input.mjs';
-import { yourFiles, readNamespaceText } from '../../workspace-screens/web/src/workspace/your-files';
-import { uploadFiles } from '../../workspace-screens/web/src/workspace/upload';
+import { yourFiles, readNamespaceText } from '../../browse-and-upload-my-files/web/src/workspace/your-files';
+import { uploadFiles } from '../../browse-and-upload-my-files/web/src/workspace/upload';
 // Ask AI hands what the person asks to their own AI and places its answer (#workspace/ask-my-ai.ts answers the
 // surface's `ask-my-ai:` dispatch).
-import '#workspace/ask-my-ai.ts';
+import '../../turn-a-button-press-like-ask-my-ai/show/workspace/ask-my-ai.ts';
 
 let fed = false;
 

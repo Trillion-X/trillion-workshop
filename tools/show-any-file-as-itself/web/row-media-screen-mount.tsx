@@ -36,8 +36,8 @@ import { timedTextOf } from '../../media-playback/read-data/kept-timed-text';
 import { TranscriptReaderSurface } from '../../transcript-reader/show/TranscriptReaderSurface';
 import { Spinner } from '../../ui/show/spinner';
 import { MarkdownWords } from '../../ui/show/markdown-block/MarkdownWords';
-import { readRecord } from '#workspace/records-door';
-import { openScreen, useScreensAround, type OfferedScreen } from '#workspace/open-screen';
+import { readRecord } from '../../records-door/show/workspace/records-door';
+import { openScreen, useScreensAround, type OfferedScreen } from '../../organize-the-sidebar/show/workspace/open-screen';
 import type { PlaybackCompletionStep } from '../../ui/show/playback-completion';
 import { bodyOf, chaptersOf, filesOf, mediaOf, sourceOf } from './row-media.mjs';
 

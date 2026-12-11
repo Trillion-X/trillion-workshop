@@ -17,6 +17,8 @@ import { applyAComputerRow, applyWhatItRuns, computerRowApplyExit, computerRowAp
 import { renderWhatItRuns, withSlots } from '../do-work/render-what-a-computer-runs.mjs';
 import { checkScopedEngine, engineScopeForEdit, startAComputer } from '../do-work/start-a-computer.mjs';
 import { blake3 } from '@noble/hashes/blake3.js';
+import { execFileSync } from 'node:child_process';
+import { chmodSync, readFileSync } from 'node:fs';
 
 const machine = { address: '192.0.2.9', ssh: { known_hosts: '/dev/null' } };
 const runs = {
@@ -305,6 +307,34 @@ test('a user the row says is absent is a difference while the computer has it, a
   assert.deepEqual(answer.removed, ['/etc/ssh/sshd_config.d/old-tunnel.conf', 'user old-tunnel']);
   assert.ok(commands.includes("userdel -r 'old-tunnel'"));
   assert.ok(commands.includes('sshd -t && systemctl reload ssh'));
+});
+
+// Dec 8 2026: a site's pages unit file was gone and systemd still listed it failed ("not-found") 13 days later.
+test('a failed unit the row says is absent is a difference while systemd remembers it, file or no file, and the apply makes systemd forget it', async () => {
+  const forgotten = '/etc/systemd/system/old-pages.service', clean = '/etc/systemd/system/never-failed.service', oneOff = '/run/systemd/transient/run-u7.service';
+  const gone = { health_listen: '127.0.0.1:7199', units: [], unmanaged: [], machine: { firewall_allow: null }, absent: [forgotten, clean, oneOff] };
+  const commands = [];
+  const failed = new Set(['old-pages.service', 'run-u7.service']);
+  const run = async (_machine, command) => {
+    commands.push(command);
+    const there = command.match(/^test -e '([^']+)' \|\| exit 3$/)?.[1];
+    if (there === forgotten || there === clean || (there === oneOff && !failed.has('run-u7.service'))) throw Object.assign(new Error('absent'), { code: 3 });
+    const asked = command.match(/^systemctl is-failed --quiet '([^']+)' \|\| exit 3$/)?.[1];
+    if (asked !== undefined && !failed.has(asked)) throw Object.assign(new Error('not failed'), { code: 3 });
+    const reset = command.match(/^systemctl reset-failed '([^']+)'$/)?.[1];
+    if (reset !== undefined) failed.delete(reset);
+    if (command.includes('curl')) return '200';
+    return '';
+  };
+  const found = await runsDifferences(machine, gone, run);
+  assert.deepEqual(found.map(item => item.path).filter(path => path.startsWith('/')), [oneOff, forgotten]);
+  assert.match(found.find(item => item.path === forgotten).reason, /systemd still lists it failed/);
+  const answer = await applyWhatItRuns(machine, gone, run);
+  assert.deepEqual(answer.removed, [oneOff, forgotten]);
+  assert.ok(commands.includes("systemctl reset-failed 'old-pages.service'") && commands.includes("systemctl reset-failed 'run-u7.service'"));
+  assert.ok(!commands.some(command => command.startsWith('systemctl disable --now') || command.startsWith('rm -rf')), 'a unit with no file is not disabled, nor a transient file removed by hand');
+  assert.ok(!commands.includes("systemctl reset-failed 'never-failed.service'"), 'a unit systemd never failed is left alone');
+  assert.deepEqual(await applyWhatItRuns(machine, gone, run), { written: [], restarted: [] }, 'once forgotten the row is what runs');
 });
 
 // A container a session left on a computer that serves (a paused build holding swap) is named absent in the row, and goes.
@@ -817,7 +847,7 @@ test('a provider refusal after a slot switch keeps the row and pages aligned wit
           read: async () => ({ computer: structuredClone(row), siteSetting: null }),
           write: async (_, value) => { writes++; row = structuredClone(value); return { read_back_equal: true }; },
         },
-        isAncestor: async () => true, heldValues: async () => ({ 'hetzner-api-token': 'fixture-only-dns-token' }),
+        isAncestor: async () => true, commitIsIn: async () => true, programBytes: async () => null, heldValues: async () => ({ 'hetzner-api-token': 'fixture-only-dns-token' }),
         runFolder: () => root, archive: async (_, folder) => mkdirSync(folder), checkApplyProtocol: async () => {},
         startProbe: async () => ({ stop: async () => { stoppedProbes++; return { started: new Date(0).toISOString(), stopped: new Date(1).toISOString(), sent: 1, ok: 1, failed: 0, retried: 0, slow: 0 }; } }),
         now: () => 0, sleep: async () => {},
@@ -1187,7 +1217,7 @@ test('one pinned engine scope overlaps only its own slots and refuses unrelated 
             writes++; stored = structuredClone(row); return { read_back_equal: true };
           } },
         targets: { machines: { [machine.address]: { ssh: { known_hosts: '/fixture-hosts', identity_file: '/fixture-id' }, pages_folder: '/do-not-read-pages' } }, probe: { startup_deadline_ms: 3000, stop_after_ms: 200 } },
-        isAncestor: async () => true, heldValues: () => assert.fail('no held values for an engine scope'), addressesOf: () => assert.fail('no DNS'),
+        isAncestor: async () => true, commitIsIn: async () => true, programBytes: async () => null, heldValues: () => assert.fail('no held values for an engine scope'), addressesOf: () => assert.fail('no DNS'),
         startProbe: async args => {
           assert.deepEqual(args.urls, ['https://page.example.test/.well-known/oauth-protected-resource']);
           assert.equal(args.expectedResource, 'https://page.example.test/mcp');
@@ -1406,4 +1436,162 @@ test('a drop-in the row places with a unit file counts as declared; only a drop-
   const run = async (target, command, input) => (command.startsWith(`if [ -d '${dir}' ]`)
     ? 'nofile.conf\nstore-on-loopback.conf\nstray.conf\n' : base(target, command, input));
   assert.deepEqual(await runsDifferences(machine, withPlaced, run), [{ path: `${dir}/stray.conf`, reason: 'not in the computer row' }]);
+});
+
+// T26, Dec 9 2026: Elestio's engine build was pinned by direct pushes to the Dockerfile of a branch while the row held the same pins
+// in runs.engine_build and nothing built from them. The row now renders the build arguments.
+const engineBuild = {
+  directory: '/opt/app/trillion-engine', service: 'engine', container: 'trillion-engine-engine-1',
+  args: { ENGINE_COMMIT: 'engine_commit', WF_REVISION: 'wf_revision', WF_BLAKE3: 'wf_blake3' },
+  verify_in_container: [{ argv: ['sha256sum', '/usr/local/bin/wf'], output_starts_with: 'wf_sha256' }],
+  engine_commit: '1d7cf5cea6ee7e3ce7c44430e948b7c007d4b741', wf_revision: '61b120306a05ac4d0eeddb9b207673131241f991',
+  wf_blake3: 'd6bb72c3a2d37e08bf557f60918cf7acde1201493669ab23c888c3f38181f1b6', wf_sha256: '3c5bf54714cfe0bbd730ac9b9f309e7ad9a4ea5b48c4a5867b7afc686667fd43',
+};
+
+test('the row\'s engine_build renders the compose override that gives the image its build arguments, and a build with a check', () => {
+  const file = renderWhatItRuns({ ...runs, engine_build: engineBuild }).find(({ path }) => path.endsWith('docker-compose.override.yml'));
+  assert.equal(file.path, '/opt/app/trillion-engine/docker-compose.override.yml');
+  assert.match(file.text, /services:\n {2}engine:\n {4}build:\n {6}dockerfile: Dockerfile\.from-the-row\n {6}args:\n {8}ENGINE_COMMIT: "1d7cf5cea6ee7e3ce7c44430e948b7c007d4b741"\n {8}WF_REVISION: "61b12030/);
+  assert.equal(file.then.length, 1);
+  assert.match(file.text, /build:\n {6}dockerfile: Dockerfile\.from-the-row\n {6}args:\n/);
+  assert.match(file.then[0][2], /cd '\/opt\/app\/trillion-engine'\nsed -E 's\/\^ARG \(ENGINE_COMMIT\|WF_REVISION\|WF_BLAKE3\)=\.\*\$\/ARG \\1\/' Dockerfile > 'Dockerfile\.from-the-row'\.new\n[\s\S]*docker compose up -d --build\n\[ "\$\(docker exec 'trillion-engine-engine-1' 'sha256sum' '\/usr\/local\/bin\/wf' \| cut -d' ' -f1\)" = '3c5bf547/);
+  // Another pin gives another file: the row, not the Dockerfile, decides.
+  const other = renderWhatItRuns({ ...runs, engine_build: { ...engineBuild, wf_revision: 'a'.repeat(40) } }).find(({ path }) => path.endsWith('.yml'));
+  assert.match(other.text, /WF_REVISION: "a{40}"/);
+});
+
+test('an engine_build that names no folder, an argument without its value or a value that is not plain is refused before the computer is touched', async () => {
+  for (const bad of [{ ...engineBuild, directory: 'opt/app' }, { ...engineBuild, directory: '/opt/../etc' }, { ...engineBuild, args: {} }, { ...engineBuild, wf_blake3: undefined },
+    { ...engineBuild, engine_commit: "x'; rm -rf /" }, { ...engineBuild, args: { 'bad name': 'engine_commit' } }, { ...engineBuild, verify_in_container: [{ argv: ['id'], output_starts_with: 'nothing' }] }]) {
+    assert.throws(() => renderWhatItRuns({ ...runs, engine_build: bad }), /engine_build/);
+  }
+});
+
+// Dec 9 2026, 5:32:58 PM CST: an out-of-memory kill restarted Elestio's engine container in place, and its carrier, which joined the
+// engine's own network namespace, was left in the dead one. The row now names a holder of the namespace both join.
+const holder = {
+  network: { set: { image: 'registry.k8s.io/pause:3.10@sha256:ee6521f290b2168b6e0935a181d4cff9be1ac3f505666ef0e3c98fae8199917a', restart: 'unless-stopped', ports: ['172.17.0.1:7198:7199'] } },
+  engine: { set: { network_mode: 'service:network' }, reset: ['ports', 'extra_hosts'] },
+  carrier: { set: { network_mode: 'service:network', depends_on: { network: { condition: 'service_started', restart: true } } } },
+};
+
+test('the row\'s engine_build services lay its own settings over the checkout\'s compose services, the build service keeping its pins', () => {
+  const file = renderWhatItRuns({ ...runs, engine_build: { ...engineBuild, services: holder } }).find(({ path }) => path.endsWith('docker-compose.override.yml'));
+  assert.match(file.text, /services:\n {2}engine:\n {4}build:\n {6}dockerfile: Dockerfile\.from-the-row\n {6}args:\n(?: {8}[A-Z_0-9]+: "[^"]+"\n)+ {4}network_mode: "service:network"\n {4}ports: !reset null\n {4}extra_hosts: !reset null\n {2}network:\n {4}image: "registry\.k8s\.io\/pause:3\.10@sha256:ee6521f2[0-9a-f]+"\n {4}restart: "unless-stopped"\n {4}ports: \["172\.17\.0\.1:7198:7199"\]\n {2}carrier:\n {4}network_mode: "service:network"\n {4}depends_on: \{"network":\{"condition":"service_started","restart":true\}\}\n$/);
+  // Without services the file is the build alone, as before.
+  const plain = renderWhatItRuns({ ...runs, engine_build: engineBuild }).find(({ path }) => path.endsWith('docker-compose.override.yml'));
+  assert.match(plain.text, /args:\n(?: {8}[A-Z_0-9]+: "[^"]+"\n)+$/);
+});
+
+test('engine_build services that are not service names and compose keys, set and reset one key, or give the build service a build are refused', () => {
+  for (const services of [[], { 'bad name': {} }, { network: { set: { 'Bad-Key': 1 } } }, { network: { set: { ports: [] }, reset: ['ports'] } },
+    { engine: { set: { build: '.' } } }, { network: { set: [] } }, { network: { reset: 'ports' } }, { network: { image: 'x' } }]) {
+    assert.throws(() => renderWhatItRuns({ ...runs, engine_build: { ...engineBuild, services } }), /engine_build\.services/);
+  }
+});
+
+// Dec 9 2026 (dec8-e1c): Elestio's site containers and nginx had no memory limit. `runs.compose_stacks` lays the same row-owned
+// overlay as engine_build.services over any other compose project.
+const stacks = [
+  { directory: '/opt/app/a-site', services: { site: { set: { mem_limit: '768m', memswap_limit: '768m' } } } },
+  { directory: '/opt/elestio/nginx', services: { nginx: { set: { mem_limit: '256m', memswap_limit: '256m' } } } },
+];
+
+test('runs.compose_stacks writes each compose project\'s override with the row\'s own service settings and brings the project up', () => {
+  const files = renderWhatItRuns({ ...runs, compose_stacks: stacks }).filter(({ path }) => path.endsWith('docker-compose.override.yml'));
+  assert.deepEqual(files.map(({ path }) => path), ['/opt/app/a-site/docker-compose.override.yml', '/opt/elestio/nginx/docker-compose.override.yml']);
+  assert.match(files[0].text, /^# Written from this computer's row \(runs\.compose_stacks\)[^\n]*\nservices:\n {2}site:\n {4}mem_limit: "768m"\n {4}memswap_limit: "768m"\n$/);
+  assert.deepEqual(files[1].then, [['sh', '-c', "set -eu\ncd '/opt/elestio/nginx'\ndocker compose up -d"]]);
+});
+
+test('compose_stacks with no folder, no services, a folder written twice or an engine_build folder, or a service that is not a service and compose keys, is refused', () => {
+  for (const [bad, message] of [
+    [[{ services: stacks[0].services }], /compose_stacks\.directory/],
+    [[{ directory: '/opt/app/../x', services: stacks[0].services }], /compose_stacks\.directory/],
+    [[{ directory: '/opt/app/a', services: {} }], /compose_stacks\[\/opt\/app\/a\]\.services/],
+    [[{ directory: '/opt/app/a', services: { 'bad name': {} } }], /compose_stacks\[\/opt\/app\/a\]\.services/],
+    [[{ directory: '/opt/app/a', services: { site: { set: { 'Bad-Key': 1 } } } }], /compose_stacks\[\/opt\/app\/a\]\.services\.site/],
+    [[{ directory: '/opt/app/a', services: { site: { set: { mem_limit: '1m' } } }, mem: 1 }], /compose_stacks takes only/],
+    [[stacks[0], { ...stacks[0], services: { site: { set: { mem_limit: '1g' } } } }], /two units render different text/],
+  ]) assert.throws(() => renderWhatItRuns({ ...runs, compose_stacks: bad }), message);
+  assert.throws(() => renderWhatItRuns({ ...runs, engine_build: engineBuild, compose_stacks: [{ directory: engineBuild.directory, services: stacks[0].services }] }), /two units render different text/);
+});
+
+test('an apply writes a compose stack\'s override before it brings the project up, builds nothing, and a second apply does nothing', async () => {
+  const row = { ...runs, compose_stacks: stacks };
+  const live = Object.fromEntries(renderWhatItRuns(runs).map(({ path, text }) => [path, text]));
+  const { run, commands } = computer(live);
+  const first = await applyWhatItRuns(machine, row, run);
+  assert.deepEqual(first.written, ['/opt/app/a-site/docker-compose.override.yml', '/opt/elestio/nginx/docker-compose.override.yml']);
+  const write = commands.findIndex(({ command }) => command.includes('docker-compose.override.yml') && command.includes('mv -f'));
+  const up = commands.findIndex(({ command }) => command.includes('docker compose up -d'));
+  assert.ok(write >= 0 && up > write, 'the override is written before the project is brought up');
+  assert.ok(!commands.some(({ command }) => command.includes('--build')), 'a limit builds nothing');
+  const again = computer(Object.fromEntries(renderWhatItRuns(row).map(({ path, text }) => [path, text])));
+  assert.deepEqual(await applyWhatItRuns(machine, row, again.run), { written: [], restarted: [] });
+});
+
+test('an apply writes the override once, builds and recreates the container, reads the check back, and a second apply does nothing', async () => {
+  const row = { ...runs, engine_build: engineBuild };
+  const live = Object.fromEntries(renderWhatItRuns(runs).map(({ path, text }) => [path, text]));
+  const { run, commands } = computer(live);
+  const first = await applyWhatItRuns(machine, row, run);
+  assert.ok(first.written.includes('/opt/app/trillion-engine/docker-compose.override.yml'));
+  const build = commands.findIndex(({ command }) => command.includes('docker compose up -d --build'));
+  const write = commands.findIndex(({ command }) => command.includes('docker-compose.override.yml') && command.includes('mv -f'));
+  assert.ok(write >= 0 && build > write, 'the override is written before the build');
+  const rendered = Object.fromEntries(renderWhatItRuns(row).map(({ path, text }) => [path, text]));
+  const again = computer(rendered);
+  assert.deepEqual(await applyWhatItRuns(machine, row, again.run), { written: [], restarted: [] });
+  assert.ok(!again.commands.some(({ command }) => command.includes('docker compose')), 'a computer that matches its row builds nothing');
+});
+
+test('a build whose container does not hold the row\'s value fails the apply, and the file it made is removed and the build run again without it', async () => {
+  const row = { ...runs, engine_build: engineBuild };
+  const live = Object.fromEntries(renderWhatItRuns(runs).map(({ path, text }) => [path, text]));
+  const { run: base, commands } = computer(live);
+  let builds = 0;
+  const run = async (target, command, input) => {
+    if (command.includes('docker compose up -d --build')) { builds += 1; if (builds === 1) throw Object.assign(new Error('On the machine, `sh` exited 1: container does not give the pin'), { code: 1 }); }
+    return base(target, command, input);
+  };
+  const failure = await applyWhatItRuns(machine, row, run).then(() => null, error => error);
+  assert.match(failure.message, /does not give the pin/);
+  assert.deepEqual(failure.rolled_back.removed, ['/opt/app/trillion-engine/docker-compose.override.yml']);
+  assert.equal(builds, 2, 'the removed file\'s build ran again');
+  assert.ok(commands.some(({ command }) => command.includes('rm -f')), 'the override was removed');
+});
+
+// The `then` of the override, run for real in a folder with a Dockerfile and a stand-in `docker`: the Dockerfile copy it builds from
+// holds no default for the row's arguments, and an argument the Dockerfile does not declare stops it before any build.
+const runThen = (dockerfile, build = engineBuild) => {
+  const folder = mkdtempSync(join(tmpdir(), 'engine-build-'));
+  const bin = join(folder, 'bin'), log = join(folder, 'docker.log'), checkout = join(folder, 'checkout');
+  mkdirSync(bin); mkdirSync(checkout);
+  writeFileSync(join(checkout, 'Dockerfile'), dockerfile);
+  writeFileSync(join(bin, 'docker'), `#!/bin/sh\necho "$@" >> '${log}'\nif [ "$1" = exec ]; then echo '${engineBuild.wf_sha256}  /usr/local/bin/wf'; fi\n`);
+  chmodSync(join(bin, 'docker'), 0o755);
+  const file = renderWhatItRuns({ ...runs, engine_build: { ...build, directory: checkout } }).find(({ path }) => path.endsWith('docker-compose.override.yml'));
+  try { execFileSync('sh', ['-c', file.then[0][2]], { env: { PATH: `${bin}:/usr/bin:/bin` }, stdio: 'pipe' }); return { code: 0, checkout, log }; }
+  catch (error) { return { code: error.status, stderr: String(error.stderr), checkout, log }; }
+};
+const dockerfile = 'ARG APT_FAST="-o x"\nARG ENGINE_COMMIT=1d7cf5cea6ee7e3ce7c44430e948b7c007d4b741\nARG WF_REVISION=1d7cf5cea6ee7e3ce7c44430e948b7c007d4b741\nARG WF_BLAKE3=705352c6c717112bc4fd41dd042ccb65b4ebd0e8855161e0a9ff688e1619ad11\nFROM ubuntu AS release\nARG ENGINE_COMMIT\nARG WF_REVISION\nARG WF_BLAKE3\n';
+
+test('the Dockerfile copy the row builds from declares each of the row\'s arguments with no default, and other arguments keep theirs', () => {
+  const { code, checkout, log } = runThen(dockerfile);
+  assert.equal(code, 0);
+  const copy = readFileSync(join(checkout, 'Dockerfile.from-the-row'), 'utf8');
+  assert.doesNotMatch(copy, /ARG (ENGINE_COMMIT|WF_REVISION|WF_BLAKE3)=/);
+  assert.match(copy, /^ARG WF_BLAKE3$/m);
+  assert.match(copy, /^ARG APT_FAST="-o x"$/m);
+  assert.equal(readFileSync(join(checkout, 'Dockerfile'), 'utf8'), dockerfile, 'the branch\'s own Dockerfile is not changed');
+  assert.match(readFileSync(log, 'utf8'), /compose up -d --build/);
+});
+
+test('an argument the Dockerfile does not declare stops the apply before any build, and the container that ran keeps serving', () => {
+  const { code, stderr, checkout, log } = runThen(dockerfile.replace(/ARG WF_BLAKE3.*\n/g, ''));
+  assert.notEqual(code, 0);
+  assert.match(stderr, /declares no ARG WF_BLAKE3/);
+  assert.throws(() => readFileSync(log), 'docker was never called, so nothing was rebuilt or recreated');
+  assert.throws(() => readFileSync(join(checkout, 'Dockerfile.from-the-row')), 'no copy was left to build from');
 });

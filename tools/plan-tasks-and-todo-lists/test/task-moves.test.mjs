@@ -116,6 +116,29 @@ test('a task is given once per key, to named assignees or to anyone, and an unkn
   } finally { await fake.close(); }
 });
 
+test('giving a task reports preparation only, including replay and conflict over supplied records', async () => {
+  const records = structuredClone(AIS);
+  const input = { as: 'ai:east', description: 'Prepare the requested change', assignees: ['ai:north'], key: 'prepared-only', records };
+  const before = structuredClone(records);
+  const prepared = await giveATask({ input }, { now: at(0) });
+  assert.equal(prepared.status, 'written', 'the existing planner status remains compatible');
+  assert.deepEqual(prepared.effects, { saved: false, started: false });
+  assert.deepEqual(records, before, 'even the supplied records are unchanged');
+  assert.equal(prepared.keep.length, 1);
+  assert.equal(records.some(record => record.id === prepared.task_id), false, 'no task was stored by the pure call');
+
+  const supplied = [...records, ...prepared.keep.map(({ id, type, value }) => ({ id, type, value }))];
+  const replay = await giveATask({ input: { ...input, records: supplied } }, { now: at(1) });
+  assert.equal(replay.status, 'written');
+  assert.deepEqual(replay.keep ?? [], []);
+  assert.deepEqual(replay.effects, { saved: false, started: false }, 'caller-supplied records are not a storage or execution observation');
+
+  const conflict = await giveATask({ input: { ...input, records: supplied, description: 'A different task' } }, { now: at(2) });
+  assert.equal(conflict.status, 'already-there');
+  assert.deepEqual(conflict.effects, { saved: false, started: false });
+  assert.deepEqual(conflict.keep ?? [], []);
+});
+
 test('two AIs take the same waiting task at once: exactly one write is applied, the other is refused whole and changes nothing', async () => {
   const { fake, store } = await account();
   try {

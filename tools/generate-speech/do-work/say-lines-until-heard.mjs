@@ -6,7 +6,7 @@
 //   read-data/hear_a_take.py (whole, its first seconds alone, and after the sound that will come before it), keeps the first
 //   take heard as written, and tries again up to read-data/hear-takes.json takes_max. A line no take matches is refused,
 //   never kept. The request is JSON on standard input:
-//     { lines: [{ line, text, context? }], voice?, place?, voices?, places?, out_folder, lanes?, takes_max? }
+//     { lines: [{ line, text, context? }], voice?, place?, voices?, places?, out_folder, takes_max? }
 //   context names a sound file whose last seconds come just before the line (the cut so far); without it two hearings run.
 //   The clone model is the person's: clone_model in the settings row grade-and-repair-speech-audio (the row clone_speech.py
 //   loads its model from), given as `settings` (that row's settings object) or `settings_file` (a JSON file of it). A request
@@ -69,7 +69,10 @@ export async function sayUntilHeard(input, { say = sayLines, hear = hearTake } =
       if (heard.heard_as_written) {
         const keep = path.join(input.out_folder, `${line.line}.wav`);
         copyFileSync(made.out, keep);
-        kept.push({ ...made, out: keep, take: n, takes: line.tries.length, heard: heard.heard });
+        // the take's saved words (sayLines keeps them beside every line it makes) go with it
+        const words = made.words_file ? path.join(input.out_folder, path.basename(made.words_file)) : undefined;
+        if (words) copyFileSync(made.words_file, words);
+        kept.push({ ...made, out: keep, ...(words ? { words_file: words } : {}), take: n, takes: line.tries.length, heard: heard.heard });
       } else still.push(line);
     }
     waiting = still;

@@ -18,7 +18,7 @@
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 
-import type { GuideDescription, GuideRow, GuideSection } from '../../ui/show/coss/guide.tsx';
+import type { GuideDescription, GuideRow, GuideSection, GuideValues } from '../../ui/show/coss/guide.tsx';
 import signInWords from '../pages/words.json' with { type: 'json' };
 import screenWords from './account-guide-words.json' with { type: 'json' };
 
@@ -100,7 +100,7 @@ function passkeysSection({ passkeys }: AccountGuideInput): GuideSection {
     id: 'passkeys', heading: W.account_passkeys, body: S.passkeys_body,
     ...(passkeys.length
       ? { rows: passkeys.map(passkey => ({ id: `passkey:${passkey.id}`, title: passkey.name || W.account_passkey_unnamed, detail: fill(S.passkey_detail, { when: when(passkey.createdAt) }),
-        actions: [{ label: W.account_passkey_remove, tone: 'plain-danger', send: { path: ACCOUNT_ACTIONS.removePasskey, body: { id: passkey.id }, confirm: `${W.account_passkey_remove}?` } }] })) }
+        actions: [{ label: W.account_passkey_remove, tone: 'danger-hover', icon: 'Trash2', icon_only: true, send: { path: ACCOUNT_ACTIONS.removePasskey, body: { id: passkey.id }, confirm: `${W.account_passkey_remove}?` } }] })) }
       : { empty: { icon: 'KeyRound', title: W.account_passkeys_none } }),
     actions: [{ label: W.account_add_passkey, tone: passkeys.length ? 'quiet' : 'primary', href: '/sign-in/add-passkey' }],
   };
@@ -149,3 +149,5 @@ export function accountGuide(input: AccountGuideInput): GuideDescription {
 }
 
 export { signInWords, screenWords };
+// The guide's shapes, for this folder's other screens (teams-guide.ts), so the shared guide has one address here.
+export type { GuideDescription, GuideRow, GuideSection, GuideValues };

@@ -39,10 +39,29 @@ function episodeOf(effect, lifecycle) {
   return null;
 }
 
+// A transition row's `when` names one attribute of the effect and the values it must be among (`in`) or must not be among
+// (`not_in`, which an absent attribute is never among); a `when` that gives neither list holds for no effect.
+function whenHolds(when, material) {
+  const value = material[when.attribute];
+  if (Array.isArray(when.in) && !when.in.includes(value)) return false;
+  if (Array.isArray(when.not_in) && when.not_in.includes(value)) return false;
+  return Array.isArray(when.in) || Array.isArray(when.not_in);
+}
+
 function transitionFor(effect, lifecycle) {
   const material = object(effect.material) ? effect.material : {};
-  return (lifecycle.transitions ?? []).find(row => row.effect_kind === effect.kind
-    && (!row.when || (row.when.in ?? []).includes(material[row.when.attribute]))) ?? null;
+  return (lifecycle.transitions ?? []).find(row => row.effect_kind === effect.kind && (!row.when || whenHolds(row.when, material))) ?? null;
+}
+
+// A transition row that `reverses` a payment (it names the attribute that says which one, such as the payment's own
+// reference) moves an episode only when that payment is the episode's latest start: a reversal of an earlier start, while a
+// later one runs (a refund of last month's invoice after this month's was paid), leaves the episode as it is, and so does a
+// reversal that names no payment while the latest start names one (nobody can say it reverses that payment). Only a start
+// that names no payment (a purchase kept before payments were named) is moved by a reversal that names none either.
+function reversesAnotherStart(transition, material, latestStart) {
+  const key = transition.reverses;
+  if (!present(key) || !latestStart || !present(latestStart[key])) return false;
+  return !present(material?.[key]) || String(material[key]) !== String(latestStart[key]);
 }
 
 const occurredAt = effect => String(effect.material?.occurred_at ?? '');
@@ -53,10 +72,14 @@ export function observedLifecycleFactSet({ effects, lifecycle }) {
   const episodes = new Map();
   const orders = new Map();
   const reversals = new Map();
+  const reversedItems = new Map();
+  const latestStarts = new Map();
   for (const effect of [...(effects ?? [])].filter(object).sort(order)) {
     const ref = episodeOf(effect, lifecycle);
     const transition = transitionFor(effect, lifecycle);
     if (!ref || !transition) continue;
+    if (reversesAnotherStart(transition, effect.material, latestStarts.get(ref))) continue;
+    if (transition.to === 'active') latestStarts.set(ref, object(effect.material) ? effect.material : {});
     const episode = episodes.get(ref) ?? { episode_ref: ref, offer_id: null, subject: effect.subject, state: null, started_at: null, events: [] };
     // The offer is named by the effect that starts the episode; a later effect may not know it (a renewal of a
     // subscription bought before its offer was recorded), and then the episode keeps the one it has.
@@ -68,6 +91,14 @@ export function observedLifecycleFactSet({ effects, lifecycle }) {
     episode.events.push({ effect_id: effect.effect_id, kind: effect.kind, at: occurredAt(effect) });
     episodes.set(ref, episode);
     const material = effect.material;
+    if (present(material?.order_line_key)) {
+      episode.order_line_key = material.order_line_key;
+      // A full reversal of a specific purchased item must not be undone by
+      // replay or a later renewal of that same original order episode.
+      if (transition.to === 'ended' && material.full_reversal === true && !reversedItems.has(ref)) {
+        reversedItems.set(ref, occurredAt(effect));
+      }
+    }
     if (transition.to === 'active' && Array.isArray(material?.order_lines) && !orders.has(ref)) {
       orders.set(ref, { lines: material.order_lines, amount: Number(material.amount_due_today_cents), currency: material.currency, at: occurredAt(effect), subject: effect.subject, payment: present(material.provider_object_ref) ? String(material.provider_object_ref) : null });
     }
@@ -92,6 +123,11 @@ export function observedLifecycleFactSet({ effects, lifecycle }) {
     episode.state = refund ? 'ended' : 'active';
     if (refund) episode.ended_at = refund.at;
     else delete episode.ended_at;
+  }
+  for (const [ref, at] of reversedItems) {
+    const episode = episodes.get(ref);
+    episode.state = 'ended';
+    episode.ended_at = at;
   }
   return [...episodes.values()];
 }
@@ -129,7 +165,11 @@ export function currentCapabilityState({ effects, offers, lifecycle, subject, no
   // An offer that asks for no money is held by everyone, with no episode.
   const free = [...offerById.values()].filter(offer => (offer.price_options ?? []).every(option => !(option?.amount_cents > 0))).map(offer => offer.id);
   const activeEpisodes = episodes.filter(episode => episode.state === 'active').flatMap(episode => {
-    if (!Array.isArray(episode.order_lines)) return offerById.has(episode.offer_id) ? [episode] : [];
+    if (!Array.isArray(episode.order_lines)) {
+      const offer = offerById.get(episode.offer_id);
+      if (!offer || (episode.order_line_key && !optionOf(offer, episode.price_option_id))) return [];
+      return [episode];
+    }
     return episode.order_lines.flatMap(({ offer_id, price_option_id }) => {
       const offer = offerById.get(offer_id);
       const option = offer ? optionOf(offer, price_option_id) : null;

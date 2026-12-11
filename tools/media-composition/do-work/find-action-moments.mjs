@@ -24,12 +24,13 @@
  * 4. Failures name what was wrong and exit non-zero.
  *
  * Usage: node find-action-moments.mjs VIDEO [--from S] [--to S] [--count N] [--min-gap S] [--sound ADDRESS] [--motion 0] [--duration S]
- * Output (stdout, JSON): { duration, from, to, moments: [{ time, strength, sound, motion }], best: { time } | null }
+ * Output (stdout, JSON, last line): { result: { duration, from, to, moments: [{ time, strength, sound, motion }], best: { time } | null } }
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { frameEnergyFlux } from './beat-onset-picker.mjs';
 import { pathToFileURL } from 'node:url';
 import { realpathSync } from 'node:fs';
+import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 
 export const SAMPLE_RATE = 22050;
 export const HOP = 256;
@@ -48,7 +49,7 @@ export function probe(video, { args = [], timeout } = {}) {
 
 /** The audio of [from, from+length) as mono float samples. */
 export function audioSamples(video, from, length, { args = [], timeout } = {}) {
-  const raw = execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', ...args, '-ss', String(from), '-t', String(length), '-i', video,
+  const raw = execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', ...args, '-ss', String(from), '-t', String(length), '-i', video,
     '-map', 'a:0', '-ac', '1', '-ar', String(SAMPLE_RATE), '-f', 'f32le', '-'], { maxBuffer: 1 << 30, timeout });
   const aligned = new Uint8Array(raw.length - (raw.length % 4));
   aligned.set(raw.subarray(0, aligned.length));
@@ -57,7 +58,7 @@ export function audioSamples(video, from, length, { args = [], timeout } = {}) {
 
 /** Per-frame picture change over [from, from+length): [{ t (source seconds), value }]. */
 export function motionSeries(video, from, length, { args = [], timeout } = {}) {
-  const ran = spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', ...args, '-ss', String(from), '-t', String(length), '-i', video, '-an',
+  const ran = spawnSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', ...args, '-ss', String(from), '-t', String(length), '-i', video, '-an',
     '-vf', `fps=${MOTION_FPS},scale=160:-2,format=gray,tblend=all_mode=difference,signalstats,metadata=print:file=-`, '-f', 'null', '-'],
   { encoding: 'utf8', maxBuffer: 1 << 28, timeout });
   if (ran.status !== 0) throw new Error(`ffmpeg could not read the picture: ${String(ran.stderr).slice(-300)}`);
@@ -156,12 +157,12 @@ if (import.meta.url === (process.argv[1] ? pathToFileURL(realpathSync(process.ar
   try {
     if (!video) throw new Error('usage: find-action-moments.mjs VIDEO [--from S] [--to S] [--count N] [--min-gap S]');
     for (let at = 0; at < rest.length; at += 2) options.set(rest[at].replace(/^--/, ''), rest[at + 1]);
-    process.stdout.write(`${JSON.stringify(findActionMoments(video, {
+    process.stdout.write(`${JSON.stringify({ result: findActionMoments(video, {
       from: Number(options.get('from') ?? 0), to: Number(options.get('to')), count: Number(options.get('count') ?? 5),
       minGap: Number(options.get('min-gap') ?? 1), sound: options.get('sound') ?? null,
       motion: Number(options.get('motion')) !== 0, duration: Number(options.get('duration')),
       input: options.has('input-options') ? JSON.parse(options.get('input-options')) : undefined,
-    }))}\n`);
+    }) })}\n`);
   } catch (error) {
     process.stderr.write(`${error.message}\n`);
     process.exit(1);

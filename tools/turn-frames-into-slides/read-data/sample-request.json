@@ -1,0 +1,81 @@
+{
+  "title": "Example deck",
+  "look_values": {
+    "palette": {
+      "--paper": "#f5f1ea",
+      "--ink": "#202020",
+      "--font-display": "Georgia, serif",
+      "--font-primary": "Helvetica, sans-serif"
+    }
+  },
+  "board": {
+    "items": [
+      {
+        "memberId": "first",
+        "x": 0,
+        "y": 0,
+        "w": 1280,
+        "h": 720,
+        "text": "",
+        "extra": {
+          "presentationFrame": {
+            "order": 1
+          },
+          "style": {
+            "fill": "--paper",
+            "stroke": "--paper"
+          }
+        }
+      },
+      {
+        "memberId": "second",
+        "x": 2000,
+        "y": 0,
+        "w": 1280,
+        "h": 720,
+        "text": "",
+        "extra": {
+          "presentationFrame": {
+            "order": 2
+          },
+          "style": {
+            "fill": "--paper",
+            "stroke": "--paper"
+          }
+        }
+      },
+      {
+        "memberId": "first-title",
+        "x": 80,
+        "y": 80,
+        "w": 1000,
+        "h": 200,
+        "text": "Made for Example Co and its 70 people.",
+        "extra": {
+          "fontSize": 56,
+          "style": {
+            "fill": "none",
+            "stroke": "none",
+            "textColor": "--ink"
+          }
+        }
+      },
+      {
+        "memberId": "second-body",
+        "x": 2080,
+        "y": 80,
+        "w": 1000,
+        "h": 300,
+        "text": "One line.\nA second line.",
+        "extra": {
+          "fontSize": 32,
+          "style": {
+            "fill": "none",
+            "stroke": "none",
+            "textColor": "--ink"
+          }
+        }
+      }
+    ]
+  }
+}

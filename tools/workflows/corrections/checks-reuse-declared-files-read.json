@@ -1,0 +1,43 @@
+{
+  "recipe": "workflow:make-one-piece-checks",
+  "step": "checks#gather",
+  "why": "Reuse the original released label and the complete declared shared allowance for probing, lip sync and measurement; carry the exact run binding and do not reset or reduce the allowance.",
+  "source_key": "checks_files_read_correction",
+  "files_read": {
+    "cap_bytes": 170000000,
+    "prefix": "checks"
+  },
+  "stdin_values_added": {
+    "files_labels": {
+      "$kind": "binding",
+      "select": {
+        "from": "input",
+        "path": "files_labels"
+      }
+    },
+    "files_read": {
+      "cap_bytes": 170000000,
+      "prefix": "checks"
+    }
+  },
+  "original_step_sha256": "9ebfd690f4f2d2f42954a8428aafed7e9459f3c08f3b560bd5e9e8ebd3b13ccb",
+  "corrected_step_sha256": "cf79c03b435f7a119617005a9157d752ad20597914fef5136fec28cdb220163c",
+  "replacements": [
+    {
+      "before": "# The lip sync of every converted-voice span, measured by tool:measure-lip-sync-of-a-piece on the rendered cut (its own stream, with a\n",
+      "after": "def released_stream_options(value):\n    \"\"\"Reuse this run's existing declared allowance; never release or shrink it here.\"\"\"\n    run = str(value.get('run') or '')\n    parts = run.split('-')\n    if len(parts) < 2 or not all(part.isdigit() for part in parts[:2]):\n        raise ValueError('the workflow run has no numeric start identity')\n    short_run = '-'.join(parts[:2])\n    declared = value.get('files_read') or {}\n    prefix, cap = declared.get('prefix'), declared.get('cap_bytes')\n    if not isinstance(prefix, str) or not re.fullmatch(r'[A-Za-z0-9_-]+', prefix):\n        raise ValueError('the step has no declared Files read prefix')\n    if isinstance(cap, bool) or not isinstance(cap, int) or cap <= 0:\n        raise ValueError('the step has no positive declared Files read cap')\n    caller = (value.get('files_labels') or {}).get(prefix)\n    if caller != prefix + '-' + short_run:\n        raise ValueError('the released Files label does not belong to this workflow run')\n    return {'caller': caller, 'run': short_run, 'read_cap_bytes': cap}\n\n\ntry:\n    stream_options = released_stream_options(given)\nexcept Exception as error:\n    print(report_json({'measure': False, 'made_by_this_run': True, 'cut': given['cut'],\n                      'lip_sync_ready': False, 'clip_quality_ready': False,\n                      'not_run': [{'id': 'files-read-release', 'why': str(error)[:200]}]}))\n    sys.exit(0)\n\n\n# The lip sync of every converted-voice span, measured by tool:measure-lip-sync-of-a-piece on the rendered cut (its own stream, with a\n"
+    },
+    {
+      "before": "'stream': {'read_cap_bytes': 150_000_000, 'caller': 'checks-' + '-'.join(str(given.get('run') or '').split('-')[:2])}}",
+      "after": "'stream': dict(stream_options)}"
+    },
+    {
+      "before": "{'files_stream': {'shell': 'trillion', 'options': {'read_cap_bytes': 20_000_000, 'caller': 'checks-' + '-'.join(str(given.get('run') or '').split('-')[:2])}}}",
+      "after": "{'files_stream': {'shell': 'trillion', 'options': dict(stream_options)}}"
+    },
+    {
+      "before": "request = {'cut': given['cut'], 'rows': rows, 'checks': checks,",
+      "after": "request = {'cut': given['cut'], 'rows': rows, 'checks': checks,\n           'files_stream': {'options': dict(stream_options)},"
+    }
+  ]
+}

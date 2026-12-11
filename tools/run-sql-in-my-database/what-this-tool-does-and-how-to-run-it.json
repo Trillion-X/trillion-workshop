@@ -5,6 +5,9 @@
   "records": [
     {
       "payload": {
+        "uses_tools": [
+          "trillion-workshop/content-identity"
+        ],
         "kind": "ai-tool-descriptor",
         "id": "tool:run-sql-in-my-database",
         "label": "Run SQL in my database",

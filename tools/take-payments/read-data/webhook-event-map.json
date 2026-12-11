@@ -698,6 +698,9 @@
         "subscription_status": {
           "literal": "active"
         },
+        "payment_status": {
+          "literal": "paid"
+        },
         "offer_id": {
           "path": [
             "data",
@@ -882,6 +885,13 @@
         },
         "subscription_status": {
           "literal": "canceled"
+        },
+        "subscription_id": {
+          "path": [
+            "data",
+            "object",
+            "id"
+          ]
         },
         "offer_id": {
           "path": [

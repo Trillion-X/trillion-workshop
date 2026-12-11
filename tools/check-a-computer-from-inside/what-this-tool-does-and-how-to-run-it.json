@@ -2,6 +2,10 @@
   "records": [
     {
       "payload": {
+        "uses_tools": [
+          "trillion-workshop/administer-a-rented-host",
+          "trillion-workshop/run-work-later-or-on-a-repeat"
+        ],
         "kind": "ai-tool-descriptor",
         "id": "tool:check-a-computer-from-inside",
         "label": "Check a computer from inside",

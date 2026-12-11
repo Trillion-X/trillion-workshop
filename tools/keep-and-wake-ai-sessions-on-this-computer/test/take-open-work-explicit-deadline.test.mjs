@@ -39,7 +39,8 @@ async function fixture(t, extra = {}, { expectStart = true, beforeRun = () => {}
   const pass = await runPass({ settings, call, computer: 'Fixture', now: () => new Date(NOW), locate: () => process.execPath,
     measure: () => ({ load_per_core: 0, free_memory_bytes: Infinity }) });
   assert.deepEqual(pass.started, expectStart ? [ID] : []);
-  for (let n = 0; expectStart && n < 200 && !existsSync(ready) && !records.one(ID)?.ended_at; n++) await wait(5);
+  // Up to 30 s for the worker to start and say so: at a load of 100 a node child took over the old 1 s (Dec 10 2026).
+  for (let n = 0; expectStart && n < 6000 && !existsSync(ready) && !records.one(ID)?.ended_at; n++) await wait(5);
   return { folder, records, settings, call, calls, pass, finish, ready, task: () => task,
     stop: () => { task = { ...task, status: 'Not needed', state: 'finished', user_stop: true }; } };
 }

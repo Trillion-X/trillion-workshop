@@ -1,0 +1,1489 @@
+{
+  "recipe": "workflow:find-the-recording-of-a-heard-line",
+  "source_key": "find_the_recording_of_a_heard_line_checks_ordered_outcomes_with_equals_in_order",
+  "why": "A covers check whose one listed value is the whole expected list never holds when the values at its path are a list of words (no word is a list), so a step answered exactly as its intent says was refused: workflow:keep-my-calendar-tasks-and-proposals run 1796847504-45181060757000, prove, outcomes kept, repeated, kept, kept, repeated, refused, kept, repeated, kept, refused, kept, kept, kept, refused, refused, kept, repeated, kept, kept, repeated (the expected list itself) refused twice (Dec 9 2026). The rule becomes equals-in-order: the values at the path are exactly the listed values, in order and number.",
+  "steps": [
+    {
+      "step": "prove",
+      "original_step_sha256": "725202caf14675fe1650f0a8d8eb270450b43fd9a59a7aacc121a09f9fc06462",
+      "corrected_step_sha256": "09a40362fdc1b049b71bf82326dd8efc797322ac8866bbf7e02eb92384a12a30",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "context",
+            "checks",
+            "0"
+          ],
+          "value_before": {
+            "kind": "covers",
+            "path": [
+              "this",
+              "answers"
+            ],
+            "says": "Each attempt gives the answer the intent says",
+            "values": [
+              [
+                "added",
+                {
+                  "more": false,
+                  "indexed": [
+                    "t1"
+                  ]
+                },
+                {
+                  "end": 5,
+                  "start": 2,
+                  "segment": 1,
+                  "recording": "s1"
+                },
+                null,
+                "changed",
+                {
+                  "more": false,
+                  "indexed": [
+                    "t1"
+                  ]
+                },
+                {
+                  "end": 4,
+                  "start": 0,
+                  "segment": 0,
+                  "recording": "s1"
+                },
+                "removed",
+                {
+                  "more": false,
+                  "indexed": [
+                    "t1"
+                  ]
+                },
+                null,
+                "refused"
+              ]
+            ]
+          },
+          "value_after": {
+            "kind": "equals-in-order",
+            "path": [
+              "this",
+              "answers"
+            ],
+            "says": "Each attempt gives the answer the intent says",
+            "values": [
+              "added",
+              {
+                "more": false,
+                "indexed": [
+                  "t1"
+                ]
+              },
+              {
+                "end": 5,
+                "start": 2,
+                "segment": 1,
+                "recording": "s1"
+              },
+              null,
+              "changed",
+              {
+                "more": false,
+                "indexed": [
+                  "t1"
+                ]
+              },
+              {
+                "end": 4,
+                "start": 0,
+                "segment": 0,
+                "recording": "s1"
+              },
+              "removed",
+              {
+                "more": false,
+                "indexed": [
+                  "t1"
+                ]
+              },
+              null,
+              "refused"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "prove#checks",
+      "original_step_sha256": "44ade9f54250410c51dc8136decb038bc0191bc8f8f5e5c14865bb0fa41103ea",
+      "corrected_step_sha256": "a0908be3d81264c9003a2534c3b0ec13d4ff8bbe407c11dd685037eab8f2c040",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "held",
+            "0"
+          ],
+          "value_before": {
+            "take": "all",
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove",
+              "answers"
+            ],
+            "transform": [
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$v",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$v",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.type_of"
+                      },
+                      {
+                        "op": "op:core.equals",
+                        "args": {
+                          "value": "string"
+                        }
+                      },
+                      {
+                        "op": "op:core.if",
+                        "args": {
+                          "else": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            }
+                          },
+                          "then": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.to_string"
+                              },
+                              {
+                                "op": "op:core.trim"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.concat_arrays",
+                "args": {
+                  "value": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "literal",
+                      "value": [
+                        [
+                          "added",
+                          {
+                            "more": false,
+                            "indexed": [
+                              "t1"
+                            ]
+                          },
+                          {
+                            "end": 5,
+                            "start": 2,
+                            "segment": 1,
+                            "recording": "s1"
+                          },
+                          null,
+                          "changed",
+                          {
+                            "more": false,
+                            "indexed": [
+                              "t1"
+                            ]
+                          },
+                          {
+                            "end": 4,
+                            "start": 0,
+                            "segment": 0,
+                            "recording": "s1"
+                          },
+                          "removed",
+                          {
+                            "more": false,
+                            "indexed": [
+                              "t1"
+                            ]
+                          },
+                          null,
+                          "refused"
+                        ]
+                      ]
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$v",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.type_of"
+                              },
+                              {
+                                "op": "op:core.equals",
+                                "args": {
+                                  "value": "string"
+                                }
+                              },
+                              {
+                                "op": "op:core.if",
+                                "args": {
+                                  "else": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    }
+                                  },
+                                  "then": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.to_string"
+                                      },
+                                      {
+                                        "op": "op:core.trim"
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.array_unique"
+              },
+              {
+                "op": "op:core.array_length"
+              },
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": {
+                    "take": "all",
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "prove",
+                      "answers"
+                    ],
+                    "transform": [
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$v",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.type_of"
+                              },
+                              {
+                                "op": "op:core.equals",
+                                "args": {
+                                  "value": "string"
+                                }
+                              },
+                              {
+                                "op": "op:core.if",
+                                "args": {
+                                  "else": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    }
+                                  },
+                                  "then": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.to_string"
+                                      },
+                                      {
+                                        "op": "op:core.trim"
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "op": "op:core.array_unique"
+                      },
+                      {
+                        "op": "op:core.array_length"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "value_after": {
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove",
+              "answers"
+            ],
+            "take": "all",
+            "transform": [
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": [
+                    "added",
+                    {
+                      "more": false,
+                      "indexed": [
+                        "t1"
+                      ]
+                    },
+                    {
+                      "end": 5,
+                      "start": 2,
+                      "segment": 1,
+                      "recording": "s1"
+                    },
+                    null,
+                    "changed",
+                    {
+                      "more": false,
+                      "indexed": [
+                        "t1"
+                      ]
+                    },
+                    {
+                      "end": 4,
+                      "start": 0,
+                      "segment": 0,
+                      "recording": "s1"
+                    },
+                    "removed",
+                    {
+                      "more": false,
+                      "indexed": [
+                        "t1"
+                      ]
+                    },
+                    null,
+                    "refused"
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "prove#wrong",
+      "original_step_sha256": "7c879402ba2c4d3e62080e8a3365d8159fbacce3aefde2831e246b732890513c",
+      "corrected_step_sha256": "b1376398fae839ea315565255862491efb837783f09b25ff37e8b07cccad8e84",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "problems",
+            "0",
+            "wrong"
+          ],
+          "value_before": {
+            "$kind": "binding",
+            "select": {
+              "from": "literal",
+              "value": [
+                [
+                  "added",
+                  {
+                    "more": false,
+                    "indexed": [
+                      "t1"
+                    ]
+                  },
+                  {
+                    "end": 5,
+                    "start": 2,
+                    "segment": 1,
+                    "recording": "s1"
+                  },
+                  null,
+                  "changed",
+                  {
+                    "more": false,
+                    "indexed": [
+                      "t1"
+                    ]
+                  },
+                  {
+                    "end": 4,
+                    "start": 0,
+                    "segment": 0,
+                    "recording": "s1"
+                  },
+                  "removed",
+                  {
+                    "more": false,
+                    "indexed": [
+                      "t1"
+                    ]
+                  },
+                  null,
+                  "refused"
+                ]
+              ]
+            },
+            "transform": [
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$v",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$v",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.type_of"
+                      },
+                      {
+                        "op": "op:core.equals",
+                        "args": {
+                          "value": "string"
+                        }
+                      },
+                      {
+                        "op": "op:core.if",
+                        "args": {
+                          "else": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            }
+                          },
+                          "then": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.to_string"
+                              },
+                              {
+                                "op": "op:core.trim"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.filter_where",
+                "args": {
+                  "predicate": [
+                    {
+                      "op": "op:core.in_list",
+                      "args": {
+                        "values": {
+                          "take": "all",
+                          "$kind": "binding",
+                          "values": [
+                            "steps",
+                            "prove",
+                            "answers"
+                          ],
+                          "transform": [
+                            {
+                              "op": "op:core.map_to_nodes",
+                              "args": {
+                                "item_var": "$v",
+                                "template": {
+                                  "$kind": "binding",
+                                  "select": {
+                                    "key": "$v",
+                                    "from": "vars"
+                                  },
+                                  "transform": [
+                                    {
+                                      "op": "op:core.type_of"
+                                    },
+                                    {
+                                      "op": "op:core.equals",
+                                      "args": {
+                                        "value": "string"
+                                      }
+                                    },
+                                    {
+                                      "op": "op:core.if",
+                                      "args": {
+                                        "else": {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "key": "$v",
+                                            "from": "vars"
+                                          }
+                                        },
+                                        "then": {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "key": "$v",
+                                            "from": "vars"
+                                          },
+                                          "transform": [
+                                            {
+                                              "op": "op:core.to_string"
+                                            },
+                                            {
+                                              "op": "op:core.trim"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "op": "op:core.not"
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "op:core.array_unique"
+              },
+              {
+                "op": "op:core.take",
+                "args": {
+                  "count": 8
+                }
+              },
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$value",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$value",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.stringify",
+                        "args": {
+                          "format": "json"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "value_after": {
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove",
+              "answers"
+            ],
+            "take": "all",
+            "transform": [
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": [
+                    "added",
+                    {
+                      "more": false,
+                      "indexed": [
+                        "t1"
+                      ]
+                    },
+                    {
+                      "end": 5,
+                      "start": 2,
+                      "segment": 1,
+                      "recording": "s1"
+                    },
+                    null,
+                    "changed",
+                    {
+                      "more": false,
+                      "indexed": [
+                        "t1"
+                      ]
+                    },
+                    {
+                      "end": 4,
+                      "start": 0,
+                      "segment": 0,
+                      "recording": "s1"
+                    },
+                    "removed",
+                    {
+                      "more": false,
+                      "indexed": [
+                        "t1"
+                      ]
+                    },
+                    null,
+                    "refused"
+                  ]
+                }
+              },
+              {
+                "op": "op:core.if",
+                "args": {
+                  "then": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "literal",
+                      "value": []
+                    }
+                  },
+                  "else": {
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "prove",
+                      "answers"
+                    ],
+                    "take": "all"
+                  }
+                }
+              },
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$value",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "vars",
+                      "key": "$value"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.stringify",
+                        "args": {
+                          "format": "json"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "prove#again",
+      "original_step_sha256": "8d91f1e39bffd866327dcc0eb2b0af06b168d213e212d16b04eac947729b3348",
+      "corrected_step_sha256": "00b321d517eaa071b10a1b59ecc413af7d3f162d503112049289e750de04a39f",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "context",
+            "checks",
+            "0"
+          ],
+          "value_before": {
+            "kind": "covers",
+            "path": [
+              "this",
+              "answers"
+            ],
+            "says": "Each attempt gives the answer the intent says",
+            "values": [
+              [
+                "added",
+                {
+                  "more": false,
+                  "indexed": [
+                    "t1"
+                  ]
+                },
+                {
+                  "end": 5,
+                  "start": 2,
+                  "segment": 1,
+                  "recording": "s1"
+                },
+                null,
+                "changed",
+                {
+                  "more": false,
+                  "indexed": [
+                    "t1"
+                  ]
+                },
+                {
+                  "end": 4,
+                  "start": 0,
+                  "segment": 0,
+                  "recording": "s1"
+                },
+                "removed",
+                {
+                  "more": false,
+                  "indexed": [
+                    "t1"
+                  ]
+                },
+                null,
+                "refused"
+              ]
+            ]
+          },
+          "value_after": {
+            "kind": "equals-in-order",
+            "path": [
+              "this",
+              "answers"
+            ],
+            "says": "Each attempt gives the answer the intent says",
+            "values": [
+              "added",
+              {
+                "more": false,
+                "indexed": [
+                  "t1"
+                ]
+              },
+              {
+                "end": 5,
+                "start": 2,
+                "segment": 1,
+                "recording": "s1"
+              },
+              null,
+              "changed",
+              {
+                "more": false,
+                "indexed": [
+                  "t1"
+                ]
+              },
+              {
+                "end": 4,
+                "start": 0,
+                "segment": 0,
+                "recording": "s1"
+              },
+              "removed",
+              {
+                "more": false,
+                "indexed": [
+                  "t1"
+                ]
+              },
+              null,
+              "refused"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "prove#again#checks",
+      "original_step_sha256": "e0e7d58e676eedc243fd9c0f3c23ae0efbcb49e8b4719bb143591f74628a9e24",
+      "corrected_step_sha256": "f75d0945764ccbbeb64dc8efe628c4b1588e76ca62dc2917f827102816503906",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "held",
+            "0"
+          ],
+          "value_before": {
+            "take": "all",
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove#again",
+              "answers"
+            ],
+            "transform": [
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$v",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$v",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.type_of"
+                      },
+                      {
+                        "op": "op:core.equals",
+                        "args": {
+                          "value": "string"
+                        }
+                      },
+                      {
+                        "op": "op:core.if",
+                        "args": {
+                          "else": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            }
+                          },
+                          "then": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.to_string"
+                              },
+                              {
+                                "op": "op:core.trim"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.concat_arrays",
+                "args": {
+                  "value": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "literal",
+                      "value": [
+                        [
+                          "added",
+                          {
+                            "more": false,
+                            "indexed": [
+                              "t1"
+                            ]
+                          },
+                          {
+                            "end": 5,
+                            "start": 2,
+                            "segment": 1,
+                            "recording": "s1"
+                          },
+                          null,
+                          "changed",
+                          {
+                            "more": false,
+                            "indexed": [
+                              "t1"
+                            ]
+                          },
+                          {
+                            "end": 4,
+                            "start": 0,
+                            "segment": 0,
+                            "recording": "s1"
+                          },
+                          "removed",
+                          {
+                            "more": false,
+                            "indexed": [
+                              "t1"
+                            ]
+                          },
+                          null,
+                          "refused"
+                        ]
+                      ]
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$v",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.type_of"
+                              },
+                              {
+                                "op": "op:core.equals",
+                                "args": {
+                                  "value": "string"
+                                }
+                              },
+                              {
+                                "op": "op:core.if",
+                                "args": {
+                                  "else": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    }
+                                  },
+                                  "then": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.to_string"
+                                      },
+                                      {
+                                        "op": "op:core.trim"
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.array_unique"
+              },
+              {
+                "op": "op:core.array_length"
+              },
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": {
+                    "take": "all",
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "prove#again",
+                      "answers"
+                    ],
+                    "transform": [
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$v",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.type_of"
+                              },
+                              {
+                                "op": "op:core.equals",
+                                "args": {
+                                  "value": "string"
+                                }
+                              },
+                              {
+                                "op": "op:core.if",
+                                "args": {
+                                  "else": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    }
+                                  },
+                                  "then": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.to_string"
+                                      },
+                                      {
+                                        "op": "op:core.trim"
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "op": "op:core.array_unique"
+                      },
+                      {
+                        "op": "op:core.array_length"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "value_after": {
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove#again",
+              "answers"
+            ],
+            "take": "all",
+            "transform": [
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": [
+                    "added",
+                    {
+                      "more": false,
+                      "indexed": [
+                        "t1"
+                      ]
+                    },
+                    {
+                      "end": 5,
+                      "start": 2,
+                      "segment": 1,
+                      "recording": "s1"
+                    },
+                    null,
+                    "changed",
+                    {
+                      "more": false,
+                      "indexed": [
+                        "t1"
+                      ]
+                    },
+                    {
+                      "end": 4,
+                      "start": 0,
+                      "segment": 0,
+                      "recording": "s1"
+                    },
+                    "removed",
+                    {
+                      "more": false,
+                      "indexed": [
+                        "t1"
+                      ]
+                    },
+                    null,
+                    "refused"
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "prove#again#wrong",
+      "original_step_sha256": "02bde1bf6776724ea434c8fd27b75d7c96b21eb3ec38dd53f79661f680bc8519",
+      "corrected_step_sha256": "dc8b6c11e21daf9f2cd604082d4aa56b1796d616f2db1a278190ae2a679cd339",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "problems",
+            "0",
+            "wrong"
+          ],
+          "value_before": {
+            "$kind": "binding",
+            "select": {
+              "from": "literal",
+              "value": [
+                [
+                  "added",
+                  {
+                    "more": false,
+                    "indexed": [
+                      "t1"
+                    ]
+                  },
+                  {
+                    "end": 5,
+                    "start": 2,
+                    "segment": 1,
+                    "recording": "s1"
+                  },
+                  null,
+                  "changed",
+                  {
+                    "more": false,
+                    "indexed": [
+                      "t1"
+                    ]
+                  },
+                  {
+                    "end": 4,
+                    "start": 0,
+                    "segment": 0,
+                    "recording": "s1"
+                  },
+                  "removed",
+                  {
+                    "more": false,
+                    "indexed": [
+                      "t1"
+                    ]
+                  },
+                  null,
+                  "refused"
+                ]
+              ]
+            },
+            "transform": [
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$v",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$v",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.type_of"
+                      },
+                      {
+                        "op": "op:core.equals",
+                        "args": {
+                          "value": "string"
+                        }
+                      },
+                      {
+                        "op": "op:core.if",
+                        "args": {
+                          "else": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            }
+                          },
+                          "then": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.to_string"
+                              },
+                              {
+                                "op": "op:core.trim"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.filter_where",
+                "args": {
+                  "predicate": [
+                    {
+                      "op": "op:core.in_list",
+                      "args": {
+                        "values": {
+                          "take": "all",
+                          "$kind": "binding",
+                          "values": [
+                            "steps",
+                            "prove#again",
+                            "answers"
+                          ],
+                          "transform": [
+                            {
+                              "op": "op:core.map_to_nodes",
+                              "args": {
+                                "item_var": "$v",
+                                "template": {
+                                  "$kind": "binding",
+                                  "select": {
+                                    "key": "$v",
+                                    "from": "vars"
+                                  },
+                                  "transform": [
+                                    {
+                                      "op": "op:core.type_of"
+                                    },
+                                    {
+                                      "op": "op:core.equals",
+                                      "args": {
+                                        "value": "string"
+                                      }
+                                    },
+                                    {
+                                      "op": "op:core.if",
+                                      "args": {
+                                        "else": {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "key": "$v",
+                                            "from": "vars"
+                                          }
+                                        },
+                                        "then": {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "key": "$v",
+                                            "from": "vars"
+                                          },
+                                          "transform": [
+                                            {
+                                              "op": "op:core.to_string"
+                                            },
+                                            {
+                                              "op": "op:core.trim"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "op": "op:core.not"
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "op:core.array_unique"
+              },
+              {
+                "op": "op:core.take",
+                "args": {
+                  "count": 8
+                }
+              },
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$value",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$value",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.stringify",
+                        "args": {
+                          "format": "json"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "value_after": {
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove#again",
+              "answers"
+            ],
+            "take": "all",
+            "transform": [
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": [
+                    "added",
+                    {
+                      "more": false,
+                      "indexed": [
+                        "t1"
+                      ]
+                    },
+                    {
+                      "end": 5,
+                      "start": 2,
+                      "segment": 1,
+                      "recording": "s1"
+                    },
+                    null,
+                    "changed",
+                    {
+                      "more": false,
+                      "indexed": [
+                        "t1"
+                      ]
+                    },
+                    {
+                      "end": 4,
+                      "start": 0,
+                      "segment": 0,
+                      "recording": "s1"
+                    },
+                    "removed",
+                    {
+                      "more": false,
+                      "indexed": [
+                        "t1"
+                      ]
+                    },
+                    null,
+                    "refused"
+                  ]
+                }
+              },
+              {
+                "op": "op:core.if",
+                "args": {
+                  "then": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "literal",
+                      "value": []
+                    }
+                  },
+                  "else": {
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "prove#again",
+                      "answers"
+                    ],
+                    "take": "all"
+                  }
+                }
+              },
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$value",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "vars",
+                      "key": "$value"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.stringify",
+                        "args": {
+                          "format": "json"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

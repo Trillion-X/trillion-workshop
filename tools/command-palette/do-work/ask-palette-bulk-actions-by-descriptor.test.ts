@@ -14,7 +14,8 @@ import {
 
 const sendRequestToBitfieldTarget = vi.fn();
 
-vi.mock('#workspace-records', () => ({
+// What the palette's own '#workspace-records' is in Node (tools/find-anything-from-one-box/package.json `imports`).
+vi.mock('../../find-anything-from-one-box/read-data/records-in-node.mjs', () => ({
   sendRequestToBitfieldTarget: (...args: unknown[]) => sendRequestToBitfieldTarget(...args),
 }));
 

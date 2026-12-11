@@ -61,7 +61,10 @@ test('the rows run on the person\'s computer and name scripts that exist', () =>
     // the grade's stages cut and measure with ffmpeg; the plans reader and the voice-take checks read files only
     if (/grade_and_repair|probe|clone|check_speech|choose_clone/.test(script)) assert.ok(row.invoke.needs.includes('ffmpeg'), `${row.id} needs ffmpeg`);
   }
-  assert.deepEqual(allRows.filter(row => !rows.includes(row)).map(row => [row.id, row.invoke.kind, row.invoke.run.at(-1)]), [['tool:enhance-speech', 'computer', 'enhanceSpeech']]);
+  // The rows that are not python scripts: enhance-speech, and the scripted-take coverage measure (eeddcd880, Dec 3 2026),
+  // a function the container runs.
+  assert.deepEqual(allRows.filter(row => !rows.includes(row)).map(row => [row.id, row.invoke.kind, row.invoke.run.at(-1)]),
+    [['tool:enhance-speech', 'computer', 'enhanceSpeech'], ['tool:measure-scripted-take-coverage', 'container', 'measureScriptedTakeCoverage']]);
 });
 
 test('every model the rows need is named in needs, so nothing is fetched unseen', () => {

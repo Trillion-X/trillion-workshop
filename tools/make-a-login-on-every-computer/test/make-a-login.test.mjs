@@ -92,11 +92,19 @@ test('a re-run where the role exists but the held value is missing stops and say
   assert.ok(bodies.every(body => body.params.arguments.method !== 'secrets:put'), 'nothing is rotated');
 });
 
-test('with make_role false the value is put and read back on this computer, and no role or grant is made', async () => {
+test('with make_role false the value is put and read back on this computer, the role is the login itself, and no role or grant is made', async () => {
   const { client, bodies } = stubDoor();
   const made = await makeLogin({ input: { ...INPUT, make_role: false, operator: undefined, grants: undefined }, client, password: PASSWORD });
-  assert.deepEqual(made, { login: INPUT.login, role: ROLE, held_name: HELD, held_at: [INPUT.computer], role_made: false, grants: null });
+  assert.deepEqual(made, { login: INPUT.login, role: INPUT.login, held_name: HELD, held_at: [INPUT.computer], role_made: false, grants: null });
   assert.deepEqual(methods(bodies), ['secrets:put', 'secrets:names']);
+  const put = bodies.find(body => body.params.arguments.method === 'secrets:put').params.arguments.input.value;
+  assert.ok(put.startsWith(`postgresql://${INPUT.login}:`), 'the held connection names the login itself, the owner login own-database makes');
+});
+
+test('with make_role false no computer is needed: the step that makes the database names none', async () => {
+  const { client } = stubDoor();
+  const made = await makeLogin({ input: { ...INPUT, make_role: false, computer: undefined, operator: undefined, grants: undefined }, client, password: PASSWORD });
+  assert.deepEqual(made, { login: INPUT.login, role: INPUT.login, held_name: HELD, held_at: [], role_made: false, grants: null });
 });
 
 test('a held_name is the exact vault name: put, read back, handed to a-login and answered under it, never <login>-connection', async () => {
@@ -133,14 +141,11 @@ test('the input is checked before anything is put: the computer is a short name,
   assert.equal(inputOf(INPUT).role, ROLE);
 });
 
-test('the row runs on the person\'s own computer (kind computer), takes its grant from the listed row, and packs the script and the door client it imports', async () => {
+test('the row runs on the person\'s own computer as the person (kind on-your-computer): it needs that computer\'s sign-in and door, which a contained run never has', async () => {
   const { readFile } = await import('node:fs/promises');
   const row = JSON.parse(await readFile(new URL('../what-this-tool-does-and-how-to-run-it.json', import.meta.url), 'utf8')).records[0].payload;
-  assert.equal(row.invoke.kind, 'computer');
-  assert.deepEqual(row.invoke.records, { fd: 3, from_listed_row: true });
-  assert.deepEqual(row.invoke.run.slice(0, 2), ['node', '--no-warnings']);
-  const packed = row.invoke.files.package_files.flatMap(entry => entry.paths);
-  assert.ok(packed.includes('do-work/make-a-login.mjs'));
-  assert.ok(packed.includes('do-work/command.mjs'));
-  assert.equal(row.invoke.records.rights, undefined, 'the grant is read from the listed row, not declared here');
+  assert.equal(row.invoke.kind, 'on-your-computer');
+  assert.equal(row.invoke.run, 'node tools/make-a-login-on-every-computer/do-work/make-a-login.mjs < {input}');
+  assert.deepEqual(row.input_schema.required, ['login', 'database', 'host']);
+  assert.deepEqual(row.placements, ['placement:your-computer']);
 });

@@ -4,7 +4,7 @@
 //   Opens Record video with a format's script about a thought, so a screen that only sends the person there (Formats)
 //   opens it without carrying the recorder.
 
-import { openScreenOn } from './open-screen';
+import { openScreenOn } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 
 type SourceReference = { kind: string; label: string; id: string; title: string };
 

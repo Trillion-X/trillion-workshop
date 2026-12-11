@@ -1,5 +1,12 @@
 import { describe, it, expect } from '../../../test-helpers/vitest-shim.mjs';
-import { extractStreamText, type StreamTextSpec } from './stream-output-text.ts';
+import { readFileSync } from 'node:fs';
+import { extractStreamText, setStreamConditionEngine, type StreamTextSpec } from './stream-output-text.ts';
+import { holds, initSync } from '../../formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
+
+// A spec's conditions are decided by the formula engine, which the caller loads first (as the live-output hook does);
+// until then a condition throws rather than guess.
+initSync({ module: readFileSync(new URL(import.meta.resolve('../../formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm'))) });
+setStreamConditionEngine(holds);
 
 // A claude stream-json text-delta spec (authored as DATA, not code): concatenate
 // event.delta.text from content_block_delta / text_delta lines; ignore everything else.

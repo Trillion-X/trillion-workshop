@@ -92,6 +92,27 @@ test('named records are read by id, and a record that is not there is left out',
   assert.deepEqual(read.map(record => record.id), ['record:calendar-task:a']);
 });
 
+test('the existing caller saves a prepared task, while a refused store never becomes a saved receipt', async () => {
+  const input = { as: 'ai:east', description: 'Complete the requested deployment', assignees: ['ai:north'], key: 'prepared-save' };
+  const read = { types: ['ai'], ids: [{ type: 'calendar-task', id: 'record:calendar-task:prepared-save' }] };
+  const account = fakeAccount(PEOPLE);
+  const answer = await runTaskMove(account.resource, { tool: 'tool:give-a-task', input, key: 'prepared-save', read });
+  assert.equal(answer.kept, true, 'the caller, not the planner, kept the write');
+  assert.deepEqual(answer.result.effects, { saved: false, started: false }, 'the nested result still describes the pure tool');
+  const saved = await account.resource('@own-records', 'records:read', { id: answer.result.task_id });
+  assert.equal(saved.description, input.description);
+  assert.equal(saved.status, 'To do', 'storage success is not an execution claim');
+  assert.deepEqual(account.seen.writes, [[answer.result.task_id]]);
+
+  const refused = fakeAccount(PEOPLE);
+  const resource = (...args) => {
+    if (args[1] === 'records:write') throw new Error('The task store is unavailable.');
+    return refused.resource(...args);
+  };
+  await assert.rejects(runTaskMove(resource, { tool: 'tool:give-a-task', input, key: 'prepared-refused', read }), /store is unavailable/);
+  assert.equal(refused.kept.has(answer.result.task_id), false);
+});
+
 test('a kept request replays original records and write guards without rereading a changed input', async () => {
   const account = fakeAccount([...PEOPLE, task('record:calendar-task:a', 'To do')]);
   const read = { ids: [{ type: 'calendar-task', id: 'record:calendar-task:a' }] };

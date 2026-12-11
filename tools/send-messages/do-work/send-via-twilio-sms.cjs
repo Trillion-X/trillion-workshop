@@ -94,7 +94,7 @@ async function main() {
   try {
     const fs = await import("fs");
     const path = await import("path");
-    const inputFilePath = path.join(process.cwd(), "input.json");
+    const inputFilePath = path.join(process.env.WF_WORK_PLACE ?? ".", "input.json");
     let inputData = null;
     try {
       if (fs.existsSync(inputFilePath)) {

@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
-import { CARD, OLD_CARD, oldCardIn, oldFieldsOf, placesOf, root, tools } from '../test-helpers/tool-rows.mjs';
+import { CARD, OLD_CARD, oldCardIn, oldFieldsOf, folders, placesOf, root, tools } from '../test-helpers/tool-rows.mjs';
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 type Payload = { [key: string]: Json };
@@ -34,7 +34,8 @@ function filesNamed(folder: string, name: string, out: string[] = []): string[] 
   return out;
 }
 
-const toolFolders = readdirSync(tools, { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name);
+// The tracked tool folders (test-helpers/tool-rows.mjs): an untracked folder beside them, such as tools/.wrangler, is no tool.
+const toolFolders = folders;
 const cards = toolFolders.filter(folder => existsSync(join(tools, folder, CARD)));
 
 /** One line for each field of one place that is missing its type or holds an old name. */
@@ -132,6 +133,12 @@ test('the rows a tool-row-source lists use the new fields, from a file that is n
       if (source.kind !== 'tool-row-source') continue;
       const list = isObject(source.list) && isObject(source.list.records) ? source.list.records : null;
       if (list === null) continue;
+      // A source that lists from each account's own kept rows (list.records.own_prefix) has no file here: the engine reads
+      // those rows per account from the person's own vault, as test-helpers/tool-rows.mjs rowsOf reads it.
+      if (list.own_prefix !== undefined) {
+        if (typeof list.own_prefix !== 'string' || !list.own_prefix || typeof list.kind !== 'string') problems.push(`${source.id} list.records has no text own_prefix and kind`);
+        continue;
+      }
       if (typeof list.package !== 'string' || typeof list.kind !== 'string') { problems.push(`${source.id} list.records has no text package and kind`); continue; }
       const named = list.file === undefined ? 'records.json' : list.file;
       if (typeof named !== 'string') { problems.push(`${source.id} list.records.file is not a text`); continue; }

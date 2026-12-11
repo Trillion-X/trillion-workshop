@@ -1,0 +1,14 @@
+{
+  "exports": {
+    "source": "rust/Cargo.toml",
+    "programs": "read-data/programs.json",
+    "native-client": "do-work/native-commerce-client.mjs",
+    "program-client": "do-work/signed-event-effects.mjs"
+  },
+  "public": [
+    "rust/Cargo.toml",
+    "read-data/programs.json",
+    "do-work/native-commerce-client.mjs",
+    "do-work/signed-event-effects.mjs"
+  ]
+}

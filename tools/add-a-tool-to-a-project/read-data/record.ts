@@ -19,9 +19,9 @@
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import { closeSync, existsSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync, writeSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
 import { join, posix } from 'node:path';
 import { fileDigest } from '../../content-identity/read-data/manifest.mjs';
+import { gitEnv, runGit } from './git-access.ts';
 import type { Hex64 } from './registry.ts';
 import type { FileMap } from './fetch-folder.ts';
 
@@ -103,7 +103,8 @@ export function recordPlaceIn(paths: readonly string[]): string | null {
 
 /** The record's folder in a project's working folder, from git's list of its files (tracked, and new ones not ignored). */
 export function recordPlace(project: string): string | null {
-  const done = spawnSync('git', ['-C', project, 'ls-files', '-z', '-c', '-o', '--exclude-standard'], { env: { ...process.env, GIT_TERMINAL_PROMPT: '0' }, maxBuffer: 1 << 30 });
+  // Reading ignore rules in a partial clone may fetch a promised blob; keep the invocation's scoped Git access.
+  const done = runGit(['-C', project, 'ls-files', '-z', '-c', '-o', '--exclude-standard'], { env: gitEnv(), maxBuffer: 1 << 30 });
   if (done.error) throw done.error;
   if (done.status !== 0) throw new BadPlace(`${project} is not a git folder, so its record cannot be found: ${done.stderr.toString('utf8').trim()}`);
   return recordPlaceIn([...new Set(done.stdout.toString('utf8').split('\0').filter(Boolean))]);

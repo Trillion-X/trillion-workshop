@@ -6,7 +6,7 @@ import type { cva } from 'class-variance-authority';
 type Words<K extends string> = { [Name in K]: string };
 
 declare const buttonVariants: ReturnType<typeof cva<{
-  variant: Words<'primary' | 'secondary' | 'ghost' | 'plain' | 'link' | 'chevron' | 'danger' | 'accent' | 'solid' | 'success' | 'confirm'>;
+  variant: Words<'primary' | 'secondary' | 'ghost' | 'plain' | 'link' | 'chevron' | 'danger' | 'danger-hover' | 'accent' | 'solid' | 'success' | 'confirm'>;
   size: Words<'xs' | 'sm' | 'md' | 'lg' | 'cta' | 'icon' | 'icon-xs' | 'nav' | 'menu' | 'option-row'>;
   radius: Words<'md' | 'full' | 'cta' | 'inherit'>;
   fullWidth: Words<'true' | 'false'>;

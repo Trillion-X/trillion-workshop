@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { pythonForTests } from '../../../test-helpers/python-environment.mjs';
 
 const folder = fileURLToPath(new URL('..', import.meta.url));
 const python = args => spawnSync('python3', ['-B', ...args], { encoding: 'utf8' });
@@ -21,8 +22,8 @@ test('the pure readers pass on made-up voices and faces', { skip }, () => {
 });
 
 test('a recording alone uses the shared speech owner and preserves real times, refusal and cleanup', () => {
-  assert.ok(process.env.WORKSHOP_TEST_PYTHON, 'Supply the verified WORKSHOP_TEST_PYTHON binding; tests do not install dependencies.');
-  const run = spawnSync(process.env.WORKSHOP_TEST_PYTHON, ['-B', join(folder, 'test', 'test_recording_composition.py'), '-v'], { encoding: 'utf8', timeout: 60_000 });
+  // The declared test environment (numpy is in its default profile); it throws, naming the setup to run, when it is missing.
+  const run = spawnSync(pythonForTests(), ['-B', join(folder, 'test', 'test_recording_composition.py'), '-v'], { encoding: 'utf8', timeout: 60_000 });
   assert.equal(run.status, 0, run.stderr);
   assert.match(run.stderr, /Ran 10 tests/);
 });
@@ -32,7 +33,8 @@ test('the recording tool can hear a file alone through its existing audio owner'
   assert.deepEqual(row.input_schema.required, ['file']);
   assert.equal(row.input_schema.properties.segments.minItems, 1);
   assert.deepEqual(row.input_schema.properties.segments.items.required, ['start', 'end']);
-  assert.equal(row.screen.inputs.file.file.takes, 'seen-or-heard');
+  // Its screen is gone (48da049bf1, Nov 14 2026: it needs timed segments as well as the file, so no file card runs it alone).
+  assert.equal(row.screen, undefined);
   assert.ok(row.invoke.files.package_files.some(part => part.package === 'audio-transcription'
     && part.paths.includes('do-work/whisper_here.py') && part.at === '/opt/audio-transcription'));
   assert.equal(row.needs.network_egress, true);

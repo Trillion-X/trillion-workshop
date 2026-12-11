@@ -4,7 +4,7 @@
 // course, each lesson a row naming its course's list); nothing here names a real course.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sidebarListsShown } from '../web/src/workspace/sidebar-lists.ts';
+import { sidebarListsShown } from '../../organize-the-sidebar/show/workspace/sidebar-lists.ts';
 import { leafBeforeAndAfter } from '../../organize-the-sidebar/read-data/leaf-before-and-after.mjs';
 
 const lesson = (course, n) => ({ id: `lesson:${course}:${n}`, label: `${course} lesson ${n}`, sidebar_collection: `course-list:${course}` });

@@ -1,0 +1,154 @@
+{
+  "kind": "tool-rows",
+  "record_set": "signed-event-effects-tool-rows",
+  "records": [
+    {
+      "payload": {
+        "uses_tools": [
+          "trillion-workshop/formula-engine",
+          "trillion-workshop/paid-access"
+        ],
+        "kind": "ai-tool-descriptor",
+        "status": "active",
+        "licence_class": "licence:maker-own",
+        "maker": "maker:signed-event-effects",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "id": "tool:admit-signed-event-effects",
+        "label": "Sign events and rule graphs, and turn signed events into the effects their rules name",
+        "job": "Give the exact bytes to sign for an event or a rule graph, sign them with a seed I hold, and admit or verify signed events against my rules to get each effect once",
+        "description": "Reads one JSON request on stdin and answers one JSON line: {ok:true,result} or {ok:false,error:{code,message}} with a non-zero exit. op bytes-to-sign: give exactly one of payload (an event payload) or rules (a rule graph); answers bytes_hex, the canonical bytes a signature must cover, so any signer (a vault, a hardware key) can sign them. op sign: signer_id, exactly one of payload or rules, and exactly one seed source: seed_file (an absolute path) or seed_env_name (the name of one environment field); answers signed_event or signed_rules; the seed value never appears in an answer. op admit and op verify (the same evaluation; verify is for audits of any stored log): events (signed events, whoever signed them) and either rules, or signed_rules with the owner_public_key_hex that must have signed them (refused otherwise); answers event_hashes, superseded_events and effects, each effect's proof naming its own canonical hash and the rule set hash. No clock, socket, store or account is read; the request is bounded at 1 MiB, the bound of the stdin program it replaces.",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "op"
+          ],
+          "properties": {
+            "op": {
+              "enum": [
+                "bytes-to-sign",
+                "sign",
+                "admit",
+                "verify"
+              ]
+            },
+            "signer_id": {
+              "type": "string"
+            },
+            "seed_file": {
+              "type": "string",
+              "description": "Absolute path of a file holding the signer seed as hex. Never the seed itself."
+            },
+            "seed_env_name": {
+              "type": "string",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+              "description": "Name of the one environment field holding the seed. Never the seed itself."
+            },
+            "payload": {
+              "type": "object",
+              "description": "An event payload: event_id, namespace, occurred_at, idempotency_key, supersedes, facts."
+            },
+            "rules": {
+              "type": "object",
+              "description": "A rule graph: authorities, reject, emit."
+            },
+            "signed_rules": {
+              "type": "object",
+              "description": "A rule graph with the owner's signature proof."
+            },
+            "owner_public_key_hex": {
+              "type": "string"
+            },
+            "events": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "output_schema": {
+          "type": "object"
+        },
+        "invoke": {
+          "kind": "on-your-computer",
+          "get_it": [
+            "Build this Workshop source with tools/signed-event-effects/do-work/build-native.sh"
+          ],
+          "run": "tools/signed-event-effects/built/native/signed-event-effects < {input}",
+          "needs": [
+            "the program built from this Workshop source",
+            "for op sign only: a seed file or environment field you already hold"
+          ],
+          "say": "Write the request to a file, run `run` with that file as {input}, and read the one answer line. Never put a seed value in a request; name its file or environment field. Report the effects or the error code."
+        },
+        "result_selector": "$.result",
+        "provenance": {
+          "source": "The signed-event-effects core in this folder (rust/vendor/signed-event-effects); the program replaces the original bins of check-license-online for signing and admission and calls no authority."
+        }
+      }
+    },
+    {
+      "payload": {
+        "uses_tools": [
+          "trillion-workshop/formula-engine",
+          "trillion-workshop/paid-access"
+        ],
+        "kind": "ai-tool-descriptor",
+        "status": "active",
+        "licence_class": "licence:maker-own",
+        "maker": "maker:signed-event-effects",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "id": "tool:audit-retained-signed-events",
+        "label": "Audit original signed events without changing state",
+        "job": "Verify the retained event signatures and legacy indexes with explicit public keys and report only compatibility totals",
+        "description": "Reads bounded JSON from stdin, preserves the original client's signed CBOR timestamp bytes, uses the original Rust strict Ed25519 verifier, and compares unchanged Rust reserialization separately. It does not admit events, verify policy or effects, read credentials or files, contact an authority, or write state.",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "public_keys",
+            "store"
+          ],
+          "properties": {
+            "public_keys": {
+              "type": "object",
+              "minProperties": 1,
+              "maxProperties": 32,
+              "additionalProperties": {
+                "type": "string",
+                "pattern": "^[0-9a-fA-F]{64}$"
+              }
+            },
+            "store": {
+              "description": "The actual retained store object; the Rust audit reports invalid shapes without manufacturing defaults."
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object"
+        },
+        "invoke": {
+          "kind": "on-your-computer",
+          "get_it": [
+            "Build this Workshop source with tools/signed-event-effects/do-work/build-native.sh"
+          ],
+          "run": "tools/signed-event-effects/built/native/audit-retained-signed-events < {input}",
+          "needs": [
+            "the audit program built from this Workshop source",
+            "the retained store and the explicit public keys, read from their existing owner"
+          ],
+          "say": "Write {public_keys, store} to a file, run `run` with that file as {input}, and read the one answer line. checks/prepare-retained-audit-place.mjs prepares the reviewed program as a small-container place."
+        },
+        "result_selector": "$.result",
+        "provenance": {
+          "source": "Original strict Rust signature/canonicalization owners plus a read-only compatibility port of retained-client CBOR source 1f:98a4d1e4f1e3d9235b3f30f1cc2dfbf517befaca5f15174e693de8f533208821. No production signer or customer fixture."
+        }
+      }
+    }
+  ]
+}

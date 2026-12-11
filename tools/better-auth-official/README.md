@@ -1,6 +1,6 @@
 # Better Auth (official)
 
-Official [Better Auth](https://www.better-auth.com/docs) (TypeScript, `better-auth` 1.7.25), set up as its docs show: the Node
+Official [Better Auth](https://www.better-auth.com/docs) (TypeScript, `better-auth` 1.7.29), set up as its docs show: the Node
 integration (`toNodeHandler`), the shared Postgres store below through Better Auth's Kysely PostgreSQL adapter, and the schema the Better Auth
 CLI generates (`schema.sql`, from `npx auth generate --config auth.mjs` on a database). No custom auth code.
 
@@ -54,6 +54,24 @@ because session JWTs share the access tokens' signing key. OAuth and MCP clients
 Empty `disabled_paths` and `GET /api/auth/token` hands back a session JWT (EdDSA; `kid` names the JWKS key; claims `sub`,
 `iss`, `aud`, `exp`, `iat`, `email`, `name`).
 
+## Client metadata and public signing keys
+
+`cimd.cross_origin_jwks` is a list of exact HTTPS `{client_origin, jwks_origin}` pairs for Better Auth's
+[`isCrossOriginJwksUriAllowed`](https://www.better-auth.com/docs/plugins/cimd#key-set-origin) option. The shipped pair allows a
+Google client document on `https://accountlinking.google.com` to use public signing keys on `https://www.gstatic.com`, as
+Gemini's published client metadata does. Each pair only authorizes that client's key fetch; neither origin is added to
+`trusted_origins`. Better Auth still checks HTTPS, public addresses, signed client assertions, the registered redirect,
+PKCE and the person's consent. A computer may replace the list, including with `[]` to allow no additional pairs.
+
+To inspect an actual client's public metadata, its key set and the server's discovery routes, use:
+
+    node check-cimd-client.mjs --client-id HTTPS_METADATA_URL --server-origin HTTPS_SERVER_ORIGIN
+
+Use the exact `client_id` from the failing authorization request and the actual sign-in server origin. The check uses the
+same public-address-only transport as the server and never follows redirects. It reports origins, HTTP statuses and
+capabilities without printing tokens or full client documents. Its key policy comes from the local settings; it does not
+prove that those settings are deployed or complete a sign-in. A successful real client connection remains the final check.
+
 ## Who a pass is
 
 A pass names the person by its subject: the user's id. The session JWT is its default payload, and MCP access tokens (`at+jwt`,
@@ -80,9 +98,38 @@ team admits the people whose pass holds its id (the engine's share grant); it le
 when their last pass expires. That lag is the access token's life, `settings.mcp.access_token_seconds` (3600 today, the mcp plugin's `accessTokenExpiresIn`),
 and a session JWT's own end. test/teams.test.mjs proves the claim for a member, for a member taken out, for a person in no team and for the cap.
 
+`settings.teams.owners_claim` (`team_owners`; null: none) names a second claim: the user ids of the owners of the organizations the carried teams are in
+(members whose role holds `owner`), the people who shared with the team (teams-claim.mjs `teamOwnersOf`, read from the same rows when the pass is signed).
+A meeting point carries a member's calls to those people's computers as well as the member's own (the engine's
+src/native_entry/meeting.rs), and each of those computers admits the member only by a grant it keeps for one of the teams. test/teams.test.mjs
+proves it for a member (the owner is named, never the member), for a member taken out and for a person in no team.
+
 `settings.teams.everyone` (absent: none) names team ids every person this tool signs in carries, first and with no `teamMember` row, so a computer
 that grants such a team admits each person this sign-in vouches for (a school's own students, say), and what each may then do is the granted tools'
 own check; they count toward `most`. test/teams-everyone.test.mjs proves it for a person in no team, beside a team by row, and for the cap.
+
+Share requests (share-requests.mjs, while `settings.teams` and `settings.grants` are on; the page is /grants, `pages/sections/grants.html`).
+A member of a team asks the team's owner for one tool on one of the owner's computers (`POST /api/auth/share-request/ask` {teamId, tool,
+computer}); the owner sees it waiting at /grants (`GET /api/auth/share-request/list`) and presses Allow or Refuse (`POST
+/api/auth/share-request/decide` {id, decision}). Allow signs the owner's own session pass on the server (the jwt plugin's `getJwtToken`; `/token`
+stays off, so no pass reaches a browser) and keeps the grant at the named computer through the one MCP tool of the door at
+`settings.mcp.resource` (`sharing.keep`, label `team-<team>-<tool>`, people `[{principal: team-<team>, team, issuer: settings.issuer}]`,
+identity self); the request is marked allowed only when the computer kept it, else it stays waiting with the computer's words. Refuse keeps
+nothing. Only a member asks, only an owner of the team's organization decides, once. The requests are the plugin's own `shareRequest` rows,
+made by the migration every start runs. /grants is a `signed_in` route: a GET with no session is sent to `/sign-in?next=/grants`
+(server.mjs, pages.mjs `signInFirst`). test/share-requests.test.mjs proves asking, listing, Allow with the owner's pass and the keep's exact
+input at a stand-in door, Refuse, a door that refuses, and who may ask and decide.
+
+Invitations are the plugin's own. Only the person whose proven address an invitation names may see, accept or decline it
+(`requireEmailVerificationOnInvitation`); a sign-in by email code proves the address. `settings.teams.invitation_url` (null: none)
+names the screen where invitations are accepted; while it is set, the plugin's `sendInvitationEmail` sends each invitation through
+the sign-in's own email sender (`email-words.json` kind `invitation`), linking that screen with `?invitation=<id>`. A send the sender
+refused answers the inviter `EMAIL_NOT_SENT`, as the other mail paths do, and the invitation stays. The Teams screen
+(`tool:invite-people-to-a-team`, card in tools/invite-people-to-a-space-by-link-email-address) is `web/teams-guide.ts`, drawn by
+`web/account-screen-mount.tsx` when the card's input says `screen: "teams"`. The sign-in answers the same work at its own page `/teams`
+(pages/sections/teams.html, filled by pages/sign-in-client.mjs with the same planner and words), which is the address an invitation email
+links and the one a person reaches in a browser. test/team-invitations.test.mjs proves an owner making a
+team and inviting a test address, the email's link, the proven invitee joining and the team id in their next pass.
 
 ## Removing a user
 
@@ -133,6 +180,16 @@ computer's own listener, `internal` (`127.0.0.1:8793`, which Caddy never routes 
 `{"valid": true, "key": {"id", "userId", "permissions": {"<resource>": [scope names]}}}` or `{"valid": false, "key": null}`, and 400
 for a body with no key. `api_key.rate_limit` is `{"enabled": false}`: the plugin's default (10 checks a key a day) would
 make a key invalid after the engine's tenth request.
+
+## A signed-in page at the front door
+
+A browser that opens a page of the person's own engine at the front door (`https://<door>/pages/tool:<id>/<file>`) holds only
+its session cookie: no pass leaves the server (`/token` stays off). The front door (keep-an-engine-on-a-computer
+`caddy-route-engine-signed-in-pages.caddy`, Caddy's `forward_auth`) asks the same `internal` listener
+`GET /session/pass` (`internal.session_pass_path`) with the browser's own headers. With a session it answers 200 and the
+person's session pass in `Authorization` (the jwt plugin's `getJwtToken`, from the SERVER_ONLY endpoint `sessionPass`, so no
+public address answers it), which the front door puts on the request it passes on to the engine and never sends back to the
+browser; with none it answers 401, which the front door gives the browser.
 
 ## A key that reaches only what is allowed
 

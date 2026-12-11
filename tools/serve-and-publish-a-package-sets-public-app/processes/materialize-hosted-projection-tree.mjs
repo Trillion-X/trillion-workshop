@@ -86,9 +86,9 @@ function pathSegments(value, label) {
 
 function mountedFile(value, label) {
   const declared = text(value, label);
-  const file = path.isAbsolute(declared) ? declared : path.resolve(process.cwd(), declared);
+  const file = path.isAbsolute(declared) ? declared : path.resolve(process.env.WF_WORK_PLACE ?? '.', declared);
   if (!path.isAbsolute(declared)) {
-    const root = path.resolve(process.cwd());
+    const root = path.resolve(process.env.WF_WORK_PLACE ?? '.');
     if (file !== root && !file.startsWith(`${root}${path.sep}`)) {
       fail('HPA_MATERIALIZE_0007_MOUNTED_FILE_INVALID', `${label} escapes the process mount root.`);
     }

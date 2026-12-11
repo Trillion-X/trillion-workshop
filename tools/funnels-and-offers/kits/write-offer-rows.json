@@ -1,0 +1,76 @@
+{
+  "drafted_from": "tool:write-offer-rows's own row, the recovered unchanged writer, read-data/offer-columns.json and its original tests. The installed process entry uses the current run-sql-in-my-database owner with the engine's held connection on descriptor 3.",
+  "start_here": "Say to your AI: \"Put my bread box offer on sale at $40 a month\", with {\"database\":\"shop_for_who_runs_it\",\"offers\":[{\"id\":\"offer:bread-box\",\"label\":\"Bread box\",\"for_sale\":true,\"price_options\":[{\"id\":\"price:bread-box-monthly\",\"label\":\"$40 a month\",\"amount_cents\":4000,\"currency\":\"usd\",\"payment_timing\":\"subscription\",\"interval\":\"month\"}]}]}. It runs tool:write-offer-rows and answers {\"written\":{\"offers\":[\"offer:bread-box\"],\"offer_price_parts\":[]},\"offers_in_set\":1}.",
+  "lists": [],
+  "no_lists_because": "Offers are rows of the offers and offer_price_parts tables in the pursuit database the person names (the tool makes or widens those tables from its schema on each write), not rows of a list.",
+  "workflows": [],
+  "tools": [
+    "tool:write-offer-rows",
+    "tool:run-sql-in-my-database"
+  ],
+  "instructions": [
+    "Name the pursuit database that sells the offer, for example shop_for_who_runs_it; its connection is held in the vault under that name with -connection. Give credential_name instead only when naming an existing held connection directly. Never send a connection string or SQL reader command in the request.",
+    "Give each offer its id and only the fields you change; the rest of the row stays as it is. The fields an offer may hold are the columns of read-data/offer-columns.json.",
+    "To stop selling an offer, write for_sale false; it stays readable for what people already bought, and nothing is deleted.",
+    "A price-test arm is a short offer row with variant_of naming the offer it varies; a bundle names its offers in includes_offer_ids; what a buyer is shown next is leads_to. Each must name an offer that exists, or the write is refused with the reason.",
+    "After the first write, the offers and offer_price_parts tables refuse every other writer, so every change to them goes through this tool."
+  ],
+  "worked_examples": [
+    {
+      "title": "Put an offer on sale",
+      "ask": "Put my bread box offer on sale at $40 a month.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:write-offer-rows",
+            "input": {
+              "database": "shop_for_who_runs_it",
+              "offers": [
+                {
+                  "id": "offer:bread-box",
+                  "label": "Bread box",
+                  "for_sale": true,
+                  "price_options": [
+                    { "id": "price:bread-box-monthly", "label": "$40 a month", "amount_cents": 4000, "currency": "usd", "payment_timing": "subscription", "interval": "month" }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      },
+      "hands_back": "{\"written\":{\"offers\":[\"offer:bread-box\"],\"offer_price_parts\":[]},\"offers_in_set\":1}"
+    },
+    {
+      "title": "Test a higher price as a variant of the offer",
+      "ask": "Test the bread box at $50 a month beside the $40 one.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:write-offer-rows",
+            "input": {
+              "database": "shop_for_who_runs_it",
+              "offers": [
+                {
+                  "id": "offer:bread-box-50",
+                  "variant_of": "offer:bread-box",
+                  "replace_words": { "$40": "$50" },
+                  "price_options": [
+                    { "id": "price:bread-box-monthly-50", "label": "$50 a month", "amount_cents": 5000, "currency": "usd", "payment_timing": "subscription", "interval": "month" }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      },
+      "hands_back": "{\"written\":{\"offers\":[\"offer:bread-box-50\"],\"offer_price_parts\":[]},\"offers_in_set\":2}"
+    }
+  ]
+}

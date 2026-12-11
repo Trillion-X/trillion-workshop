@@ -10,8 +10,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { realpathSync } from 'node:fs';
-
-const lastMatch = (text, re) => { let m, last = null; while ((m = re.exec(text)) !== null) last = m[1]; return last; };
+import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 
 /**
  * The ffmpeg arguments that measure one file's loudness (ebur128 with true peak, no output file). `from` and `seconds`
@@ -27,21 +26,41 @@ export const loudnessArgs = (file, { from, seconds, channels } = {}) => [
 ];
 
 /**
- * PURE: read ffmpeg's ebur128 SUMMARY (the last I:/LRA:/Peak: lines) into `{ integrated_lufs, lra_lu,
- * true_peak_dbfs }`; each is a number, or null when -inf / unmeasurable (e.g. silence, no audio).
+ * PURE: read ffmpeg's final ebur128 Summary into `{ integrated_lufs, lra_lu, true_peak_dbfs }`.
+ * Missing or invalid metrics throw. An explicitly reported -inf LUFS or peak is null, since JSON cannot carry
+ * negative infinity; a missing metric is never a measured zero or evidence of silence.
  */
 export function readLoudnessSummary(text) {
-  const num = (s) => { const n = Number(s); return Number.isFinite(n) ? n : null; };
+  const markers = [...text.matchAll(/^[ \t]*(?:\[[^\r\n]+\][ \t]*)?Summary:[ \t]*\r?$/gm)];
+  const last = markers.at(-1);
+  if (!last) throw new Error('ffmpeg returned no final ebur128 Summary; loudness was not measured');
+  const summary = text.slice(last.index + last[0].length);
+  const metric = (label, unit, allowNegativeInfinity = false) => {
+    const match = summary.match(new RegExp(`^[ \\t]*${label}:[ \\t]*(\\S+)[ \\t]+${unit}[ \\t]*\\r?$`, 'm'));
+    if (!match) throw new Error(`ffmpeg final ebur128 Summary is missing ${label} (${unit}); loudness was not measured`);
+    if (allowNegativeInfinity && match[1] === '-inf') return null;
+    const value = Number(match[1]);
+    if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(match[1]) || !Number.isFinite(value))
+      throw new Error(`ffmpeg final ebur128 Summary has invalid ${label} (${unit}); loudness was not measured`);
+    return value;
+  };
   return {
-    integrated_lufs: num(lastMatch(text, /I:\s*(-?[0-9.]+|-inf)\s*LUFS/g)),
-    lra_lu: num(lastMatch(text, /LRA:\s*(-?[0-9.]+)\s*LU/g)),
-    true_peak_dbfs: num(lastMatch(text, /Peak:\s*(-?[0-9.]+|-inf)\s*dBFS/g)),
+    integrated_lufs: metric('I', 'LUFS', true),
+    lra_lu: metric('LRA', 'LU'),
+    true_peak_dbfs: metric('Peak', 'dBFS', true),
   };
 }
 
+// The ffmpeg runner exits 127 when ffmpeg itself could not be started, and says why (spawn ffmpeg ENOENT) on its last line.
+const NOT_STARTED = 127;
+const lastLine = text => String(text || '').trim().split('\n').pop();
+
 /** Measure a file's loudness (or one stretch of it, see loudnessArgs), blocking. Returns the `readLoudnessSummary` shape. */
 export function measureLoudness(file, stretch = {}) {
-  const r = spawnSync('ffmpeg', loudnessArgs(file, stretch), { encoding: 'utf8', maxBuffer: 1 << 26 });
+  const r = spawnSync(FFMPEG, loudnessArgs(file, stretch), { encoding: 'utf8', maxBuffer: 1 << 26 });
+  if (r.error) throw new Error(`ffmpeg could not measure loudness: ${r.error.message}`, { cause: r.error });
+  if (r.status === NOT_STARTED) throw new Error(`ffmpeg could not measure loudness: ${lastLine(r.stderr)}`);
+  if (r.status !== 0) throw new Error(`ffmpeg ${r.signal ? `was stopped by ${r.signal}` : `exited ${r.status}`} measuring loudness; check that the input has decodable audio`);
   return readLoudnessSummary(`${r.stdout || ''}${r.stderr || ''}`);
 }
 
@@ -68,7 +87,7 @@ export const floorArgs = (file, { from, seconds, channels } = {}) => [
 
 /** Measure the noise floor (dBFS) of a file or one stretch of it (see floorOfLevels), blocking; null when it has no sound. */
 export function measureFloor(file, stretch = {}) {
-  const r = spawnSync('ffmpeg', floorArgs(file, stretch), { encoding: 'utf8', maxBuffer: 1 << 28 });
+  const r = spawnSync(FFMPEG, floorArgs(file, stretch), { encoding: 'utf8', maxBuffer: 1 << 28 });
   const levels = [...`${r.stdout || ''}`.matchAll(/lavfi\.astats\.Overall\.RMS_level=(-?[0-9.]+|-inf)/g)].map(m => (m[1] === '-inf' ? -Infinity : Number(m[1])));
   return floorOfLevels(levels);
 }
@@ -76,18 +95,22 @@ export function measureFloor(file, stretch = {}) {
 /**
  * Measure a file's loudness without blocking the caller's thread. `command` lets a host run ffmpeg under a
  * scheduler (e.g. `['taskpolicy', '-b']` for background I/O on macOS); `signal` stops the measurement.
- * Resolves the `readLoudnessSummary` shape; rejects when ffmpeg cannot start or exits non-zero.
+ * Resolves the `readLoudnessSummary` shape; rejects when ffmpeg cannot start, exits non-zero or omits valid metrics.
  */
 export function measureLoudnessAsync(file, { command = [], signal } = {}) {
   return new Promise((resolve, reject) => {
-    const [program, ...prefix] = [...command, 'ffmpeg'];
+    const [program, ...prefix] = [...command, FFMPEG];
     const child = spawn(program, [...prefix, ...loudnessArgs(file)], { stdio: ['ignore', 'ignore', 'pipe'], signal });
     let tail = '';
     child.stderr.setEncoding('utf8');
     // The summary is at the very end; keep only the last 64 KB of progress output.
     child.stderr.on('data', (chunk) => { tail = (tail + chunk).slice(-65536); });
     child.once('error', reject);
-    child.once('close', (code) => (code === 0 ? resolve(readLoudnessSummary(tail)) : reject(new Error(`ffmpeg exited ${code} measuring loudness`))));
+    child.once('close', (code, stoppedBy) => {
+      if (code === NOT_STARTED) return reject(new Error(`ffmpeg could not measure loudness: ${lastLine(tail)}`));
+      if (code !== 0) return reject(new Error(`ffmpeg ${stoppedBy ? `was stopped by ${stoppedBy}` : `exited ${code}`} measuring loudness; check that the input has decodable audio`));
+      try { resolve(readLoudnessSummary(tail)); } catch (error) { reject(error); }
+    });
   });
 }
 
@@ -122,5 +145,10 @@ if (import.meta.url === (process.argv[1] ? pathToFileURL(realpathSync(process.ar
     else if (k === '--tolerance') opt.tolerance = v;
     else if (k === '--max-peak') opt.maxTruePeak = v;
   }
-  process.stdout.write(JSON.stringify(checkPublishLoudness(file, opt)) + '\n');
+  try {
+    process.stdout.write(JSON.stringify({ result: checkPublishLoudness(file, opt) }) + '\n');
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
+  }
 }

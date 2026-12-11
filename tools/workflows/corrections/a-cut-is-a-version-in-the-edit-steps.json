@@ -1,0 +1,769 @@
+{
+  "recipe": "workflow:make-one-piece-edit",
+  "source_key": "a_cut_is_a_version_not_an_exported_file",
+  "why": "Brian, 9:32 PM CST Dec 9 2026: \"like premiere pro, for every edit I ... am not seeing a million different exported shit\". Every edit step hands in its cut as a version {piece, ref, version} of the piece's timeline; review, edit#keep and the review gate (trillion-x workflow-host piece_gate, af89998) answer for that version, and the checks measure its preview from the player's segment cache (play-an-edit.mjs --serve false, Workshop f794971). workflow:make-a-correction-hold-everywhere rule a-cut-is-a-version-not-an-exported-file.",
+  "steps": [
+    {
+      "step": "edit",
+      "original_step_sha256": "b0dbce658af65952184dfb1828f23ad6674bddaf04ab485638b1cc447a4ac61f",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "Hand in made: for every cut in cuts, {file_identity: the cut's Files identity, kind: the piece's kind, piece: the piece's stable id across its versions}.",
+          "text_after": "Hand in the cut as a version, never a file (Brian, 9:32 PM CST Dec 9 2026: \"like premiere pro, for every edit I ... am not seeing a million different exported shit\"): keep the cut's edit (edit.json) and each recipe file as the next version of the piece's timeline main with tool:merge-changes-from-branches op record (parent: the head edit#prior-cut read, null for a first cut; set src/rebuild/timeline/edit.json and src/rebuild/timeline/<role>.json for each recipe file, by Files identity), then hand in cuts = [{version: that version, ref: main, aspect}] and made = [{piece: the piece's stable id across its versions, kind: the piece's kind, version: that version, ref: main}]. The rendered file stays in the run's scratch: it is not handed in, reviewed or gated; the one player plays the version from its segment cache, and a file is made only by Export."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "Keep the clarity answer beside the cut as the piece folder's cuts/clarity/<the cut file's name without .mp4>.json",
+          "text_after": "Keep the clarity answer beside the cut as the piece folder's cuts/clarity/<the 8 hex after 1f: of the version>.json"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "cuts"
+          ],
+          "value_before": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "aspect",
+                "file"
+              ],
+              "properties": {
+                "file": {
+                  "type": "string",
+                  "pattern": "^1f:[0-9a-f]{64}$",
+                  "description": "The cut's identity in Files (1f: and 64 hex), never a path, a name or a description"
+                },
+                "aspect": {
+                  "type": "string",
+                  "pattern": "^\\d+:\\d+( \\d+x\\d+)?$",
+                  "description": "width:height, optionally with the frame size, e.g. 9:16 or 9:16 1080x1920; the checks read the frame from the cut itself"
+                }
+              }
+            },
+            "minItems": 1
+          },
+          "value_after": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1,
+            "description": "The cut as a version of the piece's timeline, never an exported file (Brian, 9:32 PM CST Dec 9 2026: \"like premiere pro, for every edit I ... am not seeing a million different exported shit\"); a file is made only by Export. The one player plays it at http://127.0.0.1:8765/?ref=VERSION and the checks measure its preview from the segment cache.",
+            "items": {
+              "type": "object",
+              "required": [
+                "version",
+                "ref"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "version": {
+                  "type": "string",
+                  "pattern": "^1f:[0-9a-f]{64}$",
+                  "description": "The version of the piece's timeline this step kept its cut as (versions.id), never a file"
+                },
+                "ref": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9][a-z0-9/_.-]*$",
+                  "description": "The line the version is on (main)"
+                },
+                "aspect": {
+                  "type": "string",
+                  "pattern": "^\\d+:\\d+( \\d+x\\d+)?$",
+                  "description": "width:height, optionally with the frame size, e.g. 9:16 or 9:16 1080x1920; the checks read the frame from the cut itself"
+                }
+              }
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "made"
+          ],
+          "value_before": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "file_identity",
+                "kind",
+                "piece"
+              ],
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9:_./-]+$",
+                  "description": "The kind of piece, whose required checks the gate reads (e.g. short-video)"
+                },
+                "piece": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The piece's stable id across versions (e.g. the content run's piece name)"
+                },
+                "file_identity": {
+                  "type": "string",
+                  "pattern": "^1f:[0-9a-f]{64}$",
+                  "description": "The made file's Files identity (1f: and 64 hex)"
+                }
+              }
+            },
+            "minItems": 1,
+            "description": "Every file this step made that may reach a person: each cut's Files identity, its kind and the piece it is a version of (the stable id of the thing across its versions). The review step and the workflow engine's review gate judge exactly these files; a share or publish of a file not listed here is refused."
+          },
+          "value_after": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1,
+            "description": "The version this step made for a person: edit:review passes or fails this exact version, answered by someone who made none of it; the run reaches the person only when that review and the kind's required checks under the version id pass (piece_gate).",
+            "items": {
+              "type": "object",
+              "required": [
+                "piece",
+                "kind",
+                "version",
+                "ref"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "piece": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The stable id of the piece across its versions (input.piece_id when given)"
+                },
+                "kind": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9:_./-]+$",
+                  "description": "The kind of piece, whose required checks the gate reads (e.g. short-video)"
+                },
+                "version": {
+                  "type": "string",
+                  "pattern": "^1f:[0-9a-f]{64}$",
+                  "description": "The version of the piece's timeline this step kept its cut as (versions.id), never a file"
+                },
+                "ref": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9][a-z0-9/_.-]*$",
+                  "description": "The line the version is on (main)"
+                }
+              }
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "submit",
+            "properties",
+            "cuts"
+          ],
+          "value_before": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "aspect",
+                "file"
+              ],
+              "properties": {
+                "file": {
+                  "type": "string",
+                  "pattern": "^1f:[0-9a-f]{64}$",
+                  "description": "The cut's identity in Files (1f: and 64 hex), never a path, a name or a description"
+                },
+                "aspect": {
+                  "type": "string"
+                }
+              }
+            },
+            "minItems": 1
+          },
+          "value_after": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1,
+            "description": "The cut as a version of the piece's timeline, never an exported file (Brian, 9:32 PM CST Dec 9 2026: \"like premiere pro, for every edit I ... am not seeing a million different exported shit\"); a file is made only by Export. The one player plays it at http://127.0.0.1:8765/?ref=VERSION and the checks measure its preview from the segment cache.",
+            "items": {
+              "type": "object",
+              "required": [
+                "version",
+                "ref"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "version": {
+                  "type": "string",
+                  "pattern": "^1f:[0-9a-f]{64}$",
+                  "description": "The version of the piece's timeline this step kept its cut as (versions.id), never a file"
+                },
+                "ref": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9][a-z0-9/_.-]*$",
+                  "description": "The line the version is on (main)"
+                },
+                "aspect": {
+                  "type": "string",
+                  "pattern": "^\\d+:\\d+( \\d+x\\d+)?$",
+                  "description": "width:height, optionally with the frame size, e.g. 9:16 or 9:16 1080x1920; the checks read the frame from the cut itself"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "corrected_step_sha256": "57f9bf018a2256049dbb291d707c3f9769ddbd6de05155a5a025073cc416388f"
+    },
+    {
+      "step": "edit#again",
+      "original_step_sha256": "1a4cc9ce1fa395c87fe89bd9c8ee24fd71cbff0cf238402a0ab0657a8beb95ea",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "Hand in made: for every cut in cuts, {file_identity: the cut's Files identity, kind: the piece's kind, piece: the piece's stable id across its versions}.",
+          "text_after": "Hand in the cut as a version, never a file (Brian, 9:32 PM CST Dec 9 2026: \"like premiere pro, for every edit I ... am not seeing a million different exported shit\"): keep the cut's edit (edit.json) and each recipe file as the next version of the piece's timeline main with tool:merge-changes-from-branches op record (parent: the head edit#prior-cut read, null for a first cut; set src/rebuild/timeline/edit.json and src/rebuild/timeline/<role>.json for each recipe file, by Files identity), then hand in cuts = [{version: that version, ref: main, aspect}] and made = [{piece: the piece's stable id across its versions, kind: the piece's kind, version: that version, ref: main}]. The rendered file stays in the run's scratch: it is not handed in, reviewed or gated; the one player plays the version from its segment cache, and a file is made only by Export."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "Keep the clarity answer beside the cut as the piece folder's cuts/clarity/<the cut file's name without .mp4>.json",
+          "text_after": "Keep the clarity answer beside the cut as the piece folder's cuts/clarity/<the 8 hex after 1f: of the version>.json"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "cuts"
+          ],
+          "value_before": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "aspect",
+                "file"
+              ],
+              "properties": {
+                "file": {
+                  "type": "string",
+                  "pattern": "^1f:[0-9a-f]{64}$",
+                  "description": "The cut's identity in Files (1f: and 64 hex), never a path, a name or a description"
+                },
+                "aspect": {
+                  "type": "string",
+                  "pattern": "^\\d+:\\d+( \\d+x\\d+)?$",
+                  "description": "width:height, optionally with the frame size, e.g. 9:16 or 9:16 1080x1920; the checks read the frame from the cut itself"
+                }
+              }
+            },
+            "minItems": 1
+          },
+          "value_after": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1,
+            "description": "The cut as a version of the piece's timeline, never an exported file (Brian, 9:32 PM CST Dec 9 2026: \"like premiere pro, for every edit I ... am not seeing a million different exported shit\"); a file is made only by Export. The one player plays it at http://127.0.0.1:8765/?ref=VERSION and the checks measure its preview from the segment cache.",
+            "items": {
+              "type": "object",
+              "required": [
+                "version",
+                "ref"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "version": {
+                  "type": "string",
+                  "pattern": "^1f:[0-9a-f]{64}$",
+                  "description": "The version of the piece's timeline this step kept its cut as (versions.id), never a file"
+                },
+                "ref": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9][a-z0-9/_.-]*$",
+                  "description": "The line the version is on (main)"
+                },
+                "aspect": {
+                  "type": "string",
+                  "pattern": "^\\d+:\\d+( \\d+x\\d+)?$",
+                  "description": "width:height, optionally with the frame size, e.g. 9:16 or 9:16 1080x1920; the checks read the frame from the cut itself"
+                }
+              }
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "made"
+          ],
+          "value_before": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "file_identity",
+                "kind",
+                "piece"
+              ],
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9:_./-]+$",
+                  "description": "The kind of piece, whose required checks the gate reads (e.g. short-video)"
+                },
+                "piece": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The piece's stable id across versions (e.g. the content run's piece name)"
+                },
+                "file_identity": {
+                  "type": "string",
+                  "pattern": "^1f:[0-9a-f]{64}$",
+                  "description": "The made file's Files identity (1f: and 64 hex)"
+                }
+              }
+            },
+            "minItems": 1,
+            "description": "Every file this step made that may reach a person: each cut's Files identity, its kind and the piece it is a version of (the stable id of the thing across its versions). The review step and the workflow engine's review gate judge exactly these files; a share or publish of a file not listed here is refused."
+          },
+          "value_after": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1,
+            "description": "The version this step made for a person: edit:review passes or fails this exact version, answered by someone who made none of it; the run reaches the person only when that review and the kind's required checks under the version id pass (piece_gate).",
+            "items": {
+              "type": "object",
+              "required": [
+                "piece",
+                "kind",
+                "version",
+                "ref"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "piece": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The stable id of the piece across its versions (input.piece_id when given)"
+                },
+                "kind": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9:_./-]+$",
+                  "description": "The kind of piece, whose required checks the gate reads (e.g. short-video)"
+                },
+                "version": {
+                  "type": "string",
+                  "pattern": "^1f:[0-9a-f]{64}$",
+                  "description": "The version of the piece's timeline this step kept its cut as (versions.id), never a file"
+                },
+                "ref": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9][a-z0-9/_.-]*$",
+                  "description": "The line the version is on (main)"
+                }
+              }
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "submit",
+            "properties",
+            "cuts"
+          ],
+          "value_before": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "aspect",
+                "file"
+              ],
+              "properties": {
+                "file": {
+                  "type": "string",
+                  "pattern": "^1f:[0-9a-f]{64}$",
+                  "description": "The cut's identity in Files (1f: and 64 hex), never a path, a name or a description"
+                },
+                "aspect": {
+                  "type": "string"
+                }
+              }
+            },
+            "minItems": 1
+          },
+          "value_after": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1,
+            "description": "The cut as a version of the piece's timeline, never an exported file (Brian, 9:32 PM CST Dec 9 2026: \"like premiere pro, for every edit I ... am not seeing a million different exported shit\"); a file is made only by Export. The one player plays it at http://127.0.0.1:8765/?ref=VERSION and the checks measure its preview from the segment cache.",
+            "items": {
+              "type": "object",
+              "required": [
+                "version",
+                "ref"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "version": {
+                  "type": "string",
+                  "pattern": "^1f:[0-9a-f]{64}$",
+                  "description": "The version of the piece's timeline this step kept its cut as (versions.id), never a file"
+                },
+                "ref": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9][a-z0-9/_.-]*$",
+                  "description": "The line the version is on (main)"
+                },
+                "aspect": {
+                  "type": "string",
+                  "pattern": "^\\d+:\\d+( \\d+x\\d+)?$",
+                  "description": "width:height, optionally with the frame size, e.g. 9:16 or 9:16 1080x1920; the checks read the frame from the cut itself"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "corrected_step_sha256": "bd00c1baf8b36de8377b8644c8dd0aefaff1d0b349ce0a09a8b7a2212058b4b4"
+    },
+    {
+      "step": "edit#continue",
+      "original_step_sha256": "20f4f0c9076a6c371d7acdb711140bffef297a9ad0db04a8638b5892a47ff75d",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": " and render its 540p preview there with tool:play-an-edit-from-its-recipe (node WORKSHOP/tools/play-an-edit-from-its-recipe/do-work/preview-segments.mjs --edit NEW_FOLDER/merged/edit.json --cache the piece's segment cache --parent the head's edit.json --out NEW_FOLDER/merged/preview.mp4), which renders only the segments whose recipe changed. A single correction needs no branch: apply it on the head. Say the seconds each apply, the merge and the preview took.",
+          "text_after": ". Render and hand in no file: the merged version is played in the one player (tool:play-an-edit-from-its-recipe at http://127.0.0.1:8765/?ref=THE_VERSION) and measured by the checks from its preview in the segment cache (play-an-edit.mjs --serve false), never exported; a file is made only by Export (Brian, 9:32 PM CST Dec 9 2026: \"like premiere pro, for every edit I ... am not seeing a million different exported shit\"). A single correction goes the same way, on its own try/<name> ref from the head merged into main, so every cut this step hands in is a version. Say the seconds each apply and the merge took."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "naming the new edit and the rendered cut by identity. The step after this one (edit#keep) keeps the cut, its edit, the operations file, the receipt and every source the edit names in Files by identity, so leave them where the tool wrote them and hand them in.",
+          "text_after": "naming the new edit by identity. The step after this one (edit#keep) reads the version back from the timeline and keeps its edit, the operations file, the receipt and every original source the edit names in Files by identity, so leave them where the tool wrote them and hand them in."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "When this step merged into main, hand in prior = {head: the merge's version} (edit#keep keeps the cut as the next version after it), edit = NEW_FOLDER/merged/edit.json, cuts = [{file: the merged preview's identity, aspect}] and receipt = the merge's answer saved as NEW_FOLDER/merged/merge.json. Otherwise hand in made = the receipt's made; cuts = [{file: that identity, aspect}]; edit = the new edit.json; timeline = the receipt's timeline; plan_file = the operations file; receipt = operations-applied.json; edits = one per op",
+          "text_after": "Hand in the version the merge made on main, never a file: cuts = [{version: the merge's version, ref: main, aspect}], made = [{piece: input.piece_id, kind: Video, version: that version, ref: main}] and no prior (edit#keep reads the version back: on main, made from the head edit#prior-cut read, holding this edit); edit = NEW_FOLDER/merged/edit.json; receipt = the merge's answer saved as NEW_FOLDER/merged/merge.json; plan_file = the merge's replayed operations file; timeline = the merged edit's timeline.json; edits = one per op"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "Keep the clarity answer beside the cut as the piece folder's cuts/clarity/<the cut file's name without .mp4>.json",
+          "text_after": "Keep the clarity answer beside the cut as the piece folder's cuts/clarity/<the 8 hex after 1f: of the version>.json"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "cuts"
+          ],
+          "value_before": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "aspect",
+                "file"
+              ],
+              "properties": {
+                "file": {
+                  "type": "string",
+                  "pattern": "^1f:[0-9a-f]{64}$",
+                  "description": "The cut's identity in Files (1f: and 64 hex), never a path, a name or a description"
+                },
+                "aspect": {
+                  "type": "string",
+                  "pattern": "^\\d+:\\d+( \\d+x\\d+)?$",
+                  "description": "width:height, optionally with the frame size, e.g. 9:16 or 9:16 1080x1920; the checks read the frame from the cut itself"
+                }
+              }
+            },
+            "minItems": 1
+          },
+          "value_after": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1,
+            "description": "The cut as a version of the piece's timeline, never an exported file (Brian, 9:32 PM CST Dec 9 2026: \"like premiere pro, for every edit I ... am not seeing a million different exported shit\"); a file is made only by Export. The one player plays it at http://127.0.0.1:8765/?ref=VERSION and the checks measure its preview from the segment cache.",
+            "items": {
+              "type": "object",
+              "required": [
+                "version",
+                "ref"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "version": {
+                  "type": "string",
+                  "pattern": "^1f:[0-9a-f]{64}$",
+                  "description": "The version of the piece's timeline this step kept its cut as (versions.id), never a file"
+                },
+                "ref": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9][a-z0-9/_.-]*$",
+                  "description": "The line the version is on (main)"
+                },
+                "aspect": {
+                  "type": "string",
+                  "pattern": "^\\d+:\\d+( \\d+x\\d+)?$",
+                  "description": "width:height, optionally with the frame size, e.g. 9:16 or 9:16 1080x1920; the checks read the frame from the cut itself"
+                }
+              }
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "made"
+          ],
+          "value_before": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "file_identity",
+                "kind",
+                "piece"
+              ],
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The piece kind whose piece_required_checks rows apply (Video for a video cut)"
+                },
+                "piece": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The stable id of the piece across its versions (input.piece_id when given)"
+                },
+                "file_identity": {
+                  "type": "string",
+                  "pattern": "^1f:[0-9a-f]{64}$"
+                }
+              }
+            },
+            "minItems": 1,
+            "description": "Each file this step made for a person: the rendered cut. edit:review passes or fails this exact file_identity, answered by someone who made none of it; the run reaches the person only when that review and the kind's required checks pass (piece_gate)."
+          },
+          "value_after": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1,
+            "description": "The version this step made for a person: edit:review passes or fails this exact version, answered by someone who made none of it; the run reaches the person only when that review and the kind's required checks under the version id pass (piece_gate).",
+            "items": {
+              "type": "object",
+              "required": [
+                "piece",
+                "kind",
+                "version",
+                "ref"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "piece": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The stable id of the piece across its versions (input.piece_id when given)"
+                },
+                "kind": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The piece kind whose piece_required_checks rows apply (Video for a video cut)"
+                },
+                "version": {
+                  "type": "string",
+                  "pattern": "^1f:[0-9a-f]{64}$",
+                  "description": "The version of the piece's timeline this step kept its cut as (versions.id), never a file"
+                },
+                "ref": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9][a-z0-9/_.-]*$",
+                  "description": "The line the version is on (main)"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "corrected_step_sha256": "67bcc6018b7f14a5e3e5a82ffb84b8f4018ad970e4fb162dbe544c0c152b59ed"
+    },
+    {
+      "step": "review",
+      "original_step_sha256": "b6f00b6d1ca69241fbae02c6e494ae5ca4fcb81f33b0ac2b083bdaa407a35c3b",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "Review each file the edit step handed in as made, as a viewer would meet it: play the exact file (its Files identity), read its checks for its kind,",
+          "text_after": "Review each version the edit step handed in as made, as a viewer would meet it: play that exact version in the one player (tool:play-an-edit-from-its-recipe, http://127.0.0.1:8765/?ref=THE_VERSION; never an exported file: Brian, 9:32 PM CST Dec 9 2026: \"like premiere pro, for every edit I ... am not seeing a million different exported shit\"), read its checks for its kind,"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "Answer one review per made file: {file_identity, reviewer:",
+          "text_after": "Answer one review per made version: {version, reviewer:"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "and any file with no passing review;",
+          "text_after": "and any version with no passing review;"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit"
+          ],
+          "value_before": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "file_identity",
+                "reviewer",
+                "passed",
+                "misses"
+              ],
+              "properties": {
+                "misses": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Every problem found; empty when it passed"
+                },
+                "passed": {
+                  "type": "boolean"
+                },
+                "reviewer": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Who reviewed it: the answering actor's own id"
+                },
+                "file_identity": {
+                  "type": "string",
+                  "pattern": "^1f:[0-9a-f]{64}$",
+                  "description": "The made file reviewed (its Files identity)"
+                }
+              }
+            },
+            "minItems": 1
+          },
+          "value_after": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "version",
+                "reviewer",
+                "passed",
+                "misses"
+              ],
+              "properties": {
+                "misses": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Every problem found; empty when it passed"
+                },
+                "passed": {
+                  "type": "boolean"
+                },
+                "reviewer": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Who reviewed it: the answering actor's own id"
+                },
+                "version": {
+                  "type": "string",
+                  "pattern": "^1f:[0-9a-f]{64}$",
+                  "description": "The made version reviewed (versions.id), as the edit step handed it in"
+                }
+              },
+              "additionalProperties": false
+            },
+            "minItems": 1
+          }
+        }
+      ],
+      "corrected_step_sha256": "a7ffed1f79a46635d67639e937a21bd8606e12fd196cce95edb67b1e87c08335"
+    },
+    {
+      "step": "edit#keep",
+      "original_step_sha256": "6778cf65ad636ea0ee3dcec7a7c9c8fe6c9e15fc50d8504ac604eaf8d6351ff2",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "Keep each cut the step that handed it in made (edit#continue, edit#again, edit: the first with an answer), through",
+          "text_after": "A cut is a version (Brian, 9:32 PM CST Dec 9 2026: \"like premiere pro, for every edit I ... am not seeing a million different exported shit\"): when the handed answer's cuts hold {version, ref}, the keeper (keep_handed_version) reads that version back from the piece's timeline (a version of it, on that ref, made from the head edit#prior-cut read, holding the handed edit at src/rebuild/timeline/edit.json), keeps the recipe files and the edit's original sources in Files, and writes no cut and no new version; a version that fails any of these refuses and keeps nothing. An exported file (made only by Export) is kept as before: keep each cut the step that handed it in made (edit#continue, edit#again, edit: the first with an answer), through"
+        }
+      ],
+      "corrected_step_sha256": "b6c77e7f18a39229eaad86b56bd267240d9a581c14cdc07bfea407436c6d0d8f"
+    }
+  ]
+}

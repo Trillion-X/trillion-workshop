@@ -1,0 +1,74 @@
+[package]
+name = "check-license-online"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "write-protected-runtime-permission-files"
+path = "src/bin/write_protected_runtime_permission_files.rs"
+
+[[bin]]
+name = "write-protected-runtime-local-device-identity"
+path = "src/bin/write_protected_runtime_local_device_identity.rs"
+
+[[bin]]
+name = "admit-signed-event-effects"
+path = "src/bin/admit_signed_event_effects.rs"
+
+[[bin]]
+name = "signed-commerce"
+path = "src/bin/signed_commerce.rs"
+
+[[bin]]
+name = "audit-retained-signed-events"
+path = "src/bin/audit_retained_signed_events.rs"
+
+[dependencies]
+axum = { workspace = true }
+aes-gcm = { workspace = true }
+tower = { workspace = true }
+tower-http = { workspace = true }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "sync", "time", "signal"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+chrono = { workspace = true }
+hex = { workspace = true }
+# hash-crate-direct-dep: RFC 7636 PKCE names SHA-256 as the S256 code-challenge method, and the
+# authorization server on the other end computes the same digest. The algorithm is the protocol.
+# The read-only retained-event audit also preserves the legacy client's explicit SHA-256 CBOR indexes.
+sha2 = { workspace = true }
+hmac = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = "0.3"
+thiserror = "1"
+url = { workspace = true }
+anyhow = { workspace = true }
+clap = { version = "4", features = ["derive", "env"] }
+dashmap = "5"
+uuid = { workspace = true, features = ["v4", "serde"] }
+base64 = { workspace = true }
+rand = { workspace = true }
+subtle = { workspace = true }
+reqwest = { workspace = true }
+bitfield-crypto = { workspace = true }
+object-store = { workspace = true }
+object-store-sigv4 = { workspace = true }
+event-state-store = { path = "../../crates/event-state-store" }
+fs2 = "0.4"
+entitlement = { path = "../../crates/entitlement" }
+signed-event-effects = { workspace = true }
+urlencoding = "2"
+# Faithful native replacement of the previous consumer's ICU localeCompare.
+# The original lock already pins the ICU 2.2 family; keep this addition exact.
+icu_collator = { version = "=2.2.1", default-features = false, features = ["compiled_data"] }
+icu_locale_core = { version = "=2.2.0", default-features = false }
+
+[dev-dependencies]
+criterion = { workspace = true }
+tokio-test = "0.4"
+pretty_assertions = { workspace = true }
+ed25519-dalek = { workspace = true }
+p256 = { version = "0.13", features = ["ecdsa"] }
+tempfile = { workspace = true }

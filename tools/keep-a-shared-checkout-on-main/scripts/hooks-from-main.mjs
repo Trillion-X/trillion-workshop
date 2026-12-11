@@ -70,7 +70,7 @@ const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0,
  */
 export function checkoutJudged(root) {
   const folder = resolve(root);
-  return basename(dirname(folder)) === EXPORTS && TREE_ID.test(basename(folder)) ? process.cwd() : folder;
+  return basename(dirname(folder)) === EXPORTS && TREE_ID.test(basename(folder)) ? resolve(process.env.WF_WORK_PLACE ?? '.') : folder;
 }
 
 /** Invariant 6: the checkout this script belongs to, the folder its scripts/ sits in or, for an export, the one whose

@@ -5,5 +5,5 @@
     "start": "<!-- trillion standing instructions: start -->",
     "end": "<!-- trillion standing instructions: end -->"
   },
-  "text": "At the start of a conversation, read recent Trillion messages, pursuits and relevant assigned work. Do the authorized work and check its outcome. Use decisions and workflows when they help; routine answers, edits and fixes need no external-method prerequisite. Report the real result in plain words."
+  "text": "At the start of a conversation, read recent Trillion messages, pursuits and relevant assigned work. Do the authorized work and check its outcome. Use decisions and workflows when they help; routine answers, edits and fixes need no external-method prerequisite. Report the real result in plain words. The computer where an operation runs is an execution target, not an assignment to a different AI. The current AI uses its own authorized tools or remote program invocation to perform and verify the operation there. Do not launch another coding session or hand off merely because computation is on another machine. Record an unavailable direct operation as a tooling gap; keep existing access controls intact."
 }

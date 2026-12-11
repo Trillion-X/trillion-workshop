@@ -52,6 +52,15 @@ test('lineValues reads only the words', () => {
   assert.equal(lineValues('along with…', []).ends_with_ellipsis, true);
 });
 
+test('a complete line keeps a material clause after its first 200 characters', () => {
+  const text = 'I read the video you send and give you a change to practise, then review another video as you put it into your game. You can ask a question when a movement feels unclear, and I explain what to try on the next ball. Dana answers every question himself.';
+  assert.ok(text.indexOf('Dana') > 200);
+  assert.equal(lineValues(text, []).text, text);
+  const report = judgeWords({ lines: [text], rubrics: [NAME] });
+  assert.equal(report.findings.length, 1, 'the actual third-person claim beyond character 200 is still judged');
+  assert.equal(report.findings[0].state, text, 'the evidence retains the whole shown line');
+});
+
 test('a size comparison holds only between numbers, so a value the page did not give never fails a rule', () => {
   const gap = { fails_when: [{ value: 'gap_below', op: 'lt', than: 28 }] };
   assert.equal(measuredFails(gap, { gap_below: 16 }), true);

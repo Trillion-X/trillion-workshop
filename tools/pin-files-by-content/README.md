@@ -115,4 +115,4 @@ The report omits bodies and caller names, records the BLAKE3 of the profile and 
 
 **Depends on:** Node and `tools/content-identity` (BLAKE3, with `@noble/hashes`).
 
-**Depended on by:** `tools/workflows/recipes/set-up-a-checked-repository.json`; the writing check uses the span check.
+**Depended on by:** `workflow:set-up-a-checked-repository`; the writing check uses the span check.

@@ -141,7 +141,32 @@ const mountsFor = (row, input) => {
 
 test('a seller key is named by exactly one of secret_name, account and seller_connection; two together are refused', () => {
   const seller = rows.filter(row => row.invoke.connection?.from_input === 'seller_connection' && row.invoke.key?.some(mount => mount.field_id === 'secret_key'));
-  assert.equal(seller.length, 22);
+  // Keep the actual seller-key tool inventory, including the separately added price setup tool.
+  assert.deepEqual(seller.map(row => row.id).sort(), [
+    'tool:cancel-a-stripe-subscription',
+    'tool:count-a-paid-installment-in-stripe',
+    'tool:find-a-completed-stripe-checkout',
+    'tool:give-a-stripe-customer-a-credit',
+    'tool:keep-a-stripe-event',
+    'tool:keep-completed-stripe-checkouts-as-payment-events',
+    'tool:list-completed-stripe-checkouts',
+    'tool:list-ended-stripe-subscriptions',
+    'tool:list-stripe-events-as-payment-events',
+    'tool:look-up-a-stripe-checkout',
+    'tool:open-the-billing-page-for-one-purchase-and-show-the-card',
+    'tool:pay-someone-a-share-through-stripe',
+    'tool:read-stripe-promotion-codes',
+    'tool:reconcile-resource-usage-report',
+    'tool:report-resource-usage',
+    'tool:schedule-the-later-payments-in-stripe',
+    'tool:set-up-someone-i-pay-in-stripe',
+    'tool:set-up-stripe-payment-links',
+    'tool:set-up-stripe-prices',
+    'tool:show-one-purchase-plan-card-and-receipts',
+    'tool:start-a-stripe-checkout',
+    'tool:start-a-stripe-checkout-that-pays-someone-else',
+    'tool:tag-a-stripe-subscription',
+  ]);
   const named = 'a-sellers-stripe-key';
   for (const row of seller) {
     assert.deepEqual(row.invoke.key.filter(mount => mount.secret_name_from_input !== 'database' && mount.fd !== 5), [

@@ -82,19 +82,26 @@
   }
  },
  "packages": {
-  "tokenizers": {
-   "version": "0.23.3",
+  "blake3": {
+   "version": "1.0.5",
    "archive": "zip",
    "fetch": {
     "macos-aarch64": {
-     "url": "https://files.pythonhosted.org/packages/b2/72/01e49f032bb346e5aaf06c10c74fe8aeec847173adbadd66eb7c53054bf2/tokenizers-0.23.3-cp310-abi3-macosx_11_0_arm64.whl",
-     "blake3": "e51cbf944ce90a93b614679c56a92aa38d373c7bcbaf9536c5a411cef606186f",
-     "checked_against": "https://pypi.org/pypi/tokenizers/0.23.3/json"
-    },
-    "linux-x86_64": {
-     "url": "https://files.pythonhosted.org/packages/3a/40/6706b82693715581457c6d5423eaa7faae576bb0526c5738a57085eb4449/tokenizers-0.23.3-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
-     "blake3": "d92b2549f1e82cf53e8b564c0ca9d277ca0e626149905a9df7664d197483a024",
-     "checked_against": "https://pypi.org/pypi/tokenizers/0.23.3/json"
+     "url": "https://files.pythonhosted.org/packages/13/09/87c56b1d3113e1381178e2ff386ac58d32b23c65b20054ce4b8de59be93d/blake3-1.0.5-cp312-cp312-macosx_11_0_arm64.whl",
+     "blake3": "8b3f48c4f30fe5937266cdb6dd60d9a49dfa1b5008616e857fc2efea84d69679",
+     "checked_against": "https://pypi.org/pypi/blake3/1.0.5/json"
+    }
+   }
+  },
+  "campplus-voice-model": {
+   "version": "200k",
+   "archive": "file",
+   "file_name": "campplus_cn_en_common_200k.onnx",
+   "fetch": {
+    "any": {
+     "url": "https://huggingface.co/welcomyou/campplus-3dspeaker-200k-onnx/resolve/6265ff7af2a104d745b4389026ed9815c6c1c6ff/campplus_cn_en_common_200k.onnx",
+     "blake3": "da1c3e7a3fdf95635f967c4c79e1c0d7e922e5c5eb598f06d39d1b600cbc6f42",
+     "checked_against": "https://huggingface.co/welcomyou/campplus-3dspeaker-200k-onnx/tree/6265ff7af2a104d745b4389026ed9815c6c1c6ff"
     }
    }
   },
@@ -119,17 +126,6 @@
      "url": "https://huggingface.co/Xenova/clip-vit-base-patch32/resolve/d15189d7028b43f1d3e65039190477f6af591c2a/tokenizer.json",
      "blake3": "fce83ce4401d6659642c31e4d7f78b926b83e5f8f091be7f827c32f580d44712",
      "checked_against": "https://huggingface.co/api/models/Xenova/clip-vit-base-patch32/tree/d15189d7028b43f1d3e65039190477f6af591c2a"
-    }
-   }
-  },
-  "blake3": {
-   "version": "1.0.5",
-   "archive": "zip",
-   "fetch": {
-    "macos-aarch64": {
-     "url": "https://files.pythonhosted.org/packages/13/09/87c56b1d3113e1381178e2ff386ac58d32b23c65b20054ce4b8de59be93d/blake3-1.0.5-cp312-cp312-macosx_11_0_arm64.whl",
-     "blake3": "8b3f48c4f30fe5937266cdb6dd60d9a49dfa1b5008616e857fc2efea84d69679",
-     "checked_against": "https://pypi.org/pypi/blake3/1.0.5/json"
     }
    }
   },
@@ -4494,6 +4490,22 @@
     }
    }
   },
+  "tokenizers": {
+   "version": "0.23.3",
+   "archive": "zip",
+   "fetch": {
+    "macos-aarch64": {
+     "url": "https://files.pythonhosted.org/packages/b2/72/01e49f032bb346e5aaf06c10c74fe8aeec847173adbadd66eb7c53054bf2/tokenizers-0.23.3-cp310-abi3-macosx_11_0_arm64.whl",
+     "blake3": "e51cbf944ce90a93b614679c56a92aa38d373c7bcbaf9536c5a411cef606186f",
+     "checked_against": "https://pypi.org/pypi/tokenizers/0.23.3/json"
+    },
+    "linux-x86_64": {
+     "url": "https://files.pythonhosted.org/packages/3a/40/6706b82693715581457c6d5423eaa7faae576bb0526c5738a57085eb4449/tokenizers-0.23.3-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+     "blake3": "d92b2549f1e82cf53e8b564c0ca9d277ca0e626149905a9df7664d197483a024",
+     "checked_against": "https://pypi.org/pypi/tokenizers/0.23.3/json"
+    }
+   }
+  },
   "webrtcvad-wheels": {
    "version": "2.0.14",
    "archive": "zip",
@@ -4514,18 +4526,6 @@
      "url": "https://media.githubusercontent.com/media/opencv/opencv_zoo/f12e12798e8314f7c074a6656816c048dcc95b7a/models/face_detection_yunet/face_detection_yunet_2023mar.onnx",
      "blake3": "3d5938c4cd5a02dc416f1cd1f7fc1f662a22adc370477112c871954587e63431",
      "checked_against": "https://github.com/opencv/opencv_zoo/tree/f12e12798e8314f7c074a6656816c048dcc95b7a/models/face_detection_yunet"
-    }
-   }
-  },
-  "campplus-voice-model": {
-   "version": "200k",
-   "archive": "file",
-   "file_name": "campplus_cn_en_common_200k.onnx",
-   "fetch": {
-    "any": {
-     "url": "https://huggingface.co/welcomyou/campplus-3dspeaker-200k-onnx/resolve/6265ff7af2a104d745b4389026ed9815c6c1c6ff/campplus_cn_en_common_200k.onnx",
-     "blake3": "da1c3e7a3fdf95635f967c4c79e1c0d7e922e5c5eb598f06d39d1b600cbc6f42",
-     "checked_against": "https://huggingface.co/welcomyou/campplus-3dspeaker-200k-onnx/tree/6265ff7af2a104d745b4389026ed9815c6c1c6ff"
     }
    }
   }

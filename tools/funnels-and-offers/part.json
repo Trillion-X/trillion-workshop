@@ -1,5 +1,6 @@
 {
   "public": [
+    "read-data/bundle-savings.mjs",
     "read-data/cart.mjs",
     "read-data/funnel-definition.mjs",
     "read-data/funnel-flow.mjs",

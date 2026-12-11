@@ -1,10 +1,14 @@
 {
   "kind": "tool-rows",
   "record_set": "keep-package-files-current-tool-rows",
-  "what_this_is": "The Workshop row for tools/keep-package-files-current: every five minutes it keeps the Workshop's package-files.json at origin/main, landing only the changes it can explain.",
+  "what_this_is": "The Workshop row for tools/keep-package-files-current: every five minutes it keeps the Workshop's package-files.json at origin/main equal to the generator's output.",
   "records": [
     {
       "payload": {
+        "uses_tools": [
+          "trillion-workshop/content-identity",
+          "trillion-workshop/keep-the-shared-checkout-current"
+        ],
         "kind": "ai-tool-descriptor",
         "status": "active",
         "licence_class": "licence:maker-own",
@@ -18,12 +22,14 @@
           "network_egress": true
         },
         "label": "Keep the Workshop's package-files.json at origin/main",
-        "job": "Every five minutes, add to the Workshop's package-files.json whatever the generator finds that origin lacks, land it as a package-files-only commit, and record every origin item the generator does not find as a finding (never removed).",
-        "description": "One pass over the granted Workshop checkout (--root). It fetches origin, regenerates the file from an export of origin/main with the generator, and compares it with origin's current file. It only adds: a row or item the generator finds that origin lacks is added to origin's file. An origin item or row the generator does not find is kept and returned as a finding. Origin moving during the pass lands nothing and the next pass starts again. Landing is not wired yet (the checkout's owner must grant the write), so the pass reports what it would land. Returns outcome (nothing-to-do, unchanged when origin's main is the one already judged to need nothing and nothing was read, landed, origin-moved or error), at, added, findings, commit and why.",
+        "job": "Every five minutes, regenerate the Workshop's package-files.json from origin/main and, when origin's file is not the generator's exact output, land that output as a package-files-only commit, reporting each row or item it adds or removes.",
+        "description": "One pass over the granted Workshop checkout (--root). It fetches origin, regenerates the file from an export of origin/main with the generator, and compares the bytes with origin's current file. The file is generated, never written by hand: when the bytes differ (a stale file, a hand-added line, or a file that is not JSON, such as one holding git conflict markers), the generator's output lands whole, judged by the push gates like any other push. Origin moving during the pass lands nothing and the next pass starts again. Returns outcome (nothing-to-do, unchanged when origin's main is the one already judged to need nothing and nothing was read, landed, origin-moved or error), at, origin_is_json, added, removed, commit and why.",
         "input_schema": {
           "type": "object",
           "additionalProperties": false,
-          "properties": {}
+          "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["use-git-in-a-folder"],"properties":{"use-git-in-a-folder":{"type":"object","description":"Run the system's git in one project folder you choose: see, stage and commit its changes, with your git settings.","required":["folder"],"properties":{"folder":{"type":"string","description":"An existing folder, by its full path"}}}}}
+          }
         },
         "output_schema": {
           "type": "object",
@@ -46,11 +52,20 @@
                 "null"
               ]
             },
-            "added": {
-              "type": "integer"
+            "origin_is_json": {
+              "type": "boolean"
             },
-            "findings": {
-              "type": "array"
+            "added": {
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "removed": {
+              "type": [
+                "array",
+                "null"
+              ]
             },
             "commit": {
               "type": [

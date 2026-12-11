@@ -66,7 +66,7 @@ import {
 } from '../../ui/show/composition-scene-style';
 import { mountedSurfaceRegistry } from '../../ui/show/mounted-surface-registry';
 import { useBitfieldData } from '#workspace-records';
-import { readQuietDeviceDraft, keepQuietDeviceDraft, forgetQuietDeviceDraftIfValue } from '#workspace/quiet-writes.ts';
+import { readQuietDeviceDraft, keepQuietDeviceDraft, forgetQuietDeviceDraftIfValue } from '../../records-door/show/quiet-writes.ts';
 import { SourceBytesScreenMount } from '../../ui';
 import {
   canvasGridPosition,
@@ -120,6 +120,7 @@ import {
   type SceneNode,
   type ScenePatch,
   type Viewport,
+  placeableSurfaceMaterial,
 } from '../../documents/read-data/documents';
 import { AddressedSurfaceIntentReader, AddressedSurfaceIntentRecipient, placeableSurfaceCatalogForViewer, surfaceIntentMatchesCatalogPayload, ViewerAccessRefsContext, type SurfaceIntentReaderConfig } from '../../ui/show/placeable-surface-intent';
 import { resolveInDirection, resolveGoalColumn, candidatesInRect, marqueeRect, navDiagnostics, type Direction } from '../../documents/read-data/cursor-nav';

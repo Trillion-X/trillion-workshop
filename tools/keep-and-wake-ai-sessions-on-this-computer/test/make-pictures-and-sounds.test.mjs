@@ -8,7 +8,6 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { payloadsIn, toolRowsFromSources } from '../../ai-tool-catalog/do-work/derive-tool-rows-from-sources.mjs';
 import { makeStyle, readMakeRows, runProgram } from '../../media-composition/do-work/make-pictures-and-sounds.mjs';
 import { buildInvocation, connectionFieldName, credentialMounts, schemaProblems } from '../src/workshop.mjs';
 
@@ -17,11 +16,13 @@ const rows = readMakeRows();
 const A = `1f:${'a'.repeat(64)}`;
 const KEY = 'test-key-that-must-never-show';
 
-async function derivedRows() {
-  const derived = await toolRowsFromSources(payloadsIn(join(root, '../media-composition/from-an-older-version/records/workshop-media-generation-tool-records.json')));
-  assert.deepEqual(derived.unread, []);
-  assert.deepEqual(derived.refused, []);
-  return derived.rows;
+// The make tools are rows tools/media-composition declares (b400e9a2b, Nov 19 2026), no longer derived from the old records
+// file, which 3ebfab3a13 retired on Nov 20 2026; which styles have a row is tested by tools/media-composition/test/make-rows.test.mjs.
+async function declaredRows() {
+  const card = JSON.parse(readFileSync(join(root, '../media-composition/what-this-tool-does-and-how-to-run-it.json'), 'utf8'));
+  const made = card.records.map(record => record.payload).filter(payload => payload?.id?.startsWith('tool:make-'));
+  assert.ok(made.length > 0, 'media-composition declares make rows');
+  return made;
 }
 
 /** The connections a style's makers read keys from, its own and those of the styles it is made from. */
@@ -31,9 +32,9 @@ function connectionsOf(styleId) {
   return [...new Map(makers.filter(maker => maker.key).map(maker => [maker.key.connection.mount_path, maker.key.connection])).values()];
 }
 
-test('every style is its own Workshop tool with no screen of its own, derived from the style row alone', async () => {
-  const tools = await derivedRows();
-  assert.deepEqual(tools.map(tool => tool.id), [...rows.styles.keys()].map(id => `tool:make-${id}`));
+test('every style is its own Workshop tool with no screen of its own, declared from its style row', async () => {
+  const tools = await declaredRows();
+  for (const tool of tools) assert.ok(rows.styles.has(tool.id.slice('tool:make-'.length)), `${tool.id} is a style row`);
   for (const tool of tools) {
     const id = tool.id.slice('tool:make-'.length);
     const style = rows.styles.get(id);
@@ -57,7 +58,7 @@ test('every style is its own Workshop tool with no screen of its own, derived fr
 });
 
 test('a style names exactly the connection its makers read, and the runner finds the key where the tool places it', async () => {
-  for (const tool of await derivedRows()) {
+  for (const tool of await declaredRows()) {
     const id = tool.id.slice('tool:make-'.length);
     const wanted = connectionsOf(id);
     if (!wanted.length) {
@@ -73,7 +74,7 @@ test('a style names exactly the connection its makers read, and the runner finds
 
 test('each tool takes the input its schema describes and fills its command and standard input from it', async () => {
   const samples = { video: A, at: 3, topic: 'serve and volley', sound: 'a ball hit hard', mood: 'calm', recipe: 'impact', alts: ['a door slam'], seconds: 1.5, sounds: 'soft clicks' };
-  for (const tool of await derivedRows()) {
+  for (const tool of await declaredRows()) {
     const input = Object.fromEntries(Object.keys(tool.input_schema.properties).filter(name => name in samples).map(name => [name, samples[name]]));
     assert.deepEqual(schemaProblems(input, tool.input_schema), [], tool.id);
     const built = await buildInvocation(tool.invoke, { input, task: { task_id: 't', grants: { 'change-a-folder': { folder: '/granted/folder' } } } });

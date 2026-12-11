@@ -1,0 +1,55 @@
+{
+  "recipe": "workflow:make-one-piece-edit",
+  "source_key": "a_cut_never_joins_two_moments_make_one_piece_edit",
+  "why": "Brian, Dec 9 2026 ~2:27 PM CST: \"they did two different swings merged together if that was on purpose for some other reason to purposely show something in between fine but in this case no it wasn't\". The generic question of standing_rule:a-cut-never-joins-two-moments-into-one-action goes into the step that places footage; the check is grade_rule:a-cut-never-joins-two-moments-into-one-action (cut-placement of tool:check-a-rendered-video).",
+  "steps": [
+    {
+      "step": "edit",
+      "original_step_sha256": "16fa02cfe3bb4251ccda520682c2f688c6ed177af8079611ea9baac859ea560c",
+      "corrected_step_sha256": "bd6849c0a238fb6906bd91a5d59b56d6a34bdbf9e42680b359f7266a973b85e0",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": " require the effect. [record:library:yt24:ZVuAHEBHQcg:halation-only-when-earned]",
+          "text_after": " require the effect. [record:library:yt24:ZVuAHEBHQcg:halation-only-when-earned] Ask of every shot you place (standing_rule:a-cut-never-joins-two-moments-into-one-action): does it show one continuous action from one real moment? Where two different moments are joined so they read as one action, name the reason to show something in between as `shows_between` on the plan; with no reason, remove the joined footage and tighten the words, never pad or stretch footage. Apply the client's own answer from the standing rules handed to this step."
+        }
+      ]
+    },
+    {
+      "step": "edit#again",
+      "original_step_sha256": "33d690d89c6a6720859803a89a098cffc7af06fc97fb13c46828893b5d7f3cb2",
+      "corrected_step_sha256": "817519a91cf28ea4041c1465b08fd41bab7e253d30ff02c753c211d95c938dc7",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": " require the effect. [record:library:yt24:ZVuAHEBHQcg:halation-only-when-earned]",
+          "text_after": " require the effect. [record:library:yt24:ZVuAHEBHQcg:halation-only-when-earned] Ask of every shot you place (standing_rule:a-cut-never-joins-two-moments-into-one-action): does it show one continuous action from one real moment? Where two different moments are joined so they read as one action, name the reason to show something in between as `shows_between` on the plan; with no reason, remove the joined footage and tighten the words, never pad or stretch footage. Apply the client's own answer from the standing rules handed to this step."
+        }
+      ]
+    },
+    {
+      "step": "edit#continue",
+      "original_step_sha256": "e1474b5c4be1f265d6315276fdae755ea8f3d3bbf595e8a164499cfcb41b25f4",
+      "corrected_step_sha256": "9a8c4dac19d96bb9e25549e3beabf216200bd1040ba4ef88c2a3e4772aaabd9e",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": " not yet is named with what it needs; no technique is invented outside the rows.",
+          "text_after": " not yet is named with what it needs; no technique is invented outside the rows. Ask of every shot you place (standing_rule:a-cut-never-joins-two-moments-into-one-action): does it show one continuous action from one real moment? Where two different moments are joined so they read as one action, name the reason to show something in between as `shows_between` on the plan; with no reason, remove the joined footage and tighten the words, never pad or stretch footage. Apply the client's own answer from the standing rules handed to this step."
+        }
+      ]
+    }
+  ]
+}

@@ -4,11 +4,23 @@
   "records": [
     {
       "payload": {
+        "uses_tools": [
+          "trillion-workshop/browse-and-upload-my-files",
+          "trillion-workshop/browse-public-page",
+          "trillion-workshop/content-identity",
+          "trillion-workshop/live-namespace",
+          "trillion-workshop/records-door",
+          "trillion-workshop/refuse-requests-to-private-addresses",
+          "trillion-workshop/run-sql-in-my-database",
+          "trillion-workshop/watch-my-sources",
+          "trillion-workshop/workflows"
+        ],
         "kind": "ai-tool-descriptor",
         "status": "active",
         "licence_class": "licence:maker-own",
         "maker": "maker:merge-changes-from-branches",
         "id": "tool:merge-changes-from-branches",
+        "result_selector": "$",
         "placements": [
           "placement:your-computer"
         ],
@@ -126,6 +138,10 @@
               "type": "integer",
               "minimum": 0,
               "description": "The told number of the ref as read; a move answers stale when it changed."
+            },
+            "parent": {
+              "type": ["string", "null"],
+              "description": "record: the version id this version is made from (null for the first). The record answers stale, naming stale.found_head, and writes nothing unless it is the ref's head now."
             },
             "from": {
               "description": "branch: a ref or version id. merge: the list of refs to merge."
@@ -274,6 +290,23 @@
         },
         "invoke": {
           "kind": "container",
+          "by_input": {
+            "input": "op",
+            "variants": {
+              "record": { "programs": { "git": null } },
+              "branch": { "programs": { "git": null } },
+              "move": { "programs": { "git": null } },
+              "hold": { "programs": { "git": null } },
+              "release": { "programs": { "git": null } },
+              "merge": {},
+              "resolve": {},
+              "undo": { "programs": { "git": null } },
+              "diff": { "programs": { "git": null } },
+              "history": { "programs": { "git": null } },
+              "fetch": { "programs": { "git": null } },
+              "offer": { "programs": { "git": null } }
+            }
+          },
           "programs": {
             "node": {
               "fetch": {
@@ -315,7 +348,25 @@
                 "/opt/homebrew/bin",
                 "/usr/local/bin",
                 "/usr/bin"
-              ]
+              ],
+              "fetch": {
+                "macos-aarch64": {
+                  "url": "https://github.com/desktop/dugite-native/releases/download/v2.56.1/dugite-native-v2.56.1-238326e-macOS-arm64.tar.gz",
+                  "version": "2.56.1",
+                  "blake3": "5562bd3be8e85cbdbd082c0ed00641a61336d34f4b511277e9d4e16b94b7b854",
+                  "bytes": 63505330,
+                  "executable": "bin/git",
+                  "checked_against": "https://github.com/desktop/dugite-native/releases/download/v2.56.1/dugite-native-v2.56.1-238326e-macOS-arm64.tar.gz.sha256"
+                },
+                "linux-x86_64": {
+                  "url": "https://github.com/desktop/dugite-native/releases/download/v2.56.1/dugite-native-v2.56.1-238326e-ubuntu-x64.tar.gz",
+                  "version": "2.56.1",
+                  "blake3": "53796c5d7354d889241e5960de0bf480d6c51fd486a8c9004bb01a7f3a46fd2b",
+                  "bytes": 67476577,
+                  "executable": "bin/git",
+                  "checked_against": "https://github.com/desktop/dugite-native/releases/download/v2.56.1/dugite-native-v2.56.1-238326e-ubuntu-x64.tar.gz.sha256"
+                }
+              }
             }
           },
           "workdir": "/opt/merge-changes-from-branches",

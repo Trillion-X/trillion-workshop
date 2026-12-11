@@ -37,7 +37,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, resolve, extname, isAbsolute, sep } from 'node:path';
 
-export const ROOT = resolve(process.cwd());
+export const ROOT = resolve(process.env.WF_WORK_PLACE ?? '.');
 export const RULES = JSON.parse(readFileSync(new URL('../one-look-rules.json', import.meta.url), 'utf8'));
 
 const FILE = new RegExp(RULES.file_pattern);

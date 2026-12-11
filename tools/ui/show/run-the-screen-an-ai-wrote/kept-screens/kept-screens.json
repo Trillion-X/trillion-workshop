@@ -1,0 +1,15 @@
+{
+  "_what": "How tools/ui/show/run-the-screen-an-ai-wrote/kept-screens/keep-screens.mjs keeps a screen anyone wrote for one kind of operation, as one ordinary row of the caller's own records, and reads the newest one back. record_type and id_start name the row (id_start, then the BLAKE3 of the operation, a colon, then the BLAKE3 identity of the code). language says what the code is. The most_* numbers are the caps a request must fit: one write is one door message of at most 64 KiB, so most_code_bytes leaves room for the row's other fields. Nothing here names a person, a database or a host: the caller's own store, found through the caller's owner map, holds the rows.",
+  "record_type": "kept-screen",
+  "id_start": "kept-screen:",
+  "language": "html",
+  "most_code_bytes": 49152,
+  "most_operation_chars": 500,
+  "most_made_by_chars": 200,
+  "words": {
+    "operation": "operation must be words naming the kind of operation the screen answers, such as a method and its tool, up to {most} characters.",
+    "code": "code must be the screen's own text (HTML, CSS and script), not empty and at most {most} bytes.",
+    "made_by": "made_by must name who made the screen (a person, an AI, a tool), up to {most} characters.",
+    "identity": "id is not the identity of this code, so the screen was not kept."
+  }
+}

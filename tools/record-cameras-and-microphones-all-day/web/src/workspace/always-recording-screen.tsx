@@ -36,12 +36,12 @@ import { startAlwaysRecording, sendLeftOver, type AlwaysRecording, type FeedInpu
 import { inputName } from '../../../../record-audio/do-work/rolling-segments.mjs';
 import { captureSource, openSource, type CaptureSource } from '../../../../record-audio/show/record-in-the-browser';
 import { accountKey } from '../../../../ui/show/page-storage/page-storage';
-import { deviceAccount } from './api';
-import { growingFiles, keepText } from './upload';
+import { deviceAccount } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { growingFiles, keepText } from '../../../../browse-and-upload-my-files/web/src/workspace/upload';
 import settings from './always-recording.json';
 import { DeviceSwitches } from './device-switch';
-import { refusal } from './failure';
-import { reportDeviceFacts } from './device-facts';
+import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
+import { reportDeviceFacts } from '../../../../device-copy/show/workspace/device-facts';
 import { NetworkLiveInputs } from './network-live-inputs';
 
 const KEPT = 'trillion.always-recording';

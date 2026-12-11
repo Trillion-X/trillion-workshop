@@ -104,7 +104,7 @@ async function main() {
   try {
     const fs = require("node:fs");
     const path = require("node:path");
-    const inputFilePath = path.join(process.cwd(), "input.json");
+    const inputFilePath = path.join(process.env.WF_WORK_PLACE ?? ".", "input.json");
     const inputData = fs.existsSync(inputFilePath) ? fs.readFileSync(inputFilePath, "utf-8") : null;
     if (inputData && inputData.trim()) {
       input = JSON.parse(inputData);

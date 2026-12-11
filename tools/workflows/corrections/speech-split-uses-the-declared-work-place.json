@@ -1,0 +1,29 @@
+{
+  "recipe": "workflow:say-a-script-in-his-own-voice",
+  "source_key": "speech_split_uses_the_declared_work_place",
+  "why": "Put new narration clips and word times under the workflow's declared checkout, where the existing Files sender can keep them. Each new run allocates its own folder. Resuming the same run retains its previous answer.",
+  "step": "split",
+  "original_step_sha256": "dcc5b78681a97ba947cbf8338c9918adad91482726f68e28213fced0e00de761",
+  "corrected_step_sha256": "16d378bf2fcd95bd2aa20ef82db63607c35d54983cc9056cb5499750397bc80e",
+  "changes": [
+    {
+      "path": [
+        "config",
+        "input",
+        "argv",
+        "2"
+      ],
+      "text_before": "import os, tempfile\n",
+      "text_after": "import os\nimport tempfile\nfrom pathlib import Path\n\nwork_place = Path(os.environ.get('WF_WORK_PLACE', ''))\nif not work_place.is_absolute():\n    raise SystemExit(\"Narration needs a declared project folder.\")\nwork_place = work_place.resolve()\ngit = work_place / '.git'\nif not git.is_dir() or git.is_symlink():\n    raise SystemExit(\"Narration needs a checkout with its own .git folder.\")\nscratch = git / 'scratch' / 'narration'\nif scratch.resolve() != scratch:\n    raise SystemExit(\"The narration scratch folder cannot leave its declared checkout.\")\nscratch.mkdir(parents=True, exist_ok=True)\nfolder = Path(tempfile.mkdtemp(prefix='run-', dir=scratch)) / 'clips'\nfolder.mkdir()\nprint(json.dumps({'lines': lines, 'parts': parts, 'folder': str(folder)}))",
+      "text_through": "print(json.dumps({'lines': lines, 'parts': parts, 'folder': folder}))"
+    },
+    {
+      "path": [
+        "config",
+        "context",
+        "fresh"
+      ],
+      "value_after": true
+    }
+  ]
+}

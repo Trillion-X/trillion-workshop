@@ -40,5 +40,5 @@ def run(ctx):
             why = str(purposes.get(ev.get('id'), '')).strip()
             level = 'INFO' if len(why) >= c['min_purpose_chars'] else 'FAIL'
             out.append(Finding(NAME, level, f'{ev["type"]} "{ev.get("id")}" sets {key} {px:g} px: cap height {cap:.0f} px, under {c["min_cap_px"]} px for a phone screen; make it larger, or show the list in parts or zoomed'
-                               + (f'; declared: {why}' if level == 'INFO' else ''), at + (ctx.overlay_t0 or 0.0) if at is not None else None, data={'key': key, 'px': px, 'cap_px': cap}))
+                               + (f'; declared: {why}' if level == 'INFO' else ''), at + ctx.overlay_t0 if at is not None else None, data={'key': key, 'px': px, 'cap_px': cap}))
     return out or [Finding(NAME, 'INFO', f'{measured} text elements measured; all reach a {c["min_cap_px"]} px cap height')]

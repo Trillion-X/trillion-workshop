@@ -28,6 +28,16 @@ class NotGraded(RuntimeError):
     """A recording the grade owner could not measure, or that its grade left outside the owner's colour limits."""
 
 
+def finding_text(finding):
+    """One grade finding in words: its `outside` (one reason, or a list of the limits a recording graded before the cut
+    is outside of), else the finding itself. Dec 9 2026: a list `outside` ended the render stage with a TypeError
+    instead of refusing the pair with its reasons."""
+    outside = finding.get("outside")
+    if isinstance(outside, list) and outside:
+        return f"{finding.get('against', 'grade')}: " + ", ".join(o if isinstance(o, str) else json.dumps(o) for o in outside)
+    return outside if isinstance(outside, str) and outside else json.dumps(finding)
+
+
 def _owner_code():
     if os.path.join(CUT, "do-work") not in sys.path:
         sys.path.insert(0, os.path.join(CUT, "do-work"))
@@ -113,7 +123,7 @@ def grade(job, edl, identities, folder, option, size_of=picture_size, owner_code
         raise NotGraded(f"the grade owner could not grade these recordings: {str(e)[-400:]}") from None
     findings = out.get("findings") or []
     if findings:
-        raise NotGraded("; ".join(f.get("outside") or json.dumps(f) for f in findings))
+        raise NotGraded("; ".join(finding_text(f) for f in findings))
     by_key = {s["id"]: s for s in (out.get("spine") or {}).get("segments") or []}
     for si, ci, c in cells:
         key = keys[c["source"]]

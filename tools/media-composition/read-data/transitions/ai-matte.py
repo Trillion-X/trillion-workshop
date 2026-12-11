@@ -14,6 +14,8 @@ DATA, and swapping the model (SAM2, a future matte net) is a one-row change. Req
 """
 import sys, os, glob, subprocess, numpy as np, torch
 from PIL import Image
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[3] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 A, B, OUT, DUR, W, H, FPS = sys.argv[1], sys.argv[2], sys.argv[3], float(sys.argv[4]), int(sys.argv[5]), int(sys.argv[6]), float(sys.argv[7])
 work = OUT + '.work'
@@ -21,7 +23,7 @@ for d in ('a', 'b', 'o'):
     os.makedirs(f'{work}/{d}', exist_ok=True)
 
 def extract(src, dst):
-    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', src, '-vf', f'scale={W}:{H},fps={FPS}', f'{dst}/%04d.png'], check=True)
+    subprocess.run([FFMPEG, '-y', '-loglevel', 'error', '-i', src, '-vf', f'scale={W}:{H},fps={FPS}', f'{dst}/%04d.png'], check=True)
 extract(A, f'{work}/a'); extract(B, f'{work}/b')
 
 model = torch.hub.load('PeterL1n/RobustVideoMatting', 'mobilenetv3'); model.eval()
@@ -46,7 +48,7 @@ with torch.no_grad():
         out = a * subj + bg * (1.0 - subj)
         Image.fromarray((np.clip(out, 0, 1) * 255).astype(np.uint8)).save(f'{work}/o/{i:04d}.png')
 
-subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(FPS), '-i', f'{work}/o/%04d.png',
+subprocess.run([FFMPEG, '-y', '-loglevel', 'error', '-framerate', str(FPS), '-i', f'{work}/o/%04d.png',
                 '-f', 'lavfi', '-t', str(DUR), '-i', 'anullsrc=r=48000:cl=stereo',
                 '-map', '0:v', '-map', '1:a', '-t', str(DUR), '-c:v', 'libx264', '-crf', '20', '-preset', 'veryfast',
                 '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-ar', '48000', '-ac', '2', '-b:a', '256k', OUT], check=True)

@@ -109,7 +109,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "0e1a22e7d316ac32df7b816027b64b3aceb93a89303ec2813a41fbf6ec87cc81",
+         "executable": "ffmpeg",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -136,7 +141,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "ec22d33546308ea5cd92980f08e6d9720b0085e4fd5ff37c7b34d559a8a8a4c0",
+         "executable": "ffprobe",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -151,6 +161,19 @@
       }
      },
      "kind": "container",
+     "packages": {
+      "node_modules/@noble/hashes": {
+       "version": "2.4.0",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/@noble/hashes/-/hashes-2.4.0.tgz",
+         "blake3": "6af7788e29bad9e404a61eb5b6417187ae3b245b379d2875630631fc7617ebc3",
+         "checked_against": "https://registry.npmjs.org/@noble/hashes/2.4.0"
+        }
+       }
+      }
+     },
      "files": {
       "package_files": [
        {
@@ -219,6 +242,7 @@
       }
      ]
     },
+    "result_selector": "$",
     "needs": {
      "expected_seconds": 180,
      "network_egress": true,
@@ -249,6 +273,17 @@
       "at_least": 0,
       "at_most": {
        "output_selector": "$.result.duration"
+      }
+     },
+     {
+      "kind": "sample-run",
+      "input": {
+       "video": "source.mp4",
+       "count": 3
+      },
+      "stand_in_programs": {
+       "ffprobe": "printf \"{\\\"streams\\\":[{\\\"codec_type\\\":\\\"video\\\"},{\\\"codec_type\\\":\\\"audio\\\"}],\\\"format\\\":{\\\"duration\\\":\\\"3\\\"}}\\n\"",
+       "ffmpeg": "case \"$*\" in *f32le*) head -c 44100 /dev/zero; i=0; while [ $i -lt 2048 ]; do printf \"\\000\\000\\200\\077\"; i=$((i+1)); done; head -c 44100 /dev/zero;; *signalstats*) awk \"BEGIN{for(i=0;i<36;i++){v=(i==6)?40:1; printf \\\"frame:%d pts:%d pts_time:%.3f\\nlavfi.signalstats.YAVG=%.3f\\n\\\", i, i, i/12, v}}\";; esac"
       }
      }
     ]
@@ -356,6 +391,19 @@
     "invoke": {
      "max_run_ms": 3600000,
      "kind": "container",
+     "packages": {
+      "node_modules/@noble/hashes": {
+       "version": "2.4.0",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/@noble/hashes/-/hashes-2.4.0.tgz",
+         "blake3": "6af7788e29bad9e404a61eb5b6417187ae3b245b379d2875630631fc7617ebc3",
+         "checked_against": "https://registry.npmjs.org/@noble/hashes/2.4.0"
+        }
+       }
+      }
+     },
      "files": {
       "package_files": [
        {
@@ -424,6 +472,7 @@
       }
      ]
     },
+    "result_selector": "$",
     "needs": {
      "expected_seconds": 180,
      "network_egress": true,
@@ -442,6 +491,17 @@
       "kind": "output-number-within",
       "output_selector": "$.result.from",
       "at_least": 0
+     },
+     {
+      "kind": "sample-run",
+      "input": {
+       "video": "source.mp4",
+       "detector": "sound-and-motion"
+      },
+      "stand_in_programs": {
+       "ffprobe": "printf \"{\\\"streams\\\":[{\\\"codec_type\\\":\\\"video\\\"},{\\\"codec_type\\\":\\\"audio\\\"}],\\\"format\\\":{\\\"duration\\\":\\\"3\\\"}}\\n\"",
+       "ffmpeg": "case \"$*\" in *f32le*) head -c 44100 /dev/zero; i=0; while [ $i -lt 2048 ]; do printf \"\\000\\000\\200\\077\"; i=$((i+1)); done; head -c 44100 /dev/zero;; *signalstats*) awk \"BEGIN{for(i=0;i<36;i++){v=(i==6)?40:1; printf \\\"frame:%d pts:%d pts_time:%.3f\\nlavfi.signalstats.YAVG=%.3f\\n\\\", i, i, i/12, v}}\";; esac"
+      }
      }
     ]
    }
@@ -524,7 +584,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "0e1a22e7d316ac32df7b816027b64b3aceb93a89303ec2813a41fbf6ec87cc81",
+         "executable": "ffmpeg",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -551,7 +616,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "ec22d33546308ea5cd92980f08e6d9720b0085e4fd5ff37c7b34d559a8a8a4c0",
+         "executable": "ffprobe",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -566,6 +636,19 @@
       }
      },
      "kind": "container",
+     "packages": {
+      "node_modules/@noble/hashes": {
+       "version": "2.4.0",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/@noble/hashes/-/hashes-2.4.0.tgz",
+         "blake3": "6af7788e29bad9e404a61eb5b6417187ae3b245b379d2875630631fc7617ebc3",
+         "checked_against": "https://registry.npmjs.org/@noble/hashes/2.4.0"
+        }
+       }
+      }
+     },
      "files": {
       "package_files": [
        {
@@ -619,6 +702,7 @@
       }
      ]
     },
+    "result_selector": "$",
     "needs": {
      "expected_seconds": 120,
      "network_egress": true,
@@ -637,6 +721,15 @@
       "kind": "output-number-within",
       "output_selector": "$.result.count",
       "at_least": 0
+     },
+     {
+      "kind": "sample-run",
+      "input": {
+       "video": "source.mp4"
+      },
+      "stand_in_programs": {
+       "ffmpeg": "printf \"frame pts_time:3\\nframe pts_time:5\\n\" >&2"
+      }
      }
     ]
    }
@@ -729,7 +822,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "0e1a22e7d316ac32df7b816027b64b3aceb93a89303ec2813a41fbf6ec87cc81",
+         "executable": "ffmpeg",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -756,7 +854,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "ec22d33546308ea5cd92980f08e6d9720b0085e4fd5ff37c7b34d559a8a8a4c0",
+         "executable": "ffprobe",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -771,6 +874,19 @@
       }
      },
      "kind": "container",
+     "packages": {
+      "node_modules/@noble/hashes": {
+       "version": "2.4.0",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/@noble/hashes/-/hashes-2.4.0.tgz",
+         "blake3": "6af7788e29bad9e404a61eb5b6417187ae3b245b379d2875630631fc7617ebc3",
+         "checked_against": "https://registry.npmjs.org/@noble/hashes/2.4.0"
+        }
+       }
+      }
+     },
      "files": {
       "package_files": [
        {
@@ -836,6 +952,7 @@
       }
      ]
     },
+    "result_selector": "$",
     "needs": {
      "expected_seconds": 120,
      "network_egress": true,
@@ -854,6 +971,16 @@
       "kind": "output-number-within",
       "output_selector": "$.result.duration",
       "at_least": 0.01
+     },
+     {
+      "kind": "sample-run",
+      "input": {
+       "video": "source.mp4"
+      },
+      "stand_in_programs": {
+       "ffprobe": "echo 7",
+       "ffmpeg": "printf \"[silencedetect @ 0x1] silence_start: 2\\n[silencedetect @ 0x1] silence_end: 4 | silence_duration: 2\\n\" >&2"
+      }
      }
     ]
    }
@@ -930,7 +1057,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "0e1a22e7d316ac32df7b816027b64b3aceb93a89303ec2813a41fbf6ec87cc81",
+         "executable": "ffmpeg",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -957,7 +1089,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "ec22d33546308ea5cd92980f08e6d9720b0085e4fd5ff37c7b34d559a8a8a4c0",
+         "executable": "ffprobe",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -972,6 +1109,19 @@
       }
      },
      "kind": "container",
+     "packages": {
+      "node_modules/@noble/hashes": {
+       "version": "2.4.0",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/@noble/hashes/-/hashes-2.4.0.tgz",
+         "blake3": "6af7788e29bad9e404a61eb5b6417187ae3b245b379d2875630631fc7617ebc3",
+         "checked_against": "https://registry.npmjs.org/@noble/hashes/2.4.0"
+        }
+       }
+      }
+     },
      "files": {
       "package_files": [
        {
@@ -1019,6 +1169,7 @@
       }
      ]
     },
+    "result_selector": "$",
     "needs": {
      "expected_seconds": 120,
      "network_egress": true,
@@ -1037,6 +1188,15 @@
       "kind": "output-number-within",
       "output_selector": "$.result.count",
       "at_least": 0
+     },
+     {
+      "kind": "sample-run",
+      "input": {
+       "video": "source.mp4"
+      },
+      "stand_in_programs": {
+       "ffmpeg": "i=0; while [ $i -lt 4 ]; do j=0; while [ $j -lt 220 ]; do printf \"\\377\\177\"; j=$((j+1)); done; head -c 21610 /dev/zero; i=$((i+1)); done"
+      }
      }
     ]
    }
@@ -1128,8 +1288,7 @@
     "output_schema": {
      "type": "object",
      "required": [
-      "result",
-      "files"
+      "result"
      ],
      "properties": {
       "result": {
@@ -1200,6 +1359,19 @@
     "invoke": {
      "max_run_ms": 3600000,
      "kind": "container",
+     "packages": {
+      "node_modules/@noble/hashes": {
+       "version": "2.4.0",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/@noble/hashes/-/hashes-2.4.0.tgz",
+         "blake3": "6af7788e29bad9e404a61eb5b6417187ae3b245b379d2875630631fc7617ebc3",
+         "checked_against": "https://registry.npmjs.org/@noble/hashes/2.4.0"
+        }
+       }
+      }
+     },
      "files": {
       "package_files": [
        {
@@ -1254,7 +1426,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "0e1a22e7d316ac32df7b816027b64b3aceb93a89303ec2813a41fbf6ec87cc81",
+         "executable": "ffmpeg",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -1281,7 +1458,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "ec22d33546308ea5cd92980f08e6d9720b0085e4fd5ff37c7b34d559a8a8a4c0",
+         "executable": "ffprobe",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -1357,6 +1539,7 @@
       }
      ]
     },
+    "result_selector": "$",
     "needs": {
      "expected_seconds": 240,
      "network_egress": true,
@@ -1390,6 +1573,22 @@
        "output_selector": "$.result.bytes"
       },
       "tolerance": 0
+     },
+     {
+      "kind": "sample-run",
+      "input": {
+       "files": [
+        {
+         "name": "source.mp4",
+         "identity": "source.mp4",
+         "bytes": 1000
+        }
+       ]
+      },
+      "stand_in_programs": {
+       "ffprobe": "case \"$*\" in *csv=s=x:p=0*) echo 320x180;; *width,height*csv=p=0*) echo 320,180;; *csv=p=0*) echo 7;; *) printf '{\"streams\":[{\"codec_type\":\"video\",\"width\":320,\"height\":180},{\"codec_type\":\"audio\"}],\"format\":{\"duration\":\"7\"}}\\n';; esac",
+       "ffmpeg": "for last; do :; done; case \"$last\" in -) head -c 9216 /dev/zero;; *) printf 'stand-in video' > \"$last\";; esac"
+      }
      }
     ]
    }
@@ -1455,8 +1654,7 @@
     "output_schema": {
      "type": "object",
      "required": [
-      "result",
-      "files"
+      "result"
      ],
      "properties": {
       "result": {
@@ -1541,7 +1739,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "0e1a22e7d316ac32df7b816027b64b3aceb93a89303ec2813a41fbf6ec87cc81",
+         "executable": "ffmpeg",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -1568,7 +1771,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "ec22d33546308ea5cd92980f08e6d9720b0085e4fd5ff37c7b34d559a8a8a4c0",
+         "executable": "ffprobe",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -1583,6 +1791,19 @@
       }
      },
      "kind": "container",
+     "packages": {
+      "node_modules/@noble/hashes": {
+       "version": "2.4.0",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/@noble/hashes/-/hashes-2.4.0.tgz",
+         "blake3": "6af7788e29bad9e404a61eb5b6417187ae3b245b379d2875630631fc7617ebc3",
+         "checked_against": "https://registry.npmjs.org/@noble/hashes/2.4.0"
+        }
+       }
+      }
+     },
      "files": {
       "package_files": [
        {
@@ -1668,6 +1889,7 @@
       }
      ]
     },
+    "result_selector": "$",
     "needs": {
      "expected_seconds": 240,
      "network_egress": true,
@@ -1701,6 +1923,19 @@
        "output_selector": "$.result.bytes"
       },
       "tolerance": 0
+     },
+     {
+      "kind": "sample-run",
+      "input": {
+       "video": "source.mp4",
+       "from": 2,
+       "to": 4,
+       "speed": 0.5
+      },
+      "stand_in_programs": {
+       "ffprobe": "case \"$*\" in *csv=s=x:p=0*) echo 320x180;; *width,height*csv=p=0*) echo 320,180;; *csv=p=0*) echo 7;; *) printf '{\"streams\":[{\"codec_type\":\"video\",\"width\":320,\"height\":180},{\"codec_type\":\"audio\"}],\"format\":{\"duration\":\"7\"}}\\n';; esac",
+       "ffmpeg": "for last; do :; done; case \"$last\" in -) head -c 9216 /dev/zero;; *) printf 'stand-in video' > \"$last\";; esac"
+      }
      }
     ]
    }
@@ -1934,8 +2169,7 @@
     "output_schema": {
      "type": "object",
      "required": [
-      "result",
-      "files"
+      "result"
      ],
      "properties": {
       "result": {
@@ -2006,6 +2240,19 @@
     "invoke": {
      "max_run_ms": 3600000,
      "kind": "container",
+     "packages": {
+      "node_modules/@noble/hashes": {
+       "version": "2.4.0",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/@noble/hashes/-/hashes-2.4.0.tgz",
+         "blake3": "6af7788e29bad9e404a61eb5b6417187ae3b245b379d2875630631fc7617ebc3",
+         "checked_against": "https://registry.npmjs.org/@noble/hashes/2.4.0"
+        }
+       }
+      }
+     },
      "files": {
       "package_files": [
        {
@@ -2060,7 +2307,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "0e1a22e7d316ac32df7b816027b64b3aceb93a89303ec2813a41fbf6ec87cc81",
+         "executable": "ffmpeg",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -2087,7 +2339,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "ec22d33546308ea5cd92980f08e6d9720b0085e4fd5ff37c7b34d559a8a8a4c0",
+         "executable": "ffprobe",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -2146,6 +2403,7 @@
       }
      ]
     },
+    "result_selector": "$",
     "needs": {
      "expected_seconds": 240,
      "network_egress": true,
@@ -2179,6 +2437,30 @@
        "output_selector": "$.result.bytes"
       },
       "tolerance": 0
+     },
+     {
+      "kind": "sample-run",
+      "input": {
+       "files": [
+        {
+         "name": "source.mp4",
+         "identity": "source.mp4",
+         "bytes": 1000
+        }
+       ],
+       "transcript": {
+        "words": [
+         { "text": "Fresh", "start": 4.2, "end": 4.6 },
+         { "text": "bread", "start": 4.6, "end": 5 },
+         { "text": "daily.", "start": 5, "end": 5.6 }
+        ]
+       },
+       "style": "white-words-light-up"
+      },
+      "stand_in_programs": {
+       "ffprobe": "printf '{\"streams\":[{\"codec_type\":\"video\",\"width\":320,\"height\":240},{\"codec_type\":\"audio\"}],\"format\":{\"duration\":\"7\"}}\\n'",
+       "ffmpeg": "for last; do :; done; printf 'stand-in video' > \"$last\""
+      }
      }
     ]
    }
@@ -2262,6 +2544,11 @@
        "type": "number",
        "minimum": 0,
        "description": "Where in the video the transcript's zero is: 0 for the whole video, the clip's start for the clip's own words"
+      },
+      "final": {
+       "type": "string",
+       "enum": ["true", "false"],
+       "description": "the word true only when the person has accepted this cut: the clip is then made at the video's own size. Left out, the clip is a preview, 540 rows tall at no more than 2 Mbps (the answer says mbps and preview true)."
       },
       "style": {
        "anyOf": [
@@ -2428,8 +2715,7 @@
     "output_schema": {
      "type": "object",
      "required": [
-      "result",
-      "files"
+      "result"
      ],
      "properties": {
       "result": {
@@ -2500,6 +2786,19 @@
     "invoke": {
      "max_run_ms": 3600000,
      "kind": "container",
+     "packages": {
+      "node_modules/@noble/hashes": {
+       "version": "2.4.0",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/@noble/hashes/-/hashes-2.4.0.tgz",
+         "blake3": "6af7788e29bad9e404a61eb5b6417187ae3b245b379d2875630631fc7617ebc3",
+         "checked_against": "https://registry.npmjs.org/@noble/hashes/2.4.0"
+        }
+       }
+      }
+     },
      "files": {
       "package_files": [
        {
@@ -2554,7 +2853,13 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://registry.npmjs.org/@ffmpeg-installer/linux-x64/-/linux-x64-4.1.0.tgz",
+         "version": "4.1.0",
+         "archive": "tgz",
+         "blake3": "4a0fcc33b20b4e007dbf32d00e14432fddb438b04f9b32bd0e8537f325334f9d",
+         "bytes": 23070854,
+         "executable": "ffmpeg",
+         "checked_against": "https://registry.npmjs.org/@ffmpeg-installer/linux-x64/4.1.0"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -2581,7 +2886,13 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://registry.npmjs.org/ffprobe-static/-/ffprobe-static-3.1.0.tgz",
+         "version": "3.1.0",
+         "archive": "tgz",
+         "blake3": "25ce2804d5381cef0296bf5e80999c85fd403cac9b30db09ea5bab3c367da1eb",
+         "bytes": 121756431,
+         "executable": "bin/linux/x64/ffprobe",
+         "checked_against": "https://registry.npmjs.org/ffprobe-static/3.1.0"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -2631,6 +2942,13 @@
         "const": 0
        }
       },
+      "--final",
+      {
+       "from": "final",
+       "otherwise": {
+        "const": "false"
+       }
+      },
       "--style",
       {
        "from": "style",
@@ -2658,6 +2976,7 @@
       }
      ]
     },
+    "result_selector": "$",
     "needs": {
      "expected_seconds": 240,
      "network_egress": true,
@@ -2691,6 +3010,32 @@
        "output_selector": "$.result.bytes"
       },
       "tolerance": 0
+     },
+     {
+      "kind": "sample-run",
+      "input": {
+       "files": [
+        {
+         "name": "source.mp4",
+         "identity": "source.mp4",
+         "bytes": 1000
+        }
+       ],
+       "from": 3.5,
+       "to": 6,
+       "transcript": {
+        "words": [
+         { "text": "Fresh", "start": 4.2, "end": 4.6 },
+         { "text": "bread", "start": 4.6, "end": 5 },
+         { "text": "daily.", "start": 5, "end": 5.6 }
+        ]
+       },
+       "transcript_from": 0
+      },
+      "stand_in_programs": {
+       "ffprobe": "case \"$*\" in *clip.mp4*) length=2.5;; *) length=7;; esac; printf '{\"streams\":[{\"codec_type\":\"video\",\"width\":320,\"height\":240},{\"codec_type\":\"audio\"}],\"format\":{\"duration\":\"%s\"}}\\n' \"$length\"",
+       "ffmpeg": "for last; do :; done; printf 'stand-in video' > \"$last\""
+      }
      }
     ]
    }
@@ -2756,8 +3101,7 @@
     "output_schema": {
      "type": "object",
      "required": [
-      "result",
-      "files"
+      "result"
      ],
      "properties": {
       "result": {
@@ -2842,7 +3186,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "0e1a22e7d316ac32df7b816027b64b3aceb93a89303ec2813a41fbf6ec87cc81",
+         "executable": "ffmpeg",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -2869,7 +3218,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "ec22d33546308ea5cd92980f08e6d9720b0085e4fd5ff37c7b34d559a8a8a4c0",
+         "executable": "ffprobe",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -2884,6 +3238,19 @@
       }
      },
      "kind": "container",
+     "packages": {
+      "node_modules/@noble/hashes": {
+       "version": "2.4.0",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/@noble/hashes/-/hashes-2.4.0.tgz",
+         "blake3": "6af7788e29bad9e404a61eb5b6417187ae3b245b379d2875630631fc7617ebc3",
+         "checked_against": "https://registry.npmjs.org/@noble/hashes/2.4.0"
+        }
+       }
+      }
+     },
      "files": {
       "package_files": [
        {
@@ -2977,6 +3344,7 @@
       }
      ]
     },
+    "result_selector": "$",
     "needs": {
      "expected_seconds": 240,
      "network_egress": true,
@@ -3005,6 +3373,20 @@
        "output_selector": "$.result.bytes"
       },
       "tolerance": 0
+     },
+     {
+      "kind": "sample-run",
+      "input": {
+       "videos": ["left.mp4", "right.mp4"],
+       "layout": "h",
+       "seconds": 4,
+       "width": 640,
+       "height": 180
+      },
+      "stand_in_programs": {
+       "ffprobe": "case \"$*\" in *csv=s=x:p=0*) echo 320x180;; *width,height*csv=p=0*) echo 320,180;; *csv=p=0*) echo 7;; *) printf '{\"streams\":[{\"codec_type\":\"video\",\"width\":320,\"height\":180},{\"codec_type\":\"audio\"}],\"format\":{\"duration\":\"7\"}}\\n';; esac",
+       "ffmpeg": "for last; do :; done; case \"$last\" in -) head -c 9216 /dev/zero;; *) printf 'stand-in video' > \"$last\";; esac"
+      }
      }
     ]
    }
@@ -3087,8 +3469,7 @@
     "output_schema": {
      "type": "object",
      "required": [
-      "result",
-      "files"
+      "result"
      ],
      "properties": {
       "result": {
@@ -3159,6 +3540,19 @@
     "invoke": {
      "max_run_ms": 3600000,
      "kind": "container",
+     "packages": {
+      "node_modules/@noble/hashes": {
+       "version": "2.4.0",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/@noble/hashes/-/hashes-2.4.0.tgz",
+         "blake3": "6af7788e29bad9e404a61eb5b6417187ae3b245b379d2875630631fc7617ebc3",
+         "checked_against": "https://registry.npmjs.org/@noble/hashes/2.4.0"
+        }
+       }
+      }
+     },
      "files": {
       "package_files": [
        {
@@ -3213,7 +3607,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "0e1a22e7d316ac32df7b816027b64b3aceb93a89303ec2813a41fbf6ec87cc81",
+         "executable": "ffmpeg",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -3240,7 +3639,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "ec22d33546308ea5cd92980f08e6d9720b0085e4fd5ff37c7b34d559a8a8a4c0",
+         "executable": "ffprobe",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -3278,6 +3682,7 @@
       }
      ]
     },
+    "result_selector": "$",
     "needs": {
      "expected_seconds": 300,
      "network_egress": true,
@@ -3306,6 +3711,30 @@
        "output_selector": "$.result.bytes"
       },
       "tolerance": 0
+     },
+     {
+      "kind": "sample-run",
+      "input": {
+       "files": [
+        {
+         "name": "source.mp4",
+         "identity": "source.mp4",
+         "bytes": 1000
+        }
+       ],
+       "edl": {
+        "spine": {
+         "segments": [
+          { "kind": "clip", "id": "a", "source": "source.mp4", "in": 0, "out": 2 },
+          { "kind": "clip", "id": "b", "source": "source.mp4", "in": 4, "out": 6.5, "speed": 2 }
+         ]
+        }
+       }
+      },
+      "stand_in_programs": {
+       "ffprobe": "case \"$*\" in *csv=s=x:p=0*) echo 320x180;; *width,height*csv=p=0*) echo 320,180;; *csv=p=0*) echo 7;; *) printf '{\"streams\":[{\"codec_type\":\"video\",\"width\":320,\"height\":180},{\"codec_type\":\"audio\"}],\"format\":{\"duration\":\"7\"}}\\n';; esac",
+       "ffmpeg": "for last; do :; done; case \"$last\" in -) head -c 9216 /dev/zero;; *) printf 'stand-in video' > \"$last\";; esac"
+      }
      }
     ]
    }
@@ -3352,6 +3781,9 @@
       "result": {
        "type": "object",
        "required": [
+        "integrated_lufs",
+        "lra_lu",
+        "true_peak_dbfs",
         "ok",
         "reasons"
        ],
@@ -3360,19 +3792,25 @@
          "type": [
           "number",
           "null"
-         ]
+         ],
+         "description": "Measured LUFS; null only when FFmpeg explicitly reports -inf."
         },
         "true_peak_dbfs": {
          "type": [
           "number",
           "null"
-         ]
+         ],
+         "description": "Measured peak in dBFS; null only when FFmpeg explicitly reports -inf. Missing measurements are errors."
         },
         "ok": {
          "type": "boolean"
         },
         "reasons": {
          "type": "array"
+        },
+        "lra_lu": {
+         "type": "number",
+         "description": "Measured loudness range in LU, including a valid zero."
         }
        }
       }
@@ -3395,7 +3833,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "0e1a22e7d316ac32df7b816027b64b3aceb93a89303ec2813a41fbf6ec87cc81",
+         "executable": "ffmpeg",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -3422,7 +3865,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "ec22d33546308ea5cd92980f08e6d9720b0085e4fd5ff37c7b34d559a8a8a4c0",
+         "executable": "ffprobe",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -3442,34 +3890,9 @@
        {
         "package": "media-composition",
         "paths": [
-         "do-work",
-         "read-data"
+         "do-work/measure-loudness.mjs"
         ],
-        "at": "/opt/media-composition",
-        "exclude": [
-         "__tests__"
-        ]
-       },
-       {
-        "package": "content-identity",
-        "paths": [
-         "read-data"
-        ],
-        "at": "/opt/content-identity"
-       },
-       {
-        "packages": ["node_modules/@noble/hashes"],
-        "paths": [
-         "LICENSE",
-         "package.json",
-         "blake3.js",
-         "blake2.js",
-         "_blake.js",
-         "_md.js",
-         "_u64.js",
-         "utils.js"
-        ],
-        "at": "/opt/node_modules/@noble/hashes"
+        "at": "/opt/media-composition"
        }
       ]
      },
@@ -3510,8 +3933,18 @@
       "output_selector": "$.result.integrated_lufs",
       "at_least": -120,
       "at_most": 10
+     },
+     {
+      "kind": "sample-run",
+      "input": {
+       "video": "1f:0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "stand_in_programs": {
+       "ffmpeg": "printf '%s\\n' '[Parsed_ebur128_0 @ sample] Summary:' '' '  Integrated loudness:' '    I: -14.0 LUFS' '  Loudness range:' '    LRA: 0.0 LU' '  True peak:' '    Peak: -3.0 dBFS' >&2"
+      }
      }
-    ]
+    ],
+    "result_selector": "$"
    }
   },
   {
@@ -3556,8 +3989,7 @@
     "output_schema": {
      "type": "object",
      "required": [
-      "result",
-      "files"
+      "result"
      ],
      "properties": {
       "result": {
@@ -3621,7 +4053,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "0e1a22e7d316ac32df7b816027b64b3aceb93a89303ec2813a41fbf6ec87cc81",
+         "executable": "ffmpeg",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -3648,7 +4085,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "ec22d33546308ea5cd92980f08e6d9720b0085e4fd5ff37c7b34d559a8a8a4c0",
+         "executable": "ffprobe",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -3663,6 +4105,19 @@
       }
      },
      "kind": "container",
+     "packages": {
+      "node_modules/@noble/hashes": {
+       "version": "2.4.0",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/@noble/hashes/-/hashes-2.4.0.tgz",
+         "blake3": "6af7788e29bad9e404a61eb5b6417187ae3b245b379d2875630631fc7617ebc3",
+         "checked_against": "https://registry.npmjs.org/@noble/hashes/2.4.0"
+        }
+       }
+      }
+     },
      "files": {
       "package_files": [
        {
@@ -3736,6 +4191,7 @@
       }
      ]
     },
+    "result_selector": "$",
     "needs": {
      "expected_seconds": 120,
      "network_egress": true,
@@ -3764,6 +4220,18 @@
        "output_selector": "$.result.bytes"
       },
       "tolerance": 0
+     },
+     {
+      "kind": "sample-run",
+      "input": {
+       "video": "source.mp4",
+       "at": 3.5,
+       "width": 160
+      },
+      "stand_in_programs": {
+       "ffprobe": "case \"$*\" in *csv=s=x:p=0*) echo 320x180;; *width,height*csv=p=0*) echo 320,180;; *csv=p=0*) echo 7;; *) printf '{\"streams\":[{\"codec_type\":\"video\",\"width\":320,\"height\":180},{\"codec_type\":\"audio\"}],\"format\":{\"duration\":\"7\"}}\\n';; esac",
+       "ffmpeg": "for last; do :; done; case \"$last\" in -) head -c 9216 /dev/zero;; *) printf 'stand-in video' > \"$last\";; esac"
+      }
      }
     ]
    }
@@ -3812,8 +4280,7 @@
     "output_schema": {
      "type": "object",
      "required": [
-      "result",
-      "files"
+      "result"
      ],
      "properties": {
       "result": {
@@ -3860,6 +4327,19 @@
     },
     "invoke": {
      "kind": "container",
+     "packages": {
+      "node_modules/@noble/hashes": {
+       "version": "2.4.0",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/@noble/hashes/-/hashes-2.4.0.tgz",
+         "blake3": "6af7788e29bad9e404a61eb5b6417187ae3b245b379d2875630631fc7617ebc3",
+         "checked_against": "https://registry.npmjs.org/@noble/hashes/2.4.0"
+        }
+       }
+      }
+     },
      "files": {
       "package_files": [
        {
@@ -3933,6 +4413,7 @@
       }
      ]
     },
+    "result_selector": "$",
     "needs": {
      "expected_seconds": 60,
      "network_egress": true,
@@ -3961,6 +4442,271 @@
        "output_selector": "$.result.bytes"
       },
       "tolerance": 0
+     },
+     {
+      "kind": "sample-run",
+      "input": {
+       "edl": {
+        "encode": { "width": 1920, "height": 1080, "fps": 30 },
+        "spine": {
+         "segments": [
+          { "kind": "clip", "id": "a", "source": "/Volumes/Footage/bakery-day.mp4", "in": 0, "out": 2 },
+          { "kind": "clip", "id": "b", "source": "/Volumes/Footage/bakery-day.mp4", "in": 4, "out": 6.5 }
+         ]
+        }
+       },
+       "title": "Bakery reel",
+       "source_metadata": {
+        "/Volumes/Footage/bakery-day.mp4": { "fps": 30, "duration": 12, "width": 1920, "height": 1080, "has_audio": true }
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "type": "record",
+   "id": "package::media-composition::tool::export-an-edit-cut-list",
+   "address": "package::media-composition::tool::export-an-edit-cut-list",
+   "path": [
+    "current-item",
+    "published-record"
+   ],
+   "payload": {
+    "kind": "ai-tool-descriptor",
+    "id": "tool:export-an-edit-cut-list",
+    "label": "Export an edit's cut list",
+    "status": "active",
+    "job": "Write an edit's cuts and their times as an OpenTimelineIO timeline or a plain JSON cut list, to open in another editor or to read by program",
+    "description": "Writes the edit (the same format render-an-edit takes, with encode width, height and fps) as an OpenTimelineIO timeline (otio) or as its cut list in plain JSON (edl_json): every cut with its place on the timeline in seconds and frames and the part of each source it shows. An otio file also carries the layers: each image and video overlay, the music and each narration placement on its own track. A split shows each cell on its own track. Sources are written by file name and identity, never by path. It is kept in your files only because you asked for the export, and it says what the file could not carry.",
+    "input_schema": {
+     "type": "object",
+     "required": [
+      "edl",
+      "format"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "edl": {
+       "type": "object",
+       "required": [
+        "spine",
+        "encode"
+       ],
+       "description": "The edit; each source is named as the edit names it"
+      },
+      "format": {
+       "type": "string",
+       "enum": [
+        "otio",
+        "edl_json"
+       ],
+       "description": "otio is OpenTimelineIO; edl_json is the cut list as plain JSON"
+      },
+      "title": {
+       "type": "string",
+       "minLength": 1,
+       "description": "The timeline's name"
+      }
+     }
+    },
+    "output_schema": {
+     "type": "object",
+     "required": [
+      "result"
+     ],
+     "properties": {
+      "result": {
+       "type": "object",
+       "required": [
+        "format",
+        "sequence",
+        "bytes"
+       ]
+      },
+      "files": {
+       "type": "object",
+       "required": [
+        "cut_list"
+       ],
+       "properties": {
+        "cut_list": {
+         "type": "object",
+         "required": [
+          "identity",
+          "bytes",
+          "media_type",
+          "name"
+         ],
+         "properties": {
+          "identity": {
+           "type": "string",
+           "minLength": 67
+          },
+          "bytes": {
+           "type": "integer",
+           "minimum": 1
+          },
+          "media_type": {
+           "type": "string"
+          },
+          "name": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "invoke": {
+     "kind": "container",
+     "packages": {
+      "node_modules/@noble/hashes": {
+       "version": "2.4.0",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/@noble/hashes/-/hashes-2.4.0.tgz",
+         "blake3": "6af7788e29bad9e404a61eb5b6417187ae3b245b379d2875630631fc7617ebc3",
+         "checked_against": "https://registry.npmjs.org/@noble/hashes/2.4.0"
+        }
+       }
+      }
+     },
+     "files": {
+      "package_files": [
+       {
+        "package": "media-composition",
+        "paths": [
+         "do-work",
+         "read-data"
+        ],
+        "at": "/opt/media-composition",
+        "exclude": [
+         "__tests__"
+        ]
+       },
+       {
+        "package": "content-identity",
+        "paths": [
+         "read-data"
+        ],
+        "at": "/opt/content-identity"
+       },
+       {
+        "packages": [
+         "node_modules/@noble/hashes"
+        ],
+        "paths": [
+         "LICENSE",
+         "package.json",
+         "blake3.js",
+         "blake2.js",
+         "_blake.js",
+         "_md.js",
+         "_u64.js",
+         "utils.js"
+        ],
+        "at": "/opt/node_modules/@noble/hashes"
+       }
+      ]
+     },
+     "workdir": "/opt/media-composition",
+     "may_reach": [],
+     "stdout": "json",
+     "run": [
+      "node",
+      "do-work/export-editor-timeline.mjs",
+      "--edl",
+      {
+       "from": "edl"
+      },
+      "--format",
+      {
+       "from": "format"
+      },
+      "--title",
+      {
+       "from": "title",
+       "otherwise": {
+        "const": "Edit"
+       }
+      },
+      "--output",
+      "/opt/media-composition/cut-list.json"
+     ],
+     "outputs": [
+      {
+       "name": "cut_list",
+       "path": "/opt/media-composition/cut-list.json",
+       "keep_in": "files",
+       "media_type": "application/json",
+       "max_bytes": 100000000
+      }
+     ]
+    },
+    "result_selector": "$",
+    "needs": {
+     "expected_seconds": 30,
+     "network_egress": true,
+     "memory_mb": 4096
+    },
+    "licence_class": "licence:maker-own",
+    "placements": [
+     "placement:deployed-container"
+    ],
+    "maker": "maker:media-composition",
+    "provenance": {
+     "source": "bitfield-packages packages/media-composition/do-work"
+    },
+    "verify": [
+     {
+      "kind": "output-number-within",
+      "output_selector": "$.result.sequence.cuts",
+      "at_least": 1
+     },
+     {
+      "kind": "output-numbers-close",
+      "left": {
+       "output_selector": "$.files.cut_list.bytes"
+      },
+      "right": {
+       "output_selector": "$.result.bytes"
+      },
+      "tolerance": 0
+     },
+     {
+      "kind": "sample-run",
+      "input": {
+       "edl": {
+        "encode": {
+         "width": 1920,
+         "height": 1080,
+         "fps": 30
+        },
+        "spine": {
+         "segments": [
+          {
+           "kind": "clip",
+           "id": "a",
+           "source": "bakery-day.mp4",
+           "in": 0,
+           "out": 2
+          },
+          {
+           "kind": "clip",
+           "id": "b",
+           "source": "bakery-day.mp4",
+           "in": 4,
+           "out": 6.5
+          }
+         ]
+        }
+       },
+       "format": "otio",
+       "title": "Bakery reel"
+      }
      }
     ]
    }
@@ -4038,6 +4784,19 @@
     "invoke": {
      "max_run_ms": 3600000,
      "kind": "container",
+     "packages": {
+      "node_modules/@noble/hashes": {
+       "version": "2.4.0",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/@noble/hashes/-/hashes-2.4.0.tgz",
+         "blake3": "6af7788e29bad9e404a61eb5b6417187ae3b245b379d2875630631fc7617ebc3",
+         "checked_against": "https://registry.npmjs.org/@noble/hashes/2.4.0"
+        }
+       }
+      }
+     },
      "files": {
       "package_files": [
        {
@@ -4091,7 +4850,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "0e1a22e7d316ac32df7b816027b64b3aceb93a89303ec2813a41fbf6ec87cc81",
+         "executable": "ffmpeg",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -4252,6 +5016,19 @@
     "invoke": {
      "max_run_ms": 3600000,
      "kind": "container",
+     "packages": {
+      "node_modules/@noble/hashes": {
+       "version": "2.4.0",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/@noble/hashes/-/hashes-2.4.0.tgz",
+         "blake3": "6af7788e29bad9e404a61eb5b6417187ae3b245b379d2875630631fc7617ebc3",
+         "checked_against": "https://registry.npmjs.org/@noble/hashes/2.4.0"
+        }
+       }
+      }
+     },
      "files": {
       "package_files": [
        {
@@ -4333,7 +5110,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "0e1a22e7d316ac32df7b816027b64b3aceb93a89303ec2813a41fbf6ec87cc81",
+         "executable": "ffmpeg",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -4360,7 +5142,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "ec22d33546308ea5cd92980f08e6d9720b0085e4fd5ff37c7b34d559a8a8a4c0",
+         "executable": "ffprobe",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -4502,8 +5289,7 @@
     "output_schema": {
      "type": "object",
      "required": [
-      "result",
-      "files"
+      "result"
      ],
      "properties": {
       "result": {
@@ -4669,7 +5455,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "0e1a22e7d316ac32df7b816027b64b3aceb93a89303ec2813a41fbf6ec87cc81",
+         "executable": "ffmpeg",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -4696,7 +5487,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "ec22d33546308ea5cd92980f08e6d9720b0085e4fd5ff37c7b34d559a8a8a4c0",
+         "executable": "ffprobe",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -4711,6 +5507,7 @@
       }
      }
     },
+    "result_selector": "$",
     "needs": {
      "expected_seconds": 120,
      "network_egress": false,
@@ -4726,6 +5523,11 @@
      "source": "media-composition/do-work/blur-faces-not-agreed.py"
     },
     "verify": [
+     {
+      "kind": "needs-a-machine",
+      "requires": "a computer with the face-model files (YuNet face_detection_yunet_2023mar.onnx and SFace face_recognition_sface_2021dec.onnx) laid in models/faces, numpy, onnxruntime and Pillow in a Python 3 environment (the default test environment is not set up here), and a real picture of faces in the person's files with a clear picture of each agreed person: a stand-in program would not run the detector or recognizer the answer is about",
+      "proved_on": null
+     },
      {
       "kind": "output-number-within",
       "output_selector": "$.result.width",
@@ -4826,8 +5628,7 @@
     "output_schema": {
      "type": "object",
      "required": [
-      "result",
-      "files"
+      "result"
      ],
      "properties": {
       "result": {
@@ -5001,7 +5802,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "0e1a22e7d316ac32df7b816027b64b3aceb93a89303ec2813a41fbf6ec87cc81",
+         "executable": "ffmpeg",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -5028,7 +5834,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "ec22d33546308ea5cd92980f08e6d9720b0085e4fd5ff37c7b34d559a8a8a4c0",
+         "executable": "ffprobe",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -5043,6 +5854,7 @@
       }
      }
     },
+    "result_selector": "$",
     "needs": {
      "expected_seconds": 600,
      "network_egress": false,
@@ -5058,6 +5870,11 @@
      "source": "media-composition/do-work/blur-faces-not-agreed.py"
     },
     "verify": [
+     {
+      "kind": "needs-a-machine",
+      "requires": "a computer with the face-model files (YuNet face_detection_yunet_2023mar.onnx and SFace face_recognition_sface_2021dec.onnx) laid in models/faces and the CAM++ voice model in models/campplus-voice, numpy, onnxruntime and Pillow in a Python 3 environment (the default test environment is not set up here), ffmpeg and ffprobe, and a real video in the person's files whose faces and voices the models can tell apart: a stand-in program would not run the detector or recognizer the answer is about",
+      "proved_on": null
+     },
      {
       "kind": "output-number-within",
       "output_selector": "$.result.frames",
@@ -5158,6 +5975,19 @@
     },
     "invoke": {
      "kind": "container",
+     "packages": {
+      "node_modules/@noble/hashes": {
+       "version": "2.4.0",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/@noble/hashes/-/hashes-2.4.0.tgz",
+         "blake3": "6af7788e29bad9e404a61eb5b6417187ae3b245b379d2875630631fc7617ebc3",
+         "checked_against": "https://registry.npmjs.org/@noble/hashes/2.4.0"
+        }
+       }
+      }
+     },
      "files": {
       "package_files": [
        {
@@ -5353,8 +6183,7 @@
     "output_schema": {
      "type": "object",
      "required": [
-      "result",
-      "files"
+      "result"
      ],
      "properties": {
       "result": {
@@ -5439,7 +6268,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "0e1a22e7d316ac32df7b816027b64b3aceb93a89303ec2813a41fbf6ec87cc81",
+         "executable": "ffmpeg",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -5466,7 +6300,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "ec22d33546308ea5cd92980f08e6d9720b0085e4fd5ff37c7b34d559a8a8a4c0",
+         "executable": "ffprobe",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -5481,6 +6320,19 @@
       }
      },
      "kind": "container",
+     "packages": {
+      "node_modules/@noble/hashes": {
+       "version": "2.4.0",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/@noble/hashes/-/hashes-2.4.0.tgz",
+         "blake3": "6af7788e29bad9e404a61eb5b6417187ae3b245b379d2875630631fc7617ebc3",
+         "checked_against": "https://registry.npmjs.org/@noble/hashes/2.4.0"
+        }
+       }
+      }
+     },
      "files": {
       "package_files": [
        {
@@ -5551,6 +6403,7 @@
       }
      ]
     },
+    "result_selector": "$",
     "needs": {
      "expected_seconds": 240,
      "network_egress": true,
@@ -5584,6 +6437,27 @@
        "output_selector": "$.result.bytes"
       },
       "tolerance": 0
+     },
+     {
+      "kind": "sample-run",
+      "input": {
+       "video": "source.mp4",
+       "sounds": [
+        {
+         "file": "music.wav",
+         "label": "Music",
+         "start": 0,
+         "volume": 0.3,
+         "fade_in": 1,
+         "fade_out": 1,
+         "duck": true
+        }
+       ]
+      },
+      "stand_in_programs": {
+       "ffprobe": "case \"$*\" in *csv=s=x:p=0*) echo 320x180;; *width,height*csv=p=0*) echo 320,180;; *csv=p=0*) echo 7;; *) printf '{\"streams\":[{\"codec_type\":\"video\",\"width\":320,\"height\":180},{\"codec_type\":\"audio\"}],\"format\":{\"duration\":\"7\"}}\\n';; esac",
+       "ffmpeg": "for last; do :; done; case \"$last\" in -) head -c 9216 /dev/zero;; *) printf 'stand-in video' > \"$last\";; esac"
+      }
      }
     ]
    }
@@ -5704,8 +6578,7 @@
     "output_schema": {
      "type": "object",
      "required": [
-      "result",
-      "files"
+      "result"
      ],
      "properties": {
       "result": {
@@ -5790,7 +6663,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "0e1a22e7d316ac32df7b816027b64b3aceb93a89303ec2813a41fbf6ec87cc81",
+         "executable": "ffmpeg",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -5817,7 +6695,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "ec22d33546308ea5cd92980f08e6d9720b0085e4fd5ff37c7b34d559a8a8a4c0",
+         "executable": "ffprobe",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -5832,6 +6715,19 @@
       }
      },
      "kind": "container",
+     "packages": {
+      "node_modules/@noble/hashes": {
+       "version": "2.4.0",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/@noble/hashes/-/hashes-2.4.0.tgz",
+         "blake3": "6af7788e29bad9e404a61eb5b6417187ae3b245b379d2875630631fc7617ebc3",
+         "checked_against": "https://registry.npmjs.org/@noble/hashes/2.4.0"
+        }
+       }
+      }
+     },
      "files": {
       "package_files": [
        {
@@ -5895,6 +6791,7 @@
       }
      ]
     },
+    "result_selector": "$",
     "needs": {
      "expected_seconds": 240,
      "network_egress": true,
@@ -5928,6 +6825,29 @@
        "output_selector": "$.result.bytes"
       },
       "tolerance": 0
+     },
+     {
+      "kind": "sample-run",
+      "input": {
+       "video": "source.mp4",
+       "pictures": [
+        {
+         "file": "logo.png",
+         "label": "Logo",
+         "start": 1,
+         "to": 4,
+         "x": 0.85,
+         "y": 0.12,
+         "size": 0.2,
+         "opacity": 0.9,
+         "fade_in": 0.3
+        }
+       ]
+      },
+      "stand_in_programs": {
+       "ffprobe": "case \"$*\" in *csv=s=x:p=0*) echo 320x180;; *width,height*csv=p=0*) echo 320,180;; *csv=p=0*) echo 7;; *) printf '{\"streams\":[{\"codec_type\":\"video\",\"width\":320,\"height\":180},{\"codec_type\":\"audio\"}],\"format\":{\"duration\":\"7\"}}\\n';; esac",
+       "ffmpeg": "for last; do :; done; case \"$last\" in -) head -c 9216 /dev/zero;; *) printf 'stand-in video' > \"$last\";; esac"
+      }
      }
     ]
    }
@@ -6244,27 +7164,7 @@
       "output_selector": "$.said",
       "text": "."
      }
-    ],
-    "screen": {
-     "group": "content-make",
-     "kind": "described",
-     "icon": "Clapperboard",
-     "inputs": {
-      "app": {
-       "label": "App",
-       "placeholder": "davinci-resolve"
-      },
-      "operation": {
-       "label": "What to do",
-       "placeholder": "Leave empty to see what it can do"
-      },
-      "arguments": {
-       "hidden": true
-      }
-     },
-     "label": "Work in an app",
-     "about": "Edits in DaVinci Resolve, and other apps on your computer, for you."
-    }
+    ]
    }
   },
   {
@@ -6375,8 +7275,7 @@
     "output_schema": {
      "type": "object",
      "required": [
-      "result",
-      "files"
+      "result"
      ],
      "properties": {
       "result": {
@@ -6467,7 +7366,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "0e1a22e7d316ac32df7b816027b64b3aceb93a89303ec2813a41fbf6ec87cc81",
+         "executable": "ffmpeg",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -6494,7 +7398,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "ec22d33546308ea5cd92980f08e6d9720b0085e4fd5ff37c7b34d559a8a8a4c0",
+         "executable": "ffprobe",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -6509,6 +7418,19 @@
       }
      },
      "kind": "container",
+     "packages": {
+      "node_modules/@noble/hashes": {
+       "version": "2.4.0",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/@noble/hashes/-/hashes-2.4.0.tgz",
+         "blake3": "6af7788e29bad9e404a61eb5b6417187ae3b245b379d2875630631fc7617ebc3",
+         "checked_against": "https://registry.npmjs.org/@noble/hashes/2.4.0"
+        }
+       }
+      }
+     },
      "files": {
       "package_files": [
        {
@@ -6631,6 +7553,7 @@
       }
      ]
     },
+    "result_selector": "$",
     "needs": {
      "expected_seconds": 240,
      "network_egress": true,
@@ -6752,6 +7675,20 @@
        "output_selector": "$.result.bytes"
       },
       "tolerance": 0
+     },
+     {
+      "kind": "sample-run",
+      "input": {
+       "video": "source.mp4",
+       "looks": ["golden-hour", "film-grain"],
+       "brightness": 0.05,
+       "contrast": 1.1,
+       "warmth": 0.2
+      },
+      "stand_in_programs": {
+       "ffprobe": "case \"$*\" in *csv=s=x:p=0*) echo 320x180;; *width,height*csv=p=0*) echo 320,180;; *csv=p=0*) echo 7;; *) printf '{\"streams\":[{\"codec_type\":\"video\",\"width\":320,\"height\":180},{\"codec_type\":\"audio\"}],\"format\":{\"duration\":\"7\"}}\\n';; esac",
+       "ffmpeg": "for last; do :; done; case \"$last\" in -) head -c 9216 /dev/zero;; *) printf 'stand-in video' > \"$last\";; esac"
+      }
      }
     ]
    }
@@ -6799,8 +7736,7 @@
     "output_schema": {
      "type": "object",
      "required": [
-      "result",
-      "files"
+      "result"
      ],
      "properties": {
       "result": {
@@ -6891,7 +7827,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "0e1a22e7d316ac32df7b816027b64b3aceb93a89303ec2813a41fbf6ec87cc81",
+         "executable": "ffmpeg",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -6918,7 +7859,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "ec22d33546308ea5cd92980f08e6d9720b0085e4fd5ff37c7b34d559a8a8a4c0",
+         "executable": "ffprobe",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -6933,6 +7879,19 @@
       }
      },
      "kind": "container",
+     "packages": {
+      "node_modules/@noble/hashes": {
+       "version": "2.4.0",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/@noble/hashes/-/hashes-2.4.0.tgz",
+         "blake3": "6af7788e29bad9e404a61eb5b6417187ae3b245b379d2875630631fc7617ebc3",
+         "checked_against": "https://registry.npmjs.org/@noble/hashes/2.4.0"
+        }
+       }
+      }
+     },
      "files": {
       "package_files": [
        {
@@ -7003,6 +7962,7 @@
       }
      ]
     },
+    "result_selector": "$",
     "needs": {
      "expected_seconds": 240,
      "network_egress": true,
@@ -7036,6 +7996,18 @@
        "output_selector": "$.result.bytes"
       },
       "tolerance": 0
+     },
+     {
+      "kind": "sample-run",
+      "input": {
+       "video": "source.mp4",
+       "match_to": "reference.mp4",
+       "match_at": 8
+      },
+      "stand_in_programs": {
+       "ffprobe": "case \"$*\" in *csv=s=x:p=0*) echo 320x180;; *width,height*csv=p=0*) echo 320,180;; *csv=p=0*) echo 7;; *) printf '{\"streams\":[{\"codec_type\":\"video\",\"width\":320,\"height\":180},{\"codec_type\":\"audio\"}],\"format\":{\"duration\":\"7\"}}\\n';; esac",
+       "ffmpeg": "for last; do :; done; case \"$last\" in -) head -c 9216 /dev/zero;; *) printf 'stand-in video' > \"$last\";; esac"
+      }
      }
     ]
    }

@@ -24,7 +24,16 @@ const spaceRows = screen => (screen.space_pursuits ?? []).map(item => ({
  * account's work screen (summaries, pursuits, pursuits_words, allowance, free, price_arm, space_pursuits), `sections_after`
  * the sections built beside it. Returns the kind 'progress' record the screen draws.
  */
-export function progressFacts({ origin, screen, sections_after = [] }) {
+export function progressFacts({ origin, screen, sections_after = [] } = {}) {
+  // The screen is the caller's read (tool:see-my-decisions); without it there is nothing to draw, so the run says what
+  // to send instead of failing inside (Dec 10 2026, 12:33 AM CST: a run with {} answered "Cannot read properties of
+  // undefined (reading 'space_pursuits')").
+  if (!screen || typeof screen !== 'object' || Array.isArray(screen)) {
+    throw new Error('screen is the account\'s work screen as tool:see-my-decisions answers it (summaries, pursuits, allowance, free, space_pursuits); send it as one object.');
+  }
+  if (!screen.free && (!Array.isArray(screen.summaries) || !Array.isArray(screen.pursuits))) {
+    throw new Error('A paying account\'s screen carries summaries and pursuits, each a list, as tool:see-my-decisions answers them.');
+  }
   const space = spaceRows(screen);
   if (screen.free) {
     return { kind: 'progress', free: true, space_pursuits: space, keeps: keepsWords(origin, screen.price_arm),

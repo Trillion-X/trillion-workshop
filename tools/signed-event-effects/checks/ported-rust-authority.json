@@ -1,0 +1,36 @@
+{
+  "steps": [
+    {
+      "id": "rust-authority-and-dependency-tests",
+      "run": [
+        "cargo",
+        "test",
+        "--locked",
+        "--manifest-path",
+        "{checkout}/tools/signed-event-effects/rust/Cargo.toml",
+        "--workspace"
+      ],
+      "seconds": 1800
+    },
+    {
+      "id": "original-rust-core-tests",
+      "run": [
+        "cargo",
+        "test",
+        "--locked",
+        "--manifest-path",
+        "{checkout}/tools/signed-event-effects/rust/vendor/signed-event-effects/Cargo.toml",
+        "--workspace"
+      ],
+      "seconds": 900
+    },
+    {
+      "id": "native-owner-products",
+      "run": [
+        "sh",
+        "{checkout}/tools/signed-event-effects/do-work/build-native.sh"
+      ],
+      "seconds": 1800
+    }
+  ]
+}

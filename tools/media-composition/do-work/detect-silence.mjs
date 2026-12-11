@@ -8,13 +8,14 @@
  * PURE DATA (a set of trimmed sub-clips), ZERO new render code (L069 emergence over the trim primitive).
  *
  * Usage: node detect-silence.mjs <video-path> [thresholdDb=-30] [minSilenceSec=0.5] [padSec=0.05]
- * Output (stdout, JSON): { silences:[{start,end}], keep:[{in,out}], duration, threshold_db, min_silence, pad, count }
+ * Output (stdout, JSON, last line): { result: { silences:[{start,end}], keep:[{in,out}], duration, threshold_db, min_silence, pad, count } }
  *
  * All knobs are DATA and sanitized (clamp + round), so a malformed value can never reach an ffmpeg arg.
  */
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { realpathSync } from 'node:fs';
+import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 
 const round3 = (n) => Math.round((Number(n) || 0) * 1000) / 1000;
 const clamp = (n, lo, hi, d = 0) => { const v = Number.isFinite(Number(n)) ? Number(n) : d; return Math.max(lo, Math.min(hi, v)); };
@@ -84,7 +85,7 @@ export function sourceNotReadable(videoPath) {
 export function detectSilence(videoPath, opts = {}) {
   const thresholdDb = clamp(opts.thresholdDb, -90, -10, -30);
   const minSilenceSec = round3(clamp(opts.minSilenceSec, 0.05, 10, 0.5));
-  const res = spawnSync('ffmpeg', [
+  const res = spawnSync(FFMPEG, [
     '-hide_banner', '-i', videoPath,
     '-af', `silencedetect=n=${thresholdDb}dB:d=${minSilenceSec}`,
     '-f', 'null', '-',
@@ -121,5 +122,5 @@ if (import.meta.url === (process.argv[1] ? pathToFileURL(realpathSync(process.ar
   }
   const { silences, duration, thresholdDb: thr, minSilenceSec: minSil } = found;
   const keep = keepSpansFromSilences(silences, duration, { pad });
-  process.stdout.write(`${JSON.stringify({ silences, keep, duration, threshold_db: thr, min_silence: minSil, pad: clamp(pad, 0, 0.5, 0.05), count: keep.length })}\n`);
+  process.stdout.write(`${JSON.stringify({ result: { silences, keep, duration, threshold_db: thr, min_silence: minSil, pad: clamp(pad, 0, 0.5, 0.05), count: keep.length } })}\n`);
 }

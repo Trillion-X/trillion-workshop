@@ -351,7 +351,8 @@ test('the local model chat builds its streamed answer as keyed parts through ask
 test('every row runs on the person\'s computer through run-a-function with no internet; none asks a capability (the restart of the server check is a /bin program the base sandbox starts)', async () => {
   const { readFileSync } = await import('node:fs');
   const rows = JSON.parse(readFileSync(new URL('../what-this-tool-does-and-how-to-run-it.json', import.meta.url), 'utf8')).records.map(record => record.payload);
-  assert.deepEqual(rows.map(row => [row.id, row.invoke.run.at(-1)]), [['tool:ask-a-model', 'ask'], ['tool:get-free-models', 'fit'], ['tool:check-the-model-server-and-restart-it-if-stuck', 'check']]);
+  assert.deepEqual(rows.map(row => [row.id, row.invoke.run.at(-1)]), [['tool:ask-a-model', 'ask'], ['tool:get-free-models', 'fit'], ['tool:check-the-model-server-and-restart-it-if-stuck', 'check'],
+    ['tool:turn-texts-into-meaning-vectors', 'ask']]); // the embedding row fab7f76e1 added (Dec 7 2026)
   for (const row of rows) {
     const file = row.invoke.run.at(-1) === 'check' ? 'check-the-model-server.mjs' : 'models-on-this-computer.mjs';
     const module = await import(`../read-data/${file}`);
@@ -404,7 +405,14 @@ test('a server is named by its door: the port is the one the computer reports, a
       const doors = row.payload.invoke.local_doors;
       assert.deepEqual(doors.filter(door => typeof door === 'string'), [row.payload.id === 'tool:ask-a-model' ? 'codex-lb' : 'local-model-server'], 'only the door the tool cannot answer without is required');
       const named = new Set(shipped.chat.concat(shipped.classify, shipped.embed).map(item => item.door).concat(shipped.server.door));
-      for (const door of named) assert.ok(doors.some(entry => entry === door || entry?.name === door), `${door} is listed`);
+      if (row.payload.id === 'tool:turn-texts-into-meaning-vectors') {
+        assert.deepEqual(doors, ['local-model-server']);
+        assert.equal(row.payload.invoke.key, undefined);
+        assert.deepEqual(Object.keys(row.payload.input_schema.properties), ['texts']);
+        assert.equal(row.payload.input_schema.additionalProperties, false);
+      } else {
+        for (const door of named) assert.ok(doors.some(entry => entry === door || entry?.name === door), `${door} is listed`);
+      }
     }
     const none = await ask({ input: { messages: [{ role: 'user', content: 'hi' }] }, local_ports: {} });
     assert.ok(none.error, 'with no reported door nothing is asked and the answer says so');
@@ -494,5 +502,26 @@ test('a job with its own system words and frame is asked with fill: its last thr
     const refused = await askLocal({ job: 'voice', fill: { channel: 'web', thread: '', draft: 'A lesson.' } }, settings);
     assert.equal(refused.error, 'The job voice was made only for its listed channels, not web.');
     assert.equal(asked.length, 1);
+  } finally { server.close(); }
+});
+
+
+test('embedding-only entry uses the same local model without a chat door or key', async () => {
+  const { ask } = await import('../read-data/models-on-this-computer.mjs');
+  const card = rows.records.find(row => row.payload.id === 'tool:turn-texts-into-meaning-vectors').payload;
+  assert.deepEqual(card.invoke.local_doors, ['local-model-server']);
+  assert.equal(card.invoke.key, undefined);
+  assert.deepEqual(card.input_schema.required, ['texts']);
+  assert.deepEqual(Object.keys(card.input_schema.properties), ['texts']);
+  assert.equal(card.input_schema.additionalProperties, false);
+  const requests = [];
+  const server = await serve(body => { requests.push(body); return { embeddings: body.input.map(() => Array.from({length:768}, (_, i) => i === 0 ? 1 : 0)) }; });
+  try {
+    const answer = await ask({ input: { texts: ['one', 'two'] }, local_ports: { 'local-model-server': server.address().port } });
+    assert.equal(answer.model, 'embeddinggemma');
+    assert.equal(answer.dimensions, 768);
+    assert.equal(answer.vectors.length, 2);
+    assert.deepEqual(requests[0].input, ['one', 'two']);
+    assert.equal(requests.length, 1);
   } finally { server.close(); }
 });

@@ -12,7 +12,8 @@
 //   4. Refuses an empty source or output in words, and a window that is not a positive number of seconds.
 
 /** The ffmpeg argv that extracts the audio of `source` into `output`, optionally from `start` for `seconds` long. */
-export function extractAudioArgv({ source, output, start = 0, seconds = null, ffmpeg = 'ffmpeg' } = {}) {
+import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
+export function extractAudioArgv({ source, output, start = 0, seconds = null, ffmpeg = FFMPEG } = {}) {
   if (!String(source ?? '').trim()) throw Object.assign(new Error('Give `source`: the recording (a local path or a share URL).'), { status: 400 });
   if (!String(output ?? '').trim()) throw Object.assign(new Error('Give `output`: the WAV file to write.'), { status: 400 });
   if (!Number.isFinite(start) || start < 0) throw Object.assign(new Error('Give `start` as seconds from the start, 0 or more.'), { status: 400 });

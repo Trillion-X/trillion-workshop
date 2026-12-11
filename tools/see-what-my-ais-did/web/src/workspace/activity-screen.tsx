@@ -23,11 +23,11 @@ import { loadScreen } from '../../../../ui/show/screen-state';
 import { PersonTag } from '../../../../ui/show/person-tag/PersonTag';
 import { ProviderMark, providerIconRegistry } from '../../../../ui';
 import providerNames from './activity-providers.json';
-import { recordFilter } from './record-filter';
-import { readJson } from './api';
-import { refusal } from './failure';
-import { openScreen, openScreenOn } from './open-screen';
-import { backingOn, withBacking } from './automation-preview-source';
+import { recordFilter } from '../../../../formula-engine/show/record-filter';
+import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
+import { openScreen, openScreenOn } from '../../../../organize-the-sidebar/show/workspace/open-screen';
+import { backingOn, withBacking } from '../../../../screens/web/src/workspace/automation-preview-source';
 import { activityAssociationEvidence, activityAssociationLabel, activityEvidence, ORIGIN_VALUES, CAPTURE_VALUES } from './activity-trace-view.mjs';
 
 export type ActivityRow = {

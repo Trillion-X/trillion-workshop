@@ -3,7 +3,7 @@
 //   Addresses use the workspace's shared resolver; an explicit screen carries its input without a URL round-trip.
 // INVARIANTS
 //   Only offered rows resolve. Query inputs are preserved. No screen, tool, person or host is enumerated here.
-import { screensAtAddress } from './addresses.mjs';
+import { screensAtAddress } from '../../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
 
 export function screensFromAddress(rows, address, origin) {
   let url;

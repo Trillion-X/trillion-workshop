@@ -1,0 +1,14 @@
+[package]
+name = "buggify"
+version = "0.1.0"
+edition = "2021"
+description = "FoundationDB-inspired probabilistic fault injection for deterministic simulation testing"
+
+[features]
+default = []
+fault-injection = []
+
+[dependencies]
+fault-event = { path = "../fault-event" }
+# Only dependency is the cross-injector fault primitive (L069 generative primitive).
+# FaultEvent is the uniform shape every injector emits, every oracle consumes.

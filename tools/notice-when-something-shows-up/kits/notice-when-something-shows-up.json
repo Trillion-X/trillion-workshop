@@ -114,7 +114,7 @@
       "ask": "Tell me whenever someone books, moves or cancels time with me.",
       "mcp": {
         "server": "{cli}",
-        "tool": "run_resource_operation",
+        "tool": "do_one_thing_in_my_account",
         "input": {
           "method": "tools:run",
           "input": {

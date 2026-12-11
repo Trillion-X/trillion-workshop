@@ -10,12 +10,13 @@
  * 2. The video is any address ffmpeg opens; nothing here reads a machine path.
  *
  * Usage: node save-cover-frame.mjs --video VIDEO --output FILE.jpg [--at S] [--width PX] [--step S]
- * Output (stdout, JSON): { time, chosen_by, score, width, height, bytes }
+ * Output (stdout, JSON, last line): { result: { time, chosen_by, score, width, height, bytes } }
  */
 import { execFileSync } from 'node:child_process';
 import { statSync, realpathSync } from 'node:fs';
 import { bestPosterTime } from './pick-poster-frame.mjs';
 import { pathToFileURL } from 'node:url';
+import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 
 if (import.meta.url === (process.argv[1] ? pathToFileURL(realpathSync(process.argv[1])).href : '')) {
   const args = new Map();
@@ -34,12 +35,12 @@ if (import.meta.url === (process.argv[1] ? pathToFileURL(realpathSync(process.ar
     const picked = given === null ? bestPosterTime(video, args.has('step') ? { step: Number(args.get('step')) } : {}) : null;
     const time = given ?? picked.t;
     const width = Number(args.get('width') ?? 0);
-    execFileSync('ffmpeg', ['-v', 'error', '-y', '-ss', String(time), '-i', video, '-frames:v', '1', '-q:v', '2',
+    execFileSync(FFMPEG, ['-v', 'error', '-y', '-ss', String(time), '-i', video, '-frames:v', '1', '-q:v', '2',
       ...(width > 0 ? ['-vf', `scale=${Math.round(width / 2) * 2}:-2`] : []), output]);
     const bytes = statSync(output).size;
     if (!bytes) throw new Error('No video frame could be read at the chosen time.');
     const [frameWidth, frameHeight] = execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', output], { encoding: 'utf8' }).trim().split(',').map(Number);
-    process.stdout.write(`${JSON.stringify({ time, chosen_by: given === null ? 'sharpness and exposure' : 'the time given', score: picked?.score ?? null, width: frameWidth, height: frameHeight, bytes })}\n`);
+    process.stdout.write(`${JSON.stringify({ result: { time, chosen_by: given === null ? 'sharpness and exposure' : 'the time given', score: picked?.score ?? null, width: frameWidth, height: frameHeight, bytes } })}\n`);
   } catch (error) {
     process.stderr.write(`${error.message}\n`);
     process.exit(1);

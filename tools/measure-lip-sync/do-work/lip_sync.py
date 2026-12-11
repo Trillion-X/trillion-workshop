@@ -32,6 +32,8 @@ import time
 import urllib.request
 
 import numpy as np
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mfcc import mfcc  # noqa: E402
@@ -83,7 +85,7 @@ def _ffmpeg_in(source, start, length):
 def read_sound(source, start, length):
     """16 kHz mono 16-bit samples of `length` seconds from `start` (zeros before the start of the sound)."""
     lead = max(0.0, -start)
-    command = ['ffmpeg', '-v', 'error', *_ffmpeg_in(source, start, length - lead), '-vn', '-ac', '1', '-ar', str(RATE),
+    command = [FFMPEG, '-v', 'error', *_ffmpeg_in(source, start, length - lead), '-vn', '-ac', '1', '-ar', str(RATE),
                '-f', 's16le', '-']
     out = subprocess.run(command, capture_output=True)
     if out.returncode:
@@ -109,7 +111,7 @@ def read_frames(source, start, length, widest=1920):
     width, height = probe_size(source)
     if width > widest:
         height, width = int(round(height * widest / width / 2)) * 2, widest
-    command = ['ffmpeg', '-v', 'error', *_ffmpeg_in(source, start, length), '-an', '-vf', 'fps=%d,scale=%d:%d' % (FPS, width, height),
+    command = [FFMPEG, '-v', 'error', *_ffmpeg_in(source, start, length), '-an', '-vf', 'fps=%d,scale=%d:%d' % (FPS, width, height),
                '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-']
     process = subprocess.Popen(command, stdout=subprocess.PIPE)
     size = width * height * 3
@@ -272,7 +274,7 @@ def source_of(spec, stream):
 def files_stream(identities, options=None):
     """The Files stream (live-namespace files-stream.mjs, the placed Workshop's copy: the stream refuses any other) started for these
     identities with a read budget, as {base, read_bytes()}; ended when the block ends. options: caller, read_cap_bytes (default 150 MB),
-    waitSeconds, runner (a test's stand-in)."""
+    run (the exact released workflow binding), waitSeconds, runner (a test's stand-in)."""
     options = options or {}
     # a label is a lead's to release: a caller that names none is refused, never given one of this tool's own
     if not options.get('caller'):
@@ -285,7 +287,8 @@ def files_stream(identities, options=None):
     try:
         process.stdin.write(json.dumps({'identities': list(dict.fromkeys(identities)), 'caller': options['caller'],
                                         'read_cap_bytes': int(options.get('read_cap_bytes', 150_000_000)),
-                                        'waitSeconds': options.get('waitSeconds', 120)}) + '\n')
+                                        'waitSeconds': options.get('waitSeconds', 120),
+                                        **({'run': options['run']} if options.get('run') else {})}) + '\n')
         process.stdin.flush()
         if not select.select([process.stdout], [], [], 90)[0]:
             raise Refusal('the Files stream did not start in 90 s')

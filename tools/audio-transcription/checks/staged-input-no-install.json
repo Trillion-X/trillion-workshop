@@ -1,0 +1,12 @@
+{
+  "steps": [
+    {
+      "id": "test",
+      "run": [
+        "npm",
+        "test"
+      ],
+      "seconds": 1800
+    }
+  ]
+}

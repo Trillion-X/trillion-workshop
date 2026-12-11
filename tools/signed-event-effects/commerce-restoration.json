@@ -1,0 +1,130 @@
+{
+  "schema": "signed-event-effects.commerce-restoration",
+  "canonical_owner": "Trillion-X/trillion-workshop/tools/signed-event-effects",
+  "baseline_workshop_commit": "6a1898260725de10c91ec5d19595c3c12c26b5ea",
+  "review_parent": "b419376db985cb48d30a339a16d86a1836070a37",
+  "original_rust_commit": "f34437cda96f028e7ea1edee220f31e74b45a5d9",
+  "retained_account_bundle": {
+    "native_path": "/Users/brianakhtar/.bitfield/runtime-kit/package-sets/ethos-tennis-product-packages/packages/capability-effect-lifecycle/read-data/account-access-lifecycle-bundle.json",
+    "identity": "1f:b784416239b8e8b29f2dfd13340fbe090c82b9355f03c3606781019c21cf1dcd",
+    "fixture": "rust/crates/check-license-online/tests/fixtures/original-account-access-lifecycle-bundle.json",
+    "signed_artifact": false
+  },
+  "access_fold_source": {
+    "repository": "Trillion-X/trillion-workshop",
+    "commit": "6a1898260725de10c91ec5d19595c3c12c26b5ea",
+    "files": {
+      "tools/paid-access/read-data/effect-lifecycle.mjs": "946fd7cd3ae97f42da4ec039c86ef161708fccde",
+      "tools/paid-access/read-data/read-granted-access-refs.ts": "a95dbcbea06ba1b20b7982e55d1755cf77e745e6",
+      "tools/paid-access/read-data/take-payments-events.json": "a5c3630917e03f4f9146c2a578afd02821a1de30",
+      "tools/paid-access/read-data/who-holds-access.mjs": "9676113d83e9a89dfc37d8311f16b7dce6dc3940"
+    }
+  },
+  "collation": {
+    "implementation": "Official ICU4X Rust CollatorBorrowed using compiled data; handwritten ordering removed",
+    "dependencies": {
+      "icu_collator": {
+        "version": "=2.2.1",
+        "default_features": false,
+        "features": [
+          "compiled_data"
+        ]
+      },
+      "icu_locale_core": {
+        "version": "=2.2.0",
+        "default_features": false
+      }
+    },
+    "options": {
+      "locale": "en-US",
+      "strength": "Tertiary",
+      "alternate_handling": "NonIgnorable",
+      "case_level": "Off",
+      "case_first": "False",
+      "numeric_ordering": "False"
+    },
+    "stable_equal": true,
+    "data_release": "ICU4X2.2 is CLDR48.2; existing outer lock ICU family2.2.0",
+    "manifest_and_lock_edits": "None by this child. Parent coordinates ordinary Cargo resolution on the approved builder.",
+    "expected_lock_additions": [
+      "icu_collator",
+      "icu_collator_data",
+      "icu_locale",
+      "icu_locale_data",
+      "utf16_iter"
+    ],
+    "sources": [
+      "https://docs.rs/icu_collator/2.2.1/icu_collator/struct.Collator.html",
+      "https://docs.rs/icu_collator/2.2.1/icu_collator/struct.CollatorBorrowed.html",
+      "https://docs.rs/icu_collator/2.2.1/icu_collator/struct.CollatorPreferences.html",
+      "https://docs.rs/icu_collator/2.2.1/icu_collator/options/struct.CollatorOptions.html",
+      "https://docs.rs/crate/icu_collator/2.2.1/source/Cargo.toml",
+      "https://docs.rs/crate/icu_locale_core/2.2.0",
+      "https://github.com/unicode-org/icu4x/blob/main/CHANGELOG.md"
+    ]
+  },
+  "local_oracle": {
+    "scope": "local golden generator; not production image provenance",
+    "node": "v24.22.3",
+    "icu": "78.3",
+    "cldr": "48.0",
+    "unicode": "17.0",
+    "collator": {
+      "locale": "en-US",
+      "usage": "sort",
+      "sensitivity": "variant",
+      "ignorePunctuation": false,
+      "collation": "default",
+      "numeric": false,
+      "caseFirst": "false"
+    }
+  },
+  "boundaries": {
+    "quote_catalog": "Existing canonical quote/order owner supplies unchanged server-created item quotes.",
+    "payment_evidence": "Existing canonical provider event keeper and session reader supply verified rows; caller provides event ID only.",
+    "identity": "Original account owner resolves established subject bindings; unavailable is never treated as absent.",
+    "signing": "Original Rust core and actual authority transport; no supplied-reply evaluator or JavaScript signing fallback.",
+    "access": "Actual scoped effects are read and folded by Rust using existing offer/lifecycle/grant rows.",
+    "policy": "Additive compiler preserves original signer authorities, namespace grants, old rules and readiness graph. Original publisher still verifies/signs actual observed state.",
+    "custody": "Exactly one explicitly bound original seed file or named existing key-injector field; no key created, imported or exposed by this source change."
+  },
+  "deployment_gates": [
+    "Run locked original outer/nested Rust tests, native commerce integration and all49access parity cases.",
+    "Verify native loader compatibility in actual site runtime image.",
+    "Recover and bind original signer/publisher/object-store custody and migrate retained event/account state through original owners."
+  ],
+  "activated": false,
+  "resolved_lock": {
+    "commit": "a292365101bc325bda0320ae76c8f3436bed919e",
+    "sha256": "5b2adaffe678b863659aeff5a2e775062c2e2340c275b7ac5015f981b3c89c9f",
+    "bytes": 82731,
+    "added_packages": 7,
+    "unused_removed": 203,
+    "retained_version_or_checksum_changes": 0
+  },
+  "review_corrections": [
+    "Bound no-redirect HTTP client also sends the signed POST.",
+    "Every nonempty personal material.constants set requires explicit contract review and is refused before bundle mutation.",
+    "Material offer/option/attempt must agree with the authenticated quote; mandatory provider provenance and episode fields precede signing.",
+    "Quote-owned commercial fields are normalized from the reservation, mutable completion provenance is omitted, and PI aliases normalized, preserving the canonical payment event across checkout enrichment.",
+    "Single-offer recurring terms are read from the existing actual checkout/subscription owner, even when an invoice already supplied an aggregate amount.",
+    "Guest single-item terminal events resolve one verified original buyer and paid episode; arbitrary invoice order cannot change cancellation material."
+  ],
+  "production_collation_observation": {
+    "image": "ethos-site:check-df4c6713dd63",
+    "image_id": "sha256:305bbc3e5cf8a1acda6d970713b80707f34d33636d90c6fd7b3635acca1b8226",
+    "node": "v22.23.5",
+    "icu": "78.3",
+    "collator": {
+      "locale": "en-US",
+      "usage": "sort",
+      "sensitivity": "variant",
+      "ignorePunctuation": false,
+      "collation": "default",
+      "numeric": false,
+      "caseFirst": "false"
+    },
+    "evidence": "cart-implementation-20261205/cart-native-df4c6713dd63-result.json read.runtime",
+    "matches_local_icu_and_options": true
+  }
+}

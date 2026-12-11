@@ -32,7 +32,8 @@ const FILE_SPAN = 65_536;
 const TOOLS_RESOURCE = '@tools';
 // `fileAnswers` ({ operation: answer | (input) => answer | Error }) answers another files door operation (setup_facts ...)
 // for a run whose files right names it at '/'.
-// `signingKeys` ({ name: 32-byte Ed25519 seed as hex }) are the vault's keys: `secrets:sign` { name, payload } at @secrets
+// `signingKeys` ({ name: 32-byte Ed25519 seed as hex }) are the vault's keys: `secrets:sign` { name, payload } (text, its UTF-8
+// bytes) or { name, payload_hex } (lowercase hex, its bytes; exactly one of the two, as the engine takes them) at @secrets
 // answers { signature } (hex) for a name the row's rights grant ({ at: "@secrets", id: name }), and refuses any other.
 export async function startFakeDoor({ signingKeys = {}, throttleFirst = 0, retryAfter = null, fileAnswers = {}, runs = [], toolRuns = {}, rights = [], mostWrites = WRITE_CAP, records = [], files = {}, usageDays = [], workspaceRecords = {}, runGrants = {}, workspaceEnvelope = {}, busyFirst = 0, busySourceFirst = 0, unknownFirst = 0, eventStream = false, pageCut = null, bytePage = null, partialBodyFirst = 0, partialBodyAlways = false, pageBytes = null, mostRequestBytes = null, shareOrigin = 'https://files.example.com' } = {}) {
   const capability = 'run_fake_capability';
@@ -181,7 +182,7 @@ export async function startFakeDoor({ signingKeys = {}, throttleFirst = 0, retry
       const lanes = new Map();
       for (const record of found) lanes.set(record.type, [...(lanes.get(record.type) ?? []), record]);
       const results = [...lanes.values()].flatMap(lane => lane.map((record, at) => ({ id: `record:${record.id}`, source: 'trillion', type: record.type,
-        record: record.id, found_in: ['written'], address: { resource: '@own-records', operation: 'records:read', input: { id: record.id, type: record.type } },
+        record: record.id, found_in: ['written'], address: { address: '@own-records', method: 'records:read', input: { id: record.id, type: record.type } },
         score: 1 / (60 + at + 1) }))).sort((a, b) => b.score - a.score || (a.record < b.record ? -1 : 1)).slice(0, limit);
       return { structuredContent: { question, terms, results, unavailable: [], pending: [] } };
     },
@@ -236,7 +237,7 @@ export async function startFakeDoor({ signingKeys = {}, throttleFirst = 0, retry
       const terms = [...new Set(String(question ?? '').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])].filter(word => word.length >= 2);
       const named = name => { const words = name.split('/').at(-1).toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []; return terms.every(term => words.some(word => word.startsWith(term))); };
       const results = (terms.length ? Object.keys(files).filter(named).sort() : []).slice(0, limit).map((path, at) => ({ id: `file:${path}`, source: 'files',
-        name: path.split('/').at(-1), path, found_in: ['name'], address: { resource: FILES_RESOURCE, operation: 'find_file', input: { name_or_identity: path } },
+        name: path.split('/').at(-1), path, found_in: ['name'], address: { address: FILES_RESOURCE, method: 'find_file', input: { name_or_identity: path } },
         score: 0.8 / (60 + at + 1) }));
       return { structuredContent: { question, terms, results, unavailable: [], pending: [] } };
     },
@@ -302,11 +303,14 @@ export async function startFakeDoor({ signingKeys = {}, throttleFirst = 0, retry
       return { structuredContent: { days: page, next_after: more ? page.at(-1).day : null, stored_bytes_now: days.at(-1)?.stored_bytes ?? 0 } };
     },
   };
-  const secretOperation = ({ name, payload }) => {
+  const secretOperation = ({ name, payload, payload_hex: hex, ...rest }) => {
     if (!rights.some(item => item.at === '@secrets' && item.id === name && (item.operations ?? []).includes('secrets:sign'))) return refuse(OUTSIDE);
+    if (Object.keys(rest).length || (payload === undefined) === (hex === undefined)) return refuse('original_input_refused');
+    if (hex !== undefined && (typeof hex !== 'string' || !/^(?:[0-9a-f]{2})+$/.test(hex))) return refuse('original_input_refused');
     if (!Object.hasOwn(signingKeys, name)) return refuse('secret_not_found');
     const key = createPrivateKey({ key: Buffer.from(`302e020100300506032b657004220420${signingKeys[name]}`, 'hex'), format: 'der', type: 'pkcs8' });
-    return { structuredContent: { name, signature: signWith(null, Buffer.from(String(payload), 'utf8'), key).toString('hex') } };
+    const bytes = hex === undefined ? Buffer.from(String(payload), 'utf8') : Buffer.from(hex, 'hex');
+    return { structuredContent: { name, signature: signWith(null, bytes, key).toString('hex') } };
   };
   const runOperation = ({ tool, input }, key) => {
     if (typeof tool !== 'string' || !runs.includes(tool)) return refuse(OUTSIDE);

@@ -54,3 +54,7 @@ Each part's public files are listed in its `part.json` (`{ "public": ["<file or 
 **Depends on:** `@noble/hashes` (live-namespace), React, lucide-react, Base UI, Radix and Tailwind (the workspace parts, package.json), Node built-ins for the scripts that run on a computer.
 
 **Depended on by:** the Workshop's tool container (the parts whose `records.json` rows run there, bundled by `scripts/tool-bundles.mjs`, found by name through `records/tool-folders.json`), `src/` (the Worker), `src/workspace/` (the signed-in workspace, built by `scripts/build-workspace.mjs`), `scripts/` (build, deploy, workshop rows), `test/`.
+
+## Naming tools and packages
+
+Before creating or changing a tool, package, displayed action, or error message, read and apply [Use names that point to one concrete thing](generic-naming.md). Preserve existing machine-readable identifiers and compatibility paths until their consumers have been checked and migrated; human-facing names should describe the actual observable job. Use the existing `describe-what-happens-before-naming-it` workflow when the behavior or the distinction between two packages is unclear.

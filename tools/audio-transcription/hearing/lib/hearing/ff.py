@@ -1,6 +1,6 @@
 """ffmpeg / ffprobe resolution, probing and encode presets.
 
-Never call a bare `ffmpeg`: always go through `ffmpeg_path()` / `run_ffmpeg()`.
+Never call a bare `ffmpeg`: always go through `run_ffmpeg()`, which runs the build `ffmpeg_path()` resolves through content-identity's made-from runner.
 
 Resolution order (first that actually runs wins):
   1. $SHOWTIME_FFMPEG (and $SHOWTIME_FFPROBE, else the sibling ffprobe)
@@ -28,6 +28,9 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 from . import platform as plat
 from .common import RunError, ShowtimeError, debug, home, read_json, run, write_json
 from .platform import concat_list_path, filter_path, filter_value  # re-exported
+import sys
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[4] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 PathLike = Union[str, "os.PathLike[str]"]
 
@@ -199,7 +202,9 @@ def run_ffmpeg(args: Sequence[Union[str, PathLike]], *, overwrite: bool = True,
                loglevel: str = "error", check: bool = True, capture: bool = True,
                timeout: Optional[float] = None, cwd: Optional[PathLike] = None) -> subprocess.CompletedProcess:
     """Run ffmpeg with `args` (list). Adds -hide_banner, -nostdin, -loglevel, -y."""
-    argv: List[str] = [ffmpeg_path(), "-hide_banner", "-nostdin", "-loglevel", loglevel]
+    # the made-from runner runs the ffmpeg resolved here (FFMPEG_PROGRAM) and records what each file it writes was made from
+    os.environ["FFMPEG_PROGRAM"] = ffmpeg_path()
+    argv: List[str] = [FFMPEG, "-hide_banner", "-nostdin", "-loglevel", loglevel]
     if overwrite:
         argv.append("-y")
     argv += [os.fspath(a) for a in args]
@@ -437,7 +442,8 @@ def _int(x: Any) -> Optional[int]:
 
 def _probe_with_ffmpeg(p: Path) -> Dict[str, Any]:
     """Minimal probe for builds without ffprobe (imageio-ffmpeg fallback)."""
-    cp = subprocess.run([ffmpeg_path(), "-hide_banner", "-i", str(p)], stdout=subprocess.PIPE,
+    os.environ["FFMPEG_PROGRAM"] = ffmpeg_path()
+    cp = subprocess.run([FFMPEG, "-hide_banner", "-i", str(p)], stdout=subprocess.PIPE,
                         stderr=subprocess.PIPE, encoding="utf-8", errors="replace", timeout=60)
     txt = cp.stderr or ""
     out: Dict[str, Any] = {"path": str(p.resolve()), "size_bytes": p.stat().st_size, "streams": 0,

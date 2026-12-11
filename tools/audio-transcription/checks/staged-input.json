@@ -1,0 +1,14 @@
+{
+  "steps": [
+    {
+      "id": "install",
+      "run": ["npm", "ci"],
+      "seconds": 1800
+    },
+    {
+      "id": "test",
+      "run": ["npm", "test"],
+      "seconds": 1800
+    }
+  ]
+}

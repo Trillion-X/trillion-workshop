@@ -1,7 +1,10 @@
 """The person's Files, from a script on their computer: fetch a file by identity, keep a local file under a name.
 
 Both go through tool:your-files (the run's own Files right), never around it:
-- fetch: share_file for a few minutes, read it whole with curl, stop_share at once (any size, ranged).
+- fetch: the whole file read as raw spans through the local door (live-namespace do-work/read-a-whole-file.mjs: read_file_span
+  raw, several 32 MiB spans at once), BLAKE3 checked. No share is made: a share is a link out to people, and since Dec 8 2026
+  the share door holds every video, sound and picture to a saved verdict (Workshop PR 556), so a fetch of a run's own
+  intermediate would be refused there.
 - keep: write_file_start, one raw piece per 32 MiB at its offset (the engine command's --upload), write_file_finish; the answer's
   identity is compared with the local file's BLAKE3 before it is trusted.
 - local_copy: a kept file named by its row ({"row": "<kind>:<slug>", "owner": "<pursuit>"}) or by {"identity", "name"}, as a
@@ -10,7 +13,7 @@ Both go through tool:your-files (the run's own Files right), never around it:
 `call` is the caller's command that runs one engine operation up to its method, given in the job (for example the
 engine's command line with the computer that holds the Files right); this file names no command of its own.
 """
-import json, os, re, secrets, subprocess, sys, tempfile, time
+import json, os, re, secrets, shutil, subprocess, sys, tempfile, time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "run-sql-in-my-database", "do-work"))
 import sql_reader  # noqa: E402
@@ -33,30 +36,58 @@ def blake3_identity(path):
     return "1f:" + subprocess.run(["b3sum", "--no-names", path], capture_output=True, text=True).stdout.strip()
 
 
+def find_names(call, names):
+    """[{name, identity}] for each of names that Files holds, asked of tool:your-files find_file one name at a time.
+    A file kept since the dated names (/{YYYY-MM-DD}/{original name}, Dec 1 2026) is not in the old name table the
+    workflow's find step reads (Dec 8 2026: /2026-09-10/clip-publish__made__jibran-forehand-side-2026-09-10-25_02s.mp4
+    found 0 rows there, so prepare had no target). A name Files does not hold is left out, as the SQL step leaves it."""
+    found = []
+    for name in names or []:
+        got = _op(call, "find_file", {"name_or_identity": name})
+        if str(got.get("identity", "")).startswith("1f:"):
+            found.append({"name": name, "identity": got["identity"]})
+    return found
+
+
+READ_PAUSE_S = 5
+# The one owner of reading Files bytes on this computer: live-namespace's whole-file reader beside this tool in tools/.
+WHOLE_FILE_READER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "live-namespace", "do-work",
+                                 "read-a-whole-file.mjs")
+# Refusals no later try changes (the file is not there, the identity or span is wrong, the caller has no right).
+FINAL_WORDS = ("not_found", "original_input_refused", "denied", "forbidden", "identity must be")
+
+
+def _account_command(call):
+    """(module, invoked name) of the caller's account command: `call` is [command, "run-an-engine-operation"] (or "op")."""
+    found = shutil.which(call[0]) if call else None
+    return os.path.realpath(found or call[0]), os.path.basename(call[0])
+
+
 def fetch(call, identity, dest, seconds=1800, tries=4):
-    """The file's bytes at dest, trusted only when their BLAKE3 is the identity. A transfer that breaks (measured
-    Nov 28 2026: an HTTP/2 stream reset 71 files into a 250-file fetch) resumes from the bytes already here; a whole
-    try that still fails or gives other bytes starts over with a new share, up to `tries` times."""
+    """The file's bytes at dest, trusted only when their BLAKE3 is the identity. Each try reads the whole file as raw spans
+    through the caller's own Files door (read-a-whole-file.mjs; each span is retried inside it while Files answers a refusal to
+    wait out). A try that fails, runs past `seconds`, or gives other bytes starts over after a pause, up to `tries` times; a
+    refusal no try changes (FINAL_WORDS) fails at once."""
     if os.path.exists(dest) and blake3_identity(dest) == identity:
         return dest
+    cli, invoked = _account_command(call)
     why = None
     for attempt in range(tries):
-        share = _op(call, "share_file", {"name_or_identity": identity, "seconds": seconds})
-        if "url" not in share:
-            raise RuntimeError(f"share refused: {json.dumps(share)[:200]}")
+        asked = json.dumps({"cli": cli, "invoked": invoked, "identity": identity, "out": dest})
         try:
-            got = subprocess.run(["curl", "-sS", "--fail", "--retry", "5", "--retry-all-errors", "--retry-delay", "3",
-                                  "-C", "-", "-o", dest, share["url"]], timeout=seconds)
-            why = f"curl exited {got.returncode}" if got.returncode else None
+            got = subprocess.run(["node", WHOLE_FILE_READER], input=asked, capture_output=True, text=True, timeout=seconds)
+            why = ((got.stderr or got.stdout or "").strip()[-300:] or f"the reader exited {got.returncode}") if got.returncode else None
         except subprocess.TimeoutExpired:
             why = f"no whole file within {seconds} s"
-        finally:
-            _op(call, "stop_share", {"id": share["share"]})
-        if why is None and blake3_identity(dest) == identity:
+        if why is None and os.path.exists(dest) and blake3_identity(dest) == identity:
             return dest
-        why = why or "the fetched bytes do not match the identity"
-        if os.path.exists(dest) and (why.startswith("the fetched") or attempt == tries - 2):
-            os.remove(dest)                      # wrong or stuck bytes are not resumed: the next try starts clean
+        why = why or "the read bytes do not match the identity"
+        if os.path.exists(dest):
+            os.remove(dest)                      # a partial or wrong file is never trusted: the next try writes it whole
+        if any(word in why for word in FINAL_WORDS):
+            break
+        if attempt < tries - 1:
+            time.sleep(READ_PAUSE_S * (attempt + 1))
     raise RuntimeError(f"could not fetch {identity} in {tries} tries: {why}")
 
 
@@ -127,8 +158,8 @@ def send_direct(direct, items, timeout=3600):
     """Keep many local files in one run of the direct send road (live-namespace send-files on this computer): each file
     is named by Files' rule from its original name and the day it was last modified (/{day}/{original}, -8 hex of the
     identity when other bytes hold that name), sent once by identity, and read back before it is answered.
-    direct: {"sender": send-files-from-this-computer.mjs, "reader": the vault reader, "program": the Files program,
-    "state": its state folder}; items: [(local path, original name)]. {local path: (identity, name)} for those kept;
+    direct: {"sender": send-files-from-this-computer.mjs, "program": the Files program, "state": its state folder}
+    (a "reader" there is not passed: the sender names this computer's vault reader from its own settings); items: [(local path, original name)]. {local path: (identity, name)} for those kept;
     a refused file is missing from the answer. Each file is linked under its original name in its own folder, so the
     name carries no local organisation and the day is the file's own."""
     out = {}
@@ -142,7 +173,9 @@ def send_direct(direct, items, timeout=3600):
                 os.link(path, link)
                 identities[path] = blake3_identity(link)
                 f.write(json.dumps({"path": link, "identity": identities[path], "bytes": os.path.getsize(link)}) + "\n")
-        cmd = ["node", direct["sender"], "--reader", direct["reader"], "--program", direct["program"],
+        # the sender reads this computer's vault reader itself and refuses --reader (live-namespace 87c35684b, Dec 4
+        # 2026); passing it made every measure of make-matched-movement-clips keep nothing (run 1796725221, Dec 8)
+        cmd = ["node", direct["sender"], "--program", direct["program"],
                "--state", direct["state"], "--list", listing, "--priority", direct.get("priority", "bulk")]
         ran = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
         for line in ran.stdout.splitlines():
@@ -219,7 +252,7 @@ def row_file(shell, row, owner):
 
 def local_copy(ref, shell=None, call=None, root=None):
     """(local path, identity or None) of a file a reader needs: a path is used as given (identity None); {"identity", "name"} or
-    {"row", "owner"} is a copy under the cache root kept by identity, fetched through tool:your-files (share, read, BLAKE3 checked)
+    {"row", "owner"} is a copy under the cache root kept by identity, read through tool:your-files (raw spans, BLAKE3 checked)
     only when no copy with those bytes is here. `call` defaults to the installed command's engine operation."""
     ref = as_reference(ref)
     if not isinstance(ref, dict):

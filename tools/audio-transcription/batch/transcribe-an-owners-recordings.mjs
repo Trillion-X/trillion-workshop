@@ -29,7 +29,7 @@
 //            read_budget_bytes?, hard_read_budget?, caller? (each lane reads as <caller>-<n>), largest_sound_bytes? (the stream's per-lane hard cap is the
 //            budget plus this), keep_sound?: { made_by, run?, sample_rate?, smaller_than? } (the send road's program comes from
 //            FILES_PROGRAM, its vault reader from this computer's run-sql settings, held_value_reader), python?, model? }
-//   KEEP: { entry?: { table, id, label, media, extra }, segment: { table, id, text, start, end, ref?, media?, title?, source?, words?,
+//   KEEP: { embed_index_ids?: [descriptor ids made after keeping], entry?: { table, id, label, media, extra }, segment: { table, id, text, start, end, ref?, media?, title?, source?, words?,
 //           unit: 's' | 'ms', fixed?: { column: value } }, replace_where?: { column: value } }
 import { execFile, spawn } from 'node:child_process';
 import { appendFileSync, existsSync, linkSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
@@ -40,12 +40,19 @@ import { askThroughTheEngine, contentKindOf, contentKindStatement } from './cont
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { refuseAProgramInTheInput, sqlReader, throughTheReader } from '../../run-sql-in-my-database/do-work/sql-reader.mjs';
+import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 
 const run = promisify(execFile);
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const SQL_TOOL = 'tool:run-sql-in-my-database';
 const IDENT = /^[a-z_][a-z0-9_]*$/;
 const name = (value, what) => { if (!IDENT.test(String(value))) throw new Error(`${what} must be a plain lower-case name, not ${JSON.stringify(value)}.`); return value; };
+
+// The vector indexes of an owner database made after its recordings are kept: the descriptor ids its keep shape names
+// (`embed_index_ids`, DATA), so a run that kept one recording never embeds every other row of every index the database holds
+// (Dec 9 2026: 120,306 transcript-video rows had no vector, and a run that kept one recording tried to embed them all and
+// did not end). Null when the shape names none, which refreshes every index of the database.
+export const embedIndexIds = (keep, database) => { const ids = keep?.[database]?.embed_index_ids; return Array.isArray(ids) && ids.length ? ids : null; };
 
 // The statements that replace one recording's segments in the shape KEEP names (pure, tested).
 // A shape with segment.only_when { fact, in: [...] } keeps its rows only for a recording whose `kind` (the fact's value, read
@@ -84,6 +91,22 @@ export function keepStatements(keep, job, segments, source, { kind } = {}) {
   return statements;
 }
 
+// The statement that finds one timed segment of a recording already kept in the shape KEEP names (pure, tested): the entry's
+// segments by its reference, else the rows of the recording's media (and replace_where). A shape that keeps words counts only
+// a segment whose words column holds a non-empty JSON array.
+export function timedSegmentQuery(keep, job) {
+  const seg = keep.segment;
+  const where = [];
+  const params = [];
+  if (keep.entry) { where.push(`${name(seg.ref, 'segment.ref')} = $1`); params.push(`${keep.entry.id_prefix ?? ''}${job.identity.slice(3, 19)}`); }
+  else {
+    where.push(`${name(seg.media, 'segment.media')} = $1`); params.push(job.identity);
+    for (const [column, value] of Object.entries(keep.replace_where ?? {})) { where.push(`${name(column, 'replace_where')} = $${params.length + 1}`); params.push(value); }
+  }
+  if (seg.words) where.push(`${name(seg.words, 'segment.words')} is not null and ${seg.words} not in ('', '[]')`);
+  return { sql: `select 1 as timed from ${name(seg.table, 'segment.table')} where ${where.join(' and ')} limit 1`, params };
+}
+
 // The value of one Files result answer, whatever wrapper the road gives it.
 export const resultValue = answer => { if (!answer) return null; const r = answer.results ?? answer; if (Array.isArray(r)) return r[0]?.value ?? null; return r.value ?? null; };
 
@@ -112,6 +135,33 @@ export const compactArgs = (wav, out, rate) => ['-v', 'error', '-y', '-i', wav, 
 
 // The tool's own Python environment, made from hearing/requirements.txt (never the system Python); `python` names another.
 export const TOOL_PYTHON = join(homedir(), '.local', 'share', 'tool-environments', 'audio-transcription', 'bin', 'python');
+
+// This computer's SQL road to an owner's database (the run-sql settings' local reader when named, else the installed command's
+// door): `requestSql` runs one tool request, `sql(database, statements, then)` runs statements and answers their rows.
+export function sqlRoad({ cli, computer, home }) {
+  const requestSql = sqlReader(home) && throughTheReader(null, home);
+  const doorSql = async input => {
+    const child = run(cli, ['run-a-tool', SQL_TOOL, '-', ...(computer ? ['--pin', computer] : [])], { maxBuffer: 1 << 26 });
+    child.child.stdin.on('error', () => {});
+    child.child.stdin.end(JSON.stringify(input));
+    const { stdout } = await child;
+    return JSON.parse(stdout.slice(stdout.indexOf('{')));
+  };
+  const sql = async (database, statements, then = 'commit') => {
+    const fields = { database, then, statements };
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        const d = requestSql ? await requestSql(undefined, { tool: SQL_TOOL, input: fields }) : await doorSql(fields);
+        const result = d.result;
+        const rows = result?.statements ?? result?.rows ?? [];
+        const bad = rows.filter(row => row?.error);
+        if (result && !d.error && !bad.length) return { ...result, rows };
+        throw new Error(JSON.stringify(d.error ?? bad).slice(0, 300));
+      } catch (error) { if (attempt >= 5) throw error; await new Promise(r => setTimeout(r, 3000 * (attempt + 1))); }
+    }
+  };
+  return { requestSql, sql };
+}
 
 export async function transcribeRecordings(input, deps = {}) {
   refuseAProgramInTheInput(input);
@@ -150,27 +200,8 @@ export async function transcribeRecordings(input, deps = {}) {
     if (hardBudget) spent.bytes += span.bytes.length;
     return span;
   }, { call: (...args) => reader.call(...args), counted: (...args) => reader.counted?.(...args) });
-  const requestSql = sqlReader(deps.home) && throughTheReader(null, deps.home);
-  const doorSql = async input => {
-    const child = run(cli, ['run-a-tool', SQL_TOOL, '-', ...(computer ? ['--pin', computer] : [])], { maxBuffer: 1 << 26 });
-    child.child.stdin.on('error', () => {});
-    child.child.stdin.end(JSON.stringify(input));
-    const { stdout } = await child;
-    return JSON.parse(stdout.slice(stdout.indexOf('{')));
-  };
-  const sql = deps.sql ?? (async (database, statements, then = 'commit') => {
-    const fields = { database, then, statements };
-    for (let attempt = 0; ; attempt += 1) {
-      try {
-        const d = requestSql ? await requestSql(undefined, { tool: SQL_TOOL, input: fields }) : await doorSql(fields);
-        const result = d.result;
-        const rows = result?.statements ?? result?.rows ?? [];
-        const bad = rows.filter(row => row?.error);
-        if (result && !d.error && !bad.length) return { ...result, rows };
-        throw new Error(JSON.stringify(d.error ?? bad).slice(0, 300));
-      } catch (error) { if (attempt >= 5) throw error; await new Promise(r => setTimeout(r, 3000 * (attempt + 1))); }
-    }
-  });
+  const { requestSql, sql: roadSql } = sqlRoad({ cli, computer, home: deps.home });
+  const sql = deps.sql ?? roadSql;
   // The recordings' sound is served by the Files stream (live-namespace files-stream.mjs) over the same counted reader, so
   // aligned-sound reads each one's sound-only file (<identity>/audio). Each lane reads under its own caller label, so the bytes
   // a recording read are exact at any width; the stream's read cap per lane is a hard backstop above the soft budget (a lane
@@ -205,6 +236,10 @@ export async function transcribeRecordings(input, deps = {}) {
   }
   const source = `the hearing road (tools/audio-transcription hearing/, model ${model}) over the recording's sound read through the Files stream's sound-only file (transcribe-an-owners-recordings)`;
   const counts = { done: 0, failed: 0, skipped: 0, damaged: 0, read_bytes: 0, sounds_kept: 0, sounds_not_smaller: 0, sounds_not_kept: 0 };
+  const settleWithoutSound = job => {
+    appendFileSync(doneFile, JSON.stringify({ ...job, outcome: 'no_sound_track', segments: 0, at: new Date().toISOString() }) + '\n');
+    counts.skipped += 1;
+  };
   // A sound made here is kept once, one keep at a time: its compact file by the direct send road, then its things row in the
   // owner's database.
   const keepFile = deps.keepFile ?? (async (path, job, ending) => {
@@ -232,7 +267,7 @@ export async function transcribeRecordings(input, deps = {}) {
     } finally { rmSync(folder, { recursive: true, force: true }); }
   });
   let keeping = Promise.resolve();
-  const compact = deps.compact ?? (async (wav, out, rate) => { await run('ffmpeg', compactArgs(wav, out, rate)); return statSync(out).size; });
+  const compact = deps.compact ?? (async (wav, out, rate) => { await run(FFMPEG, compactArgs(wav, out, rate)); return statSync(out).size; });
   const keepOnce = (wav, job, sound) => (keeping = keeping.then(async () => {
     const owner = job.owner ?? job.owner_db.replace(/_for_who_runs_it$/, '');
     const flac = `${wav}.flac`;
@@ -256,7 +291,10 @@ export async function transcribeRecordings(input, deps = {}) {
       const wav = `${state}/${job.identity.slice(3, 19)}.wav`, out = `${state}/${job.identity.slice(3, 19)}.json`;
       let keptSound = null;
       try {
-        if (resultValue(await read.call('read_file_results', { identity: job.identity, kind: 'sound-track' }).catch(() => null))?.present === false) { counts.skipped += 1; continue; }
+        if (resultValue(await read.call('read_file_results', { identity: job.identity, kind: 'sound-track' }).catch(() => null))?.present === false) {
+          settleWithoutSound(job);
+          continue;
+        }
         const shape = keep[job.owner_db];
         if (!shape) throw new Error(`keep names no shape for ${job.owner_db}`);
         // One lookup: the owner's kept sound of this recording, and whether the owner marked the recording damaged (facts.damaged
@@ -291,9 +329,13 @@ export async function transcribeRecordings(input, deps = {}) {
             if (keepSound) keptSound = keepOnce(wav, job, sound);
           }
           catch (error) {
-            if (/no sound track/i.test(String(error.stderr ?? error.message))) {
-              await read.call('record_file_results', { results: [{ identity: job.identity, kind: 'sound-track', value: { present: false, found_by: 'aligned-sound-of-a-video.mjs' }, produced_by: 'tool:transcribe-an-owners-recordings' }] }).catch(() => {});
-              counts.skipped += 1; continue;
+            if (!spent.refusals.has(job.identity) && /no sound track/i.test(String(error.stderr ?? error.message))) {
+              const result = await read.call('record_file_results', { results: [{ identity: job.identity, kind: 'sound-track', value: { present: false, found_by: 'aligned-sound-of-a-video.mjs' }, produced_by: 'tool:transcribe-an-owners-recordings' }] });
+              if (result?.recorded !== 1 && result?.unchanged !== 1) {
+                throw new Error('Files refused the sound-track result: ' + (result?.refused?.[0]?.reason ?? 'no result confirmation'));
+              }
+              settleWithoutSound(job);
+              continue;
             }
             throw error;
           }
@@ -346,8 +388,9 @@ export async function transcribeRecordings(input, deps = {}) {
     },
   } : undefined;
   if (!deps.skipEmbed) for (const database of new Set(jobs.map(j => j.owner_db))) {
-    const { keepVectorsOfRows } = await import('../../search-everything-with-one-question/meaning/do-work/keep-vectors-of-rows.mjs');
-    embedded.push(await keepVectorsOfRows({ cli, database, computer }, vectorHost).catch(error => ({ database, error: error.message })));
+    const keepVectors = deps.keepVectors ?? (await import('../../search-everything-with-one-question/meaning/do-work/keep-vectors-of-rows.mjs')).keepVectorsOfRows;
+    const index_ids = embedIndexIds(keep, database);
+    embedded.push(await keepVectors({ cli, database, computer, ...(index_ids ? { index_ids } : {}) }, vectorHost).catch(error => ({ database, error: error.message })));
   }
   return { jobs: jobs.length, before: done.size, ...counts, files_bytes_read: spent.bytes,
     ...(hardBudget ? { files_bytes_reserved: spent.reserved } : {}), budget_reached: budgetReached(),

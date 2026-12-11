@@ -1,0 +1,57 @@
+{
+  "purpose": "Read-only audit of retained legacy signed-event envelopes; not admission, migration or trust-policy replacement.",
+  "original_rust_owner": {
+    "repository": "https://github.com/Trillion-X/trillion-workshop.git",
+    "verified_source_commit": "6bf0c47c53a5d093ac5264d7c8622b06468c0a29",
+    "path": "tools/signed-event-effects",
+    "unchanged_modules": [
+      "rust/vendor/signed-event-effects/source-code-to-sign/bitfield-crypto/src/signature.rs",
+      "rust/vendor/signed-event-effects/source-code-to-sign/signed-event-effects/src/lib.rs"
+    ]
+  },
+  "legacy_encoder_source": {
+    "path": "/Users/brianakhtar/.bitfield/runtime-kit/package-sets/ethos-tennis-product-packages/packages/signed-event-authority-client/do-work/send-signed-event-authority-request.ts",
+    "content_identity": "1f:98a4d1e4f1e3d9235b3f30f1cc2dfbf517befaca5f15174e693de8f533208821",
+    "bytes": 22469,
+    "ported_functions": [
+      "cborLength",
+      "cborInteger",
+      "cborText",
+      "cborJson",
+      "cborFact",
+      "cborPayload",
+      "eventHash"
+    ],
+    "protocol": [
+      "Fixed field-order CBOR, including original occurred_at text.",
+      "JSON Number follows finite IEEE754 and Number.isSafeInteger semantics.",
+      "Object keys use original UTF-16 code-unit ordering.",
+      "Legacy stored indexes are sha256:hex; original Rust canonical_hash is unchanged."
+    ]
+  },
+  "limits": {
+    "input_bytes": 2097152,
+    "json_depth": 32,
+    "json_nodes": 100000,
+    "events": 5000,
+    "effects": 20000,
+    "index_entries": 10000,
+    "public_keys": 32
+  },
+  "tests": {
+    "fixtures": "rust/crates/check-license-online/tests/fixtures/retained-event-audit.json",
+    "generator": "test/make-retained-event-audit-fixtures.mjs",
+    "key_material": "Only the original crypto test's public synthetic [7;32] seed; no operator or publisher key.",
+    "cases": [
+      "Original .000Z signature/index valid while Rust timestamp reserialization differs.",
+      "No-fraction and nonzero-millisecond original/Rust byte parity.",
+      "Independent Unicode UTF-16 and unsafe-number CBOR goldens.",
+      "Tampered signature/index, unknown signer, duplicate and missing/extra indexes.",
+      "Malformed/oversize input, empty-store aggregate-only output."
+    ]
+  },
+  "activation": {
+    "required": "Build Linux binary through original native build owner; prove actual placed no-network container with synthetic data before forwarding already-authorized retained input.",
+    "forbidden": "Do not route user retained files through the clean-checkout checker's source-file grant. This CLI has no file-path argument, seed access, policy admission or state write."
+  }
+}

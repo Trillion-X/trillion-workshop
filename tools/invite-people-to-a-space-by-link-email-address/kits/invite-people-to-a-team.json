@@ -1,0 +1,35 @@
+{
+  "draft": true,
+  "drafted_from": "tool:invite-people-to-a-team's own row (its words and the screen it opens); read it before relying on it",
+  "start_here": "Open Teams (/teams) in the signed-in page. Make a team, write the email address of someone to invite, and send the invitation; they open the link, sign in with that address and press Join the team.",
+  "lists": [],
+  "no_lists_because": "Teams, members and invitations are the sign-in's own rows (Better Auth's organization plugin), not a list of the person's.",
+  "workflows": [],
+  "tools": [
+    "tool:invite-people-to-a-team"
+  ],
+  "instructions": [
+    "1. Open Teams (/teams) in the signed-in page. An AI finds it with tools:list (the worked example); inviting and joining use the person's sign-in session, so the person does them on the screen.",
+    "2. Under Make a team, write the team's name and press Make the team.",
+    "3. Under the team, write the email address of the person to invite and press Send the invitation. They get an email with a link; you can also copy the link from the invitation's row and send it yourself.",
+    "4. The invited person opens the link, signs in with the invited address (a code sent to it proves it) and presses Join the team.",
+    "5. To let the team use your tools, copy the team id from the team's row and grant that team on the Grants screen (/grants)."
+  ],
+  "worked_examples": [
+    {
+      "title": "Find the screen that invites people to a team",
+      "ask": "Which screen lets me invite people to a team by email?",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:list",
+          "input": {
+            "words": "invite people to a team by email"
+          }
+        }
+      },
+      "hands_back": "tool:invite-people-to-a-team first, with its screen Teams at /teams. There a person makes a team, invites sam@example.com, and once Sam joins every pass Sam signs carries the team id."
+    }
+  ]
+}

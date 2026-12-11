@@ -7,6 +7,7 @@
 //                                  --modules FOLDER --check-import FILE [--check-run FILE --check-says TEXT] [--wf PROGRAM]
 //                                  --move-variable NAME [--label workshop] [--packages tools]
 //   node move-a-workshop-place.mjs --command CLI --pin PIN --commit SHA --at COMMIT_FOLDER --cards-repo REPO [--label workshop] [--packages tools]
+//   node move-a-workshop-place.mjs --command CLI --pin PIN --commit SHA --repo REPO --store FOLDER --modules FOLDER [--label workshop] [--packages tools]
 //
 // CLI is the person's engine command (it runs `CLI run-an-engine-operation tools:place JSON --address @tools --pin PIN`), and
 // NAME the environment variable the place's ref guard admits a pin move by (set to 1 for this program's own git commands): a
@@ -56,7 +57,19 @@
 //    home folder, so one layout serves the same place on any of the person's computers.
 //  - `--at COMMIT_FOLDER` (a server): the computer's row unit lays the commit out (a Workshop place unit lays it at
 //    <its state folder>/commits/<commit>, read-only to the engine), and this keeps it.
-// Either way the engine's answer must name the commit and be sealed, or the move is refused (exit 1), the place stays as it
+//  - `--repo REPO --store FOLDER --modules FOLDER` (a person's computer that keeps no checkout as its place, Dec 9 2026, T18-14).
+//    REPO is any git repository on this computer that holds the commit (its objects are read, its checkout is never touched), and
+//    STORE and MODULES are absolute folders. The commit is laid out as one installed tree, `STORE/<identity>`, where identity is
+//    the BLAKE3 of the files `git archive` makes (tools/content-identity manifestIdentity, the identity free Trillion's
+//    installed_artefact keeps, so one tree is one folder however many times it is installed), with `STORE/records/<identity>.json`
+//    naming it ({tool_id, source_commit, artefact_hash, store_path, read_only, pinned_by}, as installed_artefact reads it). It is
+//    extracted into a folder of its own, its npm packages are linked as for the first form (installed once per lockfile identity
+//    under MODULES), its tool-owned pages are built, then no file or folder of it keeps a write bit, and it is renamed to its
+//    identity. A tree that is there already is checked against its record and left. The engine keeps `{at: STORE/<identity>}`
+//    sealed (a tree made by git archive has no git folder, so the engine names no commit; the identity and the record's
+//    source_commit say which bytes and which commit). Nothing is removed here: which old trees go is the caller's, who knows
+//    which runs and which kept place still read them.
+// Either way the engine's answer must be sealed (and, for a git folder, name the commit), or the move is refused (exit 1), the place stays as it
 // was, and the summary says why. A branch or HEAD move in a Workshop place needs the ref guard's pin-move variable set to 1
 // (places.txt): this program is the pin owner's move and sets it (--move-variable) for its own git commands only.
 //
@@ -64,7 +77,12 @@
 // whose commit's cards add a needs_input name to the wake of a switch that stands is refused by name with exit 3, nothing kept
 // (the engine would stop that switch standing until someone switches it on again with the new input, which this program cannot
 // know). The cards are read from the repository's objects (--repo, or --cards-repo for a server move). After the move the list
-// is read again, and the summary's `switches_fell` names every switch that stood before and stands no longer.
+// is read again, and the summary's `switches_fell` names every switch that stood before and stands no longer, except a switch
+// whose tool the commit no longer declares (a deleted card or workflow recipe): `switches_retired` names those, but only a switch that
+// wakes on `workflow-chosen` (the row router's fact); a deleted tool's other wake is refused like a changed one (exit 3).
+// A wake that a card of a tool the commit keeps no longer declares is retired by the commit too (`switches_retired`); when the
+// card gives the tool another wake on the same fact, the wake was renamed, and the move is refused (exit 3) with the exact
+// `switch-on-a-tool-wake` command, because the engine shows a switch's input only as a hash and it cannot be carried.
 //
 // One mover per computer: a run that finds another run of this program for the same --pin on this computer is refused before
 // it reads or lays out anything, with exit 4 and `{ refused, a_mover_is_running: { pid, target } }` on stdout, whoever started
@@ -80,6 +98,9 @@ import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { makeHashCodeHexFromChunks } from '../../content-identity/read-data/identity.mjs';
+import { manifestIdentity, tarFiles } from '../../content-identity/read-data/manifest.mjs';
+import { readProcessSnapshotSync, checkedSnapshot } from '../../running-programs/read-data/process-snapshot.mjs';
+export { readProcessSnapshotSync };
 
 const COMMIT = /^[0-9a-f]{40}$/;
 const ORDINARY = text => typeof text === 'string' && text !== '' && !isAbsolute(text) &&
@@ -89,7 +110,7 @@ const refused = message => Object.assign(new Error(message), { refused: true });
 /** The command line as named fields; a field given twice, or one this program does not take, is refused. */
 export function readArguments(argv) {
   const known = new Set(['command', 'pin', 'commit', 'repo', 'trees', 'place', 'modules', 'check-import', 'check-run', 'check-says', 'wf',
-    'at', 'label', 'packages', 'move-variable', 'cards-repo']);
+    'at', 'label', 'packages', 'move-variable', 'cards-repo', 'store']);
   const fields = {};
   for (let index = 0; index < argv.length; index += 2) {
     const name = argv[index]?.replace(/^--/, '');
@@ -98,13 +119,22 @@ export function readArguments(argv) {
     }
     fields[name] = argv[index + 1];
   }
-  const { command, pin, commit, repo, trees, place, modules, at, label = 'workshop', packages = 'tools' } = fields;
+  const { command, pin, commit, repo, trees, place, modules, at, store, label = 'workshop', packages = 'tools' } = fields;
   const { 'move-variable': moveVariable, 'check-import': checkImport, 'check-run': checkRun, 'check-says': checkSays, wf } = fields;
   if (!command) throw refused('--command names the engine command that keeps the place');
   if (!pin) throw refused('--pin names the computer whose engine keeps the place');
   if (!COMMIT.test(commit ?? '')) throw refused('--commit is one 40-hex commit id');
+  if (store !== undefined) {
+    if ([at, trees, place, checkImport, checkRun, checkSays, wf, moveVariable].some(field => field !== undefined)) {
+      throw refused('--store takes --repo and --modules only, not --at, --trees, --place, --check-import, --check-run, --check-says, --wf or --move-variable');
+    }
+    if (![repo, store, modules].every(folder => typeof folder === 'string' && isAbsolute(folder))) {
+      throw refused('--store names one absolute folder, with --repo and --modules absolute folders as well');
+    }
+    return { command, pin, commit, repo, modules, store, label, packages, cardsRepo: fields['cards-repo'] ?? repo };
+  }
   const local = [repo, trees, place, modules, checkImport, checkRun, checkSays, moveVariable].some(field => field !== undefined);
-  if ((at === undefined) === !local) throw refused('give --at COMMIT_FOLDER, or --repo REPO with --trees, --place and --modules');
+  if ((at === undefined) === !local) throw refused('give --at COMMIT_FOLDER, or --repo REPO with --trees, --place and --modules, or --repo REPO with --store and --modules');
   if (at !== undefined && !isAbsolute(at)) throw refused('--at is one absolute folder');
   if (at === undefined && (!repo || !ORDINARY(trees) || !ORDINARY(place) || !ORDINARY(modules))) {
     throw refused('--repo names a repository, and --trees, --place and --modules three folders relative to the home folder');
@@ -144,7 +174,7 @@ function lockFolders(folder) {
 }
 
 /** The tree's own `node_modules` links, one beside each lock: the only untracked entries a tree holds. */
-const moduleLinks = folder => lockFolders(folder).map(lock => (lock ? `${lock}/node_modules` : 'node_modules'));
+const moduleLinks = (folder, locks = lockFolders(folder)) => locks.map(lock => (lock ? `${lock}/node_modules` : 'node_modules'));
 
 // The generated files belong to each tool. The receipt lives with this checkout's Git metadata.
 const pageReceipt = folder => join(partsOf(folder)[1], 'workshop-pages.json');
@@ -190,13 +220,23 @@ function whole(folder, commit) {
   if (changes.length) throw refused(`${folder} has changes and is not one commit's tree: ${changes[0]}`);
 }
 
-/** The lockfile identity of a tree: the BLAKE3 (hex) of each tracked package-lock.json's path and bytes, in path order. */
-function lockIdentity(folder) {
+/**
+ * What npm reads to install one lock's folder: its package.json and package-lock.json, and its npm settings (.npmrc) when the
+ * folder keeps one (see-what-is-being-worked-on's says legacy-peer-deps, so npm installs no second React from its test
+ * packages' peers; an install without it refuses that lock as missing React).
+ */
+const installInputs = (folder, lock) => ['package.json', 'package-lock.json', '.npmrc'].filter(name => name !== '.npmrc' || existsSync(join(folder, lock, name)));
+
+/** The lockfile identity of a tree: the BLAKE3 (hex) of each tracked package-lock.json's path and bytes, and of the npm settings
+ *  beside it when there are any, in path order. */
+function lockIdentity(folder, locks = lockFolders(folder)) {
   const chunks = [];
-  for (const lock of lockFolders(folder)) {
-    const path = lock ? `${lock}/package-lock.json` : 'package-lock.json';
-    const bytes = readFileSync(join(folder, path));
-    chunks.push(new TextEncoder().encode(`${path}\0${bytes.length}\0`), bytes);
+  for (const lock of locks) {
+    for (const name of installInputs(folder, lock).filter(name => name !== 'package.json')) {
+      const path = lock ? `${lock}/${name}` : name;
+      const bytes = readFileSync(join(folder, path));
+      chunks.push(new TextEncoder().encode(`${path}\0${bytes.length}\0`), bytes);
+    }
   }
   // The content-identity owner's BLAKE3, without its `1f:` prefix: the install folders keep the names they had.
   return makeHashCodeHexFromChunks(chunks).slice('1f:'.length);
@@ -204,30 +244,41 @@ function lockIdentity(folder) {
 
 /**
  * The packages for `folder`'s locks, installed once per lockfile identity under `modules`: each lock's folder gets the tree's
- * package.json and lock, then `npm ci`, all in a folder of its own that is renamed to the identity whole. Answers the install.
+ * package.json, lock and npm settings (installInputs), then `npm ci`, all in a folder of its own that is renamed to the identity whole. Answers the install.
  */
-function installed(folder, modules) {
-  const identity = lockIdentity(folder);
+function installed(folder, modules, locks = lockFolders(folder)) {
+  const identity = lockIdentity(folder, locks);
   const home = join(modules, identity);
   if (existsSync(home)) return { identity, home, made: false };
   mkdirSync(modules, { recursive: true });
   const making = mkdtempSync(join(modules, `.making-${identity.slice(0, 12)}-`));
-  for (const lock of lockFolders(folder)) {
-    const into = join(making, lock);
-    mkdirSync(into, { recursive: true });
-    for (const name of ['package.json', 'package-lock.json']) {
-      if (!existsSync(join(folder, lock, name))) throw refused(`${join(lock, name)} is missing, so its packages can not be installed`);
-      copyFileSync(join(folder, lock, name), join(into, name));
+  try {
+    for (const lock of locks) {
+      const into = join(making, lock);
+      mkdirSync(into, { recursive: true });
+      for (const name of installInputs(folder, lock)) {
+        if (!existsSync(join(folder, lock, name))) throw refused(`${join(lock, name)} is missing, so its packages can not be installed`);
+        copyFileSync(join(folder, lock, name), join(into, name));
+      }
+      try {
+        execFileSync('npm', ['ci', '--no-audit', '--no-fund'], { cwd: into, stdio: ['ignore', 'pipe', 'pipe'] });
+      } catch (error) {
+        // npm prints its usage after the cause, and a caller keeps only the end of this text: say which lock and what npm said first.
+        const said = String(error.stderr).split('\n').filter(line => line.startsWith('npm error') && !/^npm error\s*$/.test(line)).slice(0, 4).join(' ');
+        throw refused(`npm ci failed for the lock in ${lock || 'the top folder'}: ${said.slice(0, 500)}`);
+      }
     }
-    execFileSync('npm', ['ci', '--no-audit', '--no-fund'], { cwd: into, stdio: ['ignore', 'pipe', 'pipe'] });
+  } catch (error) {
+    rmSync(making, { recursive: true, force: true });
+    throw error;
   }
   renameSync(making, home);
   return { identity, home, made: true };
 }
 
 /** Link each lock's `node_modules` in the tree to the install; a link there already must name it. */
-function linkModules(folder, home) {
-  for (const link of moduleLinks(folder)) {
+function linkModules(folder, home, locks = lockFolders(folder)) {
+  for (const link of moduleLinks(folder, locks)) {
     const at = join(folder, link), target = join(home, link);
     let named = null;
     try { named = readlinkSync(at); } catch { /* none yet */ }
@@ -284,8 +335,66 @@ function layOut(repo, folder, commit, move, modules, pagesFrom) {
   return install;
 }
 
+/** Whether `commit` is in `repo`'s objects; a commit it lacks is fetched from origin once. */
+function haveCommit(repo, commit) {
+  try {
+    git(repo, ['cat-file', '-e', `${commit}^{commit}`]);
+  } catch {
+    git(repo, ['fetch', '-q', 'origin', commit]);
+  }
+}
+
+/** The record of an installed tree: free Trillion's installed_artefact record, `records/<identity>.json` under the store. */
+const treeRecord = (commit, identity) => ({ tool_id: 'tool:the-workshop', source_commit: commit, artefact_hash: identity, store_path: identity, read_only: true, pinned_by: [] });
+
+/**
+ * Lay `commit` out as an installed tree (the third form, above): `store/<identity>` read-only, `store/records/<identity>.json`.
+ * Answers { identity, folder, record, modules, made }. A tree already there is checked against its record and left; a record
+ * for another commit or another identity is refused, never overwritten.
+ */
+export function installTree({ repo, commit, store, modules }) {
+  haveCommit(repo, commit);
+  const archive = execFileSync('git', ['-C', repo, 'archive', '--format=tar', commit], { maxBuffer: 2 ** 31 - 1 });
+  const files = tarFiles(archive);
+  const identity = manifestIdentity(files);
+  const folder = join(store, identity), record = join(store, 'records', `${identity}.json`);
+  const expected = treeRecord(commit, identity);
+  if (existsSync(folder) || existsSync(record)) {
+    const held = existsSync(record) ? JSON.parse(readFileSync(record, 'utf8')) : null;
+    if (!existsSync(folder) || JSON.stringify(held) !== JSON.stringify(expected)) {
+      throw refused(`${folder} or its record is there but is not the tree of ${commit}: ${JSON.stringify(held)}`);
+    }
+    return { identity, folder, record, made: false };
+  }
+  mkdirSync(join(store, 'records'), { recursive: true });
+  const making = mkdtempSync(join(store, '.installing-'));
+  try {
+    const extracted = spawnSync('tar', ['-x', '-C', making], { input: archive, maxBuffer: 64 * 1024 * 1024 });
+    if (extracted.status !== 0) throw refused(`the files of ${commit} did not unpack: ${String(extracted.stderr).trim().slice(0, 300)}`);
+    const locks = files.map(([path]) => path).filter(path => path === 'package-lock.json' || path.endsWith('/package-lock.json'))
+      .map(path => (dirname(path) === '.' ? '' : dirname(path))).sort();
+    const install = installed(making, modules, locks);
+    linkModules(making, install.home, locks);
+    const pages = join(making, 'tools/move-a-place-to-a-commit/do-work/prepare-workspace-pages.mjs');
+    if (existsSync(pages)) {
+      const ran = spawnSync(process.execPath, [pages, realpathSync(making)], { cwd: making, encoding: 'utf8' });
+      if (ran.status !== 0) throw refused(`could not prepare tool-owned pages for ${commit}: ${(ran.stderr || '').trim().slice(0, 600)}`);
+    }
+    execFileSync('chmod', ['-R', 'a-w', making], { stdio: ['ignore', 'pipe', 'pipe'] });
+    renameSync(making, folder);
+    writeFileSync(record, `${JSON.stringify(expected, null, 2)}\n`, { mode: 0o444, flag: 'wx' });
+    return { identity, folder, record, modules: install, made: true };
+  } catch (error) {
+    if (existsSync(making)) {
+      execFileSync('chmod', ['-R', 'u+w', making], { stdio: ['ignore', 'pipe', 'pipe'] });
+      rmSync(making, { recursive: true, force: true });
+    }
+    throw error;
+  }
+}
+
 /** Keep the place with the engine at `pin`, and check the answer names the commit and is sealed. */
-function keep({ command, pin, label, packages, commit }, place) {
+function keep({ command, pin, label, packages, commit }, place, { names = 'commit' } = {}) {
   const input = JSON.stringify({ source: label, place, packages });
   const printed = execFileSync(command, ['run-an-engine-operation', 'tools:place', input, '--address', '@tools', '--pin', pin], {
     encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
@@ -293,7 +402,8 @@ function keep({ command, pin, label, packages, commit }, place) {
   const start = printed.indexOf('{');
   if (start < 0) throw refused(`the engine answered no place: ${printed.trim().slice(0, 300)}`);
   const { approvals_kept: _approvals, ...kept } = JSON.parse(printed.slice(start));
-  if (kept.commit !== commit) throw refused(`the engine kept commit ${kept.commit}, not ${commit}: ${JSON.stringify(kept)}`);
+  if (names === 'commit' && kept.commit !== commit) throw refused(`the engine kept commit ${kept.commit}, not ${commit}: ${JSON.stringify(kept)}`);
+  if (names === 'folder' && kept.place?.at !== place.at) throw refused(`the engine kept ${JSON.stringify(kept.place)}, not ${place.at}: ${JSON.stringify(kept)}`);
   if (kept.sealed !== true) throw refused(`the engine kept the place unsealed, so it holds no value: ${JSON.stringify(kept)}`);
   return kept;
 }
@@ -359,19 +469,20 @@ export function liveTrees(wf) {
 /**
  * What running processes use, read once per move: every path a process holds (its working folder, its program and every
  * file it has open: `lsof -nP -F n`, the same set `lsof +D` gives one folder at a time, without walking each tree) and
- * every command line (`ps -axww -o args=`). Answers { paths, argv }, or { unknown: why } when either list cannot be read.
+ * every complete argv from the canonical process reader. Answers { paths, argv }, or { unknown: why } when either list cannot be read completely.
  * Why (Dec 3 2026): a move keeps one `PLACE.was-*` checkout and removes the one before it, and long-lived services run
  * from the place path (wake-sessions.mjs, send-files-from-this-computer.mjs); after a move they run from the .was folder,
  * and the next move removed it under them. A folder in use is kept and the summary says by what.
  */
-export function processesUse() {
-  const files = spawnSync('lsof', ['-nP', '-F', 'n'], { encoding: 'utf8', timeout: 120_000, maxBuffer: 512 * 1024 * 1024 });
-  const lines = spawnSync('ps', ['-axww', '-o', 'args='], { encoding: 'utf8', timeout: 60_000, maxBuffer: 64 * 1024 * 1024 });
-  // lsof exits 1 when it could not read some process it may not see; what it printed of the others still counts.
-  if (files.error || !String(files.stdout).includes('\nn/')) return { unknown: `lsof gave no list of open files: ${files.error?.message ?? String(files.stderr).trim().split('\n').pop()}` };
-  if (lines.error || lines.status !== 0) return { unknown: `ps gave no list of command lines: ${lines.error?.message ?? lines.status}` };
+export function processesUse({exec=spawnSync,snapshot=readProcessSnapshotSync}={}) {
+  const files = exec('lsof', ['-nP', '-F', 'n'], { encoding: 'utf8', timeout: 120_000, maxBuffer: 512 * 1024 * 1024 });
+  // A partial lsof result may prove use, but never proves that an old tree is free.
+  if (files.error || files.status!==0 || String(files.stderr??'').trim() || !String(files.stdout).includes('\nn/')) return { unknown: 'The complete list of open files could not be read; old trees are retained.' };
+  let listed;try {listed=checkedSnapshot(snapshot());}catch {return {unknown:'The process snapshot could not be read; old trees are retained.'};}
+  if(listed?.list_complete!==true||!Array.isArray(listed.programs)||listed.programs.some(p=>!p.zombie&&!p.exited&&(p.command_complete!==true||!Array.isArray(p.argv))))
+    return {unknown:'The complete process arguments could not be read; old trees are retained.'};
   const paths = String(files.stdout).split('\n').filter(line => line.startsWith('n/')).map(line => line.slice(1));
-  return { paths, argv: String(lines.stdout).split('\n').filter(Boolean) };
+  return { paths, argv: listed.programs.filter(p=>!p.zombie&&!p.exited).flatMap(p=>p.argv) };
 }
 
 /** Who uses FOLDER (by its path now and its real path): the paths and command lines that name it or anything inside it. */
@@ -384,15 +495,20 @@ export function usersOf(folder, use) {
 }
 
 /**
- * The wakes the cards of COMMIT declare, read from REPO's objects (the same for a person's computer and a server): a Map of
- * `<tool> <wake id>` to its needs_input names. A card is a tools/<tool>/what-this-tool-does-and-how-to-run-it.json whose
- * records' payloads carry `wakes`.
+ * What COMMIT declares, read from REPO's objects (the same for a person's computer and a server): `tools`, the set of tool ids
+ * it carries (each card's record payload id, and `workflow:<name>` for each tools/workflows/recipes/<name>.json), and `needs`,
+ * a Map of `<tool> <wake id>` to its needs_input names. A card is a tools/<tool>/what-this-tool-does-and-how-to-run-it.json
+ * whose records' payloads carry `wakes`.
  */
-export function cardNeeds(repo, commit) {
-  const cards = execFileSync('git', ['-C', repo, 'ls-tree', '-r', '--name-only', commit, 'tools'], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 })
-    .split('\n').filter(path => /^tools\/[^/]+\/what-this-tool-does-and-how-to-run-it\.json$/.test(path));
+export function declarationsOf(repo, commit) {
+  const paths = execFileSync('git', ['-C', repo, 'ls-tree', '-r', '--name-only', commit, 'tools'], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 }).split('\n');
+  const tools = new Set(paths.flatMap(path => {
+    const recipe = /^tools\/workflows\/recipes\/([^/]+)\.json$/.exec(path);
+    return recipe ? [`workflow:${recipe[1]}`] : [];
+  }));
   const needs = new Map();
-  for (const card of cards) {
+  const cards = new Map();  // tool id -> Map(wake id -> what it wakes on, see wakesOn), for each tool a card declares
+  for (const card of paths.filter(path => /^tools\/[^/]+\/what-this-tool-does-and-how-to-run-it\.json$/.test(path))) {
     let records;
     try {
       records = JSON.parse(execFileSync('git', ['-C', repo, 'show', `${commit}:${card}`], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 })).records ?? [];
@@ -400,15 +516,29 @@ export function cardNeeds(repo, commit) {
       continue;  // a card that does not read declares nothing this check can use; the engine refuses it on its own
     }
     for (const { payload } of records) {
+      if (typeof payload?.id === 'string') {
+        tools.add(payload.id);
+        if (!cards.has(payload.id)) cards.set(payload.id, new Map());
+      }
       for (const wake of payload?.wakes ?? []) {
-        if (typeof payload.id === 'string' && typeof wake?.id === 'string' && Array.isArray(wake.needs_input)) needs.set(`${payload.id} ${wake.id}`, wake.needs_input);
+        if (typeof payload.id !== 'string' || typeof wake?.id !== 'string') continue;
+        cards.get(payload.id).set(wake.id, wakesOn(wake.on?.fact));
+        if (Array.isArray(wake.needs_input)) needs.set(`${payload.id} ${wake.id}`, wake.needs_input);
       }
     }
   }
-  return needs;
+  return { tools, needs, cards };
 }
 
-/** The switches that stand on the engine now (`CLI list-the-tool-wakes --pin PIN`): each { tool, id, needs_input }. */
+/** What a wake wakes on, as one comparable string: the fact kind and what it must match. A card declares exactly these two (the
+ * engine's wake list adds its own derived fields, so a renamed wake is told by these alone). */
+export function wakesOn(fact) {
+  const sorted = value => (value && typeof value === 'object'
+    ? Object.fromEntries(Object.keys(value).sort().map(key => [key, sorted(value[key])])) : value);
+  return JSON.stringify(sorted({ kind: fact?.kind ?? null, match: fact?.match ?? null }));
+}
+
+/** The switches that stand on the engine now (`CLI list-the-tool-wakes --pin PIN`): each { tool, id, needs_input, kind } (the fact kind it wakes on). */
 export function standingSwitches(command, pin) {
   const ran = spawnSync(command, ['list-the-tool-wakes', '--pin', pin], { encoding: 'utf8', timeout: 300_000, maxBuffer: 256 * 1024 * 1024 });
   const printed = String(ran.stdout ?? '');
@@ -422,7 +552,7 @@ export function standingSwitches(command, pin) {
     throw refused(`the engine's wake list could not be read, so whether a switch would stop standing cannot be told: ${(ran.error?.message ?? String(ran.stderr)).trim().split('\n').pop()}`);
   }
   return listed.wakes.filter(wake => wake.switched_on && wake.switch_stands)
-    .map(wake => ({ tool: wake.tool, id: wake.id, needs_input: wake.needs_input ?? [] }));
+    .map(wake => ({ tool: wake.tool, id: wake.id, needs_input: wake.needs_input ?? [], kind: wake.on?.fact?.kind, wakes_on: wakesOn(wake.on?.fact) }));
 }
 
 /**
@@ -436,6 +566,57 @@ export function switchesThatWouldFall(standing, needs) {
     const missing = declared.filter(name => !wake.needs_input.includes(name));
     return missing.length ? [{ tool: wake.tool, wake: wake.id, missing }] : [];
   });
+}
+
+/**
+ * Standing switches whose tool the new commit does not declare at all (a card or a workflow recipe it deletes). The commit
+ * retires the tool, so nothing of it runs from the new tree. A retired wake on `workflow-chosen` is no fall: that fact is
+ * told by the row router for a workflow that lives on as a `workflow_recipes` row, and the standing `a-workflow-was-chosen`
+ * (on `workflow-chosen-from-rows`) runs it from the row (Dec 9 2026, 1:30 AM CST: Workshop 0417a393 deleted the installed
+ * copy of five such workflows; the readback counted their switches as fallen and put Elestio back, which blocked every
+ * Workshop change). Any other retired wake is an entry (a-row-changed of the router, a-tool-ran, a-piece-to-run): nothing
+ * but its own switch starts that work, so retiring it stops the work, and the move is refused by name (Dec 9 2026, 2:13 AM
+ * CST: a move retired the router's two entry wakes, and no row change was routed on Elestio from 2:10 AM CST).
+ * Answers { retired, entries, standing }: the chosen wakes the commit retires, the entry wakes it would stop, and the
+ * rest, which must still stand after the move.
+ */
+export function switchesRetiredBy(standing, tools) {
+  const undeclared = standing.filter(wake => !tools.has(wake.tool));
+  return {
+    retired: undeclared.filter(wake => wake.kind === 'workflow-chosen'),
+    entries: undeclared.filter(wake => wake.kind !== 'workflow-chosen'),
+    standing: standing.filter(wake => tools.has(wake.tool)),
+  };
+}
+
+/**
+ * Standing switches of a tool the commit still declares, whose wake (the switch's id before any slash) the tool's card no
+ * longer declares: the engine drops such a switch with its declaration, so it stops standing on the move whatever is done.
+ * Two cases (Dec 9 2026, place_moves 6355 and 6357: Workshop d28126cbf took two row-change wakes off a card that stays, and
+ * their three switches were read as fallen, so Elestio was put back twice):
+ * - the wake was removed: the card's owner retired it on purpose, so the commit retires the switch (`retired`), no fall;
+ * - the wake was renamed: the card gives the same tool a wake under another id that wakes on the same fact and that no standing
+ *   switch covers (`renamed`, with that id). The engine keeps no switch's input where this program can read it (the wake list
+ *   shows only its hash), so the switch cannot be carried and the move is refused by name, with the exact command, exit 3.
+ * Only tools a card declares are judged: a workflow recipe's wakes are not read here. Answers { retired, renamed, standing }.
+ */
+export function switchesOfRemovedWakes(standing, cards) {
+  const covered = new Set(standing.map(wake => `${wake.tool} ${wake.id.split('/')[0]}`));
+  const retired = [], renamed = [];
+  const kept = standing.filter(wake => {
+    const declared = cards.get(wake.tool);
+    if (!declared || declared.has(wake.id.split('/')[0])) return true;
+    const to = [...declared].find(([id, on]) => on === wake.wakes_on && !covered.has(`${wake.tool} ${id}`));
+    (to ? renamed : retired).push(to ? { ...wake, to: to[0] } : wake);
+    return false;
+  });
+  return { retired, renamed, standing: kept };
+}
+
+/** The command that switches a renamed wake on under its new id, the input being the switch's own (its names are `needs_input`). */
+export function switchOnCommand({ tool, to, id }, command, pin) {
+  const computer = id.includes('/') ? `/${id.split('/').slice(1).join('/')}` : '';
+  return `${command} switch-on-a-tool-wake ${tool} ${to}${computer} --input - --pin ${pin}`;
 }
 
 function checkoutOf(repo, folder) {
@@ -475,32 +656,64 @@ function linkedCheckouts(repo, parent) {
  * by name (exit 3, nothing kept), and after a move it names every switch that stood before and no longer stands.
  */
 function switchesBefore(options) {
-  const standing = standingSwitches(options.command, options.pin);
-  const falling = switchesThatWouldFall(standing, cardNeeds(options.cardsRepo, options.commit));
+  const everything = standingSwitches(options.command, options.pin);
+  const { tools, needs, cards } = declarationsOf(options.cardsRepo, options.commit);
+  const { retired: ofDeletedTools, entries, standing: ofKeptTools } = switchesRetiredBy(everything, tools);
+  const { retired: ofRemovedWakes, renamed, standing } = switchesOfRemovedWakes(ofKeptTools, cards);
+  const retired = [...ofDeletedTools, ...ofRemovedWakes];
+  const falling = [...switchesThatWouldFall(standing, needs),
+    ...entries.map(({ tool, id }) => ({ tool, wake: id, missing: ['a card or workflow recipe that declares its tool (the commit deletes it)'] })),
+    ...renamed.map(wake => ({ tool: wake.tool, wake: wake.id, missing: [`the wake ${wake.to} (renamed; switch it on with its old input: ${switchOnCommand(wake, options.command, options.pin)})`] }))];
   if (falling.length) {
     throw Object.assign(refused(`moving to ${options.commit} would stop ${falling.length} standing switch(es): ${falling
-      .map(({ tool, wake, missing }) => `${tool} ${wake} needs ${missing.join(', ')}`).join('; ')}. Switch each on again with its new input, then move.`),
+      .map(({ tool, wake, missing }) => `${tool} ${wake} needs ${missing.join(', ')}`).join('; ')}. Switch each on again with its new input, or give its work a wake that stays, then move.`),
     { exit: 3, switches_would_fall: falling });
   }
-  return standing;
+  return { standing, retired: retired.map(({ tool, id }) => ({ tool, wake: id })) };
 }
 
-function switchesAfter(options, standing) {
+function switchesAfter(options, { standing }) {
   const still = new Set(standingSwitches(options.command, options.pin).map(wake => `${wake.tool} ${wake.id}`));
   return standing.filter(wake => !still.has(`${wake.tool} ${wake.id}`)).map(({ tool, id }) => ({ tool, wake: id }));
 }
 
 /**
- * Other runs of this program for PIN on this computer, from command lines (`ps -axww -o pid=,args=`): a process whose program is
+ * Other runs of this program for PIN on this computer, from the complete canonical argv snapshot: a process whose program is
  * node and whose first argument is a move-a-workshop-place.mjs, with `--pin PIN`. A shell or a caller whose own command line
  * only names the program is not a mover. Answers [{ pid, target }], or throws when the process list cannot be read.
  */
-export function moversRunning(pin, listed = spawnSync('ps', ['-axww', '-o', 'pid=,args='], { encoding: 'utf8', timeout: 60_000, maxBuffer: 64 * 1024 * 1024 })) {
-  if (listed.error || listed.status !== 0) throw refused(`ps gave no list of running programs, so another mover of this place cannot be ruled out: ${listed.error?.message ?? listed.status}`);
-  return String(listed.stdout).split('\n').map(line => line.trim().split(/\s+/)).filter(([pid, program, file, ...rest]) =>
-    Number(pid) !== process.pid && /^node(\.exe)?$/.test(program?.split('/').pop() ?? '') && file?.split('/').pop() === 'move-a-workshop-place.mjs' &&
-    rest.some((word, index) => word === '--pin' && rest[index + 1] === pin))
-    .map(([pid, , , ...rest]) => ({ pid: Number(pid), target: rest[rest.indexOf('--commit') + 1] ?? null }));
+export function moversRunning(pin, listed = readProcessSnapshotSync()) {
+  const uncertain=()=>{throw refused('A complete process snapshot is unavailable, so another mover of this place cannot be ruled out.');};
+  listed=checkedSnapshot(listed);
+  if(listed?.list_complete!==true||!Array.isArray(listed.programs))uncertain();
+  const node=program=>/^node(\.exe)?$/.test(String(program??'').replace(/ \(deleted\)$/,'').split('/').pop());
+  const movers=[];
+  for(const program of listed.programs) {
+    if(program.pid===process.pid||program.zombie===true||program.exited===true)continue;
+    if(program.command_complete!==true||!Array.isArray(program.argv)||!program.argv.length) {
+      // An executable path may rule out Node, and so may the name the kernel gave the program at exec (Mac p_comm, which no
+      // process can change); a display name or clipped argv may not. Dec 7 2026: one root Apple service libproc would not
+      // describe (com.apple.NRD.UpdateBrainService) refused every move on the Mac, though the kernel named it at exec.
+      // A script started by its #! line is named for the script (cut to 16 bytes), so a name the mover's own file name begins
+      // with stays unknown.
+      const executed=typeof program.executable==='string'&&program.executable?program.executable
+        :typeof program.exec_name==='string'&&program.exec_name&&!'move-a-workshop-place.mjs'.startsWith(program.exec_name)
+          ?program.exec_name:null;
+      if(!executed||node(executed)||node(program.name))uncertain();
+      continue;
+    }
+    const [binary,file,...rest]=program.argv;
+    if(!node(program.executable)&&!node(binary)&&!node(program.name))continue;
+    if(file?.split('/').pop()!=='move-a-workshop-place.mjs') {
+      // Unknown Node flag/loader forms that mention a mover are not proof of absence.
+      if(rest.some(word=>word.split('/').pop()==='move-a-workshop-place.mjs'))uncertain();
+      continue;
+    }
+    if(!rest.includes('--pin')||rest.some((word,index)=>word==='--pin'&&(typeof rest[index+1]!=='string'||rest[index+1].startsWith('--'))))uncertain();
+    if(rest.some((word,index)=>word==='--pin'&&rest[index+1]===pin))
+      movers.push({pid:program.pid,target:rest[rest.indexOf('--commit')+1]??null});
+  }
+  return movers;
 }
 
 export function move(options) {
@@ -510,11 +723,21 @@ export function move(options) {
     throw Object.assign(refused(`a mover for ${options.pin} is running (pid ${running.pid}, moving to ${running.target}); this run moves nothing`),
       { exit: 4, a_mover_is_running: running });
   }
+  if (options.store !== undefined) {
+    const tree = installTree(options);
+    const standing = switchesBefore(options);
+    const kept = { at: tree.folder };
+    const summary = { commit, tree, place: kept, kept: keep(options, kept, { names: 'folder' }), removed: [] };
+    summary.switches_fell = switchesAfter(options, standing);
+    summary.switches_retired = standing.retired;
+    return summary;
+  }
   if (at !== undefined) {
     const standing = switchesBefore(options);
     const kept = { at };
     const summary = { commit, place: kept, kept: keep(options, kept), removed: [] };
     summary.switches_fell = switchesAfter(options, standing);
+    summary.switches_retired = standing.retired;
     return summary;
   }
   const parent = join(homedir(), trees), tree = join(parent, commit), placed = join(homedir(), place), installs = join(homedir(), modules);
@@ -563,11 +786,11 @@ export function move(options) {
   whole(placed, commit);
   checks(placed);
   const summary = { commit, place: { home: `${trees}/${commit}` }, kept, modules: install, placed: { folder: placed, was }, removed: [],
-    switches_fell: switchesAfter(options, standing) };
+    switches_fell: switchesAfter(options, standing), switches_retired: standing.retired };
   // What no one reads any more goes. Runs that resolved the place the engine kept before may still be copying from it, so it
   // stays; an engine that names no place before leaves nothing this move can tell is unread among the commit folders.
   const real = path => (existsSync(path) ? realpathSync(path) : path);
-  const use = processesUse();
+  const use = (options.processes ?? processesUse)();
   if (use.unknown) summary.trees_kept_because = use.unknown;
   // A folder a running process uses stays, with what uses it; with no whole list of what processes use, nothing goes.
   const free = folder => {

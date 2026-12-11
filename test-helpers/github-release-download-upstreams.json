@@ -23,6 +23,20 @@
       }
     ]
   },
+  "tools/merge-changes-from-branches/what-this-tool-does-and-how-to-run-it.json": {
+    "third_party_github_release_downloads": [
+      {
+        "repository": "desktop/dugite-native",
+        "reason": "GitHub Desktop publishes the Git builds for macOS arm64 and Linux x64 and the SHA-256 file of each at this upstream. The card pins them so a computer with no Git can run the Git operations.",
+        "urls": [
+          "https://github.com/desktop/dugite-native/releases/download/v2.56.1/dugite-native-v2.56.1-238326e-macOS-arm64.tar.gz",
+          "https://github.com/desktop/dugite-native/releases/download/v2.56.1/dugite-native-v2.56.1-238326e-macOS-arm64.tar.gz.sha256",
+          "https://github.com/desktop/dugite-native/releases/download/v2.56.1/dugite-native-v2.56.1-238326e-ubuntu-x64.tar.gz",
+          "https://github.com/desktop/dugite-native/releases/download/v2.56.1/dugite-native-v2.56.1-238326e-ubuntu-x64.tar.gz.sha256"
+        ]
+      }
+    ]
+  },
   "tools/browse-public-page/what-this-tool-does-and-how-to-run-it.json": {
     "third_party_github_release_downloads": [
       {

@@ -12,15 +12,15 @@
 
 import { mountRecordViews, type FieldDescriptor } from '../../../../ui/show/record-views/record-views';
 import { loadScreen } from '../../../../ui/show/screen-state';
-import { recordFilter } from './record-filter';
-import { readJson, readCollectionJson } from './api';
-import { askFor, refusal } from './failure';
+import { recordFilter } from '../../../../formula-engine/show/record-filter';
+import { readJson, readCollectionJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { askFor, refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { PLACEABLE_SURFACE_MIME } from '../../../../ui/show/placeable-surface-intent/placeable-surface-intent';
-import surfaces from './screens.mjs';
-import { addressOf } from './addresses.mjs';
-import { shareAction } from './sharing-sheet';
-import { addSelectedToTrayAction } from './tray';
-import { backingOn, withBacking } from './automation-preview-source';
+import surfaces from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
+import { addressOf } from '../../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
+import { shareAction } from '../../../../open-the-sharing-sheet-for-a-record-preview-the-copy/web/src/workspace/sharing-sheet';
+import { addSelectedToTrayAction } from '../../../../send-to-a-place/web/src/workspace/tray';
+import { backingOn, withBacking } from '../../../../screens/web/src/workspace/automation-preview-source';
 import timelineLevels from '../../../../ui/show/record-views/timeline-zoom-levels.json';
 import stanceData from '../record-stance.json';
 import { answerForm, type Summary } from './decision-answer';

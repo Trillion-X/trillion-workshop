@@ -6,7 +6,7 @@ The tool carries mechanism only. Every number that shapes the spacing is the per
 
 The tool keeps nothing. The caller keeps the returned `state` (or, when `prompt_id` and `schedule_id` are given, the returned `record`) with the item and hands it back as `prior`; a prior with none of the three numbers (written before scheduling) is a new item. The policy is `policy`, or the first of `rows` whose kind is `policy_kind`. A due time is folded from the grades every time, so the grades are the only record.
 
-The cards, the grades and the spacing policy are no longer kept by this folder. The record half of `tool:practice` (the operations `add`, `due`, `grade`, `cards`, `remove` and `remind`, over the records door) became `workflow:keep-practice-cards-and-grades` (`tools/workflows/recipes/keep-practice-cards-and-grades.json` and its kit): the person's own store keeps the cards, each grade given and the policy, and the due time is still folded from the grades each time by the schedule below. The words, the mastery number and the default deck the old tool kept as DATA in `read-data/practice-cards.json` are in that recipe's `source` and `steps`. Rule a-tool-is-only-what-the-store-cannot-do.
+The cards, the grades and the spacing policy are no longer kept by this folder. The record half of `tool:practice` (the operations `add`, `due`, `grade`, `cards`, `remove` and `remind`, over the records door) became `workflow:keep-practice-cards-and-grades` (`workflow:keep-practice-cards-and-grades` and its kit): the person's own store keeps the cards, each grade given and the policy, and the due time is still folded from the grades each time by the schedule below. The words, the mastery number and the default deck the old tool kept as DATA in `read-data/practice-cards.json` are in that recipe's `source` and `steps`. Rule a-tool-is-only-what-the-store-cannot-do.
 
 ## Files
 
@@ -88,3 +88,9 @@ The record half of `tool:practice` left this folder for `workflow:keep-practice-
 The scheduling (`review-schedule.mjs`, `tool:schedule-next-review`, `tool:list-what-is-due`) is unchanged, except that `tool:list-what-is-due` now also returns each item's `lapse_count`.
 
 Four things the first tool did that the first move left out are in the recipe again, each proved by its prove step: a daily 09:00 reminder (the recipe's `daily-reminder` wake) and a remind that tells the person once a day through `workflow:tell-the-person` (key `practice:<date>`), the mean mastery in a cards read with mastery 0 for a card that just lapsed, a card added again keeping its `source_ref` unless given null, and an optional `max_cards` cap (the old tool's 2000 was a fixed number; here it is the person's input).
+
+## How its tests run
+
+`package.json` names this tool's own test command, `npm test` here (the Workshop's `npm test` runs it in this folder,
+test-helpers/run-each-tools-tests.mjs). Its `.test.ts` files that import `vitest` run with vitest: its `vitest` field names them
+(test-helpers/vitest-config.mjs reads it), and `package-lock.json` pins vitest; its other tests run with `node --test`, as the script names them.

@@ -10,9 +10,11 @@
 ObjC.import('Foundation');
 ObjC.bindFunction('proc_listallpids', ['int', ['void *', 'int']]);
 ObjC.bindFunction('proc_name', ['int', ['int', 'void *', 'unsigned int']]);
+ObjC.bindFunction('proc_pidpath', ['int', ['int', 'void *', 'unsigned int']]);
 ObjC.bindFunction('proc_pid_rusage', ['int', ['int', 'int', 'void *']]);
 ObjC.bindFunction('proc_pidinfo', ['int', ['int', 'int', 'unsigned long long', 'void *', 'int']]);
 ObjC.bindFunction('getsid', ['int', ['int']]);
+ObjC.bindFunction('__error', ['void *', []]);
 ObjC.bindFunction('mach_timebase_info', ['int', ['void *']]);
 ObjC.bindFunction('sysctl', ['int', ['void *', 'unsigned int', 'void *', 'void *', 'void *', 'unsigned long']]);
 
@@ -24,7 +26,8 @@ const USER_TIME_AT = 16;
 const SYSTEM_TIME_AT = 16 + 8;
 const RESIDENT_AT = 16 + 6 * 8;
 const FOOTPRINT_AT = 16 + 7 * 8;
-// proc_bsdinfo (sys/proc_info.h, PROC_PIDTBSDINFO = 3): pbi_ppid at 16, pbi_start_tvsec at 120, pbi_start_tvusec at 128.
+// proc_bsdinfo (sys/proc_info.h, PROC_PIDTBSDINFO = 3): status at 4, uid at 20,
+// pbi_ppid at 16, pbi_start_tvsec at 120, pbi_start_tvusec at 128.
 const PROC_PIDTBSDINFO = 3;
 const BSDINFO_SIZE = 136;
 const PARENT_AT = 16;
@@ -95,17 +98,135 @@ function commandOf(pid, most, area) {
   return words.length ? words.join(' ') : null;
 }
 
+// Ranges of exactly argc arguments. A missing terminator never counts as a
+// complete argument, and bytes after argc (the environment) are not inspected.
+function argumentRanges(bytes) {
+  if(bytes.length<4)return {ranges:[],complete:false};
+  const count=unsigned(bytes.slice(0,4));
+  if(count>65536)return {ranges:[],complete:false};
+  let at=4;
+  while(at<bytes.length&&bytes[at]!==0)at++;
+  if(at===bytes.length)return {ranges:[],complete:false};
+  while(at<bytes.length&&bytes[at]===0)at++;
+  const ranges=[];
+  for(let n=0;n<count;n++) {
+    const start=at;
+    while(at<bytes.length&&bytes[at]!==0)at++;
+    if(at===bytes.length)return {ranges,complete:false};
+    ranges.push([start,at-start]);at++;
+  }
+  return {ranges,complete:true};
+}
+
+// KERN_PROCARGS2 fills one buffer with argv followed by the environment. Copy
+// a short prefix through the Objective-C bridge, and grow it only until argc
+// complete arguments are present. The final prefix can still reach the same
+// limit, so a long argument never becomes a falsely complete command.
+function argumentRangesIn(length, readPrefix) {
+  let size = Math.min(256, length);
+  for (;;) {
+    const parsed = argumentRanges(readPrefix(size));
+    if (parsed.complete || size === length) return parsed;
+    size = Math.min(length, size * 4);
+  }
+}
+
+function argumentsOf(pid,most,area) {
+  const unknown={argv:null,command_complete:false};
+  if(!area||!area.length)return unknown;
+  const size=dataOf(littleEndian(area.length,8));
+  const asked=dataOf([...littleEndian(CTL_KERN,4),...littleEndian(KERN_PROCARGS2,4),...littleEndian(pid,4)]);
+  if($.sysctl(asked.mutableBytes,3,area.mutableBytes,size.mutableBytes,null,0)!==0)return unknown;
+  const length=Math.min(unsigned(bytesOf(size,0,8)),most,area.length);
+  const parsed=argumentRangesIn(length,size=>bytesOf(area,0,size));
+  if(!parsed.complete)return unknown;
+  try {
+    const argv=parsed.ranges.map(([at,length])=>textOf(area,at,length));
+    return argv.every(x=>typeof x==='string')?{argv,command_complete:true}:unknown;
+  } catch {return unknown;}
+}
+
+// sysctl { CTL_KERN, KERN_PROC, KERN_PROC_PID, pid } answers one struct kinfo_proc (648 bytes on arm64 and x86_64) for
+// any process without privilege, even one libproc will not describe (Dec 7 2026, 10:5x PM CST: pid 14881, root's
+// com.apple.NRD.UpdateBrainService, gave libproc no name, path, BSD info or arguments, and every Workshop move on this Mac
+// refused because of it). Its p_comm (offset 243, 17 bytes) is the name of the file the kernel executed: the kernel sets it
+// at exec and a process has no call to change it, so it is the same evidence as the executable path's last name. p_ruid is
+// at 392. A pid that has gone answers 0 bytes, which says nothing.
+const KERN_PROC = 14;
+const KERN_PROC_PID = 1;
+const KINFO_PROC_SIZE = 648;
+const KINFO_COMM_AT = 243;
+const KINFO_COMM_BYTES = 17;
+const KINFO_RUID_AT = 392;
+function kernelFacts(pid) {
+  const none={exec_name:null,kernel_uid:null};
+  const info=$.NSMutableData.dataWithLength(KINFO_PROC_SIZE);
+  const size=dataOf(littleEndian(KINFO_PROC_SIZE,8));
+  const asked=dataOf([...littleEndian(CTL_KERN,4),...littleEndian(KERN_PROC,4),...littleEndian(KERN_PROC_PID,4),...littleEndian(pid,4)]);
+  if($.sysctl(asked.mutableBytes,4,info.mutableBytes,size.mutableBytes,null,0)!==0)return none;
+  if(unsigned(bytesOf(size,0,8))!==KINFO_PROC_SIZE)return none;
+  return kinfoFacts(bytesOf(info,0,KINFO_PROC_SIZE));
+}
+function kinfoFacts(bytes) {
+  if(!bytes||bytes.length!==KINFO_PROC_SIZE)return {exec_name:null,kernel_uid:null};
+  const comm=bytes.slice(KINFO_COMM_AT,KINFO_COMM_AT+KINFO_COMM_BYTES);
+  const end=comm.indexOf(0);
+  // Only a terminated, printable ASCII name is a name; anything else says nothing.
+  const name=end>0&&comm.slice(0,end).every(b=>b>=0x20&&b<0x7f)?String.fromCharCode(...comm.slice(0,end)):null;
+  return {exec_name:name,kernel_uid:unsigned(bytes.slice(KINFO_RUID_AT,KINFO_RUID_AT+4))};
+}
+
+// The same kernel layout used by mac-process-inspection.py. Only SZOMB=5
+// proves a listed task cannot execute. Failed reads never imply a dead task.
+function bsdSnapshotFacts(bytes) {
+  if(!bytes||bytes.length!==BSDINFO_SIZE)return {process_state:null,uid:null,zombie:false};
+  const process_state=unsigned(bytes.slice(4,8)),uid=unsigned(bytes.slice(20,24));
+  return {process_state,uid,zombie:process_state===5};
+}
+
+// getsid is already a canonical reader primitive. In Darwin kern_prot.c,
+// ESRCH means proc_find found no live process. EPERM and every other failure
+// stay unknown. Read only this call's errno, never arbitrary process memory.
+function lastErrno() {
+  try {return unsigned(bytesOf($.NSData.dataWithBytesLength($.__error(),4),0,4));}
+  catch {return null;}
+}
+function existenceResult(session,error) {
+  return session>0?'present':session<0&&error===3?'absent':'unknown';
+}
+
+function processIds(snapshot) {
+  let capacity=MOST;
+  if(snapshot) {
+    const count=$.proc_listallpids(null,0);
+    if(count<=0)return {pids:null,found:0,complete:false};
+    capacity=Math.max(256,count+256);
+  }
+  for(let attempt=0;attempt<4;attempt++) {
+    if(capacity>1048576)return {pids:null,found:0,complete:false};
+    const pids=$.NSMutableData.dataWithLength(capacity*4);
+    const found=$.proc_listallpids(pids.mutableBytes,capacity*4);
+    if(found>=0&&found<capacity)return {pids,found,complete:true};
+    if(!snapshot||found<0)return {pids,found:Math.max(0,Math.min(found,capacity)),complete:false};
+    capacity=Math.max(capacity*2,found+256);
+  }
+  return {pids:null,found:0,complete:false};
+}
+
 function run(argv) {
+  const snapshot=argv[0]==='snapshot';
   const commandBytes = argv[0] === 'commands' ? Number(argv[1]) : 0;
-  const pids = $.NSMutableData.dataWithLength(MOST * 4);
-  const found = $.proc_listallpids(pids.mutableBytes, MOST * 4);
+  const listed=processIds(snapshot),{pids,found}=listed;
   const name = $.NSMutableData.dataWithLength(256);
   const usage = $.NSMutableData.dataWithLength(512);
   const info = $.NSMutableData.dataWithLength(BSDINFO_SIZE);
   const timebase = $.NSMutableData.dataWithLength(8);
   $.mach_timebase_info(timebase.mutableBytes);
   const ticksToMs = unsigned(bytesOf(timebase, 0, 4)) / unsigned(bytesOf(timebase, 4, 4)) / 1e6;
-  const area = commandBytes > 0 ? $.NSMutableData.dataWithLength(largestArea()) : null;
+  const maxArguments=snapshot?Number(argv[1]):commandBytes;
+  const areaSize=maxArguments>0?largestArea():0;
+  const area=areaSize>0&&areaSize<=2*1024*1024?$.NSMutableData.dataWithLength(areaSize):null;
+  const executable=snapshot?$.NSMutableData.dataWithLength(4096):null;
   const programs = [];
   for (let i = 0; i < Math.max(found, 0); i += 1) {
     const pid = unsigned(bytesOf(pids, i * 4, 4));
@@ -121,8 +242,22 @@ function run(argv) {
       session_id: session > 0 ? session : null,
       started_at_ms: known ? unsigned(bytesOf(info, START_SECONDS_AT, 8)) * 1000 + Math.floor(unsigned(bytesOf(info, START_MICROSECONDS_AT, 8)) / 1000) : null,
       cpu_ms: read ? Math.round((unsigned(bytesOf(usage, USER_TIME_AT, 8)) + unsigned(bytesOf(usage, SYSTEM_TIME_AT, 8))) * ticksToMs) : null };
-    if (area) program.command = area.length ? commandOf(pid, commandBytes, area) : null;
+    if (area&&!snapshot) program.command = area.length ? commandOf(pid, commandBytes, area) : null;
+    if(snapshot) {
+      delete program.command;
+      Object.assign(program,bsdSnapshotFacts(known?bytesOf(info,0,BSDINFO_SIZE):null));
+      const length=$.proc_pidpath(pid,executable.mutableBytes,4096);
+      program.executable=length>0&&length<4096?textOf(executable,0,length).replace(/\0$/,''):null;
+      Object.assign(program,argumentsOf(pid,maxArguments,area));
+      if(!program.zombie&&!program.executable&&!program.command_complete) {
+        const sid=$.getsid(pid),error=sid<0?lastErrno():null;
+        program.existence=existenceResult(sid,error);
+        program.existence_errno=error;
+        program.exited=program.existence==='absent';
+        if(!program.exited)Object.assign(program,kernelFacts(pid));
+      }
+    }
     programs.push(program);
   }
-  return JSON.stringify({ listed: found >= 0, programs });
+  return JSON.stringify({ listed: listed.complete, list_complete:listed.complete, programs });
 }

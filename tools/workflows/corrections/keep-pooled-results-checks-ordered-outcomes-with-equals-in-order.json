@@ -1,0 +1,1633 @@
+{
+  "recipe": "workflow:keep-pooled-results",
+  "source_key": "keep_pooled_results_checks_ordered_outcomes_with_equals_in_order",
+  "why": "A covers check whose one listed value is the whole expected list never holds when the values at its path are a list of words (no word is a list), so a step answered exactly as its intent says was refused: workflow:keep-my-calendar-tasks-and-proposals run 1796847504-45181060757000, prove, outcomes kept, repeated, kept, kept, repeated, refused, kept, repeated, kept, refused, kept, kept, kept, refused, refused, kept, repeated, kept, kept, repeated (the expected list itself) refused twice (Dec 9 2026). The rule becomes equals-in-order: the values at the path are exactly the listed values, in order and number.",
+  "steps": [
+    {
+      "step": "prove",
+      "original_step_sha256": "8b7e345faeae54d2b72ca76ffa640d6a0b6e3e843267e7cc4c492984a1fa42e0",
+      "corrected_step_sha256": "32a5280f5e3c320e9a64218ef32eea988f49bce545dc5e0a56b8b9b7db2ecd1d",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "context",
+            "checks",
+            "0"
+          ],
+          "value_before": {
+            "kind": "covers",
+            "path": [
+              "this",
+              "answers"
+            ],
+            "says": "Each attempt gives the answer the intent says: a shared situation is written and read back; a result is written once at the situation's version, and the same address written again conflicts; a batch whose precondition is a stale version of the situation writes nothing; a result for a situation that is not there conflicts; a result at a shared situation is written; a contributor's rows are listed, removed by a batch, and gone; the other contributor's row is kept",
+            "values": [
+              [
+                "written",
+                {
+                  "value": {
+                    "day": "2026-11-01",
+                    "entry": {
+                      "what": "A made-up shared situation"
+                    },
+                    "embedding": [
+                      1,
+                      0,
+                      0
+                    ]
+                  },
+                  "version": 1
+                },
+                "written",
+                "conflict",
+                "conflict",
+                null,
+                "conflict",
+                "written",
+                [
+                  {
+                    "address": "record:pooled-result:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:00000000-0000-4000-8000-000000000001",
+                    "version": 1
+                  }
+                ],
+                "written",
+                [],
+                {
+                  "value": {
+                    "day": "2026-11-01",
+                    "worked": 0,
+                    "embedding": [
+                      1,
+                      0,
+                      0
+                    ],
+                    "situation": "sample-situation-1",
+                    "contributor": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                  },
+                  "version": 1
+                },
+                "refused",
+                "refused",
+                "refused",
+                "written",
+                "refused"
+              ]
+            ]
+          },
+          "value_after": {
+            "kind": "equals-in-order",
+            "path": [
+              "this",
+              "answers"
+            ],
+            "says": "Each attempt gives the answer the intent says: a shared situation is written and read back; a result is written once at the situation's version, and the same address written again conflicts; a batch whose precondition is a stale version of the situation writes nothing; a result for a situation that is not there conflicts; a result at a shared situation is written; a contributor's rows are listed, removed by a batch, and gone; the other contributor's row is kept",
+            "values": [
+              "written",
+              {
+                "value": {
+                  "day": "2026-11-01",
+                  "entry": {
+                    "what": "A made-up shared situation"
+                  },
+                  "embedding": [
+                    1,
+                    0,
+                    0
+                  ]
+                },
+                "version": 1
+              },
+              "written",
+              "conflict",
+              "conflict",
+              null,
+              "conflict",
+              "written",
+              [
+                {
+                  "address": "record:pooled-result:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:00000000-0000-4000-8000-000000000001",
+                  "version": 1
+                }
+              ],
+              "written",
+              [],
+              {
+                "value": {
+                  "day": "2026-11-01",
+                  "worked": 0,
+                  "embedding": [
+                    1,
+                    0,
+                    0
+                  ],
+                  "situation": "sample-situation-1",
+                  "contributor": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                },
+                "version": 1
+              },
+              "refused",
+              "refused",
+              "refused",
+              "written",
+              "refused"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "prove#checks",
+      "original_step_sha256": "56478741c661b84a8794f74af2fc907b4136f3547dc9632648a02b9191a28f92",
+      "corrected_step_sha256": "fbd1998ff750f2e5f6937022b28200efeab31162f25671218a107e07cc2edb69",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "held",
+            "0"
+          ],
+          "value_before": {
+            "take": "all",
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove",
+              "answers"
+            ],
+            "transform": [
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$v",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$v",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.type_of"
+                      },
+                      {
+                        "op": "op:core.equals",
+                        "args": {
+                          "value": "string"
+                        }
+                      },
+                      {
+                        "op": "op:core.if",
+                        "args": {
+                          "else": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            }
+                          },
+                          "then": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.to_string"
+                              },
+                              {
+                                "op": "op:core.trim"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.concat_arrays",
+                "args": {
+                  "value": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "literal",
+                      "value": [
+                        [
+                          "written",
+                          {
+                            "value": {
+                              "day": "2026-11-01",
+                              "entry": {
+                                "what": "A made-up shared situation"
+                              },
+                              "embedding": [
+                                1,
+                                0,
+                                0
+                              ]
+                            },
+                            "version": 1
+                          },
+                          "written",
+                          "conflict",
+                          "conflict",
+                          null,
+                          "conflict",
+                          "written",
+                          [
+                            {
+                              "address": "record:pooled-result:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:00000000-0000-4000-8000-000000000001",
+                              "version": 1
+                            }
+                          ],
+                          "written",
+                          [],
+                          {
+                            "value": {
+                              "day": "2026-11-01",
+                              "worked": 0,
+                              "embedding": [
+                                1,
+                                0,
+                                0
+                              ],
+                              "situation": "sample-situation-1",
+                              "contributor": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                            },
+                            "version": 1
+                          },
+                          "refused",
+                          "refused",
+                          "refused",
+                          "written",
+                          "refused"
+                        ]
+                      ]
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$v",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.type_of"
+                              },
+                              {
+                                "op": "op:core.equals",
+                                "args": {
+                                  "value": "string"
+                                }
+                              },
+                              {
+                                "op": "op:core.if",
+                                "args": {
+                                  "else": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    }
+                                  },
+                                  "then": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.to_string"
+                                      },
+                                      {
+                                        "op": "op:core.trim"
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.array_unique"
+              },
+              {
+                "op": "op:core.array_length"
+              },
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": {
+                    "take": "all",
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "prove",
+                      "answers"
+                    ],
+                    "transform": [
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$v",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.type_of"
+                              },
+                              {
+                                "op": "op:core.equals",
+                                "args": {
+                                  "value": "string"
+                                }
+                              },
+                              {
+                                "op": "op:core.if",
+                                "args": {
+                                  "else": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    }
+                                  },
+                                  "then": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.to_string"
+                                      },
+                                      {
+                                        "op": "op:core.trim"
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "op": "op:core.array_unique"
+                      },
+                      {
+                        "op": "op:core.array_length"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "value_after": {
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove",
+              "answers"
+            ],
+            "take": "all",
+            "transform": [
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": [
+                    "written",
+                    {
+                      "value": {
+                        "day": "2026-11-01",
+                        "entry": {
+                          "what": "A made-up shared situation"
+                        },
+                        "embedding": [
+                          1,
+                          0,
+                          0
+                        ]
+                      },
+                      "version": 1
+                    },
+                    "written",
+                    "conflict",
+                    "conflict",
+                    null,
+                    "conflict",
+                    "written",
+                    [
+                      {
+                        "address": "record:pooled-result:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:00000000-0000-4000-8000-000000000001",
+                        "version": 1
+                      }
+                    ],
+                    "written",
+                    [],
+                    {
+                      "value": {
+                        "day": "2026-11-01",
+                        "worked": 0,
+                        "embedding": [
+                          1,
+                          0,
+                          0
+                        ],
+                        "situation": "sample-situation-1",
+                        "contributor": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                      },
+                      "version": 1
+                    },
+                    "refused",
+                    "refused",
+                    "refused",
+                    "written",
+                    "refused"
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "prove#wrong",
+      "original_step_sha256": "665209a05d46d3e8a5fd116aab4b30187c1f153cd2e1e20a74373ad9c8816ef4",
+      "corrected_step_sha256": "4b77c9b832ab531c01b2851a56f4a45ea282fa2e620e39150e1ae739d75d56e3",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "problems",
+            "0",
+            "wrong"
+          ],
+          "value_before": {
+            "$kind": "binding",
+            "select": {
+              "from": "literal",
+              "value": [
+                [
+                  "written",
+                  {
+                    "value": {
+                      "day": "2026-11-01",
+                      "entry": {
+                        "what": "A made-up shared situation"
+                      },
+                      "embedding": [
+                        1,
+                        0,
+                        0
+                      ]
+                    },
+                    "version": 1
+                  },
+                  "written",
+                  "conflict",
+                  "conflict",
+                  null,
+                  "conflict",
+                  "written",
+                  [
+                    {
+                      "address": "record:pooled-result:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:00000000-0000-4000-8000-000000000001",
+                      "version": 1
+                    }
+                  ],
+                  "written",
+                  [],
+                  {
+                    "value": {
+                      "day": "2026-11-01",
+                      "worked": 0,
+                      "embedding": [
+                        1,
+                        0,
+                        0
+                      ],
+                      "situation": "sample-situation-1",
+                      "contributor": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                    },
+                    "version": 1
+                  },
+                  "refused",
+                  "refused",
+                  "refused",
+                  "written",
+                  "refused"
+                ]
+              ]
+            },
+            "transform": [
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$v",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$v",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.type_of"
+                      },
+                      {
+                        "op": "op:core.equals",
+                        "args": {
+                          "value": "string"
+                        }
+                      },
+                      {
+                        "op": "op:core.if",
+                        "args": {
+                          "else": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            }
+                          },
+                          "then": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.to_string"
+                              },
+                              {
+                                "op": "op:core.trim"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.filter_where",
+                "args": {
+                  "predicate": [
+                    {
+                      "op": "op:core.in_list",
+                      "args": {
+                        "values": {
+                          "take": "all",
+                          "$kind": "binding",
+                          "values": [
+                            "steps",
+                            "prove",
+                            "answers"
+                          ],
+                          "transform": [
+                            {
+                              "op": "op:core.map_to_nodes",
+                              "args": {
+                                "item_var": "$v",
+                                "template": {
+                                  "$kind": "binding",
+                                  "select": {
+                                    "key": "$v",
+                                    "from": "vars"
+                                  },
+                                  "transform": [
+                                    {
+                                      "op": "op:core.type_of"
+                                    },
+                                    {
+                                      "op": "op:core.equals",
+                                      "args": {
+                                        "value": "string"
+                                      }
+                                    },
+                                    {
+                                      "op": "op:core.if",
+                                      "args": {
+                                        "else": {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "key": "$v",
+                                            "from": "vars"
+                                          }
+                                        },
+                                        "then": {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "key": "$v",
+                                            "from": "vars"
+                                          },
+                                          "transform": [
+                                            {
+                                              "op": "op:core.to_string"
+                                            },
+                                            {
+                                              "op": "op:core.trim"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "op": "op:core.not"
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "op:core.array_unique"
+              },
+              {
+                "op": "op:core.take",
+                "args": {
+                  "count": 8
+                }
+              },
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$value",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$value",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.stringify",
+                        "args": {
+                          "format": "json"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "value_after": {
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove",
+              "answers"
+            ],
+            "take": "all",
+            "transform": [
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": [
+                    "written",
+                    {
+                      "value": {
+                        "day": "2026-11-01",
+                        "entry": {
+                          "what": "A made-up shared situation"
+                        },
+                        "embedding": [
+                          1,
+                          0,
+                          0
+                        ]
+                      },
+                      "version": 1
+                    },
+                    "written",
+                    "conflict",
+                    "conflict",
+                    null,
+                    "conflict",
+                    "written",
+                    [
+                      {
+                        "address": "record:pooled-result:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:00000000-0000-4000-8000-000000000001",
+                        "version": 1
+                      }
+                    ],
+                    "written",
+                    [],
+                    {
+                      "value": {
+                        "day": "2026-11-01",
+                        "worked": 0,
+                        "embedding": [
+                          1,
+                          0,
+                          0
+                        ],
+                        "situation": "sample-situation-1",
+                        "contributor": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                      },
+                      "version": 1
+                    },
+                    "refused",
+                    "refused",
+                    "refused",
+                    "written",
+                    "refused"
+                  ]
+                }
+              },
+              {
+                "op": "op:core.if",
+                "args": {
+                  "then": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "literal",
+                      "value": []
+                    }
+                  },
+                  "else": {
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "prove",
+                      "answers"
+                    ],
+                    "take": "all"
+                  }
+                }
+              },
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$value",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "vars",
+                      "key": "$value"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.stringify",
+                        "args": {
+                          "format": "json"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "prove#again",
+      "original_step_sha256": "fccd1cfd9c6f811d573a3f05b500febd7b40197675dd906b24c6be6c16cc3f7a",
+      "corrected_step_sha256": "91edca64bce0cc3f968203a5a53222db49704931c3d9e3d93d4d9f0822c97340",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "context",
+            "checks",
+            "0"
+          ],
+          "value_before": {
+            "kind": "covers",
+            "path": [
+              "this",
+              "answers"
+            ],
+            "says": "Each attempt gives the answer the intent says: a shared situation is written and read back; a result is written once at the situation's version, and the same address written again conflicts; a batch whose precondition is a stale version of the situation writes nothing; a result for a situation that is not there conflicts; a result at a shared situation is written; a contributor's rows are listed, removed by a batch, and gone; the other contributor's row is kept",
+            "values": [
+              [
+                "written",
+                {
+                  "value": {
+                    "day": "2026-11-01",
+                    "entry": {
+                      "what": "A made-up shared situation"
+                    },
+                    "embedding": [
+                      1,
+                      0,
+                      0
+                    ]
+                  },
+                  "version": 1
+                },
+                "written",
+                "conflict",
+                "conflict",
+                null,
+                "conflict",
+                "written",
+                [
+                  {
+                    "address": "record:pooled-result:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:00000000-0000-4000-8000-000000000001",
+                    "version": 1
+                  }
+                ],
+                "written",
+                [],
+                {
+                  "value": {
+                    "day": "2026-11-01",
+                    "worked": 0,
+                    "embedding": [
+                      1,
+                      0,
+                      0
+                    ],
+                    "situation": "sample-situation-1",
+                    "contributor": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                  },
+                  "version": 1
+                },
+                "refused",
+                "refused",
+                "refused",
+                "written",
+                "refused"
+              ]
+            ]
+          },
+          "value_after": {
+            "kind": "equals-in-order",
+            "path": [
+              "this",
+              "answers"
+            ],
+            "says": "Each attempt gives the answer the intent says: a shared situation is written and read back; a result is written once at the situation's version, and the same address written again conflicts; a batch whose precondition is a stale version of the situation writes nothing; a result for a situation that is not there conflicts; a result at a shared situation is written; a contributor's rows are listed, removed by a batch, and gone; the other contributor's row is kept",
+            "values": [
+              "written",
+              {
+                "value": {
+                  "day": "2026-11-01",
+                  "entry": {
+                    "what": "A made-up shared situation"
+                  },
+                  "embedding": [
+                    1,
+                    0,
+                    0
+                  ]
+                },
+                "version": 1
+              },
+              "written",
+              "conflict",
+              "conflict",
+              null,
+              "conflict",
+              "written",
+              [
+                {
+                  "address": "record:pooled-result:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:00000000-0000-4000-8000-000000000001",
+                  "version": 1
+                }
+              ],
+              "written",
+              [],
+              {
+                "value": {
+                  "day": "2026-11-01",
+                  "worked": 0,
+                  "embedding": [
+                    1,
+                    0,
+                    0
+                  ],
+                  "situation": "sample-situation-1",
+                  "contributor": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                },
+                "version": 1
+              },
+              "refused",
+              "refused",
+              "refused",
+              "written",
+              "refused"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "prove#again#checks",
+      "original_step_sha256": "4f68d092bf00cf15788eb65516b90d5edf4783b947ad389caaecefbb5ecaac3b",
+      "corrected_step_sha256": "b884a108377207b4c3c2e24470cd6174f69387dd37a801d6b603274035425fde",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "held",
+            "0"
+          ],
+          "value_before": {
+            "take": "all",
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove#again",
+              "answers"
+            ],
+            "transform": [
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$v",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$v",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.type_of"
+                      },
+                      {
+                        "op": "op:core.equals",
+                        "args": {
+                          "value": "string"
+                        }
+                      },
+                      {
+                        "op": "op:core.if",
+                        "args": {
+                          "else": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            }
+                          },
+                          "then": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.to_string"
+                              },
+                              {
+                                "op": "op:core.trim"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.concat_arrays",
+                "args": {
+                  "value": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "literal",
+                      "value": [
+                        [
+                          "written",
+                          {
+                            "value": {
+                              "day": "2026-11-01",
+                              "entry": {
+                                "what": "A made-up shared situation"
+                              },
+                              "embedding": [
+                                1,
+                                0,
+                                0
+                              ]
+                            },
+                            "version": 1
+                          },
+                          "written",
+                          "conflict",
+                          "conflict",
+                          null,
+                          "conflict",
+                          "written",
+                          [
+                            {
+                              "address": "record:pooled-result:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:00000000-0000-4000-8000-000000000001",
+                              "version": 1
+                            }
+                          ],
+                          "written",
+                          [],
+                          {
+                            "value": {
+                              "day": "2026-11-01",
+                              "worked": 0,
+                              "embedding": [
+                                1,
+                                0,
+                                0
+                              ],
+                              "situation": "sample-situation-1",
+                              "contributor": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                            },
+                            "version": 1
+                          },
+                          "refused",
+                          "refused",
+                          "refused",
+                          "written",
+                          "refused"
+                        ]
+                      ]
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$v",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.type_of"
+                              },
+                              {
+                                "op": "op:core.equals",
+                                "args": {
+                                  "value": "string"
+                                }
+                              },
+                              {
+                                "op": "op:core.if",
+                                "args": {
+                                  "else": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    }
+                                  },
+                                  "then": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.to_string"
+                                      },
+                                      {
+                                        "op": "op:core.trim"
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.array_unique"
+              },
+              {
+                "op": "op:core.array_length"
+              },
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": {
+                    "take": "all",
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "prove#again",
+                      "answers"
+                    ],
+                    "transform": [
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$v",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.type_of"
+                              },
+                              {
+                                "op": "op:core.equals",
+                                "args": {
+                                  "value": "string"
+                                }
+                              },
+                              {
+                                "op": "op:core.if",
+                                "args": {
+                                  "else": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    }
+                                  },
+                                  "then": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.to_string"
+                                      },
+                                      {
+                                        "op": "op:core.trim"
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "op": "op:core.array_unique"
+                      },
+                      {
+                        "op": "op:core.array_length"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "value_after": {
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove#again",
+              "answers"
+            ],
+            "take": "all",
+            "transform": [
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": [
+                    "written",
+                    {
+                      "value": {
+                        "day": "2026-11-01",
+                        "entry": {
+                          "what": "A made-up shared situation"
+                        },
+                        "embedding": [
+                          1,
+                          0,
+                          0
+                        ]
+                      },
+                      "version": 1
+                    },
+                    "written",
+                    "conflict",
+                    "conflict",
+                    null,
+                    "conflict",
+                    "written",
+                    [
+                      {
+                        "address": "record:pooled-result:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:00000000-0000-4000-8000-000000000001",
+                        "version": 1
+                      }
+                    ],
+                    "written",
+                    [],
+                    {
+                      "value": {
+                        "day": "2026-11-01",
+                        "worked": 0,
+                        "embedding": [
+                          1,
+                          0,
+                          0
+                        ],
+                        "situation": "sample-situation-1",
+                        "contributor": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                      },
+                      "version": 1
+                    },
+                    "refused",
+                    "refused",
+                    "refused",
+                    "written",
+                    "refused"
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "prove#again#wrong",
+      "original_step_sha256": "560f43bbf64f27f06e9f5f21d2e328dc52bbbb5de4299d352d7b490af9f21620",
+      "corrected_step_sha256": "c48dd33fe95aef338b8c9b4bea269b711121e8e930c66aa1ce8cb2891e150561",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "problems",
+            "0",
+            "wrong"
+          ],
+          "value_before": {
+            "$kind": "binding",
+            "select": {
+              "from": "literal",
+              "value": [
+                [
+                  "written",
+                  {
+                    "value": {
+                      "day": "2026-11-01",
+                      "entry": {
+                        "what": "A made-up shared situation"
+                      },
+                      "embedding": [
+                        1,
+                        0,
+                        0
+                      ]
+                    },
+                    "version": 1
+                  },
+                  "written",
+                  "conflict",
+                  "conflict",
+                  null,
+                  "conflict",
+                  "written",
+                  [
+                    {
+                      "address": "record:pooled-result:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:00000000-0000-4000-8000-000000000001",
+                      "version": 1
+                    }
+                  ],
+                  "written",
+                  [],
+                  {
+                    "value": {
+                      "day": "2026-11-01",
+                      "worked": 0,
+                      "embedding": [
+                        1,
+                        0,
+                        0
+                      ],
+                      "situation": "sample-situation-1",
+                      "contributor": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                    },
+                    "version": 1
+                  },
+                  "refused",
+                  "refused",
+                  "refused",
+                  "written",
+                  "refused"
+                ]
+              ]
+            },
+            "transform": [
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$v",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$v",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.type_of"
+                      },
+                      {
+                        "op": "op:core.equals",
+                        "args": {
+                          "value": "string"
+                        }
+                      },
+                      {
+                        "op": "op:core.if",
+                        "args": {
+                          "else": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            }
+                          },
+                          "then": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.to_string"
+                              },
+                              {
+                                "op": "op:core.trim"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.filter_where",
+                "args": {
+                  "predicate": [
+                    {
+                      "op": "op:core.in_list",
+                      "args": {
+                        "values": {
+                          "take": "all",
+                          "$kind": "binding",
+                          "values": [
+                            "steps",
+                            "prove#again",
+                            "answers"
+                          ],
+                          "transform": [
+                            {
+                              "op": "op:core.map_to_nodes",
+                              "args": {
+                                "item_var": "$v",
+                                "template": {
+                                  "$kind": "binding",
+                                  "select": {
+                                    "key": "$v",
+                                    "from": "vars"
+                                  },
+                                  "transform": [
+                                    {
+                                      "op": "op:core.type_of"
+                                    },
+                                    {
+                                      "op": "op:core.equals",
+                                      "args": {
+                                        "value": "string"
+                                      }
+                                    },
+                                    {
+                                      "op": "op:core.if",
+                                      "args": {
+                                        "else": {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "key": "$v",
+                                            "from": "vars"
+                                          }
+                                        },
+                                        "then": {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "key": "$v",
+                                            "from": "vars"
+                                          },
+                                          "transform": [
+                                            {
+                                              "op": "op:core.to_string"
+                                            },
+                                            {
+                                              "op": "op:core.trim"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "op": "op:core.not"
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "op:core.array_unique"
+              },
+              {
+                "op": "op:core.take",
+                "args": {
+                  "count": 8
+                }
+              },
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$value",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$value",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.stringify",
+                        "args": {
+                          "format": "json"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "value_after": {
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove#again",
+              "answers"
+            ],
+            "take": "all",
+            "transform": [
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": [
+                    "written",
+                    {
+                      "value": {
+                        "day": "2026-11-01",
+                        "entry": {
+                          "what": "A made-up shared situation"
+                        },
+                        "embedding": [
+                          1,
+                          0,
+                          0
+                        ]
+                      },
+                      "version": 1
+                    },
+                    "written",
+                    "conflict",
+                    "conflict",
+                    null,
+                    "conflict",
+                    "written",
+                    [
+                      {
+                        "address": "record:pooled-result:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:00000000-0000-4000-8000-000000000001",
+                        "version": 1
+                      }
+                    ],
+                    "written",
+                    [],
+                    {
+                      "value": {
+                        "day": "2026-11-01",
+                        "worked": 0,
+                        "embedding": [
+                          1,
+                          0,
+                          0
+                        ],
+                        "situation": "sample-situation-1",
+                        "contributor": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                      },
+                      "version": 1
+                    },
+                    "refused",
+                    "refused",
+                    "refused",
+                    "written",
+                    "refused"
+                  ]
+                }
+              },
+              {
+                "op": "op:core.if",
+                "args": {
+                  "then": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "literal",
+                      "value": []
+                    }
+                  },
+                  "else": {
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "prove#again",
+                      "answers"
+                    ],
+                    "take": "all"
+                  }
+                }
+              },
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$value",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "vars",
+                      "key": "$value"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.stringify",
+                        "args": {
+                          "format": "json"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

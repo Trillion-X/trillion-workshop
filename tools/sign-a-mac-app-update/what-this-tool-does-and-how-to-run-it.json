@@ -5,6 +5,17 @@
   "records": [
     {
       "payload": {
+        "uses_tools": [
+          "trillion-workshop/browse-and-upload-my-files",
+          "trillion-workshop/browse-public-page",
+          "trillion-workshop/content-identity",
+          "trillion-workshop/records-door",
+          "trillion-workshop/refuse-requests-to-private-addresses",
+          "trillion-workshop/run-sql-in-my-database",
+          "trillion-workshop/social-posts",
+          "trillion-workshop/watch-my-sources",
+          "trillion-workshop/workflows"
+        ],
         "kind": "ai-tool-descriptor",
         "status": "active",
         "licence_class": "licence:maker-own",
@@ -22,6 +33,7 @@
             "payload"
           ],
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["start-a-program"],"properties":{"start-a-program":{"type":"object","description":"Start one program from this computer's list of programs it may start, for this tool, with the folders that program is given.","required":[],"properties":{}}}},
             "payload": {
               "type": "string",
               "minLength": 1,
@@ -84,10 +96,39 @@
                   "do-work"
                 ],
                 "at": "/opt/sign-a-mac-app-update"
+              },
+              {
+                "package": "records-door",
+                "paths": [
+                  "do-work",
+                  "read-data"
+                ],
+                "at": "/opt/records-door"
+              },
+              {
+                "package": "content-identity",
+                "paths": [
+                  "read-data"
+                ],
+                "at": "/opt/content-identity"
               }
             ]
           }
         },
+        "result_selector": "$",
+        "verify": [
+          {
+            "kind": "sample-run",
+            "input": {
+              "payload": "version=1.2.3\nurl=https://example.com/app-1.2.3.zip"
+            },
+            "doorOptions": {
+              "signingKeys": {
+                "mac-app-update-signing-key": "0707070707070707070707070707070707070707070707070707070707070707"
+              }
+            }
+          }
+        ],
         "provenance": {
           "source": "New: the secrets:sign operation (trillion-rust src/secrets.rs, 24a83bb98), the one way the Mac app's update record is signed without reading the key out of the vault."
         }

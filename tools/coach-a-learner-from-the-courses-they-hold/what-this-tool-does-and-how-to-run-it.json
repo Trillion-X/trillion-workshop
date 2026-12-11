@@ -5,6 +5,11 @@
   "records": [
     {
       "payload": {
+        "uses_tools": [
+          "trillion-workshop/formula-engine",
+          "trillion-workshop/paid-access",
+          "trillion-workshop/run-sql-in-my-database"
+        ],
         "kind": "ai-tool-descriptor",
         "id": "tool:list-the-lessons-i-hold",
         "label": "List the lessons I hold",
@@ -210,6 +215,11 @@
     },
     {
       "payload": {
+        "uses_tools": [
+          "trillion-workshop/formula-engine",
+          "trillion-workshop/paid-access",
+          "trillion-workshop/run-sql-in-my-database"
+        ],
         "kind": "ai-tool-descriptor",
         "id": "tool:read-a-lesson-i-hold",
         "label": "Read a lesson I hold",
@@ -409,6 +419,11 @@
     },
     {
       "payload": {
+        "uses_tools": [
+          "trillion-workshop/formula-engine",
+          "trillion-workshop/paid-access",
+          "trillion-workshop/run-sql-in-my-database"
+        ],
         "kind": "ai-tool-descriptor",
         "id": "tool:search-what-my-coach-teaches",
         "label": "Search what my coach teaches",
@@ -617,6 +632,11 @@
     },
     {
       "payload": {
+        "uses_tools": [
+          "trillion-workshop/formula-engine",
+          "trillion-workshop/paid-access",
+          "trillion-workshop/run-sql-in-my-database"
+        ],
         "kind": "ai-tool-descriptor",
         "id": "tool:mark-a-lesson-i-hold-done",
         "label": "Mark a lesson I hold done",

@@ -1,0 +1,1294 @@
+{
+  "source": {
+    "repository": null,
+    "native_repository": "/Users/brianakhtar/dev/architect",
+    "commit": "f34437cda96f028e7ea1edee220f31e74b45a5d9"
+  },
+  "canonical_owner": "Trillion-X/trillion-workshop/tools/signed-event-effects",
+  "root_manifest": {
+    "source": "crates/check-license-online/docker-workspace.Cargo.toml",
+    "reason": "Existing original minimal build workspace; no dependency versions changed."
+  },
+  "nested_workspace": "rust/vendor/signed-event-effects/Cargo.toml",
+  "source_signature_status": "Original vendor PROVENANCE records null source-root signature; byte verification is not source-signature verification.",
+  "files": [
+    {
+      "path": "rust/Cargo.lock",
+      "source_path": "Cargo.lock",
+      "source_identity": "1f:bc60a6e591ccc6ab81b369b207ce93d0961add03fb84b3a610cea64a61780b85",
+      "source_bytes": 134313,
+      "identity": "1f:fc872ac7d0db073637eacc336b05a56b62fa5ef20510c9f33152d1f8223701da",
+      "bytes": 82731,
+      "change": "Ordinary original Docker/Cargo --workspace resolution committed at a292365: adds7missing ICU packages, prunes203unused broad-workspace entries, changes no retained version/checksum."
+    },
+    {
+      "path": "rust/Cargo.toml",
+      "source_path": "crates/check-license-online/docker-workspace.Cargo.toml",
+      "source_identity": "1f:fc5cbdd12be65af24eff4ca58d03507e6a27005cba623f217d6f2dec69aa2f00",
+      "source_bytes": 2449,
+      "identity": "1f:fc5cbdd12be65af24eff4ca58d03507e6a27005cba623f217d6f2dec69aa2f00",
+      "bytes": 2449
+    },
+    {
+      "path": "rust/crates/buggify/Cargo.toml",
+      "source_path": "crates/buggify/Cargo.toml",
+      "source_identity": "1f:79b930def18202b98842e9568b0fb5377f98a18f09da2f42a4c8f911fb8ce834",
+      "source_bytes": 435,
+      "identity": "1f:79b930def18202b98842e9568b0fb5377f98a18f09da2f42a4c8f911fb8ce834",
+      "bytes": 435
+    },
+    {
+      "path": "rust/crates/buggify/README.md",
+      "source_path": "crates/buggify/README.md",
+      "source_identity": "1f:145577477843017a58c0c668d375aa56346c162d05e60bf68f8ff95af7ed57a3",
+      "source_bytes": 1339,
+      "identity": "1f:145577477843017a58c0c668d375aa56346c162d05e60bf68f8ff95af7ed57a3",
+      "bytes": 1339
+    },
+    {
+      "path": "rust/crates/buggify/src/lib.rs",
+      "source_path": "crates/buggify/src/lib.rs",
+      "source_identity": "1f:41b0c26282f1f7084928628e2c030bcc9922d3fef40b750392d7838ebefaea48",
+      "source_bytes": 10515,
+      "identity": "1f:41b0c26282f1f7084928628e2c030bcc9922d3fef40b750392d7838ebefaea48",
+      "bytes": 10515
+    },
+    {
+      "path": "rust/crates/check-license-online/Cargo.toml",
+      "source_path": "crates/check-license-online/Cargo.toml",
+      "source_identity": "1f:8f4975aad2896edefedf90de4a1a0afcd955ca1a15f182de47a382ee5ac211ed",
+      "source_bytes": 2000,
+      "identity": "1f:ba7a48900750f92ab65d92256af961fdc9d9b84e2f5bb254223decb4b71aca8f",
+      "bytes": 2386,
+      "baseline_workshop_identity": "1f:8f4975aad2896edefedf90de4a1a0afcd955ca1a15f182de47a382ee5ac211ed",
+      "baseline_workshop_bytes": 2000,
+      "change": "Registers the private signed-commerce binary and exact ICU collator dependencies required by the faithful native access consumer."
+    },
+    {
+      "path": "rust/crates/check-license-online/deploy/docker-playbook.md",
+      "source_path": "crates/check-license-online/deploy/docker-playbook.md",
+      "source_identity": "1f:face672eaea9d0f9587a6013e78baf3b465111f5859d703042adf234b41d1b53",
+      "source_bytes": 1599,
+      "identity": "1f:face672eaea9d0f9587a6013e78baf3b465111f5859d703042adf234b41d1b53",
+      "bytes": 1599
+    },
+    {
+      "path": "rust/crates/check-license-online/deploy/issuer-v2-trial/lifecycle-bundle.json",
+      "source_path": "crates/check-license-online/deploy/issuer-v2-trial/lifecycle-bundle.json",
+      "source_identity": "1f:a853c4a6f0e1f60b3e32ff090165a759fb8103af44a5a4c264946af5f0c15065",
+      "source_bytes": 6025,
+      "identity": "1f:a853c4a6f0e1f60b3e32ff090165a759fb8103af44a5a4c264946af5f0c15065",
+      "bytes": 6025
+    },
+    {
+      "path": "rust/crates/check-license-online/deploy/issuer-v2-trial/lifecycle-fact-set.json",
+      "source_path": "crates/check-license-online/deploy/issuer-v2-trial/lifecycle-fact-set.json",
+      "source_identity": "1f:ec4803735de0a123cc8b6403ecbe0c74825ca50bdedc830634f6fb14d629f63a",
+      "source_bytes": 166,
+      "identity": "1f:ec4803735de0a123cc8b6403ecbe0c74825ca50bdedc830634f6fb14d629f63a",
+      "bytes": 166
+    },
+    {
+      "path": "rust/crates/check-license-online/deploy/issuer-v2-trial/README.md",
+      "source_path": "crates/check-license-online/deploy/issuer-v2-trial/README.md",
+      "source_identity": "1f:8dc4ed686d255ac0001f9a0613f27e5825761c42e0ce7b143dbd7d1108f03db1",
+      "source_bytes": 6296,
+      "identity": "1f:8dc4ed686d255ac0001f9a0613f27e5825761c42e0ce7b143dbd7d1108f03db1",
+      "bytes": 6296
+    },
+    {
+      "path": "rust/crates/check-license-online/deploy/README.md",
+      "source_path": "crates/check-license-online/deploy/README.md",
+      "source_identity": "1f:f1c29562123a97fa556c917daaacf0f1a9793c054eac597c90a15c7feebf2d6e",
+      "source_bytes": 2900,
+      "identity": "1f:f1c29562123a97fa556c917daaacf0f1a9793c054eac597c90a15c7feebf2d6e",
+      "bytes": 2900
+    },
+    {
+      "path": "rust/crates/check-license-online/docker-workspace.Cargo.toml",
+      "source_path": "crates/check-license-online/docker-workspace.Cargo.toml",
+      "source_identity": "1f:fc5cbdd12be65af24eff4ca58d03507e6a27005cba623f217d6f2dec69aa2f00",
+      "source_bytes": 2449,
+      "identity": "1f:fc5cbdd12be65af24eff4ca58d03507e6a27005cba623f217d6f2dec69aa2f00",
+      "bytes": 2449
+    },
+    {
+      "path": "rust/crates/check-license-online/Dockerfile",
+      "source_path": "crates/check-license-online/Dockerfile",
+      "source_identity": "1f:26b549e57ae230763a6099aa7878847443b5e06a8054ca1f47faa4387300c46d",
+      "source_bytes": 2109,
+      "identity": "1f:f806ae9afb5f8cb48bcaa85f145f87945927d861791232160077cb18c06fc662",
+      "bytes": 2974,
+      "change": "Uses the original Docker build and runtime. Requires the existing lockfile, adds a Linux release-profile verification stage for both workspaces, and includes the original generated entitlement test assets. Adds a separate conservative lock-resolution/export stage, preserves locked production builds and Linux tests, and includes the private native commerce program in the runtime image.",
+      "baseline_workshop_identity": "1f:69f4f8b6b0088700a872f6277738193fe5bbc69b3b4d85b1021f52ce805999e8",
+      "baseline_workshop_bytes": 2508
+    },
+    {
+      "path": "rust/crates/check-license-online/README.md",
+      "source_path": "crates/check-license-online/README.md",
+      "source_identity": "1f:43f447e72aaa624dd751e2abc4d980d2060fbfd777ea2b801dc3bc208229f335",
+      "source_bytes": 12538,
+      "identity": "1f:43f447e72aaa624dd751e2abc4d980d2060fbfd777ea2b801dc3bc208229f335",
+      "bytes": 12538
+    },
+    {
+      "path": "rust/crates/check-license-online/src/activation_handoff.rs",
+      "source_path": "crates/check-license-online/src/activation_handoff.rs",
+      "source_identity": "1f:69f0235edad783fb204187439a801bb66d76308d969644ae3f9a59860ee59253",
+      "source_bytes": 36518,
+      "identity": "1f:69f0235edad783fb204187439a801bb66d76308d969644ae3f9a59860ee59253",
+      "bytes": 36518
+    },
+    {
+      "path": "rust/crates/check-license-online/src/attestation.rs",
+      "source_path": "crates/check-license-online/src/attestation.rs",
+      "source_identity": "1f:9d342ea7e3395ab57136e0ffcc16e6c5f41fcb4f9249602a7566fd602369a0d6",
+      "source_bytes": 28031,
+      "identity": "1f:9d342ea7e3395ab57136e0ffcc16e6c5f41fcb4f9249602a7566fd602369a0d6",
+      "bytes": 28031
+    },
+    {
+      "path": "rust/crates/check-license-online/src/bin/admit_signed_event_effects.rs",
+      "source_path": "crates/check-license-online/src/bin/admit_signed_event_effects.rs",
+      "source_identity": "1f:2a5f266f470d9de7c75ef9d77e9a1d9598b935bee1c042ec2071d77ca41da4f1",
+      "source_bytes": 15316,
+      "identity": "1f:2a5f266f470d9de7c75ef9d77e9a1d9598b935bee1c042ec2071d77ca41da4f1",
+      "bytes": 15316
+    },
+    {
+      "path": "rust/crates/check-license-online/src/bin/emit_issuer_v2_trial_bundle.rs",
+      "source_path": "crates/check-license-online/src/bin/emit_issuer_v2_trial_bundle.rs",
+      "source_identity": "1f:9e085f0c226779b0724c9fdd9cf0988ebf484abad2aa71e54ab664db146a89b8",
+      "source_bytes": 6805,
+      "identity": "1f:9e085f0c226779b0724c9fdd9cf0988ebf484abad2aa71e54ab664db146a89b8",
+      "bytes": 6805
+    },
+    {
+      "path": "rust/crates/check-license-online/src/bin/merge_trial_rule_into_account_bundle.rs",
+      "source_path": "crates/check-license-online/src/bin/merge_trial_rule_into_account_bundle.rs",
+      "source_identity": "1f:c3cde977eb064e5bac8ff10738c9dfce33b8b75a754cbbb211207efbdef810be",
+      "source_bytes": 4961,
+      "identity": "1f:c3cde977eb064e5bac8ff10738c9dfce33b8b75a754cbbb211207efbdef810be",
+      "bytes": 4961
+    },
+    {
+      "path": "rust/crates/check-license-online/src/bin/publish_signed_event_effect_state.rs",
+      "source_path": "crates/check-license-online/src/bin/publish_signed_event_effect_state.rs",
+      "source_identity": "1f:48e33c8725145d3334cfc171b244dfa6a590653eeb38283eb59a7c4ba7b69102",
+      "source_bytes": 7270,
+      "identity": "1f:48e33c8725145d3334cfc171b244dfa6a590653eeb38283eb59a7c4ba7b69102",
+      "bytes": 7270
+    },
+    {
+      "path": "rust/crates/check-license-online/src/bin/write_protected_runtime_local_device_identity.rs",
+      "source_path": "crates/check-license-online/src/bin/write_protected_runtime_local_device_identity.rs",
+      "source_identity": "1f:c1a7523e271e32300dcf73011a663f6467298f655e1b27ecc650aded3cd74d05",
+      "source_bytes": 2271,
+      "identity": "1f:c1a7523e271e32300dcf73011a663f6467298f655e1b27ecc650aded3cd74d05",
+      "bytes": 2271
+    },
+    {
+      "path": "rust/crates/check-license-online/src/bin/write_protected_runtime_permission_files.rs",
+      "source_path": "crates/check-license-online/src/bin/write_protected_runtime_permission_files.rs",
+      "source_identity": "1f:a33ed0ce6a6c8031af8afcf3212dc2323b07bdf90964cc57b4156ae358f57c4c",
+      "source_bytes": 6623,
+      "identity": "1f:a33ed0ce6a6c8031af8afcf3212dc2323b07bdf90964cc57b4156ae358f57c4c",
+      "bytes": 6623
+    },
+    {
+      "path": "rust/crates/check-license-online/src/config.rs",
+      "source_path": "crates/check-license-online/src/config.rs",
+      "source_identity": "1f:4e01839d29c51d9d6fff7614acf2e3e1f5b405dcd678607c046f35143a8c376a",
+      "source_bytes": 18844,
+      "identity": "1f:4e01839d29c51d9d6fff7614acf2e3e1f5b405dcd678607c046f35143a8c376a",
+      "bytes": 18844
+    },
+    {
+      "path": "rust/crates/check-license-online/src/error.rs",
+      "source_path": "crates/check-license-online/src/error.rs",
+      "source_identity": "1f:b424407d5e09b3d26dca14eef91cbcd4ea364002b2bc4c72d3642c7314960ae8",
+      "source_bytes": 5062,
+      "identity": "1f:b424407d5e09b3d26dca14eef91cbcd4ea364002b2bc4c72d3642c7314960ae8",
+      "bytes": 5062
+    },
+    {
+      "path": "rust/crates/check-license-online/src/event_effect_store.rs",
+      "source_path": "crates/check-license-online/src/event_effect_store.rs",
+      "source_identity": "1f:df08fbf815b125cc2d51b02b29c75c9bbcffe2e47f9b3d1f6d129e6aef268b7f",
+      "source_bytes": 5566,
+      "identity": "1f:df08fbf815b125cc2d51b02b29c75c9bbcffe2e47f9b3d1f6d129e6aef268b7f",
+      "bytes": 5566
+    },
+    {
+      "path": "rust/crates/check-license-online/src/event_effect.rs",
+      "source_path": "crates/check-license-online/src/event_effect.rs",
+      "source_identity": "1f:6d47e0e96a22dc7587d50690e679c03a05cfa4bdce9bd0f62424d20e937c1674",
+      "source_bytes": 694,
+      "identity": "1f:f20416e7c7a0132a822d223ec7bad8bfabab220245314de43abcd174f29ea941",
+      "bytes": 1001,
+      "baseline_workshop_identity": "1f:6d47e0e96a22dc7587d50690e679c03a05cfa4bdce9bd0f62424d20e937c1674",
+      "baseline_workshop_bytes": 694,
+      "change": "Adds only selected source-event identities to the existing effect response so the private client can authenticate both receipt hashes."
+    },
+    {
+      "path": "rust/crates/check-license-online/src/gate_event.rs",
+      "source_path": "crates/check-license-online/src/gate_event.rs",
+      "source_identity": "1f:b754e1e042c2afd46f3d263a4e2ae41ac01458010f266ee6fc0e99edcf54a576",
+      "source_bytes": 2888,
+      "identity": "1f:b754e1e042c2afd46f3d263a4e2ae41ac01458010f266ee6fc0e99edcf54a576",
+      "bytes": 2888
+    },
+    {
+      "path": "rust/crates/check-license-online/src/handler.rs",
+      "source_path": "crates/check-license-online/src/handler.rs",
+      "source_identity": "1f:25445d3d1094487d70dfb3ac1dee9d91c50f089f5de2b25e321069845e61a530",
+      "source_bytes": 49752,
+      "identity": "1f:917fde005fe8ad4e2032c4444c86c8fc822c4c4aeeb7244fafa433a1c6e7ca38",
+      "bytes": 50003,
+      "baseline_workshop_identity": "1f:25445d3d1094487d70dfb3ac1dee9d91c50f089f5de2b25e321069845e61a530",
+      "baseline_workshop_bytes": 49752,
+      "change": "Derives the effect response event identities from the existing original evaluation, scoped to selected effects."
+    },
+    {
+      "path": "rust/crates/check-license-online/src/issuer_v2_trial_bundle.rs",
+      "source_path": "crates/check-license-online/src/issuer_v2_trial_bundle.rs",
+      "source_identity": "1f:3a3f58c549e10667fa7f33fc60d357468329e162ab218846184582e61adfd234",
+      "source_bytes": 18715,
+      "identity": "1f:3a3f58c549e10667fa7f33fc60d357468329e162ab218846184582e61adfd234",
+      "bytes": 18715
+    },
+    {
+      "path": "rust/crates/check-license-online/src/lib.rs",
+      "source_path": "crates/check-license-online/src/lib.rs",
+      "source_identity": "1f:fb2412383d6d60d0503631f6b6a6892c8f53996c440e4adaf9482577d214d82f",
+      "source_bytes": 432,
+      "identity": "1f:5808c5b12f8dd606383085269e6dedb4e7dcb2d2fc32e5fe5427ca32a30eb41b",
+      "bytes": 535,
+      "baseline_workshop_identity": "1f:fb2412383d6d60d0503631f6b6a6892c8f53996c440e4adaf9482577d214d82f",
+      "baseline_workshop_bytes": 432,
+      "change": "Registers native commerce contract, policy compiler, authority client and access fold in the same original crate."
+    },
+    {
+      "path": "rust/crates/check-license-online/src/main.rs",
+      "source_path": "crates/check-license-online/src/main.rs",
+      "source_identity": "1f:f4c68d285d918b0789418ed1421431e48f0203a35d85cae4cbf450789c45962a",
+      "source_bytes": 16059,
+      "identity": "1f:f4c68d285d918b0789418ed1421431e48f0203a35d85cae4cbf450789c45962a",
+      "bytes": 16059
+    },
+    {
+      "path": "rust/crates/check-license-online/src/protected_runtime_permission.rs",
+      "source_path": "crates/check-license-online/src/protected_runtime_permission.rs",
+      "source_identity": "1f:a4f968d401aac8c9e2f40659aa0e1404af38e6d355cbd74c0933e99f7e8a3d03",
+      "source_bytes": 63250,
+      "identity": "1f:a4f968d401aac8c9e2f40659aa0e1404af38e6d355cbd74c0933e99f7e8a3d03",
+      "bytes": 63250
+    },
+    {
+      "path": "rust/crates/check-license-online/src/provisioning.rs",
+      "source_path": "crates/check-license-online/src/provisioning.rs",
+      "source_identity": "1f:1bcb938e734aed1de39d83700105d1904255bde6d7a4d449694346e7d7c23e97",
+      "source_bytes": 16041,
+      "identity": "1f:1bcb938e734aed1de39d83700105d1904255bde6d7a4d449694346e7d7c23e97",
+      "bytes": 16041
+    },
+    {
+      "path": "rust/crates/check-license-online/src/publish_signed_event_effect_state.rs",
+      "source_path": "crates/check-license-online/src/publish_signed_event_effect_state.rs",
+      "source_identity": "1f:340d1ceaed460b9e70bd9f19132f974f126c24b6db2a3e9511be2988858f1573",
+      "source_bytes": 22390,
+      "identity": "1f:340d1ceaed460b9e70bd9f19132f974f126c24b6db2a3e9511be2988858f1573",
+      "bytes": 22390
+    },
+    {
+      "path": "rust/crates/check-license-online/src/rate_limit.rs",
+      "source_path": "crates/check-license-online/src/rate_limit.rs",
+      "source_identity": "1f:9f344b25b506ff5badd1405caa5fbea9fc8e7b80640627e1e0172a856c70fb62",
+      "source_bytes": 2537,
+      "identity": "1f:9f344b25b506ff5badd1405caa5fbea9fc8e7b80640627e1e0172a856c70fb62",
+      "bytes": 2537
+    },
+    {
+      "path": "rust/crates/check-license-online/src/reattestation.rs",
+      "source_path": "crates/check-license-online/src/reattestation.rs",
+      "source_identity": "1f:84c82e7eaf337efcc4af19d15398df5201a826ac1aa9835d5ab7bd622992d0fe",
+      "source_bytes": 36967,
+      "identity": "1f:84c82e7eaf337efcc4af19d15398df5201a826ac1aa9835d5ab7bd622992d0fe",
+      "bytes": 36967
+    },
+    {
+      "path": "rust/crates/check-license-online/src/revocation.rs",
+      "source_path": "crates/check-license-online/src/revocation.rs",
+      "source_identity": "1f:554a96b33733208ed0f80fdcac3459869e0be9e2c58fa8cf5fc8d1b29e0b9832",
+      "source_bytes": 25760,
+      "identity": "1f:554a96b33733208ed0f80fdcac3459869e0be9e2c58fa8cf5fc8d1b29e0b9832",
+      "bytes": 25760
+    },
+    {
+      "path": "rust/crates/check-license-online/src/signed_event_admission.rs",
+      "source_path": "crates/check-license-online/src/signed_event_admission.rs",
+      "source_identity": "1f:5df0559ae64fb18bebae59e56cf68ce6ee5d595fe85d3c0e9445916c322ec230",
+      "source_bytes": 4190,
+      "identity": "1f:c666cbe1495a3619b908f1b87ad97e407558e8c310539bd9a445b60f000f54ec",
+      "bytes": 4626,
+      "change": "Adds a caller-bound HTTP-client variant while retaining the original signing, wire protocol and response parsing; native commerce enforces no redirects."
+    },
+    {
+      "path": "rust/crates/check-license-online/src/signed_event_effect_state.rs",
+      "source_path": "crates/check-license-online/src/signed_event_effect_state.rs",
+      "source_identity": "1f:5ecf01e3f9ec96e6d15d8f4dec85d86a714a6cd142a7e9ceb84558985760908c",
+      "source_bytes": 9064,
+      "identity": "1f:5ecf01e3f9ec96e6d15d8f4dec85d86a714a6cd142a7e9ceb84558985760908c",
+      "bytes": 9064
+    },
+    {
+      "path": "rust/crates/check-license-online/tests/boot_gate_roundtrip_test.rs",
+      "source_path": "crates/check-license-online/tests/boot_gate_roundtrip_test.rs",
+      "source_identity": "1f:89296327556457b9c33c7187594b7c75fe20a608617a911e2fd1318e4cab84ce",
+      "source_bytes": 12426,
+      "identity": "1f:89296327556457b9c33c7187594b7c75fe20a608617a911e2fd1318e4cab84ce",
+      "bytes": 12426
+    },
+    {
+      "path": "rust/crates/check-license-online/tests/device_limit_test.rs",
+      "source_path": "crates/check-license-online/tests/device_limit_test.rs",
+      "source_identity": "1f:49cc041e0cf3f545415c1ffc4a99f39737ba03bdd7467bc3a76ea949eb5d0a2d",
+      "source_bytes": 8134,
+      "identity": "1f:49cc041e0cf3f545415c1ffc4a99f39737ba03bdd7467bc3a76ea949eb5d0a2d",
+      "bytes": 8134
+    },
+    {
+      "path": "rust/crates/check-license-online/tests/fixtures/agreement-bundles/sample-agreement.json",
+      "source_path": "crates/check-license-online/tests/fixtures/agreement-bundles/sample-agreement.json",
+      "source_identity": "1f:a77c5c5144e5a986bdc8dba1fda0a8884cc671910375dc0fa5844500c959541d",
+      "source_bytes": 658,
+      "identity": "1f:a77c5c5144e5a986bdc8dba1fda0a8884cc671910375dc0fa5844500c959541d",
+      "bytes": 658
+    },
+    {
+      "path": "rust/crates/check-license-online/tests/fixtures/artifact-revocations/sample-artifact-revocations.json",
+      "source_path": "crates/check-license-online/tests/fixtures/artifact-revocations/sample-artifact-revocations.json",
+      "source_identity": "1f:48c43e32e8790fc1da285c49378c9f2ef6731a9ba98306a42af022fd83c69d81",
+      "source_bytes": 640,
+      "identity": "1f:48c43e32e8790fc1da285c49378c9f2ef6731a9ba98306a42af022fd83c69d81",
+      "bytes": 640
+    },
+    {
+      "path": "rust/crates/check-license-online/tests/fixtures/deal-rules/bitfield-activation-policy-2026-05-05.json",
+      "source_path": "crates/check-license-online/tests/fixtures/deal-rules/bitfield-activation-policy-2026-05-05.json",
+      "source_identity": "1f:8ba81a4cd3972fb5caf75e8e8c889a046c450ce6644fe9f523c29d0e61777780",
+      "source_bytes": 6890,
+      "identity": "1f:8ba81a4cd3972fb5caf75e8e8c889a046c450ce6644fe9f523c29d0e61777780",
+      "bytes": 6890
+    },
+    {
+      "path": "rust/crates/check-license-online/tests/issuer_v2_object_store_roundtrip_test.rs",
+      "source_path": "crates/check-license-online/tests/issuer_v2_object_store_roundtrip_test.rs",
+      "source_identity": "1f:0cb8b2d5ece0c290ad57eadfd92c3af97e518b5610eb29ae120f7ad526ceea68",
+      "source_bytes": 7008,
+      "identity": "1f:0cb8b2d5ece0c290ad57eadfd92c3af97e518b5610eb29ae120f7ad526ceea68",
+      "bytes": 7008
+    },
+    {
+      "path": "rust/crates/check-license-online/tests/merge_output_publishes_test.rs",
+      "source_path": "crates/check-license-online/tests/merge_output_publishes_test.rs",
+      "source_identity": "1f:d5b7be090557642309d82d43687c33b72ab47fad5f392e33ed7c2bd571bee065",
+      "source_bytes": 7618,
+      "identity": "1f:d5b7be090557642309d82d43687c33b72ab47fad5f392e33ed7c2bd571bee065",
+      "bytes": 7618
+    },
+    {
+      "path": "rust/crates/check-license-online/tests/merge_trial_rule_into_account_bundle_test.rs",
+      "source_path": "crates/check-license-online/tests/merge_trial_rule_into_account_bundle_test.rs",
+      "source_identity": "1f:8dc03042279073a02d7f60b25711d6dff9b57a3f7c42715d09730ad572c39fc7",
+      "source_bytes": 12914,
+      "identity": "1f:8dc03042279073a02d7f60b25711d6dff9b57a3f7c42715d09730ad572c39fc7",
+      "bytes": 12914
+    },
+    {
+      "path": "rust/crates/check-license-online/tests/money_lane_e2e_from_artifact_test.rs",
+      "source_path": "crates/check-license-online/tests/money_lane_e2e_from_artifact_test.rs",
+      "source_identity": "1f:2cb15188757a6c76ccdc724d9c2575b242ac9bc583cffc25ff1a8dd4ec8bd35d",
+      "source_bytes": 19375,
+      "identity": "1f:2cb15188757a6c76ccdc724d9c2575b242ac9bc583cffc25ff1a8dd4ec8bd35d",
+      "bytes": 19375
+    },
+    {
+      "path": "rust/crates/check-license-online/tests/provisioning_gate_test.rs",
+      "source_path": "crates/check-license-online/tests/provisioning_gate_test.rs",
+      "source_identity": "1f:d0e4c3422d97618cd386c81899dde767c1855c3c8e52d5e3214f14270c6ab503",
+      "source_bytes": 12418,
+      "identity": "1f:d0e4c3422d97618cd386c81899dde767c1855c3c8e52d5e3214f14270c6ab503",
+      "bytes": 12418
+    },
+    {
+      "path": "rust/crates/check-license-online/tests/rate_limit_enforcement_test.rs",
+      "source_path": "crates/check-license-online/tests/rate_limit_enforcement_test.rs",
+      "source_identity": "1f:3da2fbcb4d562013e39aa65e5bc39790a77ad615dc7001ac07f8e6236c272aa9",
+      "source_bytes": 10703,
+      "identity": "1f:3da2fbcb4d562013e39aa65e5bc39790a77ad615dc7001ac07f8e6236c272aa9",
+      "bytes": 10703
+    },
+    {
+      "path": "rust/crates/check-license-online/tests/signed_event_effect_routes_test.rs",
+      "source_path": "crates/check-license-online/tests/signed_event_effect_routes_test.rs",
+      "source_identity": "1f:a4a42fbeccab42ed0057cf856affa512881a95864897d708ce8209a1b32cc7d1",
+      "source_bytes": 35364,
+      "identity": "1f:63c6687cd778dcf445e23eb8dbfe4a731c70a95c9f09f434336b25029eb49f35",
+      "bytes": 40100,
+      "change": "Adds four previously reviewed genuine admission/idempotency/supersession/refusal tests; production code is unchanged. Retains prior original admission checks and includes the commerce tests using the actual original handler.",
+      "baseline_workshop_identity": "1f:344d81e931f10913c5903a14d148a20cb2d088f79760d92b8aa03a47779e6967",
+      "baseline_workshop_bytes": 40029
+    },
+    {
+      "path": "rust/crates/check-license-online/tests/trial_grant_reference_test.rs",
+      "source_path": "crates/check-license-online/tests/trial_grant_reference_test.rs",
+      "source_identity": "1f:4a5bfd6c3980557d7ad233aacc6dbc339f7f6a40924f7d09025f6a5a0900b549",
+      "source_bytes": 20107,
+      "identity": "1f:4a5bfd6c3980557d7ad233aacc6dbc339f7f6a40924f7d09025f6a5a0900b549",
+      "bytes": 20107
+    },
+    {
+      "path": "rust/crates/engine-io/Cargo.toml",
+      "source_path": "crates/engine-io/Cargo.toml",
+      "source_identity": "1f:021da36eb2520d77f4e97d2f4de0473ad0b91471e2cc31d4bebe54a4f860f312",
+      "source_bytes": 376,
+      "identity": "1f:021da36eb2520d77f4e97d2f4de0473ad0b91471e2cc31d4bebe54a4f860f312",
+      "bytes": 376
+    },
+    {
+      "path": "rust/crates/engine-io/README.md",
+      "source_path": "crates/engine-io/README.md",
+      "source_identity": "1f:5ef21fc778302f1724142adc0d93e5d8f17824737478b939dfe7d0b19614c2f2",
+      "source_bytes": 3808,
+      "identity": "1f:5ef21fc778302f1724142adc0d93e5d8f17824737478b939dfe7d0b19614c2f2",
+      "bytes": 3808
+    },
+    {
+      "path": "rust/crates/engine-io/src/error.rs",
+      "source_path": "crates/engine-io/src/error.rs",
+      "source_identity": "1f:a967cff3fe9ce4ea8e1493c72acc1cc0e566b2e67ebdc932e5f8751b476b580c",
+      "source_bytes": 6315,
+      "identity": "1f:a967cff3fe9ce4ea8e1493c72acc1cc0e566b2e67ebdc932e5f8751b476b580c",
+      "bytes": 6315
+    },
+    {
+      "path": "rust/crates/engine-io/src/injection.rs",
+      "source_path": "crates/engine-io/src/injection.rs",
+      "source_identity": "1f:d60041049baef2ed4971e88cc0f6dd6efe47c6d90786c9df22fb9ce2877a3175",
+      "source_bytes": 38531,
+      "identity": "1f:d60041049baef2ed4971e88cc0f6dd6efe47c6d90786c9df22fb9ce2877a3175",
+      "bytes": 38531
+    },
+    {
+      "path": "rust/crates/engine-io/src/lib.rs",
+      "source_path": "crates/engine-io/src/lib.rs",
+      "source_identity": "1f:b39bdee4363d61f4c8b671faf600344ef87c93354389fcffd9796a133c14bd83",
+      "source_bytes": 26732,
+      "identity": "1f:27a6a52d0f787e8f548ecfe1943304989245fce46b57cb5a44f695939a6f6f87",
+      "bytes": 26894,
+      "baseline_workshop_identity": "1f:b39bdee4363d61f4c8b671faf600344ef87c93354389fcffd9796a133c14bd83",
+      "baseline_workshop_bytes": 26732,
+      "change": "Documentation only: clarify that filesystem-reported holes may include allocated unwritten extents; no trait signature or runtime code changes."
+    },
+    {
+      "path": "rust/crates/engine-io/src/real.rs",
+      "source_path": "crates/engine-io/src/real.rs",
+      "source_identity": "1f:20d0aab2a1b1b1651584e421cde9a50f3b6560aa8d156259941281145ea04151",
+      "source_bytes": 46193,
+      "identity": "1f:c64f3348dbc110d2db76f9d595b475781ba59dd8f1e3466537a90ab33713d7d5",
+      "bytes": 47353,
+      "baseline_workshop_identity": "1f:20d0aab2a1b1b1651584e421cde9a50f3b6560aa8d156259941281145ea04151",
+      "baseline_workshop_bytes": 46193,
+      "change": "Only the original reserve_hole regression test changes: retain physical allocation and length assertions, verify zero bytes, write and flush the reserved mapping, drop the mapping before the data-hole assertion, and verify written and surrounding bytes. All production I/O implementation bytes remain unchanged."
+    },
+    {
+      "path": "rust/crates/engine-io/src/writer_owner.rs",
+      "source_path": "crates/engine-io/src/writer_owner.rs",
+      "source_identity": "1f:bc2eef945ef58746d27e08eaeb7b5b7712db6eb40112247c0b0e680a1f31da8c",
+      "source_bytes": 21994,
+      "identity": "1f:bc2eef945ef58746d27e08eaeb7b5b7712db6eb40112247c0b0e680a1f31da8c",
+      "bytes": 21994
+    },
+    {
+      "path": "rust/crates/entitlement-wasm/Cargo.toml",
+      "source_path": "crates/entitlement-wasm/Cargo.toml",
+      "source_identity": "1f:f1babab8204df1f05e32f1947c9149b3f7ee5de3cb6b99a51b2c0e31c37bc889",
+      "source_bytes": 704,
+      "identity": "1f:f1babab8204df1f05e32f1947c9149b3f7ee5de3cb6b99a51b2c0e31c37bc889",
+      "bytes": 704
+    },
+    {
+      "path": "rust/crates/entitlement-wasm/README.md",
+      "source_path": "crates/entitlement-wasm/README.md",
+      "source_identity": "1f:6563f7668ad05e38ba10b4ccc2277b29071f6be31df7739a772ba8cf73507b23",
+      "source_bytes": 1344,
+      "identity": "1f:6563f7668ad05e38ba10b4ccc2277b29071f6be31df7739a772ba8cf73507b23",
+      "bytes": 1344
+    },
+    {
+      "path": "rust/crates/entitlement-wasm/src/lib.rs",
+      "source_path": "crates/entitlement-wasm/src/lib.rs",
+      "source_identity": "1f:52d9cb0b90a83c0f132161069a3e76f9e14a12ac10ea423878c9c3c90ed35648",
+      "source_bytes": 6084,
+      "identity": "1f:52d9cb0b90a83c0f132161069a3e76f9e14a12ac10ea423878c9c3c90ed35648",
+      "bytes": 6084
+    },
+    {
+      "path": "rust/crates/entitlement-wasm/tests/generated_entitlement_wasm_contract.rs",
+      "source_path": "crates/entitlement-wasm/tests/generated_entitlement_wasm_contract.rs",
+      "source_identity": "1f:f64f98db89722cccc42a1065c296fb8860bf2668d2016c469a39ef74ed0fc402",
+      "source_bytes": 3991,
+      "identity": "1f:f64f98db89722cccc42a1065c296fb8860bf2668d2016c469a39ef74ed0fc402",
+      "bytes": 3991
+    },
+    {
+      "path": "rust/crates/entitlement/build.rs",
+      "source_path": "crates/entitlement/build.rs",
+      "source_identity": "1f:81a3bc9eed7246f091705501e054cbcbb9640e2b760a3745a7e5ef1981a63236",
+      "source_bytes": 4260,
+      "identity": "1f:81a3bc9eed7246f091705501e054cbcbb9640e2b760a3745a7e5ef1981a63236",
+      "bytes": 4260
+    },
+    {
+      "path": "rust/crates/entitlement/Cargo.toml",
+      "source_path": "crates/entitlement/Cargo.toml",
+      "source_identity": "1f:29e844e759acd2401b623acadb5ff95f99c5ada928bffec8395a7a29bcf2c574",
+      "source_bytes": 1059,
+      "identity": "1f:29e844e759acd2401b623acadb5ff95f99c5ada928bffec8395a7a29bcf2c574",
+      "bytes": 1059
+    },
+    {
+      "path": "rust/crates/entitlement/contracts/activation-license-state-codes.json",
+      "source_path": "crates/entitlement/contracts/activation-license-state-codes.json",
+      "source_identity": "1f:d76560c4aa056965521263357d671ada362aadadded84f6d5686e7f3a2086291",
+      "source_bytes": 1864,
+      "identity": "1f:d76560c4aa056965521263357d671ada362aadadded84f6d5686e7f3a2086291",
+      "bytes": 1864
+    },
+    {
+      "path": "rust/crates/entitlement/README.md",
+      "source_path": "crates/entitlement/README.md",
+      "source_identity": "1f:8523e9a6d25e6cb3e7a717c7cb9cd276a95f7984bd63804897dab59b4e30e268",
+      "source_bytes": 14514,
+      "identity": "1f:8523e9a6d25e6cb3e7a717c7cb9cd276a95f7984bd63804897dab59b4e30e268",
+      "bytes": 14514
+    },
+    {
+      "path": "rust/crates/entitlement/src/activation_license_state.rs",
+      "source_path": "crates/entitlement/src/activation_license_state.rs",
+      "source_identity": "1f:562bb92ec295fc0e4de5f5f57346c93efa835680f7e19e8ccac07d1428a69dd2",
+      "source_bytes": 84,
+      "identity": "1f:562bb92ec295fc0e4de5f5f57346c93efa835680f7e19e8ccac07d1428a69dd2",
+      "bytes": 84
+    },
+    {
+      "path": "rust/crates/entitlement/src/activation_manifest.rs",
+      "source_path": "crates/entitlement/src/activation_manifest.rs",
+      "source_identity": "1f:0e568ef73300f67b05b90355f00b7fa846a5126100af8ddd731e54d85df10100",
+      "source_bytes": 3901,
+      "identity": "1f:0e568ef73300f67b05b90355f00b7fa846a5126100af8ddd731e54d85df10100",
+      "bytes": 3901
+    },
+    {
+      "path": "rust/crates/entitlement/src/activation_runtime_state.rs",
+      "source_path": "crates/entitlement/src/activation_runtime_state.rs",
+      "source_identity": "1f:c5655cfcd976e375687db7e11e024f195ad5a28f8e766aa759009d2a5bf2a275",
+      "source_bytes": 4156,
+      "identity": "1f:c5655cfcd976e375687db7e11e024f195ad5a28f8e766aa759009d2a5bf2a275",
+      "bytes": 4156
+    },
+    {
+      "path": "rust/crates/entitlement/src/activation_transport_signing.rs",
+      "source_path": "crates/entitlement/src/activation_transport_signing.rs",
+      "source_identity": "1f:0edd4ce59fe33d7ebb678798a2981d1d552aef06fdce0eaace806a4b39f8f388",
+      "source_bytes": 4017,
+      "identity": "1f:0edd4ce59fe33d7ebb678798a2981d1d552aef06fdce0eaace806a4b39f8f388",
+      "bytes": 4017
+    },
+    {
+      "path": "rust/crates/entitlement/src/activation_verification.rs",
+      "source_path": "crates/entitlement/src/activation_verification.rs",
+      "source_identity": "1f:d6942513458c30e0b442e1329909b1277a2fdc54bbb98b986eaccfea64e5ac34",
+      "source_bytes": 19207,
+      "identity": "1f:d6942513458c30e0b442e1329909b1277a2fdc54bbb98b986eaccfea64e5ac34",
+      "bytes": 19207
+    },
+    {
+      "path": "rust/crates/entitlement/src/attestation_enrollment.rs",
+      "source_path": "crates/entitlement/src/attestation_enrollment.rs",
+      "source_identity": "1f:42746fba2170d9d5b277cb85b306c1902b6215a7b58ca6994d8908982fdc4f9b",
+      "source_bytes": 16791,
+      "identity": "1f:42746fba2170d9d5b277cb85b306c1902b6215a7b58ca6994d8908982fdc4f9b",
+      "bytes": 16791
+    },
+    {
+      "path": "rust/crates/entitlement/src/attestation_possession.rs",
+      "source_path": "crates/entitlement/src/attestation_possession.rs",
+      "source_identity": "1f:48d024b3daef8f0bb8cb0e9fe61078d39749dedc3b2166aec265ac78145ecd84",
+      "source_bytes": 12965,
+      "identity": "1f:48d024b3daef8f0bb8cb0e9fe61078d39749dedc3b2166aec265ac78145ecd84",
+      "bytes": 12965
+    },
+    {
+      "path": "rust/crates/entitlement/src/bin/generate_entitlement_wasm.rs",
+      "source_path": "crates/entitlement/src/bin/generate_entitlement_wasm.rs",
+      "source_identity": "1f:a42a700763d891296cba791db9fdb006af0ab3027e1c0c3f8708694739de2ba5",
+      "source_bytes": 507,
+      "identity": "1f:a42a700763d891296cba791db9fdb006af0ab3027e1c0c3f8708694739de2ba5",
+      "bytes": 507
+    },
+    {
+      "path": "rust/crates/entitlement/src/bundle.rs",
+      "source_path": "crates/entitlement/src/bundle.rs",
+      "source_identity": "1f:9ee388047bac51fba5ab53f2286d1355dedb0f9fbbcf666e2d18e4eed19224c5",
+      "source_bytes": 17283,
+      "identity": "1f:9ee388047bac51fba5ab53f2286d1355dedb0f9fbbcf666e2d18e4eed19224c5",
+      "bytes": 17283
+    },
+    {
+      "path": "rust/crates/entitlement/src/canonical.rs",
+      "source_path": "crates/entitlement/src/canonical.rs",
+      "source_identity": "1f:33f0feff1a1a095c988529890446e99ad150b02a311d3663fdab944ea9695745",
+      "source_bytes": 9518,
+      "identity": "1f:33f0feff1a1a095c988529890446e99ad150b02a311d3663fdab944ea9695745",
+      "bytes": 9518
+    },
+    {
+      "path": "rust/crates/entitlement/src/codec.rs",
+      "source_path": "crates/entitlement/src/codec.rs",
+      "source_identity": "1f:26227b9f854f5003e80b594c7c30fb71a4f81b13e9430aa0541216ba9b450f22",
+      "source_bytes": 10289,
+      "identity": "1f:26227b9f854f5003e80b594c7c30fb71a4f81b13e9430aa0541216ba9b450f22",
+      "bytes": 10289
+    },
+    {
+      "path": "rust/crates/entitlement/src/copy_manifest.rs",
+      "source_path": "crates/entitlement/src/copy_manifest.rs",
+      "source_identity": "1f:e6429b2f48e7e7f3c2e084147f557cfc2dcd5ec2a9d678e8455c3d48a211b939",
+      "source_bytes": 17278,
+      "identity": "1f:e6429b2f48e7e7f3c2e084147f557cfc2dcd5ec2a9d678e8455c3d48a211b939",
+      "bytes": 17278
+    },
+    {
+      "path": "rust/crates/entitlement/src/device_possession.rs",
+      "source_path": "crates/entitlement/src/device_possession.rs",
+      "source_identity": "1f:a24aaf55648cef4e9910a019f5b04287aad861f8a1d1804a18f4ed976a000230",
+      "source_bytes": 9155,
+      "identity": "1f:a24aaf55648cef4e9910a019f5b04287aad861f8a1d1804a18f4ed976a000230",
+      "bytes": 9155
+    },
+    {
+      "path": "rust/crates/entitlement/src/ecdsa_signature_format.rs",
+      "source_path": "crates/entitlement/src/ecdsa_signature_format.rs",
+      "source_identity": "1f:cf39edd95c3526afde566c4d9f6b94a451bea282d33178414b5de70ce0bea180",
+      "source_bytes": 6854,
+      "identity": "1f:cf39edd95c3526afde566c4d9f6b94a451bea282d33178414b5de70ce0bea180",
+      "bytes": 6854
+    },
+    {
+      "path": "rust/crates/entitlement/src/entitlements.rs",
+      "source_path": "crates/entitlement/src/entitlements.rs",
+      "source_identity": "1f:926073f7b8040666ee5787952258131ffe53df2221449da6d5a76c4906ad87ec",
+      "source_bytes": 18359,
+      "identity": "1f:926073f7b8040666ee5787952258131ffe53df2221449da6d5a76c4906ad87ec",
+      "bytes": 18359
+    },
+    {
+      "path": "rust/crates/entitlement/src/error.rs",
+      "source_path": "crates/entitlement/src/error.rs",
+      "source_identity": "1f:b6960e81d881c477e855e032210b82d990a6b91f043772acbf4dae5c9986cf60",
+      "source_bytes": 14244,
+      "identity": "1f:b6960e81d881c477e855e032210b82d990a6b91f043772acbf4dae5c9986cf60",
+      "bytes": 14244
+    },
+    {
+      "path": "rust/crates/entitlement/src/generated_entitlement_wasm.rs",
+      "source_path": "crates/entitlement/src/generated_entitlement_wasm.rs",
+      "source_identity": "1f:24551cccfdfd1322120a0aa91ef16dc97be12ec5b049e216bacc1cae6942e34a",
+      "source_bytes": 14450,
+      "identity": "1f:24551cccfdfd1322120a0aa91ef16dc97be12ec5b049e216bacc1cae6942e34a",
+      "bytes": 14450
+    },
+    {
+      "path": "rust/crates/entitlement/src/hashing.rs",
+      "source_path": "crates/entitlement/src/hashing.rs",
+      "source_identity": "1f:05235b29d0549cb04b601ae08cdb703a742f9ae39f3ec3e1c278bbbe1511af2e",
+      "source_bytes": 5364,
+      "identity": "1f:05235b29d0549cb04b601ae08cdb703a742f9ae39f3ec3e1c278bbbe1511af2e",
+      "bytes": 5364
+    },
+    {
+      "path": "rust/crates/entitlement/src/lease.rs",
+      "source_path": "crates/entitlement/src/lease.rs",
+      "source_identity": "1f:69676e868a44739a443e68828f69fdd59c027d42da85c554e8fac222f3269b41",
+      "source_bytes": 24949,
+      "identity": "1f:69676e868a44739a443e68828f69fdd59c027d42da85c554e8fac222f3269b41",
+      "bytes": 24949
+    },
+    {
+      "path": "rust/crates/entitlement/src/lib.rs",
+      "source_path": "crates/entitlement/src/lib.rs",
+      "source_identity": "1f:fe642f08c7ede3ec6690f3a4615e8962056cf3ea13658a2bae97dafde96e609c",
+      "source_bytes": 5390,
+      "identity": "1f:fe642f08c7ede3ec6690f3a4615e8962056cf3ea13658a2bae97dafde96e609c",
+      "bytes": 5390
+    },
+    {
+      "path": "rust/crates/entitlement/src/license.rs",
+      "source_path": "crates/entitlement/src/license.rs",
+      "source_identity": "1f:1a287047eb8b78430ee04865a886316c5a05da26cd0dc628595369e3652eda85",
+      "source_bytes": 10991,
+      "identity": "1f:1a287047eb8b78430ee04865a886316c5a05da26cd0dc628595369e3652eda85",
+      "bytes": 10991
+    },
+    {
+      "path": "rust/crates/entitlement/src/lockfile.rs",
+      "source_path": "crates/entitlement/src/lockfile.rs",
+      "source_identity": "1f:fc0ab7868ba4b3853d17fd4d8c0555b21a40626bfde49c868592bcf8e2d96d3e",
+      "source_bytes": 12541,
+      "identity": "1f:fc0ab7868ba4b3853d17fd4d8c0555b21a40626bfde49c868592bcf8e2d96d3e",
+      "bytes": 12541
+    },
+    {
+      "path": "rust/crates/entitlement/src/manifest.rs",
+      "source_path": "crates/entitlement/src/manifest.rs",
+      "source_identity": "1f:aa8a61084bc5157b3111b7f656e3d01f5bbce8a93d31c0c544a07d491b6e84b1",
+      "source_bytes": 28094,
+      "identity": "1f:aa8a61084bc5157b3111b7f656e3d01f5bbce8a93d31c0c544a07d491b6e84b1",
+      "bytes": 28094
+    },
+    {
+      "path": "rust/crates/entitlement/src/migration.rs",
+      "source_path": "crates/entitlement/src/migration.rs",
+      "source_identity": "1f:3b2cb896a36ef55fdd90b8424c1d9ac6e25005381d150a8099113d82d1fec36d",
+      "source_bytes": 12053,
+      "identity": "1f:3b2cb896a36ef55fdd90b8424c1d9ac6e25005381d150a8099113d82d1fec36d",
+      "bytes": 12053
+    },
+    {
+      "path": "rust/crates/entitlement/src/permission_files.rs",
+      "source_path": "crates/entitlement/src/permission_files.rs",
+      "source_identity": "1f:090d32e2c71cac3428274509ac3d7b26b370fb0fa83f5b46db902cc9d2e15b63",
+      "source_bytes": 1900,
+      "identity": "1f:090d32e2c71cac3428274509ac3d7b26b370fb0fa83f5b46db902cc9d2e15b63",
+      "bytes": 1900
+    },
+    {
+      "path": "rust/crates/entitlement/src/rate_limit.rs",
+      "source_path": "crates/entitlement/src/rate_limit.rs",
+      "source_identity": "1f:f95a44a55f1d5bc68bc09649b1e1df38694fa9f0733583c26d11716754b307cc",
+      "source_bytes": 6359,
+      "identity": "1f:f95a44a55f1d5bc68bc09649b1e1df38694fa9f0733583c26d11716754b307cc",
+      "bytes": 6359
+    },
+    {
+      "path": "rust/crates/entitlement/src/receipt.rs",
+      "source_path": "crates/entitlement/src/receipt.rs",
+      "source_identity": "1f:e0f6b6995165ebfc1ee1e38874c521f6f7012cc88a6caad9db4054702087cc06",
+      "source_bytes": 12895,
+      "identity": "1f:e0f6b6995165ebfc1ee1e38874c521f6f7012cc88a6caad9db4054702087cc06",
+      "bytes": 12895
+    },
+    {
+      "path": "rust/crates/entitlement/src/revocation.rs",
+      "source_path": "crates/entitlement/src/revocation.rs",
+      "source_identity": "1f:7274854ff9b995a30d3d7ca18687c674848b7d5db7aca8f83e356afb8ebf4452",
+      "source_bytes": 4959,
+      "identity": "1f:7274854ff9b995a30d3d7ca18687c674848b7d5db7aca8f83e356afb8ebf4452",
+      "bytes": 4959
+    },
+    {
+      "path": "rust/crates/entitlement/src/schema.rs",
+      "source_path": "crates/entitlement/src/schema.rs",
+      "source_identity": "1f:c01e49147521f70390b287c66ad11abd96b86bb75448bc82d93525a47a685832",
+      "source_bytes": 20153,
+      "identity": "1f:c01e49147521f70390b287c66ad11abd96b86bb75448bc82d93525a47a685832",
+      "bytes": 20153
+    },
+    {
+      "path": "rust/crates/entitlement/src/signature_verify.rs",
+      "source_path": "crates/entitlement/src/signature_verify.rs",
+      "source_identity": "1f:72c0dcc1ca8628a266bda6ceab9a930599f757c10d3e971c0c549a5164334bc4",
+      "source_bytes": 13240,
+      "identity": "1f:72c0dcc1ca8628a266bda6ceab9a930599f757c10d3e971c0c549a5164334bc4",
+      "bytes": 13240
+    },
+    {
+      "path": "rust/crates/entitlement/src/signing.rs",
+      "source_path": "crates/entitlement/src/signing.rs",
+      "source_identity": "1f:dc9bdcd1e790ba0a96b5c1fb2e825c47c84657b2440d6cb1c20c4a933d8639ee",
+      "source_bytes": 20047,
+      "identity": "1f:dc9bdcd1e790ba0a96b5c1fb2e825c47c84657b2440d6cb1c20c4a933d8639ee",
+      "bytes": 20047
+    },
+    {
+      "path": "rust/crates/entitlement/src/sync_event.rs",
+      "source_path": "crates/entitlement/src/sync_event.rs",
+      "source_identity": "1f:aeaabb1e467d929205e70f2d76fd2191bd5296680bb23ecf6aff96446b337146",
+      "source_bytes": 11192,
+      "identity": "1f:aeaabb1e467d929205e70f2d76fd2191bd5296680bb23ecf6aff96446b337146",
+      "bytes": 11192
+    },
+    {
+      "path": "rust/crates/entitlement/src/telemetry.rs",
+      "source_path": "crates/entitlement/src/telemetry.rs",
+      "source_identity": "1f:23fee08bba61684ccd029e643fd3fc0d76246715593f47d2064ec977214ec768",
+      "source_bytes": 9659,
+      "identity": "1f:23fee08bba61684ccd029e643fd3fc0d76246715593f47d2064ec977214ec768",
+      "bytes": 9659
+    },
+    {
+      "path": "rust/crates/entitlement/tests/activation_lease_test.rs",
+      "source_path": "crates/entitlement/tests/activation_lease_test.rs",
+      "source_identity": "1f:5d5267c09cba00a5aa38d9510b1187717d602b06e62402865fdee0b162a88b5b",
+      "source_bytes": 4138,
+      "identity": "1f:5d5267c09cba00a5aa38d9510b1187717d602b06e62402865fdee0b162a88b5b",
+      "bytes": 4138
+    },
+    {
+      "path": "rust/crates/entitlement/tests/activation_manifest_test.rs",
+      "source_path": "crates/entitlement/tests/activation_manifest_test.rs",
+      "source_identity": "1f:bcd015ada7666c05256f5d63b7311226c3928c46fe2c02889ccfe383d97cf23d",
+      "source_bytes": 3447,
+      "identity": "1f:bcd015ada7666c05256f5d63b7311226c3928c46fe2c02889ccfe383d97cf23d",
+      "bytes": 3447
+    },
+    {
+      "path": "rust/crates/entitlement/tests/activation_verification_test.rs",
+      "source_path": "crates/entitlement/tests/activation_verification_test.rs",
+      "source_identity": "1f:4fe96156c47a4364ae3ba867a7581722d8fd6332dc39a44b75bde417398d309a",
+      "source_bytes": 17113,
+      "identity": "1f:4fe96156c47a4364ae3ba867a7581722d8fd6332dc39a44b75bde417398d309a",
+      "bytes": 17113
+    },
+    {
+      "path": "rust/crates/entitlement/tests/attestation_enrollment_test.rs",
+      "source_path": "crates/entitlement/tests/attestation_enrollment_test.rs",
+      "source_identity": "1f:cb17b4fcca51c032a476ee604500bf57144d10895c54aa4a3329f1a30a9795ab",
+      "source_bytes": 23363,
+      "identity": "1f:cb17b4fcca51c032a476ee604500bf57144d10895c54aa4a3329f1a30a9795ab",
+      "bytes": 23363
+    },
+    {
+      "path": "rust/crates/entitlement/tests/attestation_possession_test.rs",
+      "source_path": "crates/entitlement/tests/attestation_possession_test.rs",
+      "source_identity": "1f:a9bb7e89f9a558a7aa0603f2da05009fcbe5e290ac6f573f67363046e6c52215",
+      "source_bytes": 16119,
+      "identity": "1f:a9bb7e89f9a558a7aa0603f2da05009fcbe5e290ac6f573f67363046e6c52215",
+      "bytes": 16119
+    },
+    {
+      "path": "rust/crates/entitlement/tests/bundle_test.rs",
+      "source_path": "crates/entitlement/tests/bundle_test.rs",
+      "source_identity": "1f:3a81e0ec2b681c18393cbaa1caea3f14df5b08dfeabd9cdd9a04ca1e7aa56794",
+      "source_bytes": 6236,
+      "identity": "1f:3a81e0ec2b681c18393cbaa1caea3f14df5b08dfeabd9cdd9a04ca1e7aa56794",
+      "bytes": 6236
+    },
+    {
+      "path": "rust/crates/entitlement/tests/canonical_test.rs",
+      "source_path": "crates/entitlement/tests/canonical_test.rs",
+      "source_identity": "1f:4a36ac9ac8f7a0efd5b191bc89e3c816d7be96662530eb417d9d8327e213f4b6",
+      "source_bytes": 7156,
+      "identity": "1f:4a36ac9ac8f7a0efd5b191bc89e3c816d7be96662530eb417d9d8327e213f4b6",
+      "bytes": 7156
+    },
+    {
+      "path": "rust/crates/entitlement/tests/codec_test.rs",
+      "source_path": "crates/entitlement/tests/codec_test.rs",
+      "source_identity": "1f:c1abfdf1d303025e0156cd5cf4b9287e87e2cfbca595ba37eee686d7b9f34b38",
+      "source_bytes": 6629,
+      "identity": "1f:c1abfdf1d303025e0156cd5cf4b9287e87e2cfbca595ba37eee686d7b9f34b38",
+      "bytes": 6629
+    },
+    {
+      "path": "rust/crates/entitlement/tests/copy_manifest_test.rs",
+      "source_path": "crates/entitlement/tests/copy_manifest_test.rs",
+      "source_identity": "1f:32f9e670e6dee558531321157ad534fb82324eb4d500b8cff7c1a853f0b24b55",
+      "source_bytes": 13909,
+      "identity": "1f:32f9e670e6dee558531321157ad534fb82324eb4d500b8cff7c1a853f0b24b55",
+      "bytes": 13909
+    },
+    {
+      "path": "rust/crates/entitlement/tests/device_possession_test.rs",
+      "source_path": "crates/entitlement/tests/device_possession_test.rs",
+      "source_identity": "1f:8e038f9bb1b4e1565b5aee9b5a98d56f3eda05650debfeb600601e2343babd8a",
+      "source_bytes": 12515,
+      "identity": "1f:8e038f9bb1b4e1565b5aee9b5a98d56f3eda05650debfeb600601e2343babd8a",
+      "bytes": 12515
+    },
+    {
+      "path": "rust/crates/entitlement/tests/ecdsa_signature_format_test.rs",
+      "source_path": "crates/entitlement/tests/ecdsa_signature_format_test.rs",
+      "source_identity": "1f:edc17a3a067c4162517c328ed8bba7a9cba177d246906575f69c0605d82f41d6",
+      "source_bytes": 6653,
+      "identity": "1f:edc17a3a067c4162517c328ed8bba7a9cba177d246906575f69c0605d82f41d6",
+      "bytes": 6653
+    },
+    {
+      "path": "rust/crates/entitlement/tests/entitlements_test.rs",
+      "source_path": "crates/entitlement/tests/entitlements_test.rs",
+      "source_identity": "1f:99d5e534d0dc3f21a98c8046589f94c49a262b20844b7db32525d267b63576bf",
+      "source_bytes": 10432,
+      "identity": "1f:99d5e534d0dc3f21a98c8046589f94c49a262b20844b7db32525d267b63576bf",
+      "bytes": 10432
+    },
+    {
+      "path": "rust/crates/entitlement/tests/error_test.rs",
+      "source_path": "crates/entitlement/tests/error_test.rs",
+      "source_identity": "1f:0d93086b5f9a2e19587bef81a06e900e729dff0947ad11bad232e213cf82c2eb",
+      "source_bytes": 6104,
+      "identity": "1f:0d93086b5f9a2e19587bef81a06e900e729dff0947ad11bad232e213cf82c2eb",
+      "bytes": 6104
+    },
+    {
+      "path": "rust/crates/entitlement/tests/fixtures_test.rs",
+      "source_path": "crates/entitlement/tests/fixtures_test.rs",
+      "source_identity": "1f:2b523e4e000a769abddec048ff2005c492cb7d19704a33d2555ad63e2221b4cf",
+      "source_bytes": 1896,
+      "identity": "1f:2b523e4e000a769abddec048ff2005c492cb7d19704a33d2555ad63e2221b4cf",
+      "bytes": 1896
+    },
+    {
+      "path": "rust/crates/entitlement/tests/fixtures/sample-entitlements.json",
+      "source_path": "crates/entitlement/tests/fixtures/sample-entitlements.json",
+      "source_identity": "1f:93597857f68b7e8a41ef29fe871c636b51153bebd0290f94ad986d3d68a5b453",
+      "source_bytes": 2432,
+      "identity": "1f:93597857f68b7e8a41ef29fe871c636b51153bebd0290f94ad986d3d68a5b453",
+      "bytes": 2432
+    },
+    {
+      "path": "rust/crates/entitlement/tests/fixtures/sample-entitlements.sig",
+      "source_path": "crates/entitlement/tests/fixtures/sample-entitlements.sig",
+      "source_identity": "1f:ebeba31b8911c45fc8662498fde9120e5aa1395ec59e099057e8a154000d1903",
+      "source_bytes": 128,
+      "identity": "1f:ebeba31b8911c45fc8662498fde9120e5aa1395ec59e099057e8a154000d1903",
+      "bytes": 128
+    },
+    {
+      "path": "rust/crates/entitlement/tests/lockfile_test.rs",
+      "source_path": "crates/entitlement/tests/lockfile_test.rs",
+      "source_identity": "1f:8f7fd1b5062d4ead61ea409369bf615f393573c34df00f6826db6f569a6a2add",
+      "source_bytes": 5215,
+      "identity": "1f:8f7fd1b5062d4ead61ea409369bf615f393573c34df00f6826db6f569a6a2add",
+      "bytes": 5215
+    },
+    {
+      "path": "rust/crates/entitlement/tests/receipt_test.rs",
+      "source_path": "crates/entitlement/tests/receipt_test.rs",
+      "source_identity": "1f:ed034c9d0b6fc42ba56577f24ff4f9d379c9fd53fea5732a083e0e00790a5a99",
+      "source_bytes": 5046,
+      "identity": "1f:ed034c9d0b6fc42ba56577f24ff4f9d379c9fd53fea5732a083e0e00790a5a99",
+      "bytes": 5046
+    },
+    {
+      "path": "rust/crates/entitlement/tests/signing_test.rs",
+      "source_path": "crates/entitlement/tests/signing_test.rs",
+      "source_identity": "1f:d5e96fe36ec07f4d77ef8ae38b56e4b9f59460950b088a7cb6afc4d5b25af9a8",
+      "source_bytes": 4375,
+      "identity": "1f:d5e96fe36ec07f4d77ef8ae38b56e4b9f59460950b088a7cb6afc4d5b25af9a8",
+      "bytes": 4375
+    },
+    {
+      "path": "rust/crates/event-state-store/Cargo.toml",
+      "source_path": "crates/event-state-store/Cargo.toml",
+      "source_identity": "1f:fd3762bdc957ccaf8b8facce1e88d65c2fa8239a7ecdea2fc7d3ef5bdaa6d424",
+      "source_bytes": 405,
+      "identity": "1f:fd3762bdc957ccaf8b8facce1e88d65c2fa8239a7ecdea2fc7d3ef5bdaa6d424",
+      "bytes": 405
+    },
+    {
+      "path": "rust/crates/event-state-store/README.md",
+      "source_path": "crates/event-state-store/README.md",
+      "source_identity": "1f:8f5aef63b19dbddec44861c680e7c8f6cf18750754c73a25938adfa945e82695",
+      "source_bytes": 2112,
+      "identity": "1f:8f5aef63b19dbddec44861c680e7c8f6cf18750754c73a25938adfa945e82695",
+      "bytes": 2112
+    },
+    {
+      "path": "rust/crates/event-state-store/src/lib.rs",
+      "source_path": "crates/event-state-store/src/lib.rs",
+      "source_identity": "1f:bc9ddc6eb176835430577bfe412d9ddadc811a7cf03e862a0ad293cafd09094e",
+      "source_bytes": 45410,
+      "identity": "1f:bc9ddc6eb176835430577bfe412d9ddadc811a7cf03e862a0ad293cafd09094e",
+      "bytes": 45410
+    },
+    {
+      "path": "rust/crates/fault-event/Cargo.toml",
+      "source_path": "crates/fault-event/Cargo.toml",
+      "source_identity": "1f:59ee44e56a0f29a7a9f43a73ae0c5f7c0fb1ca7efbaf1b488eae90ae253e4920",
+      "source_bytes": 325,
+      "identity": "1f:59ee44e56a0f29a7a9f43a73ae0c5f7c0fb1ca7efbaf1b488eae90ae253e4920",
+      "bytes": 325
+    },
+    {
+      "path": "rust/crates/fault-event/README.md",
+      "source_path": "crates/fault-event/README.md",
+      "source_identity": "1f:5e66f02d6b8dcfe7689eb5a19e86a6e3aef8b11c8197bc6f2bbb074527638f7c",
+      "source_bytes": 3917,
+      "identity": "1f:5e66f02d6b8dcfe7689eb5a19e86a6e3aef8b11c8197bc6f2bbb074527638f7c",
+      "bytes": 3917
+    },
+    {
+      "path": "rust/crates/fault-event/src/lib.rs",
+      "source_path": "crates/fault-event/src/lib.rs",
+      "source_identity": "1f:09809a6a01479fb676d0f0a9935cd2465daf856a7e809de4b87e560c39179562",
+      "source_bytes": 11965,
+      "identity": "1f:09809a6a01479fb676d0f0a9935cd2465daf856a7e809de4b87e560c39179562",
+      "bytes": 11965
+    },
+    {
+      "path": "rust/crates/json-canonicalization/Cargo.toml",
+      "source_path": "crates/json-canonicalization/Cargo.toml",
+      "source_identity": "1f:463c8c32c4c2e0ccc95789fdf7accfb576471c409b7e1a732b2bbd36c68ce35f",
+      "source_bytes": 274,
+      "identity": "1f:463c8c32c4c2e0ccc95789fdf7accfb576471c409b7e1a732b2bbd36c68ce35f",
+      "bytes": 274
+    },
+    {
+      "path": "rust/crates/json-canonicalization/src/lib.rs",
+      "source_path": "crates/json-canonicalization/src/lib.rs",
+      "source_identity": "1f:5e38a3ea421150df052e202069d95fa982df613a8d5c84d8514fcdc99ee27a35",
+      "source_bytes": 3615,
+      "identity": "1f:5e38a3ea421150df052e202069d95fa982df613a8d5c84d8514fcdc99ee27a35",
+      "bytes": 3615
+    },
+    {
+      "path": "rust/crates/mmap-log/benches/raw_mmap_ceiling.rs",
+      "source_path": "crates/mmap-log/benches/raw_mmap_ceiling.rs",
+      "source_identity": "1f:55a232b6ab2cda6adf38be03641b71b3b429cfd4a9df8dd61599d90397295c17",
+      "source_bytes": 6375,
+      "identity": "1f:55a232b6ab2cda6adf38be03641b71b3b429cfd4a9df8dd61599d90397295c17",
+      "bytes": 6375
+    },
+    {
+      "path": "rust/crates/mmap-log/benches/write_handle_scaling.rs",
+      "source_path": "crates/mmap-log/benches/write_handle_scaling.rs",
+      "source_identity": "1f:b874af7251b01838ea540f9739474892e410f33cf3205373719c8498ab1d4f7e",
+      "source_bytes": 79992,
+      "identity": "1f:b874af7251b01838ea540f9739474892e410f33cf3205373719c8498ab1d4f7e",
+      "bytes": 79992
+    },
+    {
+      "path": "rust/crates/mmap-log/Cargo.toml",
+      "source_path": "crates/mmap-log/Cargo.toml",
+      "source_identity": "1f:f472250410185c93e052dbf50a344e486ca0019126e906d1fadbc6a6771ad3f1",
+      "source_bytes": 819,
+      "identity": "1f:f472250410185c93e052dbf50a344e486ca0019126e906d1fadbc6a6771ad3f1",
+      "bytes": 819
+    },
+    {
+      "path": "rust/crates/mmap-log/README.md",
+      "source_path": "crates/mmap-log/README.md",
+      "source_identity": "1f:3197f0721938c4e074842044ce5850106760104dd398d101cd3f76bc16ae28bb",
+      "source_bytes": 7468,
+      "identity": "1f:3197f0721938c4e074842044ce5850106760104dd398d101cd3f76bc16ae28bb",
+      "bytes": 7468
+    },
+    {
+      "path": "rust/crates/mmap-log/src/lib.rs",
+      "source_path": "crates/mmap-log/src/lib.rs",
+      "source_identity": "1f:47ed62a55b65307be057fce27b8f141a681a2a11c4b2cfa6177f529f2b676617",
+      "source_bytes": 202942,
+      "identity": "1f:47ed62a55b65307be057fce27b8f141a681a2a11c4b2cfa6177f529f2b676617",
+      "bytes": 202942
+    },
+    {
+      "path": "rust/crates/mmap-log/src/segment_mappings.rs",
+      "source_path": "crates/mmap-log/src/segment_mappings.rs",
+      "source_identity": "1f:17a4faea091dcb7ff56f67d4789023128f1a26b63a68ac1842044157b48a2cd5",
+      "source_bytes": 2512,
+      "identity": "1f:17a4faea091dcb7ff56f67d4789023128f1a26b63a68ac1842044157b48a2cd5",
+      "bytes": 2512
+    },
+    {
+      "path": "rust/crates/mmap-log/src/varint.rs",
+      "source_path": "crates/mmap-log/src/varint.rs",
+      "source_identity": "1f:99eceb5ec2459eb8c6e1ba414fbc3a1bb880374e0c3a8e6ba5eedab90634a0ee",
+      "source_bytes": 3716,
+      "identity": "1f:99eceb5ec2459eb8c6e1ba414fbc3a1bb880374e0c3a8e6ba5eedab90634a0ee",
+      "bytes": 3716
+    },
+    {
+      "path": "rust/crates/mmap-log/tests/mmap_log_basic.rs",
+      "source_path": "crates/mmap-log/tests/mmap_log_basic.rs",
+      "source_identity": "1f:e7dfd0d9a4ad262e4574162faec35022123f0df12a8e6caded1fb1b6ebacbad2",
+      "source_bytes": 36522,
+      "identity": "1f:e7dfd0d9a4ad262e4574162faec35022123f0df12a8e6caded1fb1b6ebacbad2",
+      "bytes": 36522
+    },
+    {
+      "path": "rust/crates/mmap-log/tests/mmap_log_concurrent.rs",
+      "source_path": "crates/mmap-log/tests/mmap_log_concurrent.rs",
+      "source_identity": "1f:33ee330dd720d4b437c2aae0d95bd3b3dd7f3a5708d70c2adeaabfbadeee7c05",
+      "source_bytes": 5586,
+      "identity": "1f:33ee330dd720d4b437c2aae0d95bd3b3dd7f3a5708d70c2adeaabfbadeee7c05",
+      "bytes": 5586
+    },
+    {
+      "path": "rust/crates/object-store-sigv4/Cargo.toml",
+      "source_path": "crates/object-store-sigv4/Cargo.toml",
+      "source_identity": "1f:52c0f9e8901cf09c92b86eefa7bf12a2b30c67496100119b993c284e04722876",
+      "source_bytes": 558,
+      "identity": "1f:52c0f9e8901cf09c92b86eefa7bf12a2b30c67496100119b993c284e04722876",
+      "bytes": 558
+    },
+    {
+      "path": "rust/crates/object-store-sigv4/README.md",
+      "source_path": "crates/object-store-sigv4/README.md",
+      "source_identity": "1f:545a16cbbe14e7cfc9a56e3bec62b9e251ec56260f616327b8ae2ab748c65c95",
+      "source_bytes": 690,
+      "identity": "1f:545a16cbbe14e7cfc9a56e3bec62b9e251ec56260f616327b8ae2ab748c65c95",
+      "bytes": 690
+    },
+    {
+      "path": "rust/crates/object-store-sigv4/src/lib.rs",
+      "source_path": "crates/object-store-sigv4/src/lib.rs",
+      "source_identity": "1f:a3018552e622d4eff623ef7387ccfeeaf22e0f5a69b50a54fb3ac59e2fc0735c",
+      "source_bytes": 13150,
+      "identity": "1f:a3018552e622d4eff623ef7387ccfeeaf22e0f5a69b50a54fb3ac59e2fc0735c",
+      "bytes": 13150
+    },
+    {
+      "path": "rust/crates/object-store/Cargo.toml",
+      "source_path": "crates/object-store/Cargo.toml",
+      "source_identity": "1f:78ff2e0aa973f78a8eb1cd131bd2c3d84212acff85078e10f8d66a8160ff1ee7",
+      "source_bytes": 295,
+      "identity": "1f:78ff2e0aa973f78a8eb1cd131bd2c3d84212acff85078e10f8d66a8160ff1ee7",
+      "bytes": 295
+    },
+    {
+      "path": "rust/crates/object-store/README.md",
+      "source_path": "crates/object-store/README.md",
+      "source_identity": "1f:b7116f86ca197f7388b7a14877775f213b599931622e5416bb868682301c7cb7",
+      "source_bytes": 1447,
+      "identity": "1f:b7116f86ca197f7388b7a14877775f213b599931622e5416bb868682301c7cb7",
+      "bytes": 1447
+    },
+    {
+      "path": "rust/crates/object-store/src/lib.rs",
+      "source_path": "crates/object-store/src/lib.rs",
+      "source_identity": "1f:fe2990525b64943ef5655a848e6f8ec5b3238aa3e6fa9af490ecc625f43eaf61",
+      "source_bytes": 8972,
+      "identity": "1f:fe2990525b64943ef5655a848e6f8ec5b3238aa3e6fa9af490ecc625f43eaf61",
+      "bytes": 8972
+    },
+    {
+      "path": "rust/vendor/signed-event-effects/Cargo.lock",
+      "source_path": "vendor/signed-event-effects/Cargo.lock",
+      "source_identity": "1f:0c2d4092cb63aa49b5f5b8f86c224d250421f309e291bec04a5d14c867175a09",
+      "source_bytes": 20400,
+      "identity": "1f:0c2d4092cb63aa49b5f5b8f86c224d250421f309e291bec04a5d14c867175a09",
+      "bytes": 20400
+    },
+    {
+      "path": "rust/vendor/signed-event-effects/Cargo.toml",
+      "source_path": "vendor/signed-event-effects/Cargo.toml",
+      "source_identity": "1f:37f9b3723b6d38272d0dc6f2327025b3617f2244021716fb4f51250388400fda",
+      "source_bytes": 692,
+      "identity": "1f:37f9b3723b6d38272d0dc6f2327025b3617f2244021716fb4f51250388400fda",
+      "bytes": 692
+    },
+    {
+      "path": "rust/vendor/signed-event-effects/PROVENANCE.md",
+      "source_path": "vendor/signed-event-effects/PROVENANCE.md",
+      "source_identity": "1f:765197f6e763dc969d89d661da1c8a7b6a7059436a9c8e124047757f4009057f",
+      "source_bytes": 1064,
+      "identity": "1f:765197f6e763dc969d89d661da1c8a7b6a7059436a9c8e124047757f4009057f",
+      "bytes": 1064
+    },
+    {
+      "path": "rust/vendor/signed-event-effects/source-code-to-sign/bitfield-crypto/Cargo.toml",
+      "source_path": "vendor/signed-event-effects/source-code-to-sign/bitfield-crypto/Cargo.toml",
+      "source_identity": "1f:05b456ccead2985eacddd9490f74e38bbc9bdc0e229e63ded6ae98abbd782b58",
+      "source_bytes": 448,
+      "identity": "1f:05b456ccead2985eacddd9490f74e38bbc9bdc0e229e63ded6ae98abbd782b58",
+      "bytes": 448
+    },
+    {
+      "path": "rust/vendor/signed-event-effects/source-code-to-sign/bitfield-crypto/README.md",
+      "source_path": "vendor/signed-event-effects/source-code-to-sign/bitfield-crypto/README.md",
+      "source_identity": "1f:75e5b0d820c44c16ee936822b0137c77ed8c56e16f0ca09fbf65e0fb32c328da",
+      "source_bytes": 1402,
+      "identity": "1f:75e5b0d820c44c16ee936822b0137c77ed8c56e16f0ca09fbf65e0fb32c328da",
+      "bytes": 1402
+    },
+    {
+      "path": "rust/vendor/signed-event-effects/source-code-to-sign/bitfield-crypto/src/lib.rs",
+      "source_path": "vendor/signed-event-effects/source-code-to-sign/bitfield-crypto/src/lib.rs",
+      "source_identity": "1f:2916ad6ac5000124849b17979f3154aceb179a180bdc238c789fee4e55cf56b3",
+      "source_bytes": 6593,
+      "identity": "1f:2916ad6ac5000124849b17979f3154aceb179a180bdc238c789fee4e55cf56b3",
+      "bytes": 6593
+    },
+    {
+      "path": "rust/vendor/signed-event-effects/source-code-to-sign/bitfield-crypto/src/multihash.rs",
+      "source_path": "vendor/signed-event-effects/source-code-to-sign/bitfield-crypto/src/multihash.rs",
+      "source_identity": "1f:8c5fca126a6019191ca048bd325c1926064e59d3fc01b7d4a2132185ee85d607",
+      "source_bytes": 18667,
+      "identity": "1f:8c5fca126a6019191ca048bd325c1926064e59d3fc01b7d4a2132185ee85d607",
+      "bytes": 18667
+    },
+    {
+      "path": "rust/vendor/signed-event-effects/source-code-to-sign/bitfield-crypto/src/signature.rs",
+      "source_path": "vendor/signed-event-effects/source-code-to-sign/bitfield-crypto/src/signature.rs",
+      "source_identity": "1f:0b4e34301a9b5e2175081a5ec2ad3d41171c91ad7902221bea3e1fa67ee193cf",
+      "source_bytes": 3917,
+      "identity": "1f:0b4e34301a9b5e2175081a5ec2ad3d41171c91ad7902221bea3e1fa67ee193cf",
+      "bytes": 3917
+    },
+    {
+      "path": "rust/vendor/signed-event-effects/source-code-to-sign/bitfield-crypto/src/varint.rs",
+      "source_path": "vendor/signed-event-effects/source-code-to-sign/bitfield-crypto/src/varint.rs",
+      "source_identity": "1f:e9d114bd74e88c1bf64bb5b09760cb4cbc7e7bdca62b0e92628e88cb4e20fc12",
+      "source_bytes": 3308,
+      "identity": "1f:e9d114bd74e88c1bf64bb5b09760cb4cbc7e7bdca62b0e92628e88cb4e20fc12",
+      "bytes": 3308
+    },
+    {
+      "path": "rust/vendor/signed-event-effects/source-code-to-sign/bitfield-crypto/src/verify.rs",
+      "source_path": "vendor/signed-event-effects/source-code-to-sign/bitfield-crypto/src/verify.rs",
+      "source_identity": "1f:31e9d068faab75d5281e3873b1d02bff5eebfd460b14192bbd74bffadae971f0",
+      "source_bytes": 10545,
+      "identity": "1f:31e9d068faab75d5281e3873b1d02bff5eebfd460b14192bbd74bffadae971f0",
+      "bytes": 10545
+    },
+    {
+      "path": "rust/vendor/signed-event-effects/source-code-to-sign/signed-event-effects/Cargo.toml",
+      "source_path": "vendor/signed-event-effects/source-code-to-sign/signed-event-effects/Cargo.toml",
+      "source_identity": "1f:fcf112b9430fd26b9b5d0cf033027098ca45759581f287881d47d3e0c22076e1",
+      "source_bytes": 393,
+      "identity": "1f:fcf112b9430fd26b9b5d0cf033027098ca45759581f287881d47d3e0c22076e1",
+      "bytes": 393
+    },
+    {
+      "path": "rust/vendor/signed-event-effects/source-code-to-sign/signed-event-effects/README.md",
+      "source_path": "vendor/signed-event-effects/source-code-to-sign/signed-event-effects/README.md",
+      "source_identity": "1f:c0dc467c3b402cc1a2ee2c784006fa79bc938b393769e5f0c805c57d281ac884",
+      "source_bytes": 1642,
+      "identity": "1f:c0dc467c3b402cc1a2ee2c784006fa79bc938b393769e5f0c805c57d281ac884",
+      "bytes": 1642
+    },
+    {
+      "path": "rust/vendor/signed-event-effects/source-code-to-sign/signed-event-effects/src/lib.rs",
+      "source_path": "vendor/signed-event-effects/source-code-to-sign/signed-event-effects/src/lib.rs",
+      "source_identity": "1f:72ed6a0797cfdcb4f580dfe04a0c8b62f1bb8a99f393833f9c8d09069ac6ed62",
+      "source_bytes": 37051,
+      "identity": "1f:72ed6a0797cfdcb4f580dfe04a0c8b62f1bb8a99f393833f9c8d09069ac6ed62",
+      "bytes": 37051
+    },
+    {
+      "path": "rust/vendor/signed-event-effects/source-code-to-sign/signed-event-effects/tests/signed_event_effects.rs",
+      "source_path": "vendor/signed-event-effects/source-code-to-sign/signed-event-effects/tests/signed_event_effects.rs",
+      "source_identity": "1f:d93ff4dbd6f38b694d1c94d143a2d82f7c5670b33c780436e87b9d25f622f74b",
+      "source_bytes": 22718,
+      "identity": "1f:d93ff4dbd6f38b694d1c94d143a2d82f7c5670b33c780436e87b9d25f622f74b",
+      "bytes": 22718
+    }
+  ],
+  "commerce_extension": {
+    "baseline_workshop_commit": "6a1898260725de10c91ec5d19595c3c12c26b5ea",
+    "description": "Separately reviewed native commerce integration; original source identities remain explicit and are not relabeled as unchanged."
+  }
+}

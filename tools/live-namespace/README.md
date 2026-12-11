@@ -24,6 +24,49 @@ device's folder) reaches the files through the engine's one door; plus the brows
     cd tools/live-namespace
     live-namespace mcp --state ~/namespace-state [--settings FILE] [--computer JSON]
 
+### Saving existing native files through the Files tool
+
+`tool:send-verified-local-files-through-files` is a managed native sender for one
+file or a list of up to256 files. Its only native authority is the granted
+`read-a-folder`; its records descriptor lists the exact existing Files calls it
+may make. It mounts no byte-store or database key and has no external host grant.
+The canonical Files processes retain those responsibilities.
+
+Each regular file remains open while it is hashed, uploaded and read back. An
+optional expected BLAKE3 identity and length are checked before any Files write.
+The source's inode, size and times must stay unchanged. `write_file_start` asks
+for set-once naming, and `write_file_finish` checks the same whole identity.
+`find_file` must independently return the actual name's exact identity and length
+before the sender reports `read_back:true`. An identity already held sends no
+bytes. If it already has a Files name, the sender reuses and reads back that
+actual name instead of adding an alias for a copied local pathname. Only an
+unnamed held file needs a set-once name. The receipt retains the input path and
+actual name separately; no media is overwritten or deleted.
+
+The bounded application window reads the existing native sender DATA's object
+places, interactive width and piece budget. The current values permit twelve
+files and96MiB of raw request bodies in flight. One shared byte clock preserves
+the raw road's3,000,000 bytes/second pace across files and retry attempts; a
+single large file can use32MiB pieces, and a full twelve-file window uses8MiB
+pieces. Metadata latency can overlap without increasing the byte-rate budget.
+Equal content is independently hashed at every path, then serialized by identity
+so a second pathname checks the first upload's actual result instead of racing
+it. A tiny file (at most40KiB, the existing whole-file helper's JSON-message
+budget) uses one set-once `write_file` call and the same independent readback.
+
+A batch still pays metadata calls per file, so byte count alone does not predict
+duration. `tools:run` returns a managed run; follow that same run with `tools:read`.
+With `progress:true`, bounded per-file progress JSON lines precede the final
+aggregate answer. Progress counts only real confirmed results. A caller timeout
+does not start another batch. Busy or unknown metadata calls recover under the
+same request key with the raw road's bounded backoff. A declared refusal is
+final, and a failed or unknown readback never becomes a successful receipt.
+
+The sender confirms bytes only. The existing `workflow:keep-a-thing` records the
+actual owner, workflow provenance and acceptance state. Prekept bytes use their
+real identity and name with no local path; the optional send guard is retained
+in `tools/workflows/corrections/keep-a-thing-skip-empty-send.json`.
+
 ## Where the names are kept
 
 The names index is rows in the person's own SQL database, behind one small trait (`src/store`, `Rows`): read a row, read rows by id,
@@ -134,6 +177,9 @@ shares).
 | `moved-from.json` | Each moved file's source path, commit and identities, and what was left behind. |
 | `part.json` | The files the app imports from this folder. |
 | `do-work/blake3.mjs`, `do-work/content-chunks-browser.mjs`, `do-work/send-a-file-to-namespace-browser.mjs` | The chunked sender the browser and folder uploaders share (moved from trillion-apps). |
+| `do-work/kept-bytes-on-this-computer.mjs` | `keptBytesHere()`: `readBytes(identity)` (read-a-whole-file.mjs, trusted only by its BLAKE3; not held reads as null) and `keepBytes(bytes)` (send-files-from-this-computer.mjs, answered once read back) through the account command this computer's run-sql settings name (`engine_operation_command`). The one way a program here reads and keeps kept bytes: merge-changes-from-branches and continue-an-existing-cut's replay of plans. Reads and keeps start at once (files asked together are read together; one identity asked twice at once is read once); with a cache (`local-identity-cache.mjs`) a file read or kept is held by its identity and read from there next time. |
+| `do-work/local-identity-cache.mjs` | `openIdentityCache({dir, budgetBytes})`: a folder that keeps what was read by an identity once (kept files' bytes, the history store's version rows); `identityCacheHere()` reads the folder and budget from this computer's run-sql settings (`identity_cache`, rendered from the scratch-roots `caches` row, so no caller passes them); the least recently read values go first past the budget; a value is written whole and never changed. Test: `test/local-identity-cache.test.mjs`. |
+| `do-work/read-a-whole-file.mjs` | One whole file to a local path, read as raw spans (`read_file_span` raw, up to 32 MiB each, 3 at once, each inside the file: its length is read first with `show_file`) through the caller's own door with `files-stream.mjs` `filesReader`; no share is made. Standard input `{cli, invoked?, identity, out, at_once?, span_bytes?}`, one answer line `{identity, bytes, spans, seconds}`. Its caller checks the bytes' BLAKE3 (track-and-compare-movement `files_road.fetch`). Why: Dec 8 2026, the share door holds every video, sound and picture to a saved verdict, and a share is a link out to people, not a way to read one's own bytes. Test: `tests/read_a_whole_file.test.mjs`. |
 | `do-work/send-files-from-this-computer.mjs` | Starts `live-namespace send-files` on the computer that holds the files and the program: each held value the settings attach (`<service>-<field>`) is read by the vault reader it is given into a pipe that becomes the program's descriptor, never an argument, variable or file. |
 | `on-a-computer/send-files-settings.json` | The settings of that direct run: the shipped account, key prefix and byte store fields, the rows opened by the run itself (`postgres`, the connection on descriptor 8); the run opens a database connection for each call that comes at the same moment and closes the unused ones (`src/store/mod.rs` `Pool`). |
 | `src/serve/send_files.rs` | `send-files`: a list's files a batch at a time: held identities, names (one `get_many` a folder), bytes several at once, the batch's rows as an export through `rows_of_export` and `add_new`, and a read back of each by `find_file`. |
@@ -184,3 +230,4 @@ in parent-folder and name order.
 **Depends on:** `content-crypto/` (BLAKE3 identities, vendored here from trillion-rust `crates/content-crypto` at 26c296c134bf, receipted in `moved-from.json`), rusqlite (bundled SQLite), postgres and tokio-postgres-rustls (the person's Postgres), axum, tokio, reqwest and rustls (the HTTP client), serde, ring, hmac and sha2.
 
 **Depended on by:** `tools/live-namespace/do-work` files are imported by Trillion-X/trillion-apps (`part.json`); `tool:your-files` runs the program; tools/files-on-every-device calls `tool:your-files`.
+

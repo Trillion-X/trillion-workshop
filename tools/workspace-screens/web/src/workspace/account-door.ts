@@ -13,8 +13,8 @@
 //   3. No call waits longer than account-door.json `most_ms` for its whole answer (invariant of api.ts READ_MOST_MS).
 
 import door from './account-door.json' with { type: 'json' };
-import { pass, passRefused } from './account-pass';
-import type { PageAnswer } from './api';
+import { pass, passRefused } from '../../../../sign-in/show/workspace/account-pass';
+import type { PageAnswer } from '../../../../send-requests-to-an-engine/show/workspace/api';
 
 type Call = { method: string; request_key: string; input: unknown; pins?: string[] };
 

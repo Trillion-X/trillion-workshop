@@ -121,7 +121,7 @@ async function critique(url, folder) {
   child.stderr.on('data', chunk => { stderr += chunk; });
   const status = await new Promise(done => child.on('close', done));
   assert.equal(status, 0, stderr);
-  return JSON.parse(stdout.trim().split('\n').at(-1));
+  return JSON.parse(stdout.trim().split('\n').at(-1)).result;
 }
 
 const ours = (report, rule, width = '1280') => report.findings.filter(item => item.rule === rule && item.width === width);

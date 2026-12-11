@@ -1,0 +1,296 @@
+{
+  "recipe": "workflow:make-a-2d-explainer-video",
+  "source_key": "make_a_2d_explainer_video_judges_each_part_by_its_span",
+  "why": "The render check judges each part of a video only from the plan's clarity answer, and an animated explainer's kit writes no composition edit, so its parts were never judged (Dec 9 2026). The step that plans each part now gives, for a part showing several things at once, its span, cells and marks in the rendered video, and the check step runs tool:check-a-rendered-video serves-about on it (grade_rule:every-part-is-demonstrably-clear: a side drained to gray or a different mark on each).",
+  "steps": [
+    {
+      "step": "build",
+      "original_step_sha256": "9df5f11f7130ca5765873ad34f58986be18c620c3fff6c098b8941d4f26a00d9",
+      "corrected_step_sha256": "239f67bf70541818eb630036fc2d21bb13fef6ac05ec28da45fcdcc105eb3e17",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "Answer clarity: one entry per part {part, about, about_from, point, techniques:",
+          "text_after": "Answer clarity: one entry per part {part, about, about_from, point, and for a part that shows several things at once span (its [start, end] seconds in the rendered video), cells (the screen area {x, y, w, h} of each thing, in the render's pixels) and marks (each picture the render lays over them, {image_path, x, y, width, start, end}), techniques:"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "clarity",
+            "items"
+          ],
+          "value_before": {
+            "type": "object",
+            "required": [
+              "part",
+              "about",
+              "about_from",
+              "point",
+              "techniques",
+              "instructions_checked"
+            ],
+            "properties": {
+              "part": {
+                "type": "string",
+                "minLength": 1
+              },
+              "about": {
+                "type": "string",
+                "minLength": 3
+              },
+              "point": {
+                "type": "string",
+                "minLength": 3
+              },
+              "about_from": {
+                "type": "string",
+                "minLength": 3
+              },
+              "techniques": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "technique",
+                    "serves",
+                    "parameters"
+                  ],
+                  "properties": {
+                    "serves": {
+                      "type": "string",
+                      "minLength": 3
+                    },
+                    "technique": {
+                      "type": "string",
+                      "pattern": "^thing:[a-z0-9_]+:clarity_technique:[a-z0-9-]+$"
+                    },
+                    "parameters": {
+                      "type": "object"
+                    }
+                  }
+                },
+                "maxItems": 10,
+                "minItems": 1
+              },
+              "instructions_checked": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "instruction",
+                    "by",
+                    "verdict"
+                  ],
+                  "properties": {
+                    "by": {
+                      "type": "string",
+                      "minLength": 2
+                    },
+                    "verdict": {
+                      "enum": [
+                        "kept",
+                        "corrected"
+                      ]
+                    },
+                    "instruction": {
+                      "type": "string",
+                      "minLength": 3
+                    },
+                    "corrected_to": {
+                      "type": "string",
+                      "minLength": 3
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "value_after": {
+            "type": "object",
+            "required": [
+              "part",
+              "about",
+              "about_from",
+              "point",
+              "techniques",
+              "instructions_checked"
+            ],
+            "properties": {
+              "part": {
+                "type": "string",
+                "minLength": 1
+              },
+              "about": {
+                "type": "string",
+                "minLength": 3
+              },
+              "point": {
+                "type": "string",
+                "minLength": 3
+              },
+              "about_from": {
+                "type": "string",
+                "minLength": 3
+              },
+              "techniques": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "technique",
+                    "serves",
+                    "parameters"
+                  ],
+                  "properties": {
+                    "serves": {
+                      "type": "string",
+                      "minLength": 3
+                    },
+                    "technique": {
+                      "type": "string",
+                      "pattern": "^thing:[a-z0-9_]+:clarity_technique:[a-z0-9-]+$"
+                    },
+                    "parameters": {
+                      "type": "object"
+                    }
+                  }
+                },
+                "maxItems": 10,
+                "minItems": 1
+              },
+              "instructions_checked": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "instruction",
+                    "by",
+                    "verdict"
+                  ],
+                  "properties": {
+                    "by": {
+                      "type": "string",
+                      "minLength": 2
+                    },
+                    "verdict": {
+                      "enum": [
+                        "kept",
+                        "corrected"
+                      ]
+                    },
+                    "instruction": {
+                      "type": "string",
+                      "minLength": 3
+                    },
+                    "corrected_to": {
+                      "type": "string",
+                      "minLength": 3
+                    }
+                  }
+                }
+              },
+              "span": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "description": "For a part that shows several things at once: its [start, end] seconds in the rendered video"
+              },
+              "cells": {
+                "type": "array",
+                "minItems": 2,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "x",
+                    "y",
+                    "w",
+                    "h"
+                  ],
+                  "properties": {
+                    "x": {
+                      "type": "number"
+                    },
+                    "y": {
+                      "type": "number"
+                    },
+                    "w": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "h": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    }
+                  }
+                },
+                "description": "The screen area of each thing shown at once, in the rendered video's pixels"
+              },
+              "marks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "image_path",
+                    "x",
+                    "y",
+                    "width",
+                    "start",
+                    "end"
+                  ],
+                  "properties": {
+                    "image_path": {
+                      "type": "string"
+                    },
+                    "x": {
+                      "type": "number"
+                    },
+                    "y": {
+                      "type": "number"
+                    },
+                    "width": {
+                      "type": "number"
+                    },
+                    "start": {
+                      "type": "number"
+                    },
+                    "end": {
+                      "type": "number"
+                    }
+                  }
+                },
+                "description": "Each picture the render lays over the things shown at once (a cross, a check, an arrow)"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "step": "check",
+      "original_step_sha256": "f2e963d08c76cbbb5b196a42d15318ab690732876f4f3bff9c1f429aa3c6250a",
+      "corrected_step_sha256": "d78a39f9f7a3b0b491166a02b17088d885dace934720673ee2e67f5be7bc202b",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "rozen stretch, transcript equals the script. Report every law with its measured value; fix and re-render until all pass.",
+          "text_after": "rozen stretch, transcript equals the script. Report every law with its measured value; fix and re-render until all pass. Also judge each part: write {\"clarity\": the build step's clarity answer} to a file in this run's scratch and run python3 \"$WF_WORKSHOP_PLACE/tools/check-a-rendered-video/do-work/check_a_rendered_video.py\" check <the render> --only serves-about --spec <that file> --limits <the owner's check-a-rendered-video settings for this format, its serves_about section>; a told-apart FAIL (several things shown at once that no gray side and no different marks tell apart) is a failed law, fixed and re-rendered like the others."
+        }
+      ]
+    }
+  ]
+}

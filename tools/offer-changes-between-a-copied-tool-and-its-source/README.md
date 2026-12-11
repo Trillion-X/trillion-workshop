@@ -132,10 +132,50 @@ in the private sync checkout using their verified pointers. Apply rechecks the s
 the three-way merge, dependency files and their receipts in one review commit. Conflicts and unresolved
 import targets leave the project's remote refs alone.
 
+For explicit direct sources, give `dependency_sources` beside `add_dependencies`: its keys must exactly match the
+requested names, and each value is `{repo, path, commit, paths?}`. The repository is a reachable plain address, the
+commit is a full pinned commit, and optional `paths` select distinct files inside the source folder. Unknown pointer
+fields, missing or extra names, empty selections and duplicate paths are refused. An existing direct copy can use
+this same flow; without the map, registry dependencies keep their existing behavior.
+
+The ordinary add tool reads each exact pointer in the private checkout with `reuseHeldDependencies: true`; it produces
+every new copy and receipt, including any recursive dependencies. An explicitly named source is checked by add even
+when that dependency already has a record, so a different held pin cannot silently replace the requested source.
+The plan keeps the supplied map in `dependencies.sources`. Apply replays that map and compares the complete resulting
+dependency summary before merging. Changed source identities or project state, unused additions, conflicts and missing
+targets still publish nothing. This uses the same credential and network declarations and creates no working checkout
+outside the sync owner's disposable clone.
+
 A one-tool plan reports three file identities in `conflict_files` for each conflict it can verify.
 After reviewing the exact changes, pass selected entries under `take_upstream` to apply. Apply uses
 the incoming version only for the named files whose identities still match. A changed identity or an
 unresolved conflict refuses the offer. The review commit records the choices.
+
+When two or more existing copies need each other's new files, explicitly plan their whole folders together:
+
+```json
+{"op":"plan","repo":"https://github.com/OWNER/PROJECT.git","only":["first-tool","second-tool"],"together":true}
+```
+
+The owner reads one source HEAD per direct repository for this group and verifies every source identity as usual.
+Selected copies can use the other selected copies' proposed files. Unselected copies keep their held files. The owner
+then constructs the complete merged Git tree privately, preserving project edits and additions, and checks its imports
+against the files that tree actually holds. A project deletion cannot be hidden by an incoming source manifest.
+The plan reports all file verdicts and verified conflict identities. When every member can settle, `review_commit`
+identifies the exact joint commit; planning still publishes nothing.
+
+Apply the whole answer with the usual `op: "apply"`. Apply rechecks the project tip, record, source versions, verdicts,
+and complete review commit. It publishes one `sync/upstream/group-<first-tool>/<upstream-commit>` review branch holding
+every selected copy and its genuine updated record. The branch name gains the review commit when an older review
+already occupies it. Main and working checkouts remain untouched. Any refusal, fork, skipped member, unresolved
+conflict, changed identity, or missing target leaves the entire group unpublished; no independent member branch is
+created. Group mode accepts existing copies only and cannot be combined with `add_dependencies`, `share`, or the
+one-tool `take_upstream` override. Ordinary plans and single-tool updates keep their existing behavior.
+
+A recorded projected baseline made by the older source-name import rule can still be recovered for three-way review.
+After verifying the raw source bytes and executable mode, the owner accepts that historical projection only when its
+BLAKE3 exactly equals the stored baseline digest. This recovers the genuine conflict base; it does not rewrite runtime
+imports, change the copy record, or choose either side of a conflict.
 
 ## Offering an improvement back to its source
 

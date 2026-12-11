@@ -1,0 +1,262 @@
+{
+  "kind": "tool-cards",
+  "record_set": "workshop-coordinator-finalization-cards",
+  "records": [
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "status": "active",
+        "licence_class": "licence:maker-own",
+        "maker": "maker:start-a-computer",
+        "id": "tool:finalize-the-reviewed-workshop-coordinator-correction",
+        "label": "Finalize the reviewed Workshop coordinator correction",
+        "job": "Verify the actual committed-checker evidence and publish only the same already tested immutable Workshop candidate",
+        "description": "Finalize only the fixed retained candidate144d3bad after the existing native committed-steps checker actually succeeds. The parent must retain its authenticated outer ok:true result for the reviewed checker commit and fixed step, read back the receipt and full TAP as text, and supply the SHA-256 of those exact bytes. This narrow tool does not treat passed:true or an asserted case count as proof. It reads the original Workshop source, its native tool-places and the actual checker output separately; it writes only within the existing v1 helper candidate-parent. It binds the actual receipt to this same seven-file reviewed checker package, exact candidate commit/single parent/four-file delta,36 correction guards, all tracked/runtime bytes, original entry and Git inventories,111 passing unchanged tests,16 helper cases, and the preserved original failed gate. Only then does it freeze and move this same retained candidate into an exclusively reserved final directory and write readiness last. Matching completion retries are revalidated. The original source and failed log/refusal remain unchanged. No test execution, clone, fetch, patch, commit, held key, placement, deployment or AI launch occurs here. This card retains read/change-folder and Git startup capabilities and never adds whole-computer authority.",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "expected_entry_sha256",
+            "expected_checker_commit",
+            "expected_checker_receipt_sha256",
+            "expected_checker_log_sha256",
+            "computer"
+          ],
+          "properties": {
+            "expected_entry_sha256": {
+              "type": "string",
+              "const": "23f02627011271c5d464d068deb6681a1589120d8f8871deaf63bd093ab2d689"
+            },
+            "computer": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "read-a-folder",
+                "change-a-folder"
+              ],
+              "properties": {
+                "read-a-folder": {
+                  "type": "array",
+                  "minItems": 3,
+                  "maxItems": 3,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "folder"
+                    ],
+                    "properties": {
+                      "folder": {
+                        "type": "string",
+                        "pattern": "^/",
+                        "minLength": 1
+                      }
+                    }
+                  },
+                  "description": "In order: current ordinary Workshop source, its native tool-places folder, and the actual successful checker output folder."
+                },
+                "change-a-folder": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "folder"
+                  ],
+                  "properties": {
+                    "folder": {
+                      "type": "string",
+                      "pattern": "^/",
+                      "minLength": 1
+                    }
+                  },
+                  "description": "Only the existing v1 workshop-coordinator-correction/candidate-parent directory holding the retained candidate; never the current source parent."
+                }
+              }
+            },
+            "expected_checker_commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$",
+              "description": "The immutable checker commit in the authenticated successful native outer result."
+            },
+            "expected_checker_receipt_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "description": "SHA-256 of the actual receipt_text file bytes returned by the successful checker, before parsing JSON."
+            },
+            "expected_checker_log_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "description": "SHA-256 of the actual full TAP text returned by that same successful checker."
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "prepared",
+            "placed",
+            "source",
+            "commit",
+            "parent",
+            "tree",
+            "source_files",
+            "changed_paths",
+            "checks",
+            "original_source_unchanged",
+            "git_self_contained",
+            "no_shared_hardlinks",
+            "inventory_sha256",
+            "manifest",
+            "manifest_sha256",
+            "preparer_checks"
+          ],
+          "properties": {
+            "prepared": {
+              "const": true
+            },
+            "placed": {
+              "const": false
+            },
+            "source": {
+              "type": "string"
+            },
+            "commit": {
+              "const": "144d3bad08182c9a473dbf0c23c29e846b424884"
+            },
+            "tree": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "source_files": {
+              "const": 23003
+            },
+            "original_source_unchanged": {
+              "const": true
+            },
+            "git_self_contained": {
+              "const": true
+            },
+            "no_shared_hardlinks": {
+              "const": true
+            },
+            "inventory_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "manifest": {
+              "type": "string"
+            },
+            "manifest_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "preparer_checks": {
+              "type": "object"
+            },
+            "parent": {
+              "const": "1c36bcdf6e084ee9cd0fcd9ac1b7702e05908c8f"
+            },
+            "changed_paths": {
+              "type": "array",
+              "minItems": 4,
+              "maxItems": 4,
+              "items": {
+                "type": "string"
+              }
+            },
+            "checks": {
+              "type": "object"
+            }
+          }
+        },
+        "invoke": {
+          "kind": "computer",
+          "capabilities": [
+            "read-a-folder",
+            "change-a-folder",
+            "use-git-in-its-own-folders"
+          ],
+          "max_run_ms": 900000,
+          "may_reach": [],
+          "workdir": "/opt/workshop-coordinator-finalizer-v2",
+          "stdout": "json",
+          "programs": {
+            "node": {
+              "fetch": {
+                "macos-aarch64": {
+                  "url": "https://nodejs.org/dist/v26.13.0/node-v26.13.0-darwin-arm64.tar.gz",
+                  "version": "26.13.0",
+                  "blake3": "83953e43803ef8cc00a350d6bc55d5f466281ea51268c8d06740dde84b8e3333",
+                  "executable": "bin/node",
+                  "checked_against": "https://nodejs.org/dist/v26.13.0/SHASUMS256.txt"
+                },
+                "macos-x86_64": {
+                  "url": "https://nodejs.org/dist/v26.13.0/node-v26.13.0-darwin-x64.tar.gz",
+                  "version": "26.13.0",
+                  "blake3": "be2a02e1ee47044688e916fa5950836e3082cbf935abe0f0d066aefc6f400daf",
+                  "executable": "bin/node",
+                  "checked_against": "https://nodejs.org/dist/v26.13.0/SHASUMS256.txt"
+                },
+                "linux-x86_64": {
+                  "url": "https://nodejs.org/dist/v26.13.0/node-v26.13.0-linux-x64.tar.gz",
+                  "version": "26.13.0",
+                  "blake3": "fe87dbd0d76de1168c42ae26a2a0eee3aabd698b641e126dfae1f497c8dfa102",
+                  "executable": "bin/node",
+                  "checked_against": "https://nodejs.org/dist/v26.13.0/SHASUMS256.txt"
+                },
+                "linux-aarch64": {
+                  "url": "https://nodejs.org/dist/v26.13.0/node-v26.13.0-linux-arm64.tar.gz",
+                  "version": "26.13.0",
+                  "blake3": "33e1c0deeca64f313b18beca4c00a406cb21b5d1aa9bbb3d6e4bd995af2cf424",
+                  "executable": "bin/node",
+                  "checked_against": "https://nodejs.org/dist/v26.13.0/SHASUMS256.txt"
+                }
+              }
+            },
+            "git": {
+              "search": "git",
+              "search_path": [
+                "/Library/Developer/CommandLineTools/usr/bin",
+                "/Applications/Xcode.app/Contents/Developer/usr/bin",
+                "/opt/homebrew/bin",
+                "/usr/local/bin",
+                "/usr/bin"
+              ]
+            }
+          },
+          "run": [
+            "node",
+            "/opt/workshop-coordinator-finalizer-v2/finalize-retained-candidate.mjs",
+            {
+              "fill": {
+                "from": "task",
+                "field": "grants.change-a-folder.folder"
+              }
+            }
+          ],
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "files": {
+            "package_files": [
+              {
+                "package": "workshop-coordinator-correction-v2",
+                "paths": [
+                  "check-retained-candidate.steps.json",
+                  "check-retained-candidate.mjs",
+                  "correction-state.mjs",
+                  "coordinator-correction.json",
+                  "finalize-retained-candidate.mjs",
+                  "test/split-correction.test.mjs",
+                  "what-this-tool-does-and-how-to-run-it.json"
+                ],
+                "at": "/opt/workshop-coordinator-finalizer-v2"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

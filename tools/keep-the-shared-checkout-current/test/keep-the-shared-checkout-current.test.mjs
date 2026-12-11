@@ -1,12 +1,11 @@
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { keepCurrent } from '../do-work/keep-the-shared-checkout-current.mjs';
+import { historyVersions, keepCurrent, workingFingerprint } from '../do-work/keep-the-shared-checkout-current.mjs';
 
 const IDENTITY = ['-c', 'user.name=test', '-c', 'user.email=test@localhost'];
 const git = (cwd, args) => execFileSync('git', [...IDENTITY, '-C', cwd, ...args], { encoding: 'utf8', env: { PATH: process.env.PATH, HOME: process.env.HOME } }).trim();
@@ -103,8 +102,38 @@ test('a clean file that origin deletes is named with its removal proof and left 
   const entry = result.removal_entries[0];
   assert.equal(entry.path, join(env.shared, 'clean-gone.txt'));
   assert.equal(entry.size, 'clean gone\n'.length);
-  assert.equal(entry.proof.samples[0].length, entry.size);
-  assert.equal(entry.proof.samples[0].sha256, createHash('sha256').update('clean gone\n').digest('hex'));
+  assert.equal(entry.origin.repo, env.shared);
+  assert.equal(entry.origin.path, 'clean-gone.txt');
+  // The commit holds the file's bytes: disk-guard reads this blob itself and compares it with the file.
+  assert.equal(execFileSync('git', ['-C', env.shared, 'show', `${entry.origin.commit}:clean-gone.txt`], { encoding: 'utf8' }), 'clean gone\n');
+  assert.deepEqual(JSON.parse(readFileSync(join(env.shared, '.git', 'keep-the-shared-checkout-current.removal.json'), 'utf8')), result.removal_entries);
+});
+
+for (const where of ['lane-clone', 'lane/work/deeper/clone']) test(`a repository nested in an untracked folder (${where}) costs the pass no git status inside it`, () => {
+  const env = setup();
+  const nested = join(env.shared, where);
+  mkdirSync(nested, { recursive: true });
+  execFileSync('git', ['-C', nested, 'init', '-q', '-b', 'main']);
+  writeFileSync(join(nested, 'a.txt'), 'in the nested repository\n');
+  execFileSync('git', ['-C', nested, 'add', '.']);
+  execFileSync('git', ['-C', nested, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '-m', 'nested']);
+  // The first pass puts the nested repository into the pass's private index as one entry; git asks it for its state on every
+  // later pass that adds the working tree.
+  publish(env, { 'first.txt': 'first\n' }, 'a first commit');
+  keepCurrent(env.shared, { now: LATER() });
+  // git's own trace of every process it starts, written by a pass run as its own process (the tool strips GIT_* variables from the
+  // environment it gives git, so the trace is switched on in the home folder's git config): `git add` asks a nested repository for
+  // its state by starting `git status` itself, which a `git` put first on PATH never sees (Dec 9 2026: four nested clones kept a
+  // pass inside `add -A` for 19 minutes).
+  const home = join(env.base, 'home');
+  const trace = join(home, 'git-trace.json');
+  mkdirSync(home, { recursive: true });
+  writeFileSync(join(home, '.gitconfig'), `[trace2]\n\teventTarget = ${trace}\n[user]\n\tname = t\n\temail = t@t\n`);
+  publish(env, { 'later.txt': 'later\n' }, 'a later commit');
+  const tool = new URL('../do-work/keep-the-shared-checkout-current.mjs', import.meta.url).pathname;
+  execFileSync(process.execPath, ['--no-warnings', tool, '--root', env.shared], { env: { PATH: process.env.PATH, HOME: home }, stdio: 'pipe' });
+  const calls = existsSync(trace) ? readFileSync(trace, 'utf8').split('\n').filter((line) => line.includes('"status","--porcelain=2"') && line.includes('"-uno"')) : [];
+  assert.deepEqual(calls, []);
 });
 
 test('HEAD moving during the pass stops it, and the rescue ref keeps the working state', () => {
@@ -120,6 +149,194 @@ test('HEAD moving during the pass stops it, and the rescue ref keeps the working
   assert.equal(read(env, 'b.txt'), 'b one\n');
   assert.notEqual(git(env.shared, ['rev-parse', 'HEAD']), git(env.shared, ['rev-parse', 'origin/main']));
   assert.equal(git(env.shared, ['show', `${result.rescue_ref}:a.txt`]), 'a mine');
+});
+
+test('a fetch by another process during the pass does not carry HEAD past the commit the pass classified', () => {
+  // Dec 9 2026: a pass takes minutes, and other processes fetch while it reads files. `reset --mixed origin/main` took the name at
+  // reset time, so a path origin added in between was in the index and written by nobody.
+  const env = setup();
+  const first = publish(env, { 'first-new.txt': 'first\n' }, 'add first');
+  const second = [];
+  const result = keepCurrent(env.shared, {
+    now: LATER(),
+    beforeReset: () => {
+      second.push(publish(env, { 'second-new.txt': 'second\n' }, 'add second'));
+      git(env.shared, ['fetch', '-q', 'origin']);
+    },
+  });
+  assert.equal(result.outcome, 'ran');
+  assert.equal(result.origin, first);
+  assert.equal(git(env.shared, ['rev-parse', 'HEAD']), first);
+  assert.equal(read(env, 'first-new.txt'), 'first\n');
+  assert.equal(git(env.shared, ['status', '--porcelain']), '');
+  assert.equal(result.behind_after, 1);
+  keepCurrent(env.shared, { now: LATER() });
+  assert.equal(git(env.shared, ['rev-parse', 'HEAD']), second[0]);
+  assert.equal(read(env, 'second-new.txt'), 'second\n');
+  assert.equal(git(env.shared, ['status', '--porcelain']), '');
+});
+
+test('a new file on origin with a loose identical copy on disk is on disk and clean after the move', () => {
+  const env = setup();
+  publish(env, { 'tools/new/part.json': '{"loose":"copy"}\n' }, 'add new tool');
+  write(env.shared, { 'tools/new/part.json': '{"loose":"copy"}\n' });
+  age(join(env.shared, 'tools/new/part.json'));
+  const result = keepCurrent(env.shared, { now: LATER() });
+  assert.equal(result.outcome, 'ran');
+  assert.equal(read(env, 'tools/new/part.json'), '{"loose":"copy"}\n');
+  assert.deepEqual(result.removal_entries, []);
+  assert.equal(git(env.shared, ['status', '--porcelain']), '');
+});
+
+test('a tracked path missing from disk, with the bytes HEAD and origin share, is written by the next pass', () => {
+  // The state a skewed move left: the index holds the path, nothing wrote it, and it read as "deleted here" for ever.
+  const env = setup();
+  publish(env, { 'tools/new/part.json': 'new\n' }, 'add new tool');
+  git(env.shared, ['fetch', '-q', 'origin']);
+  git(env.shared, ['reset', '-q', '--mixed', 'origin/main']);
+  assert.equal(existsSync(join(env.shared, 'tools/new/part.json')), false);
+  assert.equal(git(env.shared, ['status', '--porcelain']), 'D tools/new/part.json');
+  const result = keepCurrent(env.shared, { now: LATER() });
+  assert.deepEqual(result.updated, ['tools/new/part.json']);
+  assert.equal(read(env, 'tools/new/part.json'), 'new\n');
+  assert.equal(git(env.shared, ['status', '--porcelain']), '');
+});
+
+const asPlain = (versions) => JSON.stringify([...versions].sort(([a], [b]) => (a < b ? -1 : 1)).map(([p, blobs]) => [p, [...blobs].sort(([a], [b]) => (a < b ? -1 : 1))]));
+
+test('the history a pass kept is extended by the commits after it and equals a full read', () => {
+  // Dec 9 2026: reading all 6,655 commits with --raw took 3 min 33 s at load 26 for 20 new ones.
+  const env = setup();
+  const file = join(env.base, 'history.json');
+  publish(env, { 'a.txt': 'a two\n', 'new.txt': 'n one\n' }, 'second');
+  git(env.shared, ['fetch', '-q', 'origin']);
+  const first = historyVersions(env.shared, 'origin/main', file);
+  assert.equal(readFileSync(file, 'utf8').includes(git(env.shared, ['rev-parse', 'origin/main'])), true);
+  // A path only the kept map holds survives the extension: the old commits were not read again.
+  const kept = JSON.parse(readFileSync(file, 'utf8'));
+  kept.versions['only-in-the-kept-map'] = [['1'.repeat(40), 'a'.repeat(40)]];
+  writeFileSync(file, JSON.stringify(kept));
+  publish(env, { 'a.txt': 'a three\n', 'gone.txt': null, 'new.txt': 'n two\n' }, 'third');
+  git(env.shared, ['fetch', '-q', 'origin']);
+  const extended = historyVersions(env.shared, 'origin/main', file);
+  assert.equal(extended.has('only-in-the-kept-map'), true);
+  extended.delete('only-in-the-kept-map');
+  const full = historyVersions(env.shared, 'origin/main', join(env.base, 'no-history-yet.json'));
+  assert.equal(asPlain(extended), asPlain(full));
+  assert.equal(asPlain(first) === asPlain(full), false);
+  const again = historyVersions(env.shared, 'origin/main', file);
+  again.delete('only-in-the-kept-map');
+  assert.equal(asPlain(again), asPlain(full));
+});
+
+test('a kept history built to a commit that is not an ancestor is read again in full', () => {
+  const env = setup();
+  const file = join(env.base, 'history.json');
+  publish(env, { 'a.txt': 'a two\n' }, 'second');
+  git(env.shared, ['fetch', '-q', 'origin']);
+  historyVersions(env.shared, 'origin/main', file);
+  git(env.publisher, ['reset', '-q', '--hard', 'HEAD~1']);
+  write(env.publisher, { 'a.txt': 'a other\n' });
+  git(env.publisher, ['add', '-A']);
+  git(env.publisher, ['commit', '-q', '-m', 'rewritten second']);
+  git(env.publisher, ['push', '-q', '-f', 'origin', 'main']);
+  git(env.shared, ['fetch', '-q', 'origin']);
+  const rebuilt = historyVersions(env.shared, 'origin/main', file);
+  const full = historyVersions(env.shared, 'origin/main', join(env.base, 'no-history-yet.json'));
+  assert.equal(asPlain(rebuilt), asPlain(full));
+});
+
+test('the timing record names the reset and the write-back, and how the process ended', () => {
+  // Dec 9 2026: a pass left no line after its reset and nothing said how it ended.
+  const env = setup();
+  const head = publish(env, { 'timed.txt': 'timed\n' }, 'add timed');
+  const root = dirname(new URL('../do-work/keep-the-shared-checkout-current.mjs', import.meta.url).pathname);
+  execFileSync(process.execPath, ['--no-warnings', join(root, 'keep-the-shared-checkout-current.mjs'), '--root', env.shared], { encoding: 'utf8', env: { PATH: process.env.PATH, HOME: process.env.HOME } });
+  const lines = readFileSync(join(env.shared, '.git', 'keep-the-shared-checkout-current.timing'), 'utf8').trim().split('\n');
+  const stages = lines.map((line) => line.replace(/^\d+ ms: /, ''));
+  assert.deepEqual(stages.filter((line) => /^(index|write-back|paths written)/.test(line)), [
+    `index moving to ${head.slice(0, 9)}`, 'index moved', 'write-back of 1 paths starting', 'write-back done: 1 written, 0 kept', 'paths written',
+  ]);
+  assert.match(lines.at(-1), /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d node exit code 0$/);
+});
+
+test('an untracked file holding bytes origin keeps at another path is named stale; held, empty, edited and unrelated ones are kept', () => {
+  const env = setup();
+  write(env.shared, { 'dup/a.txt': 'a one\n', 'old/keep.txt': 'a one\n', 'blank.txt': '', 'mine.txt': 'a mine\n' });
+  for (const p of ['dup/a.txt', 'old/keep.txt', 'blank.txt', 'mine.txt']) age(join(env.shared, p));
+  writeFileSync(join(env.shared, '.git', 'keep-the-shared-checkout-current.hold.json'), '["old/"]\n');
+  const result = keepCurrent(env.shared, { now: LATER() });
+  assert.deepEqual(result.removal_entries.map((e) => e.path), [join(env.shared, 'dup/a.txt')]);
+  const entry = result.removal_entries[0];
+  assert.equal(entry.origin.path, 'a.txt');
+  assert.equal(execFileSync('git', ['-C', env.shared, 'show', `${entry.origin.commit}:${entry.origin.path}`], { encoding: 'utf8' }), 'a one\n');
+  assert.equal(read(env, 'dup/a.txt'), 'a one\n');
+  assert.equal(result.kept.map((k) => k.path).sort().join(), 'blank.txt,mine.txt,old/keep.txt');
+});
+
+test('an untracked file edited in the last 120 seconds is not named stale', () => {
+  const env = setup();
+  write(env.shared, { 'dup/a.txt': 'a one\n' });
+  const result = keepCurrent(env.shared, { now: new Date() });
+  assert.deepEqual(result.removal_entries, []);
+});
+
+test('a tracked path missing from disk that origin changed since is written with origin\'s version', () => {
+  // Dec 9 2026: 7 stranded files that later commits had changed read as "deleted here" and stayed missing after the pass.
+  const env = setup();
+  publish(env, { 'tools/new/part.json': 'new one\n' }, 'add new tool');
+  git(env.shared, ['fetch', '-q', 'origin']);
+  git(env.shared, ['reset', '-q', '--mixed', 'origin/main']);
+  publish(env, { 'tools/new/part.json': 'new two\n' }, 'change new tool');
+  const result = keepCurrent(env.shared, { now: LATER() });
+  assert.deepEqual(result.updated, ['tools/new/part.json']);
+  assert.equal(read(env, 'tools/new/part.json'), 'new two\n');
+  assert.equal(git(env.shared, ['status', '--porcelain']), '');
+});
+
+test('a reader that stops reading the output line does not make the finished pass exit with an error', () => {
+  const env = setup();
+  publish(env, { 'late.txt': 'late\n' }, 'add late');
+  const tool = new URL('../do-work/keep-the-shared-checkout-current.mjs', import.meta.url).pathname;
+  const run = spawnSync('sh', ['-c', `("$1" --no-warnings "$2" --root "$3"; echo "status=$?" >&2) | true`, 'sh', process.execPath, tool, env.shared], { encoding: 'utf8' });
+  assert.match(run.stderr, /status=0/);
+  assert.equal(read(env, 'late.txt'), 'late\n');
+});
+
+test('a pass whose working state is the one the last pass saw still writes a tracked path missing from disk', () => {
+  const env = setup();
+  const first = keepCurrent(env.shared, { now: LATER() });
+  assert.equal(first.outcome, 'ran');
+  rmSync(join(env.shared, 'b.txt'));
+  // The last pass's record now says what the working state is with b.txt missing: the pass must not call that current.
+  const stateFile = join(env.shared, '.git', 'keep-the-shared-checkout-current.json');
+  const state = JSON.parse(readFileSync(stateFile, 'utf8'));
+  state.seen.working = workingFingerprint(env.shared);
+  writeFileSync(stateFile, JSON.stringify(state));
+  const result = keepCurrent(env.shared, { now: LATER() });
+  assert.notEqual(result.outcome, 'current');
+  assert.equal(read(env, 'b.txt'), 'b one\n');
+  assert.equal(git(env.shared, ['status', '--porcelain']), '');
+});
+
+test('paths that need no history are written before the history is read', () => {
+  // Dec 9 2026: the first full history read ran 18 minutes at load 44 while 35 paths that needed none of it waited.
+  const env = setup();
+  publish(env, { 'a.txt': 'a origin\n', 'fresh.txt': 'fresh\n' }, 'change a and add fresh');
+  git(env.shared, ['fetch', '-q', 'origin']);
+  git(env.shared, ['reset', '-q', '--mixed', 'origin/main']);
+  // a.txt on disk holds HEAD's old bytes after the move (only the history tells it from an edit); fresh.txt is missing.
+  assert.equal(read(env, 'a.txt'), 'a one\n');
+  const result = keepCurrent(env.shared, { now: LATER() });
+  assert.deepEqual(result.updated, ['fresh.txt', 'a.txt']);
+  assert.equal(read(env, 'a.txt'), 'a origin\n');
+  assert.equal(read(env, 'fresh.txt'), 'fresh\n');
+  const stages = readFileSync(join(env.shared, '.git', 'keep-the-shared-checkout-current.timing'), 'utf8').split('\n').map((line) => line.replace(/^\d+ ms: /, ''));
+  const at = (prefix) => stages.findIndex((line) => line.startsWith(prefix));
+  assert.ok(at('write-back done: 1 written') > at('index moved'), stages.join(' | '));
+  assert.ok(at('history read') > at('write-back done: 1 written'), stages.join(' | '));
+  assert.ok(at('write-back of 1 more paths done: 2 written') > at('history read'), stages.join(' | '));
+  assert.equal(git(env.shared, ['status', '--porcelain']), '');
 });
 
 test('commits not on origin are saved in the rescue ref and reported', () => {
@@ -295,4 +512,36 @@ test('a pass still moves HEAD in a shared checkout that has the git-level ref gu
   assert.equal(result.behind_after, 0);
   assert.equal(read(env, 'a.txt'), 'a origin\n');
   assert.throws(() => git(env.shared, ['reset', '-q', '--mixed', 'HEAD~1']), /refused/);
+});
+
+test('a pass past its time limit stops with the outcome stopped, and the next pass moves the checkout', () => {
+  const env = setup();
+  publish(env, { 'b.txt': 'b origin\n' }, 'change b');
+  const stopped = keepCurrent(env.shared, { now: LATER(), limitMs: 0 });
+  assert.equal(stopped.outcome, 'stopped');
+  assert.match(stopped.why, /pass limit of 600 s passed/);
+  assert.equal(read(env, 'b.txt'), 'b one\n');
+  const next = keepCurrent(env.shared, { now: LATER() });
+  assert.equal(next.outcome, 'ran');
+  assert.equal(read(env, 'b.txt'), 'b origin\n');
+});
+
+test('a git that never answers ends the process inside its limit, with exit code 0 and the outcome stopped', () => {
+  const env = setup();
+  publish(env, { 'b.txt': 'b origin\n' }, 'change b');
+  // A git that sleeps when asked for origin's main and is the real git for everything else.
+  const realGit = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+  const fakes = join(env.base, 'fakes');
+  mkdirSync(fakes, { recursive: true });
+  writeFileSync(join(fakes, 'git'), `#!/bin/sh\ncase "$*" in *ls-remote*) exec sleep 60;; esac\nexec ${realGit} "$@"\n`);
+  chmodSync(join(fakes, 'git'), 0o755);
+  const tool = new URL('../do-work/keep-the-shared-checkout-current.mjs', import.meta.url).pathname;
+  const started = Date.now();
+  const run = spawnSync(process.execPath, ['--no-warnings', tool, '--root', env.shared, '--limit-seconds', '2'], { env: { PATH: `${fakes}:${process.env.PATH}`, HOME: process.env.HOME }, encoding: 'utf8', timeout: 30_000 });
+  assert.equal(run.status, 0, run.stderr);
+  assert.ok(Date.now() - started < 20_000, 'the process ended inside its limit');
+  const answer = JSON.parse(run.stdout.split('\n')[0]);
+  assert.equal(answer.outcome, 'stopped');
+  assert.match(answer.why, /pass limit/);
+  assert.equal(read(env, 'b.txt'), 'b one\n');
 });

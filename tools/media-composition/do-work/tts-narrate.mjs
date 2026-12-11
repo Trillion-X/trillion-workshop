@@ -14,8 +14,11 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, rmSync } from 'node:fs';
 import { delimiter, isAbsolute, join } from 'node:path';
+import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 
-const ffmpegBin = process.env.MEDIA_FFMPEG_BIN ?? 'ffmpeg';
+// MEDIA_FFMPEG_BIN names the ffmpeg build to run; the made-from runner runs it (FFMPEG_PROGRAM) and records what it writes.
+if (process.env.MEDIA_FFMPEG_BIN) process.env.FFMPEG_PROGRAM ??= process.env.MEDIA_FFMPEG_BIN;
+const ffmpegBin = FFMPEG;
 const ffprobeBin = process.env.MEDIA_FFPROBE_BIN ?? 'ffprobe';
 
 /** Each producer takes (text, outWav, cfg) and writes a 48k stereo wav at outWav. cfg carries the

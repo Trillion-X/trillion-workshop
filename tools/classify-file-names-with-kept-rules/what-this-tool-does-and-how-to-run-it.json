@@ -19,6 +19,9 @@
       "address": "package::classify-file-names-with-kept-rules::tool::classify-file-names-with-kept-rules",
       "path": ["current-item", "published-record"],
       "payload": {
+        "uses_tools": [
+          "trillion-workshop/conversations"
+        ],
         "kind": "ai-tool-descriptor",
         "id": "tool:classify-file-names-with-kept-rules",
         "label": "Classify file names with kept rules",

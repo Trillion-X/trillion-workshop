@@ -1,4 +1,5 @@
 {
+ "invoke": {"pages": {"package": "name-my-next-commitment", "folder": "show"}},
  "kind": "tool-rows",
  "record_set": "name-my-next-commitment-tool-rows",
  "what_this_is": "The Workshop rows for the tools in tools/name-my-next-commitment: what each tool does, what it takes and gives back, and how it runs.",
@@ -11,6 +12,18 @@
     "published-record"
    ],
    "payload": {
+    "uses_tools": [
+      "trillion-workshop/choose-and-publish-screen-looks",
+      "trillion-workshop/content-identity",
+      "trillion-workshop/hand-off-jobs-between-agents",
+      "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
+      "trillion-workshop/records-door",
+      "trillion-workshop/refuse-a-change-made-from-an-open-page",
+      "trillion-workshop/say-why-a-call-failed",
+      "trillion-workshop/send-requests-to-an-engine",
+      "trillion-workshop/ui",
+      "trillion-workshop/workspace-screens"
+    ],
     "kind": "ai-tool-descriptor",
     "id": "tool:name-my-next-commitment",
     "label": "Name my next commitment for the menu bar",

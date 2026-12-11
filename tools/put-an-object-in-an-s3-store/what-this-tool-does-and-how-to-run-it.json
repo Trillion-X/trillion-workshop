@@ -11,6 +11,9 @@
         "published-record"
       ],
       "payload": {
+        "uses_tools": [
+          "trillion-workshop/read-objects-in-an-s3-store"
+        ],
         "kind": "ai-tool-descriptor",
         "status": "active",
         "licence_class": "licence:maker-own",
@@ -59,7 +62,25 @@
             },
             "computer": {
               "type": "object",
-              "description": "{\"read-a-folder\": {\"folder\": \"/absolute/folder/holding/the/file\"}}"
+              "description": "The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.",
+              "required": [
+                "read-a-folder"
+              ],
+              "properties": {
+                "read-a-folder": {
+                  "type": "object",
+                  "description": "Read the files in one folder you choose, and the folders inside it.",
+                  "required": [
+                    "folder"
+                  ],
+                  "properties": {
+                    "folder": {
+                      "type": "string",
+                      "description": "An existing folder, by its full path"
+                    }
+                  }
+                }
+              }
             }
           }
         },

@@ -33,7 +33,7 @@ async function main() {
     'BITFIELD_PACKAGE_BUILD_REQUEST',
   ), 'utf8'));
   await copyDeclaredSource({
-    packageRoot: process.cwd(),
+    packageRoot: path.resolve(process.env.WF_WORK_PLACE ?? '.'),
     sourceFile: request.source_file,
     outputFile: process.env.BITFIELD_PACKAGE_BUILD_OUTPUT,
   });

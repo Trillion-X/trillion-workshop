@@ -1,16 +1,19 @@
 {
   "drafted_from": "tool:give-a-task's own row (its words, input schema, sample run and steps) and what its sample run answered here; read it before relying on it",
-  "start_here": "Give a task to one of my AIs: \"Write a made-up sample report\", for ai:sample-taker, with the key sample-1. It runs tool:give-a-task and answers {\"task_id\":\"record:calendar-task:sample-1\",\"status\":\"written\",\"task\":{\"id\":\"record:calendar-task:sample-1\",\"title\":\"Write a made-up sample report\",\"status\":\"To do\",\"assignees\":[\"ai:sample-taker\"],\"sent_by\":\"ai:sample-sender\",\"priority\":\"medium\",\"sent_at\":\"2026-11-19T21:25:24.646Z\",\"description\":\"Write a made-up sample report\"},\"keep\":[{\"id\":\"record:calendar-task:sample-1\",\"type\":\"calendar-task\",\"value\":{\"title\":\"Write a made-up sample report\",\"status\":\"To do\",\"assignees\":[\"ai:sample-taker\"],\"sent_by\":\"ai:sample-sender\",\"priority\":\"medium\",\"sent_at\":\"2026-11-19T21:25:24.646Z\",\"description\":\"Write a made-up sample report\"},\"expected\":null}]}",
+  "start_here": "Prepare a task to give to one of my AIs: \"Write a made-up sample report\", for ai:sample-taker, with the key sample-1. tool:give-a-task returns a proposed task and keep writes. Its legacy status written is preparation only: effects.saved and effects.started are false. Finish the owner-store write, readback and actual execution check described below.",
   "lists": [],
-  "no_lists_because": "It names no list of yours: it takes its input and answers, and keeps only its own task rows (calendar-task) in your own store. Its records come in as input.records (ai) and its writes go back as keep.",
+  "no_lists_because": "The pure tool takes records as input and returns proposed writes in keep. It reads and writes no store. The caller must use the existing task owner and the same store its taker reads; a returned task is not a persisted or started task.",
   "workflows": [],
   "tools": [
     "tool:give-a-task"
   ],
   "instructions": [
     "Say to your AI: \"Give this task to the one I name, or to anyone\", and give it as (who gives it), description, assignees (the record ids who may take it; left out means anyone) and key.",
-    "2. The AI calls do_one_thing_in_my_account at @tools with method tools:run, tool tool:give-a-task and its input (the worked example shows one).",
-    "3. Read what comes back: Writes one task waiting for the named assignees (or anyone) and answers its id, once per key."
+    "Read the existing task owner and its store before preparing the task. Read the current records for the stable task key and named assignees from that store.",
+    "Call tool:give-a-task with those records. The response is a preparation: status written does not mean saved or started; effects.saved and effects.started are false.",
+    "Use the existing runTaskMove caller with that owner's transport to apply the exact conditional keep writes, or apply those writes through the same owner. Preserve expected values and the stable retry key. If the owner refuses or the outcome is unknown, reconcile its actual record before retrying; do not report a saved task.",
+    "Read the same task id back from the store the taker reads. Confirm its actual task words, assignees and waiting state; this proves persistence only.",
+    "Observe the existing taker's claim or new run before reporting that execution started, and the actual requested result before reporting completion. Reverse forwarding supplies reachability; it does not itself save a task or start a worker."
   ],
   "worked_examples": [
     {
@@ -67,7 +70,7 @@
         }
       },
       "given": "The input {\"as\":\"ai:sample-sender\",\"description\":\"Write a made-up sample report\",\"assignees\":[\"ai:sample-taker\"],\"key\":\"sample-1\"}, with 2 example records (ai) already kept in the store that the run reads.",
-      "hands_back": "It answered {\"task_id\":\"record:calendar-task:sample-1\",\"status\":\"written\",\"task\":{\"id\":\"record:calendar-task:sample-1\",\"title\":\"Write a made-up sample report\",\"status\":\"To do\",\"assignees\":[\"ai:sample-taker\"],\"sent_by\":\"ai:sample-sender\",\"priority\":\"medium\",\"sent_at\":\"2026-11-19T21:25:24.646Z\",\"description\":\"Write a made-up sample report\"},\"keep\":[{\"id\":\"record:calendar-task:sample-1\",\"type\":\"calendar-task\",\"value\":{\"title\":\"Write a made-up sample report\",\"status\":\"To do\",\"assignees\":[\"ai:sample-taker\"],\"sent_by\":\"ai:sample-sender\",\"priority\":\"medium\",\"sent_at\":\"2026-11-19T21:25:24.646Z\",\"description\":\"Write a made-up sample report\"},\"expected\":null}]}"
+      "hands_back": "It answered {\"task_id\":\"record:calendar-task:sample-1\",\"status\":\"written\",\"effects\":{\"saved\":false,\"started\":false},\"task\":{\"id\":\"record:calendar-task:sample-1\",\"title\":\"Write a made-up sample report\",\"status\":\"To do\",\"assignees\":[\"ai:sample-taker\"],\"sent_by\":\"ai:sample-sender\",\"priority\":\"medium\",\"sent_at\":\"2026-11-19T21:25:24.646Z\",\"description\":\"Write a made-up sample report\"},\"keep\":[{\"id\":\"record:calendar-task:sample-1\",\"type\":\"calendar-task\",\"value\":{\"title\":\"Write a made-up sample report\",\"status\":\"To do\",\"assignees\":[\"ai:sample-taker\"],\"sent_by\":\"ai:sample-sender\",\"priority\":\"medium\",\"sent_at\":\"2026-11-19T21:25:24.646Z\",\"description\":\"Write a made-up sample report\"},\"expected\":null}]} This answer is preparation only. The caller still must save keep through the existing owner, read the actual task back, and observe execution."
     }
   ]
 }

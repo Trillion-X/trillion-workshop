@@ -1,0 +1,627 @@
+{
+    "job": "Keep each clip in a camera card's index folder as footage of the owner named in this row's DATA, named by its recorded day with the facts its sidecar names. A clip Files does not hold yet is skipped (a background sender uploads it); a clip already kept is kept again under the same id, so a pass is safe to repeat; one clip at a time. After a clip is kept, it is taken off the card only when the card holds a grant (granted_cards in this row's DATA, by the card's volume identity) and Files holds the clip's own BLAKE3 identity at the same size.",
+    "title": "Keep every clip on a camera card as footage",
+    "recipe": "workflow:keep-each-clip-on-a-camera-card",
+    "definition": {
+        "id": "workflow:keep-each-clip-on-a-camera-card",
+        "kind": "workflow",
+        "name": "Keep every clip on a camera card as footage",
+        "uses": [
+            {
+                "id": "workflow:keep-each-clip-on-a-camera-card:keep-one-clip",
+                "kind": "workflow",
+                "name": "Keep one clip as footage",
+                "edges": [
+                    {
+                        "to": "keep",
+                        "from": "held",
+                        "kind": "always"
+                    },
+                    {
+                        "to": "not-held",
+                        "from": "held",
+                        "kind": "on_failure"
+                    },
+                    {
+                        "from": "keep",
+                        "to": "identify",
+                        "kind": "always"
+                    },
+                    {
+                        "from": "identify",
+                        "to": "held-by-identity",
+                        "kind": "always"
+                    },
+                    {
+                        "from": "identify",
+                        "to": "not-removed",
+                        "kind": "on_failure"
+                    },
+                    {
+                        "from": "held-by-identity",
+                        "to": "remove",
+                        "kind": "always"
+                    },
+                    {
+                        "from": "held-by-identity",
+                        "to": "not-removed",
+                        "kind": "on_failure"
+                    },
+                    {
+                        "from": "remove",
+                        "to": "not-removed",
+                        "kind": "on_failure"
+                    }
+                ],
+                "steps": [
+                    {
+                        "id": "held",
+                        "kind": "ask",
+                        "config": {
+                            "name": "tool:your-files",
+                            "input": {
+                                "call": {
+                                    "name": "find_file",
+                                    "arguments": {
+                                        "name_or_identity": {
+                                            "$kind": "binding",
+                                            "select": {
+                                                "from": "loop",
+                                                "path": "item.kept_name"
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            "context": {
+                                "step_id": "held"
+                            }
+                        }
+                    },
+                    {
+                        "id": "not-held",
+                        "kind": "return",
+                        "config": {
+                            "value": {
+                                "clip": {
+                                    "$kind": "binding",
+                                    "select": {
+                                        "from": "loop",
+                                        "path": "item.name"
+                                    }
+                                },
+                                "skipped": "Files does not hold this clip yet; the background sender has not landed it"
+                            }
+                        }
+                    },
+                    {
+                        "id": "keep",
+                        "kind": "action",
+                        "config": {
+                            "inputs": {
+                                "id": {
+                                    "$kind": "binding",
+                                    "select": {
+                                        "from": "literal",
+                                        "value": null
+                                    },
+                                    "transform": [
+                                        {
+                                            "op": "op:core.concat",
+                                            "args": {
+                                                "values": [
+                                                    "thing:",
+                                                    {
+                                                        "$kind": "binding",
+                                                        "select": {
+                                                            "from": "input",
+                                                            "path": "owner"
+                                                        }
+                                                    },
+                                                    ":footage:",
+                                                    {
+                                                        "$kind": "binding",
+                                                        "select": {
+                                                            "from": "loop",
+                                                            "path": "item.key"
+                                                        }
+                                                    }
+                                                ]
+                                            }
+                                        }
+                                    ],
+                                    "resolve_nested_bindings": true
+                                },
+                                "kind": "footage",
+                                "name": {
+                                    "$kind": "binding",
+                                    "select": {
+                                        "from": "loop",
+                                        "path": "item.kept_name"
+                                    }
+                                },
+                                "path": {
+                                    "$kind": "binding",
+                                    "select": {
+                                        "from": "loop",
+                                        "path": "item.path"
+                                    }
+                                },
+                                "facts": {
+                                    "lens": {
+                                        "$kind": "binding",
+                                        "select": {
+                                            "from": "loop",
+                                            "path": "item.facts.lens"
+                                        },
+                                        "omit_if_missing": true
+                                    },
+                                    "bytes": {
+                                        "$kind": "binding",
+                                        "select": {
+                                            "from": "loop",
+                                            "path": "item.bytes"
+                                        },
+                                        "omit_if_missing": true
+                                    },
+                                    "width": {
+                                        "$kind": "binding",
+                                        "select": {
+                                            "from": "loop",
+                                            "path": "item.facts.width"
+                                        },
+                                        "omit_if_missing": true
+                                    },
+                                    "height": {
+                                        "$kind": "binding",
+                                        "select": {
+                                            "from": "loop",
+                                            "path": "item.facts.height"
+                                        },
+                                        "omit_if_missing": true
+                                    },
+                                    "kept_by": "workflow:keep-each-clip-on-a-camera-card",
+                                    "date_from": {
+                                        "$kind": "binding",
+                                        "select": {
+                                            "from": "loop",
+                                            "path": "item.recorded_from"
+                                        },
+                                        "omit_if_missing": true
+                                    },
+                                    "file_name": {
+                                        "$kind": "binding",
+                                        "select": {
+                                            "from": "loop",
+                                            "path": "item.name"
+                                        }
+                                    },
+                                    "frame_rate": {
+                                        "$kind": "binding",
+                                        "select": {
+                                            "from": "loop",
+                                            "path": "item.facts.frame_rate"
+                                        },
+                                        "omit_if_missing": true
+                                    },
+                                    "camera_make": {
+                                        "$kind": "binding",
+                                        "select": {
+                                            "from": "loop",
+                                            "path": "item.facts.camera_make"
+                                        },
+                                        "omit_if_missing": true
+                                    },
+                                    "card_folder": {
+                                        "$kind": "binding",
+                                        "select": {
+                                            "from": "loop",
+                                            "path": "item.folder"
+                                        }
+                                    },
+                                    "recorded_at": {
+                                        "$kind": "binding",
+                                        "select": {
+                                            "from": "loop",
+                                            "path": "item.recorded_at"
+                                        },
+                                        "omit_if_missing": true
+                                    },
+                                    "sidecar_xml": {
+                                        "$kind": "binding",
+                                        "select": {
+                                            "from": "loop",
+                                            "path": "item.sidecar"
+                                        },
+                                        "omit_if_missing": true
+                                    },
+                                    "source_path": {
+                                        "$kind": "binding",
+                                        "select": {
+                                            "from": "loop",
+                                            "path": "item.path"
+                                        }
+                                    },
+                                    "video_codec": {
+                                        "$kind": "binding",
+                                        "select": {
+                                            "from": "loop",
+                                            "path": "item.facts.video_codec"
+                                        },
+                                        "omit_if_missing": true
+                                    },
+                                    "camera_model": {
+                                        "$kind": "binding",
+                                        "select": {
+                                            "from": "loop",
+                                            "path": "item.facts.camera_model"
+                                        },
+                                        "omit_if_missing": true
+                                    },
+                                    "capture_gamma": {
+                                        "$kind": "binding",
+                                        "select": {
+                                            "from": "loop",
+                                            "path": "item.facts.capture_gamma"
+                                        },
+                                        "omit_if_missing": true
+                                    },
+                                    "card_clip_key": {
+                                        "$kind": "binding",
+                                        "select": {
+                                            "from": "loop",
+                                            "path": "item.key"
+                                        }
+                                    },
+                                    "duration_frames": {
+                                        "$kind": "binding",
+                                        "select": {
+                                            "from": "loop",
+                                            "path": "item.facts.duration_frames"
+                                        },
+                                        "omit_if_missing": true
+                                    }
+                                },
+                                "owner": {
+                                    "$kind": "binding",
+                                    "select": {
+                                        "from": "input",
+                                        "path": "owner"
+                                    }
+                                },
+                                "state": "kept",
+                                "title": {
+                                    "$kind": "binding",
+                                    "select": {
+                                        "from": "literal",
+                                        "value": null
+                                    },
+                                    "transform": [
+                                        {
+                                            "op": "op:core.concat",
+                                            "args": {
+                                                "values": [
+                                                    "Camera clip ",
+                                                    {
+                                                        "$kind": "binding",
+                                                        "select": {
+                                                            "from": "loop",
+                                                            "path": "item.name"
+                                                        }
+                                                    },
+                                                    " of ",
+                                                    {
+                                                        "$kind": "binding",
+                                                        "select": {
+                                                            "from": "loop",
+                                                            "path": "item.day"
+                                                        }
+                                                    }
+                                                ]
+                                            }
+                                        }
+                                    ],
+                                    "resolve_nested_bindings": true
+                                },
+                                "made_by": "workflow:keep-each-clip-on-a-camera-card",
+                                "owner_database": {
+                                    "$kind": "binding",
+                                    "select": {
+                                        "from": "input",
+                                        "path": "owner_database"
+                                    }
+                                }
+                            },
+                            "definition_id": "workflow:keep-a-thing",
+                            "definition_refs": [
+                                "workflow:keep-a-thing"
+                            ]
+                        }
+                    },
+                    {
+                        "id": "identify",
+                        "kind": "ask",
+                        "config": {
+                            "name": "tool:identify-a-file-on-a-card",
+                            "input": {
+                                "card": {
+                                    "$kind": "binding",
+                                    "select": {
+                                        "from": "loop",
+                                        "path": "item.card"
+                                    }
+                                },
+                                "path": {
+                                    "$kind": "binding",
+                                    "select": {
+                                        "from": "loop",
+                                        "path": "item.path"
+                                    }
+                                }
+                            },
+                            "context": {
+                                "step_id": "identify"
+                            }
+                        }
+                    },
+                    {
+                        "id": "held-by-identity",
+                        "kind": "ask",
+                        "config": {
+                            "name": "tool:your-files",
+                            "input": {
+                                "call": {
+                                    "name": "find_file",
+                                    "arguments": {
+                                        "name_or_identity": {
+                                            "$kind": "binding",
+                                            "select": {
+                                                "key": "identify",
+                                                "from": "steps",
+                                                "path": "output.identity"
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            "context": {
+                                "step_id": "held-by-identity"
+                            }
+                        }
+                    },
+                    {
+                        "id": "remove",
+                        "kind": "ask",
+                        "config": {
+                            "name": "tool:remove-a-file-files-holds-from-a-card",
+                            "input": {
+                                "card": {
+                                    "$kind": "binding",
+                                    "select": {
+                                        "from": "loop",
+                                        "path": "item.card"
+                                    }
+                                },
+                                "path": {
+                                    "$kind": "binding",
+                                    "select": {
+                                        "from": "loop",
+                                        "path": "item.path"
+                                    }
+                                },
+                                "identity": {
+                                    "$kind": "binding",
+                                    "select": {
+                                        "key": "identify",
+                                        "from": "steps",
+                                        "path": "output.identity"
+                                    }
+                                },
+                                "size": {
+                                    "$kind": "binding",
+                                    "select": {
+                                        "key": "identify",
+                                        "from": "steps",
+                                        "path": "output.size"
+                                    }
+                                },
+                                "mtime_ns": {
+                                    "$kind": "binding",
+                                    "select": {
+                                        "key": "identify",
+                                        "from": "steps",
+                                        "path": "output.mtime_ns"
+                                    }
+                                },
+                                "ino": {
+                                    "$kind": "binding",
+                                    "select": {
+                                        "key": "identify",
+                                        "from": "steps",
+                                        "path": "output.ino"
+                                    }
+                                },
+                                "held": {
+                                    "$kind": "binding",
+                                    "select": {
+                                        "key": "held-by-identity",
+                                        "from": "steps",
+                                        "path": "output.result.structuredContent"
+                                    }
+                                },
+                                "granted_cards": {
+                                    "$kind": "binding",
+                                    "select": {
+                                        "from": "input",
+                                        "path": "granted_cards"
+                                    }
+                                },
+                                "computer": {
+                                    "change-a-folder": {
+                                        "folder": {
+                                            "$kind": "binding",
+                                            "select": {
+                                                "from": "loop",
+                                                "path": "item.card"
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            "context": {
+                                "step_id": "remove"
+                            }
+                        }
+                    },
+                    {
+                        "id": "not-removed",
+                        "kind": "return",
+                        "config": {
+                            "value": {
+                                "clip": {
+                                    "$kind": "binding",
+                                    "select": {
+                                        "from": "loop",
+                                        "path": "item.name"
+                                    }
+                                },
+                                "kept_not_removed": "The clip stays on the card: the card holds no grant, or Files does not hold these exact bytes at this size, or the file changed."
+                            }
+                        }
+                    }
+                ],
+                "version": 1,
+                "is_active": true
+            }
+        ],
+        "edges": [
+            {
+                "to": "keep-each-clip",
+                "from": "read",
+                "kind": "always"
+            }
+        ],
+        "steps": [
+            {
+                "id": "read",
+                "kind": "ask",
+                "config": {
+                    "name": "tool:read-a-camera-card-index",
+                    "input": {
+                        "path": {
+                            "$kind": "binding",
+                            "select": {
+                                "from": "input",
+                                "path": "fact.after"
+                            },
+                            "transform": [
+                                {
+                                    "op": "op:core.json_parse",
+                                    "args": {}
+                                },
+                                {
+                                    "op": "op:core.get_path",
+                                    "args": {
+                                        "path": "attachment_path"
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "context": {
+                        "step_id": "read"
+                    }
+                }
+            },
+            {
+                "id": "keep-each-clip",
+                "kind": "loop",
+                "config": {
+                    "source": {
+                        "$kind": "binding",
+                        "select": {
+                            "key": "read",
+                            "from": "steps",
+                            "path": "output.clips"
+                        }
+                    },
+                    "item_var": "item",
+                    "parallel": false,
+                    "definition_id": "workflow:keep-each-clip-on-a-camera-card:keep-one-clip"
+                }
+            }
+        ],
+        "version": 1,
+        "is_active": true
+    },
+    "fires_when": [
+        {
+            "input": {
+                "owner": "OWNER-ID",
+                "start_at": "read",
+                "owner_why": "Say whose footage a card holds and how you know (the footage shows the owner's own subject); the owner of a card is DATA here and changes with the card.",
+                "owner_database": "OWNER-DATABASE",
+                "granted_cards": [
+                    {
+                        "volume_identity": "00000000-0000-0000-0000-000000000000",
+                        "volume_name": "EXAMPLE-CARD",
+                        "granted_by": "WHO-GAVE-THE-GRANT",
+                        "granted_at": "YYYY-MM-DDTHH:MM:SS-00:00",
+                        "reason": "The person's own words and the date they gave the grant for this card."
+                    }
+                ],
+                "granted_why": "A card is granted by its volume identity (the id its .fseventsd keeps), never by name or path. A clip leaves a granted card only after Files answers for the clip's own BLAKE3 identity with the same byte length; any other card, or a clip Files does not hold, keeps every file."
+            },
+            "label": "a drive or camera card is attached to this Mac (every clip in its camera index is kept as footage; a drive with no camera index keeps nothing)",
+            "state": "Off",
+            "made_by": "workflow:keep-each-clip-on-a-camera-card",
+            "evidence": "A drive with no camera index keeps nothing; a clip Files does not hold yet is skipped, never sent; a clip leaves a card only when the card holds a grant and Files holds its own identity at the same size.",
+            "condition": {
+                "tree": {
+                    "kind": "group",
+                    "rules": [
+                        {
+                            "kind": "rule",
+                            "field": "place",
+                            "params": {
+                                "values": [
+                                    "attached-drives"
+                                ]
+                            },
+                            "operator": "is_any_of"
+                        },
+                        {
+                            "kind": "rule",
+                            "field": "change",
+                            "params": {
+                                "values": [
+                                    "added"
+                                ]
+                            },
+                            "operator": "is_any_of"
+                        }
+                    ],
+                    "negate": false,
+                    "combinator": "and"
+                },
+                "fields": [
+                    {
+                        "id": "place",
+                        "kind": "choice",
+                        "path": [
+                            "place"
+                        ]
+                    },
+                    {
+                        "id": "change",
+                        "kind": "choice",
+                        "path": [
+                            "change"
+                        ]
+                    }
+                ]
+            },
+            "off_why": "A copy starts Off: fill in owner, owner_database and granted_cards (one entry per card the person grants, by the card's volume identity), then switch it On."
+        }
+    ]
+}

@@ -11,7 +11,7 @@ Lays out one person's (or any record's) profile from a description of what to sh
 | `read-data/described-record-materialization.ts` | The interpreter keyed by reader: the same source gives every reader the same laid-out profile. Carried unchanged but for its import. |
 | `do-work/described-record-action.ts` | Builds the request for a profile action from its description: the action's fixed input, the values given and values bound from named sources. Carried unchanged. |
 | `part.json` | The interpreter is public. |
-| `what-this-tool-does-and-how-to-run-it.json` | The Workshop row Trillion reads for this folder: `tool:lay-out-a-profile`. The member-profile read and save rows were deleted: their job is the person's store's own, now `workflow:keep-a-member-profile` (`tools/workflows/recipes/keep-a-member-profile.json`, kit `tools/workflows/kits/keep-a-member-profile.json`). |
+| `what-this-tool-does-and-how-to-run-it.json` | The Workshop row Trillion reads for this folder: `tool:lay-out-a-profile`. The member-profile read and save rows were deleted: their job is the person's store's own, now `workflow:keep-a-member-profile` (`workflow:keep-a-member-profile`, kit `the kit of workflow:keep-a-member-profile`). |
 | `test/described-record-surface.test.ts` | The interpreter's tests, run by `npm test` at the top of the repository. |
 | `test/described-record-action.test.mjs`, `test/described-record-materialization.test.mjs` | The package's action and materialization tests. |
 | `test/person-profile-boundary.test.mjs` | The package's guard that the generic parts name no profile-specific family or field word, and its projection and descriptor-driven action tests. |

@@ -1,0 +1,201 @@
+{
+  "kind": "package-set-records",
+  "record_set": "play-an-edit-from-its-recipe-tool-rows",
+  "what_this_is": "The Workshop rows for the play-an-edit-from-its-recipe folder: programs the person's AI runs on the person's own computer to show an iteration of an edit without exporting a full video, by playing it in a browser or by making a small preview in which only the changed segments are rendered.",
+  "records": [
+    {
+      "id": "package::play-an-edit-from-its-recipe::tool::preview-an-edit-by-its-changed-segments",
+      "address": "package::play-an-edit-from-its-recipe::tool::preview-an-edit-by-its-changed-segments",
+      "path": [
+        "current-item",
+        "published-record"
+      ],
+      "payload": {
+        "uses_tools": [
+          "trillion-workshop/content-identity",
+          "trillion-workshop/live-namespace",
+          "trillion-workshop/media-composition",
+          "trillion-workshop/plan-tasks-and-todo-lists",
+          "trillion-workshop/run-sql-in-my-database",
+          "trillion-workshop/use-your-tools-from-a-shell"
+        ],
+        "kind": "ai-tool-descriptor",
+        "id": "tool:preview-an-edit-by-its-changed-segments",
+        "label": "Make a small preview of an edit, rendering only the segments that changed (runs on your computer)",
+        "job": "Make a 540p preview file of my edit for a phone or a message without exporting the whole video again, rendering only the stretches that changed since the last version",
+        "description": "Reads an edit (edit.json) and keys each spine segment by the BLAKE3 identity of its own recipe: the segment, the preview encode (540 rows tall, no more than 2 Mbps, the budget render-an-edit keeps) and the size and time of every file the segment names, grade tables included. A segment whose key is already in the cache is reused; only the others are rendered, each by the same video-compose the final uses, as picture alone. The segments are joined with ffmpeg concat and stream copy, then the edit's own sound is laid on with the picture copied. The sound is made by video-compose from the edit's audio graph and master loudness over a tiny black picture, so levels, room-tone bridges, fades and loudness are the final's own; it is kept in the cache by the key of the audio graph and its files. The joined file is kept under the key of its segment keys and sound, so an edit with nothing changed writes nothing. A preview over 2 Mbps is refused. The caption and label layers (video_overlays, image_overlays) are not in this file; tool:play-an-edit-from-its-recipe draws them. With a parent edit it also answers the version: this edit's identity, the parent's identity and the operations between them (add, remove, move or change a segment, change a layer). With dry_run (and the parent, the head) it renders and writes nothing and answers what keeping this edit as the next version would do: the operations between the head and this edit, the time range each covers on the timeline, the fields that differ, and which preview segments would render again (those whose key has no file in the cache). An edit that differs from its head in nothing answers empty. It never writes a full-size video.",
+        "status": "active",
+        "result_selector": "$.result",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "edit",
+            "cache"
+          ],
+          "properties": {
+            "edit": {
+              "type": "string",
+              "description": "The edit file (edit.json), the edit list the compositor renders: spine segments, audio graph, image and caption layers."
+            },
+            "cache": {
+              "type": "string",
+              "description": "A folder this tool keeps its segment files, joined previews and caption proxies in. Keep one per film; a segment already made for the same recipe is reused from it."
+            },
+            "root": {
+              "type": "string",
+              "description": "Optional (add --root DIR): the folder the edit's relative paths and grade tables are read from. Left out, the edit's parent folder."
+            },
+            "parent": {
+              "type": "string",
+              "description": "Optional (add --parent PARENT_EDIT.json): the edit this one continues; the answer names the operations from it to this edit."
+            },
+            "out": {
+              "type": "string",
+              "description": "Optional (add --out FILE.mp4): a place to also write the joined preview. Left out, it is kept in the cache under the key of its recipe."
+            },
+            "version_out": {
+              "type": "string",
+              "description": "Optional (add --version-out FILE.json): where to write the version record (this edit, its parent, the operations). Needs parent."
+            },
+            "dry_run": {
+              "type": "string",
+              "enum": [
+                "true"
+              ],
+              "description": "Optional (add --dry-run true): render and write nothing; answer what keeping this edit as the next version of its parent would do. Needs parent; cache is then optional (a segment with no file in it renders again; without a cache the parent's segments are taken as made)."
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "description": "The last line printed: {\"result\": {out, flat_key, seconds, bytes, mbps, segments, segments_rendered, segments_reused, rendered: [{id, key, bytes, seconds}], reused, sound_made, flat_reused, layers_not_in_flat_file, render_seconds, version}} or {\"error\": \"what to change\"}. With dry_run the last line is {\"result\": {protocol: \"edit-dry-run/1\", empty, seconds: {parent, child}, segments: {parent, child}, operations: [{op, segment|layer, in_parent, in_child, fields|items|sources}], preview: {cache, rerender: [{id, key, start, end}], reused}}}. Otherwise the preview file is the answer."
+        },
+        "invoke": {
+          "kind": "on-your-computer",
+          "get_it": [
+            "clone the Workshop repository (package.json repository.url)",
+            "brew install ffmpeg"
+          ],
+          "run": "node tools/play-an-edit-from-its-recipe/do-work/preview-segments.mjs --edit {edit} --cache {cache}",
+          "needs": [
+            "node 22 or later",
+            "ffmpeg and ffprobe",
+            "the edit's source files and grade tables at the paths it names"
+          ],
+          "say": "This runs on the person's own computer, from the root of the Workshop checkout. Use it when a flat file is needed; to show a person a new iteration, use tool:play-an-edit-from-its-recipe. Keep one cache folder per film and give the same one each time, so only changed segments render. Read segments_rendered: it names exactly what was made for this version. Do not export the full cut to show an iteration; the full size is made once, when the person accepts."
+        },
+        "verify": [
+          {
+            "kind": "needs-a-machine",
+            "requires": "ffmpeg and ffprobe on the computer, the edit's source files and, to look at the player, a web browser",
+            "proved_on": null
+          }
+        ],
+        "maker": "maker:play-an-edit-from-its-recipe",
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "provenance": {
+          "source": "do-work/recipe.mjs, do-work/preview-segments.mjs and do-work/play-an-edit.mjs; test/recipe.test.mjs renders three tiny clips and shows a second preview reuses every segment and a changed segment renders alone. Built from Brian's correction of Dec 9 2026: an iteration is shown without exporting a full video."
+        }
+      }
+    },
+    {
+      "id": "package::play-an-edit-from-its-recipe::tool::play-an-edit-from-its-recipe",
+      "address": "package::play-an-edit-from-its-recipe::tool::play-an-edit-from-its-recipe",
+      "path": [
+        "current-item",
+        "published-record"
+      ],
+      "payload": {
+        "uses_tools": [
+          "trillion-workshop/content-identity",
+          "trillion-workshop/live-namespace",
+          "trillion-workshop/media-composition",
+          "trillion-workshop/plan-tasks-and-todo-lists",
+          "trillion-workshop/run-sql-in-my-database",
+          "trillion-workshop/use-your-tools-from-a-shell"
+        ],
+        "kind": "ai-tool-descriptor",
+        "id": "tool:play-an-edit-from-its-recipe",
+        "label": "Show a person a piece's newest edit in their browser, following it as it changes (runs on your computer)",
+        "job": "Show the person the newest version of a piece's edit on their screen, without rendering a full video, and swap to each new version the moment it is recorded",
+        "description": "Takes a piece and a ref (main, or a version id to compare) and plays that version of the piece's timeline in a page on this computer. The version is read from the piece's version layer the way the edit step reads its prior cut: the version a ref of project_folder:PIECE is at, its saved edit (src/rebuild/timeline/edit.json) by Files identity, and its parent's saved edit. The grade tables the edit names are written into the cache from the version. Sources the version holds in Files are read as byte ranges through the Files stream (never copied); a source it does not hold (an absolute path on this computer) is used from that path and shown as local only. The page plays one small 540p preview built by the segment cache (tool:preview-an-edit-by-its-changed-segments): only segments whose recipe changed are rendered, the join is stream copy, and the sound is the final renderer's own, so the picture and sound share one clock. Captions and still labels are drawn over it. POST /head (this computer only) tells the server the ref has moved; it prepares the new head, and every open page swaps to it over server-sent events, keeps its play position and lists the operations that landed. Nothing polls. Each piece reads Files under its own label, play-an-edit-from-its-recipe:PIECE, which a lead releases once with a byte allowance; an unreleased label is refused by name. Writes no full-size video.",
+        "status": "active",
+        "result_selector": "$.result",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "piece",
+            "database",
+            "cache"
+          ],
+          "properties": {
+            "piece": {
+              "type": "string",
+              "description": "The piece id, the part after project_folder: (for example effortless-forehands-series-part-1)."
+            },
+            "database": {
+              "type": "string",
+              "description": "The held database name that keeps the piece's versions (for example ethos_for_who_runs_it)."
+            },
+            "cache": {
+              "type": "string",
+              "description": "A folder this tool keeps its heads, segment files, joined previews and caption proxies in. One per film."
+            },
+            "ref": {
+              "type": "string",
+              "description": "Optional (add --ref REF): main by default, another ref name, or a version id (1f:...) to compare."
+            },
+            "port": {
+              "type": "integer",
+              "description": "Optional (add --port N): the port on this computer; any free one when left out."
+            },
+            "serve": {
+              "type": "boolean",
+              "description": "Optional (add --serve false): serve nothing; make that version's preview from the cache, answer its file and stop. A check measures this file when a cut is handed in as a version {piece, ref, version}, never an exported file."
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "description": "The first line printed: {\"result\": {url, piece, ref, head, generation, segments, seconds, prepared, local_only, caption_proxies_made, timing_ms}} or {\"error\": \"what to change\"}. The server then keeps running until stopped; the url is the answer. With --serve false: {\"result\": {preview, identity, bytes, piece, ref, version, generation, seconds, local_only, prepared, timing_ms}} (preview is the file in the cache, identity its BLAKE3) and the program ends."
+        },
+        "invoke": {
+          "kind": "on-your-computer",
+          "get_it": [
+            "clone the Workshop repository (package.json repository.url)",
+            "brew install ffmpeg"
+          ],
+          "run": "node tools/play-an-edit-from-its-recipe/do-work/play-an-edit.mjs --piece {piece} --database {database} --cache {cache}",
+          "needs": [
+            "node 22 or later",
+            "ffmpeg and ffprobe",
+            "this computer's held connection to the piece's database",
+            "the Files stream program and a released Files read label for the piece",
+            "a web browser that plays H.264 and VP9 with alpha"
+          ],
+          "say": "This runs on the person's own computer, from the root of the Workshop checkout, and keeps running: start it in the background, read the first line for the url, and put the url on the person's screen only from the workflow's person-sees step, after the checks stamp passes. A new version reaches the open page by POST /head on that url, called by the workflow whose fires_when matches the piece's ref move; never poll. Tell the person the picture and sound are a 540p preview, that a source shown as local only is not kept in Files, and that the full size is made once, when they accept."
+        },
+        "verify": [
+          {
+            "kind": "needs-a-machine",
+            "requires": "ffmpeg and ffprobe on the computer, the edit's source files and, to look at the player, a web browser",
+            "proved_on": null
+          }
+        ],
+        "maker": "maker:play-an-edit-from-its-recipe",
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "provenance": {
+          "source": "do-work/recipe.mjs, do-work/preview-segments.mjs and do-work/play-an-edit.mjs; test/recipe.test.mjs renders three tiny clips and shows a second preview reuses every segment and a changed segment renders alone. Built from Brian's correction of Dec 9 2026: an iteration is shown without exporting a full video."
+        }
+      }
+    }
+  ]
+}

@@ -193,6 +193,7 @@
   border: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent);
   background: var(--bg-surface); color: var(--text-primary);
 }
+.guide .guide-row-top:has(> .guide-row-actions) > .guide-row-status { height: var(--button-height-md, 2.25rem); }
 .guide .guide-status-dot { width: 0.4rem; height: 0.4rem; border-radius: 999px; background: color-mix(in srgb, var(--text-primary) 35%, transparent); }
 .guide .guide-status[data-tone="good"] { background: color-mix(in srgb, var(--color-success) 10%, var(--glass-bg-primary)); border-color: color-mix(in srgb, var(--color-success) 28%, transparent); color: var(--text-primary); }
 .guide .guide-status .guide-status-mark { width: 1rem; height: 1rem; }

@@ -15,11 +15,34 @@ from PIL import Image, ImageDraw, ImageFilter
 
 from overlay import kit, look, stage
 
+OPEN_END = 1e9      # the end time of a box placed with no end: it stays to the end of the overlay (render.py writes no t1 for it)
 CRUMPLE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'crumple_a_card.py')
 
 
+def zone_of(spec):
+    """The spec's safe_zone in this canvas's pixels: (x0, y0, x1, y1), or None when the spec names none.
+
+    The zone is the rectangle of a vertical picture the platforms the piece goes to leave clear of their own interface (names, captions,
+    buttons, progress bar), in the shape an edit carries it (media-composition's safe-zone.mjs reads the same field):
+    {x0, x1, y0, y1, frame: {width, height}, rows}, in the pixels of `frame`; a canvas of another size scales it. A zone that is not a
+    rectangle inside its frame stops the render by name."""
+    zone = spec.get('safe_zone')
+    if zone is None:
+        return None
+    frame = zone.get('frame') if isinstance(zone, dict) else None
+    frame = frame if frame is not None else {'width': stage.W, 'height': stage.H}
+    numbers = [zone.get(k) for k in ('x0', 'x1', 'y0', 'y1')] + [frame.get('width'), frame.get('height')] if isinstance(zone, dict) and isinstance(frame, dict) else []
+    if len(numbers) != 6 or not all(isinstance(n, (int, float)) and not isinstance(n, bool) and math.isfinite(n) for n in numbers):
+        raise SystemExit(f"{spec['id']}: safe_zone needs numbers x0, x1, y0, y1 and frame {{width, height}}, as the edit carries it")
+    x0, x1, y0, y1, fw, fh = numbers
+    if not (0 <= x0 < x1 <= fw and 0 <= y0 < y1 <= fh):
+        raise SystemExit(f"{spec['id']}: safe_zone [{x0},{y0},{x1},{y1}] is not a rectangle inside its {fw}x{fh} frame")
+    sx, sy = stage.W / fw, stage.H / fh
+    return math.ceil(x0 * sx), math.ceil(y0 * sy), math.floor(x1 * sx), math.floor(y1 * sy)
+
+
 class Build:
-    def __init__(self, spec):
+    def __init__(self, spec, stills=False):
         self.shot = spec
         self.id = spec['id']
         self.words = stage.Words(spec.get('voice'))
@@ -27,7 +50,16 @@ class Build:
         self.paper, self.exit_t, self.seed = None, None, 1
         self.t_exact = 0.0
         self.extra_sounds = {}  # kind -> [{file, gain_db}] made while building (count rolls)
-        self.boxes = []  # (id, t0, t1, x0, y0, x1, y1) placed boxes, checked against the title-safe area after build
+        self.boxes = []  # (id, t0, t1, x0, y0, x1, y1) placed boxes, each checked against the placement area when placed
+        # Where a box may be placed: the title-safe area, and inside the spec's safe_zone when it names one (zone_of). An overlay video
+        # taller than wide that names no zone places nothing: where the platforms' interface sits is then unknown (stills, such as a
+        # carousel slide, are not played under a platform's video interface).
+        zone = zone_of(spec)
+        title = (kit.SAFE, kit.SAFE, stage.W - kit.SAFE, stage.H - kit.SAFE)
+        self.zone = zone
+        self.area = title if zone is None else (max(title[0], zone[0]), max(title[1], zone[1]), min(title[2], zone[2]), min(title[3], zone[3]))
+        self.zone_missing = zone is None and not stills and stage.H > stage.W
+        self.held_to_end = []  # (x0, y0, x1, y1) of a caption held to the end of the picture on purpose (events/boxed_words.py): the last-frame check does not count it
 
     def T(self, spec):
         return self.words.at(spec)
@@ -353,10 +385,25 @@ class Build:
             stage.paste(canvas, self.leak, 0, 0, alpha)
         return canvas
 
-    def safe_box(self, sid, x0, y0, x1, y1, t0=0.0, t1=1e9):
+    def safe_box(self, sid, x0, y0, x1, y1, t0=0.0, t1=OPEN_END):
+        """Record a placed box; a box outside the placement area (self.area) stops the render by name, so nothing is drawn under the
+        platforms' interface or past the title-safe margin."""
         self.boxes.append((sid, t0, t1, x0, y0, x1, y1))
-        if x0 < kit.SAFE or y0 < kit.SAFE or x1 > stage.W - kit.SAFE or y1 > stage.H - kit.SAFE:
-            raise SystemExit(f'{self.id}: {sid} at [{x0:.0f},{y0:.0f},{x1:.0f},{y1:.0f}] leaves the title-safe area ({kit.SAFE}px margin)')
+        if self.zone_missing:
+            raise SystemExit(f'{self.id}: a {stage.W}x{stage.H} overlay places {sid} and its spec names no safe_zone; give spec.safe_zone '
+                             '{x0, x1, y0, y1, frame, rows} from the edit (the safe_zone rows of the platforms the piece goes to)')
+        ax0, ay0, ax1, ay1 = self.area
+        if x0 < ax0 or y0 < ay0 or x1 > ax1 or y1 > ay1:
+            where = f'the safe zone [{ax0},{ay0},{ax1},{ay1}]' if self.zone else f'the title-safe area ({kit.SAFE}px margin)'
+            raise SystemExit(f'{self.id}: {sid} at [{x0:.0f},{y0:.0f},{x1:.0f},{y1:.0f}] leaves {where}')
+
+    def held_inside(self, w, h, x, y, sid):
+        """The top-left of a w x h box asked at (x, y), moved just far enough to sit inside the placement area (the rule video-compose
+        holds image overlays to); a box larger than the area stops the render by name."""
+        ax0, ay0, ax1, ay1 = self.area
+        if w > ax1 - ax0 or h > ay1 - ay0:
+            raise SystemExit(f'{self.id}: {sid} is {w:.0f}x{h:.0f}, larger than the {ax1 - ax0}x{ay1 - ay0} it may be placed in [{ax0},{ay0},{ax1},{ay1}]')
+        return min(max(x, ax0), ax1 - w), min(max(y, ay0), ay1 - h)
 
     @staticmethod
     def opaque_box(im, x, y):

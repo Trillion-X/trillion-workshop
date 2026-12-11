@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checkACommit, filled } from '../do-work/check-a-commit.mjs';
@@ -134,4 +134,24 @@ test('refused inputs name the field, and nothing is fetched', async () => {
   ]) assert.match((await checkACommit({ ...base, ...change })).refused.said, said);
   assert.ok(!existsSync(p.clone));
   assert.equal(filled('{checkout}/x {short}', { checkout: '/c', short: 'abc', commit: 'abcd', out: '/o' }), '/c/x abc');
+});
+
+test('the checker proxy admits only its existing public hosts and three exact local services', () => {
+  const card = JSON.parse(readFileSync(new URL('../what-this-tool-does-and-how-to-run-it.json', import.meta.url), 'utf8'))
+    .records.find(record => record.payload.id === 'tool:check-a-commit-in-a-clean-checkout').payload;
+  // 0f414be6e (#558, Dec 8 2026) added the hosts a Linux Rust check needs: the Docker Hub image pull, crates.io, Debian packages.
+  assert.deepEqual(card.invoke.may_reach, ['github.com', 'registry.npmjs.org', 'auth.docker.io', 'registry-1.docker.io',
+    'production.cloudfront.docker.com', 'index.crates.io', 'static.crates.io', 'deb.debian.org']);
+  assert.equal(card.invoke.public_read, undefined);
+  assert.deepEqual(card.invoke.private_targets, [
+    { host: '127.0.0.1', port: 3106 },
+    { host: '127.0.0.1', port: 11434 },
+    { host: '127.0.0.1', port: 8099 },
+  ]);
+  assert.deepEqual(card.invoke.capabilities, ['use-this-computer-as-you']);
+  assert.equal(card.invoke.capabilities_named_by_input, undefined);
+  assert.deepEqual(Object.keys(card.invoke.files), ['package_files']);
+  assert.equal(card.input_schema.additionalProperties, false);
+  assert.equal(card.input_schema.properties.private_targets, undefined);
+  assert.equal(card.input_schema.properties.steps, undefined);
 });

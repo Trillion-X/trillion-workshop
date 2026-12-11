@@ -98,7 +98,7 @@ class Mfcc(unittest.TestCase):
         self.assertEqual(mfcc(np.ones(16000, dtype=np.int16) * 100).shape, (99, 13))
 
 
-EDIT = {'spine': {'segments': [{'frames': 720}, {'frames': 720}]}, 'audio_graph': {'narration': [
+EDIT = {'encode': {'fps': '24000/1001'}, 'spine': {'segments': [{'frames': 720}, {'frames': 720}]}, 'audio_graph': {'narration': [
     {'artifact': 'a.wav', 'start': 0.0, 'in': 0.0, 'out': 3.0},
     {'artifact': 'plans/audio/C1_1.00_4.00.wav', 'start': 2.98, 'in': 0.11, 'out': 2.6, 'converted_voice': True},
     {'artifact': 'voice/line.wav', 'start': 8.0},
@@ -106,6 +106,24 @@ EDIT = {'spine': {'segments': [{'frames': 720}, {'frames': 720}]}, 'audio_graph'
 
 
 class Spans(unittest.TestCase):
+    def test_tail_window_uses_the_declared_30_fps_clock(self):
+        edit = {'encode': {'fps': '30/1'}, 'spine': {'segments': [{'frames': 1311}]}}
+        self.assertEqual(P.piece_seconds(edit), 43.7)
+        self.assertEqual(P.window({'start': 43.1, 'end': 43.6}, P.piece_seconds(edit)), (41.7, 43.7, True))
+
+    def test_fractional_and_integer_clock_forms_preserve_their_duration(self):
+        for rate, frames, seconds in [('30000/1001', 30000, 1001), ([24000, 1001], 24000, 1001), (25, 250, 10)]:
+            edit = {'encode': {'fps': rate}, 'spine': {'segments': [{'frames': frames}]}}
+            self.assertEqual(P.piece_seconds(edit), seconds)
+
+    def test_missing_or_invalid_cut_clock_never_guesses_a_frame_rate(self):
+        for rate in [None, 0, -30, '0/0', 'not-a-rate', True, [30, 0], [True, 1]]:
+            with self.assertRaisesRegex(L.Refusal, 'positive encode.fps'):
+                P.piece_seconds({'encode': {'fps': rate}, 'spine': {'segments': [{'frames': 30}]}})
+        for frames in [0, -1, 1.5, True]:
+            with self.assertRaisesRegex(L.Refusal, 'positive whole frame count'):
+                P.piece_seconds({'encode': {'fps': '30/1'}, 'spine': {'segments': [{'frames': frames}]}})
+
     def test_only_marked_placements_are_spans_and_the_name_is_never_read(self):
         spans = P.converted_spans(EDIT)
         self.assertEqual([(s['start'], round(s['end'], 2)) for s in spans], [(2.98, 5.47), (20.0, 24.0)])
@@ -134,7 +152,7 @@ class Spans(unittest.TestCase):
 
     def test_a_span_that_cannot_be_read_fails_by_name_and_the_others_are_still_measured(self):
         import json, tempfile
-        edit = {'spine': {'segments': [{'frames': 720}]}, 'audio_graph': {'narration': [
+        edit = {'encode': {'fps': '24000/1001'}, 'spine': {'segments': [{'frames': 720}]}, 'audio_graph': {'narration': [
             {'artifact': 'a.wav', 'start': 1.0, 'in': 0.0, 'out': 3.0, 'converted_voice': True},
             {'artifact': 'b.wav', 'start': 10.0, 'in': 0.0, 'out': 3.0, 'converted_voice': True}]}}
         calls = []
@@ -163,7 +181,7 @@ class NoTalkingFace(unittest.TestCase):
 
     def run_with(self, answers):
         import json, tempfile
-        edit = {'spine': {'segments': [{'frames': 720}]}, 'audio_graph': {'narration': [
+        edit = {'encode': {'fps': '24000/1001'}, 'spine': {'segments': [{'frames': 720}]}, 'audio_graph': {'narration': [
             {'artifact': 'a.wav', 'start': 1.0 + 5 * i, 'in': 0.0, 'out': 3.0, 'converted_voice': True} for i in range(len(answers))]}}
         queue = list(answers)
         real = (L.measure, L.load_model, L.detector)
@@ -199,7 +217,7 @@ class NotApplicable(unittest.TestCase):
 
     def run_piece(self, spans, rule=None, measure=None):
         import json, tempfile, os
-        edit = {'spine': {'segments': [{'frames': 2400}]}, 'audio_graph': {'narration': [
+        edit = {'encode': {'fps': '24000/1001'}, 'spine': {'segments': [{'frames': 2400}]}, 'audio_graph': {'narration': [
             {'artifact': 'a.wav', 'start': s, 'in': 0.0, 'out': e - s, 'converted_voice': True, 'original': {'recording': self.REC, 'identity': self.REC, 'in': o}}
             for s, e, o in spans]}}
         calls = []
@@ -245,7 +263,7 @@ class NotApplicable(unittest.TestCase):
         L.load_model, L.detector = (lambda d: None), (lambda: None)
         try:
             out = L.measure({'video': {'file': 'x', 'start': 0, 'end': 4}, 'rule': {'max_offset_ms': 120, 'min_confidence': 3.0, 'min_face_px': 40}})
-            ok = L.judge  # a rule with no min_face_px does not exclude (the face is then measured: crop_all is reached)
+            # a rule with no min_face_px does not exclude (the face is then measured: crop_all is reached)
             with self.assertRaises(AssertionError):
                 L.measure({'video': {'file': 'x', 'start': 0, 'end': 4}, 'rule': {'max_offset_ms': 120, 'min_confidence': 3.0}})
         finally:
@@ -262,7 +280,7 @@ class EverySpan(unittest.TestCase):
 
     def run_edit(self, narration, measure, words=None):
         import json, tempfile, os
-        edit = {'spine': {'segments': [{'frames': 2400}]}, 'audio_graph': {'narration': narration}}
+        edit = {'encode': {'fps': '24000/1001'}, 'spine': {'segments': [{'frames': 2400}]}, 'audio_graph': {'narration': narration}}
         real = (L.measure, L.load_model, L.detector)
         calls = []
         L.measure = lambda request, **_: calls.append(request['video']) or dict(measure)
@@ -317,6 +335,144 @@ class EverySpan(unittest.TestCase):
         self.assertEqual(P.mouth_window({'no_mouth_on_screen': [[4.0, 5.0]]}, 0.0, 10.0), (5.0, 10.0))
         self.assertEqual(P.mouth_window({'no_mouth_on_screen': [[0.0, 9.0]]}, 0.0, 10.0), None)
         self.assertEqual(P.mouth_window({'no_mouth_on_screen': []}, 2.0, 6.0), (2.0, 6.0))
+
+
+class VoiceOver(unittest.TestCase):
+    """With no kept word times handed in, the picture's own recording is heard over the stretch: a voice laid over a picture where nobody speaks
+    is not_applicable (voice-over); a stretch where the visible speaker talks is measured with the same limits (Dec 9 2026, a short tennis
+    lesson, cut 1f:a4f6a8bc: the hook and title voice lines over swing footage of C2979 69.4-72.68 s and 112.2-114.46 s, where the
+    recording's kept words hold 0.00 s of speech, failed at -340 ms and +500 ms because the request named no words)."""
+    REC = NotApplicable.REC
+    RULE = {'max_offset_ms': 120, 'min_confidence': 3.0, 'min_face_fraction': 0.8, 'max_confidence_drop': 2.0, 'max_offset_change_ms': 80}
+    SPEECH = [(12.265, 16.38)]          # source seconds of C2979 where the person talks on camera (heard: 2.47 s of words in 12.055-16.8)
+
+    class Hearing:
+        def __init__(self, speech, fails=None):
+            self.speech, self.fails, self.asked = speech, fails, []
+
+        def __call__(self, request):
+            import json
+            self.asked.append((request['source'], request['from'], request['to']))
+            if self.fails:
+                raise self.fails
+            words = [{'text': 'w', 'start': max(a, request['from']), 'end': min(b, request['to'])} for a, b in self.speech if b > request['from'] and a < request['to']]
+            with open(request['out'], 'w') as f:
+                json.dump({'source': request['source'], 'timing': 'word', 'words': words}, f)
+            return {'out': request['out'], 'words': len(words)}
+
+    def run_edit(self, narration, measure, hearing, words=None, stream=None):
+        import json, tempfile, os
+        edit = {'encode': {'fps': [30, 1]}, 'spine': {'segments': [{'frames': 1056}]}, 'audio_graph': {'narration': narration}}
+        real = (L.measure, L.load_model, L.detector, P.hearing)
+        calls = []
+
+        def measured(request, **_):
+            calls.append(request)
+            return dict(measure(request))
+        L.measure, L.load_model, L.detector, P.hearing = measured, (lambda d: None), (lambda: None), (lambda: hearing)
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, 'edit.json'), 'w') as f:
+                json.dump(edit, f)
+            request = {'edit': os.path.join(d, 'edit.json'), 'piece': {'file': 'x'}, 'rule': self.RULE, 'stream': stream or {'base': 'http://127.0.0.1:1/r/'}}
+            if words is not None:
+                with open(os.path.join(d, 'c.words.json'), 'w') as f:
+                    json.dump({'source': self.REC, 'words': words}, f)
+                request['words'] = {'folder': d}
+            try:
+                out = P.run(request)
+            finally:
+                L.measure, L.load_model, L.detector, P.hearing = real
+        return out, calls
+
+    def hook(self, start=0.0, recording_in=69.4, secs=3.28):
+        return {'artifact': 'voice/hook.wav', 'start': start, 'picture_over': [{'at': 0, 'secs': secs, 'recording': {'identity': self.REC, 'in': recording_in}}]}
+
+    def test_a_voice_over_laid_on_swing_footage_is_not_applicable_and_nothing_is_measured(self):
+        hearing = self.Hearing(self.SPEECH)
+        out, calls = self.run_edit([self.hook(), self.hook(3.3, 112.2, 2.26)], lambda r: {'verdict': 'fail', 'reasons': ['x'], 'offset_ms': -340, 'confidence': 0.46}, hearing)
+        self.assertEqual((out['verdict'], out['failed'], calls), ('pass', [], []))
+        for span in out['spans']:
+            self.assertEqual((span['verdict'], span['state'], span['speech_from'], span['spoken_seconds']), ('not_applicable', 'voice-over', 'heard', 0.0))
+            self.assertIn('the voice is a voice-over', span['reasons'][0])
+        self.assertEqual(hearing.asked[0], ('http://127.0.0.1:1/r/' + self.REC + '/audio', 69.4, 72.68), 'the recording\'s own sound, its sound-only address, over the stretch')
+        self.assertEqual(out['spans'][0]['recording'], {'identity': self.REC, 'from': 69.4})
+
+    def test_own_speech_on_camera_is_heard_and_measured_as_before(self):
+        own = {'artifact': 'src.wav', 'start': 11.8333, 'in': 0.005, 'out': 4.75, 'recording': {'identity': self.REC, 'in': 12.055}}
+        out, calls = self.run_edit([own], lambda r: {'verdict': 'fail', 'reasons': ['low'], 'offset_ms': 30, 'confidence': 2.0}, self.Hearing(self.SPEECH))
+        self.assertEqual((out['verdict'], len(calls), out['spans'][0]['judged_by'], out['spans'][0]['speech_from']), ('pass', 1, 'own voice: offset only', 'heard'))
+        self.assertGreater(out['spans'][0]['spoken_seconds'], 0.5)
+        out, _ = self.run_edit([own], lambda r: {'verdict': 'fail', 'reasons': ['off'], 'offset_ms': 300, 'confidence': 5.0}, self.Hearing(self.SPEECH))
+        self.assertEqual((out['verdict'], out['failed']), ('fail', [0]), 'an own-voice span off by more than max_offset_ms still fails')
+
+    def test_a_converted_voice_over_the_speakers_own_talking_picture_is_still_measured_with_the_same_limits(self):
+        def measure(request):
+            if request.get('audio'):          # the same picture with the recording's own sound
+                return {'verdict': 'pass', 'reasons': [], 'offset_ms': 40, 'confidence': 5.9}
+            return {'verdict': 'fail', 'reasons': ['absolute'], 'offset_ms': -140, 'confidence': 1.7}
+        out, calls = self.run_edit([self.hook(0.0, 12.055, 4.7)], measure, self.Hearing(self.SPEECH))
+        span = out['spans'][0]
+        self.assertEqual((out['verdict'], out['failed'], len(calls)), ('fail', [0], 2))
+        self.assertEqual((span['converted'], span['judged_by'], span['offset_change_ms'], span['speech_from']), (True, 'original', -180, 'heard'))
+        self.assertTrue(any('at most 80 ms' in r for r in span['reasons']))
+
+    def test_a_piece_read_from_its_local_file_still_hears_its_recordings_through_a_stream_started_for_them(self):
+        # Dec 9 2026, cut 1f:a4f6a8bc: the checks gather handed the piece as its verified local copy with the caller's label and no
+        # stream address, so no stream was started and all six spans were "neither read nor heard (give stream.base)"
+        import contextlib
+        started = []
+
+        @contextlib.contextmanager
+        def files_stream(identities, options):
+            started.append((list(identities), dict(options)))
+            yield {'base': 'http://127.0.0.1:2/s/'}
+        real = (L.files_stream, L.stream_total)
+        L.files_stream, L.stream_total = files_stream, (lambda stream: 7)
+        try:
+            hearing = self.Hearing(self.SPEECH)
+            out, calls = self.run_edit([self.hook()], lambda r: {'verdict': 'pass', 'reasons': [], 'offset_ms': 0, 'confidence': 9.0}, hearing,
+                                       stream={'caller': 'checks-run-c5', 'run': 'run-1'})
+        finally:
+            L.files_stream, L.stream_total = real
+        self.assertEqual(started, [([self.REC], {'caller': 'checks-run-c5', 'run': 'run-1', 'read_cap_bytes': 5_000_000 + 15_000_000 + 30_000_000})],
+                         'only what is read by identity: the recording heard and its original sound, never the piece read from its file')
+        self.assertEqual(hearing.asked[0][0], 'http://127.0.0.1:2/s/' + self.REC + '/audio')
+        self.assertEqual((out['verdict'], out['spans'][0]['state'], out['spans'][0]['speech_from'], out['files']), ('pass', 'voice-over', 'heard',
+                                                                                                                 {'read_bytes': 7, 'read_cap_bytes': 50_000_000}))
+
+    def test_a_piece_read_from_its_file_with_nothing_read_by_identity_starts_no_stream(self):
+        own = {'artifact': 'src.wav', 'start': 11.8333, 'in': 0.005, 'out': 4.75, 'recording': {'identity': self.REC, 'in': 12.055}}
+        real = L.files_stream
+        L.files_stream = lambda *a: self.fail('nothing is read by identity: no stream is started')
+        try:
+            out, calls = self.run_edit([own], lambda r: {'verdict': 'pass', 'reasons': [], 'offset_ms': 30, 'confidence': 6.0}, self.Hearing([]),
+                                       words=[{'text': 'Hips', 'start': 12.3, 'end': 14.9}], stream={'caller': 'checks-run-c5'})
+        finally:
+            L.files_stream = real
+        self.assertEqual((out['verdict'], len(calls), out['spans'][0]['speech_from']), ('pass', 1, 'kept word times'))
+
+    def test_a_recording_that_cannot_be_heard_fails_by_name_and_is_never_measured(self):
+        hearing = self.Hearing(self.SPEECH, fails=L.Refusal('ffmpeg: 403 Forbidden'))
+        out, calls = self.run_edit([self.hook()], lambda r: {'verdict': 'pass', 'reasons': [], 'offset_ms': 0, 'confidence': 9.0}, hearing)
+        self.assertEqual((out['verdict'], out['failed'], calls, out['spans'][0]['verdict']), ('fail', [0], [], 'cannot_measure'))
+        self.assertIn('neither read from its kept word times nor heard (ffmpeg: 403 Forbidden)', out['spans'][0]['reasons'][0])
+
+    def test_kept_word_times_are_read_first_and_nothing_is_heard(self):
+        hearing = self.Hearing([], fails=AssertionError('kept words were handed in: nothing is heard'))
+        out, calls = self.run_edit([self.hook()], lambda r: {'verdict': 'pass'}, hearing, words=[{'text': 'Watch,', 'start': 6.41, 'end': 6.515}])
+        self.assertEqual((out['spans'][0]['verdict'], out['spans'][0]['speech_from'], hearing.asked, calls), ('not_applicable', 'kept word times', [], []))
+
+    def test_the_word_timer_runs_as_its_own_program_and_a_sound_it_cannot_read_is_refused_by_name(self):
+        import tempfile, os
+        with tempfile.TemporaryDirectory() as d:
+            with self.assertRaisesRegex(L.Refusal, 'the word timer: '):
+                P.hearing()({'source': os.path.join(d, 'no-such-sound.wav'), 'out': os.path.join(d, 'w.json'), 'from': 0.0, 'to': 2.0})
+
+    def test_only_recordings_without_kept_words_are_heard_and_each_once(self):
+        other = '1f:' + 'ef' * 32
+        spans = [{'recording': {'identity': self.REC, 'in': 1}}, {'original': {'identity': self.REC, 'in': 5}}, {'recording': {'identity': other, 'in': 1}},
+                 {'original': {'file': '/kept/a.wav', 'in': 0}}, {}]
+        self.assertEqual(P.to_hear(spans, {other: []}), [self.REC])
 
 
 class SmallFace(unittest.TestCase):
@@ -398,10 +554,110 @@ class Stream(unittest.TestCase):
             with L.files_stream([], {'runner': os.path.join(HERE, 'fixtures', 'silent.mjs')}):
                 pass
 
+    def test_the_explicit_run_binding_reaches_the_stream_unchanged(self):
+        from unittest.mock import patch
+        ident = '1f:' + 'ab' * 32
+        with patch.dict(os.environ, {'WF_RUN': 'different-inherited-run'}):
+            with L.files_stream([ident], {'runner': self.RUNNER, 'caller': 'lane', 'read_cap_bytes': 170000000,
+                                         'run': '1796400558-45470421690000'}) as stream:
+                self.assertEqual(stream['base'], 'http://127.0.0.1:1/test-1-lane-170000000-run-1796400558-45470421690000/')
+            self.assertEqual(os.environ['WF_RUN'], 'different-inherited-run')
+
     def test_a_stream_that_gives_no_address_is_refused(self):
         with self.assertRaises(L.Refusal):
             with L.files_stream([], {'runner': os.path.join(HERE, 'fixtures', 'silent.mjs'), 'caller': 'lane'}):
                 pass
+
+
+class SpansReuseTheirKeptAnswers(unittest.TestCase):
+    """measure_spans keeps each span's answer under its recipe key and reuses it while the key is unchanged (Dec 9 2026: a
+    correction of run 1796769923 measured all 128.9 s of lip sync again although its captions were what changed)."""
+
+    def setUp(self):
+        import tempfile
+        from unittest import mock
+        self.folder = tempfile.mkdtemp()
+        self.measured = []
+
+        def measure(request, **_):
+            self.measured.append(request['video']['start'])
+            return {'verdict': 'pass', 'offset_ms': 0, 'confidence': 6.0, 'reasons': []}
+        self.drawn = {}
+        patches = [mock.patch.object(L, 'measure', measure), mock.patch.object(L, 'device_for', lambda: 'cpu'),
+                   mock.patch.object(L, 'load_model', lambda device: None), mock.patch.object(L, 'detector', lambda: None),
+                   mock.patch.object(P, 'drawn_identity', lambda edit, start, end: [self.drawn.get(start, 'same')])]
+        for one in patches:
+            one.start()
+            self.addCleanup(one.stop)
+
+    def edit(self):
+        return {'audio_graph': {'narration': [
+            {'start': 0.0, 'in': 0.0, 'out': 3.0, 'artifact': 'a', 'converted_voice': True},
+            {'start': 5.0, 'in': 0.0, 'out': 3.0, 'artifact': 'b', 'converted_voice': True}]}}
+
+    def run_spans(self, edit, request=None):
+        request = request or {'rule': RULE, 'piece': {'file': '/x/piece.mp4'}, 'reuse': {'folder': self.folder}}
+        return P.measure_spans(request, P.measured_spans(edit), None, edit)
+
+    def test_a_second_measure_of_the_same_cut_measures_nothing(self):
+        first = self.run_spans(self.edit())
+        self.assertEqual((len(self.measured), first['reused']), (2, 0))
+        second = self.run_spans(self.edit())
+        self.assertEqual((len(self.measured), second['reused']), (2, 2))
+        self.assertEqual([s['verdict'] for s in second['spans']], ['pass', 'pass'])
+        self.assertTrue(all(s['reused_from'].startswith('1f:') for s in second['spans']))
+
+    def test_only_the_span_whose_drawn_captions_changed_is_measured_again(self):
+        self.run_spans(self.edit())
+        self.drawn[5.0] = 'a caption moved over the second span'
+        again = self.run_spans(self.edit())
+        self.assertEqual((self.measured, again['reused']), ([0.0, 5.0, 5.0], 1))
+
+    def test_a_change_to_the_sound_placements_measures_every_span_again(self):
+        self.run_spans(self.edit())
+        changed = self.edit()
+        changed['audio_graph']['narration'][0]['level'] = 0.8
+        again = self.run_spans(changed)
+        self.assertEqual((len(self.measured), again['reused']), (4, 0))
+
+    def test_a_failed_span_is_kept_as_failed(self):
+        self.run_spans(self.edit())
+        for name in os.listdir(self.folder):
+            path = os.path.join(self.folder, name)
+            with open(path) as f:
+                kept = __import__('json').load(f)
+            kept['answer']['verdict'], kept['failed'] = 'fail', True
+            with open(path, 'w') as f:
+                __import__('json').dump(kept, f)
+        again = self.run_spans(self.edit())
+        self.assertEqual((again['verdict'], again['failed']), ('fail', [0, 1]))
+
+    def test_no_folder_keeps_and_reuses_nothing(self):
+        from unittest import mock
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop('WF_WORK_PLACE', None)
+            request = {'rule': RULE, 'piece': {'file': '/x/piece.mp4'}}
+            self.run_spans(self.edit(), request)
+            again = self.run_spans(self.edit(), request)
+        self.assertEqual((len(self.measured), again['reused']), (4, 0))
+
+
+class DrawnPicturesAreTheWindowIdentity(unittest.TestCase):
+    def test_the_drawn_pictures_of_an_overlay_are_its_window_identity(self):
+        import shutil
+        import subprocess
+        import tempfile
+        if not shutil.which('ffmpeg'):
+            self.skipTest('ffmpeg is not on PATH')
+        folder = tempfile.mkdtemp()
+        overlay = os.path.join(folder, 'overlay.mov')
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=red:s=32x32:d=2,format=rgba', '-f', 'lavfi', '-i',
+                        'color=c=blue:s=32x32:d=2,format=rgba', '-filter_complex', '[0][1]concat=n=2:v=1', '-c:v', 'png', overlay], check=True)
+        edit = {'video_overlays': [{'source_path': overlay, 'start': 0}]}
+        red, red_again, blue = P.drawn_identity(edit, 0.0, 1.0), P.drawn_identity(edit, 0.5, 1.5), P.drawn_identity(edit, 2.5, 3.5)
+        self.assertEqual(red, red_again)
+        self.assertNotEqual(red, blue)
+        self.assertIsNone(P.drawn_identity({'video_overlays': [{'source_path': os.path.join(folder, 'gone.mov')}]}, 0, 1))
 
 
 def subprocess_children():

@@ -12,7 +12,7 @@
 // as fn({ input, task }):
 //
 //   seeWhoCanTakeWork -> { who: [{ id, type, value, live, seen_at, busy }] }        everyone handed in, live first
-//   giveATask         -> { task_id, status: 'written' | 'already-there', task, keep? }  a new waiting task, once per key
+//   giveATask         -> { task_id, status: 'written' | 'already-there', task, effects, keep? }  a proposed task, once per key
 //   seeTasks          -> { tasks: [task], more }                                     one task, or the newest that match
 //   takeATask         -> { taken: task | null, tried, task_id?, reason?, task?, keep? } the first it may take, or one named
 //   changeATask       -> { task_id, moved, from, to, reason?, task, keep? }          finish, fail, release, hand-on ... remove
@@ -516,17 +516,18 @@ async function giveATaskRun({ input = {}, task: run = {} } = {}, context) {
   const value = newTask(input, sentBy, null, now, rules);
   named(store, value.assignees, 'assignees');
   const id = newTaskId(key, rules);
-  // The condition of absence: a task already at this id is answered, not written again. The same task given again (same
-  // key, same words, same assignees) is answered its receipt as written; a different task under the same key is already-there.
+  // The condition of absence: a task already in the input at this id is answered, not proposed again. The legacy status
+  // words describe this preparation only: this function neither saves the task nor starts a worker. The caller must
+  // apply keep through the task's existing store owner and observe that owner's readback and the actual execution.
   const there = await readTask(store, id, rules);
   if (there) {
     const { sent_at: _was, ...was } = there;
     const { sent_at: _now, ...now_ } = value;
     const status = makeHashCodeHexFromJson(was) === makeHashCodeHexFromJson(now_) ? 'written' : 'already-there';
-    return { task_id: id, status, task: shown(id, there) };
+    return { task_id: id, status, task: shown(id, there), effects: { saved: false, started: false } };
   }
   store.propose([{ id, type: rules.task_kind, value, expected: null }]);
-  return { task_id: id, status: 'written', task: shown(id, value) };
+  return { task_id: id, status: 'written', task: shown(id, value), effects: { saved: false, started: false } };
 }
 
 // A task a hold, a workflow or a message makes keeps its actual origin: its source is the producer, and nobody is

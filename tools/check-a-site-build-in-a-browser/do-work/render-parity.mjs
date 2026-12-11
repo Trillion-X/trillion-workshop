@@ -17,6 +17,7 @@
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import { writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 export const TOLERANCE = { px: 2, size: 0.5, gap: 4 };
 
@@ -221,7 +222,7 @@ export async function compareRenders({ browser, newBrowser = browser, old, now, 
 if (process.argv[1] && startedAsThisProgram()) {
   // node render-parity.mjs OLD_URL NEW_URL OUT_DIR [widths]  (an old address may be a local one serving the old page)
   const { createRequire } = await import('node:module');
-  const require = createRequire(process.env.PLAYWRIGHT_FROM ?? `${process.cwd()}/package.json`);
+  const require = createRequire(process.env.PLAYWRIGHT_FROM ?? `${resolve(process.env.WF_WORK_PLACE ?? '.')}/package.json`);
   const { chromium } = require('playwright');
   const [oldUrl, newUrl, out, widthsText] = process.argv.slice(2);
   // CHROMIUM_ARGS (space-separated) are the browser args of the NEW page only, e.g. --host-resolver-rules="MAP name 127.0.0.1".

@@ -92,6 +92,16 @@ const refund = (amount, seconds = 3600, type = 'charge.refunded') => mapped(even
   id: 'ch_nochargefixture001', amount_refunded: amount, amount, payment_intent: payer, currency: 'usd',
 }, type, paidAt + seconds));
 
+test('a non-cart cancellation without buyer email retains its subscription owner lookup key', () => {
+  const event = eventOf({ id: subscriptionId, currency: 'usd', metadata: {} }, 'customer.subscription.deleted');
+  const ended = mapped(event);
+  assert.equal(ended.event_kind, 'subscription.ended');
+  assert.equal(ended.attributes.subscription_id, subscriptionId);
+  assert.equal(ended.attributes.provider_object_ref, subscriptionId);
+  assert.equal(ended.attributes.customer_email, undefined);
+  assert.deepEqual(mapped(event), ended);
+});
+
 test('a cart of one item sends exactly the body and key the single checkout sends', async () => {
   const cases = [
     { offerId: 'offer:backhand', priceOptionId: 'price:backhand:monthly' },
@@ -214,7 +224,11 @@ test('one paid episode grants each verified line and preserves its access period
   const replay = mapped(eventOf(session, 'checkout.session.async_payment_succeeded', paidAt + 3600));
   assert.equal(paid.id, replay.id);
   const fresh = access([replay, paid, paid]);
-  assert.equal(fresh.episodes.length, 1);
+  // The generalized owner keeps one lifecycle episode per order item, not a
+  // second revenue payment. Each must retain the original verified paid time.
+  assert.equal(fresh.episodes.length, 2);
+  assert.equal(new Set(fresh.episodes.map(episode => episode.episode_ref)).size, 2);
+  assert.ok(fresh.episodes.every(episode => episode.started_at === start));
   assert.deepEqual(fresh.held_access_refs, ['access:backhand', 'access:coach', 'access:serve']);
   assert.deepEqual(access([paid, replay], 365).held_access_refs, ['access:backhand', 'access:serve']);
   const unavailable = [offers[0], { ...offers[1], price_options: [{ ...lifetime('serve'), id: 'price:unmatched' }] }];
@@ -255,6 +269,7 @@ test('a repeating cart is granted per line from its checkout or its first invoic
   const firstInvoice = mapped(eventOf(invoice('subscription_create', 39900), 'invoice.paid'), invoicePayer);
   assert.equal(completed.id, `payment-event:payment:${invoicePayer}`);
   assert.equal(firstInvoice.id, completed.id);
+  assert.equal(firstInvoice.attributes.payment_status, 'paid', 'the verified paid invoice must start access even without a checkout event');
   assert.deepEqual(completed.attributes.order_lines, cartLines);
   assert.deepEqual(firstInvoice.attributes.order_lines, cartLines);
   assert.equal(mapped(eventOf(invoice('subscription_create', 39899), 'invoice.paid'), invoicePayer), null);
@@ -266,6 +281,10 @@ test('a repeating cart is granted per line from its checkout or its first invoic
   }
   const ended = mapped(eventOf({ id: subscriptionId, currency: 'usd', metadata: subscriptionMetadata }, 'customer.subscription.deleted', paidAt + 40 * 86400));
   assert.deepEqual(access([firstInvoice, renewal, ended], 41).held_access_refs, ['access:private-lesson']);
+  assert.deepEqual(access([renewal], 31).held_access_refs, ['access:backhand', 'access:coach'], 'a renewal alone cannot mint a one-time item');
+  const retiredRows = catalog.map(row => row.id !== 'offer:backhand' ? row : { ...row, price_options: row.price_options.filter(p => p.id !== 'price:backhand:monthly'), retired_price_options: row.price_options.filter(p => p.id === 'price:backhand:monthly') });
+  assert.deepEqual(access([firstInvoice, renewal], 31, retiredRows).held_access_refs, ['access:backhand', 'access:coach', 'access:private-lesson']);
+  assert.deepEqual(access([firstInvoice, renewal, ended], 41, retiredRows).held_access_refs, ['access:private-lesson']);
 });
 
 test('the scheduled SQL and one-at-a-time keeper converge on one row and keep its paid line receipt', async () => {

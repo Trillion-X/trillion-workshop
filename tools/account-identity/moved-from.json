@@ -1,0 +1,22 @@
+{
+  "source": {
+    "repository": "Trillion-X/bitfield-packages",
+    "commit": "bbc1ac0983d757235efe6a2fc20f3a4b084de827",
+    "paths": [
+      "packages/account-identity/do-work/derive-account-identity.ts",
+      "packages/account-identity/do-work/resolve-account-identity.ts",
+      "packages/account-identity/read-data/account-identity-materialization.ts"
+    ]
+  },
+  "preserved": [
+    "Role materialization specification and BLAKE3-backed content identity",
+    "Owner-published established-subject bindings and their validation",
+    "Failure to read a binding never creates a replacement subject"
+  ],
+  "adapted": [
+    "Runtime Kit content-identity import points to the same current Workshop content-identity owner",
+    "Original engine label-addressed sender is supplied by the trusted composition root; no default fallback",
+    "Explicit TypeScript import extensions"
+  ]
+}
+

@@ -1,0 +1,23 @@
+{
+  "schema": "check-license.agreement-bundle",
+  "bundle_id": "agreement-bundle-a",
+  "signed_at": "2026-05-06T00:00:00Z",
+  "agreements": [
+    {
+      "agreement_id": "agreement-a",
+      "account_id": "account-a",
+      "contract_id": "personal-runtime",
+      "metadata": {
+        "email": "account-a@example.com",
+        "device_permission": {
+          "capabilities": ["run", "fetch_artifact"],
+          "allowed_origins": ["https://example.com"],
+          "allowed_environments": ["web", "desktop"],
+          "allowed_bundle_ids": ["com.example.runtime"],
+          "lease_seconds": 2592000
+        }
+      },
+      "overrides": []
+    }
+  ]
+}

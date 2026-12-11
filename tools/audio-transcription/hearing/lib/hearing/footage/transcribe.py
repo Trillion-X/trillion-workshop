@@ -34,7 +34,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from .. import platform as plat
-from ..common import ShowtimeError, debug, info, ort_telemetry_off, paths, read_json, warn, write_json
+from ..common import ShowtimeError, debug, info, models_read_only, ort_telemetry_off, paths, read_json, warn, write_json
 from . import TRANSCRIPT_VERSION
 from . import util as U
 from .asr_models import PARAKEET_V3_LANGS
@@ -190,6 +190,8 @@ def _ensure_whisper(name: str) -> Path:
     lazy.ensure_asr("whisper", name)          # engine + pinned model on first use (announced, resumable)
     if (d / "model.bin").is_file():
         return d
+    if models_read_only():
+        raise ShowtimeError("whisper model %s is not installed in the granted read-only model folder: %s" % (name, d))
     repo = HF_REPOS.get(name)
     if not repo:
         raise ShowtimeError("whisper model %r is not installed" % name)

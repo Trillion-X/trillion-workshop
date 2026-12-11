@@ -30,15 +30,17 @@ const tempHome = (t, client = 'codex') => {
   writeFileSync(path, before);
   return { client, home, configHome, path, before };
 };
+// The app's sealed declaration names its local door (Contents/Resources/computer-reader.json `local_runtime.computer`,
+// use-your-tools-from-a-shell/do-work/local-door.mjs since 1af5498bf, Nov 28 2026); an app started on another port declares it there.
+const declareDoor = (appPath, port) => {
+  const resources = join(appPath, 'Contents/Resources');
+  mkdirSync(resources, { recursive: true });
+  writeFileSync(join(resources, 'computer-reader.json'), JSON.stringify({ local_runtime: { computer: { listen_host: '127.0.0.1', port } } }));
+};
 const localAppRules = (fixture, port) => {
   const next = structuredClone(rules);
   const appPath = join(fixture.home, 'Applications/Trillion.app');
-  const resources = join(appPath, 'Contents/Resources');
-  mkdirSync(resources, { recursive: true });
-  writeFileSync(join(resources, 'computer-reader.json'), JSON.stringify({ local_runtime: { adoption_file: 'Trillion/local-runtime.json' } }));
-  const support = join(fixture.home, 'Library/Application Support/Trillion');
-  mkdirSync(support, { recursive: true });
-  writeFileSync(join(support, 'local-runtime.json'), JSON.stringify({ port }));
+  declareDoor(appPath, port);
   next.mac_app.path = appPath;
   return next;
 };
@@ -123,7 +125,7 @@ for (const client of ['codex', 'claude-code']) {
     const after = call(fixture, 'mcp-inspect', undefined, { rules: configured });
     assert.equal(after.results[0].now, 'registered');
 
-    writeFileSync(join(fixture.home, 'Library/Application Support/Trillion/local-runtime.json'), JSON.stringify({ port: 9001 }));
+    declareDoor(configured.mac_app.path, 9001);
     const restarted = call(fixture, 'mcp-inspect', undefined, { rules: configured });
     assert.equal(restarted.results[0].now, 'registered', 'the host config contains a bridge path, not the retired port');
   });

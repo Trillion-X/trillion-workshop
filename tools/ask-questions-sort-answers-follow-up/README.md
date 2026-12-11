@@ -96,3 +96,9 @@ One kind per row (`type`); `id` is the row's name and `value` the row. Made by t
 **Depends on:** Node 24 in the tool container; `tools/workflows/do-work/run-a-function.mjs`, which runs each form tool's export with its input; `tools/query-and-change-list-rows/src/list-aggregates.mjs` and `tools/formula-engine`, which the scoring and results readers import.
 
 **Depended on by:** Trillion's deploy (it reads `what-this-tool-does-and-how-to-run-it.json` and bundles the files a row names), the Workshop's container executor, Trillion's `test/business-tools.test.mjs`, and the folders that import the form checker through `part.json`.
+
+## How its tests run
+
+`package.json` names this tool's own test command, `npm test` here (the Workshop's `npm test` runs it in this folder,
+test-helpers/run-each-tools-tests.mjs). Its `.test.ts` files that import `vitest` run with vitest: its `vitest` field
+names them (test-helpers/vitest-config.mjs reads it), and `package-lock.json` pins vitest; its other tests run with `node --test`, as the script names them.

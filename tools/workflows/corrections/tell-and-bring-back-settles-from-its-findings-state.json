@@ -1,0 +1,23 @@
+{
+  "recipe": "workflow:tell-and-bring-back-a-computer-that-stops-running-its-work",
+  "source_key": "settles_a_bring_back_task_from_its_findings_state",
+  "why": "Dec 9 2026: after the first correction (a task someone took settles too), the Elestio bring-back task still could not settle, because the settled step ran only for a finding that recovered in that same run and recovered runs once per finding (it removes told_open_at), so a task skipped once was never looked at again. A task settles from the state it states: its finding is Done and the task is still open, whichever run sees it first and however many runs have passed. The recovered step still records each outage and the running-again notice once.",
+  "steps": [
+    {
+      "step": "tell-and-bring-back",
+      "original_step_sha256": "d2230c1c3bc0df8f74b521c96e2d01ec343d25a71b978fa62cbd74ea251dd438",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "sql"
+          ],
+          "text_before": "         result = 'Its finding ' || r.id || ' closed: the computer answered as itself again, seen at ' || n.words || '.'\n    from recovered r, now_ n\n   where t.id = r.outage ->> 'bring_back_task' and t.status in ('To do', 'Waiting', 'In progress')",
+          "text_after": "         result = 'Its finding ' || f.id || ' is closed: the computer answered as itself again, seen at ' || n.words || '.'\n    from public.calendar_tasks f, now_ n\n   where f.id = t.details ->> 'finding' and f.status = 'Done' and t.placed_by = $3::text\n     and t.status in ('To do', 'Waiting', 'In progress')"
+        }
+      ],
+      "corrected_step_sha256": "0c1d8ce7875ef6dbfd9626c20395d73981503fb802e805b96145a62c829f4de8"
+    }
+  ]
+}

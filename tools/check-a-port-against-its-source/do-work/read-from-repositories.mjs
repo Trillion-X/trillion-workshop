@@ -184,7 +184,7 @@ function repositoryGit(root, args, { bytes = false, index = false, history = fal
 }
 
 export function gitReaders({ root, repositories = {}, repositoryNames = [], tree } = {}) {
-  const here = resolve(root ?? process.cwd());
+  const here = resolve(root ?? process.env.WF_WORK_PLACE ?? '.');
   const wantsContext = Object.hasOwn(process.env, 'QUALIFIED_COMMITTED_READER_PROBE') || Object.hasOwn(process.env, 'CANDIDATE_GIT_CONTEXT');
   if (wantsContext && typeof readVerifiedGitContext !== 'function') throw new Error('the verified reader context owner is unavailable');
   const initialContext = typeof readVerifiedGitContext === 'function' ? readVerifiedGitContext() : null;

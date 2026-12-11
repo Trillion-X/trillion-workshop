@@ -4,6 +4,7 @@
 // tag old-trillion-before-worker-retire: its route cases, here through the row).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { ownAsk } from '../../../test-helpers/tool-closures.mjs';
 import { answerOf, rowOf } from '../../../test-helpers/run-a-row.mjs';
 import rows from '../what-this-tool-does-and-how-to-run-it.json' with { type: 'json' };
 import starters from '../data/content-format-starters.json' with { type: 'json' };
@@ -92,6 +93,6 @@ test('the row runs the function runner, reaches no door and mounts no records do
   assert.equal(row.invoke.records, undefined);
   assert.equal(row.stored, undefined);
   assert.ok(!row.invoke.files.package_files.some(item => item.package === 'records-door'));
-  assert.ok(!row.uses_tools.includes('trillion-workshop/records-door'));
+  assert.ok(!JSON.stringify(ownAsk(row)).includes('records-door'));
   assert.equal(row.invoke.may_reach, undefined);
 });

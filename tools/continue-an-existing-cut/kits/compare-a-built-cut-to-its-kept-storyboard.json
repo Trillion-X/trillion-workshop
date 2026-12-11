@@ -1,0 +1,35 @@
+{
+  "drafted_from": "do-work/compare-storyboard-layout.py and test/test_storyboard_comparison.py",
+  "start_here": "Ask your AI to compare the completed cut layout with its kept storyboard before carrying storyboard approval forward.",
+  "lists": [],
+  "no_lists_because": "The comparison reads existing files and writes a new evidence report; it creates no account list.",
+  "workflows": [],
+  "tools": [
+    "tool:compare-a-built-cut-to-its-kept-storyboard",
+    "tool:continue-an-existing-cut"
+  ],
+  "instructions": [
+    "1. Retrieve the kept storyboard manifest and its exact edit, timeline and graphic-specification snapshots.",
+    "2. Preserve the final build edit, timeline and graphic-specification files and write before/after maps with their absolute paths.",
+    "3. Run the comparison into a new report path. A snapshot hash mismatch refuses; changed JSON choices return layout_changed and precise differences.",
+    "4. Keep the comparison with the original workflow review. A matching layout does not replace visual, audio, rights or publication review."
+  ],
+  "worked_examples": [
+    {
+      "title": "A new Files stream preserves the exact approved picture",
+      "ask": "Check whether the build still uses the picture, grade and caption timings shown in its storyboard.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:list",
+          "input": {
+            "tool": "tool:compare-a-built-cut-to-its-kept-storyboard"
+          }
+        }
+      },
+      "given": "The executable fixture in test/test_storyboard_comparison.py keeps a three-second edit with frames90, an original grade, one reframe point and exact caption times/ends. Only the source stream port and session path change in the final edit.",
+      "hands_back": "The fixture returns ok true, status matches_storyboard and difference_count0, retaining different raw hashes but identical canonical edit hashes. A second fixture changes seven picture, graphics and timeline choices and returns layout_changed with seven precise differences."
+    }
+  ]
+}

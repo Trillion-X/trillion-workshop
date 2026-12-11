@@ -1,0 +1,44 @@
+{
+  "draft": true,
+  "authored_from": {
+    "descriptor": "tool:prepare-a-corrected-cut-revision",
+    "source": "tools/continue-an-existing-cut/test/prepare-revision.test.mjs",
+    "note": "Example is based on the committed fixture assertions or actual source contract; a new run has not been observed."
+  },
+  "start_here": "Say to your AI: \"Prepare one reviewed picture correction using the exact pinned old jobs, without changing the original cut or keeper.\" Use the input in this example after replacing illustrative paths with reviewed actual inputs.",
+  "lists": [],
+  "no_lists_because": "This item takes existing owner inputs and returns or writes its declared artifacts; it does not maintain its own account list.",
+  "workflows": [],
+  "tools": [
+    "tool:prepare-a-corrected-cut-revision",
+    "tool:continue-an-existing-cut"
+  ],
+  "instructions": [
+    "1. Review original source and target continuation jobs, raw pins for edit, timeline, specification, and exact accepted source and scope corrections. Use a fresh receipt folder outside scratch. Inspect-companions only inventories; repair-companions appends an absent pinned bundle.",
+    "2. Read the actual tool with tools:list, then run the pinned native command described there: node tools/continue-an-existing-cut/do-work/prepare-revision.mjs --settings {settings} --out {out} --phase {phase}.",
+    "3. Require original_inputs_unchanged and same_workflow_run; compare old keeper and before/after evidence; continue the existing cut workflow only after review. A prepared revision is not rendered or approved."
+  ],
+  "worked_examples": [
+    {
+      "title": "prepare-a-corrected-cut-revision",
+      "ask": "Prepare one reviewed picture correction using the exact pinned old jobs, without changing the original cut or keeper.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:prepare-a-corrected-cut-revision",
+            "input": {
+              "settings": "/work/revision-settings.json",
+              "out": "/work/revision-receipt",
+              "phase": "prepare"
+            }
+          }
+        }
+      },
+      "given": "Use the exact committed fixture where supplied; replace illustrative file paths with the reviewed existing owner inputs, not new permissions.",
+      "hands_back": "Expected committed fixture assertions: original_inputs_unchanged=true, same_workflow_run=true, rendered=false, approved=false, originals_before.files.length=11. This is an expected result, not a new execution receipt."
+    }
+  ]
+}

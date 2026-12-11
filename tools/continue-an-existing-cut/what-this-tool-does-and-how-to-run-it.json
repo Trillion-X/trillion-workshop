@@ -1,0 +1,420 @@
+{
+  "kind": "tool-rows",
+  "record_set": "continue-an-existing-cut-tool-rows",
+  "what_this_is": "Continue a cut from the owner's immutable job settings while preserving its original request, plan, voice takes, checks, Files caller and workflow identity.",
+  "records": [
+    {
+      "id": "package::continue-an-existing-cut::tool::continue-an-existing-cut",
+      "address": "package::continue-an-existing-cut::tool::continue-an-existing-cut",
+      "path": [
+        "current-item",
+        "published-record"
+      ],
+      "payload": {
+        "uses_tools": [
+          "trillion-workshop/assemble-a-plan-into-a-cut",
+          "trillion-workshop/content-identity",
+          "trillion-workshop/formula-engine",
+          "trillion-workshop/live-namespace",
+          "trillion-workshop/make-a-contact-sheet-of-pictures-or-video-frames",
+          "trillion-workshop/media-composition",
+          "trillion-workshop/play-an-edit-from-its-recipe",
+          "trillion-workshop/run-sql-in-my-database",
+          "trillion-workshop/track-and-compare-movement"
+        ],
+        "kind": "ai-tool-descriptor",
+        "id": "tool:continue-an-existing-cut",
+        "label": "Continue an existing cut from its preserved request",
+        "status": "active",
+        "job": "Inspect the work another session left, measure its existing timeline, or build that exact cut without restarting its workflow or changing its approved inputs",
+        "description": "Reads the owner's committed job settings: canonical JSON SHA256 pins for the original request, plan and every supporting JSON file, its run/recipe/step and slug, and its installed Workshop and Python environment. inspect starts no subprocess and inventories existing work, voice takes and final output. prepare-runtime can reuse the original installed Node dependency tree in a corrected isolated cutter checkout after identical package manifests/locks, locked versions and resolver containment checks; it creates only a missing checkout-local node_modules symlink and never installs packages. Subsequent execution verifies that tree. inspect-streams captures original caller and per-source status plus at most a 64 KiB head and tail range for each saved picture identity, without retries, rendering or releasing a budget. It preserves refusal bodies and incomplete byte counts; successful evidence collection does not mean the ranges or media passed. timeline runs the existing cutter's timeline operation. lay-out prepares the existing cut layout without a final. storyboard samples the saved edit and graphics, makes contact sheets with original framing and grade, and keeps the storyboard plus exact original layout JSON snapshots through the original keeper before any final exists. Unsupported temporal previews refuse rather than approximate. keep-storyboard resumes only a failed keep of already rendered storyboard evidence: it requires the exact manifest, keep-list, sample-edit and all artifact identity/byte pins, validates saved layout and sample coverage, rechecks decoded frame count, and verifies returned keeper identities against those exact bytes. It never rerenders or approves the storyboard; changed files or layout refuse. build runs only the existing cutter's single-plan build, with its checks and keeper unchanged; it refuses an existing final, new voice generation, stale inputs or a competing continuation claim. Every phase writes continuity evidence and its result to a separate new check output folder; timeline/build retain complete stdout/stderr logs. The job contains no command or argv field. It runs on the person's computer; a reviewed step committed in the owner's repository can execute a copy with provenance through tool:check-a-commit-in-a-clean-checkout and that tool's explicit use-this-computer-as-you grant. resume-quality pins the saved wanted-window file and tested worker sources, preserves the original bytes, changes only the already verified Files caller/run in a new derived ask, and starts the fixed background upscaler under its existing lease. Kept-fact reuse skips completed windows. It refuses live workers and leaves the edit/layout unchanged; quality_started is not completion or approval. A compiled-checkpoint job captures exact completed edit/timeline/word/spec files and declared audio/LUT dependencies in an append-only child of the same run. Such jobs cannot call timeline, lay-out or ordinary build. build-checkpoint requires a verified kept storyboard matching the exact captured layout; it renders the frozen graphics and audio through the existing media renderer and keeper, with fresh geometry, person/layout checks and original local completion checks. A producer-written render receipt precedes keeping. keep-checkpoint resumes only those pinned rendered bytes after a keep failure, without rendering again. Neither phase claims the original downstream workflow checks passed. storyboard-samples performs the same exact sampling but starts no keeper. It writes the manifest, samples, sheets and normal keep-list, explicitly returns kept:false and approved:false, and requires the existing pinned keep-storyboard phase to keep those same generated bytes before any final build. render-checkpoint performs the same compiled render and completion checks, then stops at the durable render receipt before any sender or keeper. It reports rendered:true, kept:false and approved:false; the existing keep-checkpoint phase must keep those exact declared bytes and only then expose the final. Default build-checkpoint behavior is unchanged. apply-operations continues a cut from its saved edit (the EDL the compositor rendered) by a list of edit operations kept as DATA: replace-narration (a narration row's audio and words), stack (a clip above or below a span for a range inside it, as a vertical split, frame-exact), replace-source (a span's recording), change-framing (a span's framing, reframe or crop) and replace-overlay (one video_overlays entry, by index or id: a pinned finished file, or captions drawn again by the named Workshop's render-a-motion-graphics-overlay from a pinned request, refused unless every boxed_words caption is centred on the canvas, times each word and ends inside the cut; every other overlay is kept byte-identical), remove (a span or a range inside it, with the narration rows that start there named; later rows start earlier and are measured the same bytes apart from start), remove-narration (one narration row, the picture and every other row unchanged), add-overlay (one more overlay from a cut second: a pinned file, or captions drawn by the same renderer, fitting inside the cut after it), add-placement (one more sound placement with its role: voice, music, effect, room or any later word; music and effects are placements of their own), remove-narration-range (a range of cut seconds out of one narration row: trimmed at an end, split into two rows of the same file inside it), a role on replace-narration, and set-edit-field (one top-level field of the edit set to a value, or removed with null, such as safe_zone; spine, audio_graph and video_overlays change only through their own operations, and the field's own reader judges the value when the revision renders). Each operation names one span, row or overlay and why, is validated before anything is written, and is kept in the receipt with its before and after. Every span, narration row, overlay and field no operation names is measured to be the same bytes in the new edit, or it refuses. Every identity is a BLAKE3 Files identity (1f:): the prior edit (pinned, refuses if changed), each brought-in file (must be the bytes its identity names), the operations file, the new edit and, with render, the cut rendered by the named Workshop's media-composition render-an-edit.mjs; With render {workshop} the revision is rendered as a PREVIEW at the budget of grade_rule:previews-are-played-not-exported (preview.mp4, 540 rows tall, at most 2 Mbps; its numbers are kept once in media-composition's render-an-edit.mjs, shared with cut-and-caption), the receipt's rendered names it (file, role preview, edl_identity, seconds, measured.mbps), made is [] and the preview is not kept in Files (its recipe is its edit). The full-size cut is rendered once, when the person accepts, by the render-final phase (job: that revision's operations-applied.json; writes cut.mp4 and final-rendered.json with made [{file_identity, kind, piece}]) or at once with render {workshop, final: true}; render-final also writes accept {accepted_at_s, full_render_count, first_full_render_at_s, largest_review_height}, read from the revisions' receipts (the job may be {version: 1, receipt, reviewed?, accepted_at_s?} to name the earlier revisions the person looked at); the receipt's made is what the workflow step hands in. It writes edit.json, timeline.json and operations-applied.json into a new folder and never approves (approved:false).",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "job",
+            "phase",
+            "out"
+          ],
+          "properties": {
+            "job": {
+              "type": "string",
+              "description": "The immutable owner job JSON file; see README for its pins and original run identity. For apply-operations it is an operations file on the cut's saved edit: {version: 1, piece, kind, base: {edl, edl_identity: 1f:<BLAKE3>, cut_identity?}, said: {person, rows: [{id, by, words, parts}]}, ops: [... each with cites: [{row, words}]], render?: {workshop, final?: boolean}}. An operation whose cited rows are not the person's own words, or do not record the part it changes, is refused. A restore op (from: an approved version's pinned edit; rows or span) lays a part back as that version holds it and needs no cite. A batch that removes a word the person said (a recording's saved words in words_folder that a narration row stopped playing) is refused unless a cited row of theirs names the word in its parts. For render-final it is the operations-applied.json of the accepted previewed revision."
+            },
+            "phase": {
+              "type": "string",
+              "enum": [
+                "inspect",
+                "prepare-runtime",
+                "inspect-streams",
+                "timeline",
+                "lay-out",
+                "storyboard",
+                "storyboard-samples",
+                "keep-storyboard",
+                "resume-quality",
+                "build",
+                "build-checkpoint",
+                "render-checkpoint",
+                "keep-checkpoint",
+                "apply-operations",
+                "render-final"
+              ]
+            },
+            "out": {
+              "type": "string",
+              "description": "A new absolute folder for this check's phase evidence, outside the original run scratch."
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "description": "result {phase,status,ok,run,slug,request,plan,supporting_json,runtime,final,existing,report,process?,answer?,error?}. A refused or failed phase exits nonzero. Input validation failures print error and exit nonzero before any operation. Existing final metadata is evidence to review, never a claim that the workflow is finished. apply-operations returns cut-edit-operations/1 {status: edit_written|rendered, piece, kind, operations, base, edl {file, identity}, timeline, changes, asked [{index, part, rows}], speech_removed [{word, at, recording, row}], carried_over {spans, narration, fields}, rendered {file, identity, measured, renderer}|null, made, approved:false, receipt}."
+        },
+        "invoke": {
+          "kind": "on-your-computer",
+          "get_it": [
+            "clone the Workshop repository (package.json repository.url)",
+            "use the original cutter's installed Python, media programs, renderers and checks"
+          ],
+          "run": "node tools/continue-an-existing-cut/do-work/continue-cut.mjs --job {job} --phase {phase} --out {out}",
+          "needs": [
+            "node 22 or later",
+            "the installed Workshop tool assemble-a-plan-into-a-cut and the original cut's runtime",
+            "the owner's reviewed job settings and preserved original files",
+            "b3sum and FFprobe for exact existing-storyboard keep recovery"
+          ],
+          "say": "Run inspect first. Review existing artifacts before deciding to build. Preserve the original request and made_by_run. Use timeline to measure the already saved plan; build only after review and only when no final exists. The resulting cut still needs the original workflow's remaining review and delivery steps. This handback adds no computer permission; use an already authorized native host or a committed source step through check-a-commit-in-a-clean-checkout."
+        },
+        "result_selector": "$.result",
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "maker": "maker:continue-an-existing-cut",
+        "provenance": {
+          "source": "do-work/continue-cut.mjs; test/continue-cut.test.mjs exercises preserved identity, semantic drift, existing outputs, claims and process results on temporary fixtures"
+        }
+      }
+    },
+    {
+      "id": "package::continue-an-existing-cut::tool::compare-a-built-cut-to-its-kept-storyboard",
+      "address": "package::continue-an-existing-cut::tool::compare-a-built-cut-to-its-kept-storyboard",
+      "path": [
+        "current-item",
+        "published-record"
+      ],
+      "payload": {
+        "uses_tools": [
+          "trillion-workshop/assemble-a-plan-into-a-cut",
+          "trillion-workshop/content-identity",
+          "trillion-workshop/formula-engine",
+          "trillion-workshop/live-namespace",
+          "trillion-workshop/make-a-contact-sheet-of-pictures-or-video-frames",
+          "trillion-workshop/media-composition",
+          "trillion-workshop/play-an-edit-from-its-recipe",
+          "trillion-workshop/run-sql-in-my-database",
+          "trillion-workshop/track-and-compare-movement"
+        ],
+        "kind": "ai-tool-descriptor",
+        "id": "tool:compare-a-built-cut-to-its-kept-storyboard",
+        "label": "Compare a final cut layout with its kept storyboard",
+        "status": "active",
+        "job": "Verify whether the final build kept every picture, graphic and timeline choice recorded by its storyboard",
+        "description": "Reads the kept storyboard manifest and before/after maps of edit, timeline and spec JSON files. Before snapshots must match the storyboard original raw byte hashes. Only valid loopback Files stream URLs in source fields normalize to their existing 1f identities; all other JSON values, array order and types are compared. Keeps raw and canonical hashes, source normalizations and precise differences in a new report. Changed choices return layout_changed and exit nonzero; matching choices return matches_storyboard. This is read-only layout continuity evidence, not a visual, audio, rights or publishing approval. The existing continuation tool keeps the exact layout snapshots before its first render.",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "storyboard",
+            "before",
+            "after",
+            "out"
+          ],
+          "properties": {
+            "storyboard": {
+              "type": "string",
+              "description": "Path to the kept existing-cut-storyboard/1 manifest."
+            },
+            "before": {
+              "type": "string",
+              "description": "JSON file containing exactly edit, timeline and spec absolute paths for the exact storyboard snapshots."
+            },
+            "after": {
+              "type": "string",
+              "description": "JSON file containing exactly edit, timeline and spec absolute paths from the final build."
+            },
+            "out": {
+              "type": "string",
+              "description": "New comparison report file; an existing file is never overwritten."
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "description": "result {protocol,ok,status,run,slug,storyboard,files,difference_count,meaning}; files retains before/after raw evidence, canonical hashes, source normalizations and precise differences. Invalid snapshots print error and exit nonzero. A changed layout writes its report and exits nonzero."
+        },
+        "invoke": {
+          "kind": "on-your-computer",
+          "get_it": [
+            "clone the Workshop repository (package.json repository.url)"
+          ],
+          "run": "python3 tools/continue-an-existing-cut/do-work/compare-storyboard-layout.py --storyboard {storyboard} --before {before} --after {after} --out {out}",
+          "needs": [
+            "python 3.10 or later",
+            "the kept storyboard manifest, exact pre-build snapshots and final-build layout files"
+          ],
+          "say": "Run this after the final build. Keep the raw evidence and review every difference before applying storyboard approval to the final. This helper reads only the named files and writes only a new report."
+        },
+        "result_selector": "$.result",
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "maker": "maker:continue-an-existing-cut",
+        "provenance": {
+          "source": "do-work/compare-storyboard-layout.py; test/test_storyboard_comparison.py covers exact snapshot bytes, source normalization and changed picture/graphic/timeline values"
+        }
+      }
+    },
+    {
+      "id": "package::continue-an-existing-cut::tool::prepare-a-corrected-cut-revision",
+      "address": "package::continue-an-existing-cut::tool::prepare-a-corrected-cut-revision",
+      "path": [
+        "current-item",
+        "published-record"
+      ],
+      "payload": {
+        "uses_tools": [
+          "trillion-workshop/assemble-a-plan-into-a-cut",
+          "trillion-workshop/content-identity",
+          "trillion-workshop/formula-engine",
+          "trillion-workshop/live-namespace",
+          "trillion-workshop/make-a-contact-sheet-of-pictures-or-video-frames",
+          "trillion-workshop/media-composition",
+          "trillion-workshop/play-an-edit-from-its-recipe",
+          "trillion-workshop/run-sql-in-my-database",
+          "trillion-workshop/track-and-compare-movement"
+        ],
+        "kind": "ai-tool-descriptor",
+        "id": "tool:prepare-a-corrected-cut-revision",
+        "label": "Prepare a corrected revision of the same cut",
+        "status": "active",
+        "job": "Prepare one reviewed correction beside preserved original inputs and layout without restarting the workflow or interrupting an existing keep",
+        "description": "Reads owner-committed source and target continuation jobs and narrowly declared source-identity or recording-scope changes. Creates only a new revisions child containing the derived request, accepted plan and lineage; redirects scratch/plans/work/seen/specs while preserving original run, slug, voice, word timings, look, devices, keeper, checks and Files caller. Requires exact raw pins for every existing edit, timeline and specification and records all original input bytes before and after. Refuses unexpected target changes, stale sources, existing revisions, symlink escapes and original input drift. Starts no subprocess, renderer, voice generation or workflow. An existing original keeper claim is retained. A prepared revision is not a rendered or approved cut. Existing per-plan companions, including the grade manifest and every graded audio file, require reviewed relative-path, byte-count and raw SHA256 pins and are copied byte-for-byte. inspect-companions only inventories these existing inputs. repair-companions appends an absent pinned bundle to an existing prepared revision after checking its exact lineage, historical inputs and idle state; it never replaces a bundle or rewrites existing request, plan or lineage. Pins and receipts name files by BLAKE3 Files identity (identity: 1f:<64 hex>); a pin an owner committed earlier as raw sha256 is still checked as written. The apply-operations phase corrects a cut by edit operations on its saved edit instead of a plan.",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "settings",
+            "out",
+            "phase"
+          ],
+          "properties": {
+            "settings": {
+              "type": "string",
+              "description": "Committed owner revision settings beside its two pinned continuation job JSON files."
+            },
+            "out": {
+              "type": "string",
+              "description": "New absolute preparation receipt folder outside the original run scratch."
+            },
+            "phase": {
+              "type": "string",
+              "enum": [
+                "prepare",
+                "inspect-companions",
+                "repair-companions",
+                "apply-operations",
+                "render-final"
+              ],
+              "description": "Prepare a new revision, observe existing companions, or append an absent reviewed bundle to an idle existing revision. apply-operations applies an operations file (given as settings) to the cut's saved edit; the same as tool:continue-an-existing-cut's apply-operations phase. render-final renders the accepted revision's saved edit once at full size (settings: that revision's operations-applied.json)."
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "description": "result {protocol,status,ok,run,slug,source_job,revision_job,settings,helper,revision,changes,originals_before,originals_after,original_inputs_unchanged,same_workflow_run,rendered:false,approved:false,runtime,report}. Invalid or stale inputs refuse before revision creation. Companion phases return preserved-cut-companions/1 with raw source/copied pins and before/after preservation evidence. An inspected or repaired bundle is not rendered or approved."
+        },
+        "invoke": {
+          "kind": "on-your-computer",
+          "get_it": [
+            "clone the Workshop repository (package.json repository.url)"
+          ],
+          "run": "node tools/continue-an-existing-cut/do-work/prepare-revision.mjs --settings {settings} --out {out} --phase {phase}",
+          "needs": [
+            "node 22 or later",
+            "the owner-reviewed jobs, original assets and exact existing-layout hashes"
+          ],
+          "say": "Review the declared correction first. Preserve the old request and artifacts for any in-flight keeper, then inspect the new job and prepare its pinned runtime before layout. This creates no workflow run and grants no new access."
+        },
+        "result_selector": "$.result",
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "maker": "maker:continue-an-existing-cut",
+        "provenance": {
+          "source": "do-work/prepare-revision.mjs; test/prepare-revision.test.mjs proves exact same-run derivation, old claim/input preservation and stale/escaping/unreviewed change refusals; companion fixtures cover exact binary reuse, missing/stale/escaping dependencies and append-only recovery of a previously prepared revision"
+        }
+      }
+    },
+    {
+      "id": "package::continue-an-existing-cut::tool::prepare-a-compiled-cut-checkpoint",
+      "address": "package::continue-an-existing-cut::tool::prepare-a-compiled-cut-checkpoint",
+      "path": [
+        "current-item",
+        "published-record"
+      ],
+      "payload": {
+        "uses_tools": [
+          "trillion-workshop/assemble-a-plan-into-a-cut",
+          "trillion-workshop/content-identity",
+          "trillion-workshop/formula-engine",
+          "trillion-workshop/live-namespace",
+          "trillion-workshop/make-a-contact-sheet-of-pictures-or-video-frames",
+          "trillion-workshop/media-composition",
+          "trillion-workshop/play-an-edit-from-its-recipe",
+          "trillion-workshop/run-sql-in-my-database",
+          "trillion-workshop/track-and-compare-movement"
+        ],
+        "kind": "ai-tool-descriptor",
+        "id": "tool:prepare-a-compiled-cut-checkpoint",
+        "label": "Continue from a completed cut checkpoint",
+        "status": "active",
+        "job": "Capture a completed cut layout and its declared inputs, preserving all speech and timing while applying reviewed bounded picture corrections",
+        "description": "Validates the original immutable continuation job and raw hashes for edit, timeline, compiled cut words, graphics spec, framing evidence and exactly the local audio/LUT dependencies referenced by the edit. Creates one new revision child of the same run, captures every declared input with verified hashes, preserves the compiled timing/audio/graphics and records missing historical source inputs honestly. Supported corrections are a recording-wide full fit proved by an existing measured extent that exceeds every allowed crop, exact prior-picture hold treatment, and an accepted plan-source replacement applied only to pictures. A baked upscale can return to its original window only when saved framing and narration metadata corroborate that exact range. Raw colour filters and encodings must be equivalent before a common treatment is applied. Existing files, changed pins, escaped paths, unsupported temporal edits, incomplete dependencies and new voice generation refuse. Preparation invokes no renderer, model, source word timer, keeper or workflow restart. It emits a normal continuation job for storyboard, build-checkpoint and keep-checkpoint.",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "settings",
+            "out"
+          ],
+          "properties": {
+            "settings": {
+              "type": "string",
+              "description": "Committed owner settings with the original job, exact input pins and approved picture corrections; see COMPILED-CHECKPOINT.md."
+            },
+            "out": {
+              "type": "string",
+              "description": "New absolute external evidence folder."
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "description": "result {ok,settings_sha256,process,result:{status,job,job_file,manifest,capture,changes,missing_inputs,original_inputs_unchanged,render_started}}. The captured manifest names the missing source dependency without treating it as recovered or as a valid source relayout."
+        },
+        "invoke": {
+          "kind": "on-your-computer",
+          "get_it": [
+            "clone the Workshop repository (package.json repository.url)",
+            "use the original cutter runtime and owner-reviewed settings"
+          ],
+          "run": "node tools/continue-an-existing-cut/do-work/prepare-compiled-checkpoint.mjs --settings {settings} --out {out}",
+          "needs": [
+            "node 22 or later",
+            "the original installed Python/cutter runtime",
+            "the saved compiled edit and exact declared dependencies"
+          ],
+          "say": "Review the copied dependency and correction manifest. Keep and review the corrected storyboard before build-checkpoint. All original downstream checks and delivery steps remain required. Execute through an already authorized native host or a source-pinned check-a-commit-in-a-clean-checkout step."
+        },
+        "result_selector": "$.result",
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "maker": "maker:continue-an-existing-cut",
+        "provenance": {
+          "source": "do-work/prepare-compiled-checkpoint.mjs; do-work/compiled_checkpoint.py; test/test_compiled_checkpoint.py covers timing/audio preservation, source mapping, dependency drift, path containment and keep-only refusal"
+        }
+      }
+    },
+    {
+      "id": "package::continue-an-existing-cut::tool::merge-edits-by-replaying-their-plans",
+      "address": "package::continue-an-existing-cut::tool::merge-edits-by-replaying-their-plans",
+      "path": [
+        "current-item",
+        "published-record"
+      ],
+      "payload": {
+        "uses_tools": [
+          "trillion-workshop/assemble-a-plan-into-a-cut",
+          "trillion-workshop/content-identity",
+          "trillion-workshop/formula-engine",
+          "trillion-workshop/live-namespace",
+          "trillion-workshop/make-a-contact-sheet-of-pictures-or-video-frames",
+          "trillion-workshop/media-composition",
+          "trillion-workshop/play-an-edit-from-its-recipe",
+          "trillion-workshop/run-sql-in-my-database",
+          "trillion-workshop/track-and-compare-movement"
+        ],
+        "kind": "ai-tool-descriptor",
+        "id": "tool:merge-edits-by-replaying-their-plans",
+        "label": "Merge edits by replaying their plans",
+        "status": "active",
+        "job": "Merge an edit several branches changed at once by replaying every branch plan onto the edit they started from, as the derive unit of a merge rule",
+        "description": "The derive unit of merge-changes-from-branches for an edit kept at <folder>/edit.json in a file map: it reads the base edit and every plan at <folder>/plans/<ref>.json whose base is that edit from Files, checks the plans against each other (two naming the same span, row, overlay or field; a removal or split renumbering a row another names; two adding to the end of one list; a change of the cut's length before a time another places something at), applies them in ref-name order and in reverse order with continue-an-existing-cut's own operations, and answers a conflict with its reason when any check fails or the two orders differ. Otherwise it keeps the edit in Files and answers its identity.",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "path",
+            "content"
+          ],
+          "properties": {
+            "kind": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The kind of thing merged"
+            },
+            "path": {
+              "type": "string",
+              "description": "The edit's place in the content, a file of a file map: files[\"<folder>/edit.json\"]"
+            },
+            "together": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "The unit's together paths. Give the edit path and optionally one operations receipt JSON path under the same plans folder in the edit's file map."
+            },
+            "content": {
+              "type": "object",
+              "description": "The merged content; the edit's place holds the base edit's identity"
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "description": "result {value: the merged edit's Files identity}, {values: the edit and receipt Files identities keyed by their paths} when the rule names a receipt, or {conflict: the reason}. Work and replay.json (the plans, order, both-order check and changes) are written under replayed/ in the current folder."
+        },
+        "invoke": {
+          "kind": "on-your-computer",
+          "run": "node tools/continue-an-existing-cut/do-work/replay-plans.mjs",
+          "get_it": [
+            "clone the Workshop repository (package.json repository.url)"
+          ],
+          "needs": [
+            "node 22 or later",
+            "the person's Files reached through their account command (live-namespace kept-bytes-on-this-computer.mjs)",
+            "every file the plans name, on this computer"
+          ],
+          "say": "Named by a merge_rule unit {\"way\": \"derive\", \"tool\": \"tool:merge-edits-by-replaying-their-plans\"} on an edit file; merge-changes-from-branches runs it here with the derive input on stdin. Run it from the folder the edit's relative files are read from."
+        },
+        "result_selector": "$.result",
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "maker": "maker:continue-an-existing-cut",
+        "provenance": {
+          "source": "do-work/replay-plans.mjs; test/replay-plans.test.mjs exercises the both-order replay, each kind of clash and the derive call over Files"
+        }
+      }
+    }
+  ]
+}
