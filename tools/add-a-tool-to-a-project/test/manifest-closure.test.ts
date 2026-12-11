@@ -395,3 +395,27 @@ test('selected Cargo workspace edition controls conventional binary discovery be
     assert.deepEqual((await add(input)).added,[]);
   }
 });
+
+test('a selected Cargo member cannot discard the enclosing manifest it inherits from', async () => {
+  const member='[package]\nname="member"\nversion.workspace=true\nedition="2021"\n';
+  const root='[workspace]\nresolver="2"\nmembers=["member"]\n[workspace.package]\nversion="0.1.0"\n';
+  const {repo,commit}=makeRepo({
+    ...standInTool('root'),
+    'tools/root/Cargo.toml':root,
+    'tools/root/member/Cargo.toml':member,
+    'tools/root/member/src/lib.rs':'pub fn value() {}',
+    'tools/root/unrelated.txt':'not a target',
+  });
+  const project=emptyProject();
+  const paths=['member/Cargo.toml','member/src/lib.rs'];
+  const input={project,tool:'root',from:{repo,path:'tools/root',commit,paths},prepare:false};
+  const first=await add(input);
+  assert.ok(first.refused.some(x=>x.why==='import-target-missing'&&x.missing_files?.includes('tools/root/Cargo.toml')));
+  assert.equal(existsSync(join(project,'root')),false);
+  paths.push('Cargo.toml');
+  assert.deepEqual((await add(input)).refused,[]);
+  const actual=JSON.parse(execFileSync('cargo',['metadata','--offline','--format-version','1','--manifest-path',join(project,'root','member','Cargo.toml')],{encoding:'utf8'})).packages[0];
+  assert.equal(actual.version,'0.1.0');
+  assert.equal(existsSync(join(project,'root','unrelated.txt')),false);
+  assert.deepEqual((await add(input)).added,[]);
+});
