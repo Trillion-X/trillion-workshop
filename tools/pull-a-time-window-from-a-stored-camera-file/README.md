@@ -21,6 +21,7 @@ Moved from a film's tools folder (`b2_audio_window.py`). The algorithm is the ol
 |---|---|
 | `mode` | `window` (default), `frame` or `video`. |
 | `identity` | The stored file's identity as the store names it. |
+| `source_name` | Optional exact absolute Files name inside an already granted folder, with an inherited canonical Files door. The reader uses this name for lookup but checks the pinned immutable identity on every range. This does not grant the folder, alter consent or permit publication. A missing door, invalid path, denial or replaced file stops the operation without falling back to the legacy reader. |
 | `from`, `to` | Window seconds (window or video mode; video uses [from,to)). `at`: the second to take a frame at (frame mode). |
 | `out` | Where the wav, jpg or new mp4 goes. |
 | `settings_record`, `settings` | The person's `list:settings` row for this folder (`record:setting:pull-a-time-window-from-a-stored-camera-file~<scope_kind>~<scope_id>`), handed in as the record itself, and settings for this run laid over it. They hold `store`, `account`, `reader`, `credentials` and `gap`; the same key at the top of the request wins. |

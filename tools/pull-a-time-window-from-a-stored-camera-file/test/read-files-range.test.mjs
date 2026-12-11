@@ -18,6 +18,25 @@ test('exact bounded pieces, immutable identity, distinct keys', async () => {
   assert.deepEqual(calls.map(x=>x.slice(0,2)),[[9,PIECE_BYTES],[9+PIECE_BYTES,PIECE_BYTES],[9+2*PIECE_BYTES,70000-2*PIECE_BYTES]]);
   assert.equal(new Set(calls.map(x=>x[2])).size,3);
 });
+test('folder-scoped name is a locator, never a replacement for the pinned identity', async()=>{
+  const source_name='/permitted/folder/clip.mp4';
+  const calls=[];
+  assert.deepEqual(await readExactRange(route,{identity,source_name,offset:0,length:40000},async(_,name,args)=>{
+    assert.equal(name,'read_file_span'); assert.equal(args.name_or_identity,source_name);
+    calls.push(args); return answer(args);
+  }),source.subarray(0,40000));
+  assert.equal(calls.length,2);
+  let count=0;
+  await assert.rejects(readExactRange(route,{identity,source_name,offset:0,length:40000},async(_,__,args)=>{
+    count++; return {...answer(args),identity:count===1?identity:'1f:'+'b'.repeat(64)};
+  }),/exact requested range/);
+  assert.equal(count,2);
+  for (const bad of ['/', 'relative', '/a/../b', '/a//b', '/a/./b', '/a/', '/a\\b', '']) {
+    await assert.rejects(readExactRange(route,{identity,source_name:bad,offset:0,length:1},()=>{
+      assert.fail('invalid locator reached the door');
+    }),/Invalid scoped Files name/);
+  }
+});
 test('reject mismatched identity, offset, size, encoding, total or corrupt bytes', async()=>{
   for (const patch of [{identity:'wrong'},{offset:8},{bytes_returned:0},{encoding:'utf8'},
       {byte_length:9},{content:'!!!!'},{content:'e3s=\n'}]) {
@@ -60,19 +79,20 @@ test('real indexed synthetic video through the inherited Files door; denial neve
       'testsrc2=size=160x120:rate=25:duration=4','-c:v','libx264','-g','25','-pix_fmt','yuv420p',sourcePath],{encoding:'utf8'});
     assert.equal(made.status,0,made.stderr);
     const media=readFileSync(sourcePath), calls=[];
-    let denied=false, invalidCall=false;
+    let denied=false, invalidCall=false, moved=false;
+    const source_name='/permitted/folder/clip.mp4';
     server=createServer(async(req,res)=>{
       try {
         const parts=[]; for await(const p of req)parts.push(p);
         const call=JSON.parse(Buffer.concat(parts).toString()).params.arguments;
         const args=call.input.call.arguments;
         if(req.headers.authorization!=='Bearer test-only' || call.input.tool!=='tool:your-files' ||
-            call.input.call.name!=='read_file_span' || args.name_or_identity!==identity ||
+            call.input.call.name!=='read_file_span' || args.name_or_identity!==source_name ||
             args.length>PIECE_BYTES || args.offset+args.length>media.length)throw Error('unexpected read');
         calls.push(args);
         res.setHeader('content-type','application/json');
         const result=denied ? {isError:true,structuredContent:{code:'current_workspace_rights_refused',outcome:'not_started'}}
-          : {structuredContent:{result:{structuredContent:{identity,offset:args.offset,bytes_returned:args.length,
+          : {structuredContent:{result:{structuredContent:{identity:moved?'1f:'+'b'.repeat(64):identity,offset:args.offset,bytes_returned:args.length,
             encoding:'base64',byte_length:media.length,content:media.subarray(args.offset,args.offset+args.length).toString('base64')}}}};
         res.end(JSON.stringify({jsonrpc:'2.0',id:1,result}));
       } catch { invalidCall=true; res.statusCode=400; res.end(); }
@@ -88,7 +108,7 @@ test('real indexed synthetic video through the inherited Files door; denial neve
       child.stdin.on('error',reject);
       child.on('error',reject);
       child.on('close',code=>resolve({code,stdout,stderr,answer:JSON.parse(stdout.trim().split('\n').at(-1))}));
-      child.stdin.end(JSON.stringify({identity,mode:'video',from:1.0,to:2.0,out,max_bytes,
+      child.stdin.end(JSON.stringify({identity,source_name,mode:'video',from:1.0,to:2.0,out,max_bytes,
         reader:{argv:['should-never-run-a-legacy-reader']}}));
       child.stdio[3].end(JSON.stringify(descriptor)+'\n');
     });
@@ -110,10 +130,24 @@ test('real indexed synthetic video through the inherited Files door; denial neve
     assert.equal(calls.length,before+1);
     assert.equal(existsSync(blocked),false);
     denied=false;
+    moved=true;
+    const movedOut=join(tmp,'moved.mp4');
+    const changed=await run(movedOut);
+    assert.equal(changed.code,1);
+    assert.equal(existsSync(movedOut),false);
+    assert.equal(calls.length,before+2);
+    moved=false;
+    const noDoor=spawnSync('python3',['-I',script],{encoding:'utf8',input:JSON.stringify({
+      identity,source_name,mode:'video',from:1,to:2,out:join(tmp,'no-door.mp4'),max_bytes:media.length*3,
+      reader:{argv:['should-never-run-a-legacy-reader']}
+    })});
+    assert.equal(noDoor.status,1);
+    assert.match(noDoor.stdout,/source_name requires an inherited canonical Files door/);
+    assert.equal(existsSync(join(tmp,'no-door.mp4')),false);
     const budget=await run(join(tmp,'budget.mp4'),1);
     assert.equal(budget.code,1);
     assert.match(budget.answer.error,/read budget/);
-    assert.equal(calls.length,before+1);
+    assert.equal(calls.length,before+2);
     assert.doesNotMatch(failed.stdout+failed.stderr,/test-only/);
   } finally {
     if(server)await new Promise(resolve=>server.close(resolve));
