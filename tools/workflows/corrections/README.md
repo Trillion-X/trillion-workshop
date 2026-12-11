@@ -466,3 +466,6 @@ the one cut checks#gather verified as this run's (the edit step's file when it h
 gather proof not of kind current-producer-local-copy; it accepts a version-preview proof too (the same complete-bytes, SHA256, length and fingerprint reread).
 `checks-verdicts-made-list-is-optional.json` (same recipe, `checks#verdicts`, Dec 11 2026): the made list is read from the edit step with omit_if_missing, so a check run with no
 edit step failed binding-missing instead of making the list from the given version.
+`checks-gather-hands-the-versions-own-parts.json` (same recipe, `checks#version-preview` and `checks#gather`, Dec 11 2026): the player program writes the version's saved edit and
+the cutter's timeline of it beside the preview (`<preview>.edit.json`, `<preview>.timeline.json`); gather hands them as `edit` and `timeline`, and takes the script from the
+piece's script row `thing:ethos:script:<piece>`. Not handed: words and geometry, which the version does not hold for its current edit (its checks/ files are the v23 final's).
