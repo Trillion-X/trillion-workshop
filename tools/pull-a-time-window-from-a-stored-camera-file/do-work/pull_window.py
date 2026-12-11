@@ -121,8 +121,9 @@ class CanonicalFilesReader:
     The descriptor is never part of request JSON or storage settings. A denied
     read ends the operation; it cannot fall back to an older storage account.
     """
-    def __init__(self, identity, descriptor):
+    def __init__(self, identity, descriptor, source_name=None):
         self.identity, self.descriptor = identity, descriptor
+        self.source_name = source_name
         self.bytes_fetched = self.reads = self.bytes_requested = 0
         self.max_bytes = None
 
@@ -136,6 +137,7 @@ class CanonicalFilesReader:
             proc = subprocess.run(
                 ['node', str(pathlib.Path(__file__).with_name('read-files-range.mjs'))],
                 input=json.dumps({'descriptor': self.descriptor, 'identity': ident,
+                                  'source_name': self.source_name,
                                   'offset': offset, 'length': length}).encode(),
                 capture_output=True, timeout=120)
         except (OSError, subprocess.TimeoutExpired):
@@ -427,7 +429,11 @@ def run(request, base=None, files_descriptor=None):
         raise Refusal('out is required: where to write the audio (window) or the picture (frame)')
     if base and not pathlib.Path(out).is_absolute():
         out = str(pathlib.Path(base) / out)
-    READER = (CanonicalFilesReader(request['identity'], files_descriptor)
+    # A scoped name must never silently select the retired reader if the
+    # runtime failed to provide its Files door.
+    if 'source_name' in request and (files_descriptor is None or not isinstance(request['source_name'], str) or not request['source_name']):
+        raise Refusal('source_name requires an inherited canonical Files door and a nonempty name')
+    READER = (CanonicalFilesReader(request['identity'], files_descriptor, request.get('source_name'))
               if files_descriptor is not None else Reader(request))
     GAP = int(request['gap'])
     if mode == 'frame':

@@ -15,17 +15,29 @@ export function routeOf(descriptor) {
   return {url: url.href, capability: descriptor.capability, filesTool: descriptor.files_resource,
     toolsAddress: descriptor.tools_resource ?? '@tools'};
 }
-export async function readExactRange(route, {identity, offset, length}, call = callFiles) {
+// A folder-scoped Files right can read a name under that folder, not a bare
+// identity. The name is only a locator: every response must still prove the
+// original pinned identity, so a renamed/replaced file is never accepted.
+function locatorOf(identity, source_name) {
+  if (source_name === undefined || source_name === null) return identity;
+  if (typeof source_name !== 'string' || !source_name.startsWith('/') ||
+      /[\\\x00-\x1f\x7f]/.test(source_name) ||
+      source_name.slice(1).split('/').some(part => !part || part === '.' || part === '..'))
+    throw new Error('Invalid scoped Files name');
+  return source_name;
+}
+export async function readExactRange(route, {identity, source_name, offset, length}, call = callFiles) {
   if (!/^(1f|12):[a-f0-9]{64}$/.test(identity ?? '') ||
       !Number.isSafeInteger(offset) || offset < 0 || !Number.isSafeInteger(length) ||
       length <= 0 || !Number.isSafeInteger(offset + length))
     throw new Error('Invalid immutable Files range');
+  const locator = locatorOf(identity, source_name);
   const pieces = [];
   let total;
   for (let cursor = offset; cursor < offset + length;) {
     const size = Math.min(PIECE_BYTES, offset + length - cursor);
     const reply = await call(route, 'read_file_span',
-      {name_or_identity: identity, offset: cursor, length: size}, randomUUID());
+      {name_or_identity: locator, offset: cursor, length: size}, randomUUID());
     if (reply?.identity !== identity || reply.offset !== cursor ||
         reply.bytes_returned !== size || reply.encoding !== 'base64' ||
         !Number.isSafeInteger(reply.byte_length) || reply.byte_length < offset + length ||
