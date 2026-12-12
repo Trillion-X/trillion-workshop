@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "recipe": "workflow:make-one-piece-of-content-from-audience-to-publish",
+  "why": "The Pikzels server (https://api.pikzels.com/mcp) folded its read tools into one: account_get, chat_list, persona_list and style_list are now operations of the tool workspace_read, called with input {request: {operation}}. The credits gate of the titles-and-hooks step called the tool account_get, which the engine answers with \"No tool has this id on this computer\", so the step answered remaining 0 (\"the cover provider cannot be reached from this computer\") with 1,702 credits in the account (read Dec 12 2026) and no paid cover was ever allowed. The call is now workspace_read with request.operation account_get; the answer's structuredContent.credits is read as before. The step's other words are unchanged.",
+  "source_key": "pikzels_budget_reads_the_account_through_workspace_read",
+  "steps": [
+    {
+      "step": "titles-and-hooks#pikzels-budget",
+      "original_step_sha256": "c9f3a36adb8249695e97f4893ac22d058270d06dbaad2090a6c27dfb597e3505",
+      "corrected_step_sha256": "e56e961c11dd5f7d895cee59c01beec9c4f1fce37739c14b9a3182f8f6dafd18",
+      "changes": [
+        {
+          "path": ["config", "input", "argv", "2"],
+          "text_before": "acct = engine({'address': given['address'], 'tool': 'account_get', 'input': {}})",
+          "text_after": "acct = engine({'address': given['address'], 'tool': 'workspace_read', 'input': {'request': {'operation': 'account_get'}}})"
+        }
+      ]
+    }
+  ]
+}

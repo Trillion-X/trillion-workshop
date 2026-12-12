@@ -542,3 +542,17 @@ row, so `tool:workflow-run-cancel` could not withdraw a task: its write failed o
 file is regenerated from it. The cancel tool carries no insert of its own. Applied with
 `do-work/correct-checks-read-bindings.mjs --correction consent-stack-keeps-the-withdrawn-status --database D --by ACTOR`;
 applying it again changes nothing. A database made before this still needs the row once.
+
+The Pikzels credits gate reads the account through `workspace_read` (Dec 12 2026).
+`pikzels-budget-reads-the-account-through-workspace-read.json` (workflow:make-one-piece-of-content-from-audience-to-publish, step
+`titles-and-hooks#pikzels-budget`): the Pikzels server (https://api.pikzels.com/mcp) folded its read tools into one tool,
+`workspace_read`, called with `{request: {operation}}` (account_get, chat_list, persona_list, style_list, ...). The step called a tool
+named `account_get`, which the engine answers "No tool has this id on this computer", so it said remaining 0 and no paid cover
+was ever allowed. It now calls `workspace_read` with `operation: account_get`; the credits are still read from
+`structuredContent.credits`. Measured on this Mac after the correction: `{remaining: 1702, monthly_limit: 25000, spent: 605,
+credits: 1702}`. The content row is 1.9 MB, over the 1,114,112 bytes the engine door takes in one request, so
+`do-work/correct-checks-read-bindings.mjs` could not write it through the door; the record was applied by the same applier with
+`applyCorrection`'s `sqlRows` given the computer's own SQL reader (`sqlReader()` of `tools/run-sql-in-my-database`). The step's
+other words that name `account_get`, `persona_list`, `style_list` or `chat_list` (answerer instructions of `titles-and-hooks` and
+of workflow:choose-and-package-a-long-video-idea-then-read-where-viewers-leave) still name the old tool ids.
+
