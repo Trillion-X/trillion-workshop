@@ -176,6 +176,17 @@ export function implicitBuildTargetsIn(file, text, sourcePaths, manifestText = (
  *  proof is unavailable, do not silently assume the omitted manifest is irrelevant.
  *  Explicit package.workspace is handled by manifestRequestsIn. */
 export function omittedWorkspaceManifest(file, text, sourcePaths, manifestText, sourceManifestText = () => undefined) {
+  return omittedWorkspace(file, text, sourcePaths, manifestText, sourceManifestText, false);
+}
+
+// Retain the earlier reader contract while consumers move to the pinned ancestor
+// proof. The same semantic parser and walk own both calls; legacy readers cannot
+// prove non-inherited workspace context without their new source read callback.
+export function omittedInheritedWorkspace(file, text, sourcePaths, manifestText) {
+  return omittedWorkspace(file, text, sourcePaths, manifestText, () => undefined, true);
+}
+
+function omittedWorkspace(file, text, sourcePaths, manifestText, sourceManifestText, inheritanceOnly) {
   if (!isManifest(file)) return undefined;
   const data = getStaticTOMLValue(parseTOML(text, {tomlVersion:'1.0.0'}));
   if (!data.package || data.workspace !== undefined || typeof data.package.workspace === 'string') return undefined;
@@ -185,6 +196,7 @@ export function omittedWorkspaceManifest(file, text, sourcePaths, manifestText, 
   const inherits = Object.entries(data.package).some(([key,value]) => key !== 'metadata' && inherited(value)) ||
       inherited(data.lints) || inheritedDependencies(data) ||
       Object.values(data.target ?? {}).some(inheritedDependencies);
+  if (inheritanceOnly && !inherits) return undefined;
   const directory = posix.dirname(file);
   if (directory === '.') return undefined;
   for (let at = posix.dirname(directory); ; at = posix.dirname(at)) {
