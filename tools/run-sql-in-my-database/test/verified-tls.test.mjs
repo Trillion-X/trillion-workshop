@@ -36,9 +36,10 @@ const openssl = args => execFileSync('openssl', args, { stdio: 'ignore' });
 before(async () => {
   // This file owns only its synthetic loopback fixture. Other test files run in their own processes.
   delete process.env.HTTPS_PROXY;
-  openssl(['req', '-x509', '-sha256', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:P-256', '-nodes', '-keyout', join(folder, 'ca.key'), '-out', ca,
+  // RSA with an explicit digest avoids provider defaults for EC parameter encoding; these tests exercise TLS policy, not curves.
+  openssl(['req', '-x509', '-sha256', '-newkey', 'rsa:2048', '-nodes', '-keyout', join(folder, 'ca.key'), '-out', ca,
     '-subj', '/CN=SQL TLS fixture CA', '-days', '1', '-addext', 'basicConstraints=critical,CA:TRUE', '-addext', 'keyUsage=critical,keyCertSign,cRLSign']);
-  openssl(['req', '-new', '-sha256', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:P-256', '-nodes', '-keyout', key, '-out', join(folder, 'server.csr'), '-subj', '/CN=localhost']);
+  openssl(['req', '-new', '-sha256', '-newkey', 'rsa:2048', '-nodes', '-keyout', key, '-out', join(folder, 'server.csr'), '-subj', '/CN=localhost']);
   writeFileSync(join(folder, 'server.ext'), 'subjectAltName=DNS:localhost,DNS:database.example.test\nextendedKeyUsage=serverAuth\n');
   openssl(['x509', '-req', '-sha256', '-in', join(folder, 'server.csr'), '-CA', ca, '-CAkey', join(folder, 'ca.key'), '-CAcreateserial', '-out', cert,
     '-days', '1', '-extfile', join(folder, 'server.ext')]);
