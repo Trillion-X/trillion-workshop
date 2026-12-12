@@ -64,16 +64,38 @@ Started with `--feedback-database DB --person-header NAME`, the full view shows 
 
 Checked Dec 11 2026: `test/head.test.mjs` (a comment without the header keeps nothing, bad bodies are refused, a kept comment names the header's person). A real row was written to the owner's seeds table through `writeDatabase`, read back, sent again to show the same row came back, and deleted.
 
-## Where a version is in its making, by marks alone
+## Where a piece is in its making: the task page's own Now and History
 
-Under the scrub bar the full view shows where the version on the screen is in its making (Jibran, Dec 11 2026, 3:51 PM CST: he could not see which stages and checks had run, so feedback might come before a stage that had not happened yet). `GET /progress.json?piece=PIECE&version=1f:...` answers it from the owners' rows (`progressOf`), kept a minute per version, since a verdict lands without a ref moving:
+Under the video, the full view shows the stages of the piece's making with the task page's own components (`tools/see-what-is-being-worked-on/task-page`). Jibran asked for this on Dec 11 2026: "take that verbatim and adapt it". Nothing of the task page is copied:
+- `show/stages-view.tsx` hands its `mount` to the page;
+- `do-work/build-stages-view.mjs` bundles it into `pages/stages.js` and `pages/stages.css`, with the Workshop's esbuild and Tailwind, as the task page builds its own page;
+- `GET /stages.json?piece=&version=` (`stagesOf`) answers in the task page's data shape.
 
-- **Checks**: one dot per required check of a video (`piece_required_checks`, kind `Video`), from the newest verdict for this version (`piece_check_verdicts` by the piece's thing, `versions.note.piece_id`, and the version id): filled green passed, filled red failed, a hollow ring measured but not run (the verdict's result says not run or not measured), a faint dot not reached (no verdict).
-- **Runs**: a rail over time. Each run that made or checked the version is a bar in its status colour: the render things whose `recipe_of` lists the version (`made_by_run`), the note's `original_edit_run`, and each verdict's run. Status and times come from `wf_runs` in `--runs-database DB`; with none named, no runs are read.
-- **Versions**: a thin tick for each version of the piece at the time it was made; the one on the screen is brighter.
-- **Comments**: a small diamond on the rail at the time each comment was made. These are the seeds in `--feedback-database` whose `came_from.piece` names the piece, and the messages any version note cites (`*source_message`), timed by their UUIDv7 id. A comment made on this version at a second also sits on the scrub bar at that second. Without a signed-in person the feedback database is only read: the comment icon stays off.
+The tree:
 
-No words are shown. Each mark's name (the check and its state) is for screen readers only. A check does not yet say which part of the video it measured, because verdict evidence is prose. Until the checks write `evidence.spans`, no check sits on the scrub bar.
+- **The piece** is the root.
+- **Runs:** under the piece, each run that worked on it. These are the runs the owners' rows name with the piece:
+  - every version note's `*_run`;
+  - the render things made from its versions (`made_by_run`);
+  - its check verdicts;
+  - the runs database's `idea_resolutions`, `piece_gate_decisions` and `packaging_candidates` rows of the piece.
+- **Steps:** under each run, its own step rows (`record:calendar-task:step-wf-<run>:...` in the runs database's `calendar_tasks`, with their `task_changes`). Each is named by its step; an opened row shows the instruction.
+- **Checks:** each required check of the version on the screen, with its verdict's status and time.
+- **Comments:** each comment on the piece (the feedback database's seeds that name it), at the time it was made.
+
+Statuses are the runs database's `task_statuses` rows. A run's or a check's state is said by one of their names (`STATUS_OF`). The runs database is read once per answer, in one statement (`RUNS_OF_PIECE_SQL`). An answer is kept for 15 s, and the page asks every 15 s.
+
+A run joins the tree only when a row names it with the piece. `wf_runs` keeps a run's request words, not its input. So an edit run that has not yet made a render or a verdict of the piece is not shown, until the runs record the piece they work on.
+
+A comment on the version on the screen, at a given second, also sits on the scrub bar at that second (`/progress.json`, `progressOf`).
+
+## One look, from Screen Look
+
+Every colour on both views is a Screen Look token. `GET /look.css` (`lookOfOwner`) answers the look's variables (`tools/screen-look/read-data`):
+- the piece owner's worn look, when the owner's database keeps one: a `things` row of kind `screen_look` whose facts are what `wornLook` reads (`{worn, looks}`);
+- else the look every Trillion page wears (`PAGE_LOOK`).
+
+A client's look is DATA on the client's own row, and no client is named in code.
 
 ## Behind a front door on another computer
 

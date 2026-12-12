@@ -59,7 +59,7 @@ import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OVERLAY_RENDERER = fileURLToPath(new URL('../../render-a-motion-graphics-overlay/do-work/render_a_motion_graphics_overlay.py', import.meta.url));
-const TYPES = { '.mp4': 'video/mp4', '.webm': 'video/webm', '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' };
+const TYPES = { '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mp4': 'video/mp4', '.webm': 'video/webm', '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' };
 
 const refuse = message => { throw new Error(message); };
 /** The Files read label of a piece: each piece has its own allowance, released once by a lead, so one piece never spends another's. */
@@ -718,6 +718,113 @@ export async function progressOf({ database, runsDatabase = null, feedbackDataba
   };
 }
 
+/**
+ * A piece's making as task-page data (tools/see-what-is-being-worked-on/task-page, the shape readTaskPage answers), so the full
+ * view draws it with the task page's own Now and History (one component, not a copy):
+ * - the piece is the root; under it each run that worked on it, and under each run the run's own step rows (the runs database's
+ *   calendar_tasks `record:calendar-task:step-wf-<run>:...`, with their task_changes);
+ * - the runs are the ones the owners' rows name with the piece: every version note's *_run, the render things made from a version
+ *   (made_by_run), every check verdict of the piece, and the runs database's idea_resolutions, piece_gate_decisions and
+ *   packaging_candidates rows of the piece; their status and times come from wf_runs;
+ * - the checks of the version on the screen (progressOf) sit under one node, each with its verdict's status and time;
+ * - each comment on the piece (the feedback database's seeds that name it) sits under one node, at the time it was made.
+ * Statuses are the runs database's task_statuses rows; a run's or a check's state is said by one of their names (STATUS_OF).
+ * With no runs database named there is nothing to draw (no statuses), and the answer says so.
+ */
+export const STATUS_OF = Object.freeze({
+  run: { completed: 'Done', failed: 'Broken', cancelled: 'Not needed', paused: 'Waiting', waiting: 'Waiting', running: 'In progress' },
+  check: { passed: 'Done', failed: 'Broken', 'not-run': 'Blocked', 'not-reached': 'Not started' },
+});
+export const ALL_VERSION_RUNS_SQL = `select distinct r from (
+  select facts->'made_by_run'->>'run' as r from things where kind = 'render' and exists (select 1 from versions v where v.thing = $1 and jsonb_exists(coalesce(facts->'recipe_of', '[]'::jsonb), v.id))
+  union select value #>> '{}' from versions v, jsonb_each(coalesce(v.note, '{}'::jsonb)) where v.thing = $1 and key ~ '_run$' and jsonb_typeof(value) = 'string'
+  union select run from piece_check_verdicts where piece = $2) runs where r is not null`;
+/** Everything the runs database holds for the runs of a piece, in one read: the runs the owners' rows name ($1) and the ones its
+ *  own rows name with the piece ($2, $3), their wf_runs rows, their step task rows and those rows' changes, and the statuses. */
+export const RUNS_OF_PIECE_SQL = `with named as (select unnest($1::text[]) as run
+    union select run from idea_resolutions where piece in ($2, $3) and run is not null
+    union select run from piece_gate_decisions where piece in ($2, $3) and run is not null
+    union select run from packaging_candidates where piece in ($2, $3) and run is not null),
+  runs as (select run_id, workflow, status, started_at, updated_at from wf_runs where run_id in (select run from named)),
+  steps as (select id, title, plain_title, status, coalesce(made_at, changed_at) as made_at from calendar_tasks c
+    where c.id like 'record:calendar-task:step-wf-%' and exists (select 1 from runs r where c.id like 'record:calendar-task:step-wf-' || r.run_id || ':%')),
+  changes as (select task_id, at, kind, status, id from task_changes where task_id in (select id from steps))
+select json_build_object('runs', (select json_agg(runs order by started_at) from runs), 'steps', (select json_agg(steps order by made_at, id) from steps),
+  'changes', (select json_agg(changes order by at, id) from changes),
+  'statuses', (select json_agg(s order by place) from (select name, mark, tone, counts_as_done, closed, place from task_statuses) s)) as data`;
+export const COMMENTS_OF_PIECE_SQL = "select id, words, at from seeds where came_from->>'piece' = $1 order by at";
+const spokenRun = workflow => String(workflow ?? '').replace(/^workflow[:_]/, '').replace(/[-_]+/g, ' ');
+const iso = value => (value ? new Date(value).toISOString() : null);
+/** A step row's step, spoken: record:calendar-task:step-wf-<run>:edit#layers_iter_3/decide is "edit, layer 4, decide". */
+export const stepName = id => String(id).replace(/^.*?:step-wf-[^:]+:/, '').replace(/_iter_(\d+)/g, (_, at) => ` ${Number(at) + 1}`)
+  .replace(/s (\d+)/g, ' $1').split(/[#/]/).map(part => part.replace(/[-_]+/g, ' ').trim()).filter(Boolean).join(', ');
+
+export async function stagesOf({ database, runsDatabase = null, feedbackDatabase = null, piece, version }, ask) {
+  if (!runsDatabase) return { tasks: [], statuses: [], shows: [], changes: [], unread: [{ ids: [piece], label: piece, error: 'no runs database is named (--runs-database)' }] };
+  // Each database is read in its own turn (the reads share one kept connection, one statement at a time).
+  const thing = `project_folder:${piece}`;
+  const [row] = await ask(database, VERSION_SQL, [thing, version]);
+  if (!row) refuse(`${thing} has no version ${version}.`);
+  const pieceThing = row.piece_id ?? `thing:${piece}`;
+  const checks = (row.piece_id ? await ask(database, CHECKS_SQL, [VIDEO_CHECK_KIND, row.piece_id, version]) : []).map(item => ({ check: item.check_id, state: checkState(item), at: item.at ?? null }));
+  const named = (await ask(database, ALL_VERSION_RUNS_SQL, [thing, pieceThing])).map(item => runIdOf(item.r)).filter(Boolean);
+  const [{ data } = {}] = await ask(runsDatabase, RUNS_OF_PIECE_SQL, [[...new Set(named)], pieceThing, thing]);
+  const runs = data?.runs ?? [], steps = data?.steps ?? [], stepChanges = data?.changes ?? [], statuses = data?.statuses ?? [];
+  const comments = feedbackDatabase ? await ask(feedbackDatabase, COMMENTS_OF_PIECE_SQL, [piece]) : [];
+  const made = { made_at: row.made_at, checks };
+  const root = `piece:${piece}`, checksNode = `checks:${version}`, commentsNode = `comments:${piece}`;
+  const firstAt = [made.made_at, ...runs.map(item => item.started_at), ...comments.map(item => item.at)].map(iso).filter(Boolean).sort()[0] ?? new Date().toISOString();
+  const tasks = [], changes = [];
+  const add = (task, at, status) => { tasks.push({ plain_title: null, plain_detail: null, waiting_on: null, evidence: null, assignees: [], taken_by: null, ...task }); changes.push({ task: task.id, at, kind: 'made', status }); };
+  add({ id: root, title: nameOfPiece({ piece, title: null }), parent: null, status: 'In progress' }, firstAt, 'In progress');
+  for (const run of runs) {
+    const status = STATUS_OF.run[run.status] ?? 'Unknown';
+    add({ id: `run:${run.run_id}`, title: spokenRun(run.workflow), parent: root, status }, iso(run.started_at), 'In progress');
+    if (run.updated_at && status !== 'In progress') changes.push({ task: `run:${run.run_id}`, at: iso(run.updated_at), kind: 'status', status });
+  }
+  const runOfStep = id => runs.find(item => id.startsWith(`record:calendar-task:step-wf-${item.run_id}:`))?.run_id;
+  for (const step of steps) {
+    const own = stepChanges.filter(item => item.task_id === step.id);
+    // A step row's title (and its plain title) is the step's whole instruction; in the tree it is named by its step
+    // (edit#layers_iter_3/decide: "edit, layer 4, decide"), and the instruction is what an opened row shows.
+    tasks.push({ id: step.id, title: step.title ?? '', plain_title: stepName(step.id), plain_detail: step.plain_title ?? step.title ?? null, parent: `run:${runOfStep(step.id)}`, status: step.status ?? 'Unknown', waiting_on: null, evidence: null, assignees: [], taken_by: null });
+    changes.push({ task: step.id, at: iso(step.made_at) ?? firstAt, kind: 'made', status: own[0]?.status ?? step.status ?? null });
+    for (const change of own) changes.push({ task: step.id, at: iso(change.at), kind: change.kind ?? 'status', status: change.status ?? null });
+  }
+  if (made.checks.length) {
+    add({ id: checksNode, title: 'Checks', parent: root, status: made.checks.every(item => item.state === 'passed') ? 'Done' : 'In progress' }, iso(made.made_at) ?? firstAt, 'In progress');
+    for (const check of made.checks) {
+      const status = STATUS_OF.check[check.state];
+      add({ id: `check:${version}:${check.check}`, title: check.check.replace(/[-_]+/g, ' '), parent: checksNode, status }, iso(made.made_at) ?? firstAt, 'Not started');
+      if (check.at) changes.push({ task: `check:${version}:${check.check}`, at: iso(check.at), kind: 'status', status });
+    }
+  }
+  if (comments.length) {
+    add({ id: commentsNode, title: 'Comments', parent: root, status: 'Done' }, iso(comments[0].at), 'Done');
+    for (const comment of comments) add({ id: `comment:${comment.id}`, title: String(comment.words ?? ''), parent: commentsNode, status: 'Done' }, iso(comment.at), 'Done');
+  }
+  return {
+    tasks, shows: [],
+    statuses: statuses.map(item => ({ name: item.name, mark: item.mark, tone: item.tone ?? null, counts_as_done: item.counts_as_done === true, closed: item.closed === true, place: Number(item.place) })),
+    changes: changes.filter(item => item.at).sort((a, b) => a.at.localeCompare(b.at)),
+  };
+}
+
+/**
+ * The look the player's pages wear, as one stylesheet of Screen Look variables (tools/screen-look): the piece owner's worn look
+ * when the owner's database keeps one (a things row of kind screen_look whose facts are the worn look's store answer, {worn,
+ * looks}: what wornLook reads), else the look every Trillion page wears (PAGE_LOOK). No look is named here: a client's look
+ * is DATA on the client's own row. Read once per server start.
+ */
+export const OWNER_LOOK_SQL = "select facts from things where kind = 'screen_look' order by coalesce((facts->>'changed_at')::timestamptz, now()) desc limit 1";
+export async function lookOfOwner(database, ask) {
+  const { PAGE_LOOK, wornLook } = await import('../../screen-look/read-data/page-look.mjs');
+  const { lookVariablesCss, lookFontFacesCss } = await import('../../screen-look/read-data/look-document-css.js');
+  let chosen = PAGE_LOOK;
+  try { const [row] = await ask(database, OWNER_LOOK_SQL, []); if (row?.facts) chosen = wornLook(row.facts); } catch { /* no owner look: the Trillion look */ }
+  return `${lookVariablesCss(chosen.palette)}\n:root{color-scheme:${chosen.scheme}}\n${lookFontFacesCss(chosen.palette)}`;
+}
+
 export async function startPlayer({ database, piece, ref = 'main', cache, port = 0, budgetBytes = null, filesCaller, feedbackDatabase = null, personHeader = null, passCheck = null, runsDatabase = null }, reads) {
   mkdirSync(cache, { recursive: true });
   // A head's own folder (its edit, its parent edit, links to its grade tables) is made again by its next load, so none is kept
@@ -896,6 +1003,8 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
   const progressRead = new Map();
   const stills = new Map();
   const PROGRESS_KEPT_MS = 60 * 1000;
+  const STAGES_KEPT_MS = 15 * 1000;
+  let look = null;
   const json = (response, status, value) => { response.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); response.end(JSON.stringify(value)); };
 
   const server = createServer(async (request, response) => {
@@ -971,6 +1080,22 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
         const kept = progressRead.get(key);
         if (!kept || kept.until < Date.now()) progressRead.set(key, { until: Date.now() + PROGRESS_KEPT_MS, answer: progressOf({ database, runsDatabase, feedbackDatabase, piece: of, version }, ask).catch(error => { progressRead.delete(key); throw error; }) });
         json(response, 200, await progressRead.get(key).answer);
+      } else if (url.pathname === '/stages.json') {
+        // The piece's making as task-page data (stagesOf); the task page asks again every few seconds, so one read is kept briefly.
+        const of = pieceOf(url), version = url.searchParams.get('version') ?? '';
+        if (!IDENTITY.test(version)) { json(response, 400, { error: 'version is the version on the screen, 1f: and 64 hex digits.' }); return; }
+        const key = `stages ${of} ${version}`;
+        const kept = progressRead.get(key);
+        if (!kept || kept.until < Date.now()) progressRead.set(key, { until: Date.now() + STAGES_KEPT_MS, answer: stagesOf({ database, runsDatabase, feedbackDatabase, piece: of, version }, ask).catch(error => { progressRead.delete(key); throw error; }) });
+        json(response, 200, await progressRead.get(key).answer);
+      } else if (url.pathname === '/look.css') {
+        // The look the pages wear: the piece owner's own worn look when its database keeps one, else the Trillion look (lookOfOwner).
+        look ??= lookOfOwner(database, ask);
+        response.writeHead(200, { 'Content-Type': 'text/css; charset=utf-8', 'Cache-Control': 'no-store' });
+        response.end(await look);
+      } else if (url.pathname === '/stages.js' || url.pathname === '/stages.css') {
+        // The task page's Now and History, bundled for this page (do-work/build-stages-view.mjs); the files are kept in pages/.
+        sendFile(request, response, join(HERE, '..', 'pages', url.pathname.slice(1)));
       } else if (url.pathname === '/feedback.json') {
         json(response, 200, { on: Boolean(feedbackDatabase && (personHeader || passCheck)) });
       } else if (url.pathname === '/final.mp4') {
