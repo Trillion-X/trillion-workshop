@@ -834,6 +834,7 @@ const EDIT_OPERATIONS = {
       seconds(op, ['in', 'out'], index);
       const after = clone(before);
       Object.assign(after, { source: media.path, source_identity: media.identity });
+      if (after.identity !== undefined) after.identity = media.identity;
       for (const key of ['in', 'out']) if (op[key] !== undefined) after[key] = op[key];
       if (finite(after.in) && finite(after.out) && after.out <= after.in) refuse(`ops[${index}].out must come after in.`);
       const rate = declaredFramesPerSecond(edl.encode);

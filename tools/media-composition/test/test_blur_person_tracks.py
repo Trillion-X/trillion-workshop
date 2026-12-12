@@ -105,6 +105,7 @@ class PersonTrackTests(unittest.TestCase):
     def bind(self):
         self.result['source_identity'] = identity_of_file_bytes(self.source)
         self.result['mask_identity'] = identity_of_file_bytes(self.mask)
+        self.result['source_frame_range'] = [round(self.result['start'] * self.fps), round(self.result['end'] * self.fps)]
         self.save_result()
 
     def save_result(self):
@@ -179,6 +180,58 @@ class PersonTrackTests(unittest.TestCase):
         self.assertAlmostEqual(source_grid['fps'], output_grid['fps'], places=6)
         self.assertEqual(result['masked_person_frames'], 6)
 
+    def check_source_clock(self, video_start, audio_start, fps=12):
+        self.fps = fps
+        encode(self.source, self.frames, fps)
+        encode(self.mask, self.masks, fps, gray=True)
+        self.result.update(fps=fps, end=len(self.frames) / fps)
+        sound_source = self.root / 'source-with-offset-audio.mkv'
+        audio_length = max(video_start - audio_start, 0) + len(self.frames) / fps
+        subprocess.run([FFMPEG, '-v', 'error', '-copyts', '-itsoffset', str(audio_start), '-f', 'lavfi',
+                        '-i', f'sine=frequency=440:sample_rate=48000:duration={audio_length}',
+                        '-itsoffset', str(video_start), '-i', str(self.source),
+                        '-map', '1:v', '-map', '0:a', '-c:v', 'copy', '-c:a', 'pcm_s16le', str(sound_source)],
+                       check=True, capture_output=True, timeout=30)
+        self.source = sound_source
+        self.bind()
+        result = self.run_main()
+        before = probe_frame_grid(str(self.source), .001)
+        after = probe_frame_grid(str(self.output), .001)
+        for key in ('width', 'height', 'frames'):
+            self.assertEqual(after[key], before[key])
+        self.assertAlmostEqual(after['fps'], before['fps'], places=6)
+        self.assertEqual(result['masked_person_frames'], len(self.frames))
+        self.assertAlmostEqual(after['first_timestamp_s'],
+                               before['first_timestamp_s'] - before['container_start_s'], delta=.001)
+        for original, made in zip(before['timestamps_s'], after['timestamps_s']):
+            self.assertAlmostEqual(original, made, delta=.001)
+        def first_audio_pts(path):
+            response = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'a:0', '-show_frames',
+                                       '-show_entries', 'frame=best_effort_timestamp_time', '-of', 'json', str(path)],
+                                      check=True, capture_output=True, text=True, timeout=30)
+            return float(json.loads(response.stdout)['frames'][0]['best_effort_timestamp_time'])
+        self.assertAlmostEqual(before['first_timestamp_s'] - first_audio_pts(self.source),
+                               after['first_timestamp_s'] - first_audio_pts(self.output), delta=.001)
+        def pcm(path):
+            return subprocess.run(['ffmpeg', '-v', 'error', '-i', str(path), '-map', '0:a:0', '-f', 's16le', '-'],
+                                  check=True, capture_output=True, timeout=30).stdout
+        self.assertEqual(pcm(self.source), pcm(self.output))
+
+    def test_earlier_audio_keeps_its_original_offset_from_the_masked_picture(self):
+        self.check_source_clock(video_start=1, audio_start=0)
+
+    def test_common_nonzero_timestamp_origin_preserves_relative_picture_and_sound(self):
+        self.check_source_clock(video_start=3, audio_start=2)
+
+    def test_fractional_rate_and_subframe_offset_preserve_picture_and_sound(self):
+        self.check_source_clock(video_start=1.021, audio_start=0, fps=24000 / 1001)
+
+    def test_subframe_offset_with_reordered_h264_packets_keeps_the_source_clock(self):
+        self.check_source_clock(video_start=.021, audio_start=0)
+
+    def test_later_audio_is_not_moved_earlier_to_match_the_picture(self):
+        self.check_source_clock(video_start=0, audio_start=.125)
+
     def test_legacy_result_is_refused_before_model_or_output(self):
         del self.result['source_identity']
         del self.result['mask_identity']
@@ -188,6 +241,21 @@ class PersonTrackTests(unittest.TestCase):
     def test_wrong_source_bytes_are_refused(self):
         encode(self.source, [np.zeros_like(frame) for frame in self.frames], self.fps)
         self.refused_before_output('exact source and mask bytes')
+
+    def test_byte_bound_legacy_mask_without_source_frame_selection_is_refused(self):
+        del self.result['source_frame_range']
+        self.save_result()
+        self.refused_before_output('exact decoded source-frame selection evidence.*Regenerate')
+
+    def test_a_different_source_frame_range_is_refused_even_when_all_old_checks_pass(self):
+        self.result['source_frame_range'] = [1, 7]
+        self.save_result()
+        self.refused_before_output('exact decoded source-frame selection evidence')
+
+    def test_boolean_frame_indices_do_not_count_as_integer_selection_evidence(self):
+        self.result['source_frame_range'] = [False, 6]
+        self.save_result()
+        self.refused_before_output('exact decoded source-frame selection evidence')
 
     def test_wrong_mask_bytes_are_refused(self):
         encode(self.mask, [np.roll(frame, 2, axis=1) for frame in self.masks], self.fps, gray=True)
@@ -273,6 +341,7 @@ class PersonTrackTests(unittest.TestCase):
         masks = [np.roll(mask, 2, axis=1) for mask in self.masks[2:5]]
         encode(other_mask, masks, self.fps, gray=True)
         result = {**self.result, 'start': 2 / self.fps, 'end': 5 / self.fps, 'frames': 3,
+                  'source_frame_range': [2, 5],
                   'mask_identity': identity_of_file_bytes(other_mask),
                   'pixels': [int(np.count_nonzero(mask)) for mask in masks]}
         other_result.write_text(json.dumps(result))
@@ -330,6 +399,10 @@ class PersonTrackTests(unittest.TestCase):
         self.source = sound_source
         self.bind()
         self.run_main()
+        before = probe_frame_grid(str(self.source), .001)
+        after = probe_frame_grid(str(self.output), .001)
+        self.assertAlmostEqual(after['first_timestamp_s'],
+                               before['first_timestamp_s'] - before['container_start_s'], delta=.001)
         def packets(path):
             return subprocess.run(['ffmpeg', '-v', 'error', '-i', str(path), '-map', '0:a:0',
                                    '-c:a', 'copy', '-f', 'adts', '-'],

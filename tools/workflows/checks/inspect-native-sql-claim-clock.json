@@ -1,0 +1,9 @@
+{
+  "steps": [
+    {
+      "id": "read-only-direct-sql-owner-and-claim-clock-proof",
+      "run": ["node", "tools/workflows/test/native-correction-direct-clock.mjs", "{commit}", "{out}/native-sql-claim-clock.json"],
+      "seconds": 150
+    }
+  ]
+}

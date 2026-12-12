@@ -1,0 +1,29 @@
+{
+  "what_this_does": "READ ONLY: test the exact source-bound zero/null correction and inspect the current canonical recipe under the actual task claim. This manifest never applies the correction or renders production media.",
+  "steps": [
+    {
+      "id": "exact-zero-gain-correction-tests",
+      "run": [
+        "node",
+        "--test",
+        "--test-reporter=tap",
+        "--test-reporter-destination={out}/kept-sound-zero-gain-tests.tap",
+        "tools/workflows/test/kept-sound-zero-gain.test.mjs"
+      ],
+      "seconds": 60
+    },
+    {
+      "id": "read-only-current-recipe-and-claim-inspection",
+      "run": [
+        "node",
+        "tools/workflows/do-work/correct-a-stored-step-on-this-computer.mjs",
+        "inspect",
+        "--request",
+        "tools/workflows/checks/requests/kept-sound-zero-gain-20261212.request.json",
+        "--source-commit",
+        "{commit}"
+      ],
+      "seconds": 180
+    }
+  ]
+}

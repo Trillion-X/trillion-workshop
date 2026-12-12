@@ -375,8 +375,23 @@ class PersonTracks:
             raise ValueError('person_tracks must contain one to 50 existing tracker results and masks.')
         sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'read-a-videos-shape' / 'do-work'))
         from read_videos_shape import probe_frame_grid
-        self.grid = probe_frame_grid(video, .001)
         self.video, self.source_identity, self.source_stamp = video, *checked_identity(video)
+        self.grid = probe_frame_grid(video, .001)
+        origin = self.grid['container_start_s']
+        if origin is None or self.grid['first_timestamp_s'] < origin:
+            raise ValueError('The source video/container timing origin cannot be preserved. Use an exact bounded camera window and keep its original audio in the existing timeline.')
+        self.output_video_start = self.grid['first_timestamp_s'] - origin
+        rate_numerator = self.grid['fps_numerator'] // math.gcd(self.grid['fps_numerator'], self.grid['fps_denominator'])
+        clock_scale = math.lcm(rate_numerator, 1000000)
+        if clock_scale > 2147483647:
+            raise ValueError('The source frame rate cannot share an exact supported packet clock with its timing origin.')
+        self.output_clock = ['-fps_mode', 'passthrough']
+        if self.output_video_start:
+            # Raw frames start at zero; the untouched second input's audio keeps FFmpeg's container-relative clock.
+            # Shift encoded video packets onto that same clock. Keep the encoder's normal frame durations, and rescale
+            # packet PTS, DTS and duration together; a video filter alone can quantize this offset to a whole frame.
+            shift = f'{self.output_video_start:.9f}'
+            self.output_clock += ['-bsf:v', f'setts=pts=(PTS*TB+{shift})/TB_OUT:dts=(DTS*TB+{shift})/TB_OUT:duration=DURATION*TB/TB_OUT:time_base=1/{clock_scale}']
         self.items = []
         self.applied = 0
         self.inputs = [{'path': video, 'identity': self.source_identity}]
@@ -421,6 +436,11 @@ class PersonTracks:
                     or abs(start - first / fps) > self.tolerance or abs(end - stop / fps) > self.tolerance
                     or stop - first != result['frames'] or not math.isclose(result['fps'], fps, rel_tol=1e-6)):
                 raise ValueError(f'The person track must cover exact source frame boundaries at the source rate; regenerate without resampling with tool:track-a-selected-object-in-a-video --fps {fps:.12g}.')
+            source_frame_range = result.get('source_frame_range')
+            if (not isinstance(source_frame_range, list) or len(source_frame_range) != 2
+                    or any(type(index) is not int for index in source_frame_range)
+                    or source_frame_range != [first, stop]):
+                raise ValueError('The mask lacks exact decoded source-frame selection evidence. Regenerate it with tool:track-a-selected-object-in-a-video at the source rate.')
             grid = probe_frame_grid(entry['mask'], self.tolerance)
             if (grid['width'] != result['width'] or grid['height'] != result['height']
                     or grid['frames'] != result['frames'] or not math.isclose(grid['fps'], fps, rel_tol=1e-6)
@@ -504,10 +524,11 @@ def main():
     width, height, fps, seconds = probe(asked['video'])
     size = width * height * 3
     source_grid = ['-map', '0:v:0', '-vsync', '0'] if person_tracks else []
+    output_clock = person_tracks.output_clock if person_tracks else []
     reader = subprocess.Popen([FFMPEG, '-v', 'error', '-i', asked['video'], *source_grid, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE)
     writer = subprocess.Popen([FFMPEG, '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{width}x{height}', '-r', f'{fps}', '-i', '-',
                                '-i', asked['video'], '-map', '0:v', '-map', '1:a?', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20',
-                               '-pix_fmt', 'yuv420p', *sound, '-movflags', '+faststart', out], stdin=subprocess.PIPE)
+                               '-pix_fmt', 'yuv420p', *sound, *output_clock, '-movflags', '+faststart', out], stdin=subprocess.PIPE)
 
     tracks = []  # each: box, kept (agreed), last frame seen, last frame recognized, id
     seen_ids, blurred_ids, kept_ids = set(), set(), set()

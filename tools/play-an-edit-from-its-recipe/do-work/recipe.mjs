@@ -6,7 +6,7 @@
  * nothing and writes nothing.
  *
  * - segmentKeys: each spine segment's key, the BLAKE3 identity of its own recipe (the segment, the preview encode, and
- *   the size and time of every file the segment names). A segment whose recipe did not change keeps its key.
+ *   the exact byte identity of every file the segment names). A segment whose recipe did not change keeps its key.
  * - diffEdits: what changed between a parent edit and its child, named by segment id, as operations.
  * - mediaOf: the layer files (images, caption layers) an edit names, resolved to one path.
  * - playPlan: the edit as the player shows it: the segment list and the layers over the picture.
@@ -17,6 +17,13 @@ import { makeHashCodeHexFromJson } from '../../content-identity/read-data/identi
 import { cutsOf, framesPerSecond, secondsOf } from '../../media-composition/do-work/edit-cuts.mjs';
 import { zoneOf } from '../../media-composition/do-work/safe-zone.mjs';
 import { projectSplitFits } from '../../media-composition/do-work/split-cells.mjs';
+import { createStageHashSession } from '../../media-composition/do-work/stage-reuse.mjs';
+
+// The existing render-stage identity owner bounds this digest cache and checks the opened file's device, inode, size,
+// nanosecond mtime and ctime on every lookup. Local bytes that change with size and mtime restored therefore lose their key,
+// while repeated picture/sound/dry-run reads of an unchanged large file reuse its digest. Held Files identity remains a
+// separate resolver fact: a local digest does not make a location-based source a file kept in the version's Files map.
+const localInputHashes = createStageHashSession();
 
 /** The folders a relative path in an edit is looked for in, first match wins: the render root, the edit's folder, its parent. */
 export function searchFolders(editFile, root) {
@@ -108,12 +115,11 @@ export function namedFiles(value, resolveFile, found = []) {
   return found;
 }
 
-/** A file as the recipe knows it: its name in the edit and its Files identity, or else its size and its time; never its bytes. */
+/** A file as the recipe knows it: its name and exact byte identity, from Files or the existing bounded local digest owner. */
 function fingerprint([name, path], resolveFile) {
   const identity = resolveFile.identityOf?.(name);
   if (identity) return { name, identity };
-  const stat = statSync(path);
-  return { name, bytes: stat.size, modified_ms: Math.round(stat.mtimeMs) };
+  return { name, identity: localInputHashes.identity(path).bytes };
 }
 
 /** The encode every segment of a preview is rendered with: the edit's own, at the preview size and rate. */
@@ -180,7 +186,7 @@ export function diffEdits(parent, child, resolveFile) {
   return operations;
 }
 
-/** A layer with the size and time of every file it names, so a replaced file shows as a change though its name stayed. */
+/** A layer with the byte identity of every file it names, so a replaced file shows as a change though its name stayed. */
 function withFiles(layer, resolveFile) {
   return { layer, files: namedFiles(layer, resolveFile).map(entry => fingerprint(entry, resolveFile)) };
 }
@@ -288,7 +294,7 @@ export function mediaOf(edl, resolveFile) {
   return [...names].map(name => ({ name, path: resolveFile(name) }));
 }
 
-/** The size and time of every file a value names, for a key that follows the files as well as the words. */
+/** The byte identity of every file a value names, for a key that follows the files as well as the words. */
 export function namedFileFingerprints(value, resolveFile) {
   return namedFiles(value, resolveFile).map(entry => fingerprint(entry, resolveFile));
 }

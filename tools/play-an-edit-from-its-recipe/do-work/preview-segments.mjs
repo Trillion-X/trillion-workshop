@@ -3,9 +3,10 @@
  *
  * PURPOSE: The flat preview file of an edit, for the moments a file is needed (a phone, a message). Each spine segment
  * is rendered once at the preview size, kept in the cache under the BLAKE3 key of its own recipe, and reused by every
- * later version whose segment recipe is the same. The segments are joined with ffmpeg concat and stream copy (no picture
- * is encoded twice), then the edit's own sound (made by the final's renderer) is laid on with the picture stream copied. An edit that changed four segments
- * renders four segments.
+ * later version whose segment recipe is the same. The segments are joined with ffmpeg concat and stream copy, then the edit's
+ * own sound (made by the final's renderer) is laid on with the cached picture stream copied. An edit that changed four segments
+ * remakes four picture-cache entries. Source-bearing sound can also require one complete preview-sized compositor pass; an
+ * explicitly muted spine retains the existing independent audio-graph cache.
  *
  * NON-NEGOTIABLE INVARIANTS:
  * 1. A segment is rendered by video-compose.mjs as its own process, the same renderer the final uses; this file adds no filter.
@@ -23,7 +24,7 @@
  * Output (stdout, last line): {"result": {...}} or {"error": "what to change"}
  */
 import { execFile, execFileSync, spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeHashCodeHexFromBytes, makeHashCodeHexFromJson } from '../../content-identity/read-data/identity.mjs';
@@ -110,24 +111,45 @@ export async function renderSpine(edl, segments, file, root, resolveFile) {
   return (Date.now() - started) / 1000;
 }
 
-/** Run `jobs` (functions returning promises) `limit` at a time, keeping the results in order. */
+/** Run `jobs` `limit` at a time. After a failure stop starting jobs and await every started job before the caller cleans up. */
 async function inParallel(jobs, limit) {
   const results = new Array(jobs.length);
-  let next = 0;
+  let next = 0, failed = false, failure;
   await Promise.all(Array.from({ length: Math.min(limit, jobs.length) }, async () => {
-    while (next < jobs.length) {
+    while (!failed && next < jobs.length) {
       const at = next++;
-      results[at] = await jobs[at]();
+      try { results[at] = await jobs[at](); }
+      catch (error) { if (!failed) { failed = true; failure = error; } }
     }
   }));
+  if (failed) throw failure;
   return results;
 }
 
+/** Keep a verified new picture and its existing made-from record without replacing another writer's cache entry. */
+function keepNewPicture(staged, file) {
+  const receipt = `${staged}.made-from.json`, heldReceipt = `${file}.made-from.json`;
+  let linkedReceipt = false;
+  try {
+    if (existsSync(receipt)) { linkSync(receipt, heldReceipt); linkedReceipt = true; }
+    linkSync(staged, file);
+  } catch (error) {
+    // Only this run's link may be removed. The picture (if a concurrent writer already kept it) is left untouched.
+    if (linkedReceipt) {
+      const held = statSync(heldReceipt, { throwIfNoEntry: false }), own = statSync(receipt);
+      if (held?.dev === own.dev && held?.ino === own.ino) rmSync(heldReceipt, { force: true });
+    }
+    if (error.code === 'EEXIST') refuse(`The segment cache entry ${file} already exists or appeared while its picture was rendered; it was not replaced. Read the newest cache before retrying, and move an unreadable entry aside through its owner.`);
+    throw error;
+  }
+}
+
 /**
- * The edit's own sound, made by the same renderer the final uses. The sound does not depend on the picture, so video-compose is
- * given the edit's audio graph and loudness settings over a tiny black picture of the cut's length, and only the sound is kept
- * (levels, room-tone bridges, fades and the mastered loudness are the final's own). Kept in the cache under the key of the audio
- * graph, its master settings, the cut's length and the size and time of the files it names.
+ * An explicitly muted clip/split spine has no implicit source sound, so its audio graph can still be made over a tiny black
+ * picture and cached independently. A spine that may sound must instead pass through the existing full compositor: source
+ * trims, split cells, speed, reverse and J/L offsets belong to that owner, as do its replacement, music and master ordering.
+ * Only the sound of that render is kept; the already cached preview picture is never encoded again. This costs one canonical
+ * preview-sized render for a changed source-bearing sound recipe and is reused when that recipe and its inputs are unchanged.
  */
 // The sound is made for the picture's length rounded up to the next step, and the join cuts it to the picture (`-t`). A change
 // of a segment by a few frames then keeps the same sound, which is the slowest part of a head (measured Dec 9 2026: 41.9 of 49.8 s
@@ -297,7 +319,7 @@ async function composeStem({ edl, graph, seconds, resolveFile, root, work, out }
 /**
  * Narration placements that do not duck are independent: each is its own chain (trim, level, filters, fades, delay, volume) and the
  * mix is their plain sum (amix with normalize=0). So each placement is made once, unmastered, under the key of its own row and
- * the size and time of its file, the stems are summed, and the master (video-compose's own, through replace_audio) is applied to
+ * the byte identity of its file, the stems are summed, and the master (video-compose's own, through replace_audio) is applied to
  * the sum. A change of one placement makes one stem again, not the whole mix. A graph with ducking, a music bed or anything but
  * narration is one mix, because a ducked placement is keyed by the others.
  */
@@ -344,8 +366,62 @@ async function soundFromStems({ edl, graph, master, seconds, resolveFile, root, 
   return made;
 }
 
+/**
+ * The existing segment builders explicitly silence ordinary clips and splits with either flag. Other kinds and implicit
+ * silence are left to the compositor; inferring soundlessness from a failed source read would lose the original recording.
+ */
+const spineIsExplicitlySilent = edl => (edl.spine?.segments ?? []).every(segment =>
+  ['clip', 'split'].includes(segment.kind) && (segment.muted === true || segment.silent_audio === true));
+
+/**
+ * Source-bearing sound uses the full existing compositor and its exact clock. The flat player's individual picture join does
+ * not yet implement cross-segment transitions, so a different rendered picture clock is refused before any sound or flat is
+ * kept; stretching or trimming source speech to disguise that mismatch would change the approved edit.
+ */
+async function soundOfSpine(edl, seconds, resolveFile, cache, root) {
+  const { video_overlays: _video, image_overlays: _images, ...recipe } = edl;
+  const binding = () => makeHashCodeHexFromJson({ protocol: 'sound-with-spine/1', edit: recipe, seconds, files: namedFileFingerprints(recipe, resolveFile) });
+  const key = binding();
+  const file = join(cache, `spine-sound-${key.replace(':', '-')}.m4a`);
+  try { if (existsSync(file) && probe(file) > 0) return { file, key, made: false }; } catch { /* made again below */ }
+  const work = `${file}.work`, part = `${file}.part.m4a`, rendered = join(work, 'spine-sound.mp4');
+  const stream = streamOf(resolveFile);
+  const before = stream ? await streamState(stream) : null;
+  if (before?.capped.length) refuse(`The edit's source sound was not rendered: Files refused the reads of ${before.capped.join(', ')} (read_cap_reached) before it began.`);
+  mkdirSync(join(work, 'pieces'), { recursive: true });
+  try {
+    const one = { ...withStreamAddresses(recipe, resolveFile), audio_graph: await withSoundAddresses(recipe.audio_graph ?? {}, resolveFile) };
+    const { code, said } = await new Promise((done, fail) => {
+      const child = spawn(process.execPath, [COMPOSE, '--edl', JSON.stringify(one), '--out', rendered, '--workdir', join(work, 'pieces')], { cwd: root, stdio: ['ignore', 'ignore', 'pipe'] });
+      let heard = '';
+      child.stderr.on('data', chunk => { heard = (heard + chunk).slice(-1500); });
+      child.on('error', fail);
+      child.on('close', exit => done({ code: exit, said: heard }));
+    });
+    const refused = refusedWhileMade(before, stream ? await streamState(stream) : null);
+    if (refused) refuse(`The edit's source sound was not kept: ${refused}.`);
+    if (code !== 0) refuse(`The edit's source sound could not be rendered: ${said.trim()}`);
+    const picture = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=nb_frames,duration,start_time', '-of', 'json', rendered], { encoding: 'utf8' })).streams?.[0];
+    const fps = framesPerSecond(edl.encode), frames = Math.round(seconds * fps);
+    const actualFrames = Number(picture?.nb_frames), duration = Number(picture?.duration), start = Number(picture?.start_time);
+    if (actualFrames !== frames || !Number.isFinite(duration) || Math.abs(duration - seconds) > 1 / fps || !Number.isFinite(start) || Math.abs(start) > 1 / fps) {
+      refuse(`The edit's source sound was not kept: the canonical spine clock (${actualFrames} frames, ${duration} s from ${start} s) differs from the flat preview's ${frames} frames and ${seconds} s. Use the existing render-an-edit preview route for this timeline until the segmented picture producer supports its transitions and clock.`);
+    }
+    if (binding() !== key) refuse("The edit's source sound was not kept: a named input changed while it was rendered.");
+    execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-i', rendered, '-map', '0:a:0', '-vn', '-c:a', 'aac', '-b:a', '96k', part]);
+    renameSync(part, file);
+  } finally {
+    for (const temporary of [part, `${part}.made-from.json`, `${part}.result.json`]) rmSync(temporary, { force: true });
+    rmSync(work, { recursive: true, force: true });
+  }
+  return { file, key, made: true, stems_made: null };
+}
+
 async function soundOf(edit, edl, pictureSeconds, resolveFile, cache, root) {
   const graph = edit.audio_graph;
+  if (!spineIsExplicitlySilent(edl) || (graph && !(graph.narration ?? []).length && Object.keys(graph).length)) {
+    return soundOfSpine(edl, pictureSeconds, resolveFile, cache, root);
+  }
   if (!graph || !(graph.narration ?? []).length) return { file: null, key: null, made: false };
   const seconds = Math.ceil(pictureSeconds / SOUND_STEP_SECONDS) * SOUND_STEP_SECONDS;
   const master = Object.fromEntries(Object.entries(edit).filter(([name]) => name.startsWith('master_')));
@@ -379,13 +455,19 @@ export function dryRunOfFiles({ editFile, parentFile, cache = null, root }) {
 }
 
 export async function previewSegments({ editFile, cache, out, root, parentFile, versionOut, remote = null }) {
-  const edit = JSON.parse(readFileSync(editFile, 'utf8'));
+  const editBytes = readFileSync(editFile), editIdentity = makeHashCodeHexFromBytes(editBytes);
+  const edit = JSON.parse(editBytes.toString('utf8'));
   const resolveFile = pathResolver(editFile, root, remote);
   const edl = previewEdit(edit, previewEncode);
   const segments = edl.spine?.segments ?? [];
   if (!segments.length) refuse('The edit has no spine segments to preview.');
   mkdirSync(cache, { recursive: true });
   const started = Date.now();
+  const binding = () => makeHashCodeHexFromJson({ edit: makeHashCodeHexFromBytes(readFileSync(editFile)), files: namedFileFingerprints(edl, resolveFile) });
+  const inputBinding = makeHashCodeHexFromJson({ edit: editIdentity, files: namedFileFingerprints(edl, resolveFile) });
+  const requireSameInputs = stage => {
+    if (binding() !== inputBinding) refuse(`The preview's inputs changed ${stage}; its picture and sound were not handed on as one edit. Read the newest edit and sources and try again.`);
+  };
   const keyed = segmentKeys(edl, resolveFile);
   const keyedAt = Date.now();
   const files = keyed.map(item => join(cache, cacheFileOf(item.key)));
@@ -395,15 +477,28 @@ export async function previewSegments({ editFile, cache, out, root, parentFile, 
   const state = keyed.map((item, at) => ({ ...item, file: files[at], reused: present[at] ? valid[next++] : false }));
   const probedAt = Date.now();
   const rendered = [];
-  await inParallel(state.filter(item => !item.reused).map(item => async () => {
-    const seconds = await renderSpine(edl, [segments[item.index]], item.file, root, resolveFile);
-    rendered.push({ id: item.id, key: item.key, bytes: statSync(item.file).size, seconds });
-  }), SEGMENTS_AT_ONCE);
+  const pending = state.filter(item => !item.reused);
+  const pictures = pending.length ? mkdtempSync(join(cache, 'preview-pictures-')) : null;
+  try {
+    await inParallel(pending.map(item => async () => {
+      item.staged = join(pictures, `${item.index}.mp4`);
+      const seconds = await renderSpine(edl, [segments[item.index]], item.staged, root, resolveFile);
+      rendered.push({ id: item.id, key: item.key, bytes: statSync(item.staged).size, seconds });
+    }), SEGMENTS_AT_ONCE);
+    // An input can change after its key is chosen but before the compositor reads it. Such a picture must never be
+    // published under the earlier key: restoring the original input would otherwise reuse the rejected picture.
+    requireSameInputs('while its picture was rendered');
+    for (const item of pending) keepNewPicture(item.staged, item.file);
+  } finally {
+    // inParallel has settled every started child before this run-owned folder is removed. Reused pictures are outside it.
+    if (pictures) rmSync(pictures, { recursive: true, force: true });
+  }
 
   const fps = framesPerSecond(edl.encode);
   const seconds = Math.round(segments.reduce((sum, segment) => sum + secondsOf(segment, fps), 0) * 1000) / 1000;
   const segmentsDone = Date.now();
   const sound = await soundOf(edit, edl, seconds, resolveFile, cache, root);
+  requireSameInputs('while its sound was rendered');
   const soundDone = Date.now();
   const flat = makeHashCodeHexFromJson({ segments: state.map(item => item.key), sound: sound.key });
   const target = out ?? join(cache, `flat-${flat.replace(':', '-')}.mp4`);
@@ -419,11 +514,16 @@ export async function previewSegments({ editFile, cache, out, root, parentFile, 
     const list = join(cache, `join-${basename(target)}.txt`);
     writeFileSync(list, `${state.map(item => `file '${item.file}'`).join('\n')}\n`);
     const joined = `${target}.joined.mp4`, part = `${target}.part.mp4`;
-    execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', joined]);
-    execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-i', joined, ...(sound.file ? ['-i', sound.file, '-map', '1:a', '-c:a', 'copy'] : ['-an']), '-map', '0:v', '-c:v', 'copy', '-t', String(seconds), part]);
-    renameSync(part, target);
-    rmSync(joined, { force: true });
-    rmSync(list, { force: true });
+    try {
+      execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', joined]);
+      execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-i', joined, ...(sound.file ? ['-i', sound.file, '-map', '1:a', '-c:a', 'copy'] : ['-an']), '-map', '0:v', '-c:v', 'copy', '-t', String(seconds), part]);
+      requireSameInputs('while its picture and sound were joined');
+      renameSync(part, target);
+    } finally {
+      for (const temporary of [list, joined, part]) {
+        for (const file of [temporary, `${temporary}.made-from.json`, `${temporary}.result.json`]) rmSync(file, { force: true });
+      }
+    }
   }
 
   const bytes = statSync(target).size;
@@ -436,7 +536,7 @@ export async function previewSegments({ editFile, cache, out, root, parentFile, 
     const parent = JSON.parse(readFileSync(parentFile, 'utf8'));
     version = {
       protocol: 'edit-version/1',
-      edit: { file: resolve(editFile), identity: makeHashCodeHexFromBytes(readFileSync(editFile)) },
+      edit: { file: resolve(editFile), identity: editIdentity },
       parent: { file: resolve(parentFile), identity: makeHashCodeHexFromBytes(readFileSync(parentFile)) },
       operations: diffEdits(previewEdit(parent, previewEncode), edl, resolveFile),
     };

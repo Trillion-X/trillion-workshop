@@ -1,0 +1,18 @@
+{
+  "what_this_does": "PRODUCTION MUTATION: apply only the exact reviewed zero/null adapter correction through the existing owner, current task claim/heartbeat locks and full-row CAS. Run once through the existing production owner after genuine review. This manifest is separate from tests and read-only inspection.",
+  "steps": [
+    {
+      "id": "apply-reviewed-zero-gain-adapter-correction",
+      "run": [
+        "node",
+        "tools/workflows/do-work/correct-a-stored-step-on-this-computer.mjs",
+        "apply",
+        "--request",
+        "tools/workflows/checks/requests/kept-sound-zero-gain-20261212.request.json",
+        "--source-commit",
+        "{commit}"
+      ],
+      "seconds": 180
+    }
+  ]
+}
