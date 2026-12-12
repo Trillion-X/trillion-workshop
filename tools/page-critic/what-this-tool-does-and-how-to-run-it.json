@@ -12,17 +12,17 @@
    ],
    "payload": {
     "uses_tools": [
-      "trillion-workshop/ask-a-small-model-for-a-verdict",
-      "trillion-workshop/check-every-screen-at-every-width",
-      "trillion-workshop/content-identity",
-      "trillion-workshop/headless-browser",
-      "trillion-workshop/live-namespace",
-      "trillion-workshop/plan-tasks-and-todo-lists",
-      "trillion-workshop/process-session",
-      "trillion-workshop/run-sql-in-my-database",
-      "trillion-workshop/running-programs",
-      "trillion-workshop/use-your-tools-from-a-shell",
-      "trillion-workshop/workflows"
+     "trillion-workshop/ask-a-small-model-for-a-verdict",
+     "trillion-workshop/check-every-screen-at-every-width",
+     "trillion-workshop/content-identity",
+     "trillion-workshop/headless-browser",
+     "trillion-workshop/live-namespace",
+     "trillion-workshop/plan-tasks-and-todo-lists",
+     "trillion-workshop/process-session",
+     "trillion-workshop/run-sql-in-my-database",
+     "trillion-workshop/running-programs",
+     "trillion-workshop/use-your-tools-from-a-shell",
+     "trillion-workshop/workflows"
     ],
     "kind": "ai-tool-descriptor",
     "id": "tool:critique-a-public-page",
@@ -109,7 +109,28 @@
      }
     },
     "invoke": {
-     "programs": {"chrome-headless-shell":{"fetch":{"macos-aarch64":{"url":"https://storage.googleapis.com/chrome-for-testing-public/153.0.8010.12/mac-arm64/chrome-headless-shell-mac-arm64.zip","version":"153.0.8010.12","archive":"zip","blake3":"f9daf3404db01b9bd1434183a6a49f1f3e6961ceb921ad2d113d5212c476194a","executable":"chrome-headless-shell-mac-arm64/chrome-headless-shell","checked_against":"https://googlechromelabs.github.io/chrome-for-testing/known-good-versions-with-downloads.json"},"linux-x86_64":{"url":"https://storage.googleapis.com/chrome-for-testing-public/153.0.8010.12/linux64/chrome-headless-shell-linux64.zip","version":"153.0.8010.12","archive":"zip","blake3":"abccf17437cf7bd491fa423539d416a14ef08a4624215341684bdc3aefc72a47","executable":"chrome-headless-shell-linux64/chrome-headless-shell","checked_against":"https://googlechromelabs.github.io/chrome-for-testing/known-good-versions-with-downloads.json"}}}},
+     "programs": {
+      "chrome-headless-shell": {
+       "fetch": {
+        "macos-aarch64": {
+         "url": "https://storage.googleapis.com/chrome-for-testing-public/153.0.8010.12/mac-arm64/chrome-headless-shell-mac-arm64.zip",
+         "version": "153.0.8010.12",
+         "archive": "zip",
+         "blake3": "f9daf3404db01b9bd1434183a6a49f1f3e6961ceb921ad2d113d5212c476194a",
+         "executable": "chrome-headless-shell-mac-arm64/chrome-headless-shell",
+         "checked_against": "https://googlechromelabs.github.io/chrome-for-testing/known-good-versions-with-downloads.json"
+        },
+        "linux-x86_64": {
+         "url": "https://storage.googleapis.com/chrome-for-testing-public/153.0.8010.12/linux64/chrome-headless-shell-linux64.zip",
+         "version": "153.0.8010.12",
+         "archive": "zip",
+         "blake3": "abccf17437cf7bd491fa423539d416a14ef08a4624215341684bdc3aefc72a47",
+         "executable": "chrome-headless-shell-linux64/chrome-headless-shell",
+         "checked_against": "https://googlechromelabs.github.io/chrome-for-testing/known-good-versions-with-downloads.json"
+        }
+       }
+      }
+     },
      "max_run_ms": 900000,
      "kind": "container",
      "files": {
@@ -134,7 +155,8 @@
       ]
      },
      "workdir": "/opt/page-critic",
-     "may_reach": [], "public_read": true,
+     "may_reach": [],
+     "public_read": true,
      "stdout": "json",
      "run": [
       "node",
@@ -205,27 +227,45 @@
      {
       "kind": "sample-run",
       "browser_environment": true,
-      "input": { "url": "https://page.example/" },
+      "input": {
+       "url": "https://page.example/"
+      },
       "replies": [
        {
-        "request": { "method": "GET", "url": "https://page.example/" },
+        "request": {
+         "method": "GET",
+         "url": "https://page.example/"
+        },
         "status": 200,
-        "headers": { "content-type": "text/html" },
+        "headers": {
+         "content-type": "text/html"
+        },
         "body": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Bakery</title></head><body><main><h1>Fresh bread daily</h1><p>We bake every morning.</p></main></body></html>"
        },
        {
-        "request": { "method": "GET", "url": "https://page.example/favicon.ico" },
+        "request": {
+         "method": "GET",
+         "url": "https://page.example/favicon.ico"
+        },
         "status": 404,
-        "headers": { "content-type": "text/plain" },
+        "headers": {
+         "content-type": "text/plain"
+        },
         "body": "none"
        },
        {
-        "request": { "method": "GET", "url": "http://connectivitycheck.gstatic.com/generate_204" },
+        "request": {
+         "method": "GET",
+         "url": "http://connectivitycheck.gstatic.com/generate_204"
+        },
         "status": 204,
         "body": ""
        },
        {
-        "request": { "method": "GET", "url": "http://clients2.google.com/time/1/current" },
+        "request": {
+         "method": "GET",
+         "url": "http://clients2.google.com/time/1/current"
+        },
         "status": 200,
         "body": ")]}'\n{\"current_time_millis\":1762214400000,\"server_nonce\":0}"
        }
@@ -246,17 +286,17 @@
    ],
    "payload": {
     "uses_tools": [
-      "trillion-workshop/ask-a-small-model-for-a-verdict",
-      "trillion-workshop/check-every-screen-at-every-width",
-      "trillion-workshop/content-identity",
-      "trillion-workshop/headless-browser",
-      "trillion-workshop/live-namespace",
-      "trillion-workshop/plan-tasks-and-todo-lists",
-      "trillion-workshop/process-session",
-      "trillion-workshop/run-sql-in-my-database",
-      "trillion-workshop/running-programs",
-      "trillion-workshop/use-your-tools-from-a-shell",
-      "trillion-workshop/workflows"
+     "trillion-workshop/ask-a-small-model-for-a-verdict",
+     "trillion-workshop/check-every-screen-at-every-width",
+     "trillion-workshop/content-identity",
+     "trillion-workshop/headless-browser",
+     "trillion-workshop/live-namespace",
+     "trillion-workshop/plan-tasks-and-todo-lists",
+     "trillion-workshop/process-session",
+     "trillion-workshop/run-sql-in-my-database",
+     "trillion-workshop/running-programs",
+     "trillion-workshop/use-your-tools-from-a-shell",
+     "trillion-workshop/workflows"
     ],
     "kind": "ai-tool-descriptor",
     "id": "tool:ask-the-design-judges-about-a-page",
@@ -348,7 +388,28 @@
      }
     },
     "invoke": {
-     "programs": {"chrome-headless-shell":{"fetch":{"macos-aarch64":{"url":"https://storage.googleapis.com/chrome-for-testing-public/153.0.8010.12/mac-arm64/chrome-headless-shell-mac-arm64.zip","version":"153.0.8010.12","archive":"zip","blake3":"f9daf3404db01b9bd1434183a6a49f1f3e6961ceb921ad2d113d5212c476194a","executable":"chrome-headless-shell-mac-arm64/chrome-headless-shell","checked_against":"https://googlechromelabs.github.io/chrome-for-testing/known-good-versions-with-downloads.json"},"linux-x86_64":{"url":"https://storage.googleapis.com/chrome-for-testing-public/153.0.8010.12/linux64/chrome-headless-shell-linux64.zip","version":"153.0.8010.12","archive":"zip","blake3":"abccf17437cf7bd491fa423539d416a14ef08a4624215341684bdc3aefc72a47","executable":"chrome-headless-shell-linux64/chrome-headless-shell","checked_against":"https://googlechromelabs.github.io/chrome-for-testing/known-good-versions-with-downloads.json"}}}},
+     "programs": {
+      "chrome-headless-shell": {
+       "fetch": {
+        "macos-aarch64": {
+         "url": "https://storage.googleapis.com/chrome-for-testing-public/153.0.8010.12/mac-arm64/chrome-headless-shell-mac-arm64.zip",
+         "version": "153.0.8010.12",
+         "archive": "zip",
+         "blake3": "f9daf3404db01b9bd1434183a6a49f1f3e6961ceb921ad2d113d5212c476194a",
+         "executable": "chrome-headless-shell-mac-arm64/chrome-headless-shell",
+         "checked_against": "https://googlechromelabs.github.io/chrome-for-testing/known-good-versions-with-downloads.json"
+        },
+        "linux-x86_64": {
+         "url": "https://storage.googleapis.com/chrome-for-testing-public/153.0.8010.12/linux64/chrome-headless-shell-linux64.zip",
+         "version": "153.0.8010.12",
+         "archive": "zip",
+         "blake3": "abccf17437cf7bd491fa423539d416a14ef08a4624215341684bdc3aefc72a47",
+         "executable": "chrome-headless-shell-linux64/chrome-headless-shell",
+         "checked_against": "https://googlechromelabs.github.io/chrome-for-testing/known-good-versions-with-downloads.json"
+        }
+       }
+      }
+     },
      "max_run_ms": 900000,
      "kind": "on-your-computer",
      "get_it": [
@@ -380,17 +441,17 @@
    ],
    "payload": {
     "uses_tools": [
-      "trillion-workshop/ask-a-small-model-for-a-verdict",
-      "trillion-workshop/check-every-screen-at-every-width",
-      "trillion-workshop/content-identity",
-      "trillion-workshop/headless-browser",
-      "trillion-workshop/live-namespace",
-      "trillion-workshop/plan-tasks-and-todo-lists",
-      "trillion-workshop/process-session",
-      "trillion-workshop/run-sql-in-my-database",
-      "trillion-workshop/running-programs",
-      "trillion-workshop/use-your-tools-from-a-shell",
-      "trillion-workshop/workflows"
+     "trillion-workshop/ask-a-small-model-for-a-verdict",
+     "trillion-workshop/check-every-screen-at-every-width",
+     "trillion-workshop/content-identity",
+     "trillion-workshop/headless-browser",
+     "trillion-workshop/live-namespace",
+     "trillion-workshop/plan-tasks-and-todo-lists",
+     "trillion-workshop/process-session",
+     "trillion-workshop/run-sql-in-my-database",
+     "trillion-workshop/running-programs",
+     "trillion-workshop/use-your-tools-from-a-shell",
+     "trillion-workshop/workflows"
     ],
     "kind": "ai-tool-descriptor",
     "id": "tool:keep-page-words",
@@ -490,7 +551,28 @@
      }
     },
     "invoke": {
-     "programs": {"chrome-headless-shell":{"fetch":{"macos-aarch64":{"url":"https://storage.googleapis.com/chrome-for-testing-public/153.0.8010.12/mac-arm64/chrome-headless-shell-mac-arm64.zip","version":"153.0.8010.12","archive":"zip","blake3":"f9daf3404db01b9bd1434183a6a49f1f3e6961ceb921ad2d113d5212c476194a","executable":"chrome-headless-shell-mac-arm64/chrome-headless-shell","checked_against":"https://googlechromelabs.github.io/chrome-for-testing/known-good-versions-with-downloads.json"},"linux-x86_64":{"url":"https://storage.googleapis.com/chrome-for-testing-public/153.0.8010.12/linux64/chrome-headless-shell-linux64.zip","version":"153.0.8010.12","archive":"zip","blake3":"abccf17437cf7bd491fa423539d416a14ef08a4624215341684bdc3aefc72a47","executable":"chrome-headless-shell-linux64/chrome-headless-shell","checked_against":"https://googlechromelabs.github.io/chrome-for-testing/known-good-versions-with-downloads.json"}}}},
+     "programs": {
+      "chrome-headless-shell": {
+       "fetch": {
+        "macos-aarch64": {
+         "url": "https://storage.googleapis.com/chrome-for-testing-public/153.0.8010.12/mac-arm64/chrome-headless-shell-mac-arm64.zip",
+         "version": "153.0.8010.12",
+         "archive": "zip",
+         "blake3": "f9daf3404db01b9bd1434183a6a49f1f3e6961ceb921ad2d113d5212c476194a",
+         "executable": "chrome-headless-shell-mac-arm64/chrome-headless-shell",
+         "checked_against": "https://googlechromelabs.github.io/chrome-for-testing/known-good-versions-with-downloads.json"
+        },
+        "linux-x86_64": {
+         "url": "https://storage.googleapis.com/chrome-for-testing-public/153.0.8010.12/linux64/chrome-headless-shell-linux64.zip",
+         "version": "153.0.8010.12",
+         "archive": "zip",
+         "blake3": "abccf17437cf7bd491fa423539d416a14ef08a4624215341684bdc3aefc72a47",
+         "executable": "chrome-headless-shell-linux64/chrome-headless-shell",
+         "checked_against": "https://googlechromelabs.github.io/chrome-for-testing/known-good-versions-with-downloads.json"
+        }
+       }
+      }
+     },
      "kind": "container",
      "max_run_ms": 60000,
      "may_reach": [],
@@ -500,7 +582,11 @@
       "node",
       "/opt/page-critic/do-work/keep-page-words.mjs"
      ],
-     "stdin": { "fill": { "from": "input" } },
+     "stdin": {
+      "fill": {
+       "from": "input"
+      }
+     },
      "files": {
       "package_files": [
        {
@@ -783,6 +869,206 @@
      "expected_seconds": 5,
      "memory_mb": 256
     }
+   }
+  },
+  {
+   "id": "package::page-critic::tool::check-the-work-place-of-a-kept-thing",
+   "address": "package::page-critic::tool::check-the-work-place-of-a-kept-thing",
+   "path": [
+    "current-item",
+    "published-record"
+   ],
+   "payload": {
+    "kind": "ai-tool-descriptor",
+    "id": "tool:check-the-work-place-of-a-kept-thing",
+    "status": "active",
+    "label": "Check the work place of a kept thing",
+    "job": "Check the recorded work place of the thing a keeper just kept against its active measured rules",
+    "description": "Reads the kept thing by id (or identity when no id was kept), the named active grade_rule facts from rules_in, and each rule's SQL reading through the existing registered SQL owner. The existing database judge owns calibration and comparison. The result refuses findings for this kept thing, preserving the keeper's scope rather than deciding older render findings. A thing with no identifier or no recorded source_path returns checked:false with the existing reason. This read performs no keep and does not resume, answer or approve a workflow. It accepts no executable, environment, host source path, connection string or caller SQL. Its run holds only the existing records door; the SQL owner keeps database access. The rules and rules_in are supplied by the original recipe, not built into this tool.",
+    "input_schema": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "database",
+      "rules_in",
+      "rules"
+     ],
+     "properties": {
+      "database": {
+       "type": "string",
+       "minLength": 1
+      },
+      "rules_in": {
+       "type": "string",
+       "minLength": 1
+      },
+      "rules": {
+       "type": "array",
+       "minItems": 1,
+       "uniqueItems": true,
+       "items": {
+        "type": "string",
+        "pattern": "^grade_rule:.+"
+       }
+      },
+      "id": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "minLength": 1
+      },
+      "identity": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "minLength": 1
+      }
+     }
+    },
+    "output_schema": {
+     "type": "object",
+     "required": [
+      "checked"
+     ],
+     "properties": {
+      "checked": {
+       "type": "boolean"
+      },
+      "why": {
+       "type": "string"
+      },
+      "things": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "rules": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "readings": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "findings": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "elapsed_ms": {
+       "type": "integer",
+       "minimum": 0
+      }
+     }
+    },
+    "invoke": {
+     "kind": "container",
+     "max_run_ms": 600000,
+     "workdir": "/opt/page-critic",
+     "stdout": "json",
+     "run": [
+      "node",
+      "/opt/page-critic/do-work/check-kept-work-place.mjs"
+     ],
+     "stdin": {
+      "fill": {
+       "from": "input"
+      }
+     },
+     "records": {
+      "fd": 3,
+      "runs": "party"
+     },
+     "files": {
+      "package_files": [
+       {
+        "package": "page-critic",
+        "paths": [
+         "do-work/check-kept-work-place.mjs",
+         "do-work/judge-database-rules.mjs",
+         "do-work/judge-words.mjs",
+         "do-work/read-values-of-a-subject.mjs"
+        ],
+        "at": "/opt/page-critic"
+       },
+       {
+        "package": "records-door",
+        "paths": [
+         "read-data/records-door.mjs",
+         "read-data/byte-pages.mjs",
+         "read-data/settled-write.mjs",
+         "read-data/raw-pieces.mjs",
+         "read-data/large-file.json"
+        ],
+        "at": "/opt/records-door"
+       },
+       {
+        "package": "content-identity",
+        "paths": [
+         "read-data/identity.mjs",
+         "read-data/blake3.mjs"
+        ],
+        "at": "/opt/content-identity"
+       },
+       {
+        "package": "live-namespace",
+        "paths": [
+         "do-work/files-stream.mjs",
+         "do-work/build-the-placed-program.mjs",
+         "do-work/vault-reader.mjs",
+         "do-work/audio-only.mjs",
+         "do-work/caller-read-budget.mjs",
+         "do-work/proxies.json",
+         "on-a-computer/send-files-settings.json"
+        ],
+        "at": "/opt/live-namespace"
+       },
+       {
+        "packages": [
+         "node_modules/@noble/hashes"
+        ],
+        "paths": [
+         "LICENSE",
+         "package.json",
+         "blake3.js",
+         "blake2.js",
+         "_blake.js",
+         "_md.js",
+         "_u64.js",
+         "utils.js"
+        ],
+        "at": "/opt/node_modules/@noble/hashes"
+       }
+      ]
+     }
+    },
+    "uses_tools": [
+     "trillion-workshop/content-identity",
+     "trillion-workshop/live-namespace",
+     "trillion-workshop/records-door",
+     "trillion-workshop/run-sql-in-my-database"
+    ],
+    "placements": [
+     "placement:deployed-container"
+    ],
+    "licence_class": "licence:maker-own",
+    "maker": "maker:page-critic",
+    "result_selector": "$",
+    "needs": {
+     "expected_seconds": 5,
+     "memory_mb": 256
+    },
+    "verify": [
+     {
+      "kind": "needs-a-machine",
+      "requires": "An installed packaged tool, the existing scoped records door and SQL owner, fresh active rules, the original already-kept row, and a read-only check receipt. Unit fixtures do not prove a workflow continued.",
+      "proved_on": null
+     }
+    ]
    }
   }
  ]

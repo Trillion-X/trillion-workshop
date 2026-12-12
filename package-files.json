@@ -78010,5 +78010,65 @@
  "tool:write-the-icon-shapes-a-motion-film-uses": [],
  "tool:write-with-a-persons-writing-adapter": [],
  "tool:your-files": [],
- "tool:your-files-names": []
+ "tool:your-files-names": [],
+ "tool:check-the-work-place-of-a-kept-thing": [
+  {
+   "package": "page-critic",
+   "paths": [
+    "do-work/check-kept-work-place.mjs",
+    "do-work/judge-database-rules.mjs",
+    "do-work/judge-words.mjs",
+    "do-work/read-values-of-a-subject.mjs"
+   ],
+   "at": "/opt/page-critic"
+  },
+  {
+   "package": "records-door",
+   "paths": [
+    "read-data/records-door.mjs",
+    "read-data/byte-pages.mjs",
+    "read-data/settled-write.mjs",
+    "read-data/raw-pieces.mjs",
+    "read-data/large-file.json"
+   ],
+   "at": "/opt/records-door"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data/identity.mjs",
+    "read-data/blake3.mjs"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "package": "live-namespace",
+   "paths": [
+    "do-work/files-stream.mjs",
+    "do-work/build-the-placed-program.mjs",
+    "do-work/vault-reader.mjs",
+    "do-work/audio-only.mjs",
+    "do-work/caller-read-budget.mjs",
+    "do-work/proxies.json",
+    "on-a-computer/send-files-settings.json"
+   ],
+   "at": "/opt/live-namespace"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "paths": [
+    "LICENSE",
+    "package.json",
+    "blake3.js",
+    "blake2.js",
+    "_blake.js",
+    "_md.js",
+    "_u64.js",
+    "utils.js"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
+  }
+ ]
 }
