@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { add } from '../do-work/add.ts';
 import { emptyProject, makeRepo, makeRegistry, pinOf, standInTool } from './fixtures.ts';
@@ -146,5 +146,30 @@ test('a registry root with the same byte identity but a different executable bit
   writeFileSync(registryFile,JSON.stringify(data));
   const result=await add(input);
   assert.equal(result.refused[0]?.why,'other-version-present');
+  assert.equal(readFileSync(recordFile,'utf8'),before);
+});
+
+for (const edited of [false, true]) test(`a legacy copy at its exact pinned revision ${edited ? 'refuses a local mode edit' : 'reuses unchanged modes without rewriting its record'}`, async () => {
+  const {repo,commit}=makeRepo(standInTool('helper'));
+  const project=emptyProject();
+  const input={project,tool:'helper',from:{repo,path:'tools/helper',commit},prepare:false};
+  assert.deepEqual((await add(input)).refused,[]);
+  const recordFile=join(project,'where-each-tool-comes-from.json');
+  const data=JSON.parse(readFileSync(recordFile,'utf8'));
+  delete data.tools.helper.executable_files;
+  writeFileSync(recordFile,JSON.stringify(data));
+  const before=readFileSync(recordFile,'utf8');
+  const file=join(project,'helper/do-work/x.mjs');
+  const original=statSync(file).mode & 0o777;
+  if (edited) chmodSync(file, original ^ 0o111);
+  const result=await add(input);
+  if (edited) {
+    assert.equal(result.refused[0]?.why,'edited-copy');
+    assert.match(result.refused[0].said,/execution mode/);
+    assert.equal(statSync(file).mode & 0o777, original ^ 0o111);
+  } else {
+    assert.deepEqual(result.refused,[]);
+    assert.deepEqual(result.already,['helper']);
+  }
   assert.equal(readFileSync(recordFile,'utf8'),before);
 });
