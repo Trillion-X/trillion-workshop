@@ -247,7 +247,9 @@ def choose(sid, unique, st, work, t, with_dfn):
     state = {sid: st}
     cands, source_vs_transcript = candidates(sid, unique, state, work, t, with_dfn)
     best, st["regrade"], st["regrade_reasons"], why = grade_rules.choose_repair(cands, t)
-    if st["regrade_reasons"] and not grade_rules.level_only(st.get("reasons", [])):
+    # Word-preservation failure also needs the existing unshaped candidates.
+    # The selected fallback can have clean acoustic readings while losing a word.
+    if (st["regrade_reasons"] or why) and not grade_rules.level_only(st.get("reasons", [])):
         cands.update(candidates(sid, unique, state, work, t, with_dfn, plain=True)[0])
         best, st["regrade"], st["regrade_reasons"], why = grade_rules.choose_repair(cands, t)
     c = cands[best]
