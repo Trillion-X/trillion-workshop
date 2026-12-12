@@ -271,7 +271,7 @@ test('stored adapter rejects invalid long IDs and the pure owner rejects wrong n
   }
   for (const extra of [{ details: { told_as: { source: 'workflow-step-answered', event_id: event + 'x' } } },
     { details: { told_as: { source: 'unrelated', event_id: event } } },
-    { assignees: ['ai:someone-else'], details: { told_as: { source: 'workflow-step-answered', event_id: event } } } }]) {
+    { assignees: ['ai:someone-else'], details: { told_as: { source: 'workflow-step-answered', event_id: event } } }]) {
     const store = account({ taskId, task: { ...original(), asks: [], ...extra } });
     await assert.rejects(moveStoredTask(take, store.deps), /at most|rule|take/i);
     assert.equal(store.written(), 0);
