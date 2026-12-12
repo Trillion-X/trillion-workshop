@@ -6,6 +6,17 @@
       "seconds": 600
     },
     {
+      "id": "published-answer-layout",
+      "run": [
+        "node",
+        "--test",
+        "--test-reporter=tap",
+        "--test-reporter-destination={out}/packaged-answer.tap",
+        "tools/read-an-original-workflow-context/test/packaged-answer.test.mjs"
+      ],
+      "seconds": 240
+    },
+    {
       "id": "typed-original-answer",
       "run": [
         "node",
