@@ -665,6 +665,20 @@ left join lateral (select f.identity from things f where f.kind = 'render' and f
   and (position(f.identity in v.note::text) > 0 or jsonb_exists(coalesce(f.facts->'recipe_of', '[]'::jsonb), h.head)) order by f.made_at desc limit 1) fin on true
 where h.ref = 'main' and h.thing like 'project_folder:%' and jsonb_exists(v.content->'files', $1)
 order by v.made_at desc`;
+// A named final is immutable, even after the piece's main ref moves. Resolve only a deliverable belonging to a version of
+// this piece through the same relationship the home list reads; an arbitrary Files identity grants no access.
+export const FINAL_OF_PIECE_SQL = `select f.identity from things f
+where f.kind = 'render' and f.facts->>'role' = 'deliverable' and f.identity = $2
+  and exists (select 1 from versions v where v.thing = $1
+    and (position(f.identity in v.note::text) > 0 or jsonb_exists(coalesce(f.facts->'recipe_of', '[]'::jsonb), v.id)))
+limit 1`;
+export const VERSION_CHOICES_SQL = `with recursive line as (
+  select v.id, v.generation, v.parents, v.note, v.made_by, v.made_at from versions v where v.thing = $1 and v.id = $2
+  union select p.id, p.generation, p.parents, p.note, p.made_by, p.made_at from versions p join line l on p.id = any(l.parents) where p.thing = $1)
+select v.id, v.generation, v.note->>'editorial_version' as label, v.made_by, v.made_at, fin.identity as final from line v
+left join lateral (select f.identity from things f where f.kind = 'render' and f.facts->>'role' = 'deliverable' and f.identity is not null
+  and (position(f.identity in v.note::text) > 0 or jsonb_exists(coalesce(f.facts->'recipe_of', '[]'::jsonb), v.id)) order by f.made_at desc limit 1) fin on true
+order by v.made_at desc limit 80`;
 const STAGES = ['done', 'working', 'checking'];
 /** A piece's one short name: its title, or its id in words when the title is only the id. */
 export const nameOfPiece = row => (row.title && row.title !== `project_folder:${row.piece}` ? row.title : row.piece.replace(/[-_]+/g, ' ').replace(/^./, letter => letter.toUpperCase()));
@@ -1007,8 +1021,8 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
   let heard = 0;
   const OUT_OF_ORDER_WINDOW = 64;
   // What a page can choose to play and what the home view shows. Each is read once and kept until a ref moves, which is the only
-  // thing that changes them; a line's versions are its head's ancestry, and a version's ancestry never changes, so each is kept
-  // by its head. Nothing is read again per page view.
+  // thing that changes the lines. A version's ancestry never changes, but a kept final can arrive later, so its list with
+  // deliverables is kept briefly by head. Opening choices does not render a video or read media from Files.
   let piecesRead = null;
   const homeWatchers = new Set();
   const readPieces = () => (piecesRead ??= ask(database, PIECES_SQL, [EDIT_PATH]).then(piecesOfRows).catch(error => { piecesRead = null; throw error; }));
@@ -1018,14 +1032,17 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
     return linesRead.get(of);
   };
   const versionsOfHead = new Map();
-  const VERSION_CHOICES = 80;
+  const VERSION_CHOICES_KEPT_MS = 15000;
   const readLineVersions = (of, head) => {
     const key = `${of} ${head}`;
-    if (!versionsOfHead.has(key)) {
-      versionsOfHead.set(key, ask(database, "with recursive line as (select v.id, v.generation, v.parents, v.note, v.made_by, v.made_at from versions v where v.thing = $1 and v.id = $2 union select p.id, p.generation, p.parents, p.note, p.made_by, p.made_at from versions p join line l on p.id = any(l.parents) where p.thing = $1) select id, generation, note->>'editorial_version' as label, made_by, made_at from line order by made_at desc limit " + VERSION_CHOICES, [`project_folder:${of}`, head]).catch(error => { versionsOfHead.delete(key); throw error; }));
+    const kept = versionsOfHead.get(key);
+    if (!kept || kept.until < Date.now()) {
+      const entry = { until: Date.now() + VERSION_CHOICES_KEPT_MS, answer: null };
+      entry.answer = ask(database, VERSION_CHOICES_SQL, [`project_folder:${of}`, head]).catch(error => { if (versionsOfHead.get(key) === entry) versionsOfHead.delete(key); throw error; });
+      versionsOfHead.set(key, entry);
       if (versionsOfHead.size > 64) versionsOfHead.delete(versionsOfHead.keys().next().value);
     }
-    return versionsOfHead.get(key);
+    return versionsOfHead.get(key).answer;
   };
   /** Refs of these pieces moved or were made: their lines and the home list are read again on the next ask, and every open page is told. */
   const linesChanged = pieces => {
@@ -1090,7 +1107,7 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
         const refs = await readLines(of);
         const shown = refOf(url);
         const head = /^1f:[0-9a-f]{64}$/.test(shown) ? shown : refs.find(line => line.ref === shown)?.head ?? null;
-        json(response, 200, { refs, line: shown, versions: head === null ? [] : await readLineVersions(of, head) });
+        json(response, 200, { piece: of, refs, line: shown, versions: head === null ? [] : await readLineVersions(of, head) });
       } else if (url.pathname === '/export' && request.method === 'POST') {
         // Export is the accept workflow, started for a piece that is done and the version the page shows; this server renders nothing.
         if (!thisComputer(request)) { response.writeHead(403); response.end(); return; }
@@ -1160,10 +1177,16 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
       } else if (url.pathname === '/final.mp4') {
         // A done piece's final, read from Files by byte range under the piece's own label; nothing is rendered or copied.
         const of = pieceOf(url);
-        const final = (await readPieces()).find(item => item.piece === of)?.final;
+        const namedFinal = url.searchParams.get('final');
+        if (namedFinal !== null && !IDENTITY.test(namedFinal)) { json(response, 400, { error: 'final is a kept deliverable identity, 1f: and 64 hex digits.' }); return; }
+        let final = (await readPieces()).find(item => item.piece === of)?.final;
+        if (namedFinal !== null && namedFinal !== final) {
+          const held = (await ask(database, FINAL_OF_PIECE_SQL, [`project_folder:${of}`, namedFinal]))[0];
+          final = held?.identity === namedFinal ? namedFinal : null;
+        }
         if (!final) { response.writeHead(404, { 'Cache-Control': 'no-store' }); response.end(); return; }
         const stream = await streamOf([final], labelOfPiece(of, filesCaller));
-        await relayRange(request, response, stream.address(final), { immutable: url.searchParams.get('final') === final });
+        await relayRange(request, response, stream.address(final), { immutable: namedFinal === final });
       } else if (url.pathname === '/tile.mp4') {
         // A home tile plays only a preview already made for the head; it never renders and never reads Files.
         const of = pieceOf(url);
