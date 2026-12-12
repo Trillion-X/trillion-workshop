@@ -45,3 +45,66 @@ WORKSHOP_UNIT_FOLDER=tools/read-an-original-workflow-context node --test test/ev
 The host's focused `native_context` tests separately prove unchanged original files,
 accepted/removal/torn-tail semantics, legacy reads without migration, alias handling,
 escaping-link refusal, active-walk exclusion and snapshot-pinned pagination.
+
+## Continue the same claimed step
+
+The sibling tool:answer-an-original-workflow-step is a typed bridge to the
+already-existing native host. The read-only tool above remains unchanged.
+
+First verify the account and canonically claim the existing task through its
+owner. Keep the actual full JSON answer in Files, read the original context, and
+provide run, step, task_id, actor, answer_file, expected_snapshot and
+expected_host_commit. The actor is the caller's actual claimant record, never
+the historical starter. The installed host must have the native answer claim
+witness and task projection implementation that was reviewed for that commit.
+
+The adapter reads the immutable Files object through live-namespace's
+keptBytesHere, which verifies its BLAKE3, and compares the actual native
+build-info before submitting anything. It invokes only the fixed native
+commands build-info, context, answer and a read-only sync-tasks preview. The
+original host applies the parent gate, authority and current canonical claim,
+answer schema, correction and review checks. No shell, arbitrary program,
+environment override, replacement run, native-state write, or forced Done action
+is available.
+
+expected_snapshot is a preflight observation, not a new lock or permission. The
+native host's own walk lock and exact claim witness remain the authority at the
+write. A new claim, stopped task, wrong step, cancelled/expired run, or parent
+gate refusal is handled by that original owner. This adapter does not weaken or
+bypass those decisions.
+
+After the command, the adapter reads actual native evidence and compares the
+kept value, recorded author, complete claim witness, and original identity,
+including the unchanged definition, input, source tree and starter file identities. It also reads
+the original task projection without applying it. A kept answer with an open
+task stays pending. A failed readback stays unknown. An identical already-held
+answer returns its real historical author without replay. A different answer
+requires the existing correction workflow; this tool never replaces it.
+
+The answer is bounded at 4 MiB so native selected-answer readback can compare it.
+Integers outside this JSON transport's exact numeric range are refused before
+submission. The command's stderr is bounded and marked when shortened; the
+durable native state and task remain the evidence. A successful adapter receipt
+does not certify the entire workflow, video review, export, or publication.
+
+This operation needs the person's existing use-this-computer-as-you grant,
+because an original workflow can run its native program steps with its installed
+account configuration. It receives no held keys. Its fixed wf companion is
+resolved by the program owner and placed on PATH. The tool's installed
+WORKSHOP_SOURCE supplies the existing Files implementation; callers cannot
+substitute that source or change the original held workflow tree.
+
+### Bridge verification
+
+~~~sh
+node --test tools/read-an-original-workflow-context/test/answer-step.test.mjs
+~~~
+
+These tests exercise transport boundaries, immutable-reader refusal, stale and
+foreign targets, native refusal, uncertain readback, retry behavior and task
+projection limits. Their native command fixture proves the adapter's behavior,
+not the native engine's authority implementation. The original native-context
+adapter tests and the workflow-host task_sync/answer tests remain their owners'
+proof. A real original run and canonical task readback are required before
+claiming this bridge is live.
+

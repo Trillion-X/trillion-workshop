@@ -270,6 +270,204 @@
           }
         ]
       }
+    },
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "id": "tool:answer-an-original-workflow-step",
+        "status": "active",
+        "licence_class": "licence:maker-own",
+        "maker": "maker:read-an-original-workflow-context",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "needs": {
+          "expected_seconds": 30,
+          "network_egress": true
+        },
+        "label": "Answer the original workflow step",
+        "job": "Continue one original claimed native workflow step from its immutable Files answer without recreating the run",
+        "description": "Fetch the immutable answer_file through the existing Files transport, verify the reviewed installed host and current original snapshot, then call only the native wf answer operation under the actual canonical claimant actor. Native parent/authority/claim/schema/review gates remain in force. Read the original context afterward and preview its task projection; never force task completion. An exact already-held answer is returned without replay. A lost readback remains explicitly unknown. Run, step and task_id must name the original run and current canonical claim; original starter and inputs are not rewritten by this adapter. The read-only context tool remains separate. Full computer reach is needed because the original workflow's native steps run as the person's installed host; no held key, arbitrary command, program path, environment override, replacement actor/starter or caller source path is accepted.",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "run",
+            "step",
+            "actor",
+            "task_id",
+            "answer_file",
+            "expected_snapshot",
+            "expected_host_commit"
+          ],
+          "properties": {
+            "computer": {
+              "type": "object",
+              "description": "The native workflow continues on the person's computer with its own account configuration; no held key is handed to this full-reach tool.",
+              "required": [
+                "use-this-computer-as-you"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "use-this-computer-as-you": {
+                  "type": "object",
+                  "description": "Run this fixed native workflow operation with the same reach as when the person starts it; never receives held keys.",
+                  "required": [],
+                  "additionalProperties": false,
+                  "properties": {}
+                }
+              }
+            },
+            "run": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "description": "Exact absolute original native run folder, as read by the context tool."
+            },
+            "step": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048,
+              "description": "Exact original waiting step."
+            },
+            "actor": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024,
+              "description": "Actual registered AI/actor holding this canonical task; passed only as WF_ACTOR for this native command."
+            },
+            "task_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "description": "Exact calendar task named by that original waiting step and held by actor."
+            },
+            "answer_file": {
+              "type": "string",
+              "pattern": "^1f:[0-9a-f]{64}$",
+              "description": "Immutable Files object containing the full JSON answer; existing Files transport verifies its BLAKE3. At most 4 MiB for exact selected-answer readback."
+            },
+            "expected_snapshot": {
+              "type": "string",
+              "pattern": "^1f:[0-9a-f]{64}$",
+              "description": "Fresh snapshot returned by the original context reader. A different already-held answer is never replaced."
+            },
+            "expected_host_commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$",
+              "description": "Reviewed installed workflow-host commit; a mismatch returns actual build-info before any answer is submitted."
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "protocol",
+            "submitted",
+            "outcome"
+          ],
+          "properties": {
+            "protocol": {
+              "const": "original-native-step-answer/1"
+            },
+            "submitted": {
+              "type": "boolean"
+            },
+            "outcome": {
+              "type": "string"
+            },
+            "answer_held": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "original_preserved": {
+              "type": "boolean"
+            },
+            "claim_witness_verified": {
+              "type": "boolean"
+            },
+            "task_done": {
+              "type": "boolean"
+            },
+            "before": {
+              "type": "object"
+            },
+            "after": {
+              "type": "object"
+            }
+          }
+        },
+        "result_selector": "$",
+        "invoke": {
+          "kind": "computer",
+          "capabilities": [
+            "use-this-computer-as-you"
+          ],
+          "max_run_ms": 3600000,
+          "stdout": "json",
+          "source_tree": {
+            "env": "WORKSHOP_SOURCE"
+          },
+          "programs": {
+            "wf": {
+              "fetch": {
+                "macos-aarch64": {
+                  "unverified": "No pinned download: wf is built from tools/workflow-host for this system and placed on the computer by its own row, and a run uses the wf placed there (search, search_path). A download address would name the store it is kept in, which a shared tool never names."
+                },
+                "macos-x86_64": {
+                  "unverified": "No pinned download: wf is built from tools/workflow-host for this system and placed on the computer by its own row, and a run uses the wf placed there (search, search_path). A download address would name the store it is kept in, which a shared tool never names."
+                },
+                "linux-x86_64": {
+                  "unverified": "No pinned download: wf is built from tools/workflow-host for this system and placed on the computer by its own row, and a run uses the wf placed there (search, search_path). A download address would name the store it is kept in, which a shared tool never names."
+                },
+                "linux-aarch64": {
+                  "unverified": "No pinned download: wf is built from tools/workflow-host for this system and placed on the computer by its own row, and a run uses the wf placed there (search, search_path). A download address would name the store it is kept in, which a shared tool never names."
+                }
+              },
+              "search": "wf",
+              "search_path": [
+                "~/.local/bin",
+                "/usr/local/bin"
+              ]
+            }
+          },
+          "run": [
+            "node",
+            "/opt/read-an-original-workflow-context/do-work/answer-step.mjs"
+          ],
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "files": {
+            "package_files": [
+              {
+                "package": "read-an-original-workflow-context",
+                "paths": [
+                  "do-work"
+                ],
+                "at": "/opt/read-an-original-workflow-context"
+              }
+            ]
+          }
+        },
+        "provenance": {
+          "source": "The existing native wf answer and sync-tasks ABI in Trillion-X/trillion-x/tools/workflow-host owns execution and task projection. This typed adapter uses the existing live-namespace keptBytesHere Files transport and reads native proof; it adds no workflow parser, answer log or task engine."
+        },
+        "uses_tools": [
+          "trillion-workshop/live-namespace"
+        ],
+        "verify": [
+          {
+            "kind": "needs-a-machine",
+            "requires": "An authorized native computer with installed wf supporting native-workflow-context/1 and the reviewed canonical claim witness, the installed Workshop source tree, its existing Files account command, an immutable answer object, and the actual claimed original task. Unit fixtures do not prove those live boundaries.",
+            "proved_on": null
+          }
+        ]
+      }
     }
   ]
 }
