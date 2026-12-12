@@ -90,7 +90,7 @@ class TheByteBinding(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which('ffmpeg') and shutil.which('node'), 'ffmpeg and node required')
 class TheExactExtraction(unittest.TestCase):
-    def check_grid(self, fps):
+    def check_grid(self, fps, video_start=0, audio_start=None):
         import numpy as np
         from PIL import Image
         with tempfile.TemporaryDirectory() as folder:
@@ -99,11 +99,17 @@ class TheExactExtraction(unittest.TestCase):
             frames_dir.mkdir()
             source_frames = [np.full((48, 80, 3), 20 + i * 30, dtype=np.uint8) for i in range(6)]
             tool = tracker()
-            subprocess.run([tool.FFMPEG, '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', '80x48',
-                            '-r', str(fps), '-i', '-', '-c:v', 'ffv1', str(source)],
+            prefix = [tool.FFMPEG, '-v', 'error']
+            if audio_start is not None:
+                prefix += ['-copyts', '-itsoffset', str(audio_start), '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=mono',
+                           '-itsoffset', str(video_start)]
+            suffix = ['-map', '1:v', '-map', '0:a', '-c:a', 'pcm_s16le', '-t', str(video_start + 6/fps)] if audio_start is not None else []
+            subprocess.run(prefix + ['-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', '80x48',
+                            '-r', str(fps), '-i', '-', '-c:v', 'ffv1'] + suffix + [str(source)],
                            input=b''.join(frame.tobytes() for frame in source_frames),
                            capture_output=True, check=True, timeout=30)
-            tool.extract_frames(source, frames_dir, 2 / fps, 5 / fps, fps)
+            selection = tool.extract_frames(source, frames_dir, 2 / fps, 5 / fps, fps)
+            self.assertEqual(selection, [2, 5])
             files = sorted(frames_dir.glob('*.png'))
             self.assertEqual(len(files), 3)
             for offset, file in enumerate(files, 2):
@@ -119,6 +125,38 @@ class TheExactExtraction(unittest.TestCase):
 
     def test_original_frame_indices_survive_fractional_rate_extraction(self):
         self.check_grid(24000 / 1001)
+
+    def test_earlier_audio_does_not_shift_the_selected_video_frame_indices(self):
+        self.check_grid(4, video_start=1, audio_start=0)
+
+    def test_a_common_timestamp_shift_does_not_change_source_frame_indices(self):
+        self.check_grid(4, video_start=3, audio_start=2)
+
+    def test_fractional_video_grid_with_earlier_audio_is_selected_by_decoded_index(self):
+        self.check_grid(24000 / 1001, video_start=1, audio_start=0)
+
+    def test_the_existing_lower_rate_resampling_path_has_no_exact_source_frame_claim(self):
+        import numpy as np
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder)
+            source, frames_dir = folder / 'source.mkv', folder / 'frames'
+            frames_dir.mkdir()
+            tool = tracker()
+            frames = [np.full((48, 80, 3), 20 + i * 30, dtype=np.uint8) for i in range(6)]
+            subprocess.run([tool.FFMPEG, '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', '80x48',
+                            '-r', '12', '-i', '-', '-c:v', 'ffv1', str(source)],
+                           input=b''.join(frame.tobytes() for frame in frames), capture_output=True, check=True, timeout=30)
+            self.assertIsNone(tool.extract_frames(source, frames_dir, 0, .5, 6))
+            files = sorted(frames_dir.glob('*.png'))
+            self.assertEqual(len(files), 3)
+            actual = []
+            for file in files:
+                with Image.open(file) as frame:
+                    actual.append(round(float(np.asarray(frame.convert('RGB')).mean())))
+            # Measured on the original generic fps-filter path, including its existing rounding behavior.
+            self.assertEqual(actual, [50, 80, 140])
+            tool.forget_extracted_frames(frames_dir, files)
 
 
 class TheRefusals(unittest.TestCase):
@@ -183,6 +221,7 @@ class TheRealModel(unittest.TestCase):
             self.assertEqual(json.loads((out / "result.json").read_text())["pixels"], pixels)
             self.assertEqual(result['source_identity'], tracker().identity_of_file_bytes(video))
             self.assertEqual(result['mask_identity'], tracker().identity_of_file_bytes(out / 'mask.mkv'))
+            self.assertEqual(result['source_frame_range'], [0, 36])
             self.assertTrue((out / 'result.json.made-from.json').is_file())
             self.assertFalse((out / "source-frames").exists())            # the disposable frames are gone
 
