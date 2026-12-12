@@ -22,6 +22,36 @@ test('a 200 with every marker passes', async () => {
   assert.equal(result.excerpt, page);
 });
 
+test('an explicitly supplied public client identity reaches the same fetch implementation', async () => {
+  let options;
+  const result = await checkAddress({
+    input: { url: 'https://page.example/', user_agent: 'AssetBrowserBot/1.0 (https://example.org/contact)', expect: { status: 200 } },
+    fetchImpl: async (url, init) => {
+      assert.equal(url, 'https://page.example/');
+      options = init;
+      return new Response('ok', { status: 200 });
+    },
+  });
+  assert.equal(result.ok, true);
+  assert.deepEqual(options, { redirect: 'follow', headers: { 'user-agent': 'AssetBrowserBot/1.0 (https://example.org/contact)' } });
+});
+
+test('the optional client identity cannot inject another header or change the private-address guard', async () => {
+  let contacted = false;
+  for (const user_agent of ['a\r\nAuthorization: secret', 'x'.repeat(257), 12]) {
+    const result = await checkAddress({
+      input: { url: 'https://page.example/', user_agent },
+      fetchImpl: async () => { contacted = true; throw new Error('must not call fetch'); },
+    });
+    assert.equal(result.ok, false);
+    assert.deepEqual(result.failed, ['request']);
+  }
+  const guarded = nodePublicFetch({ request: () => { contacted = true; throw new Error('must not connect'); } });
+  const denied = await checkAddress({ input: { url: 'https://localhost/', user_agent: 'AssetBrowserBot/1.0' }, fetchImpl: guarded });
+  assert.equal(denied.ok, false);
+  assert.equal(contacted, false);
+});
+
 test('a missing marker fails and names the marker', async () => {
   const result = await checkAddress({
     input: { url: 'https://page.example/', expect: { status: 200, contains: ['WebSite', 'Course'] } },
