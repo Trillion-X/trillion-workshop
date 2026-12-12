@@ -22,6 +22,7 @@ test('the admitted real Xcode resolver keeps its outer sandbox and scopes only t
     'public let fixtureValue = "contained manifest"\n');
   // The manifest itself verifies the surviving outer sandbox. Its evidence is
   // local to this temporary fixture; no dependency fetch or signing is needed.
+  const manifestProof = JSON.stringify(join(folder, 'FixtureDependency', 'sandbox-proof.json'));
   writeFileSync(join(folder, 'FixtureDependency', 'Package.swift'), `// swift-tools-version:5.9
 import PackageDescription
 import Foundation
@@ -30,7 +31,7 @@ let sandboxLibrary = dlopen("/usr/lib/system/libsystem_sandbox.dylib", RTLD_LAZY
 let sandboxCheck = unsafeBitCast(dlsym(sandboxLibrary, "sandbox_check")!,
     to: (@convention(c) (Int32, UnsafePointer<CChar>?, Int32) -> Int32).self)
 precondition(sandboxCheck(getpid(), nil, 0) == 1, "The enforced outer sandbox must remain active")
-let proof = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("sandbox-proof.json")
+let proof = URL(fileURLWithPath: ${manifestProof})
 try! "{\\"sandboxed\\":true}".write(to: proof, atomically: true, encoding: .utf8)
 let package = Package(name: "FixtureDependency", products: [.library(name: "FixtureDependency", targets: ["FixtureDependency"])],
     targets: [.target(name: "FixtureDependency")])
