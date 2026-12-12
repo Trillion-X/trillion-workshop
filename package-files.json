@@ -38227,6 +38227,7 @@
    "paths": [
     "do-work/air_kept.py",
     "do-work/cut_timeline.py",
+    "do-work/edit_tracks.py",
     "do-work/on_screen_text.py",
     "do-work/picture_detail.py",
     "do-work/render_and_grade.py",
