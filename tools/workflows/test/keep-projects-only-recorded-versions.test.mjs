@@ -173,7 +173,8 @@ test('candidate partial facts keeper records then projects and links exact saved
   assert.deepEqual(afterRecord.versions.find(v => v.id === result.version).content, prepared.one[0].content);
   const finalResult = await recorded('candidate', thing, result);
   assert.equal(finalResult[0].ok, true);
-  assert.equal(finalResult[0].links_written, 1);
+  // count(*) is bigint: pg returns decimal text while the PGlite test carrier returns a number.
+  assert.equal(String(finalResult[0].links_written), '1');
   const final = await snapshot(thing);
   assert.equal(final.links.length, 1);
   assert.equal('version_pending' in final.projection.facts, false);
@@ -421,7 +422,7 @@ test('candidate recorded accepts actual direct and nested successful result shap
   }
   const after = await snapshot(thing);
   assert.equal(after.links.length, 1);
-  assert.deepEqual(outputs.map(x => x.links_written), [1, 0, 0]);
+  assert.deepEqual(outputs.map(x => String(x.links_written)), ['1', '0', '0']);
   return { result, outputs, after };
 });
 
