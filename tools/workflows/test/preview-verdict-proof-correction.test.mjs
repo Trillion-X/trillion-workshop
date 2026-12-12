@@ -378,3 +378,120 @@ for(const [label,overrides] of [
   if(label==='refused recut with missing prior failures')assert.equal(r.waiting_on,'finding:existing-finding');
  });
 }
+
+/* Exact live presentation gate as read on 2026-12-12, immutable test fixture.
+ * SQL behavior was tested separately in the owner's database with rollback-only synthetic cases. */
+const presentationRule=correction('presentation-gate-refuses-missing-framing-scope');
+const presentationFixture={steps:[{
+  "config": {
+    "context": {
+      "step_id": "checks#presentation-gate",
+      "title": "Check final presentation evidence covers every current ready render and actual used window"
+    },
+    "input": {
+      "database": "trillion_x_pursuits_for_who_runs_it",
+      "params": [
+        {
+          "$kind": "binding",
+          "select": {
+            "from": "steps",
+            "key": "checks#presentation",
+            "path": "output"
+          },
+          "transform": [
+            {
+              "args": {
+                "format": "json"
+              },
+              "op": "op:core.stringify"
+            }
+          ]
+        },
+        {
+          "$kind": "binding",
+          "select": {
+            "from": "literal",
+            "value": null
+          },
+          "transform": [
+            {
+              "args": {
+                "values": [
+                  {
+                    "$kind": "binding",
+                    "omit_if_missing": true,
+                    "select": {
+                      "from": "steps",
+                      "key": "checks#gate#again",
+                      "path": "output.ready_passed"
+                    }
+                  },
+                  {
+                    "$kind": "binding",
+                    "omit_if_missing": true,
+                    "select": {
+                      "from": "steps",
+                      "key": "checks#gate",
+                      "path": "output.ready_passed"
+                    }
+                  },
+                  []
+                ]
+              },
+              "op": "op:core.coalesce"
+            },
+            {
+              "args": {
+                "format": "json"
+              },
+              "op": "op:core.stringify"
+            }
+          ]
+        },
+        {
+          "$kind": "binding",
+          "select": {
+            "from": "steps",
+            "key": "check-words#content-contract",
+            "path": "output.rows.0"
+          },
+          "transform": [
+            {
+              "args": {
+                "format": "json"
+              },
+              "op": "op:core.stringify"
+            }
+          ]
+        }
+      ],
+      "sql": "WITH prior AS (WITH p AS(SELECT $1::jsonb r,$2::jsonb ready,$3::jsonb contract),\ntests AS(\nSELECT 'current-rules' id,coalesce(r->>'rule_revision'=contract->>'rule_revision' AND length(r->>'reviewer')>0,false) passed FROM p\nUNION ALL SELECT 'every-ready-render-examined',jsonb_array_length(ready)>0 AND NOT EXISTS(SELECT 1 FROM jsonb_array_elements_text(ready) cut WHERE (SELECT count(*) FROM jsonb_array_elements(coalesce(r->'cuts','[]')) c WHERE c->>'cut'=cut)<>1) FROM p\nUNION ALL SELECT 'source-bound-final-presentation',NOT EXISTS(SELECT 1 FROM jsonb_array_elements(coalesce(r->'cuts','[]')) c WHERE NOT(ready ? (c->>'cut')) OR coalesce(c->>'render_manifest','') !~ '^1f:[0-9a-f]{64}$' OR coalesce(c->>'words_report','') !~ '^1f:[0-9a-f]{64}$' OR coalesce(c->>'frame_review','') !~ '^1f:[0-9a-f]{64}$' OR coalesce((c->>'spoken_source_credits')::integer,-1)<>0 OR coalesce((c->>'visual_source_credits')::integer,-1)<>0 OR coalesce((c->>'opening_matches')::boolean,false)<>true) FROM p\nUNION ALL SELECT 'framing-is-window-specific',NOT EXISTS(SELECT 1 FROM jsonb_array_elements(coalesce(r->'cuts','[]')) c WHERE\nCASE WHEN coalesce((c->'framing'->>'applies')::boolean,false) THEN\nc->'framing'->>'scope'<>'window' OR jsonb_array_length(coalesce(c->'framing'->'render_segment_ids','[]'))=0 OR\nEXISTS(SELECT 1 FROM jsonb_array_elements_text(coalesce(c->'framing'->'render_segment_ids','[]')) seg WHERE (SELECT count(*) FROM jsonb_array_elements(coalesce(c->'framing'->'segment_evidence','[]')) e WHERE e->>'segment_id'=seg)<>1) OR\nEXISTS(SELECT 1 FROM jsonb_array_elements(coalesce(c->'framing'->'segment_evidence','[]')) e WHERE NOT(coalesce(c->'framing'->'render_segment_ids','[]') ? (e->>'segment_id')) OR coalesce(e->>'evidence','') !~ '^1f:[0-9a-f]{64}$' OR (e->>'kind'='measured-movement' AND NOT(coalesce(c->'framing'->'used_window_ids','[]') ? (e->>'window_id')))) OR\nEXISTS(SELECT 1 FROM jsonb_array_elements_text(c->'framing'->'used_window_ids') used WHERE (SELECT count(*) FROM jsonb_array_elements(coalesce(c->'framing'->'windows','[]')) w WHERE w->>'id'=used)<>1) OR\nEXISTS(SELECT 1 FROM jsonb_array_elements(coalesce(c->'framing'->'windows','[]')) w WHERE NOT(coalesce(c->'framing'->'used_window_ids','[]') ? (w->>'id')) OR coalesce((w->>'measured_frames')::integer,0)<1 OR coalesce((w->>'out_of_view_frames')::integer,-1)<>0 OR coalesce((w->>'fallback_due_to_other_window')::boolean,true) OR NOT coalesce((w->>'quality_passed')::boolean,false) OR coalesce(w->>'coverage_report','') !~ '^1f:[0-9a-f]{64}$' OR coalesce(w->>'quality_report','') !~ '^1f:[0-9a-f]{64}$' OR coalesce((w->>'end_s')::numeric,0)<=coalesce((w->>'start_s')::numeric,0))\nELSE coalesce(length(c->'framing'->>'not_applicable_because'),0)<30 OR c->'framing'->>'scope'<>'not-applicable' END) FROM p)\nSELECT bool_and(coalesce(passed,false)) AS passed,jsonb_agg(jsonb_build_object('id',id,'passed',coalesce(passed,false))) AS checks FROM tests), required(id) AS (VALUES ('word-picture-text-coherence'),('continuous-movement'),('horizontal-caption-alignment'),('owner-speech-pause-profile'),('no-unintended-repeat-audio'),('real-format-cta'),('motion-device-review')),\ncut AS (SELECT c FROM jsonb_array_elements(coalesce($1::jsonb->'cuts','[]'::jsonb)) c),\nevidence AS (SELECT c,e FROM cut CROSS JOIN LATERAL jsonb_array_elements(coalesce(c->'review_evidence','[]'::jsonb)) e),\njudged AS (\n SELECT c->>'cut' cut_id,e->>'check' check_id,\n coalesce(e->>'inspected_cut'=c->>'cut' AND coalesce(e->>'evidence','') ~ '^1f:[0-9a-f]{64}$' AND length(trim(coalesce(e->>'reason','')))>29 AND\n CASE \n WHEN e->>'status'='not-applicable' THEN e->>'check' IN ('continuous-movement','horizontal-caption-alignment','owner-speech-pause-profile','no-unintended-repeat-audio') AND e->'metrics'->>'scope_count'='0'\n WHEN e->>'status'<>'passed' THEN false\n WHEN e->>'check'='word-picture-text-coherence' THEN e->'metrics'->>'reviewed_spans' ~ '^[1-9][0-9]*$' AND e->'metrics'->>'unexplained_mismatches'='0'\n WHEN e->>'check'='continuous-movement' THEN e->'metrics'->>'measured_demonstrations' ~ '^[1-9][0-9]*$' AND e->'metrics'->>'unintended_interrupted_or_repeated_movements'='0'\n WHEN e->>'check'='horizontal-caption-alignment' THEN e->'metrics'->>'position_basis'='rendered-bounding-boxes' AND e->'metrics'->>'frame_width' ~ '^[1-9][0-9]*$' AND e->'metrics'->>'checked_caption_spans' ~ '^[1-9][0-9]*$' AND e->'metrics'->>'unexplained_offsets'='0'\n WHEN e->>'check'='owner-speech-pause-profile' THEN e->'metrics'->>'profile_evidence' ~ '^1f:[0-9a-f]{64}$' AND e->'metrics'->>'real_source_boundary_samples' ~ '^[1-9][0-9]*$' AND e->'metrics'->>'joins_reviewed' ~ '^[1-9][0-9]*$' AND e->'metrics'->>'unresolved_joins'='0' AND e->'metrics'->>'fixed_global_gap'='false'\n WHEN e->>'check'='no-unintended-repeat-audio' THEN e->'metrics'->>'final_mix_listened'='true' AND e->'metrics'->>'unresolved_repeated_artifacts'='0' AND (e->'metrics'->>'problem_reported'='false' OR (e->'metrics'->>'problem_reported'='true' AND e->'metrics'->>'source_stems_compared'='true'))\n WHEN e->>'check'='real-format-cta' THEN length(trim(coalesce(e->'metrics'->>'requested_action','')))>0 AND length(trim(coalesce(e->'metrics'->>'benefit','')))>0 AND length(trim(coalesce(e->'metrics'->>'format_rule_id','')))>0 AND e->'metrics'->>'required_placements_satisfied'='true' AND jsonb_array_length(coalesce(e->'metrics'->'actual_locations','[]'::jsonb))>0 AND e->'metrics'->>'future_claims_supported'='true'\n WHEN e->>'check'='motion-device-review' THEN e->'metrics'->>'library_search_evidence' ~ '^1f:[0-9a-f]{64}$' AND e->'metrics'->>'candidates_considered' ~ '^[1-9][0-9]*$' AND e->'metrics'->>'decision' IN ('use','omit') AND e->'metrics'->>'asset_use_revision'='asset-use-l082-20261207-r10' AND e->'metrics'->>'asset_decisions_evidence' ~ '^1f:[0-9a-f]{64}$' AND e->'metrics'->>'asset_cues_reviewed' ~ '^[0-9]+$' AND e->'metrics'->>'unresolved_asset_uses'='0'\n ELSE false END,false) passed\n FROM evidence\n),\ntest AS (SELECT EXISTS(SELECT 1 FROM cut) AND NOT EXISTS (\n SELECT 1 FROM cut CROSS JOIN required WHERE jsonb_array_length(coalesce(c->'review_evidence','[]'::jsonb))<>7 OR\n (SELECT count(*) FROM judged j WHERE j.cut_id=c->>'cut' AND j.check_id=required.id AND j.passed)<>1\n ) passed)\nSELECT prior.passed AND test.passed AS passed, prior.checks||jsonb_build_array(jsonb_build_object('id','current-render-complete-review-evidence','passed',test.passed)) AS checks FROM prior CROSS JOIN test"
+    },
+    "name": "tool:run-sql-in-my-database"
+  },
+  "id": "checks#presentation-gate",
+  "kind": "ask"
+}],edges:[]};
+test('presentation gate correction changes only the two reviewed scope comparisons',()=>{
+ const before=structuredClone(presentationFixture);
+ const part=presentationRule.steps[0];
+ assert.equal(hash(before.steps[0]),part.original_step_sha256);
+ const fixed=correctedDefinition(before,presentationRule);
+ assert.equal(fixed.changed,true);
+ assert.equal(hash(fixed.definition.steps[0]),part.corrected_step_sha256);
+ const expected=structuredClone(before);
+ for(const change of part.changes){
+  assert.equal(expected.steps[0].config.input.sql.split(change.text_before).length,2);
+  expected.steps[0].config.input.sql=expected.steps[0].config.input.sql.replace(change.text_before,change.text_after);
+ }
+ assert.deepEqual(fixed.definition,expected);
+ assert.deepEqual(before,presentationFixture);
+ assert.equal(correctedDefinition(fixed.definition,presentationRule).changed,false);
+});
+test('presentation gate correction refuses drift in the reviewed step',()=>{
+ const changed=structuredClone(presentationFixture);
+ changed.steps[0].config.context.title+=' changed';
+ const saved=structuredClone(changed);
+ assert.throws(()=>correctedDefinition(changed,presentationRule),/step_changed/);
+ assert.deepEqual(changed,saved);
+});
