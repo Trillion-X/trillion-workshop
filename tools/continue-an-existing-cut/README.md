@@ -47,7 +47,9 @@ corrections: [{name, operations, note?, why?}]}`. Each correction runs at the sa
 `operations-applied.json`. Any file the edit names by an absolute path is recorded as `assets/kept/<name>` by its identity, then
 recorded on its ref. All try refs are then merged into main in one merge, with each of them required. The answer is `{version,
 ref: main, fast_forward, corrections: [{name, ref, version, edit, plan_file, apply_seconds, record_seconds}], merge_seconds,
-seconds, edit, receipt, plan_file, timeline}`. The last four are given only when there is one correction. It decides nothing:
+seconds, edit, receipt, plan_file, timeline}`. The last four are given only when there is one correction. With `merge: false`, the
+corrections stay on their try refs as experiments and main does not move. The answer's status is `versions_made_on_try_refs`, and
+`version` and `ref` are the single correction's own. It decides nothing:
 apply-operations judges every op, cite and said row as when it runs alone. It replaces the hand road of
 workflow:make-one-piece-edit's edit#continue. On Dec 11 2026 that road took 110 tool calls and 42 of 179 active minutes across
 five Dec 4 shorts (run 1797043831-40339320676000).
