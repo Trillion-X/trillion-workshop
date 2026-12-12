@@ -521,6 +521,23 @@ def check_mask_inside_window(mask, frame_index, window):
         raise Refusal(f"person mask frame {frame_index} extends outside its planned crop")
 
 
+def prepare_control_crop(crop, size, source_foreground, background_mode, control):
+    """Remove measured foreground RGB before any model-grid resampling in pose mode.
+
+    Masking only after resizing can spread foreground RGB beyond a narrow mask.
+    Depth modes deliberately use source shape; they are not pose-only protection.
+    """
+    from PIL import Image
+    if background_mode == "neutral":
+        return Image.new("RGB", size, NEUTRAL_BACKGROUND)
+    if control == "pose" and source_foreground is not None:
+        if source_foreground.size != crop.size:
+            raise Refusal("source foreground does not match the control crop")
+        crop = crop.copy()
+        crop.paste((0, 0, 0), mask=source_foreground.point(lambda v: 255 if v > 127 else 0))
+    return crop.resize(size, Image.LANCZOS)
+
+
 def composite_character(frame, generated, mask, window, feather, background_mode, source_foreground=None):
     """Blend only generated pixels onto the chosen canvas, preserving the original frame grid."""
     from PIL import Image, ImageChops, ImageFilter
@@ -598,7 +615,15 @@ def run(request):
     for i in range(n):
         cx, cy = windows[i][0], windows[i][1]
         frame = Image.open(frames[i]).convert("RGB")
-        crops.append(frame.crop((cx, cy, cx + cw, cy + ch)).resize((gw, gh), Image.LANCZOS))
+        source_foreground = None
+        if masks_dir:
+            person = read_person_mask(masks_dir, i, (fw, fh))
+            check_mask_inside_window(person, i, windows[i])
+            source_foreground = person.crop((cx, cy, cx + cw, cy + ch))
+        source_foregrounds.append(source_foreground)
+        crops.append(prepare_control_crop(frame.crop((cx, cy, cx + cw, cy + ch)),
+                                          (gw, gh), source_foreground,
+                                          s["background_mode"], s["control"]))
     depths = depth_pictures(crops, request["depth_model_dir"], s["device"]) if s["control"] != "pose" else None
     for i in range(n):
         cx, cy = windows[i][0], windows[i][1]
@@ -606,11 +631,8 @@ def run(request):
         x0, y0, x1, y1 = boxes[i]
         box = ((x0 - cx) * sx, (y0 - cy) * sy, (x1 - cx) * sx, (y1 - cy) * sy)
         mask = Image.new("L", (gw, gh), 0)
-        source_foreground = None
-        if masks_dir:
-            person = read_person_mask(masks_dir, i, (fw, fh))
-            check_mask_inside_window(person, i, windows[i])
-            source_foreground = person.crop((cx, cy, cx + cw, cy + ch))
+        source_foreground = source_foregrounds[i]
+        if source_foreground is not None:
             person = source_foreground.resize((gw, gh), Image.BILINEAR)
             body_h = (box[3] - box[1]) / (1 + 2 * s["box_margin"])
             if i in by_index:
@@ -629,7 +651,6 @@ def run(request):
             control = pose_over(control, openpose_points(by_index[i], min_conf), (cx, cy), (sx, sy), stick, opacity)
         controls.append(control)
         masks.append(mask)
-        source_foregrounds.append(source_foreground)
     (work / "control").mkdir(parents=True, exist_ok=True)
     for i in (0, n // 2, n - 1):
         controls[i].save(work / "control" / f"{i:05d}.png")
