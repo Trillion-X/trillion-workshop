@@ -32,11 +32,12 @@ class Unmeasurable(Exception):
     pass
 
 
-def make_export(edit, folder):
+def make_export(edit, folder, source_metadata=None):
     """the edit exported as otio by the Workshop's exporter: (otio object, the exporter's result)"""
     edit_file, out = Path(folder) / 'edit.json', Path(folder) / 'edit.otio'
     edit_file.write_text(json.dumps(edit))
-    ran = subprocess.run(['node', str(EXPORT), '--edit', str(edit_file), '--title', 'cut', '--output', str(out), '--format', 'otio'],
+    ran = subprocess.run(['node', str(EXPORT), '--edit', str(edit_file), '--title', 'cut', '--output', str(out), '--format', 'otio',
+                          *(['--source-metadata', json.dumps(source_metadata)] if source_metadata else [])],
                          capture_output=True, text=True, check=False)
     if ran.returncode or not out.is_file():
         return None, {'refused': (ran.stderr.strip() or 'the exporter wrote no file')[-300:]}
@@ -114,7 +115,7 @@ def read_back(edit, otio, result):
     return problems
 
 
-def edit_opens_as_tracks(edit, export=None):
+def edit_opens_as_tracks(edit, export=None, source_metadata=None):
     """(problems, detail): the export read back against the edit; `export` is the path of the .otio the version keeps, else it is made here"""
     if not isinstance(edit, dict) or not (edit.get('spine') or {}).get('segments'):
         raise Unmeasurable('the edit holds no spine segments, so there is no recipe to export')
@@ -131,8 +132,21 @@ def edit_opens_as_tracks(edit, export=None):
             return len(problems), {'problems': problems}
     else:
         with tempfile.TemporaryDirectory() as folder:
-            otio, result = make_export(edit, folder)
+            otio, result = make_export(edit, folder, source_metadata)
     problems = read_back(edit, otio, result)
+    unknown = [x for x in result.get('limitations') or [] if x.get('code') == 'layer-length-unknown']
+    if unknown and not source_metadata:
+        # a layer whose length neither the edit nor a probe gives cannot be placed by the exporter: that is not a mismatch of the recipe, it is
+        # a read the check was not handed (source_metadata {absolute source: {duration}}); the other problems still count
+        kinds = {'video': 'video-overlay', 'narration': 'narration'}
+        lost = {}
+        for x in unknown:
+            lost[kinds.get(x.get('kind'), x.get('kind'))] = lost.get(kinds.get(x.get('kind'), x.get('kind')), 0) + 1
+        problems = [p for p in problems if p['what'] != 'layer not placed' and not (p['what'].endswith(' tracks') and
+                    p.get('edit', 0) - p.get('file', 0) <= lost.get(p['what'][:-len(' tracks')], 0))]
+        if not problems:
+            raise Unmeasurable(f"{len(unknown)} layer(s) of the edit have no length in the edit and no source_metadata was handed, so their tracks are not measured: "
+                               + ', '.join(f"{x.get('kind')} {x.get('index')}" for x in unknown))
     tracks = tracks_of(otio) if isinstance(otio, dict) else []
     return len(problems), {'problems': problems[:40], 'tracks': [{'name': t.get('name'), 'kind': t.get('kind'), 'entries': len(t.get('children', []))} for t in tracks],
                            'made_by': os.path.relpath(EXPORT, TOOLS) if not export else None}

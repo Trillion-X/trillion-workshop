@@ -53,6 +53,19 @@ class RenderTime(unittest.TestCase):
         with self.assertRaises(render_and_grade.Unmeasurable):
             render_and_grade.render_seconds_per_second({'phase': RENDER}, [phase(RENDER, 1000)], 0)
 
+    def test_a_step_that_keeps_its_own_timing_is_read_by_its_id_and_the_engine_phase_line_is_not(self):
+        """workflow:make-one-piece-checks checks#version-preview writes {kind: program, step, timing_ms} (Dec 12 2026)"""
+        rows = [{'kind': 'program', 'step': 'checks#version-preview', 'timing_ms': 16_000}, phase('tool-step python3', 99_000), {'kind': 'program', 'step': 'edit#keep', 'timing_ms': 5}]
+        value, detail = render_and_grade.render_seconds_per_second({'step': 'checks#version-preview'}, rows, 32.0)
+        self.assertEqual((value, detail['lines']), (0.5, 1))
+        with self.assertRaises(render_and_grade.Unmeasurable) as caught:
+            render_and_grade.render_seconds_per_second({'step': 'checks#version-preview'}, [phase('tool-step python3', 99_000)], 32.0)
+        self.assertIn('writes none', str(caught.exception))
+        with self.assertRaises(render_and_grade.Unmeasurable):
+            render_and_grade.render_seconds_per_second({'step': 'a', 'phase': 'b'}, rows, 32.0)
+        with self.assertRaises(render_and_grade.Unmeasurable):
+            render_and_grade.render_seconds_per_second({}, rows, 32.0)
+
     def test_the_run_file_is_read_line_by_line_and_a_broken_line_is_named(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / 'timings.jsonl'
