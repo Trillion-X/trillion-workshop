@@ -11,6 +11,15 @@ import { pythonForTests } from '../../../test-helpers/python-environment.mjs';
 // this privacy test never silently skips and never installs an environment itself.
 const python = pythonForTests();
 
+test('stereo voice decisions cannot cancel, preserve other channels, and use the actual installed VAD',
+  {timeout: 180000}, () => {
+    const done = spawnSync(python, [join(import.meta.dirname, 'test_blur_stereo_voice_decisions.py'), '-v'],
+      {encoding: 'utf8', timeout: 180000});
+    assert.equal(done.status, 0, done.stdout + done.stderr);
+    assert.match(done.stderr, /\nOK\b/);
+    assert.doesNotMatch(done.stderr, /skipped=/);
+  });
+
 test('voice sample masks preserve source clocks, precision and adjacent sound, and unsupported tracks refuse',
   {timeout: 180000}, () => {
     const done = spawnSync(python, [join(import.meta.dirname, 'test_blur_audio_clock.py'), '-v'],

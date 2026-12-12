@@ -14,7 +14,9 @@ saw it, so a missed frame never shows it.
 Voices are told apart with the CAM++ voice model the container already holds (find-recurring-voices.py): speech
 (webrtcvad) is compared with the agreed recordings in 1.5 s windows every half second, and each half second whose
 windows do not all match one of them (cosine below `voice_match`, 0.5 by default) is silenced; speech too short to
-judge (under a second) is silenced too.
+judge (under a second) is silenced too. Mono/stereo channels are analyzed separately so opposite polarity cannot
+cancel speech before that decision, and only each channel's rejected samples are silenced. This does not separate
+people who overlap within one channel. Each agreed reference still represents one caller-supplied agreed speaker.
 
 Reads the tool's input as one JSON object on stdin:
   video          the video, as the local path the container was given
@@ -218,14 +220,20 @@ def speech_regions(voices, audio, longest=None):
     import webrtcvad
     vad = webrtcvad.Vad(2)
     frame = voices.FRAME
-    flags = [vad.is_speech(audio[at:at + frame].tobytes(), voices.RATE) for at in range(0, len(audio) - frame + 1, frame)]
+    flags = []
+    for at in range(0, len(audio), frame):
+        piece = audio[at:at + frame]
+        # VAD accepts whole frames. Pad only its last analysis frame, then clip its decision to actual source samples.
+        if len(piece) < frame:
+            piece = np.pad(piece, (0, frame - len(piece)))
+        flags.append(vad.is_speech(piece.tobytes(), voices.RATE))
     regions, first, last = [], None, None
     for index, active in enumerate(flags + [False] * 11):
         if active:
             first = index if first is None else first
             last = index
         elif first is not None and index - last > 10:
-            start, end = first * frame, (last + 1) * frame
+            start, end = first * frame, min((last + 1) * frame, len(audio))
             while start < end:
                 stop = min(start + longest, end) if longest else end
                 regions.append((start, stop))
@@ -234,29 +242,45 @@ def speech_regions(voices, audio, longest=None):
     return regions
 
 
-def silenced_stretches(video, agreed_voices, voice_match, model=None, *, stream_index=None):
-    """(from, to) seconds of speech in the video by no one who agreed, judged against their recordings. Speakers can
-    follow each other with no pause, so each half second of speech is scored by the 1.5 s windows that cover it and
-    takes the lowest of their scores: a boundary between someone who agreed and someone who did not is silenced."""
-    voices = voices_module()
-    rate = voices.RATE
-    audio = voices.audio_from(video, 4 * 3600, stream_index=stream_index)
-    if len(audio) >= rate * 4 * 3600:
-        raise ValueError('The video reaches the four-hour speech analysis limit; the whole sound was not proved analyzed, so no copy was made.')
-    if not agreed_voices:
-        # Nobody agreed to be matched, so every stretch of speech is silenced and the speaker model is not needed.
-        return [(first / rate, last / rate) for first, last in speech_regions(voices, audio)], 0
+def agreed_voice_score(voices, agreed_voices, model=None):
+    """Reuse the existing consented-reference comparison without summing channels into a cancelling waveform.
+
+    Each caller-supplied reference still represents one agreed speaker. Its channel windows contribute to that same
+    reference prototype; this neither grants permission to another speaker nor separates overlapping people.
+    """
     session = ort.InferenceSession(model or voices.MODEL, providers=['CPUExecutionProvider'])
     print_of = lambda piece: voices.embed(session, piece.astype(np.float32) / 32768.0)
     agreed = []
     for path in agreed_voices:
-        recording = voices.audio_from(path, 600)
-        prints = [print_of(recording[a:b]) for a, b in speech_regions(voices, recording, rate * 8)]
+        stream = audio_stream(path)
+        channels = sound_channels(stream)
+        if not channels:
+            raise ValueError('An agreed-voice recording has no audio stream to compare.')
+        prints = []
+        for channel in range(channels):
+            recording = voices.audio_from(path, 600, stream_index=stream['index'], channel_index=channel)
+            prints.extend(print_of(recording[a:b]) for a, b in speech_regions(voices, recording, voices.RATE * 8))
         prints = [vector for vector in prints if vector is not None]
         if prints:
             agreed.append(voices.unit(np.mean(prints, axis=0)))
     agreed = np.array([vector for vector in agreed if vector is not None])
     score = lambda piece: (lambda vector: -1.0 if vector is None or not len(agreed) else float((agreed @ vector).max()))(print_of(piece))
+    return score, int(len(agreed))
+
+
+def silenced_stretches(video, agreed_voices, voice_match, model=None, *, stream_index=None, channel_index=None, prepared_voice=None):
+    """(from, to) seconds of speech in the video by no one who agreed, judged against their recordings. Speakers can
+    follow each other with no pause, so each half second of speech is scored by the 1.5 s windows that cover it and
+    takes the lowest of their scores: a boundary between someone who agreed and someone who did not is silenced."""
+    voices = voices_module()
+    rate = voices.RATE
+    audio = voices.audio_from(video, 4 * 3600, stream_index=stream_index, channel_index=channel_index)
+    if len(audio) >= rate * 4 * 3600:
+        raise ValueError('The video reaches the four-hour speech analysis limit; the whole sound was not proved analyzed, so no copy was made.')
+    if not agreed_voices:
+        # Nobody agreed to be matched, so every stretch of speech is silenced and the speaker model is not needed.
+        return [(first / rate, last / rate) for first, last in speech_regions(voices, audio)], 0
+    score, voices_used = prepared_voice if prepared_voice is not None else agreed_voice_score(voices, agreed_voices, model)
     silenced = []
     for first, last in speech_regions(voices, audio):
         start, end = first / rate, last / rate
@@ -274,7 +298,28 @@ def silenced_stretches(video, agreed_voices, voice_match, model=None, *, stream_
                     silenced[-1] = (silenced[-1][0], stop)
                 else:
                     silenced.append((cell, stop))
-    return silenced, int(len(agreed))
+    return silenced, voices_used
+
+
+def sound_channels(stream):
+    if stream is None:
+        return 0
+    channels = stream.get('channels')
+    layout = stream.get('channel_layout') or {1: 'mono', 2: 'stereo'}.get(channels)
+    if channels not in (1, 2) or layout != {1: 'mono', 2: 'stereo'}.get(channels):
+        raise ValueError('Voice decisions need a known mono/stereo channel layout; unsupported channels cannot be retained from a mono-only absence decision.')
+    return channels
+
+
+def joined_stretches(stretches):
+    """The reported time coverage is a union; the writer still keeps each channel's decisions separate."""
+    joined = []
+    for first, last in sorted(stretches):
+        if joined and first <= joined[-1][1]:
+            joined[-1] = (joined[-1][0], max(last, joined[-1][1]))
+        else:
+            joined.append((first, last))
+    return joined
 
 
 def audio_stream(path):
@@ -349,34 +394,34 @@ def audio_clock(path, stream):
             'layout': layout, 'sample_format': sample_format, 'codec': codec}
 
 
-def silence_audio_options(silenced, clock, analysis_rate):
+def silence_audio_options(silenced, clock, analysis_rate, *, channel_spans=None):
     """Half-open decoded-sample masks, with at most one native sample of outward boundary rounding.
 
     aeval's n counts decoded samples, independent of stream/container PTS. PCM keeps zero samples zero and preserves
     the native precision outside each mask; a new lossy AAC encode can leak across a boundary or alter adjacent sound.
     """
-    spans = []
-    for first, last in silenced:
-        if not (math.isfinite(first) and math.isfinite(last) and 0 <= first < last):
-            raise ValueError('A speech decision has an invalid sample interval.')
-        begin, end = round(first * analysis_rate), round(last * analysis_rate)
-        if abs(first - begin / analysis_rate) > 1e-6 or abs(last - end / analysis_rate) > 1e-6:
-            raise ValueError('A speech decision is not bound to the analyzed sample grid.')
-        start = begin * clock['rate'] // analysis_rate
-        stop = (end * clock['rate'] + analysis_rate - 1) // analysis_rate
-        if start >= clock['decoded_samples'] or stop > clock['decoded_samples'] + math.ceil(clock['rate'] / analysis_rate):
-            raise ValueError('A speech decision extends beyond the decoded source sound.')
-        if start < clock['samples']:
-            spans.append((start, min(stop, clock['samples'])))
-    joined = []
-    for start, stop in sorted(spans):
-        if joined and start <= joined[-1][1]:
-            joined[-1] = (joined[-1][0], max(stop, joined[-1][1]))
-        else:
-            joined.append((start, stop))
-    selected = '+'.join(f'gte(n,{start})*lt(n,{stop})' for start, stop in joined) or '0'
+    decisions = channel_spans if channel_spans is not None else [silenced] * clock['channels']
+    if len(decisions) != clock['channels']:
+        raise ValueError('Every source channel needs its own speech decisions.')
+    expressions = []
+    for channel, stretches in enumerate(decisions):
+        spans = []
+        for first, last in stretches:
+            if not (math.isfinite(first) and math.isfinite(last) and 0 <= first < last):
+                raise ValueError('A speech decision has an invalid sample interval.')
+            begin, end = round(first * analysis_rate), round(last * analysis_rate)
+            if abs(first - begin / analysis_rate) > 1e-6 or abs(last - end / analysis_rate) > 1e-6:
+                raise ValueError('A speech decision is not bound to the analyzed sample grid.')
+            start = begin * clock['rate'] // analysis_rate
+            stop = (end * clock['rate'] + analysis_rate - 1) // analysis_rate
+            if start >= clock['decoded_samples'] or stop > clock['decoded_samples'] + math.ceil(clock['rate'] / analysis_rate):
+                raise ValueError('A speech decision extends beyond the decoded source sound.')
+            if start < clock['samples']:
+                spans.append((start, min(stop, clock['samples'])))
+        selected = '+'.join(f'gte(n,{start})*lt(n,{stop})' for start, stop in joined_stretches(spans)) or '0'
+        expressions.append(f'if({selected},0,val({channel}))')
     # A decoded AAC frame can include samples after the MP4 presentation end. They are padding, not adjacent speech.
-    return ['-af', f"atrim=end_sample={clock['samples']},aeval='if({selected},0,val(ch))':c=same", '-c:a', clock['codec']]
+    return ['-af', f"atrim=end_sample={clock['samples']},aeval='{'|'.join(expressions)}':c=same", '-c:a', clock['codec']]
 
 
 def video_output_clock(grid, audio_rate=None):
@@ -632,6 +677,7 @@ def main():
         raise ValueError('The masked copy must not overwrite its source video.')
     person_tracks = PersonTracks(asked['video'], asked['person_tracks'], out) if asked.get('person_tracks') else None
     selected_audio = audio_stream(asked['video'])
+    audio_channels = sound_channels(selected_audio)
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     faces = Faces(models['detector'], models['recognizer'])
     match = float(asked.get('match') or 0.363)
@@ -639,15 +685,20 @@ def main():
     agreed, without = agreed_prints(faces, asked.get('agreed') or [])
 
     agreed_voices = asked.get('agreed_voices') or []
-    silenced, voices_used = silenced_stretches(asked['video'], agreed_voices, float(asked.get('voice_match') or 0.5),
-        models.get('voice'), stream_index=selected_audio['index']) if selected_audio else ([], 0)
+    voices_used, channel_spans = 0, []
+    prepared_voice = agreed_voice_score(voices_module(), agreed_voices, models.get('voice')) if selected_audio and agreed_voices else None
+    for channel in range(audio_channels):
+        stretches, voices_used = silenced_stretches(asked['video'], agreed_voices, float(asked.get('voice_match') or 0.5),
+            models.get('voice'), stream_index=selected_audio['index'], channel_index=channel, prepared_voice=prepared_voice)
+        channel_spans.append(stretches)
+    silenced = joined_stretches([stretch for channel in channel_spans for stretch in channel])
     sound = ['-c:a', 'copy']
     grid = person_tracks.grid if person_tracks else None
     output_clock = person_tracks.output_clock if person_tracks else []
     clock = None
     if silenced:
         clock = audio_clock(asked['video'], selected_audio)
-        sound = silence_audio_options(silenced, clock, voices_module().RATE)
+        sound = silence_audio_options(silenced, clock, voices_module().RATE, channel_spans=channel_spans)
         if grid is None:
             sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'read-a-videos-shape' / 'do-work'))
             from read_videos_shape import probe_frame_grid

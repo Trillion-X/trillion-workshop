@@ -58,15 +58,18 @@ def unit(values: object) -> np.ndarray | None:
         return None
 
 
-def audio_from(url: str, seconds: int, *, stream_index: int | None = None) -> np.ndarray:
+def audio_from(url: str, seconds: int, *, stream_index: int | None = None, channel_index: int | None = None) -> np.ndarray:
     # A consumer applying sample-relative decisions must decode the same explicit stream it later changes.
     if stream_index is not None and (type(stream_index) is not int or stream_index < 0):
         raise ValueError("The selected audio stream index must be a nonnegative integer.")
+    if channel_index is not None and (stream_index is None or type(channel_index) is not int or channel_index < 0):
+        raise ValueError("A selected audio channel needs an explicit stream and a nonnegative channel index.")
     selected = [] if stream_index is None else ["-map", f"0:{stream_index}"]
     # -t is a presentation-clock limit: a delayed stream can reach it before the requested decoded samples are read.
     # Keep existing general voice discovery unchanged; an explicitly selected consumer gets an exact sample bound.
+    channel = [] if channel_index is None else [f"pan=mono|c0=c{channel_index}"]
     limit = ["-t", str(seconds)] if stream_index is None else [
-        "-af", f"aformat=sample_rates={RATE}:channel_layouts=mono,atrim=end_sample={round(seconds * RATE)}"]
+        "-af", ','.join([*channel, f"aformat=sample_rates={RATE}:channel_layouts=mono", f"atrim=end_sample={round(seconds * RATE)}"])]
     command = [FFMPEG, "-hide_banner", "-loglevel", "error", "-i", url, *selected, "-vn", "-ac", "1", "-ar", str(RATE), *limit, "-f", "s16le", "pipe:1"]
     run = subprocess.run(command, capture_output=True, timeout=max(90, seconds * 2), check=False)
     if run.returncode:
