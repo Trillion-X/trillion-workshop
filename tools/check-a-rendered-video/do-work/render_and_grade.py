@@ -8,7 +8,10 @@ render_seconds_per_second(c, rows, seconds)  value: the render's seconds for eac
     Why (Dec 9 2026, grade_rule:a-short-renders-in-minutes): a 32 s 4k short took far over three minutes to render; the limit is seconds
     of render for each second of piece (6 gives 3 minutes for 32 s), one number in the format's row.
 
-grade_files(c, edit)  value: how many grade files the edit opens that it does not hold by Files identity.
+grade_files(c, edit, files=None)  value: how many grade files the edit opens that it does not hold by Files identity.
+    The version holds a file by its file map (the player's <video>.files.json, the request's `files`): a `lut3d=file=NAME` whose NAME the map holds
+    is held, as the owner holds every file a version names (continue-an-existing-cut filesNamedByLocation: a name the file map does not hold is
+    named by where it lives). Why (Dec 12 2026): the accepted Part 3 head grades by eight relative cube names and its file map holds each by identity.
     A grade is read where the compositor reads it (media-composition video-compose.mjs): a `grade` filter chain, whose `lut3d=file=` must be
     the `${LUT}` placeholder with a `grade_lut_ref` beside it, or a grade operation `{lut, intensity?, spans?}`. Either way the file is named
     by an identity matching the check's `identity` (a regular expression, full match). A chain naming a path, a name or a placeholder with
@@ -68,8 +71,9 @@ def _walk(value, path=''):
             yield from _walk(child, f'{path}[{index}]')
 
 
-def grade_files(c, edit):
+def grade_files(c, edit, files=None):
     held = re.compile(c['identity'])
+    mapped = files if isinstance(files, dict) else {}
     opened, loose = 0, []
     for path, node in _walk(edit):
         grade = node.get('grade')
@@ -84,6 +88,8 @@ def grade_files(c, edit):
                 opened += 1
                 named = found.group('file').strip('\'"')
                 ref = node.get('grade_lut_ref')
+                if named in mapped:
+                    continue
                 if not (named == PLACEHOLDER and isinstance(ref, str) and held.fullmatch(ref)):
                     loose.append({'at': f'{path}.grade', 'opens': named, **({'grade_lut_ref': ref} if ref is not None else {})})
     return len(loose), {'grade_files': opened, 'not_held_by_identity': loose[:40], 'identity': c['identity']}
