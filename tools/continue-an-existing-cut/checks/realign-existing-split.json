@@ -1,0 +1,36 @@
+{
+  "steps": [
+    {
+      "id": "locked-node-dependencies",
+      "run": ["npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"],
+      "seconds": 600
+    },
+    {
+      "id": "realign-existing-split",
+      "run": [
+        "env",
+        "WS4_SPLIT_EVIDENCE={out}/synthetic-split",
+        "node",
+        "--test",
+        "--test-concurrency=1",
+        "--test-reporter=tap",
+        "--test-reporter-destination={out}/realign-existing-split.tap",
+        "tools/continue-an-existing-cut/test/realign-split.test.mjs"
+      ],
+      "seconds": 120
+    },
+    {
+      "id": "existing-edit-and-approval-guards",
+      "run": [
+        "node",
+        "--test",
+        "--test-concurrency=1",
+        "--test-reporter=tap",
+        "--test-reporter-destination={out}/existing-edit-and-approval-guards.tap",
+        "--test-name-pattern=a stack is lined|cut-away shows|an approved part|a failed check|restoring a span|v30 Federer|unchanged|source|atomic",
+        "tools/continue-an-existing-cut/test/prepare-revision.test.mjs"
+      ],
+      "seconds": 180
+    }
+  ]
+}
