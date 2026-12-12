@@ -5,6 +5,8 @@
 // verified candidate to the app's existing quiet-update/rollback owner; it never edits a signed bundle.
 import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
+import { once } from 'node:events';
+import { finished } from 'node:stream/promises';
 import { homedir } from 'node:os';
 import { createWriteStream, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -19,6 +21,7 @@ const WORKFLOW = 'workflow:release-a-mac-app-with-apples-own-tools';
 const OPERATIONS = new Set(['plan', 'prepare-engine', 'release', 'inspect', 'stage']);
 const FIELDS = new Set(['operation', 'engine_commit', 'app_commit', 'workshop_commit', 'actor', 'prior_run', 'computer']);
 const MAX_OUTPUT = 8 * 1024 * 1024;
+const DIAGNOSTIC_TAIL = 64 * 1024;
 
 export function requestOf(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('A release request is an object.');
@@ -112,34 +115,51 @@ export function admissionCommand(paths, argv) {
     '--timeout-seconds', '5400', '--admission-timeout-seconds', '900', '--', ...argv]];
 }
 
-async function admitted(paths, argv, { cwd, env, input = '', log, onStderr = () => {} }) {
-  physical(paths.admission);
-  const [program, args] = admissionCommand(paths, argv);
+// Keep the complete owner log on disk with backpressure, and only bounded diagnostic tails in
+// memory. Rust/Xcode output volume does not terminate the admission supervisor or its workers.
+export async function retainOwnerOutput(child, { log, onStderr = () => {} }) {
   const output = createWriteStream(log, { flags: 'wx', mode: 0o600 });
-  let stdout = '', stderr = '', overflow = false;
-  const child = spawn(program, args, { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] });
-  const collect = (kind, chunk) => {
-    if (overflow) return;
-    const text = chunk.toString('utf8');
-    output.write(text);
-    if (kind === 'stdout') stdout += text; else { stderr += text; onStderr(stderr); }
-    if (Buffer.byteLength(stdout) + Buffer.byteLength(stderr) > MAX_OUTPUT && !overflow) {
-      overflow = true;
-      child.kill('SIGTERM'); // The existing admission owner drains its own workers and releases its claim.
-    }
-  };
-  child.stdout.on('data', chunk => collect('stdout', chunk));
-  child.stderr.on('data', chunk => collect('stderr', chunk));
+  let logError = null;
+  output.on('error', error => { logError ??= error; });
+  const logFinished = finished(output);
+  logFinished.catch(() => {}); // Retain an early write error until the existing owner has ended.
+  const tails = { stdout: Buffer.alloc(0), stderr: Buffer.alloc(0) };
+  const bytes = { stdout: 0, stderr: 0 };
   const ended = new Promise((resolveEnd, reject) => {
     child.once('error', reject);
     child.once('close', (code, signal) => resolveEnd({ code, signal }));
   });
+  ended.catch(() => {});
+  const collect = async (kind, stream) => {
+    for await (const chunk of stream) {
+      bytes[kind] += chunk.length;
+      tails[kind] = Buffer.concat([tails[kind], chunk]).subarray(-DIAGNOSTIC_TAIL);
+      if (kind === 'stderr') onStderr(tails.stderr.toString('utf8'));
+      if (!logError && !output.destroyed) {
+        try { if (!output.write(chunk)) await once(output, 'drain'); }
+        catch (error) { logError ??= error; }
+      }
+    }
+  };
+  await Promise.all([collect('stdout', child.stdout), collect('stderr', child.stderr)]);
+  const endedBy = await ended;
+  output.end();
+  await logFinished.catch(error => { logError ??= error; });
+  if (logError) throw new Error('The existing release owner ended, but its complete log could not be retained: ' + logError.message);
+  return { ...endedBy, stdout: tails.stdout.toString('utf8'), stderr: tails.stderr.toString('utf8'),
+    stdout_truncated: bytes.stdout > DIAGNOSTIC_TAIL, stderr_truncated: bytes.stderr > DIAGNOSTIC_TAIL };
+}
+
+async function admitted(paths, argv, { cwd, env, input = '', log, onStderr = () => {} }) {
+  physical(paths.admission);
+  const [program, args] = admissionCommand(paths, argv);
+  const child = spawn(program, args, { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] });
+  const retained = retainOwnerOutput(child, { log, onStderr });
   child.stdin.on('error', () => {}); // A refusing native owner may close stdin before reading.
   child.stdin.end(input);
-  const endedBy = await ended.finally(() => output.end());
-  if (overflow) throw new Error('The release exceeded its bounded output; inspect its retained owner log.');
-  if (endedBy.code !== 0) throw new Error('The existing release owner ended with ' + String(endedBy.code ?? endedBy.signal) + '; inspect ' + log + '.');
-  return { stdout, stderr };
+  const done = await retained;
+  if (done.code !== 0) throw new Error('The existing release owner ended with ' + String(done.code ?? done.signal) + '; inspect ' + log + '.');
+  return done;
 }
 
 async function verifyEngine(input, paths) {
@@ -165,6 +185,10 @@ export function releaseInput(input, app, workshop, carry) {
 }
 
 export function checkedRelease(input, context, app) {
+  // The current check-the-release owner emits seven checks for our one helper entitlement:
+  // accepted notarization, stapled app and DMG, deep codesign, Gatekeeper app and DMG, and
+  // Contents/Helpers/trillion's allow-unsigned-executable-memory entitlement. Native answer
+  // acceptance remains the owner; this adapter only consumes its completed, held evidence.
   const selected = context?.answers?.selected?.['check-the-release'];
   const checked = selected?.answer;
   if (context?.protocol !== 'native-workflow-context/1' || context.workflow !== WORKFLOW ||
@@ -263,6 +287,7 @@ export async function runRelease(given, { home = homedir(), platform = process.p
   const done = await admitted(paths, [paths.wf, 'start', WORKFLOW, '-'], {
     cwd: clones.app, env, input: JSON.stringify(nativeInput), log, onStderr: saveRun,
   });
+  if (done.stdout_truncated) throw new Error('The native release ended with a result larger than its bounded receipt; reconcile the complete retained log.');
   const nativeResult = JSON.parse(done.stdout);
   if (typeof nativeResult.run !== 'string' || typeof nativeResult.status !== 'string') throw new Error('The native release returned no run identity and state; inspect its retained log.');
   saveRun('run ' + nativeResult.run);

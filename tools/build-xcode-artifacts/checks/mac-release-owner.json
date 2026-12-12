@@ -11,6 +11,18 @@
       "env": {
         "TRILLION_PROVE_MAC_RELEASE_INPUT": "{\"operation\":\"plan\",\"engine_commit\":\"e11aaa4ba87e8b3a9e30efddb8d7b6710d45cd5e\",\"app_commit\":\"e48fd5d95c04d5b069472d789b265de50d65f7f6\",\"workshop_commit\":\"1657192b4081594cc25bd0b8c90374157025a022\",\"actor\":\"ai:chatgpt-7c14dbe54da4-on-cloud\"}"
       }
+    },
+    {
+      "id": "derive-package-files-from-current-owner",
+      "run": [
+        "node",
+        "--input-type=module",
+        "-e",
+        "import {packageFilesAfter} from './test-helpers/write-package-files.mjs'; import {execFileSync} from 'node:child_process'; import {writeFileSync} from 'node:fs'; const base='92220dccb51b336a35b9a7d81cd45f41742ce6cc'; const made=packageFilesAfter({repo:process.cwd(),base,ref:'HEAD'}); const from=JSON.parse(execFileSync('git',['show',base+':package-files.json'],{maxBuffer:4*1024*1024})); const to=JSON.parse(made); const changed=[...new Set([...Object.keys(from),...Object.keys(to)])].filter(id=>JSON.stringify(from[id])!==JSON.stringify(to[id])); if(changed.length!==1||changed[0]!=='tool:release-a-mac-app-from-published-source')throw new Error('unexpected package delta: '+JSON.stringify(changed)); writeFileSync(process.argv[1],made); writeFileSync(process.argv[2],JSON.stringify({base,changed,closure:to[changed[0]]},null,2)+'\\n');",
+        "{out}/package-files.json",
+        "{out}/package-closure.json"
+      ],
+      "seconds": 300
     }
   ]
 }

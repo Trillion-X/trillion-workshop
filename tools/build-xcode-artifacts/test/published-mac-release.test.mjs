@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, symlinkSync, rmSync, realpathSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, symlinkSync, rmSync, realpathSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { requestOf, makeUnder, sourceOrigin, admissionCommand, releaseInput, checkedRelease, runRelease } from '../build/release-a-mac-app.mjs';
+import { spawn } from 'node:child_process';
+import { requestOf, makeUnder, sourceOrigin, admissionCommand, releaseInput, checkedRelease, runRelease, retainOwnerOutput } from '../build/release-a-mac-app.mjs';
 
 const request = () => ({ operation: 'plan', app_commit: 'a'.repeat(40), engine_commit: 'b'.repeat(40),
   workshop_commit: 'c'.repeat(40), actor: 'ai:test-release', prior_run: 'prior-native-run' });
@@ -93,4 +94,23 @@ test('the current Mac resolves the declared release, native config, admission an
   assert.equal(result.operation, 'plan');
   assert.equal(result.workflow, 'workflow:release-a-mac-app-with-apples-own-tools');
   for (const role of ['app', 'engine', 'workshop']) assert.match(result.sources[role].commit, /^[0-9a-f]{40}$/);
+});
+
+// This is an output-transport test, with no release, signing key, or admission claim.
+test('a large successful owner log is streamed fully without terminating work or retaining it all in memory', async () => {
+  const folder = realpathSync(mkdtempSync(join(tmpdir(), 'mac-release-log-')));
+  try {
+    const log = join(folder, 'owner.log'), count = 9 * 1024 * 1024;
+    const script = "process.stdout.write(Buffer.alloc(" + count + ",120));process.stderr.write(Buffer.alloc(" + count + ",121));process.stdout.write('finished-successfully');";
+    const child = spawn(process.execPath, ['-e', script], { stdio: ['ignore', 'pipe', 'pipe'] });
+    const result = await retainOwnerOutput(child, { log });
+    assert.equal(result.code, 0);
+    assert.equal(result.signal, null);
+    assert.equal(statSync(log).size, 2 * count + Buffer.byteLength('finished-successfully'));
+    assert.equal(result.stdout_truncated, true);
+    assert.equal(result.stderr_truncated, true);
+    assert.equal(Buffer.byteLength(result.stdout), 64 * 1024);
+    assert.equal(Buffer.byteLength(result.stderr), 64 * 1024);
+    assert.ok(result.stdout.endsWith('finished-successfully'));
+  } finally { rmSync(folder, { recursive: true, force: true }); }
 });
