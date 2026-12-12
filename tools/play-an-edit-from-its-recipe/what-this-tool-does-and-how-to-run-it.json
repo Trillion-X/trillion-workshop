@@ -161,11 +161,26 @@
             },
             "feedback_database": {
               "type": "string",
-              "description": "Optional (add --feedback-database DB, with person_header): the held database whose seeds table keeps each comment typed on the full view, as review:<client id> with came_from {source: review-player, sender, piece, ref, version, seconds}."
+              "description": "Optional (add --feedback-database DB): the held database whose seeds table keeps each comment typed on the full view, as review:<client id> with came_from {source: review-player, sender, piece, ref, version, seconds}. Comment writes require the signed pass from pass_keys or the front door's person_header. This does not select the workflow progress database."
+            },
+            "runs_database": {
+              "type": "string",
+              "pattern": "^[a-z0-9_]+$",
+              "description": "Optional (add --runs-database DB): the explicitly chosen held database whose wf_runs and original calendar tasks supply workflow progress. Use the canonical workflow owner's recorded database; never infer it from feedback_database or the piece database. When omitted, workflow progress is reported as unavailable."
             },
             "pass_keys": {
               "type": "string",
               "description": "Optional (add --pass-keys URL, and --pass-issuer and --pass-audience): the https address of the front door sign-in's public key list. Every request must then carry that sign-in's session pass (Authorization: Bearer), checked by signature; a comment names the pass's person. For a player a front door on another computer passes requests to."
+            },
+            "pass_issuer": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Optional (add --pass-issuer ISSUER, with pass_keys): the exact expected issuer of the front door's signed session pass. Required by the CLI when client_access is supplied; use the existing sign-in owner's declared issuer."
+            },
+            "pass_audience": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Optional (add --pass-audience AUDIENCE, with pass_keys): the exact expected audience of the front door's signed session pass. Required by the CLI when client_access is supplied; use the existing sign-in owner's declared audience."
             },
             "pass_admit": {
               "type": "string",
@@ -199,7 +214,7 @@
             "the Files stream program and a released Files read label for the piece",
             "a web browser that plays H.264 and VP9 with alpha"
           ],
-          "say": "This runs on the person's own computer, from the root of the Workshop checkout, and keeps running: start it in the background, read the first line for the url, and put the url on the person's screen only from the workflow's person-sees step, after the checks stamp passes. A new version reaches the open page by POST /head on that url, called by the workflow whose fires_when matches the piece's ref move; never poll. Tell the person the picture and sound are a 540p preview, that a source shown as local only is not kept in Files, and that the full size is made once, when they accept."
+          "say": "This runs on the person's own computer, from the root of the Workshop checkout, and keeps running: start it in the background, read the first line for the url, and put the url on the person's screen only from the workflow's person-sees step, after the checks stamp passes. The run template contains the required arguments; append each supplied optional argument using its input description. Preserve an explicit runs_database as --runs-database and an explicit client_access file as --client-access, together with the supplied --pass-keys, --pass-issuer and --pass-audience. Never invent or infer the workflow database, client or team binding. A new version reaches the open page by POST /head on that url, called by the workflow whose fires_when matches the piece's ref move; never poll. Tell the person the picture and sound are a 540p preview, that a source shown as local only is not kept in Files, and that the full size is made once, when they accept."
         },
         "verify": [
           {

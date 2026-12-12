@@ -44,6 +44,7 @@
         "tools/play-an-edit-from-its-recipe/test/client-access.test.mjs",
         "tools/play-an-edit-from-its-recipe/test/task-progress-owner.test.mjs",
         "tools/play-an-edit-from-its-recipe/test/row-listener-startup.test.mjs",
+        "tools/play-an-edit-from-its-recipe/test/explicit-config-descriptor.test.mjs",
         "tools/see-what-is-being-worked-on/task-page/test/read-task-page.test.mjs"
       ],
       "seconds": 300
