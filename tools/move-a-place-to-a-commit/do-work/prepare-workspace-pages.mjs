@@ -1,6 +1,5 @@
 import { lstat, mkdir, mkdtemp, realpath, rename } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 // The pin workflow calls this after laying packages. Build outside the place,
@@ -12,7 +11,8 @@ export async function prepareWorkspacePages(place) {
   const builder = join(tools, 'workspace-pieces/scripts/build-owned-workspace-pages.mjs');
   if (!await lstat(builder).catch(error => { if (error.code !== 'ENOENT') throw error; })) return { skipped: true };
   const { buildOwnedWorkspacePages } = await import(pathToFileURL(builder).href);
-  const stage = await mkdtemp(join(tmpdir(), 'workshop-owned-pages-'));
+  // Stage beside the checkout so publishing by rename stays on the same mount.
+  const stage = await mkdtemp(join(dirname(place), '.workshop-owned-pages-'));
   const compiled = await buildOwnedWorkspacePages(place, stage);
   const plans = await Promise.all(compiled.owners.map(async owner => {
     const tool = join(tools, owner);
