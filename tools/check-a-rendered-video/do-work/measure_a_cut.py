@@ -19,6 +19,9 @@ The request:
   cut_words    the edit's own words in the cut's seconds (a path or the JSON): [{text, start, end, line_db?}] or {words: [...]} (the
                cutter's words.json); read by caption_sync, breath_s and room_join. A word without text, start and end makes those
                checks not run, named
+  files        the version's file map (its path or the JSON): read by grade_files_not_held_by_identity, else the <stem>.files.json beside <stem>.edit.json
+  framing_reasons  [{segments: [span ids], why}]: the plan's reason a recording is shown at more than one framing (a wide then a close as a beat),
+               read by same_recording_framing with each span's own `framing.why`
   timings      the run's timings.jsonl (its path, or the rows): read by render_seconds_per_second
   geometry, framing, edit  the cutter's geometry.json, framing.json and edit.json (paths or the JSON); framing and edit are read
                beside geometry.json when not given
@@ -800,6 +803,17 @@ def cut_picture_detail(c, url, framing, timeline, size, read=None):
 COLOURS = {'black': (0, 0, 0), 'white': (255, 255, 255)}
 
 
+def version_files(ctx, edit_given):
+    """the version's file map: the request's `files`, else the <stem>.files.json the player wrote beside <stem>.edit.json, else None"""
+    if ctx.get('files') is not None:
+        return loaded(ctx['files'], 'files')
+    if isinstance(edit_given, str) and edit_given.endswith('.edit.json'):
+        beside = Path(edit_given[:-len('.edit.json')] + '.files.json')
+        if beside.is_file():
+            return json.loads(beside.read_text())
+    return None
+
+
 def cutter_files(ctx):
     """{geometry, framing, edit}: the request's, else the cutter's framing.json and edit.json beside its geometry.json"""
     import same_recording
@@ -1088,7 +1102,7 @@ def measure(c, cut, ctx):
         given = cutter_files(ctx)['edit']
         if not given:
             raise Refused('grade_files_not_held_by_identity reads the cut\'s edit (the request\'s edit, else edit.json beside its geometry.json); neither is given')
-        return render_and_grade.grade_files(c, loaded(given, 'edit'))
+        return render_and_grade.grade_files(c, loaded(given, 'edit'), version_files(ctx, given))
     if kind == 'edit_opens_as_tracks':
         import edit_tracks
         given = cutter_files(ctx)['edit']
@@ -1103,7 +1117,7 @@ def measure(c, cut, ctx):
         cutter = cutter_files(ctx)
         try:
             if kind == 'same_recording_framing':
-                return same_recording.framing(c, cutter['geometry'], cutter['framing'], cutter['edit'])
+                return same_recording.framing(c, cutter['geometry'], cutter['framing'], cutter['edit'], ctx.get('framing_reasons'))
             width, height = cut.probe()['width'], cut.probe()['height']
             boxes = c.get('boxes') or {}
             return same_recording.look(c, cutter, lambda frames: picture_stats(cut.url, frames),
@@ -1231,7 +1245,7 @@ def run(req, work):
             script, script_from = '', 'none'
     ctx = {'timeline': timeline, 'script': script, 'script_from': script_from,
            'spoken_forms': from_rows(req.get('spoken_forms') or {}, rows), 'geometry': req.get('geometry'), 'framing': req.get('framing'),
-           'edit': req.get('edit'), 'timings': req.get('timings'), 'spec_handed': req.get('spec') is not None, 'files_stream': req.get('files_stream')}
+           'edit': req.get('edit'), 'timings': req.get('timings'), 'files': req.get('files'), 'framing_reasons': req.get('framing_reasons'), 'spec_handed': req.get('spec') is not None, 'files_stream': req.get('files_stream')}
     for key, read in (('events', lambda: overlay_events(req.get('spec'))), ('cut_words', lambda: edit_words(req.get('cut_words')))):
         try:
             ctx[key] = read()
@@ -1334,7 +1348,7 @@ def canonical(value):
 # segment check measures only the segments whose recipe changed. Kept in request.reuse.folder, else the run's work place
 # (WF_WORK_PLACE, which wf gives the program of a step) under .kept-results/measure-a-cut; with neither nothing is kept or reused.
 KEPT_KEY = b'measure-a-cut kept 1'
-KEPT_INPUTS = ('timeline', 'spec', 'cut_words', 'geometry', 'framing', 'edit', 'timings', 'script', 'spoken_forms', 'stage', 'word_timer')
+KEPT_INPUTS = ('timeline', 'spec', 'cut_words', 'geometry', 'framing', 'edit', 'timings', 'files', 'framing_reasons', 'script', 'spoken_forms', 'stage', 'word_timer')
 
 
 def content_identity(value):
