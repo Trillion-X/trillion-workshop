@@ -21,7 +21,7 @@ const service = /^[A-Za-z0-9@._-]+\.service$/;
 const q = value => `'${String(value).replaceAll("'", "'\\''")}'`;
 const phaseKeys = [...SSH_START_FIELDS, 'phase', 'call_id', 'request', 'operation'];
 
-export function sshRunner(host, keyFile, knownHostsFile, { proxy = process.env.HTTPS_PROXY, spawnImpl = spawn, before = async () => {}, milliseconds = 150000 } = {}) {
+export function sshRunner(host, keyFile, knownHostsFile, { proxy = process.env.HTTPS_PROXY, spawnImpl = spawn, before = async () => {}, milliseconds = 150000, deadline = Infinity, now = Date.now } = {}) {
   checkedHost(host);
   const options = { ...host, adminKeyFile: keyFile, knownHostsFile, proxy: proxy ?? null };
   const args = administrationArguments(options);
@@ -29,6 +29,7 @@ export function sshRunner(host, keyFile, knownHostsFile, { proxy = process.env.H
     if (machine.address !== host.address) throw refuse('The renderer tried to reach a host other than the bound computer.');
     await before();
     return new Promise((done, fail) => {
+      if (now() >= deadline) { fail(refuse('The worker deadline passed before SSH could launch.')); return; }
       const child = spawnImpl('ssh', [...args, command], { stdio: ['pipe', 'pipe', 'pipe'] });
       let out = '', size = 0, settled = false;
       const timer = setTimeout(() => child.kill('SIGKILL'), milliseconds);
@@ -125,7 +126,7 @@ export function createWorker(start, { keyFile, door, loadSource = openSource, ru
       mkdirSync(store, { recursive: true });
       copyFileSync(start.artifact, join(store, start.artifact_identity.slice(3)));
     }
-    const run = runFactory(start.host, held, known, { before: async () => {
+    const run = runFactory(start.host, held, known, { deadline: start.session_deadline_ms, now, before: async () => {
       if (now() >= start.session_deadline_ms) throw refuse('The worker deadline passed; read back before another apply.');
       if (phase === 'inspect') {
         if (!door) throw refuse('Inspection needs the canonical row verifier before SSH.');

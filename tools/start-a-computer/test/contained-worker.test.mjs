@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { makeHashCodeHexFromBytes, makeHashCodeHexFromJson } from '../../content-identity/read-data/identity.mjs';
 import { engineScopeForEdit } from '../do-work/start-a-computer.mjs';
-import { createWorker, requestIdentity } from '../do-work/contained-ssh-worker.mjs';
+import { createWorker, requestIdentity, sshRunner } from '../do-work/contained-ssh-worker.mjs';
 
 const renderer = 'cd412189c5a1a2720305752170beaf90f79e57fe', baseline = 'b'.repeat(40), old = 'a'.repeat(40), next = 'c'.repeat(40);
 const sourceIdentity = `1f:${'3'.repeat(64)}`, oldHash = '1'.repeat(64), bytes = Buffer.from('synthetic prebuilt executable\n'), artifactIdentity = makeHashCodeHexFromBytes(bytes);
@@ -66,6 +66,7 @@ export async function applyAComputerRow(request,{run}) { await run(request.machi
   const loadSource = async () => ({ folder, archive: async (_pin, destination) => { assert.equal(destination, join(folder, 'renderer')); await import('node:fs').then(fs => fs.symlinkSync(tree, destination, 'dir')); } });
   const runFactory = (_host, actualKey, _known, options) => {
     assert.equal(actualKey, key);
+    assert.equal(options.deadline, start.session_deadline_ms); assert.equal(typeof options.now, 'function');
     return async (_machine, command) => {
       await options.before(); commands.push(command);
       if (inspection) {
@@ -113,6 +114,17 @@ test('a fresh otherwise-valid proof returned after the absolute session deadline
     assert.equal(w.commands.length, 0); assert.equal(w.observations.length, 1);
     assert.equal(w.observations[0].input.deadline_ms, w.start.session_deadline_ms);
   });
+});
+
+test('the real runner rechecks the absolute deadline after the proof hook continuation and before spawn', async () => {
+  let clock = 9, spawned = 0;
+  const run = sshRunner({ address: '192.0.2.7', ssh_port: 22, admin_user: 'root', host_key: 'ssh-ed25519 AAAA' }, '/synthetic/key', '/synthetic/known_hosts', {
+    proxy: null, deadline: 10, now: () => clock,
+    before: async () => { assert.ok(clock < 10); queueMicrotask(() => { clock = 11; }); },
+    spawnImpl: () => { spawned++; assert.fail('expired runner spawned SSH'); },
+  });
+  await assert.rejects(run({ address: '192.0.2.7' }, 'fixed-read'), /deadline passed before SSH could launch/);
+  assert.equal(spawned, 0);
 });
 
 test('each phase command proves the live row hold afresh, with row identity switched only for apply', async t => {
