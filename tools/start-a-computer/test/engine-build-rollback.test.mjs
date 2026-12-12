@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { engineBuildFile } from '../do-work/render-what-a-computer-runs.mjs';
 import { engineRollbackWrites, putBackTheFiles, readsOnly } from '../do-work/start-a-computer.mjs';
@@ -41,7 +40,8 @@ test('the read-only plan admits only the exact binary-hash read and withholds ex
 });
 
 test('a forced downstream failure restores actual Compose bytes and the real generated rollback shell verifies the prior binary', async t => {
-  const directory=realpathSync(mkdtempSync(join(tmpdir(),'engine-rollback-')));t.after(()=>rmSync(directory,{recursive:true,force:true}));
+  // The engine-owned tool TMPDIR can contain spaces; this owner's directory DATA deliberately cannot.
+  const directory=realpathSync(mkdtempSync('/tmp/engine-rollback-'));t.after(()=>rmSync(directory,{recursive:true,force:true}));
   const bin=join(directory,'bin');mkdirSync(bin);
   const current=build(directory),prior={...current,engine_commit:'1'.repeat(40),engine_sha256:OLD};
   const file=engineBuildFile(current),oldFile=engineBuildFile(prior),backup=`${file.path}.bak-fixture`;
