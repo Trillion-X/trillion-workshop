@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
-import { hash, correctedDefinition, correctedInputSchema } from '../do-work/correct-checks-read-bindings.mjs';
+import { hash, correctedDefinition, correctedInputSchema, applyCorrection } from '../do-work/correct-checks-read-bindings.mjs';
 import { admittedSource, checkedRequest, readReviewedPayload, reviewedPartHashes, REVIEWED_CLAIM_GUARD, runCorrection } from '../do-work/correct-a-stored-step-on-this-computer.mjs';
 
 const source = { commit: 'a'.repeat(40), files: [] };
@@ -138,6 +138,32 @@ function privateFixture() {
   keep(payload);
   return { ...f, top, root, privatePath, requestPath, payload, keep, cleanup: () => rmSync(top, { recursive: true, force: true }) };
 }
+
+test('a private apply records its verified immutable source identity, never a nonexistent public correction path', async () => {
+  const f = privateFixture();
+  try {
+    const loaded = readReviewedPayload(f.requestPath, f.root);
+    const result = await runCorrection('apply', loaded.request, { ...f.deps, source: { ...source, private_input: loaded.private_input }, loadRule: loaded.loadRule });
+    assert.equal(result.outcome, 'verified_committed');
+    const provenance = f.current().source.fixture_correction;
+    assert.equal(provenance.source_identity, loaded.private_input.identity);
+    assert.equal(Object.hasOwn(provenance, 'source_path'), false);
+    assert.equal(f.current().source.prior, 'preserved');
+    assert.equal(provenance.by, f.request.by);
+    assert.equal(f.writes(), 1);
+  } finally { f.cleanup(); }
+});
+
+test('an invalid private source identity is refused before any read or write', async () => {
+  const f = graphFixture();
+  for (const source_identity of [null, '', '1f:not-a-hash', '12:' + 'a'.repeat(64), 'a'.repeat(64)]) {
+    await assert.rejects(applyCorrection({ database: f.request.database, by: f.request.by, rule: f.rule, source_identity }, { sqlRows: () => { throw new Error('SQL must not run'); } }), /verified_correction_source_identity_required/);
+  }
+  for (const identity of [undefined, null, 'not-an-identity']) {
+    await assert.rejects(runCorrection('apply', f.request, { ...f.deps, source: { ...source, private_input: { identity } } }), /verified_private_correction_required/);
+  }
+  assert.equal(f.calls.length, 0);
+});
 
 test('a committed private reference verifies complete bytes, exact rule and original head before admission', () => {
   const f = privateFixture();

@@ -58,6 +58,8 @@ test('explicit apply delegates the unchanged full-row CAS, preserves other conte
   assert.equal(result.mode, 'apply'); assert.equal(result.applied.changed, true); assert.equal(result.read_back, true); assert.equal(f.writes(), 1);
   assert.deepEqual(f.current().definition.steps[1], before.definition.steps[1]);
   assert.deepEqual(f.current().input_schema, before.input_schema); assert.equal(f.current().source.original, 'preserved');
+  assert.equal(f.current().source.fixture_correction.source_path, 'tools/workflows/corrections/fixture.json');
+  assert.equal(Object.hasOwn(f.current().source.fixture_correction, 'source_identity'), false);
   const update = f.calls.find(call => call.statements?.[1].sql.startsWith('update ')).statements[1];
   assert.match(update.sql, /definition=\$4::jsonb and input_schema is not distinct from \$7::jsonb and source is not distinct from \$5::jsonb/);
   assert.equal(result.after_definition_sha256, hash(f.current().definition));

@@ -152,6 +152,7 @@ export async function runCorrection(mode, input, { source, ask, loadRule = corre
   const request = checkedRequest(input);
   if (!source || !COMMIT.test(source.commit ?? '') || !Array.isArray(source.files)) throw new Error('native_reviewed_source_admission_required');
   if (source.private_input && !request.reviewed_head) throw new Error('exact_reviewed_recipe_head_required');
+  if (source.private_input && !IDENTITY.test(source.private_input.identity ?? '')) throw new Error('verified_private_correction_required');
   const rule = loadRule(request.correction_name);
   const { name, ...rawRule } = rule;
   if (name !== request.correction_name || hash(rawRule) !== request.rule_sha256) throw new Error('reviewed_rule_differs');
@@ -198,7 +199,8 @@ export async function runCorrection(mode, input, { source, ask, loadRule = corre
   };
   try {
     // All mutation SQL, source/schema preservation, full-row CAS and verification remain the unchanged owner's.
-    const applied = await applyCorrection({ database: request.database, by: request.by, rule }, { sqlRows: rows });
+    const applied = await applyCorrection({ database: request.database, by: request.by, rule,
+      ...(source.private_input ? { source_identity: source.private_input.identity } : {}) }, { sqlRows: rows });
     return { ...base, ...snapshot(before), mutation_attempted: mutationAttempted, confirmed: true,
       outcome: applied.changed ? 'verified_committed' : 'verified_already_current', applied, read_back: true,
       after_definition_sha256: hash(current.definition), after_input_schema_sha256: hash(current.input_schema),
