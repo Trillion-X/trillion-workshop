@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import vm from 'node:vm';
+import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
+import { startPlayer } from '../do-work/play-an-edit.mjs';
 const html = readFileSync(new URL('../do-work/player.html', import.meta.url), 'utf8');
 const script = html.split('<script type="module">')[1].split('</script>')[0].replace(/^if \(named\.piece[^\n]*$/m, '');
 const identity = letter => '1f:' + letter.repeat(64);
@@ -45,7 +49,47 @@ test('the actual history control opens choices and selects a version or live lin
   assert.equal(h.choose.open, false);
   await h['choose-version'].fire('click'); await settle();
   h.refs.value = 'main'; await h.refs.fire('change');
-  assert.equal(h.location.search, '?piece=forehand');
+  assert.equal(h.location.search, '?piece=forehand&ref=main');
+});
+
+test('Current version reaches main when the actual server starts the same piece on another ref', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'player-current-ref-'));
+  const edit = JSON.stringify({ encode: { width: 1080, height: 1920, fps: '30/1' },
+    spine: { segments: [{ id: 'one', kind: 'clip', source: 'fixture.mp4', in: 0, out: 1, frames: 30 }] } });
+  const asked = [];
+  let server;
+  try {
+    const reads = {
+      readHead: ({ piece, ref }) => {
+        asked.push(ref);
+        return { thing: 'project_folder:' + piece, ref, head: identity(ref === 'main' ? 'a' : 'b'), generation: 1,
+          parent: null, parentEditIdentity: null, files: {}, editIdentity: makeHashCodeHexFromBytes(Buffer.from(edit)) };
+      },
+      readSmall: () => Buffer.from(edit),
+      startStream: async () => ({ address: id => id, stop() {} }),
+      previewSegments: async ({ cache }) => {
+        const out = join(cache, 'fixture.mp4');
+        writeFileSync(out, 'fixture');
+        return { out, segments: 1, segments_reused: 1, rendered: [], flat_reused: true, bytes: 7, mbps: 0.1 };
+      },
+      ask: async () => [],
+      listen: () => ({ stop() {} }),
+    };
+    const player = await startPlayer({ database: 'fixture', piece: 'forehand', ref: 'try/one',
+      cache: join(folder, 'forehand', 'preview-cache') }, reads);
+    server = player.server;
+    assert.equal(player.state.head, identity('b'));
+    const h = page(async () => choices, () => true, 'try/one');
+    await h['choose-version'].fire('click'); await settle();
+    h.refs.value = 'main'; await h.refs.fire('change');
+    const response = await fetch(player.url + 'plan.json' + h.location.search);
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).head, identity('a'), 'the selected main head reaches the actual HTTP ref resolver');
+    assert.deepEqual(asked, ['try/one', 'main']);
+  } finally {
+    server?.closeAllConnections(); server?.close();
+    rmSync(folder, { recursive: true, force: true });
+  }
 });
 
 test('a version read failure can be retried and never leaves old selectable rows looking current', async () => {

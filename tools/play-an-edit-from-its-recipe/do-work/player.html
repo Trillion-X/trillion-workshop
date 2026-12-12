@@ -379,7 +379,7 @@ function enableVersionChoices({ main, piece, ref, version, read, beforeNavigate 
     if (!value) return;
     choose.close();
     if (!beforeNavigate()) return;
-    location.search = `?piece=${encodeURIComponent(piece)}${value === 'main' ? '' : `&ref=${encodeURIComponent(value)}`}`;
+    location.search = `?piece=${encodeURIComponent(piece)}&ref=${encodeURIComponent(value)}`;
   };
   refs.addEventListener('change', () => open(refs.value));
   versions.addEventListener('change', () => open(versions.value));
