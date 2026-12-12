@@ -76,11 +76,13 @@ function readLabelFor(piece, caller) {
 // A comment typed on the full view is kept as one seed: a row of the owner's own `seeds` table (id, words, came_from, at,
 // kept_at), the table and columns the shared composer keeps a message in (messages-screen send-to-seeds.json) and a chat
 // message is kept in, so whatever acts on seeds takes it from there. The id is review:<client id>, so the same comment sent
-// again answers the row already held. The person is never read from the body: it is the header the front door sets after
+// again answers the row already held only if its words, target and signed-in person are the same. The received time and
+// proxy host can differ on a retry; they never redefine the comment. A reused id with a different payload is a conflict,
+// not confirmation of the new words. The person is never read from the body: it is the header the front door sets after
 // sign-in (`--person-header`), and a request without it keeps nothing.
 export const FEEDBACK_SQL = 'with ins as (insert into seeds (id, words, came_from, at, kept_at) values ($1, $2, $3::jsonb, $4::timestamptz, now()) '
-  + 'on conflict (id) do nothing returning id, kept_at) select id, kept_at::text as kept_at from ins '
-  + 'union all select id, kept_at::text as kept_at from seeds where id = $1 and not exists (select 1 from ins)';
+  + 'on conflict (id) do nothing returning id, kept_at) select id, kept_at::text as kept_at, true as matches from ins '
+  + "union all select id, kept_at::text as kept_at, (words = $2 and (came_from - 'at' - 'host') = ($3::jsonb - 'at' - 'host')) as matches from seeds where id = $1 and not exists (select 1 from ins)";
 export const FEEDBACK_WORDS_MOST = 4000;
 const refused = (status, message) => Object.assign(new Error(message), { status });
 
@@ -93,7 +95,7 @@ export function feedbackRow(asked, { person, at = new Date(), host = '' }) {
   if (!/^[A-Za-z0-9-]{8,64}$/.test(asked.client_id ?? '')) throw refused(400, 'client_id is 8 to 64 letters, digits or dashes, made once by the page for each comment.');
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(asked.piece ?? '')) throw refused(400, 'piece is the part after project_folder:.');
   if (!/^1f:[0-9a-f]{64}$/.test(asked.version ?? '')) throw refused(400, 'version is the version on the screen, 1f: and 64 hex digits.');
-  if (asked.ref !== undefined && !/^[A-Za-z0-9][A-Za-z0-9._\/-]*$/.test(asked.ref)) throw refused(400, 'ref is a ref name such as main, or the version id.');
+  if (asked.ref !== undefined && !/^[A-Za-z0-9][A-Za-z0-9._\/-]*$/.test(asked.ref) && !/^1f:[0-9a-f]{64}$/.test(asked.ref)) throw refused(400, 'ref is a ref name such as main, or the version id.');
   const seconds = Number(asked.seconds);
   if (asked.seconds === undefined || asked.seconds === null || !Number.isFinite(seconds) || seconds < 0) throw refused(400, 'seconds is the position in the video, 0 or more.');
   const when = at.toISOString();
@@ -1069,7 +1071,8 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
           const person = signedIn ? signedIn.person : request.headers[personHeader.toLowerCase()];
           const row = feedbackRow(asked, { person, host: request.headers['x-forwarded-host'] ?? request.headers.host ?? '' });
           const kept = (await (reads?.write ?? writeDatabase)(feedbackDatabase, FEEDBACK_SQL, row.params))[0];
-          if (!kept?.id) { json(response, 502, { error: `${feedbackDatabase} answered without the comment's row.` }); return; }
+          if (kept?.matches === false) { json(response, 409, { error: 'This comment id already belongs to different words, a different moment, or another person.' }); return; }
+          if (kept?.id !== row.id || kept?.matches !== true) { json(response, 502, { error: `${feedbackDatabase} did not confirm this exact comment.` }); return; }
           json(response, 200, { id: kept.id, kept_at: kept.kept_at });
         } catch (error) { json(response, error.status ?? 500, { error: error.message }); }
       } else if (url.pathname === '/progress.json') {
@@ -1192,3 +1195,4 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     process.exit(1);
   }
 }
+

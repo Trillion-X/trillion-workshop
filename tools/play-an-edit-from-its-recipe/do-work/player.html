@@ -178,6 +178,58 @@ function exportAction({ piece, head }) {
   return action;
 }
 
+// One comment keeps the target the person was viewing when they began it. A newer head may arrive while they type; it
+// never changes that target. Once a send has an unknown result, its words and client id are kept together for the retry.
+// The server checks that an existing id means the same payload before acknowledging it. A lost response is not a refusal.
+async function enableComments({ main, piece, ref, version }) {
+  const comment = $('comment'), say = $('say'), words = $('words'), form = say.querySelector('form');
+  const send = form.querySelector('button[type="submit"]');
+  if (!(await fetch('feedback.json').then(answer => answer.json()).catch(() => ({}))).on) return;
+  comment.hidden = false;
+  let target = null, pending = null, sending = false;
+  const showing = (state, spoken) => { comment.dataset.state = state; comment.setAttribute('aria-label', spoken); };
+  comment.addEventListener('click', () => {
+    if (sending) return;
+    main.pause();
+    target ??= Object.freeze({ piece, ref, version: version(), seconds: main.currentTime });
+    words.readOnly = Boolean(pending);
+    if (pending) words.value = pending.words;
+    send.setAttribute('aria-label', pending ? 'Retry saving this comment' : 'Send');
+    showing('ready', pending ? 'Retry saving this comment' : 'Comment on this moment');
+    say.showModal();
+    words.focus();
+  });
+  say.addEventListener('close', () => { if (!pending && !words.value.trim()) target = null; });
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (sending) return;
+    const typed = words.value.trim();
+    if (!typed && !pending) { target = null; say.close(); return; }
+    if (!target) return;
+    if (pending && typed !== pending.words) {
+      words.value = pending.words;
+      showing('failed', 'The earlier comment is still being confirmed. Retry its original words.');
+      return;
+    }
+    pending ??= Object.freeze({ client_id: crypto.randomUUID(), ...target, words: typed });
+    const submitted = pending;
+    sending = true; comment.disabled = true; words.readOnly = true; send.disabled = true;
+    say.close();
+    showing('busy', 'Sending the comment');
+    try {
+      const sent = await fetch('feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(submitted) });
+      const answer = await sent.json();
+      if (!sent.ok) throw new Error(answer.error ?? `the server answered ${sent.status}`);
+      if (answer.id !== `review:${submitted.client_id}` || typeof answer.kept_at !== 'string' || !answer.kept_at) throw new Error('the reply did not confirm this comment');
+      pending = null; target = null; words.value = ''; words.readOnly = false;
+      showing('kept', 'The comment was kept');
+      window.__comment = answer;
+    } catch (error) {
+      showing('failed', `The comment has not been confirmed. Retry the same comment: ${error.message}`);
+    } finally { sending = false; comment.disabled = false; send.disabled = false; }
+  });
+}
+
 // Home: every piece at once. Each tile plays the preview already made for its main head, muted and looping, while it is on the screen.
 async function home() {
   $('home').hidden = false;
@@ -348,35 +400,8 @@ async function full() {
 
   // Comment: the icon pauses the video and opens the sheet at that second; Send keeps the words as a seed with the piece, the
   // version on the screen and that second. The person is the one the front door signed in, which the server reads itself.
-  const comment = $('comment'), say = $('say'), words = $('words');
-  if ((await fetch('feedback.json').then(answer => answer.json()).catch(() => ({}))).on) {
-    comment.hidden = false;
-    let moment = 0;
-    const showing = (state, spoken) => { comment.dataset.state = state; comment.setAttribute('aria-label', spoken); };
-    comment.addEventListener('click', () => {
-      main.pause();
-      moment = main.currentTime;
-      showing('ready', 'Comment on this moment');
-      say.showModal();
-      words.focus();
-    });
-    say.querySelector('form').addEventListener('submit', async event => {
-      event.preventDefault();
-      const typed = words.value.trim();
-      if (!typed) { say.close(); return; }
-      say.close();
-      showing('busy', 'Sending the comment');
-      try {
-        const sent = await fetch('feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
-          client_id: crypto.randomUUID(), piece, ref: named.ref ?? 'main', version: plan.head, seconds: moment, words: typed }) });
-        const answer = await sent.json();
-        if (!sent.ok) throw new Error(answer.error ?? `the server answered ${sent.status}`);
-        words.value = '';
-        showing('kept', 'The comment was kept');
-        window.__comment = answer;
-      } catch (error) { showing('failed', `The comment was not kept: ${error.message}`); }
-    });
-  }
+  const say = $('say');
+  await enableComments({ main, piece, ref: named.ref ?? 'main', version: () => plan.head });
 
   const toggle = () => { if (main.paused) { if (main.ended) main.currentTime = 0; main.play().catch(() => {}); } else main.pause(); };
   playButton.addEventListener('click', toggle);
@@ -417,3 +442,4 @@ if (named.piece || named.ref) await full(); else await home();
 </script>
 </body>
 </html>
+
