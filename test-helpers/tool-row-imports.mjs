@@ -1,4 +1,3 @@
-import { isDeepStrictEqual } from 'node:util';
 // test-helpers/tool-row-imports.mjs
 //
 // Purpose: for every ai-tool-descriptor row in a Workshop tree (a row of a folder's what-this-tool-does-and-how-to-run-it.json, or a row a tool-row-source
@@ -43,6 +42,7 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import fs from 'node:fs';
 import { MODULES, SCRIPTS_NOT_NEEDED, treeOf } from './pinned-files.mjs';
+import { isDeepStrictEqual } from 'node:util';
 import { CARD, programOf } from './tool-rows.mjs';
 import { programRequestsIn, requestsIn, isCode, isRelative } from '../tools/move-code-between-trees/read-data/imports.mjs';
 
@@ -525,7 +525,7 @@ function programReferencesOf(desc, covers) {
   // The runtime retains explicit program entries instead of applying the shared
   // pin. A direct spelling is no stronger evidence than an alias: an override,
   // a removed map, or a pin with prepended arguments can change what argv does.
-  // Leave those invocations to their owner and runtime selection.
+  // Leave unproved overrides to their owner and runtime selection.
   const sharedNode = pinnedPrograms.node;
   // An explicit direct pin that is structurally identical to the shared Node
   // pin preserves the same runner identity. Do not infer compatibility for
