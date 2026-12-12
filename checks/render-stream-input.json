@@ -1,0 +1,35 @@
+{
+  "steps": [
+    {
+      "id": "install-content-identity-locked-dependencies",
+      "run": [
+        "npm",
+        "ci",
+        "--prefix",
+        "tools/content-identity",
+        "--ignore-scripts",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "seconds": 180
+    },
+    {
+      "id": "renderer-syntax",
+      "run": [
+        "node",
+        "--check",
+        "tools/media-composition/do-work/render-an-edit.mjs"
+      ],
+      "seconds": 30
+    },
+    {
+      "id": "renderer-tests",
+      "run": [
+        "node",
+        "--test",
+        "tools/media-composition/do-work/__tests__/render-an-edit.test.mjs"
+      ],
+      "seconds": 180
+    }
+  ]
+}

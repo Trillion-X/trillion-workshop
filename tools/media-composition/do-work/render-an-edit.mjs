@@ -230,20 +230,20 @@ export function renderEdlAsync(edl, output, { workdir, cwd } = {}) {
 if (import.meta.url === (process.argv[1] ? pathToFileURL(realpathSync(process.argv[1])).href : '')) {
   const args = new Map();
   for (let at = 2; at < process.argv.length; at += 2) args.set(process.argv[at].replace(/^--/, ''), process.argv[at + 1]);
-  // Diagnostic: what the run's /input folder holds before any render, so a missing copy shows in the error.
-  let inputListing = '';
-  try { inputListing = execFileSync('ls', ['-la', '/input'], { encoding: 'utf8' }).trim(); } catch (error) { inputListing = `no /input folder: ${error.message}`; }
   try {
     if (!args.get('edl') || !args.get('output')) throw new Error('usage: render-an-edit.mjs --edl JSON --output FILE [--workdir DIR] [--preview true]');
     let edl;
     try { edl = JSON.parse(args.get('edl')); } catch { throw new Error('The edit is not JSON.'); }
     let files = [];
     try { files = args.get('files') ? JSON.parse(args.get('files')) : []; } catch { throw new Error('The files are not JSON.'); }
-    edl = withFilePaths(edl, files, '/input');
+    // The streamed tool descriptor resolves namespace-file values before launching this CLI.
+    // It does not mount /input. Preserve those admitted source references, rather than
+    // converting matching file references back to obsolete local mount paths.
+    if (!Array.isArray(files)) throw new Error('The files must be an array.');
     const render = args.get('preview') === 'true' ? renderPreview : renderEdl;
     process.stdout.write(`${JSON.stringify({ result: render(edl, args.get('output'), { workdir: args.get('workdir') }) })}\n`);
   } catch (error) {
-    process.stderr.write(`${error.message} [/input listing: ${inputListing}]\n`);
+    process.stderr.write(`${error.message}\n`);
     process.exit(1);
   }
 }
