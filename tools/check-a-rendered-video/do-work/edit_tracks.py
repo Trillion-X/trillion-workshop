@@ -9,6 +9,8 @@ measure makes that file from the edit (or reads the one the request names as `ex
   - V1 holds one entry for each spine segment, in the edit's order, named by its id, and each entry's length in frames is the segment's own length
     (its frames, else its duration, else out less in, at the file's frame rate); the entries add up to the sequence's frames;
   - a clip segment's entry starts at its source's in-point, in frames;
+  - each span's looks round-trip: a spine segment that holds a grade, a grade_lut_ref, a crop, a crop_rect, a reframe or a framing has the same value
+    in its picture entry's metadata.trillion.looks under the same name, so the editor opens the edit as it looks, not only as it cuts;
   - each layer the edit places (an image overlay, a video overlay, the music bed, each narration row that names a file) is a track of its kind, with a
     clip of its own; a layer the export lists as not placed (its length unknown) is a missing track, named.
 
@@ -22,6 +24,7 @@ import tempfile
 from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parents[2]
+LOOKS = ('grade', 'grade_lut_ref', 'crop', 'crop_rect', 'reframe', 'framing')
 EXPORT = TOOLS / 'media-composition' / 'do-work' / 'export-editor-timeline.mjs'
 
 
@@ -85,6 +88,10 @@ def read_back(edit, otio, result):
                 start = entry['source_range']['start_time']['value']
                 if start != round(segment['in'] * fps):
                     problems.append({'what': 'source in-point', 'segment': segment.get('id'), 'edit_frame': round(segment['in'] * fps), 'file_frame': start})
+            held = (((entry.get('metadata') or {}).get('trillion') or {}).get('looks')) or {}
+            for name in LOOKS:
+                if segment.get(name) is not None and held.get(name) != segment[name]:
+                    problems.append({'what': 'look not exported', 'segment': segment.get('id'), 'look': name, 'edit': segment[name], 'file': held.get(name)})
         frames = ((otio.get('metadata') or {}).get('trillion') or {}).get('frames')
         if frames is not None and total != frames:
             problems.append({'what': 'sequence length', 'entries_frames': total, 'sequence_frames': frames})
