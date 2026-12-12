@@ -41,3 +41,18 @@ test('the times go to the run timings and leave the answers', () => {
   assert.match(copy.text_after, /after\['resolved_path'\] != original\.get\('resolved_path'\)/);
   assert.doesNotMatch(copy.text_after, /assert_producer_copy_stable|after\['stat'\]/);
 });
+
+// corrections/checks-preview-takes-the-runs-files-caller.json (team-lead, Dec 12 2026): a run that names its files_caller (a Files label
+// released to its lane) has checks#version-preview read through it with --files-caller; a run that names none reads as before.
+test('the preview passes the run\'s files_caller to the player only when the run names one', () => {
+  const taken = correction('checks-preview-takes-the-runs-files-caller');
+  assert.equal(taken.recipe, 'workflow:make-one-piece-checks');
+  const [one] = taken.steps;
+  assert.equal(one.step, 'checks#version-preview');
+  assert.notEqual(one.original_step_sha256, one.corrected_step_sha256);
+  const bound = one.changes.find(item => item.path.at(-1) === 'files_caller').value_after;
+  assert.deepEqual(bound.select, { from: 'input', path: 'files_caller' });
+  assert.equal(bound.omit_if_missing, true);
+  const program = one.changes.find(item => item.path.at(-1) === '2').text_after;
+  assert.match(program, /\['--files-caller', str\(given\['files_caller'\]\)\] if given\.get\('files_caller'\) else \[\]/);
+});
