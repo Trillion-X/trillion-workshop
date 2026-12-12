@@ -24,10 +24,10 @@
 // - A value lives only in the pool of its connection (`connectionPools`), keyed by its BLAKE3, never by the value; a pool with
 //   no connection open and no request waiting is dropped, and its value with it. The session's own connection (descriptor 3)
 //   is read once, when the process starts: with nothing there the read fails at once (ENXIO on macOS, EINVAL on Linux;
-//   measured Dec 3 2026), and its pool opens one connection at once so the first call finds it open (Dec 3 2026, lead: a
-//   session started early still left the connect, 1.8-3.3 s, to its first call). A failed open is dropped: the first call
-//   opens its own and says why. Descriptors 4 and 6 are read only when a call that hands none names them: an unmounted number
-//   there may be one Node itself opened. A recipe's role connection and held value
+//   measured Dec 3 2026). No connection opens until a call supplies its transport policy: priming the descriptor's value
+//   at startup could authenticate with weaker held TLS settings before a first verify-full call. That first call opens
+//   its own mode's pool, reused by later calls in the same mode. Descriptors 4 and 6 are read only when a call that hands
+//   none names them: an unmounted number there may be one Node itself opened. A recipe's role connection and held value
 //   live only as long as their one request. No value is ever in a reply, an error's words, argv, a file or the environment
 //   (`sayWithout` takes the call's own values and their passwords out of every error's words), and no list of values is kept.
 // - What a run gets for itself alone comes in the call's `_meta`: its values, the task's `cause` and the use ticket signed for
@@ -454,7 +454,6 @@ async function serve() {
   const pools = connectionPools();
   const calls = cancelling();
   const started = startedValues();
-  if (started.connection) pools.of(started.connection).prime();
   let busy = 0;
   let idleTimer;
   const end = async () => {

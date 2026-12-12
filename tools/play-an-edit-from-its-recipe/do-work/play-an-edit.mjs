@@ -1129,6 +1129,19 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
   // A request a front door on this computer passes on also comes from the loopback, so one it forwarded (X-Forwarded-For) is not this computer's own.
   const thisComputer = request => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(request.socket.remoteAddress) && request.headers['x-forwarded-for'] === undefined;
   const progressRead = new Map();
+  const readMaking = (key, of, keepMs, read) => {
+    let entry = progressRead.get(key);
+    if (!entry || entry.until < Date.now()) {
+      entry = { piece: of, until: Date.now() + keepMs, answer: null };
+      entry.answer = read().catch(error => { if (progressRead.get(key) === entry) progressRead.delete(key); throw error; });
+      progressRead.set(key, entry);
+    }
+    return entry.answer;
+  };
+  // Both views include piece-wide comments, so a confirmed save changes every cached version of that piece.
+  const commentsChanged = of => {
+    for (const [key, entry] of progressRead) if (entry.piece === of) progressRead.delete(key);
+  };
   const stills = new Map();
   const PROGRESS_KEPT_MS = 60 * 1000;
   const STAGES_KEPT_MS = 15 * 1000;
@@ -1214,6 +1227,7 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
           const kept = (await (reads?.write ?? writeDatabase)(feedbackDatabase, FEEDBACK_SQL, row.params))[0];
           if (kept?.matches === false) { json(response, 409, { error: 'This comment id already belongs to different words, a different moment, or another person.' }); return; }
           if (kept?.id !== row.id || kept?.matches !== true) { json(response, 502, { error: `${feedbackDatabase} did not confirm this exact comment.` }); return; }
+          commentsChanged(asked.piece);
           json(response, 200, { id: kept.id, kept_at: kept.kept_at });
         } catch (error) { json(response, error.status ?? 500, { error: error.message }); }
       } else if (url.pathname === '/progress.json') {
@@ -1221,17 +1235,15 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
         const of = pieceOf(url), version = url.searchParams.get('version') ?? '';
         if (!IDENTITY.test(version)) { json(response, 400, { error: 'version is the version on the screen, 1f: and 64 hex digits.' }); return; }
         const key = `${of} ${version}`;
-        const kept = progressRead.get(key);
-        if (!kept || kept.until < Date.now()) progressRead.set(key, { until: Date.now() + PROGRESS_KEPT_MS, answer: progressOf({ database, runsDatabase, feedbackDatabase, piece: of, version, clientAccess }, ask).catch(error => { progressRead.delete(key); throw error; }) });
-        json(response, 200, await progressRead.get(key).answer);
+        json(response, 200, await readMaking(key, of, PROGRESS_KEPT_MS,
+          () => progressOf({ database, runsDatabase, feedbackDatabase, piece: of, version, clientAccess }, ask)));
       } else if (url.pathname === '/stages.json') {
         // The piece's making as task-page data (stagesOf); the task page asks again every few seconds, so one read is kept briefly.
         const of = pieceOf(url), version = url.searchParams.get('version') ?? '';
         if (!IDENTITY.test(version)) { json(response, 400, { error: 'version is the version on the screen, 1f: and 64 hex digits.' }); return; }
         const key = `stages ${of} ${version}`;
-        const kept = progressRead.get(key);
-        if (!kept || kept.until < Date.now()) progressRead.set(key, { until: Date.now() + STAGES_KEPT_MS, answer: stagesOf({ database, runsDatabase, feedbackDatabase, piece: of, version, clientAccess }, ask).catch(error => { progressRead.delete(key); throw error; }) });
-        json(response, 200, await progressRead.get(key).answer);
+        json(response, 200, await readMaking(key, of, STAGES_KEPT_MS,
+          () => stagesOf({ database, runsDatabase, feedbackDatabase, piece: of, version, clientAccess }, ask)));
       } else if (url.pathname === '/look.css') {
         // The look the pages wear: the piece owner's own worn look when its database keeps one, else the Trillion look (lookOfOwner).
         look ??= lookOfOwner(database, ask);
