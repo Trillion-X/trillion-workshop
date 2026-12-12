@@ -224,7 +224,9 @@ def segment_plan(frames, segment_frames, overlap):
             start = 0
         else:
             length = min(segment_frames, at_least(frames - made + overlap), at_most(frames))
-            start = max(0, min(made - overlap, frames - length))
+            # A short clip may have fewer usable frames than the requested overlap.
+            # Keep at most length - 1 old frames so every iteration makes progress.
+            start = max(0, min(max(made - overlap, made - length + 1), frames - length))
         plan.append((start, length, made - start))
         made = start + length
     return plan

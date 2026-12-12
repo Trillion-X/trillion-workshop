@@ -174,6 +174,27 @@ class CharacterTransformTests(unittest.TestCase):
                     made.extend(range(start + keep, start + seg))
                 assert made == list(range(frames))
 
+    def test_short_clip_with_large_overlap_still_makes_progress(self):
+        self.assertEqual(a.segment_plan(6, 21, 8), [(0, 5, 0), (1, 5, 4)])
+        self.assertEqual(a.segment_plan(10, 21, 12), [(0, 9, 0), (1, 9, 8)])
+
+    def test_segment_progress_and_coverage_for_short_and_long_clips(self):
+        for frames in range(5, 121):
+            for length in range(9, 50, 4):
+                for overlap in range(1, length - 4):
+                    made = 0
+                    for start, count, keep in a.segment_plan(frames, length, overlap):
+                        self.assertGreaterEqual(start, 0)
+                        self.assertLessEqual(start + count, frames)
+                        self.assertEqual((count - 1) % 4, 0)
+                        self.assertTrue(5 <= count <= length)
+                        self.assertTrue(0 <= keep < count)
+                        self.assertEqual(start + keep, made)
+                        if made:
+                            self.assertGreaterEqual(keep, 1)
+                        made = start + count
+                    self.assertEqual(made, frames)
+
     def test_the_forehand_clip_is_two_segments(self):
         assert a.segment_plan(96, 81, 8) == [(0, 81, 0), (71, 25, 10)]
 
