@@ -63,7 +63,32 @@
   .bar .act { background: var(--accent); color: #1c1b19; }
   .bar .act .pause, .bar .act.playing .play { display: none; }
   .bar .act.playing .pause { display: block; }
-  input[type=range] { flex: 1; accent-color: var(--accent); }
+  input[type=range] { flex: 1; width: 100%; accent-color: var(--accent); }
+  .track { position: relative; flex: 1; display: flex; }
+
+  /* Where the version is in its making, by marks alone (Jibran, Dec 11 2026): one dot per required check (filled green passed,
+     filled red failed, a hollow ring measured but not run, a faint dot not reached yet); a rail over time with each run a bar in
+     its status colour, each version a thin tick (this one brighter), and each comment a small diamond; a comment made on this
+     version at a second also sits on the scrub bar at that second. Names are for screen readers only. */
+  .making { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; max-width: 720px; }
+  .checks { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .mark { width: 10px; height: 10px; border-radius: 50%; background: var(--line); }
+  .mark.passed { background: var(--done); }
+  .mark.failed { background: #ff6b5b; }
+  .mark.not-run { background: transparent; box-shadow: inset 0 0 0 2px var(--ink); opacity: .55; }
+  .mark.not-reached { opacity: .45; }
+  .rail { position: relative; width: 100%; height: 22px; border-radius: 4px; background: var(--panel); }
+  .rail span, .moments span { position: absolute; }
+  .rail .run { top: 7px; height: 8px; min-width: 4px; border-radius: 4px; background: var(--line); }
+  .rail .run.completed { background: var(--done); }
+  .rail .run.failed { background: #ff6b5b; }
+  .rail .run.paused, .rail .run.waiting { background: var(--accent); }
+  .rail .run.running { background: var(--accent); animation: breathe 2s ease-in-out infinite; }
+  .rail .tick { top: 3px; width: 1px; height: 16px; background: var(--ink); opacity: .35; }
+  .rail .tick.here { width: 2px; opacity: .9; }
+  .rail .said, .moments .said { width: 8px; height: 8px; margin-left: -4px; transform: rotate(45deg); background: var(--ink); }
+  .rail .said { top: -2px; }
+  .moments { position: absolute; left: 0; right: 0; top: -9px; height: 0; pointer-events: none; }
 
   /* Comment: one icon on the full view. It opens a sheet with a box for the words and a send icon; the icon says by its look
      whether the comment was kept (a check) or not (the mark), and nothing is written on the screen. */
@@ -87,7 +112,7 @@
     .piece.wide { grid-column: span 2; }
     .tile { width: 100%; height: auto; }
   }
-  @media (prefers-reduced-motion: reduce) { .stage.checking .cue, .export[data-state=busy] .icon.busy, #comment[data-state=busy] .icon.speak { animation: none; } .tile, .act { transition: none; } .tile:hover { transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .stage.checking .cue, .export[data-state=busy] .icon.busy, #comment[data-state=busy] .icon.speak, .rail .run.running { animation: none; } .tile, .act { transition: none; } .tile:hover { transform: none; } }
 </style>
 </head>
 <body>
@@ -115,8 +140,12 @@
   <div id="viewport" role="region" aria-label="The video"><div id="stage"></div></div>
   <div class="bar">
     <button id="play" class="act" type="button" aria-label="Play"><svg viewBox="0 0 24 24" class="icon play" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg viewBox="0 0 24 24" class="icon pause" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button>
-    <input id="scrub" type="range" min="0" value="0" step="1" aria-label="Position in the video">
+    <div class="track"><input id="scrub" type="range" min="0" value="0" step="1" aria-label="Position in the video"><div id="moments" class="moments"></div></div>
   </div>
+  <section id="making" class="making" aria-label="Where this version is in its making" hidden>
+    <ol id="checks" class="checks" aria-label="Checks"></ol>
+    <div id="rail" class="rail" role="img" aria-label="Runs, versions and comments over time"></div>
+  </section>
 </main>
 <template id="tile">
   <li class="piece">
@@ -244,7 +273,8 @@ async function full() {
 
   function fit() {
     const room = $('full');
-    const free = room.clientHeight - room.querySelector('.top').offsetHeight - room.querySelector('.bar').offsetHeight - 56;
+    const making = $('making').hidden ? 0 : $('making').offsetHeight + 14;
+    const free = room.clientHeight - room.querySelector('.top').offsetHeight - room.querySelector('.bar').offsetHeight - making - 56;
     const scale = Math.min(Math.max(200, free) / plan.height, (room.clientWidth - 40) / plan.width);
     stage.style.transform = `scale(${scale})`;
     viewport.style.width = `${plan.width * scale}px`; viewport.style.height = `${plan.height * scale}px`;
@@ -323,6 +353,7 @@ async function full() {
     await new Promise(done => { if (!main.seeking) done(); else main.addEventListener('seeked', done, { once: true }); });
     if (playing) main.play().catch(() => {});
     showExport();
+    showMaking();
     window.__landed = { head: plan.head, at: performance.timeOrigin + performance.now(), server_at: landed.at };
   });
 
@@ -370,6 +401,44 @@ async function full() {
     if (event.key === 'ArrowLeft') main.currentTime = Math.max(0, main.currentTime - 1);
     if (event.key === 'ArrowRight') main.currentTime = Math.min(total, main.currentTime + 1);
   });
+  // Where this version is in its making: the checks, the runs, the versions and the comments, as marks (progressOf on the server).
+  const spoken = text => String(text).replace(/[-_]+/g, ' ');
+  const timeOf = text => new Date(text).getTime();
+  async function showMaking() {
+    let making;
+    try { making = await (await fetch(at('progress.json', `version=${encodeURIComponent(plan.head)}`))).json(); } catch { return; }
+    if (!Array.isArray(making?.checks)) return;
+    $('checks').replaceChildren(...making.checks.map(item => {
+      const mark = make('li', { className: `mark ${item.state}` });
+      mark.setAttribute('aria-label', `${spoken(item.check)}: ${spoken(item.state)}`);
+      return mark;
+    }));
+    const times = [...making.versions.map(item => timeOf(item.made_at)), ...making.runs.flatMap(item => [timeOf(item.started_at), timeOf(item.updated_at)]), ...making.feedback.map(item => timeOf(item.at))].filter(Number.isFinite);
+    const first = Math.min(...times), last = Math.max(Date.now(), ...times);
+    const place = when => `${Math.max(0, Math.min(100, ((timeOf(when) - first) / Math.max(1, last - first)) * 100))}%`;
+    const rail = making.runs.map(item => {
+      const bar = make('span', { className: `run ${item.status}` });
+      Object.assign(bar.style, { left: place(item.started_at), width: `calc(${place(item.updated_at)} - ${place(item.started_at)})` });
+      return bar;
+    });
+    rail.push(...making.versions.map(item => {
+      const tick = make('span', { className: `tick${item.id === plan.head ? ' here' : ''}` });
+      tick.style.left = place(item.made_at);
+      return tick;
+    }));
+    rail.push(...making.feedback.map(item => { const said = make('span', { className: 'said' }); said.style.left = place(item.at); return said; }));
+    $('rail').replaceChildren(...rail);
+    $('rail').setAttribute('aria-label', `${making.runs.length} runs, ${making.versions.length} versions and ${making.feedback.length} comments over time`);
+    $('moments').replaceChildren(...making.feedback.filter(item => item.version === plan.head && Number.isFinite(item.seconds) && total > 0).map(item => {
+      const said = make('span', { className: 'said' });
+      said.style.left = `${Math.min(100, (item.seconds / total) * 100)}%`;
+      return said;
+    }));
+    $('making').hidden = false;
+    fit();
+  }
+  showMaking();
+
   // Opened by a click on its tile, it plays with its sound at once; where the browser holds sound back, the play icon waits.
   main.play().catch(() => syncLayers());
   window.__player = { main, get overlays() { return overlays; }, get plan() { return plan; }, get t() { return main.currentTime; }, seek: time => { main.currentTime = time; }, play: () => main.play(), pause: () => main.pause(), get total() { return total; } };
