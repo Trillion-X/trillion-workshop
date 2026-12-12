@@ -54,20 +54,7 @@ platform :mac do
   lane :prove_contained_manifest do
     root = ENV.fetch('TRILLION_MANIFEST_FIXTURE_ROOT')
     proof = { inside_before: mac_release_inside_sandbox? }
-    unless proof[:inside_before]
-      diagnostic = {}
-      begin
-        require 'fiddle'
-        library = Fiddle.dlopen('/usr/lib/system/libsystem_sandbox.dylib')
-        check = Fiddle::Function.new(library['sandbox_check'], [Fiddle::TYPE_INT, Fiddle::TYPE_VOIDP, Fiddle::TYPE_INT], Fiddle::TYPE_INT)
-        diagnostic[:ruby_result] = check.call(Process.pid, 0, 0)
-      rescue LoadError, StandardError => error
-        diagnostic[:ruby_error] = { class: error.class.name, message: error.message }
-      end
-      diagnostic[:system_python] = Open3.capture2e('/usr/bin/python3', '-I', '-B', '-c',
-        'import ctypes, os; check = ctypes.CDLL("/usr/lib/system/libsystem_sandbox.dylib").sandbox_check; check.argtypes = [ctypes.c_int, ctypes.c_void_p, ctypes.c_int]; check.restype = ctypes.c_int; print(check(os.getpid(), None, 0))').first
-      raise 'The actual sandbox query must succeed before the regression: ' + JSON.generate(diagnostic)
-    end
+    raise 'The native gate must run inside its enforced host sandbox' unless proof[:inside_before]
     preference = ['defaults', 'read', 'com.apple.dt.Xcode', 'IDEPackageSupportDisableManifestSandbox']
     before_output, before_status = Open3.capture2e(*preference)
     run_xcodegen('generate', '--spec', File.join(root, 'project.json'), '--project-root', root, '--project', root)

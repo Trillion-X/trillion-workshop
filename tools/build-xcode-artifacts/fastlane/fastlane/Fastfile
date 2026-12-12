@@ -30,14 +30,20 @@ end
 # sandbox enabled. Nothing here changes the host profile or its grants.
 def mac_release_inside_sandbox?
   return false unless RUBY_PLATFORM.include?("darwin")
-  require "fiddle"
-  library = Fiddle.dlopen("/usr/lib/system/libsystem_sandbox.dylib")
-  check = Fiddle::Function.new(library["sandbox_check"],
-                              [Fiddle::TYPE_INT, Fiddle::TYPE_VOIDP, Fiddle::TYPE_INT], Fiddle::TYPE_INT)
-  check.call(Process.pid, 0, 0) == 1
-rescue LoadError
-  false
-rescue Fiddle::DLError
+  require "open3"
+  # The release already needs system Python for admission. Its standard ctypes
+  # can query the inherited sandbox without adding a gem to Fastlane's isolated
+  # Ruby environment. This fixed child reads only its own process state.
+  query = <<~PYTHON
+    import ctypes, os
+    check = ctypes.CDLL("/usr/lib/system/libsystem_sandbox.dylib").sandbox_check
+    check.argtypes = [ctypes.c_int, ctypes.c_void_p, ctypes.c_int]
+    check.restype = ctypes.c_int
+    print(check(os.getpid(), None, 0))
+  PYTHON
+  output, status = Open3.capture2e("/usr/bin/python3", "-I", "-S", "-B", "-c", query)
+  status.success? && output == "1\n"
+rescue SystemCallError, IOError
   false
 end
 
