@@ -13,7 +13,7 @@ From the root of the Workshop checkout:
 
 ```sh
 D=tools/play-an-edit-from-its-recipe/do-work
-node $D/play-an-edit.mjs --piece PIECE --database DB --cache DIR [--ref main|VERSION_ID] [--port N] [--files-caller LABEL[,LABEL...]] [--feedback-database DB --person-header NAME]
+node $D/play-an-edit.mjs --piece PIECE --database DB --cache DIR [--ref main|VERSION_ID] [--port N] [--files-caller LABEL[,LABEL...]] [--feedback-database DB (--pass-keys URL [--pass-issuer I --pass-audience A] | --person-header NAME)]
 node $D/preview-segments.mjs --edit EDIT.json --cache DIR [--out FILE.mp4] [--root DIR] [--parent PARENT_EDIT.json] [--version-out FILE.json]
 node $D/preview-segments.mjs --dry-run true --edit EDIT.json --parent HEAD_EDIT.json [--cache DIR] [--root DIR]
 node --test tools/play-an-edit-from-its-recipe/test/recipe.test.mjs
@@ -54,6 +54,13 @@ Started with `--feedback-database DB --person-header NAME`, the full view shows 
 - The icon tells by its look alone whether the comment was kept: a check, or a mark. No words are shown (grade_rule:screens-show-no-labels-or-secondary-text).
 
 Checked Dec 11 2026: `test/head.test.mjs` (a comment without the header keeps nothing, bad bodies are refused, a kept comment names the header's person). A real row was written to the owner's seeds table through `writeDatabase`, read back, sent again to show the same row came back, and deleted.
+
+## Behind a front door on another computer
+
+`--pass-keys URL [--pass-issuer I --pass-audience A]` is for a player that a front door on another computer passes requests to, and so can be reached by more than that front door. Every request then needs `Authorization: Bearer <pass>`, the session pass the front door's sign-in hands it after sign-in. The player checks the pass itself (`passChecker`): an EdDSA signature by a key in the sign-in's public key list at URL (read once, and again at most once a minute when a pass names a key not yet read), its issuer and audience when given, and that it has not expired. A request without a valid pass is answered 401 and reads nothing. The person a comment names is the pass's email, else its subject; `--person-header` is then not given.
+
+- A request that a front door on this computer passes on also comes from the loopback, so one that carries `X-Forwarded-For` is not this computer's own: `POST /head` and `POST /export` refuse it.
+- The page names every address relative to itself, so it works at `/` and under a path a front door strips (`/review/`).
 
 ## The cache has a home and a budget
 

@@ -162,6 +162,10 @@
               "type": "string",
               "description": "Optional (add --feedback-database DB, with person_header): the held database whose seeds table keeps each comment typed on the full view, as review:<client id> with came_from {source: review-player, sender, piece, ref, version, seconds}."
             },
+            "pass_keys": {
+              "type": "string",
+              "description": "Optional (add --pass-keys URL, and --pass-issuer and --pass-audience): the https address of the front door sign-in's public key list. Every request must then carry that sign-in's session pass (Authorization: Bearer), checked by signature; a comment names the pass's person. For a player a front door on another computer passes requests to."
+            },
             "person_header": {
               "type": "string",
               "description": "Optional (add --person-header NAME, with feedback_database): the header the front door sets after sign-in to name the person; a comment without it keeps nothing."
