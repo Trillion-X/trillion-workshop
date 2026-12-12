@@ -52,6 +52,9 @@ The request:
 Measures (the field each reads):
   render_seconds_per_second   (phase) seconds of render for each second of the piece: the ms of every timings phase whose `what` matches the
                        regular expression `phase`, over the cut's length (render_and_grade.py)
+  edit_opens_as_tracks   (export?) problems found reading the edit's OpenTimelineIO export back against the edit: its picture track by segment id and
+                       length, each source in-point, and a track for each overlay, music bed and narration row that names a file; the export is made by
+                       media-composition export-editor-timeline.mjs unless `export` names the .otio a version keeps (edit_tracks.py)
   grade_files_not_held_by_identity   (identity) grade files the edit opens that it does not hold by a Files identity matching `identity`
                        (render_and_grade.py)
   loudness_lufs        integrated loudness (ffmpeg ebur128)
@@ -223,6 +226,7 @@ FIELDS = {
     'text_on_screen': ((), ('forbid', 'label', 'opening', 'allow', 'read', 'every_s', 'min_conf')),
     'render_seconds_per_second': (('phase',), ()),
     'grade_files_not_held_by_identity': (('identity',), ()),
+    'edit_opens_as_tracks': ((), ('export',)),
 }
 EVERY_CHECK = ('id', 'measure', 'why', 'note', 'then') + RELATIONS  # then: what the step after does with it, not read here
 
@@ -1085,6 +1089,15 @@ def measure(c, cut, ctx):
         if not given:
             raise Refused('grade_files_not_held_by_identity reads the cut\'s edit (the request\'s edit, else edit.json beside its geometry.json); neither is given')
         return render_and_grade.grade_files(c, loaded(given, 'edit'))
+    if kind == 'edit_opens_as_tracks':
+        import edit_tracks
+        given = cutter_files(ctx)['edit']
+        if not given:
+            raise Refused('edit_opens_as_tracks reads the cut\'s edit (the request\'s edit, else edit.json beside its geometry.json); neither is given')
+        try:
+            return edit_tracks.edit_opens_as_tracks(loaded(given, 'edit'), c.get('export'))
+        except edit_tracks.Unmeasurable as err:
+            raise Refused(str(err))
     if kind in ('same_recording_framing', 'same_recording_look'):
         import same_recording
         cutter = cutter_files(ctx)
@@ -1434,7 +1447,7 @@ def check_pins(req):
     if not isinstance(checks, list) or not checks:
         raise Refused('the request needs checks: [{id, measure, <relation>: limit}]')
     rows = req.get('rows') or {}
-    code, timer_code = Path(__file__).read_bytes() + QUIET.read_bytes() + (HERE / 'air_kept.py').read_bytes() + (HERE / 'render_and_grade.py').read_bytes(), WORDTIME.read_bytes() if WORDTIME.is_file() else b''
+    code, timer_code = Path(__file__).read_bytes() + QUIET.read_bytes() + (HERE / 'air_kept.py').read_bytes() + (HERE / 'render_and_grade.py').read_bytes() + (HERE / 'edit_tracks.py').read_bytes(), WORDTIME.read_bytes() if WORDTIME.is_file() else b''
     pins = {}
     for raw in checks:
         if not isinstance(raw, dict) or not raw.get('id'):

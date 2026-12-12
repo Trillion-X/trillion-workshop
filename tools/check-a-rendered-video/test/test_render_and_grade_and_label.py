@@ -1,6 +1,7 @@
-"""Three rules of the owner's, measured by measure_a_cut.py from what a run and an edit kept:
+"""Four rules of the owner's, measured by measure_a_cut.py from what a run and an edit kept:
   grade_rule:a-short-renders-in-minutes            render_seconds_per_second  (a run's timings.jsonl against the piece's length)
   grade_rule:the-grade-is-an-operation-of-the-recipe  grade_files_not_held_by_identity  (the edit's grade files)
+  grade_rule:an-edit-opens-in-any-editor-as-its-tracks  edit_opens_as_tracks  (its OpenTimelineIO export read back; test_edit_tracks.py)
   grade_rule:a-series-label-is-a-few-words         text_on_screen label  (the label's words, with the row's `must` expression)
 Each has its known bad case (the owner's own, with its date) and a good one. Run: python3 test/run_tests.py test_render_and_grade_and_label.py"""
 import json
@@ -161,6 +162,15 @@ class ThroughMeasureACut(unittest.TestCase):
         self.assertEqual(self.measured('bad-grade', checks, edit=bad)['grade']['passed'], False)
         self.assertEqual(self.measured('good-grade', checks, edit=good)['grade']['passed'], True)
         self.assertIsNone(self.measured('no-edit', checks)['grade']['passed'])
+
+    def test_an_edit_that_exports_to_its_tracks_is_met_and_a_missing_export_is_not(self):
+        import test_edit_tracks
+        checks = [{'id': 'tracks', 'measure': 'edit_opens_as_tracks', 'at_most': 0}]
+        self.assertEqual(self.measured('tracks-good', checks, edit=test_edit_tracks.edit())['tracks']['passed'], True)
+        missing = [{'id': 'tracks', 'measure': 'edit_opens_as_tracks', 'export': str(self.folder / 'none.otio'), 'at_most': 0}]
+        bad = self.measured('tracks-bad', missing, edit=test_edit_tracks.edit())['tracks']
+        self.assertEqual((bad['value'], bad['passed']), (1, False))
+        self.assertIsNone(self.measured('tracks-none', checks)['tracks']['passed'])
 
 
 if __name__ == '__main__':
