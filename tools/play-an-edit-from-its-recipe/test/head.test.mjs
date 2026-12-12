@@ -692,7 +692,7 @@ test('a comment is kept as one seed naming the front door\'s person, the piece, 
     previewSegments: async () => { const file = join(cache, `${Math.random()}.mp4`); writeFileSync(file, 'x'); return { out: file, segments: 2, segments_reused: 2, rendered: [], flat_reused: true, bytes: 1, mbps: 0.1 }; },
     ask: async () => [],
     listen: () => ({ stop() {} }),
-    write: async (database, sql, params) => { written.push({ database, sql, params }); return [{ id: params[0], kept_at: '2026-12-11 17:00:00+00' }]; },
+    write: async (database, sql, params) => { written.push({ database, sql, params }); return [{ id: params[0], kept_at: '2026-12-11 17:00:00+00', matches: true }]; },
   };
   const send = (url, body, headers = {}) => fetch(`${url}feedback`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
   const comment = { client_id: '0f8e2c4a-1111-4b6e-9c3d-222233334444', piece: 'p', ref: 'main', version: hex('a'), seconds: 12.3456, words: '  the second swing is late  ' };
@@ -727,6 +727,14 @@ test('a comment is kept as one seed naming the front door\'s person, the piece, 
     assert.equal(cameFrom.version, hex('a'));
     assert.equal(cameFrom.seconds, 12.346);
     assert.equal(cameFrom.at, params[3]);
+    reads.write = async (_database, _sql, values) => [{ id: values[0], kept_at: 'earlier', matches: false }];
+    const conflict = await send(url, { ...comment, words: 'different words under the same id' }, { 'X-Signed-In-Email': 'reviewer-one' });
+    assert.equal(conflict.status, 409, 'an existing id is not acknowledgment of different words');
+    assert.match((await conflict.json()).error, /different words/);
+    reads.write = async (_database, _sql, values) => [{ id: values[0], kept_at: 'earlier' }];
+    assert.equal((await send(url, comment, { 'X-Signed-In-Email': 'reviewer-one' })).status, 502, 'an unproved match is not success');
+    reads.write = async () => [{ id: 'review:a-different-comment', kept_at: 'earlier', matches: true }];
+    assert.equal((await send(url, comment, { 'X-Signed-In-Email': 'reviewer-one' })).status, 502, 'a different row cannot confirm this request');
   } finally { server.closeAllConnections(); server.close(); }
 });
 
@@ -761,7 +769,7 @@ test('behind a door on another computer every request needs a session pass the s
     startStream: async () => ({ address: identity => identity, stop() {} }),
     previewSegments: async () => { const file = join(cache, `${Math.random()}.mp4`); writeFileSync(file, 'x'); return { out: file, segments: 2, segments_reused: 2, rendered: [], flat_reused: true, bytes: 1, mbps: 0.1 }; },
     ask: async () => [], listen: () => ({ stop() {} }),
-    write: async (database, sql, params) => { written.push(params); return [{ id: params[0], kept_at: 'now' }]; },
+    write: async (database, sql, params) => { written.push(params); return [{ id: params[0], kept_at: 'now', matches: true }]; },
   };
   const { server, url } = await startPlayer({ database: 'd', piece: 'p', ref: 'main', cache, feedbackDatabase: 'owners_own_database', passCheck: check }, stand);
   try {
@@ -895,3 +903,4 @@ test('a piece\'s making as task-page data: the piece, its runs with their steps,
   assert.deepEqual(asked, ['ethos', 'ethos', 'ethos', 'runs', 'runs'], 'each database is read in its own turn, the runs database once for all its rows');
   assert.deepEqual((await stagesOf({ database: 'ethos', piece: 'p', version: hex('b') }, ask)).tasks, [], 'with no runs database there is nothing to draw');
 });
+

@@ -32,6 +32,15 @@
         "{out}/package-closure.json"
       ],
       "seconds": 300
+    },
+    {
+      "id": "load-the-actual-staged-mac-release-entry",
+      "run": [
+        "node",
+        "--test",
+        "tools/build-xcode-artifacts/test/staged-mac-release.test.mjs"
+      ],
+      "seconds": 120
     }
   ]
 }

@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "test:refresh": "vitest run --config ../../test-helpers/vitest-config.mjs task-page/test/mount-task-page.test.tsx",
     "test": "vitest run --config ../../test-helpers/vitest-config.mjs && node --import ../../test-helpers/own-tmpdir.mjs --test --test-force-exit 'parts/**/*.test.mjs' 'parts/**/*.test.ts' 'task-page/**/*.test.mjs' 'task-page/**/*.test.ts' 'test/**/*.test.mjs'"
   },
   "devDependencies": {
@@ -14,10 +15,13 @@
   },
   "vitest": {
     "include": [
-      "packages/**/*.test.ts"
+      "packages/**/*.test.ts",
+      "task-page/test/mount-task-page.test.tsx"
     ],
     "document": [
-      "packages/agents-hub/show/__tests__/agent-edit-view-contextual-name.test.ts"
+      "packages/agents-hub/show/__tests__/agent-edit-view-contextual-name.test.ts",
+      "task-page/test/mount-task-page.test.tsx"
     ]
   }
 }
+

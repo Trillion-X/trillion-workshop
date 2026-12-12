@@ -60062,6 +60062,23 @@
    "at": "/opt/workflows"
   }
  ],
+ "tool:release-a-mac-app-from-published-source": [
+  {
+   "package": "build-xcode-artifacts",
+   "paths": [
+    "build/release-a-mac-app.mjs",
+    "build/mac-release-places.json"
+   ],
+   "at": "/opt/build-xcode-artifacts"
+  },
+  {
+   "package": "build-a-linux-engine-archive",
+   "paths": [
+    "do-work/build-engine-archive.mjs"
+   ],
+   "at": "/opt/build-a-linux-engine-archive"
+  }
+ ],
  "tool:remove-a-file-files-holds-from-a-card": [
   {
    "package": "work-on-connected-drives",
