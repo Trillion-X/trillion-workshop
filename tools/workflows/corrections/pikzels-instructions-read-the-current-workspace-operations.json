@@ -1,0 +1,87 @@
+{
+  "version": 1,
+  "recipe": "workflow:make-one-piece-of-content-from-audience-to-publish",
+  "source_key": "pikzels_instructions_read_the_current_workspace_operations",
+  "why": "The automatic Pikzels credits gate was corrected in PR943, but the same titles-and-hooks step still told its answerer to call removed standalone account_get, persona_list, style_list and prompt_enhance tools. Current connected account_get and chat_list reproduce UNAVAILABLE. The existing authenticated engine route at https://api.pikzels.com/mcp exposes workspace_read with request.operation and returned real account credits and chats on 2026-12-12. This correction updates only the two instruction strings, preserves the automatic budget gate, limits, credit accounting, provider generation receipts, title/cover/approval rules and all other step fields, and directs receipt recovery through the current catalog. It does not claim complete automatic AI-provider failover.",
+  "steps": [
+    {
+      "step": "titles-and-hooks",
+      "original_step_sha256": "66fb49c3eff7b7aed9bb1913b5c0aea3a96e4e1ef6185cbd01145c7ae57a39d2",
+      "corrected_step_sha256": "84ccd8cf86bb4d723826ff53df084ec0702c7284f29465a761f091e97d2bb05c",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "(persona_list, style_list)",
+          "text_after": "(workspace_read with request.operation persona_list or style_list)"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "prompt_enhance first when the idea is rough.",
+          "text_after": "workspace_read with request.operation prompt_enhance first when the idea is rough; its request must also include kind (thumbnail, edit or title, matching the job) and prompt (the rough idea)."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "and call account_get;",
+          "text_after": "and call workspace_read with input {\"request\":{\"operation\":\"account_get\"}};"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "(OAuth is held; never reconnect).",
+          "text_after": "(OAuth is held; never reconnect). Read the current schema through Trillion method tools:list with input {address: 'https://api.pikzels.com/mcp', tool: 'workspace_read'}. Call the existing authenticated route through Trillion method tools:run with input {address: 'https://api.pikzels.com/mcp', tool: 'workspace_read', input: {request: {operation: 'account_get'}}}. Keep the explicit address and bare tool name when a connected app advertises a removed standalone read tool. Account and project reads, chat listing, persona and style reads, and prompt enhancement are workspace_read operations; put the operation and its required fields inside request. To recover earlier receipts, first use a known chat_id and known generation_ids. If the chat ID is unknown, list chats through the same tools:run route with tool workspace_read and input {request: {operation: 'chat_list', limit: 100}}, adding request.project_id when known; a bounded list does not establish that no older receipt exists. Read the chosen chat through Trillion method tools:run with input {address: 'https://api.pikzels.com/mcp', tool: 'chat_get', input: {chat_id: the existing chat ID, generation_ids: the known generation IDs}}; omit generation_ids only when unknown, and use the current chat_get schema's limit to inspect its existing generations. chat_get is a separate tool, not a workspace_read operation. Reuse an existing completed result; a missing, unavailable or still-pending receipt never by itself authorizes regeneration. Unavailable discovery is not a measured credit balance. Preserve the existing budget gate and all limits before any generation."
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "text_before": "(persona_list, style_list)",
+          "text_after": "(workspace_read with request.operation persona_list or style_list)"
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "text_before": "prompt_enhance first when the idea is rough.",
+          "text_after": "workspace_read with request.operation prompt_enhance first when the idea is rough; its request must also include kind (thumbnail, edit or title, matching the job) and prompt (the rough idea)."
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "text_before": "and call account_get;",
+          "text_after": "and call workspace_read with input {\"request\":{\"operation\":\"account_get\"}};"
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "text_before": "(OAuth is held; never reconnect).",
+          "text_after": "(OAuth is held; never reconnect). Read the current schema through Trillion method tools:list with input {address: 'https://api.pikzels.com/mcp', tool: 'workspace_read'}. Call the existing authenticated route through Trillion method tools:run with input {address: 'https://api.pikzels.com/mcp', tool: 'workspace_read', input: {request: {operation: 'account_get'}}}. Keep the explicit address and bare tool name when a connected app advertises a removed standalone read tool. Account and project reads, chat listing, persona and style reads, and prompt enhancement are workspace_read operations; put the operation and its required fields inside request. To recover earlier receipts, first use a known chat_id and known generation_ids. If the chat ID is unknown, list chats through the same tools:run route with tool workspace_read and input {request: {operation: 'chat_list', limit: 100}}, adding request.project_id when known; a bounded list does not establish that no older receipt exists. Read the chosen chat through Trillion method tools:run with input {address: 'https://api.pikzels.com/mcp', tool: 'chat_get', input: {chat_id: the existing chat ID, generation_ids: the known generation IDs}}; omit generation_ids only when unknown, and use the current chat_get schema's limit to inspect its existing generations. chat_get is a separate tool, not a workspace_read operation. Reuse an existing completed result; a missing, unavailable or still-pending receipt never by itself authorizes regeneration. Unavailable discovery is not a measured credit balance. Preserve the existing budget gate and all limits before any generation."
+        }
+      ]
+    }
+  ]
+}
