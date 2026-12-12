@@ -1,0 +1,37 @@
+{
+  "purpose": "Read-only native compatibility check of one immutable private stored-workflow correction through existing source owners; no engine build, database write, live workflow run or production install",
+  "steps": [
+    {
+      "id": "install-pinned-hash-dependency",
+      "run": [
+        "npm",
+        "install",
+        "--prefix",
+        "{out}/dependencies",
+        "--no-save",
+        "--ignore-scripts",
+        "--no-audit",
+        "--no-fund",
+        "--package-lock=false",
+        "@noble/hashes@2.4.0"
+      ],
+      "seconds": 180
+    },
+    {
+      "id": "check-complete-reviewed-correction",
+      "run": [
+        "node",
+        "tools/workflows/checks/verify-stored-workflow-correction-read-only.mjs",
+        "--out",
+        "{out}",
+        "--dependency-root",
+        "{out}/dependencies/node_modules",
+        "--request-file",
+        "/tmp/ws3-private-workflow-verification-1b73cf24d95255b6.json",
+        "--request-identity",
+        "1f:1b73cf24d95255b612fc0e2b1c4110a8206ee8b3de48c8fac6f8fdae97cc5f2c"
+      ],
+      "seconds": 600
+    }
+  ]
+}
