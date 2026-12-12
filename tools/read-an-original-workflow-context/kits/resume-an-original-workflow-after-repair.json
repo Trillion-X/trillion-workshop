@@ -1,0 +1,48 @@
+{
+  "draft": true,
+  "start_here": "Say to your AI: \"Resume the original failed parent after its dependency repair without replacing its accepted answer.\" Use the real owner evidence; the worked example is synthetic and must not be submitted as-is.",
+  "lists": [],
+  "no_lists_because": "This adapter uses existing owner records and receipts rather than introducing a list.",
+  "workflows": [],
+  "tools": [
+    "tool:resume-an-original-workflow-after-repair",
+    "tool:read-an-original-workflow-context"
+  ],
+  "instructions": [
+    "1. Read original parent context and prove the exact dependency repair, failed step, and current owner permission for standalone continuation.",
+    "2. Verify accepted answer bytes, author, actual Done task claim witness, fresh snapshot and reviewed installed host. Replace every synthetic value with real evidence.",
+    "3. Invoke the authorized fixed adapter once with a stable key; never start a replacement parent or rewrite the accepted answer.",
+    "4. Reconcile unknown receipts and read actual next waiting or failed state; continuation is not approval."
+  ],
+  "worked_examples": [
+    {
+      "title": "Synthetic input contract; not a live run",
+      "ask": "Resume the original failed parent after its dependency repair without replacing its accepted answer.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:resume-an-original-workflow-after-repair",
+            "input": {
+              "run": "/example/native-runs/original-run",
+              "step": "edit",
+              "actor": "ai:example-claimant",
+              "task_id": "record:calendar-task:example-edit",
+              "answer_file": "1f:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "expected_snapshot": "1f:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "expected_host_commit": "cccccccccccccccccccccccccccccccccccccccc",
+              "computer": {
+                "use-this-computer-as-you": {}
+              },
+              "failed_step": "render"
+            }
+          },
+          "request_key": "replace-with-stable-actual-request-key"
+        }
+      },
+      "hands_back": "Unexecuted illustrative input. The actual owner must verify evidence and authority before work; no observed live result is claimed."
+    }
+  ]
+}
