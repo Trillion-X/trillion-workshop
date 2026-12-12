@@ -3,7 +3,7 @@
 import { spawn, execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFile, writeFile, mkdtemp, realpath } from 'node:fs/promises';
-import { userInfo, tmpdir } from 'node:os';
+import { userInfo } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isDeepStrictEqual, promisify } from 'node:util';
@@ -180,7 +180,7 @@ export async function runNativeEngine(raw, deps) {
   return { protocol: ID, operation: 'apply', submitted: true, outcome: ownerCompleted(applied, input) ? 'owner-completed' : 'owner-needs-readback', exit: applied.exit, owner: publicOwner(applied.receipt), logs: applied.logs, request_sha256: input.request_sha256, plan_sha256: planSha };
 }
 
-async function nativeOwner(source, folder, targets, connection, operation, request) {
+export async function nativeOwner(source, folder, targets, connection, operation, request) {
   const prefix = `${operation}-${Date.now()}`;
   const targetPath = join(folder, `${prefix}-targets.json`), requestPath = join(folder, `${prefix}-request.json`);
   const outPath = join(folder, `${prefix}.out`), errPath = join(folder, `${prefix}.err`);
@@ -188,7 +188,7 @@ async function nativeOwner(source, folder, targets, connection, operation, reque
   await writeFile(requestPath, json(request), { mode: 0o600 });
   const args = [join(source, 'tools/start-a-computer/do-work/apply-a-computer-row.mjs'), ...(operation === 'apply' ? [] : [`--${operation}`]), '--targets', targetPath, requestPath];
   const result = await new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, args, { cwd: source, stdio: ['ignore', 'pipe', 'pipe', 'pipe'] });
+    const child = spawn(process.execPath, args, { cwd: source, env: { ...process.env, TMPDIR: folder }, stdio: ['ignore', 'pipe', 'pipe', 'pipe'] });
     const out = [], err = []; let bytes = 0, errBytes = 0;
     child.stdout.on('data', chunk => { bytes += chunk.length; if (bytes <= 64 * 1024 * 1024) out.push(chunk); });
     child.stderr.on('data', chunk => { errBytes += chunk.length; if (errBytes <= 8 * 1024 * 1024) err.push(chunk); });
@@ -205,7 +205,21 @@ async function nativeOwner(source, folder, targets, connection, operation, reque
   return { exit: result.exit, signal: result.signal, receipt, logs: { stdout: outPath, stderr: errPath, transport_truncated: result.truncated } };
 }
 
-export function realDependencies(source, home = userInfo().homedir) {
+// The engine binds task.kept_folder to this row's account-owned persistent folder.
+// A tool's TMPDIR is transient, so neither made requests nor owner recovery logs belong there.
+export async function nativeSessionFolder(keptFolder) {
+  if (!absolute(keptFolder)) refuse('The engine did not supply this tool\'s kept folder.');
+  const parent = await realpath(keptFolder);
+  return realpath(await mkdtemp(join(parent, 'native-engine-build-')));
+}
+
+export async function keepNativeRequest(folder, request) {
+  const bytes = json(request), path = join(folder, 'made-request.json');
+  await writeFile(path, bytes, { mode: 0o600 });
+  return { request_file: path, request_sha256: digest(bytes) };
+}
+
+export function realDependencies(source, home = userInfo().homedir, keptFolder) {
   if (!absolute(source)) refuse('The installed Workshop source tree was not supplied by the tool owner.');
   return {
     readRequest: path => readFile(path),
@@ -223,6 +237,7 @@ export function realDependencies(source, home = userInfo().homedir) {
       return { commit: input.commit, folder, archive_blake3: archiveHash, binary_blake3: binaryHash, binary_sha256: digest(bytes) };
     },
     async prepare(input) {
+      const folder = await nativeSessionFolder(keptFolder);
       const { settingsPath } = await import(pathToFileURL(join(source, 'tools/run-sql-in-my-database/do-work/sql-reader.mjs')).href);
       const settings = JSON.parse(await readFile(settingsPath(home), 'utf8'));
       const targetData = JSON.parse(await readFile(input.targets_file, 'utf8'));
@@ -232,17 +247,12 @@ export function realDependencies(source, home = userInfo().homedir) {
         connection = (await exec(targets.held_value_reader[0], [...targets.held_value_reader.slice(1), CONNECTION], { maxBuffer: 65536 })).stdout.trim();
       } catch { refuse('The configured native reader could not hand the row owner its connection. No row operation ran.'); }
       if (!connection) refuse('The native row connection was empty.');
-      const folder = await mkdtemp(join(tmpdir(), 'native-engine-build-'));
       const { sqlBy, sqlRowStore } = await import(pathToFileURL(join(source, 'tools/start-a-computer/do-work/apply-a-computer-row.mjs')).href);
       const store = sqlRowStore(sqlBy([process.execPath, join(source, 'tools/run-sql-in-my-database/do-work/run-sql.mjs')], connection, CONNECTION));
       return {
         readRow: async name => (await store.read(name)).computer,
         owner: (operation, request) => nativeOwner(source, folder, targets, connection, operation, request),
-        async keepRequest(request) {
-          const bytes = json(request), path = join(folder, 'made-request.json');
-          await writeFile(path, bytes, { mode: 0o600 });
-          return { request_file: path, request_sha256: digest(bytes) };
-        },
+        keepRequest: request => keepNativeRequest(folder, request),
       };
     },
   };
@@ -252,7 +262,7 @@ if (process.argv[1] && await realpath(process.argv[1]).catch(() => '') === await
   try {
     let text = '';
     for await (const chunk of process.stdin) { text += chunk; if (text.length > 1024 * 1024) refuse('The input is too large.'); }
-    const result = await runNativeEngine(JSON.parse(text), realDependencies(process.env.WORKSHOP_SOURCE));
+    const result = await runNativeEngine(JSON.parse(text), realDependencies(process.env.WORKSHOP_SOURCE, userInfo().homedir, process.argv[2]));
     process.stdout.write(JSON.stringify(result) + '\n');
   } catch (error) {
     process.stdout.write(JSON.stringify({ protocol: ID, outcome: 'refused-or-unconfirmed', submitted: null, error: String(error.message).slice(0,1200) }) + '\n');

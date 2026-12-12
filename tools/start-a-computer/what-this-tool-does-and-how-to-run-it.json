@@ -3247,7 +3247,13 @@
           },
           "run": [
             "node",
-            "/opt/start-a-computer/do-work/native-engine-build.mjs"
+            "/opt/start-a-computer/do-work/native-engine-build.mjs",
+            {
+              "fill": {
+                "from": "task",
+                "field": "kept_folder"
+              }
+            }
           ],
           "stdin": {
             "fill": {
@@ -3302,7 +3308,8 @@
                 "/bin"
               ]
             }
-          }
+          },
+          "kept_folder": true
         },
         "needs": {
           "expected_seconds": 120,

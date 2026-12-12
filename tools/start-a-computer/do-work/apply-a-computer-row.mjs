@@ -918,11 +918,13 @@ if (startedAsThisProgram()) {
       const wanted = JSON.parse(readFileSync(file, 'utf8'));
       const { computer } = await sqlRowStore(sql).read(wanted.computer);
       process.stdout.write(`${JSON.stringify(requestFromRow(computer, wanted), null, 1)}\n`);
-      process.exit(0);
+      // Let stdout drain before the process ends. A whole-row request can exceed a pipe's buffer;
+      // process.exit(0) discarded all but 65,536 of 4,001,585 bytes in the native CLI regression.
+    } else {
+      const { code, summary } = await applyARow(JSON.parse(readFileSync(file, 'utf8')), { dryRun, plan, stagePrebuilt }, realDeps({ store: sqlRowStore(sql), targets, workshop, repository: await keptWorkshopRepository(repositoryCache()), connection }));
+      process.stdout.write(`${JSON.stringify(summary, null, 1)}\n`);
+      process.exitCode = code;
     }
-    const { code, summary } = await applyARow(JSON.parse(readFileSync(file, 'utf8')), { dryRun, plan, stagePrebuilt }, realDeps({ store: sqlRowStore(sql), targets, workshop, repository: await keptWorkshopRepository(repositoryCache()), connection }));
-    process.stdout.write(`${JSON.stringify(summary, null, 1)}\n`);
-    process.exitCode = code;
   } catch (error) {
     const { apply_outcome, child_exit, child_receipt, log_folder, row_hold_loss, row_written, row_put_back, apply_not_started } = error;
     if (apply_outcome || apply_not_started) process.stdout.write(`${JSON.stringify({ apply_outcome, child_exit, child_receipt, log_folder, row_hold_loss, row_written, row_put_back, apply_not_started })}\n`);
