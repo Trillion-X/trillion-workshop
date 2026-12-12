@@ -1,0 +1,47 @@
+{
+  "draft": true,
+  "start_here": "Say to your AI: \"Plan the existing Mac app release from exact reviewed published engine, app and Workshop commits.\" Use the real owner evidence; the worked example is synthetic and must not be submitted as-is.",
+  "lists": [],
+  "no_lists_because": "This adapter uses existing owner records and receipts rather than introducing a list.",
+  "workflows": [
+    "workflow:release-a-mac-app-with-apples-own-tools"
+  ],
+  "tools": [
+    "tool:release-a-mac-app-from-published-source"
+  ],
+  "instructions": [
+    "1. Identify exact published commits, actual registered actor and authorized Mac; replace all synthetic example values.",
+    "2. Run plan first and inspect source and owner readiness; no signing, publication or staging of an unreviewed release.",
+    "3. For an admitted release follow prepare-engine and release through the original native workflow; retain exact inputs and reconcile the original receipt before advancing.",
+    "4. Inspect native accepted check and exact carried engine and product settings before stage; independently verify quiet updater installation and health, not merely staging."
+  ],
+  "worked_examples": [
+    {
+      "title": "Synthetic input contract; not a live run",
+      "ask": "Plan the existing Mac app release from exact reviewed published engine, app and Workshop commits.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:release-a-mac-app-from-published-source",
+            "input": {
+              "operation": "plan",
+              "engine_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "app_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "workshop_commit": "cccccccccccccccccccccccccccccccccccccccc",
+              "actor": "ai:example-release-actor",
+              "computer": {
+                "use-this-computer-as-you": {},
+                "read-processes": {}
+              }
+            }
+          },
+          "request_key": "replace-with-stable-actual-request-key"
+        }
+      },
+      "hands_back": "Unexecuted illustrative input. The actual owner must verify evidence and authority before work; no observed live result is claimed."
+    }
+  ]
+}
