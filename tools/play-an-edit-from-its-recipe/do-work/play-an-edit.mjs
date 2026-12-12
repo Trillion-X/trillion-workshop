@@ -144,6 +144,8 @@ export function passChecker({ keys, issuer = null, audience = null }, readKeys =
 export const servedFileOf = (files, address) => (/^https?:\/\//.test(address) ? address : files.get(String(address).replace(/^\/?m\//, '')) ?? null);
 const hexOf = identity => identity.replace(':', '-');
 const CAPTION_REQUEST_PATH = 'src/rebuild/timeline/caption-request.json';
+/** The plan the version was cut from (its goal and each segment's composition), kept beside the edit by the edit step's keeper. */
+const PLAN_PATH = 'src/rebuild/timeline/plan.json';
 const alphaPreviewEncoding = ['-c:v', 'libvpx-vp9', '-pix_fmt', 'yuva420p', '-b:v', '0', '-crf', '38',
   '-auto-alt-ref', '0', '-row-mt', '1', '-deadline', 'realtime', '-cpu-used', '8'];
 const captionDraws = new Map();
@@ -365,8 +367,10 @@ export async function openVersion({ database, piece, ref, cache, filesCaller }, 
   for (const name of tables) { const held = head.files[name]; if (typeof held === 'string' && IDENTITY.test(held)) remote.set(name, { identity: held, url: null }); }
   const identity = head.files[CAPTION_REQUEST_PATH];
   const caption = IDENTITY.test(identity ?? '') ? { identity, read: () => readSmall(identity) } : null;
+  const planned = head.files[PLAN_PATH];
+  const plan = IDENTITY.test(planned ?? '') ? { identity: planned, read: () => readSmall(planned) } : null;
   const read = Date.now();
-  return { started, head, headRead, streamOpened, read, stream, dir, editFile, edit, parentFile, root, remote, caption };
+  return { started, head, headRead, streamOpened, read, stream, dir, editFile, edit, parentFile, root, remote, caption, versionPlan: plan };
 }
 
 /**
@@ -376,7 +380,7 @@ export async function openVersion({ database, piece, ref, cache, filesCaller }, 
  */
 export async function loadHead(request, reads = { readHead, readSmall, readSmallFromStream, startStream, previewSegments }) {
   const { cache } = request;
-  const { started, head, headRead, streamOpened, read, stream, editFile, edit, parentFile, root, remote, caption } = await openVersion(request, reads);
+  const { started, head, headRead, streamOpened, read, stream, editFile, edit, parentFile, root, remote, caption, versionPlan } = await openVersion(request, reads);
 
   const preparing = Date.now();
   const prepared = await reads.previewSegments({ editFile, cache, out: null, root, parentFile, versionOut: null, remote });
@@ -441,7 +445,7 @@ export async function loadHead(request, reads = { readHead, readSmall, readSmall
       timing_ms: { read_version_and_files: read - started, prepare_preview: finished - read, total: finished - started, steps: { read_head_row: headRead - started, open_stream: streamOpened - headRead, read_edit_and_tables: read - streamOpened, preview_segments: preparedAt - preparing, dry_run_diff: diffed - preparedAt, layers: finished - diffed } },
     },
     files,
-    recipe: { edit, root, resolveFile, caption },
+    recipe: { edit, root, resolveFile, caption, versionPlan },
     preview: prepared.out,
     // The cache files this head plays from (its segments, sound, joined preview) and draws over the picture (caption proxies):
     // they are touched as played, and kept while a page holds the head.
@@ -487,6 +491,10 @@ export async function previewOfVersion({ database, piece, ref, cache, filesCalle
       const where = ([name, path]) => [name, /^https?:\/\//.test(path) ? { identity: state.recipe.resolveFile.identityOf?.(name) ?? null } : path];
       writeFileSync(`${state.preview}.files.json`, `${JSON.stringify(Object.fromEntries(namedFiles(state.recipe.edit, state.recipe.resolveFile).map(where)))}\n`);
     } catch (error) { partsNotMade.files = String(error.message ?? error).slice(0, 400); }
+    // The plan the version was cut from, as the version holds it: a check reads each segment's composition as the reason for its framing.
+    if (state.recipe.versionPlan) {
+      try { writeFileSync(`${state.preview}.plan.json`, await state.recipe.versionPlan.read()); parts.plan = `${state.preview}.plan.json`; } catch (error) { partsNotMade.plan = String(error.message ?? error).slice(0, 400); }
+    }
     for (const [name, file, make] of [['geometry', geometry, () => geometryOfEdit(state.recipe.edit, state.recipe.resolveFile, geometry)],
       ['words', words, () => wordsOfEdit(state.preview, words)]]) {
       try { make(); parts[name] = file; } catch (error) { partsNotMade[name] = String(error.message ?? error).slice(0, 400); }

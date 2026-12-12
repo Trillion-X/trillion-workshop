@@ -22,6 +22,8 @@ The request:
   files        the version's file map (its path or the JSON): read by grade_files_not_held_by_identity, else the <stem>.files.json beside <stem>.edit.json
   framing_reasons  [{segments: [span ids], why}]: the plan's reason a recording is shown at more than one framing (a wide then a close as a beat),
                read by same_recording_framing with each span's own `framing.why`
+  version_plan the plan the version was cut from (its plan.json, the path or the JSON): each segment's `composition` is the reason its recording is
+               shown at its framing, read by same_recording_framing
   timings      the run's timings.jsonl (its path, or the rows): read by render_seconds_per_second
   geometry, framing, edit  the cutter's geometry.json, framing.json and edit.json (paths or the JSON); framing and edit are read
                beside geometry.json when not given
@@ -1117,7 +1119,7 @@ def measure(c, cut, ctx):
         cutter = cutter_files(ctx)
         try:
             if kind == 'same_recording_framing':
-                return same_recording.framing(c, cutter['geometry'], cutter['framing'], cutter['edit'], ctx.get('framing_reasons'))
+                return same_recording.framing(c, cutter['geometry'], cutter['framing'], cutter['edit'], ctx.get('framing_reasons'), ctx.get('version_plan'))
             width, height = cut.probe()['width'], cut.probe()['height']
             boxes = c.get('boxes') or {}
             return same_recording.look(c, cutter, lambda frames: picture_stats(cut.url, frames),
@@ -1245,7 +1247,7 @@ def run(req, work):
             script, script_from = '', 'none'
     ctx = {'timeline': timeline, 'script': script, 'script_from': script_from,
            'spoken_forms': from_rows(req.get('spoken_forms') or {}, rows), 'geometry': req.get('geometry'), 'framing': req.get('framing'),
-           'edit': req.get('edit'), 'timings': req.get('timings'), 'files': req.get('files'), 'framing_reasons': req.get('framing_reasons'), 'spec_handed': req.get('spec') is not None, 'files_stream': req.get('files_stream')}
+           'edit': req.get('edit'), 'timings': req.get('timings'), 'files': req.get('files'), 'framing_reasons': req.get('framing_reasons'), 'version_plan': req.get('version_plan'), 'spec_handed': req.get('spec') is not None, 'files_stream': req.get('files_stream')}
     for key, read in (('events', lambda: overlay_events(req.get('spec'))), ('cut_words', lambda: edit_words(req.get('cut_words')))):
         try:
             ctx[key] = read()
@@ -1348,7 +1350,7 @@ def canonical(value):
 # segment check measures only the segments whose recipe changed. Kept in request.reuse.folder, else the run's work place
 # (WF_WORK_PLACE, which wf gives the program of a step) under .kept-results/measure-a-cut; with neither nothing is kept or reused.
 KEPT_KEY = b'measure-a-cut kept 1'
-KEPT_INPUTS = ('timeline', 'spec', 'cut_words', 'geometry', 'framing', 'edit', 'timings', 'files', 'framing_reasons', 'script', 'spoken_forms', 'stage', 'word_timer')
+KEPT_INPUTS = ('timeline', 'spec', 'cut_words', 'geometry', 'framing', 'edit', 'timings', 'files', 'framing_reasons', 'version_plan', 'script', 'spoken_forms', 'stage', 'word_timer')
 
 
 def content_identity(value):

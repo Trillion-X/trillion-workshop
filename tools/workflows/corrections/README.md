@@ -531,3 +531,5 @@ sends to the lead) chained by `always` edges, and leaves out a step the recorder
 A path with nothing to draft keeps no row. Recording a path again updates its Draft while the Draft keeps every step it had;
 a Draft that was promoted is never overwritten. `match` counts the steps to draft without the read steps. Apply with
 `do-work/correct-checks-read-bindings.mjs --correction the-recorded-path-drafter-keeps-one-draft-per-path --database D --by ACTOR`.
+
+`checks-gather-hands-the-versions-plan.json` (2026-12-12) adds the version's plan to the request `checks#gather` builds: the player writes the version's `plan.json` (`src/rebuild/timeline/plan.json` in its file map) beside its preview as the part `plan`, and gather hands it to tool:measure-a-cut-against-its-limits as `version_plan`, where `same_recording_framing` reads each segment's `composition` as the reason its recording is framed as it is. Applied by `do-work/correct-checks-read-bindings.mjs`; the corrected step hash is proved with `correctedDefinition` (changes once, nothing on a second apply).
