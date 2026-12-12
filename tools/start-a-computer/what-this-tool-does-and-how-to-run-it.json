@@ -2195,7 +2195,7 @@
         "id": "tool:measure-an-engine-apply",
         "label": "Measure an engine apply",
         "job": "Measure every public resource-metadata response while one engine release is applied",
-        "description": "Internal no-secret helper of tool:apply-a-computer-row. Uses the exact approved canonical probe in one bounded native calls session. start returns only after clean completed real responses; stop returns that same process\u2019s actual totals. Its immutable lifetime of at most twelve minutes survives restart. Disconnect and deadline stop the probe. A replacement process refuses stop because it has no samples. Only one HTTPS protected-resource metadata URL and its same-origin /mcp resource are accepted.",
+        "description": "Internal no-secret helper of tool:apply-a-computer-row. Uses the exact approved canonical probe in one bounded native calls session. start returns only after clean completed real responses; stop returns that same process’s actual totals. Its immutable lifetime of at most twelve minutes survives restart. Disconnect and deadline stop the probe. A replacement process refuses stop because it has no samples. Only one HTTPS protected-resource metadata URL and its same-origin /mcp resource are accepted.",
         "status": "active",
         "input_schema": {
           "type": "object",
@@ -3295,15 +3295,6 @@
             },
             "tar": {
               "search": "tar",
-              "search_path": [
-                "/opt/homebrew/bin",
-                "/usr/local/bin",
-                "/usr/bin",
-                "/bin"
-              ]
-            },
-            "sh": {
-              "search": "sh",
               "search_path": [
                 "/opt/homebrew/bin",
                 "/usr/local/bin",
