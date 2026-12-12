@@ -7,7 +7,7 @@
         "--test",
         "--test-reporter=spec",
         "--test-reporter-destination={out}/mac-release-build-settings.log",
-        "tools/build-xcode-artifacts/test/mac-release-build-settings.test.mjs",
+        "tools/build-xcode-artifacts/test/mac-release-build-settings.native.mjs",
         "tools/build-xcode-artifacts/test/published-mac-release.test.mjs"
       ],
       "seconds": 2100,
