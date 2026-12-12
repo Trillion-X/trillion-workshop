@@ -316,6 +316,16 @@ function validCouponTerms(adjustment) {
 // The products a row's code may take money off: those of the offers its `scope.offer_ids` (the row's applies_to) names, found by their
 // price options' lookup keys. A Stripe coupon with no products comes off everything a checkout sells, so a 100% code
 // meant for one offer made every other offer free; a row that names no offer, or offers with no price on sale, is refused.
+// Stripe's reusable promotion code can target products, not individual prices or access refs.
+// A narrower internal scope cannot safely be projected onto that provider object.
+function assertRepresentableCodeScopes(adjustments) {
+  for (const adjustment of adjustments) {
+    if (adjustment.scope?.price_option_ids?.length || adjustment.scope?.access_refs?.length) {
+      throw new Error(`Code ${adjustment.code} has a price-option or access scope that Stripe reusable promotion codes cannot enforce. Use a scoped hosted checkout instead.`);
+    }
+  }
+}
+
 async function productsFor(send, offers, adjustment) {
   const ids = adjustment.scope?.offer_ids;
   if (!Array.isArray(ids) || !ids.length) throw new Error(`Code ${adjustment.code} names no offer in applies_to.offer_ids, so it would come off every offer.`);
@@ -402,6 +412,7 @@ async function ensureCode(send, owner, adjustment, offers) {
  * → { codes: [{ code, active, used, max }], retired: [code] }
  */
 export async function ensureOfferCodes({ adjustments = [], offers = [], owner, send }) {
+  assertRepresentableCodeScopes(adjustments);
   const codes = [];
   for (const adjustment of adjustments) {
     const code = await ensureCode(send, owner, adjustment, offers);
@@ -420,6 +431,7 @@ export async function ensureOfferPaymentLinks({ offers, codeOffers = offers, adj
   if (typeof owner !== 'string' || !owner) throw new Error('owner names whose Stripe objects these are.');
   if (typeof send !== 'function') throw new Error('send delivers one built request and returns its decoded reply.');
   if (portal !== 'keep' && portal !== 'reconcile') throw new Error('portal must be keep or reconcile.');
+  assertRepresentableCodeScopes(adjustments);
   const options = pricedOptions(offers);
   const recurringOptions = options.filter(option => option.recurring).length;
   const portals = await allPages(send, 'operation:find-portal-configurations', { active: true, limit: 100 }, item => item.metadata?.owner === owner);
