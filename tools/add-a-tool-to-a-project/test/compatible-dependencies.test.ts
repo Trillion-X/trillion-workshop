@@ -109,3 +109,42 @@ test('an unrelated held copy keeps its recorded source location when a later add
   const after = JSON.parse(readFileSync(recordFile, 'utf8'));
   assert.deepEqual(after.tools.helper, held);
 });
+
+test('identical dependency bytes with changed Git executable mode require synchronization', async () => {
+  const {repo,commit}=makeRepo(standInTool('helper'));
+  const project=emptyProject();
+  assert.deepEqual((await add({project,tool:'helper',from:{repo,path:'tools/helper',commit},prepare:false})).refused,[]);
+  const recordFile=join(project,'where-each-tool-comes-from.json');
+  const before=readFileSync(recordFile,'utf8');
+  land(repo,standInTool('greet',{},['helper']));
+  execFileSync('git',['-C',repo,'update-index','--chmod=+x','tools/helper/do-work/x.mjs']);
+  execFileSync('git',['-C',repo,'-c','user.name=Example','-c','user.email=maker@example.com','commit','-qm','change execution mode only']);
+  const next=execFileSync('git',['-C',repo,'rev-parse','HEAD'],{encoding:'utf8'}).trim();
+  assert.equal(pinOf(repo,commit,'tools/helper'),pinOf(repo,next,'tools/helper'));
+  const result=await add({project,tool:'greet',from:{repo,path:'tools/greet',commit:next},prepare:false});
+  assert.equal(result.refused[0]?.why,'other-version-present');
+  assert.equal(readFileSync(recordFile,'utf8'),before);
+  assert.equal(existsSync(join(project,'greet')),false);
+});
+
+test('a registry root with the same byte identity but a different executable bit cannot be reported as already installed', async () => {
+  const {repo,commit}=makeRepo(standInTool('helper'));
+  const project=emptyProject();
+  const registry=makeRegistry(repo,commit,['helper']);
+  const input={project,tool:'helper',from:registry,prepare:false};
+  assert.deepEqual((await add(input)).refused,[]);
+  assert.deepEqual((await add(input)).already,['helper']);
+  const recordFile=join(project,'where-each-tool-comes-from.json');
+  const before=readFileSync(recordFile,'utf8');
+  execFileSync('git',['-C',repo,'update-index','--chmod=+x','tools/helper/do-work/x.mjs']);
+  execFileSync('git',['-C',repo,'-c','user.name=Example','-c','user.email=maker@example.com','commit','-qm','change execution mode only']);
+  const next=execFileSync('git',['-C',repo,'rev-parse','HEAD'],{encoding:'utf8'}).trim();
+  const registryFile=join(registry,'tools-in-this-registry.json');
+  const data=JSON.parse(readFileSync(registryFile,'utf8'));
+  assert.equal(data.tools.helper.files_blake3,pinOf(repo,next,'tools/helper'));
+  data.tools.helper.commit=next;
+  writeFileSync(registryFile,JSON.stringify(data));
+  const result=await add(input);
+  assert.equal(result.refused[0]?.why,'other-version-present');
+  assert.equal(readFileSync(recordFile,'utf8'),before);
+});
