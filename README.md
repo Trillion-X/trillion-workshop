@@ -31,7 +31,7 @@ Each tool is one folder: its code, the rows that tell Trillion what it does and 
 ## The tools
 
 <!-- tool-catalogue:start -->
-Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `node test-helpers/write-tool-catalogue.mjs`; do not edit it by hand. 1239 tools in 427 folders. A tool's job, inputs, outputs and sample run are in its row. `test/tool-catalogue-is-current.test.mjs` fails when this table is stale.
+Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `node test-helpers/write-tool-catalogue.mjs`; do not edit it by hand. 1240 tools in 427 folders. A tool's job, inputs, outputs and sample run are in its row. `test/tool-catalogue-is-current.test.mjs` fails when this table is stale.
 
 | Folder | Tools |
 |---|---|
@@ -274,7 +274,7 @@ Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `no
 | `open-a-meeting-link` | `tool:open-meeting-link`, `tool:read-meeting-link` |
 | `open-a-prompt-in-a-local-ai-app` | `tool:open-in-ai` |
 | `opponent-game-plan` | `tool:prepare-a-match-plan`, `tool:scout-an-opponent` |
-| `page-critic` | `tool:ask-the-design-judges-about-a-page`, `tool:critique-a-public-page`, `tool:keep-page-words` |
+| `page-critic` | `tool:ask-the-design-judges-about-a-page`, `tool:check-the-work-place-of-a-kept-thing`, `tool:critique-a-public-page`, `tool:keep-page-words` |
 | `paid-access` | `tool:check-a-buyer-may-open`, `tool:give-a-buyer-a-paid-file-link`, `tool:open-a-paid-file-for-a-buyer`, `tool:seal-a-paid-file`, `tool:see-who-holds-paid-access` |
 | `pair-unknown-senders` | `tool:approve-a-pairing-code`, `tool:list-paired-senders`, `tool:pair-an-unknown-sender`, `tool:unpair-a-sender` |
 | `person-list` | `tool:find-people`, `tool:rank-people-by-activity` |
