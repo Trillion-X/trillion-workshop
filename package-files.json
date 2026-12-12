@@ -24239,7 +24239,8 @@
     "read-data/ffmpeg",
     "read-data/ffmpeg.mjs",
     "read-data/identity.mjs",
-    "read-data/made-from.mjs"
+    "read-data/made-from.mjs",
+    "read-data/made_from.py"
    ],
    "at": "/opt/content-identity"
   },
@@ -24385,7 +24386,8 @@
     "read-data/ffmpeg",
     "read-data/ffmpeg.mjs",
     "read-data/identity.mjs",
-    "read-data/made-from.mjs"
+    "read-data/made-from.mjs",
+    "read-data/made_from.py"
    ],
    "at": "/opt/content-identity"
   },
@@ -74424,7 +74426,8 @@
     "read-data/ffmpeg",
     "read-data/ffmpeg.mjs",
     "read-data/identity.mjs",
-    "read-data/made-from.mjs"
+    "read-data/made-from.mjs",
+    "read-data/made_from.py"
    ],
    "at": "/opt/content-identity"
   },

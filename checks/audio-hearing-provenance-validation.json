@@ -1,0 +1,13 @@
+{
+  "steps": [
+    {
+      "id": "staged-audio-provenance-regression",
+      "run": [
+        "node",
+        "--test",
+        "tools/audio-transcription/test/packaged-provenance.test.mjs"
+      ],
+      "seconds": 60
+    }
+  ]
+}

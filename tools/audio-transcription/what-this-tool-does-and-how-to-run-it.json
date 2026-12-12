@@ -421,6 +421,18 @@
           "files": {
             "package_files": [
               {
+                "package": "content-identity",
+                "paths": [
+                  "read-data/blake3.mjs",
+                  "read-data/ffmpeg",
+                  "read-data/ffmpeg.mjs",
+                  "read-data/identity.mjs",
+                  "read-data/made-from.mjs",
+                  "read-data/made_from.py"
+                ],
+                "at": "/opt/content-identity"
+              },
+              {
                 "package": "run-on-a-persons-computer",
                 "paths": [
                   "confined-run.mjs",
@@ -787,6 +799,18 @@
           },
           "files": {
             "package_files": [
+              {
+                "package": "content-identity",
+                "paths": [
+                  "read-data/blake3.mjs",
+                  "read-data/ffmpeg",
+                  "read-data/ffmpeg.mjs",
+                  "read-data/identity.mjs",
+                  "read-data/made-from.mjs",
+                  "read-data/made_from.py"
+                ],
+                "at": "/opt/content-identity"
+              },
               {
                 "package": "run-on-a-persons-computer",
                 "paths": [
@@ -1247,6 +1271,18 @@
           },
           "files": {
             "package_files": [
+              {
+                "package": "content-identity",
+                "paths": [
+                  "read-data/blake3.mjs",
+                  "read-data/ffmpeg",
+                  "read-data/ffmpeg.mjs",
+                  "read-data/identity.mjs",
+                  "read-data/made-from.mjs",
+                  "read-data/made_from.py"
+                ],
+                "at": "/opt/content-identity"
+              },
               {
                 "package": "run-on-a-persons-computer",
                 "paths": [
