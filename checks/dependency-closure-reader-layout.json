@@ -1,0 +1,35 @@
+{
+  "steps": [
+    {
+      "id": "install-locked-test-dependencies",
+      "run": [
+        "npm",
+        "ci",
+        "--ignore-scripts"
+      ],
+      "seconds": 600
+    },
+    {
+      "id": "literal-child-source-regression",
+      "run": [
+        "node",
+        "--input-type=module",
+        "-e",
+        "import {mkdtempSync,mkdirSync,writeFileSync,rmSync} from 'node:fs'; import {execFileSync} from 'node:child_process'; import {join,dirname} from 'node:path'; import assert from 'node:assert/strict'; import {toolRowFindings} from './test-helpers/tool-row-imports.mjs'; const repo=mkdtempSync('/tmp/trillion-layout-'); try {const put=(name,data)=>{const file=join(repo,name);mkdirSync(dirname(file),{recursive:true});writeFileSync(file,typeof data==='string'?data:JSON.stringify(data))};const row=(id,entry)=>({payload:{kind:'ai-tool-descriptor',id,status:'active',invoke:{kind:'container',run:['node','/opt/user/do-work/'+entry],workdir:'/opt/user',files:{package_files:[{package:'user',paths:['do-work/'+entry],at:'/opt/user'}]}}}});put('tools/user/what-this-tool-does-and-how-to-run-it.json',{records:[row('tool:positive','positive.mjs'),row('tool:negative','negative.mjs')]});put('tools/user/do-work/positive.mjs',\"import {fileURLToPath} from 'node:url'; const child=fileURLToPath(new URL('../../child/do-work/entry.mjs', import.meta.url));\");put('tools/user/do-work/negative.mjs',\"// new URL('../../child/do-work/entry.mjs', import.meta.url)\\nconst chosen='entry.mjs'; const child=new URL('../../child/do-work/'+chosen, import.meta.url);\");put('tools/child/do-work/entry.mjs',\"import './helper.mjs';\");put('tools/child/do-work/helper.mjs','export const ready=true;');put('tools/child/do-work/unrelated.mjs','export const unrelated=true;');put('package.json',{name:'fixture-workshop'});put('test-helpers/tool-row-imports.json',{provided_by_the_system:[],python_stdlib:[],python_packages:{},python_requires:{}});put('package-lock.json',{packages:{}});put('pinned-files.json',{programs:{},packages:{}});const git=args=>execFileSync('git',['-C',repo,...args],{env:{...process.env,GIT_AUTHOR_NAME:'check',GIT_AUTHOR_EMAIL:'check@example.test',GIT_COMMITTER_NAME:'check',GIT_COMMITTER_EMAIL:'check@example.test'}});git(['init','-q']);git(['add','-A']);git(['commit','-qm','fixture']);const {results}=toolRowFindings({repo});const positive=results.find(r=>r.id==='tool:positive');const items=positive.items.filter(i=>i.package==='child'&&i.at==='/opt/child');assert.deepEqual(items.flatMap(i=>i.paths).sort(),['do-work/entry.mjs','do-work/helper.mjs']);assert(!results.find(r=>r.id==='tool:negative').items.some(i=>i.package==='child'));console.log('Exact literal child source and imports included; comments, computed paths and unrelated file excluded.');}finally{rmSync(repo,{recursive:true,force:true})}"
+      ],
+      "seconds": 120
+    },
+    {
+      "id": "actual-workplace-classifier-layout",
+      "run": [
+        "node",
+        "--input-type=module",
+        "-e",
+        "import {writeFileSync} from 'node:fs'; import {toolRowFindings} from './test-helpers/tool-row-imports.mjs'; import assert from 'node:assert/strict'; const ref=process.argv[1]; const {results}=toolRowFindings({repo:process.cwd(),ref}); const row=results.find(r=>r.id==='tool:check-where-work-is-kept'); assert(row,'actual workplace tool row'); const items=row.items.filter(i=>i.package==='ask-a-small-model-for-a-verdict'&&i.at==='/opt/ask-a-small-model-for-a-verdict'); const required=['do-work/ask-a-small-model.mjs','do-work/ask-for-a-verdict.mjs','do-work/judge-content.mjs']; for(const file of required) assert(items.some(i=>i.paths.some(p=>p==='.'||p===file||file.startsWith(p+'/'))),'missing actual classifier source '+file); const receipt={commit:ref,rows:results.length,id:row.id,package_files:row.items}; writeFileSync(process.argv[2],JSON.stringify(receipt,null,2)+'\\n'); console.log(JSON.stringify({commit:ref,rows:results.length,required,items}));",
+        "{commit}",
+        "{out}/workplace-classifier-layout.json"
+      ],
+      "seconds": 300
+    }
+  ]
+}
