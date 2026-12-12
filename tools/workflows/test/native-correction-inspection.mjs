@@ -5,6 +5,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { admittedSource, checkedRequest, nativeAsk, requestInSource, runCorrection } from '../do-work/correct-a-stored-step-on-this-computer.mjs';
+import { inspectClaimClockAfterRecipeLock } from './native-correction-lock-clock.mjs';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const [commit, output, ...extra] = process.argv.slice(2);
 if (!/^[0-9a-f]{40}$/.test(commit ?? '') || !isAbsolute(output ?? '') || extra.length) throw new Error('The exact commit and an absolute proof output file are required.');
@@ -19,6 +20,7 @@ let staleClaimRefused = false;
 try { await runCorrection('inspect', { ...request, claim_key: request.claim_key + '-stale' }, { source, ask }); }
 catch (error) { staleClaimRefused = error.code === 'current_claim_refused'; }
 assert.equal(staleClaimRefused, true, 'The actual database must refuse a stale expected claim before any owner statement.');
+const clockAfterLock = await inspectClaimClockAfterRecipeLock(request, current.recipe);
 const after = await runCorrection('inspect', request, { source, ask });
 assert.equal(after.before_definition_sha256, current.before_definition_sha256);
 assert.equal(after.before_input_schema_sha256, current.before_input_schema_sha256);
@@ -37,6 +39,7 @@ if (installedRoot && isAbsolute(installedRoot)) {
   }) };
 }
 const proof = { protocol: 'native-correction-inspection-proof/1', read_only: true, current, stale_claim_refused: staleClaimRefused,
-  unchanged_after_refusal: true, installed_source_observation: installed, scope: 'Native inspection only. No correction apply, generation, task move, remote coding agent, deployment or workflow continuation.' };
+  claim_clock_after_recipe_lock: clockAfterLock, unchanged_after_refusal_and_concurrency_proof: true,
+  installed_source_observation: installed, scope: 'Native inspection only. No canonical value changes, correction apply, generation, task move, remote coding agent, deployment or workflow continuation. The concurrency proof briefly locks existing rows and uses a synthetic short heartbeat only inside a SELECT.' };
 writeFileSync(output, JSON.stringify(proof, null, 2) + '\n', { flag: 'wx' });
 process.stdout.write(JSON.stringify(proof) + '\n');

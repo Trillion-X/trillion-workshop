@@ -29,31 +29,36 @@ export function checkedRequest(value) {
 export const CLAIM_GUARD = `with held_task as materialized (
   select id,status,taken_by,taken_at,details from public.calendar_tasks where id=$1 for update
 ), held_actor as materialized (
-  select id,live from public.users where id=$2 for share
+  select id,live from public.users where id=$2 and exists(select 1 from held_task) for share
+), held_recipe as materialized (
+  select recipe from public.workflow_recipes where recipe=$5 and exists(select 1 from held_actor) for update
+), decision as materialized (
+  select clock_timestamp() as decided_at from held_recipe
 ), current_claim as (
-  select 1 from held_task t join held_actor a on a.id=t.taken_by
+  select 1 from held_task t join held_actor a on a.id=t.taken_by cross join decision d
   where t.status='In progress' and t.taken_by=$2 and t.taken_at=$3
     and t.details->'take_request'->>'key'=$4
     and t.details->'take_request'->>'taken_at'=$3
     and a.live->>'how'='heartbeat'
-    and (a.live->>'seen_at')::timestamptz <= now()
+    and (a.live->>'seen_at')::timestamptz <= d.decided_at
     and (a.live->>'minutes')::numeric > 0
-    and (a.live->>'seen_at')::timestamptz + (a.live->>'minutes')::numeric * interval '1 minute' > now()
+    and (a.live->>'seen_at')::timestamptz + (a.live->>'minutes')::numeric * interval '1 minute' > d.decided_at
 ) select 1/count(*)::integer as verified_claim from current_claim`;
 
-export function guardedRows(request, ask) {
+export function guardedRows(request, ask, recipe) {
   return (sql, params = []) => {
     const result = ask({ database: request.database, statements: [
-      { sql: CLAIM_GUARD, params: [request.task_id, request.by, request.taken_at, request.claim_key] },
+      { sql: CLAIM_GUARD, params: [request.task_id, request.by, request.taken_at, request.claim_key, recipe] },
       { sql, params },
     ], then: 'commit' });
     const statements = result?.result?.statements;
     if (result?.error && statements?.length === 1 && statements[0].statement === 0 && /division by zero/i.test(statements[0].error ?? '')) {
       throw Object.assign(new Error('The actual database refused the current task claim before the correction owner statement.'), { code: 'current_claim_refused' });
     }
+    if (result?.error && Array.isArray(statements) && statements.some(one => one.error)) throw Object.assign(new Error('The SQL owner refused a statement and rolled back its explicit transaction.'), { code: 'sql_owner_refused' });
     if (result?.error || !Array.isArray(statements) || statements.length !== 2 || statements.some(one => one.error)
       || statements[0].rows?.length !== 1 || statements[0].rows[0].verified_claim !== 1 || !Array.isArray(statements[1].rows)) {
-      throw new Error('The SQL owner did not confirm the current claim and correction statement. Inspect the same task and recipe before retrying.');
+      throw Object.assign(new Error('The SQL owner did not confirm the current claim and correction statement. Inspect the same task and recipe before retrying.'), { code: 'sql_owner_outcome_unknown' });
     }
     return statements[1].rows;
   };
@@ -98,40 +103,75 @@ export async function runCorrection(mode, input, { source, ask, loadRule = corre
   if (name !== request.correction_name || hash(rawRule) !== request.rule_sha256) throw new Error('reviewed_rule_differs');
   const steps = (rule.steps ?? [rule]).map(row => ({ step: row.step, original: row.original_step_sha256, corrected: row.corrected_step_sha256 }));
   if (hash(steps) !== hash(request.step_hashes)) throw new Error('reviewed_steps_differ');
-  const rows = guardedRows(request, ask);
-  const before = ownerRow(rows, rule.recipe);
-  const fixed = correctedDefinition(before.definition, rule);
-  const schema = correctedInputSchema(before.input_schema, rule);
+  const guarded = guardedRows(request, ask, rule.recipe);
   const base = { protocol: 'native-reviewed-workflow-correction/1', mode, database: request.database, actor: request.by,
     task_id: request.task_id, taken_at: request.taken_at, claim_key: request.claim_key, source, correction: name, recipe: rule.recipe,
-    reviewed_rule_sha256: request.rule_sha256, step_hashes: steps,
-    before_definition_sha256: hash(before.definition), before_input_schema_sha256: hash(before.input_schema),
-    before_source_sha256: hash({ is_sql_null: before.source_is_sql_null, value: before.source }),
-    planned_definition_sha256: hash(fixed.definition), planned_input_schema_sha256: hash(schema.input_schema),
-    change_needed: fixed.changed || schema.changed };
-  if (mode === 'inspect') return { ...base, mutation_attempted: false, read_only: true };
-  // All mutation SQL, source preservation, schema preservation, compare-and-swap and readback belong to this existing owner.
-  const applied = await applyCorrection({ database: request.database, by: request.by, rule }, { sqlRows: rows });
-  const current = ownerRow(rows, rule.recipe);
-  if (hash(current.definition) !== applied.definition_sha256 || hash(current.input_schema) !== hash(schema.input_schema)) throw new Error('final_recipe_readback_differs');
-  return { ...base, mutation_attempted: true, applied, read_back: true, after_definition_sha256: hash(current.definition),
-    after_input_schema_sha256: hash(current.input_schema), after_source_sha256: hash({ is_sql_null: current.source_is_sql_null, value: current.source }) };
+    reviewed_rule_sha256: request.rule_sha256, step_hashes: steps };
+  const snapshot = row => row ? { before_definition_sha256: hash(row.definition), before_input_schema_sha256: hash(row.input_schema),
+    before_source_sha256: hash({ is_sql_null: row.source_is_sql_null, value: row.source }) } : {};
+  if (mode === 'inspect') {
+    const before = ownerRow(guarded, rule.recipe);
+    const fixed = correctedDefinition(before.definition, rule);
+    const schema = correctedInputSchema(before.input_schema, rule);
+    return { ...base, ...snapshot(before), planned_definition_sha256: hash(fixed.definition), planned_input_schema_sha256: hash(schema.input_schema),
+      change_needed: fixed.changed || schema.changed, mutation_attempted: false, read_only: true };
+  }
+  // Apply has no preliminary recipe snapshot. Its one authoritative baseline is the existing owner's fresh read.
+  let before = null, current = null, writeState = 'not_attempted', mutationAttempted = false;
+  const rows = (sql, params) => {
+    const changing = /^\s*(update public\.workflow_recipes\b|with named as\b)/i.test(sql);
+    if (changing) { mutationAttempted = true; writeState = 'unknown'; }
+    try {
+      let found;
+      if (!changing && writeState === 'committed') {
+        // A later claim release cannot forbid reading back a committed effect. This path receives only the owner's SELECT.
+        if (!/^select recipe,definition,input_schema,source from public\.workflow_recipes where recipe=\$1$/.test(sql)) throw new Error('unexpected_owner_readback_statement');
+        const response = ask({ database: request.database, sql, params });
+        if (response?.error || !Array.isArray(response?.result?.rows)) throw new Error('committed_owner_readback_unavailable');
+        found = response.result.rows;
+      } else found = guarded(sql, params);
+      if (changing) writeState = found.length === 1 ? 'committed' : 'not_written';
+      else if (found.length === 1 && found[0].definition) { before ??= found[0]; current = found[0]; }
+      return found;
+    } catch (error) {
+      if (changing && ['current_claim_refused', 'sql_owner_refused'].includes(error.code)) writeState = 'not_written';
+      throw error;
+    }
+  };
+  try {
+    // All mutation SQL, source/schema preservation, full-row CAS and verification remain the unchanged owner's.
+    const applied = await applyCorrection({ database: request.database, by: request.by, rule }, { sqlRows: rows });
+    return { ...base, ...snapshot(before), mutation_attempted: mutationAttempted, confirmed: true,
+      outcome: applied.changed ? 'verified_committed' : 'verified_already_current', applied, read_back: true,
+      after_definition_sha256: hash(current.definition), after_input_schema_sha256: hash(current.input_schema),
+      after_source_sha256: hash({ is_sql_null: applied.changed ? false : before.source_is_sql_null, value: current.source }) };
+  } catch (error) {
+    return { ...base, ...snapshot(before), mutation_attempted: mutationAttempted, confirmed: false,
+      outcome: writeState === 'committed' ? 'committed_readback_failed' : writeState === 'unknown' ? 'outcome_unknown' : 'refused_before_write',
+      error: String(error.message).slice(0, 1000),
+      next_action: 'Read the same current canonical recipe and original task to reconcile the effect; do not reset or automatically repeat the apply.' };
+  }
 }
 
-export function nativeAsk(run = execFileSync) {
-  const reader = sqlReader();
+export function nativeAsk(run = execFileSync, readerOf = sqlReader) {
+  const reader = readerOf();
   if (!reader) throw new Error('The existing SQL owner has no configured local reader on this computer.');
   return request => {
-    let output;
+    let output, failed = null;
     try { output = run(reader[0], reader.slice(1), { input: JSON.stringify(request) + '\n', encoding: 'utf8', maxBuffer: 1 << 28, timeout: 120000, stdio: ['pipe', 'pipe', 'pipe'] }); }
     catch (error) {
       // The SQL owner returns a structured statement refusal on stdout even when its exit code is nonzero.
       // Preserve that evidence; an empty/invalid transport reply never becomes a proved claim refusal.
-      output = String(error.stdout ?? '');
-      if (!output.trim()) throw new Error('The configured SQL reader did not return a confirmed result. Inspect the original task and recipe before retrying.');
+      output = String(error.stdout ?? ''); failed = error;
     }
     let result;
-    try { result = JSON.parse(output.slice(output.indexOf('{'))); } catch { throw new Error('The configured SQL reader returned no complete JSON result; inspect the original task and recipe before retrying.'); }
+    try { result = JSON.parse(output.slice(output.indexOf('{'))); } catch { throw Object.assign(new Error('The configured SQL reader returned no complete JSON result; inspect the original task and recipe before retrying.'), { code: 'reader_outcome_unknown' }); }
+    if (failed) {
+      const refused = failed.status === 1 && !failed.signal && !failed.code && result?.error && result?.result?.statements?.some(one => one.error);
+      if (!refused) throw Object.assign(new Error('The SQL reader ended abnormally; its printed result does not confirm the outcome. Inspect the current recipe and task.'), {
+        code: 'reader_outcome_unknown', native_exit: { status: failed.status ?? null, signal: failed.signal ?? null, code: failed.code ?? null },
+        structured_error_evidence: Boolean(result?.error) });
+    }
     return result;
   };
 }
@@ -147,6 +187,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const source = admittedSource(ROOT, requestPath, input.correction_name, sourceCommit);
     const result = await runCorrection(mode, input, { source, ask: nativeAsk() });
     process.stdout.write(JSON.stringify(result) + '\n');
+    if (mode === 'apply' && result.confirmed !== true) process.exitCode = 1;
   } catch (error) {
     process.stderr.write(JSON.stringify({ error: String(error.message).slice(0, 1500), next_action: 'Inspect the same current task and canonical recipe before retrying an apply.' }) + '\n');
     process.exitCode = 1;
