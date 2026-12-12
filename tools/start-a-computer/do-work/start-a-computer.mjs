@@ -1259,15 +1259,27 @@ export function readEngineInspectionScope(scope, internal = false) {
 const outsideEngine = ['prepare', 'site', 'owned_folders', 'script'];
 const allRunningCheck = `curl -s -m 5 http://{listen}/readyz | grep -q '\"all_running\":true'`;
 
+function engineReadinessSeconds(unit) {
+  const health = unit.health?.wait_seconds === undefined ? 60 : unit.health.wait_seconds;
+  const switched = unit.switch_check_command === allRunningCheck ? (unit.switch_check_seconds === undefined ? 60 : unit.switch_check_seconds) : 0;
+  // The held upgrade has one bounded readiness budget: positive integer seconds, at most five minutes in total.
+  if (!Number.isSafeInteger(health) || health < 1 || health > 300 ||
+      !Number.isSafeInteger(switched) || switched < 0 || (unit.switch_check_command === allRunningCheck && switched < 1) || health + switched > 300) {
+    throw refused('the engine readiness budget needs positive integer seconds and may not exceed 300 seconds in total.');
+  }
+  return health + switched;
+}
+
 function engineMetadata(unit) {
   if (unit.files !== undefined && (!Array.isArray(unit.files) || unit.files.some(file =>
-    !exactKeys(file, ['path', 'text']) || typeof file.path !== 'string' || !file.path.startsWith('/') || file.path.includes('\0') || typeof file.text !== 'string'))) {
+    !exactKeys(file, ['path', 'text']) || typeof file.path !== 'string' || !file.path.startsWith('/') || /[\0\r\n]/.test(file.path) || typeof file.text !== 'string'))) {
     throw refused('the engine scope can preserve only plain owned text files, without hooks or credential reads.');
   }
   // This one existing readiness contract is interpreted as JSON below; the row's shell text is never executed.
   if (unit.switch_check_command !== undefined && unit.switch_check_command !== allRunningCheck) {
     throw refused('the engine scope accepts only its fixed all_running readiness check, not a custom switch command.');
   }
+  engineReadinessSeconds(unit);
 }
 
 function selectedEngine(row, scope, { inspection = false } = {}) {
@@ -1516,7 +1528,7 @@ async function applyAdmittedScopedEngine(request, run, wait, mark) {
       }
     },
     ready: async () => {
-      const seconds = (candidate.health?.wait_seconds ?? 60) + (candidate.switch_check_command === allRunningCheck ? candidate.switch_check_seconds ?? 60 : 0);
+      const seconds = engineReadinessSeconds(candidate);
       await commandPasses(machine, `curl --fail --silent --max-time 5 ${q(`http://${candidate.health_listen}/readyz`)}`, {
         run: async (target, command) => {
           const body = JSON.parse(await run(target, command));

@@ -182,6 +182,11 @@ test('scoped release preserves and verifies owned text while enforcing the exist
 });
 
 test('owned-file drift prevents staging and all_running failure retains the incumbent and restores the row', async t => {
+  await t.test('oversized readiness budget', async t => {
+    const f = fixture(t, { ownedMetadata: true }); f.row.runs.units[0].switch_check_seconds = 1000000000;
+    await assert.rejects(f.apply(), /readiness budget/);
+    assert.equal(f.commands.length, 0); assert.equal(f.writes.length, 0); assert.ok(!f.events.includes('stage'));
+  });
   await t.test('settings drift', async t => {
     const f = fixture(t, { ownedMetadata: true }); f.rendered['/etc/example/product-settings.json'] = 'drift';
     await assert.rejects(f.apply(), /existing rendered files differ/);

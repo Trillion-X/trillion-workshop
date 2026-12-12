@@ -11,6 +11,7 @@ import { openRecordsDoor } from '../../records-door/read-data/records-door.mjs';
 import { makeHashCodeHexFromJson } from '../../content-identity/read-data/identity.mjs';
 import { ARTIFACT_LIMIT, IDENTITY, checkedCommits, object, onlyKeys, openSource, refuse, verifiedFile } from './contained-source.mjs';
 import { boundCall, checkSession, rememberedCalls, serveSession, SESSION_MS } from './contained-session.mjs';
+import { readAll } from './files-in-one-go.mjs';
 
 export const SSH_CONTRACT = { contract: true, job: 'Inspect one engine or execute one held engine release through its canonical owner.',
   phases: ['inspect', 'prepare', 'preflight', 'apply'], live_hold_required: ['prepare', 'preflight', 'apply'], maximum_session_ms: SESSION_MS };
@@ -66,6 +67,8 @@ export async function inspectEngine(request, { renderer, withSlots, run }) {
   const units = withSlots({ units: [engine] }).units;
   if (units.length !== 2 || units.some(unit => !service.test(unit.unit))) throw refuse('Inspect requires two distinct declared service slots.');
   const machine = { address: request.computer_row.address }, observations = [], states = [];
+  const files = engine.files ?? [], contents = await readAll(machine, run, files);
+  const filesMatch = files.every(({ path, text }) => contents[path] === text);
   const stateOf = async unit => {
     const text = await run(machine, `systemctl show -p Id -p LoadState -p ActiveState -p SubState -p UnitFileState -p MainPID -p InvocationID -p NeedDaemonReload -p Job ${q(unit.unit)}`);
     return Object.fromEntries(text.trim().split('\n').map(line => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]));
@@ -90,9 +93,10 @@ export async function inspectEngine(request, { renderer, withSlots, run }) {
     states.push(state);
   }
   for (let i = 0; i < units.length; i++) if (!isDeepStrictEqual(states[i], await stateOf(units[i]))) throw refuse('The engine changed during the read-only observation.');
-  const active = observations.filter(slot => slot.active), matches = active.length === 1 && observations.every(slot => slot.matches);
+  const active = observations.filter(slot => slot.active), matches = filesMatch && active.length === 1 && observations.every(slot => slot.matches);
   const incumbent = matches ? { unit: active[0].unit, pid: active[0].pid, invocation: active[0].invocation } : null;
-  return { inspected: true, changed: false, computer: request.computer_row.name, unit: scope.unit, matches, incumbent, slots: observations };
+  return { inspected: true, changed: false, computer: request.computer_row.name, unit: scope.unit, matches, incumbent,
+    files: { paths: files.map(file => file.path), matches: filesMatch }, slots: observations };
 }
 
 export function createWorker(start, { keyFile, door, loadSource = openSource, runFactory = sshRunner, dependencies, now = Date.now } = {}) {

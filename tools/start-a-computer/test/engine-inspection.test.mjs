@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -20,10 +21,16 @@ const row = () => ({ name: 'example-box', address: '192.0.2.7', runs: { rendered
 ] } });
 const request = () => ({ machine: { address: '192.0.2.7' }, computer_row: row(), scope: { ...publicScope, rollback: { commit: old, prebuilt: { blake3: hash } } } });
 
-function host({ both = false, none = false, badHash = false, drift = false } = {}) {
+function host({ both = false, none = false, badHash = false, drift = false, fileDrift = false, fileMissing = false, fileUnreadable = false } = {}) {
   const commands = [], reads = new Map();
-  const run = async (_machine, command) => {
+  const run = async (_machine, command, input) => {
     commands.push(command);
+    if (command === 'while IFS= read -r p; do if [ -f "$p" ]; then sha256sum -- "$p"; fi; done') {
+      assert.equal(input, '/etc/example/product-settings.json\n');
+      if (fileUnreadable) throw new Error('synthetic file read refusal');
+      if (fileMissing) return '';
+      return `${createHash('sha256').update(fileDrift ? 'different' : row().runs.units[0].files[0].text).digest('hex')}  /etc/example/product-settings.json\n`;
+    }
     const unit = /'([^']+\.service)'$/.exec(command)?.[1];
     if (command.startsWith('systemctl show ') && unit) {
       const count = (reads.get(unit) ?? 0) + 1; reads.set(unit, count);
@@ -45,8 +52,20 @@ test('read-only discovery returns the observed incumbent and hashes both residen
   assert.equal(result.inspected, true); assert.equal(result.changed, false); assert.equal(result.matches, true);
   assert.deepEqual(result.incumbent, { unit: 'engine-a.service', pid: 21, invocation });
   assert.deepEqual(result.slots.map(slot => [slot.selection, slot.blake3]), [[old, hash], [old, hash]]);
-  assert.ok(h.commands.every(command => /^(systemctl show |readlink |test -x )/.test(command)));
+  assert.deepEqual(result.files, { paths: ['/etc/example/product-settings.json'], matches: true });
+  assert.ok(h.commands.every(command => /^(systemctl show |readlink |test -x |while IFS= read )/.test(command)));
   assert.ok(h.commands.every(command => !command.includes(fixedCheck)));
+});
+
+test('owned-file drift, absence and read failure cannot produce a discovered incumbent', async t => {
+  for (const option of [{ fileDrift: true }, { fileMissing: true }]) await t.test(JSON.stringify(option), async () => {
+    const h = host(option), result = await inspectEngine(request(), { renderer, withSlots, run: h.run });
+    assert.equal(result.files.matches, false); assert.equal(result.matches, false); assert.equal(result.incumbent, null);
+  });
+  await t.test('unreadable', async () => {
+    const h = host({ fileUnreadable: true });
+    await assert.rejects(inspectEngine(request(), { renderer, withSlots, run: h.run }), /file read refusal/);
+  });
 });
 
 test('an absent or ambiguous incumbent, bad executable or captured PID mismatch cannot become an apply identity', async t => {
@@ -101,4 +120,17 @@ test('unchanged plain files and the fixed readiness contract do not permit hooks
   }
   const unsafe = row(); unsafe.runs.units[0].switch_check_command = 'touch /tmp/unsafe';
   assert.throws(() => renderer.engineScopeSiteFile(unsafe, scope), /custom switch command/);
+});
+
+test('readiness budgets are bounded and validated before any host command or staging', async t => {
+  for (const value of ['120', null, 0, -1, 1.5, 1000000000, Number.NaN]) {
+    for (const field of ['switch_check_seconds', 'health.wait_seconds']) await t.test(`${field}=${String(value)}`, async () => {
+      const asked = request(), engine = asked.computer_row.runs.units[0], h = host();
+      if (field === 'health.wait_seconds') engine.health = { wait_seconds: value }; else engine.switch_check_seconds = value;
+      await assert.rejects(inspectEngine(asked, { renderer, withSlots, run: h.run }), /readiness budget/);
+      assert.equal(h.commands.length, 0);
+    });
+  }
+  const tooLong = request(), engine = tooLong.computer_row.runs.units[0]; engine.health = { wait_seconds: 200 }; engine.switch_check_seconds = 200;
+  const h = host(); await assert.rejects(inspectEngine(tooLong, { renderer, withSlots, run: h.run }), /300 seconds/); assert.equal(h.commands.length, 0);
 });
