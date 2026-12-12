@@ -8,7 +8,7 @@
     },
     {
       "id": "source-byte-identity-and-composite-reuse-tests",
-      "run": ["node", "--test", "--test-reporter=tap", "--test-reporter-destination={out}/preview-tests.tap", "tools/play-an-edit-from-its-recipe/test/recipe-file-identity.test.mjs", "tools/play-an-edit-from-its-recipe/test/composite-cache.test.mjs"],
+      "run": ["node", "--test", "--test-concurrency=1", "--test-reporter=tap", "--test-reporter-destination={out}/preview-tests.tap", "tools/play-an-edit-from-its-recipe/test/recipe-file-identity.test.mjs", "tools/play-an-edit-from-its-recipe/test/composite-cache.test.mjs"],
       "seconds": 60
     },
     {
