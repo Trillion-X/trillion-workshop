@@ -41,7 +41,7 @@
         "node",
         "--test",
         "--test-name-pattern",
-        "comment|behind a door|page script",
+        "comment|behind a door|page script|player verdict tie",
         "tools/play-an-edit-from-its-recipe/test/head.test.mjs"
       ],
       "seconds": 240
