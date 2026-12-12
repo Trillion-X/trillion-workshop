@@ -139,6 +139,9 @@ export function passChecker({ keys, issuer = null, audience = null }, readKeys =
     return typeof person === 'string' && person ? { person, subject: payload.sub } : null;
   };
 }
+/** The file a plan's layer address names: `m/<id>` as the page reads it (relative to the page, so a front door may serve it under a
+ *  path), or `/m/<id>` as plans written before Dec 11 2026 named it; a remote address is itself. Null when no file is served by that id. */
+export const servedFileOf = (files, address) => (/^https?:\/\//.test(address) ? address : files.get(String(address).replace(/^\/?m\//, '')) ?? null);
 const hexOf = identity => identity.replace(':', '-');
 const CAPTION_REQUEST_PATH = 'src/rebuild/timeline/caption-request.json';
 const alphaPreviewEncoding = ['-c:v', 'libvpx-vp9', '-pix_fmt', 'yuva420p', '-b:v', '0', '-crf', '38',
@@ -498,7 +501,7 @@ export async function previewOfVersion({ database, piece, ref, cache, filesCalle
         const kept = typeof name === 'string' ? state.recipe.resolveFile.identityOf?.(name) : null;
         if (at && kept) held.set(at, kept);
       }
-      const media = id => (/^https?:\/\//.test(id) ? id : state.files.get(id.replace(/^\/m\//, '')) ?? null);
+      const media = address => servedFileOf(state.files, address);
       const identityOf = file => held.get(file) ?? makeHashCodeHexFromBytes(readFileSync(file));
       const made = compositeOfVersion({ flat: state.preview, flatIdentity: identity, plan: state.plan, media, out: resolve(checksOut), identityOf });
       recordMadeFrom(made.file, { tool: 'tool:play-an-edit-from-its-recipe', recipe: state.head, inputs: [{ identity }, { identity: state.plan.edit_identity }], output: made.identity,
