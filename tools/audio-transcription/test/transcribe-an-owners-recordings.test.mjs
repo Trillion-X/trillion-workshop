@@ -79,6 +79,36 @@ test('kept sound is read, no sound is skipped, done is not redone', async () => 
   } finally { rmSync(state, { recursive: true, force: true }); }
 });
 
+test('a kept sound with an invalid length or mismatched range never reaches hearing or a writer', async () => {
+  const cases = [
+    { length: 0, total: 0, bytes: 0 },
+    { length: 40, total: 20, bytes: 20 },
+    { length: 40, total: 40, bytes: 20 },
+    { length: 40, total: 41, bytes: 40 },
+  ];
+  for (const example of cases) {
+    const state = mkdtempSync(join(tmpdir(), 'transcribe-incomplete-kept-sound-'));
+    try {
+      let heard = 0, compacted = 0, writes = 0;
+      const read = async () => ({ total: example.total, bytes: Buffer.alloc(example.bytes) });
+      read.call = async op => op === 'find_file' ? { byte_length: example.length } : { results: [] };
+      const sql = async (db, statements, then) => {
+        if (then === 'rollback') return { rows: [{ rows: [{ identity: ID(9), facts: { format: 'wav' } }] }, { rows: [] }] };
+        writes++;
+        return { rows: [] };
+      };
+      const answer = await transcribeRecordings({ cli: 'x', state, keep: { a_db: ROWS },
+        keep_sound: { made_by: 'tester' }, jobs: [{ identity: ID(1), name: 'A.MP4', owner_db: 'a_db' }] },
+      { skipEmbed: true, read, sql, makeSound: async () => { throw new Error('kept sound must not be replaced'); },
+        compact: async () => { compacted++; return 1; },
+        hear: async () => { heard++; return { duration: 2, segments: [{ start: 0, end: 1, text: 'hi' }] }; } });
+      assert.deepEqual([answer.done, answer.failed, heard, compacted, writes], [0, 1, 0, 0, 0]);
+      assert.match(readFileSync(join(state, 'failed.jsonl'), 'utf8'), /Invalid kept sound length|Kept sound range does not match/);
+      assert.throws(() => readFileSync(join(state, 'done.jsonl'), 'utf8'), { code: 'ENOENT' });
+    } finally { rmSync(state, { recursive: true, force: true }); }
+  }
+});
+
 test('a run with nothing left to do opens no reader', async () => {
   const state = mkdtempSync(join(tmpdir(), 'transcribe-'));
   try {
