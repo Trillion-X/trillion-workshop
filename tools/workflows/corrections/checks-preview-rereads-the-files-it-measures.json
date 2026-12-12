@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "recipe": "workflow:make-one-piece-checks",
+  "source_key": "checks_preview_rereads_the_files_it_measures",
+  "why": "The preview producer reads local media and cached preview bytes as well as the version rows. Its declared SQL reads cover only the version and parent recipe, so equal rows do not prove equal files. Reusing its earlier answer can hand old file identities and measurements to a new checks run. The existing context.fresh contract makes this producer read the current files on each new run; the existing player still reuses valid segments, and downstream answers remain keyed by what the producer actually returns. Accepted answers in an existing run are preserved. This correction changes no measurement limits, approval rules, media, timeline, permissions or other steps. The original finding is record:calendar-task:finding-checks-reuse-a-preview-measure-after-its-bytes-change-2026-12-11.",
+  "steps": [
+    {
+      "step": "checks#version-preview",
+      "original_step_sha256": "a8678d52687908ad32b4674f4e725551c5c325aa7bc2782b7c4b034c6061d457",
+      "corrected_step_sha256": "d27a7d858041c7812c25c57aaa56798c5a9705dcbba654e6439720eddeaf3b1a",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "context",
+            "fresh"
+          ],
+          "value_after": true
+        }
+      ]
+    }
+  ]
+}
