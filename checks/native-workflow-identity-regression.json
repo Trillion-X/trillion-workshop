@@ -1,0 +1,13 @@
+{
+  "steps": [
+    {
+      "id": "native-workflow-identity-regression",
+      "run": [
+        "node",
+        "--test",
+        "tools/plan-tasks-and-todo-lists/test/task-moves.test.mjs"
+      ],
+      "seconds": 120
+    }
+  ]
+}
