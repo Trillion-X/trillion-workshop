@@ -9,7 +9,7 @@ import {fileURLToPath} from 'node:url';
 const settings=JSON.parse(fs.readFileSync(new URL('./running-programs.json',import.meta.url),'utf8'));
 const READER=fileURLToPath(new URL('./read-programs.js',import.meta.url));
 const COMMAND_BYTES=2*1024*1024;
-const unavailable=reason=>({list_complete:false,programs:[],reason});
+const unavailable=(reason,detail)=>({list_complete:false,programs:[],reason,...detail===undefined?{}:{detail}});
 
 /** /proc cmdline is NUL-delimited argv. Preserve spaces and empty arguments. */
 export function argumentsFromCmdline(bytes,limit=COMMAND_BYTES) {
@@ -55,6 +55,8 @@ export function readProcessTableSnapshot(folder,{commandBytes=COMMAND_BYTES}={})
 
 /** Validate the producer's completeness claims without inferring omitted data. */
 export function checkedSnapshot(value) {
+  // A producer's own refusal keeps its reason and detail: naming it process_list_incomplete here hid why a reader failed.
+  if(value?.list_complete===false&&typeof value.reason==='string')return value;
   if(value?.list_complete!==true||!Array.isArray(value.programs))return unavailable('process_list_incomplete');
   const seen=new Set();
   for(const p of value.programs) {
@@ -73,7 +75,15 @@ export function checkedSnapshot(value) {
 }
 
 /** The existing canonical readers, synchronously, without ps or a privilege change. */
-export function readProcessSnapshotSync({readers=settings.readers,has=fs.existsSync,exec=spawnSync,commandBytes=COMMAND_BYTES}={}) {
+/** The snapshot, with how long reading it took (`elapsed_ms`): the reader's work grows with the load on the computer, and a
+ * deadline missed under load looks the same as a reader that cannot run unless the time is told. */
+export function readProcessSnapshotSync(options={}) {
+  const began=Date.now();
+  const result=readProcessSnapshotOnce(options);
+  return {...result,elapsed_ms:Date.now()-began};
+}
+
+function readProcessSnapshotOnce({readers=settings.readers,has=fs.existsSync,exec=spawnSync,commandBytes=COMMAND_BYTES}={}) {
   if(!Number.isSafeInteger(commandBytes)||commandBytes<1||commandBytes>COMMAND_BYTES)return unavailable('argument_bound_invalid');
   const reader=readers.find(r=>['process-table-folder','libproc-through-osascript'].includes(r.reads)&&has(r.at));
   if(!reader)return unavailable('process_reader_missing');
@@ -87,7 +97,7 @@ export function readProcessSnapshotSync({readers=settings.readers,has=fs.existsS
   // ignores SIGTERM must not keep a caller waiting for process evidence.
   const ran=exec(reader.at,['-l','JavaScript',READER,'snapshot',String(commandBytes)],
     {encoding:'utf8',timeout:60_000,killSignal:'SIGKILL',maxBuffer:64*1024*1024});
-  if(ran.error||ran.status!==0)return unavailable('process_reader_failed');
+  if(ran.error||ran.status!==0)return unavailable('process_reader_failed',{status:ran.status??null,signal:ran.signal??null,error:ran.error?.code??null,stderr:String(ran.stderr??'').trim().slice(-200)});
   try {return checked(JSON.parse(String(ran.stdout).trim().split('\n').at(-1)));}
   catch {return unavailable('process_reader_invalid');}
 }

@@ -38,6 +38,20 @@ For a revision already prepared without its bundle, keep the original directory 
 
 Pins name files by Files identity, `"identity": "1f:<BLAKE3>"` (the declared identity owner, `tools/content-identity`), in `preserved_layout`, `plan_companions` and `revision_lineage_identity`, and every receipt records identities. A pin an owner committed earlier as raw `"sha256"` is still checked as written; a pin may not name both.
 
+### Make the next version from the head in one call
+
+`continue-cut.mjs --job REQUEST_JSON --phase make-a-version --out NEW_FOLDER` makes a piece's next version from its head and the
+operations files its corrections were written as. The request is `{database, piece, thing?, head, run, by, rules_from, why?,
+corrections: [{name, operations, note?, why?}]}`. Each correction runs at the same time as the others: it is branched as
+`try/<name>` from the head, applied with no render (the operations' `render` is dropped), and its edit is kept in Files with its
+`operations-applied.json`. Any file the edit names by an absolute path is recorded as `assets/kept/<name>` by its identity, then
+recorded on its ref. All try refs are then merged into main in one merge, with each of them required. The answer is `{version,
+ref: main, fast_forward, corrections: [{name, ref, version, edit, plan_file, apply_seconds, record_seconds}], merge_seconds,
+seconds, edit, receipt, plan_file, timeline}`. The last four are given only when there is one correction. It decides nothing:
+apply-operations judges every op, cite and said row as when it runs alone. It replaces the hand road of
+workflow:make-one-piece-edit's edit#continue. On Dec 11 2026 that road took 110 tool calls and 42 of 179 active minutes across
+five Dec 4 shorts (run 1797043831-40339320676000).
+
 ### Correct a cut by edit operations on its saved edit
 
 When the cut already exists as a saved edit (the EDL the media-composition compositor rendered), a correction is a list of operations on that edit, not a new build. Run `continue-cut.mjs --job OPERATIONS_JSON --phase apply-operations --out NEW_FOLDER` (or `prepare-revision.mjs --settings OPERATIONS_JSON --out NEW_FOLDER --phase apply-operations`). Before the batch is kept, read what it would do: `prepare-revision.mjs --settings OPERATIONS_JSON --out NEW_FOLDER --phase dry-run-operations` applies every operation to a copy in memory and writes nothing (NEW_FOLDER is not made). It answers `{status: "dry_run", written: false, changes, carried_over, diff}`: `diff` is play-an-edit-from-its-recipe's `dryRunDiff` of the prior edit against the edit the batch would make (each operation's time range, the fields that differ, the layer items added, removed or changed, and which preview segments would render again), with cut times read from media-composition's `edit-cuts.mjs`. A caption the batch would draw is checked and named, not drawn. A batch that changes nothing answers an empty diff, not a refusal. The batch is atomic: a refusal by any operation, in a dry run or an apply, leaves nothing in NEW_FOLDER, a caption an earlier operation drew included. A dry run does not check the render Workshop and limits an apply that renders names.
