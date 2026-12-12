@@ -73403,6 +73403,15 @@
    "at": "/opt/workflows"
   }
  ],
+ "tool:take-a-stored-task": [
+  {
+   "package": "plan-tasks-and-todo-lists",
+   "paths": [
+    "do-work/take-a-stored-task.mjs"
+   ],
+   "at": "/opt/plan-tasks-and-todo-lists"
+  }
+ ],
  "tool:take-a-task": [
   {
    "package": "plan-tasks-and-todo-lists",
