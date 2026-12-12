@@ -31,7 +31,7 @@ Each tool is one folder: its code, the rows that tell Trillion what it does and 
 ## The tools
 
 <!-- tool-catalogue:start -->
-Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `node test-helpers/write-tool-catalogue.mjs`; do not edit it by hand. 1234 tools in 426 folders. A tool's job, inputs, outputs and sample run are in its row. `test/tool-catalogue-is-current.test.mjs` fails when this table is stale.
+Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `node test-helpers/write-tool-catalogue.mjs`; do not edit it by hand. 1239 tools in 427 folders. A tool's job, inputs, outputs and sample run are in its row. `test/tool-catalogue-is-current.test.mjs` fails when this table is stale.
 
 | Folder | Tools |
 |---|---|
@@ -62,6 +62,7 @@ Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `no
 | `build-a-linux-engine-archive` | `tool:build-a-linux-engine-archive` |
 | `build-a-screen-from-patches` | `tool:apply-a-view-patch`, `tool:build-a-screen-spec-from-a-patch-stream`, `tool:make-a-view-patch` |
 | `build-and-send-a-sales-contract` | `tool:plan-what-a-sent-deal-sets-up`, `tool:sales-contracts` |
+| `build-xcode-artifacts` | `tool:release-a-mac-app-from-published-source` |
 | `calendar` | `tool:lay-out-a-calendar-view`, `tool:read-calendar-events`, `tool:read-time-blocks` |
 | `calibrate-a-camera-frame` | `tool:calibrate-a-camera-frame` |
 | `carry-an-account-into-its-own-records` | `tool:check-imported-history-receipt` |
@@ -282,7 +283,7 @@ Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `no
 | `pin-files-by-content` | `tool:check-prose-against-its-writing-rules`, `tool:check-quotes-against-their-source-bytes`, `tool:pin-files-by-content` |
 | `plan-a-pieces-disclosure-and-end-screen` | `tool:plan-a-pieces-disclosure-and-end-screen` |
 | `plan-my-time` | `tool:plan-my-time` |
-| `plan-tasks-and-todo-lists` | `tool:change-a-task`, `tool:finish-a-task`, `tool:give-a-task`, `tool:see-tasks`, `tool:see-who-can-take-work`, `tool:sort-mail-into-built-in-task-lists`, `tool:take-a-task` |
+| `plan-tasks-and-todo-lists` | `tool:change-a-task`, `tool:finish-a-task`, `tool:give-a-task`, `tool:see-tasks`, `tool:see-who-can-take-work`, `tool:sort-mail-into-built-in-task-lists`, `tool:take-a-stored-task`, `tool:take-a-task` |
 | `plan-trips` | `tool:measure-a-checklist`, `tool:rank-open-trip-things` |
 | `play-an-edit-from-its-recipe` | `tool:play-an-edit-from-its-recipe`, `tool:preview-an-edit-by-its-changed-segments` |
 | `pointillist-film` | `tool:render-a-pointillist-frame`, `tool:render-a-pointillist-target-animation`, `tool:render-pointillist-frames-over-time` |
@@ -310,7 +311,7 @@ Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `no
 | `read-a-page-in-arc` | `tool:pull-a-page-in-arc`, `tool:read-a-page-in-arc` |
 | `read-a-sites-deploy-on-a-rented-computer` | `tool:read-a-sites-deploy-on-a-rented-computer` |
 | `read-a-videos-shape` | `tool:read-a-videos-shape` |
-| `read-an-original-workflow-context` | `tool:read-an-original-workflow-context` |
+| `read-an-original-workflow-context` | `tool:answer-an-original-workflow-step`, `tool:read-an-original-workflow-context`, `tool:resume-an-original-workflow-after-repair` |
 | `read-and-edit-the-saved-configurations-others-shared` | `tool:answer-the-configurations-page` |
 | `read-and-write-mail` | `tool:delete-a-mail-draft`, `tool:find-mail`, `tool:find-my-mailbox`, `tool:keep-a-mail-attachment`, `tool:list-mail-drafts`, `tool:list-new-mail`, `tool:list-send-as-addresses`, `tool:organize-a-conversation`, `tool:organize-mail`, `tool:read-a-conversation`, `tool:read-a-mail`, `tool:read-a-mail-draft`, `tool:read-mail-headers`, `tool:restore-a-conversation`, `tool:restore-mail`, `tool:save-a-mail-draft`, `tool:send-a-mail-draft`, `tool:set-a-mail-signature`, `tool:trash-a-conversation`, `tool:trash-mail` |
 | `read-lesson-video-links` | `tool:read-lesson-video-links` |
@@ -399,7 +400,7 @@ Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `no
 | `social-posts` | `tool:approve-a-post`, `tool:check-a-connection`, `tool:check-a-post`, `tool:draft-a-post`, `tool:list-my-youtube-videos`, `tool:list-post-destinations`, `tool:list-posts-by-status`, `tool:publish-a-post-now`, `tool:read-a-thread-summary`, `tool:read-post-calendar`, `tool:read-youtube-comments`, `tool:see-how-each-post-did`, `tool:send-a-post`, `tool:set-a-post-to-go-at-its-time`, `tool:tag-the-links-in-words`, `tool:take-back-a-post`, `tool:use-a-snippet` |
 | `sort-youtube-watch-later-into-playlists` | `tool:make-youtube-playlists-from-a-sort-plan`, `tool:plan-sorting-youtube-watch-later-into-playlists`, `tool:read-my-youtube-watch-later-and-playlists` |
 | `space-members` | `tool:check-someone-is-in-a-space`, `tool:choose-the-name-i-show-in-a-space`, `tool:create-a-space`, `tool:hand-over-a-space`, `tool:join-a-space`, `tool:leave-a-space`, `tool:list-a-spaces-members`, `tool:list-a-spaces-posts`, `tool:list-my-spaces-and-events`, `tool:move-static-items-into-a-space`, `tool:post-in-a-space`, `tool:take-over-a-space` |
-| `start-a-computer` | `tool:apply-a-computer-row`, `tool:check-a-sign-up`, `tool:give-back-a-computer`, `tool:measure-an-engine-apply`, `tool:prepare-a-computer-renderer`, `tool:read-a-computer`, `tool:read-a-computer-price`, `tool:rent-a-machine`, `tool:run-a-held-engine-phase`, `tool:start-a-computer`, `tool:verify-a-computer-row-hold` |
+| `start-a-computer` | `tool:apply-a-computer-row`, `tool:apply-a-native-engine-build`, `tool:check-a-sign-up`, `tool:give-back-a-computer`, `tool:measure-an-engine-apply`, `tool:prepare-a-computer-renderer`, `tool:read-a-computer`, `tool:read-a-computer-price`, `tool:rent-a-machine`, `tool:run-a-held-engine-phase`, `tool:start-a-computer`, `tool:verify-a-computer-row-hold` |
 | `start-a-site-in-a-container` | `tool:compare-site-starter-stages` |
 | `stream-an-answer-in-keyed-parts` | `tool:merge-a-streamed-answer` |
 | `stripe-account` | `tool:read-my-stripe-account` |
