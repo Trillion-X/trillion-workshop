@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 // test-helpers/tool-row-imports.mjs
 //
 // Purpose: for every ai-tool-descriptor row in a Workshop tree (a row of a folder's what-this-tool-does-and-how-to-run-it.json, or a row a tool-row-source
@@ -526,13 +527,18 @@ function programReferencesOf(desc, covers) {
   // a removed map, or a pin with prepended arguments can change what argv does.
   // Leave those invocations to their owner and runtime selection.
   const sharedNode = pinnedPrograms.node;
+  // An explicit direct pin that is structurally identical to the shared Node
+  // pin preserves the same runner identity. Do not infer compatibility for
+  // an alias override or for an explicit pin with different fields.
+  const explicitRunner = jsonObject(invoke.programs) && Object.hasOwn(invoke.programs, runner);
+  const sameDirectPin = runner === 'node' && explicitRunner && isDeepStrictEqual(invoke.programs[runner], sharedNode);
   if ((runner !== 'node' && !sharedNodeAlias)
       || !Object.hasOwn(pinnedPrograms, 'node') || !jsonObject(sharedNode)
       || Object.hasOwn(sharedNode, 'same_as')
       || (Object.hasOwn(sharedNode, 'fixed_arguments')
           && (!Array.isArray(sharedNode.fixed_arguments) || sharedNode.fixed_arguments.length !== 0))
       || (Object.hasOwn(invoke, 'programs')
-          && (!jsonObject(invoke.programs) || Object.hasOwn(invoke.programs, runner))))
+          && (!jsonObject(invoke.programs) || (explicitRunner && !sameDirectPin))))
     return { refs, uses: [] };
   let first = 1;
   while (['--experimental-strip-types', '--no-warnings', '--enable-source-maps'].includes(argv[first])) first++;
