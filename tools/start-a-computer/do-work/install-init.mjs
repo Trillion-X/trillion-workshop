@@ -81,23 +81,34 @@ export function removeInit(row, values, { run = execFileSync, pause = ms => Atom
 /** What the computer this runs on is, for choosing its init row: its platform and arch. */
 export const thisComputer = () => ({ platform: process.platform, arch: process.arch });
 
+/** Refuses a unit that is not { label, scope, files? } with each file { path, text, mode? }. */
+function checkUnit(unit) {
+  if (!/^[a-z][a-z0-9.-]+$/.test(unit?.label ?? '')) throw new Error('a unit\'s label is lowercase letters, digits, dots and hyphens');
+  if (typeof unit.scope !== 'string') throw new Error(`unit ${unit.label} names no scope`);
+  for (const file of unit.files ?? []) if (typeof file?.path !== 'string' || typeof file.text !== 'string') throw new Error(`unit ${unit.label}: each file is { path, text, mode? }`);
+}
+
 /** The values a unit's init row is filled from. A unit is what a computer's row names to keep running: `label`, `scope`,
  * `command` (the program's argv), `values` (whatever else the row's template and steps read, such as log_file) and `files`
  * ({ path, text, mode? }, written before it loads). home, uid and user are the account the installer runs as, unless the
  * unit's values name them. */
 export function unitValues(unit) {
-  if (!/^[a-z][a-z0-9.-]+$/.test(unit?.label ?? '')) throw new Error('a unit\'s label is lowercase letters, digits, dots and hyphens');
-  if (typeof unit.scope !== 'string') throw new Error(`unit ${unit.label} names no scope`);
-  for (const file of unit.files ?? []) if (typeof file?.path !== 'string' || typeof file.text !== 'string') throw new Error(`unit ${unit.label}: each file is { path, text, mode? }`);
+  checkUnit(unit);
   return { home: homedir(), uid: process.getuid?.() ?? 0, user: userInfo().username, ...(unit.values ?? {}), label: unit.label, command: unit.command };
 }
+
+/** A unit that names no `command` runs no program: it only keeps its `files` on the computer (a marker a program reads, such
+ * as the `.metadata_never_index` file that keeps Spotlight out of a folder). Its files are written the same way and no init row is chosen. */
+const runsNoProgram = unit => unit?.command === undefined;
+const unitFiles = unit => (unit.files ?? []).map(file => ({ path: file.path, mode: file.mode ?? '0600', text: file.text }));
 
 /** What installing a unit would do, with nothing written or run: the init row chosen for this computer, the file it writes
  * and its text, the steps that unload and load it, and the unit's own files. */
 export function planUnit(unit, { have = thisComputer(), rows = INIT_ROWS } = {}) {
+  if (runsNoProgram(unit)) { checkUnit(unit); return { init: null, files: unitFiles(unit) }; }
   const row = selectInit(rows, have, unit.scope);
   const { path, text, mode: fileMode, unload, gone, load } = renderInit(row, unitValues(unit));
-  return { init: row.id, definition: path, text, mode: fileMode.toString(8), unload, gone, load, files: (unit.files ?? []).map(file => ({ path: file.path, mode: file.mode ?? '0600', text: file.text })) };
+  return { init: row.id, definition: path, text, mode: fileMode.toString(8), unload, gone, load, files: unitFiles(unit) };
 }
 
 const writeWhole = file => {
@@ -109,6 +120,7 @@ const writeWhole = file => {
 
 /** Writes the unit's files, then installs it through the init row chosen for this computer (installInit). */
 export function installUnit(unit, { have = thisComputer(), rows = INIT_ROWS, ...steps } = {}) {
+  if (runsNoProgram(unit)) { checkUnit(unit); for (const file of unit.files ?? []) writeWhole(file); return { init: null, files: unitFiles(unit).map(file => file.path) }; }
   const row = selectInit(rows, have, unit.scope);
   const values = unitValues(unit);
   for (const file of unit.files ?? []) writeWhole(file);
@@ -117,6 +129,7 @@ export function installUnit(unit, { have = thisComputer(), rows = INIT_ROWS, ...
 
 /** Unloads the unit and removes the init row's file and the unit's own files. */
 export function removeUnit(unit, { have = thisComputer(), rows = INIT_ROWS, ...steps } = {}) {
+  if (runsNoProgram(unit)) { checkUnit(unit); for (const file of unit.files ?? []) rmSync(file.path, { force: true }); return { init: null, files: unitFiles(unit).map(file => file.path) }; }
   const row = selectInit(rows, have, unit.scope);
   const done = removeInit(row, unitValues(unit), steps);
   for (const file of unit.files ?? []) rmSync(file.path, { force: true });
