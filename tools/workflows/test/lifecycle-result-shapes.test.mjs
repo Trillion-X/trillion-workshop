@@ -49,10 +49,10 @@ test('a real show producer validates empty runs, multiple runs and nullable data
   }
 });
 
-test('a real cancel producer returns only the run key and withdrawal count, without an engine cancellation', async () => {
+test('a real cancel producer returns the run key, the withdrawal count and what became of its wf_runs row, without an engine cancellation', async () => {
   const fake = fakeDoor({ rows: [{ run: { run: runKey, actor: 'account', started_by: input.caller } }] });
   const produced = await cancelWorkflowRun({ run_key: runKey, caller: input.caller, database: input.database }, { door: fake.door, fetchImpl: fake.fetchImpl });
-  assert.deepEqual(produced, { run_key: runKey, withdrawn: 0 });
+  assert.deepEqual(produced, { run_key: runKey, withdrawn: 0, run_row: 'cancelled' });
   assert.equal(fake.calls.some(call => call.method === 'tools:cancel'), false);
   assert.equal(legacy(produced), false);
   assert.deepEqual(accepts('cancel', wire(produced)), produced);
@@ -61,7 +61,7 @@ test('a real cancel producer returns only the run key and withdrawal count, with
 const valid = {
   start: { event_id: 'workflow-run-start:00000000-0000-4000-8000-000000000001', workflow: input.workflow, database: input.database, heard_by: 1 },
   show: { event_id: 'an-event', runs: [{ run_key: 'run-a', workflow: input.workflow, tasks: [{ id: 'task:a', status: 'To do', step: 'gather' }] }] },
-  cancel: { run_key: runKey, withdrawn: 2 },
+  cancel: { run_key: runKey, withdrawn: 2, run_row: 'cancelled' },
 };
 const invalid = [
   ['start', 'missing event id', { ...valid.start, event_id: undefined }],
@@ -74,11 +74,13 @@ const invalid = [
   ['show', 'missing task list', { event_id: valid.show.event_id, runs: [{ run_key: 'run-a', workflow: null }] }],
   ['show', 'wrong task status type', { event_id: valid.show.event_id, runs: [{ ...valid.show.runs[0], tasks: [{ id: 'task:a', status: 1, step: 'gather' }] }] }],
   ['show', 'wrong step type', { event_id: valid.show.event_id, runs: [{ ...valid.show.runs[0], tasks: [{ id: 'task:a', status: 'To do', step: true }] }] }],
-  ['cancel', 'missing run key', { withdrawn: 0 }],
-  ['cancel', 'wrong run key type', { run_key: 1, withdrawn: 0 }],
-  ['cancel', 'missing withdrawal count', { run_key: runKey }],
-  ['cancel', 'fractional withdrawal count', { run_key: runKey, withdrawn: 0.5 }],
-  ['cancel', 'wrong withdrawal count type', { run_key: runKey, withdrawn: '2' }],
+  ['cancel', 'missing run key', { withdrawn: 0, run_row: 'cancelled' }],
+  ['cancel', 'wrong run key type', { run_key: 1, withdrawn: 0, run_row: 'cancelled' }],
+  ['cancel', 'missing withdrawal count', { run_key: runKey, run_row: 'cancelled' }],
+  ['cancel', 'missing run_row', { run_key: runKey, withdrawn: 0 }],
+  ['cancel', 'unknown run_row', { run_key: runKey, withdrawn: 0, run_row: 'gone' }],
+  ['cancel', 'fractional withdrawal count', { run_key: runKey, withdrawn: 0.5, run_row: 'cancelled' }],
+  ['cancel', 'wrong withdrawal count type', { run_key: runKey, withdrawn: '2', run_row: 'cancelled' }],
 ];
 
 for (const [name, reason, value] of invalid) {

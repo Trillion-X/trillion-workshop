@@ -28,7 +28,7 @@ test('cancel refuses before any change while the starter is not recorded', async
 test('cancel withdraws only this run\'s waiting tasks when the starter matches, and asks the engine for no cancel', async () => {
   const fake = fakeDoor({ rows: envelope('me') });
   const done = await cancel(fake, { why: 'stop' });
-  assert.deepEqual(done, { run_key: RUN, withdrawn: 0 });
+  assert.deepEqual(done, { run_key: RUN, withdrawn: 0, run_row: 'cancelled' });
   const update = fake.calls.find(call => call.input?.input?.sql?.includes("set status = 'Withdrawn'"));
   assert.match(update.input.input.sql, /payload'->'run'->>'run' = \$1/);
   assert.match(update.input.input.sql, /not in \('Done', 'Withdrawn', 'Not needed'\)/);
@@ -39,4 +39,86 @@ test('cancel withdraws only this run\'s waiting tasks when the starter matches, 
 test('cancel refuses a run key that is not a 64-hex key, and a database name that is not plain', async () => {
   await assert.rejects(cancelWorkflowRun({ run_key: 'nope', caller: 'me', database: DATABASE }, { door: fakeDoor().door, fetchImpl: fakeDoor().fetchImpl }), /run key/);
   await assert.rejects(cancel(fakeDoor(), { database: 'x; drop' }), /give database/);
+});
+
+// A stateful account for the run: its tasks and its wf_runs row, answered by what the statements say.
+function account({ status, startedBy = 'me', tasks = [] }) {
+  const state = { row: status ? { status, started_by: startedBy, waiting: ['audience'], failed: [] } : null, tasks: tasks.map(task => ({ ...task })), writes: [] };
+  const sql = (text, params) => {
+    if (text.includes('from calendar_tasks t')) return tasks.length ? [{ run: { run: RUN, actor: 'acct', started_by: startedBy } }] : [];
+    if (text.startsWith('insert into task_statuses')) { state.writes.push('status'); return []; }
+    if (text.includes("set status = 'Withdrawn'")) {
+      const open = state.tasks.filter(task => !['Done', 'Withdrawn', 'Not needed'].includes(task.status));
+      for (const task of open) task.status = 'Withdrawn';
+      if (open.length) state.writes.push('tasks');
+      return open.map(task => ({ id: task.id }));
+    }
+    if (text.startsWith('select started_by, status from wf_runs')) return state.row ? [{ started_by: state.row.started_by, status: state.row.status }] : [];
+    if (text.startsWith('select status from wf_runs')) return state.row ? [{ status: state.row.status }] : [];
+    if (text.startsWith('update wf_runs')) {
+      if (!state.row || !['paused', 'started'].includes(state.row.status)) return [];
+      Object.assign(state.row, { status: 'cancelled', waiting: [] });
+      state.row.failed.push({ cancelled: { by: params[1], why: params[2] } });
+      state.writes.push('row');
+      return [{ run_id: params[0] }];
+    }
+    return undefined;
+  };
+  return { state, fake: fakeDoor({ sql }) };
+}
+
+test('a paused run with a waiting task: the task is withdrawn, the row is cancelled with the why, run_row says so', async () => {
+  const { state, fake } = account({ status: 'paused', tasks: [{ id: 't1', status: 'To do' }] });
+  const done = await cancel(fake, { why: 'runaway wake' });
+  assert.deepEqual(done, { run_key: RUN, withdrawn: 1, run_row: 'cancelled' });
+  assert.equal(state.tasks[0].status, 'Withdrawn');
+  assert.equal(state.row.status, 'cancelled');
+  assert.deepEqual(state.row.waiting, []);
+  assert.equal(state.row.failed.at(-1).cancelled.why, 'runaway wake');
+  assert.equal(state.row.failed.at(-1).cancelled.by, 'me');
+  assert.equal(fake.calls.some(call => call.method === 'tools:cancel'), false);
+});
+
+test('a paused run whose tasks were withdrawn earlier is still cancelled, through the starter on its wf_runs row, and a wrong caller is refused', async () => {
+  const wrong = account({ status: 'paused' });
+  await assert.rejects(cancel(wrong.fake, { caller: 'someone-else' }), /was started by me, not someone-else/);
+  assert.equal(wrong.state.row.status, 'paused');
+  assert.deepEqual(wrong.state.writes, []);
+  const { state, fake } = account({ status: 'paused', tasks: [] });
+  const done = await cancel(fake, { why: 'tasks gone' });
+  assert.deepEqual(done, { run_key: RUN, withdrawn: 0, run_row: 'cancelled' });
+  assert.equal(state.row.status, 'cancelled');
+  assert.equal(state.row.failed.at(-1).cancelled.why, 'tasks gone');
+});
+
+test('a run whose row does not record a starter is refused even with no task left', async () => {
+  const { state, fake } = account({ status: 'paused', startedBy: null });
+  await assert.rejects(cancel(fake), /does not record/);
+  assert.deepEqual(state.writes, []);
+});
+
+test('a completed run is already-ended and nothing is written', async () => {
+  const { state, fake } = account({ status: 'completed' });
+  assert.deepEqual(await cancel(fake), { run_key: RUN, withdrawn: 0, run_row: 'already-ended' });
+  assert.equal(state.row.status, 'completed');
+  assert.deepEqual(state.writes, []);
+  const withTask = account({ status: 'completed', tasks: [{ id: 't1', status: 'Done' }] });
+  assert.deepEqual(await cancel(withTask.fake), { run_key: RUN, withdrawn: 0, run_row: 'already-ended' });
+  assert.equal(withTask.state.row.status, 'completed');
+});
+
+test('a run with tasks but no wf_runs row answers no-row, and a run known to neither is refused', async () => {
+  const noRow = account({ status: null, tasks: [{ id: 't1', status: 'To do' }] });
+  assert.deepEqual(await cancel(noRow.fake), { run_key: RUN, withdrawn: 1, run_row: 'no-row' });
+  await assert.rejects(cancel(account({ status: null }).fake), /no waiting task belongs/);
+});
+
+test('the Withdrawn status is kept in the person\'s task_statuses before any task is withdrawn, once and without overwriting', async () => {
+  const { fake } = account({ status: 'paused', tasks: [{ id: 't1', status: 'To do' }] });
+  await cancel(fake);
+  const sqls = fake.calls.filter(call => call.input?.input?.sql).map(call => call.input.input.sql);
+  const status = sqls.findIndex(text => text.startsWith('insert into task_statuses'));
+  const withdraw = sqls.findIndex(text => text.includes("set status = 'Withdrawn'"));
+  assert.ok(status >= 0 && status < withdraw);
+  assert.match(sqls[status], /'Withdrawn'.*on conflict \(name\) do nothing/s);
 });
