@@ -184,6 +184,7 @@
     "executable_fixtures": [
       ".claude/hooks/__tests__/fixtures/fake-trillion.py",
       ".claude/hooks/__tests__/fixtures/fake-send-files.py"
-    ]
+    ],
+    "fixture_execution_setup": "add-owner-execute-in-isolated-clone"
   }
 }

@@ -5,7 +5,9 @@ import copy
 import gzip
 import importlib.util
 import json
+import os
 from pathlib import Path
+import stat
 import subprocess
 import tempfile
 import unittest
@@ -202,6 +204,65 @@ class LocalCloneIsolation(unittest.TestCase):
             self.assertEqual(OWNER.canonical_snapshot(root, pin), before)
             self.assertEqual(OWNER.git(root, "diff", "--cached", "--name-only").strip(), b"foreign.txt")
             self.assertEqual(OWNER.git(clone, "remote", "get-url", "origin").decode().strip(), str(root))
+
+
+class ExecutableFixtureSetup(unittest.TestCase):
+    def fixture_clone(self, base):
+        canonical = base / "canonical"
+        canonical.mkdir()
+        OWNER.git(canonical, "init", "--quiet", "--initial-branch=master")
+        paths = ["fixtures/sender.py", "fixtures/workflow.py"]
+        support = []
+        for index, relative in enumerate(paths):
+            path = canonical / relative
+            path.parent.mkdir(exist_ok=True)
+            data = ("#!/usr/bin/env python3\nprint('synthetic transport " + str(index) + "')\n").encode()
+            path.write_bytes(data)
+            path.chmod(0o644 if index == 0 else 0o755)
+            support.append({"path": relative, "git_blob": OWNER.blob(data)})
+        OWNER.git(canonical, "add", "--", *paths)
+        OWNER.git(canonical, "-c", "user.name=Synthetic Fixture", "-c", "user.email=fixture@example.invalid",
+                  "commit", "--quiet", "-m", "synthetic fixture modes")
+        commit = OWNER.git(canonical, "rev-parse", "HEAD").decode().strip()
+        work = base / "registered-check-fixture"
+        work.mkdir()
+        clone = work / "candidate"
+        OWNER.git(canonical, "clone", "--quiet", "--shared", "--", str(canonical), str(clone))
+        pin = {"base_commit": commit, "support": support, "executable_fixtures": paths,
+               "fixture_execution_setup": "add-owner-execute-in-isolated-clone"}
+        return canonical, work, clone, pin
+
+    def test_pinned_fixture_setup_records_modes_and_preserves_bytes_and_canonical_state(self):
+        with tempfile.TemporaryDirectory() as temp:
+            canonical, work, clone, pin = self.fixture_clone(Path(temp))
+            index_before = (canonical / ".git/index").read_bytes()
+            canonical_modes = [(canonical / p).stat().st_mode for p in pin["executable_fixtures"]]
+            rows = OWNER.prepare_fixture_execution(clone, work, pin)
+            self.assertEqual([r["committed_mode"] for r in rows], ["100644", "100755"])
+            self.assertEqual([r["mode_before"] for r in rows], ["0o644", "0o755"])
+            self.assertEqual([r["mode_after"] for r in rows], ["0o744", "0o755"])
+            self.assertEqual([r["owner_execute_added"] for r in rows], [True, False])
+            self.assertTrue(all(r["blob_before"] == r["blob_after"] for r in rows))
+            for relative in pin["executable_fixtures"]:
+                done = subprocess.run([str(clone / relative)], capture_output=True, check=False)
+                self.assertEqual(done.returncode, 0)
+                self.assertIn(b"synthetic transport", done.stdout)
+                self.assertEqual((clone / relative).read_bytes(), (canonical / relative).read_bytes())
+            self.assertEqual((canonical / ".git/index").read_bytes(), index_before)
+            self.assertEqual([(canonical / p).stat().st_mode for p in pin["executable_fixtures"]], canonical_modes)
+
+    def test_fixture_setup_rejects_wrong_source_before_chmod_and_never_targets_canonical(self):
+        with tempfile.TemporaryDirectory() as temp:
+            canonical, work, clone, pin = self.fixture_clone(Path(temp))
+            first, second = [clone / p for p in pin["executable_fixtures"]]
+            second.write_bytes(b"wrong bytes")
+            with self.assertRaisesRegex(OWNER.Refused, "bytes changed"):
+                OWNER.prepare_fixture_execution(clone, work, pin)
+            self.assertEqual(stat.S_IMODE(first.stat().st_mode), 0o644)
+            self.assertFalse(os.access(first, os.X_OK))
+            with self.assertRaisesRegex(OWNER.Refused, "outside its isolated clone"):
+                OWNER.prepare_fixture_execution(canonical, canonical.parent, pin)
+            self.assertEqual(stat.S_IMODE((canonical / pin["executable_fixtures"][0]).stat().st_mode), 0o644)
 
 
 if __name__ == "__main__":

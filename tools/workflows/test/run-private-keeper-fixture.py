@@ -309,6 +309,54 @@ def wait_for_fixture(work, pin, seconds):
     return decode_fixture(regular_bytes(target, pin["envelope_limit"]), pin)
 
 
+def prepare_fixture_execution(clone, owned_work, pin):
+    """The original test invokes these pinned fake programs directly.
+
+    Add only owner execution permission in the disposable clone. Inspect every
+    committed mode and byte identity first; never edit canonical fixtures or
+    change the helper/test content to make a native result pass.
+    """
+    require(clone.name == "candidate" and clone.parent.resolve() == owned_work.resolve()
+            and clone.is_dir() and not clone.is_symlink(), "fixture setup is outside its isolated clone")
+    require(pin.get("fixture_execution_setup") == "add-owner-execute-in-isolated-clone",
+            "the manifest did not declare this fixture setup")
+    support = {row["path"]: row for row in pin["support"]}
+    opened, receipt = [], []
+    try:
+        for relative in pin["executable_fixtures"]:
+            require(relative in support, "an executable fixture has no pinned source")
+            wanted = support[relative]["git_blob"]
+            records = git(clone, "ls-tree", "-z", pin["base_commit"], "--", relative).rstrip(b"\0").split(b"\0")
+            require(len(records) == 1 and b"\t" in records[0], "the committed fixture mode is not known")
+            header, name = records[0].split(b"\t", 1)
+            require(name.decode() == relative and header.split()[1:] == [b"blob", wanted.encode()]
+                    and header.split()[0] in (b"100644", b"100755"), "the committed fixture is not its pinned regular source")
+            path = inside(clone, relative)
+            fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+            opened.append(fd)
+            info = os.fstat(fd)
+            require(stat.S_ISREG(info.st_mode) and info.st_uid == os.geteuid()
+                    and not stat.S_IMODE(info.st_mode) & 0o7000, "the isolated fixture ownership or mode is unexpected")
+            data = os.read(fd, 1_000_001)
+            require(len(data) <= 1_000_000 and blob(data) == wanted, "an executable fixture's bytes changed")
+            receipt.append({"path": relative, "committed_mode": header.split()[0].decode(),
+                            "mode_before": oct(stat.S_IMODE(info.st_mode)), "blob_before": wanted,
+                            "owner_execute_added": not bool(info.st_mode & stat.S_IXUSR)})
+        # All declared bytes/modes have passed before the first permission change.
+        for fd, row in zip(opened, receipt):
+            mode = stat.S_IMODE(os.fstat(fd).st_mode)
+            if not mode & stat.S_IXUSR:
+                os.fchmod(fd, mode | stat.S_IXUSR)
+            os.lseek(fd, 0, os.SEEK_SET)
+            row.update(mode_after=oct(stat.S_IMODE(os.fstat(fd).st_mode)), blob_after=blob(os.read(fd, 1_000_001)))
+            require(row["blob_after"] == row["blob_before"]
+                    and os.access(inside(clone, row["path"]), os.X_OK), "the isolated fixture is still not executable with unchanged bytes")
+        return receipt
+    finally:
+        for fd in opened:
+            os.close(fd)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", required=True)
@@ -392,8 +440,7 @@ def main():
         for row in pin["support"]:
             require(blob(regular_bytes(inside(clone, row["path"]))) == row["git_blob"],
                     "the isolated test dependency closure changed")
-        require(all(os.access(inside(clone, path), os.X_OK) for path in pin["executable_fixtures"]),
-                "the original fake transport fixtures are not executable")
+        report["fixture_execution_setup"] = prepare_fixture_execution(clone, work, pin)
         require(run(["b3sum", "--version"], clone).returncode == 0, "the original suite's b3sum is unavailable")
         report["selection"] = selection
         report["declared_cases"] = sum(row["cases"] for row in selection)
