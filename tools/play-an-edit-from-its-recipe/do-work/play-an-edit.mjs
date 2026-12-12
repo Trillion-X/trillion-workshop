@@ -34,6 +34,7 @@
  *        [--feedback-database DB --person-header NAME]: comments on the full view are kept as seeds in DB (feedbackRow); without a
  *        person the database is only read, for the comment pins.
  *        [--runs-database DB]: the database whose wf_runs the full view's run strip reads (progressOf).
+ *        [--client-access FILE]: the owner's {client, database, team} binding, checked against every signed request.
  * A lead can explicitly select a subsequently released allowance with --files-caller LABEL[,LABEL...], one label per piece.
  * Output (stdout, first line): {"result": {"url", "head", ...}}; the server then runs until stopped. With --serve false nothing is
  * served: the version's preview is made from the cache, {"result": {"preview", "identity", "bytes", "version", ...}} is answered
@@ -56,6 +57,7 @@ import { workflowExporter } from './exporter.mjs';
 import { previewSegments } from './preview-segments.mjs';
 import { cacheFileOf, captionLayerOf, captionSpecForLayer, dryRunDiff, mediaOf, namedFiles, pathResolver, playPlan, previewEdit, segmentKeys } from './recipe.mjs';
 import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
+import { tasksOfRuns } from '../read-data/tasks-of-runs.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OVERLAY_RENDERER = fileURLToPath(new URL('../../render-a-motion-graphics-overlay/do-work/render_a_motion_graphics_overlay.py', import.meta.url));
@@ -87,7 +89,7 @@ export const FEEDBACK_WORDS_MOST = 4000;
 const refused = (status, message) => Object.assign(new Error(message), { status });
 
 /** The row one comment keeps ({id, params} for FEEDBACK_SQL), or a refusal with its HTTP status. */
-export function feedbackRow(asked, { person, at = new Date(), host = '' }) {
+export function feedbackRow(asked, { person, at = new Date(), host = '', clientAccess = null }) {
   if (typeof person !== 'string' || !person.trim()) throw refused(401, 'Sign in to leave a comment.');
   const words = typeof asked?.words === 'string' ? asked.words.trim() : '';
   if (!words) throw refused(400, 'A comment has words.');
@@ -103,6 +105,7 @@ export function feedbackRow(asked, { person, at = new Date(), host = '' }) {
     source: 'review-player', channel: 'web', sender: person.trim(), at: when,
     thing: `project_folder:${asked.piece}`, piece: asked.piece, ref: asked.ref ?? 'main', version: asked.version,
     seconds: Math.round(seconds * 1000) / 1000, ...(host ? { host } : {}),
+    ...(clientAccess ? { client: clientAccess.client, database: clientAccess.database } : {}),
   };
   const id = `review:${asked.client_id}`;
   return { id, params: [id, words, JSON.stringify(cameFrom), when] };
@@ -115,7 +118,7 @@ export function feedbackRow(asked, { person, at = new Date(), host = '' }) {
 // admits only those people: the pass must name one of them as its email and say that address is proven (Better Auth's
 // `emailVerified`, or OIDC's `email_verified`), so an account made with someone's address but never proven is refused.
 const fromBase64Url = text => Buffer.from(text.replace(/-/g, '+').replace(/_/g, '/'), 'base64');
-export function passChecker({ keys, issuer = null, audience = null, admit = null }, readKeys = async url => (await fetch(url)).json(), now = () => Date.now()) {
+export function passChecker({ keys, issuer = null, audience = null, admit = null, teamClaim = null }, readKeys = async url => (await fetch(url)).json(), now = () => Date.now()) {
   const admitted = admit === null ? null : new Set(admit.map(address => address.toLowerCase()));
   const known = new Map();
   let readAt = -Infinity;
@@ -131,20 +134,40 @@ export function passChecker({ keys, issuer = null, audience = null, admit = null
     if (!token) return null;
     let header, payload;
     try { header = JSON.parse(fromBase64Url(token[1])); payload = JSON.parse(fromBase64Url(token[2])); } catch { return null; }
-    if (header.alg !== 'EdDSA' || typeof header.kid !== 'string') return null;
+    if (!header || !payload || header.alg !== 'EdDSA' || typeof header.kid !== 'string') return null;
     if (!known.has(header.kid) && now() - readAt > 60000) await read().catch(() => {});
     const key = known.get(header.kid);
     if (!key) return null;
     const signed = await crypto.subtle.verify({ name: 'Ed25519' }, key, fromBase64Url(token[3]), Buffer.from(`${token[1]}.${token[2]}`));
     if (!signed) return null;
-    if (typeof payload.exp !== 'number' || payload.exp * 1000 <= now()) return null;
+    if (typeof payload.exp !== 'number' || !Number.isFinite(payload.exp) || payload.exp * 1000 <= now()) return null;
+    if (payload.nbf !== undefined && (typeof payload.nbf !== 'number' || !Number.isFinite(payload.nbf) || payload.nbf * 1000 > now())) return null;
     if (issuer !== null && payload.iss !== issuer) return null;
     if (audience !== null && ![payload.aud].flat().includes(audience)) return null;
     if (admitted !== null && !(typeof payload.email === 'string' && admitted.has(payload.email.toLowerCase())
       && (payload.emailVerified === true || payload.email_verified === true))) return null;
     const person = typeof payload.email === 'string' && payload.email ? payload.email : payload.sub;
-    return typeof person === 'string' && person ? { person, subject: payload.sub } : null;
+    if (typeof person !== 'string' || !person) return null;
+    if (teamClaim === null) return { person, subject: payload.sub };
+    // Only the verified pass supplies membership. An absent claim is a signed-in nonmember, never an implicit grant.
+    const teams = payload[teamClaim] ?? [];
+    if (typeof payload.sub !== 'string' || !payload.sub.trim() || !Array.isArray(teams)
+      || teams.some(team => typeof team !== 'string' || !team.trim())) return null;
+    return { person, subject: payload.sub, teams: [...teams], expiresAt: payload.exp * 1000 };
   };
+}
+
+/** One deployment's client/database/team relationship, supplied by its owner; membership stays in Better Auth's teamMember. */
+export function clientAccessFor(binding, database) {
+  if (binding === null) return null;
+  if (!binding || typeof binding !== 'object' || Array.isArray(binding)
+    || Object.keys(binding).some(key => !['client', 'database', 'team', 'team_claim'].includes(key))
+    || ['client', 'database', 'team'].some(key => typeof binding[key] !== 'string' || !binding[key].trim() || binding[key] !== binding[key].trim())
+    || (binding.team_claim !== undefined && (typeof binding.team_claim !== 'string' || !binding.team_claim.trim() || binding.team_claim !== binding.team_claim.trim()))) {
+    refuse('client access is {client, database, team}, each a nonempty exact id; optional team_claim names the sign-in team claim.');
+  }
+  if (binding.database !== database) refuse('The client access database must equal this player\'s database.');
+  return Object.freeze({ client: binding.client, database: binding.database, team: binding.team, team_claim: binding.team_claim ?? 'team_ids' });
 }
 /** The file a plan's layer address names: `m/<id>` as the page reads it (relative to the page, so a front door may serve it under a
  *  path), or `/m/<id>` as plans written before Dec 11 2026 named it; a remote address is itself. Null when no file is served by that id. */
@@ -665,6 +688,20 @@ left join lateral (select f.identity from things f where f.kind = 'render' and f
   and (position(f.identity in v.note::text) > 0 or jsonb_exists(coalesce(f.facts->'recipe_of', '[]'::jsonb), h.head)) order by f.made_at desc limit 1) fin on true
 where h.ref = 'main' and h.thing like 'project_folder:%' and jsonb_exists(v.content->'files', $1)
 order by v.made_at desc`;
+// A named final is immutable, even after the piece's main ref moves. Resolve only a deliverable belonging to a version of
+// this piece through the same relationship the home list reads; an arbitrary Files identity grants no access.
+export const FINAL_OF_PIECE_SQL = `select f.identity from things f
+where f.kind = 'render' and f.facts->>'role' = 'deliverable' and f.identity = $2
+  and exists (select 1 from versions v where v.thing = $1
+    and (position(f.identity in v.note::text) > 0 or jsonb_exists(coalesce(f.facts->'recipe_of', '[]'::jsonb), v.id)))
+limit 1`;
+export const VERSION_CHOICES_SQL = `with recursive line as (
+  select v.id, v.generation, v.parents, v.note, v.made_by, v.made_at from versions v where v.thing = $1 and v.id = $2
+  union select p.id, p.generation, p.parents, p.note, p.made_by, p.made_at from versions p join line l on p.id = any(l.parents) where p.thing = $1)
+select v.id, v.generation, v.note->>'editorial_version' as label, v.made_by, v.made_at, fin.identity as final from line v
+left join lateral (select f.identity from things f where f.kind = 'render' and f.facts->>'role' = 'deliverable' and f.identity is not null
+  and (position(f.identity in v.note::text) > 0 or jsonb_exists(coalesce(f.facts->'recipe_of', '[]'::jsonb), v.id)) order by f.made_at desc limit 1) fin on true
+order by v.made_at desc limit 80`;
 const STAGES = ['done', 'working', 'checking'];
 /** A piece's one short name: its title, or its id in words when the title is only the id. */
 export const nameOfPiece = row => (row.title && row.title !== `project_folder:${row.piece}` ? row.title : row.piece.replace(/[-_]+/g, ' ').replace(/^./, letter => letter.toUpperCase()));
@@ -695,7 +732,8 @@ from piece_required_checks r left join lateral (select passed, run, at, evidence
 where r.kind = $1 and r.required order by r.check_id`;
 export const EDIT_RUNS_SQL = "select distinct facts->'made_by_run'->>'run' as run from things where kind = 'render' and jsonb_exists(coalesce(facts->'recipe_of', '[]'::jsonb), $1) and facts->'made_by_run'->>'run' is not null";
 export const RUNS_SQL = 'select run_id, workflow, status, started_at, updated_at from wf_runs where run_id = any($1)';
-export const FEEDBACK_OF_PIECE_SQL = "select id, at, came_from->>'version' as version, came_from->>'seconds' as seconds from seeds where came_from->>'piece' = $1 order by at";
+const FEEDBACK_SCOPE_SQL = " and ($2::text is null or (came_from->>'database' = $2 and came_from->>'client' = $3))";
+export const FEEDBACK_OF_PIECE_SQL = "select id, at, came_from->>'version' as version, came_from->>'seconds' as seconds from seeds where came_from->>'piece' = $1" + FEEDBACK_SCOPE_SQL + " order by at";
 const RUN_ID = /([0-9]+-[0-9]+-workflow_[A-Za-z0-9_.-]+)\/?$/;
 /** A run id from a run's id or its folder path. */
 export const runIdOf = value => RUN_ID.exec(String(value ?? ''))?.[1] ?? null;
@@ -710,7 +748,7 @@ export const sourceMessagesOf = note => Object.entries(note && typeof note === '
 export const checkState = row => (row.passed === true ? 'passed' : row.passed === null || row.passed === undefined ? 'not-reached' : /not[- ]run|not measured/i.test(row.status ?? '') ? 'not-run' : 'failed');
 
 /** Read where a version is in its making (see VIDEO_CHECK_KIND above). `ask(database, sql, params)` reads; nothing is written. */
-export async function progressOf({ database, runsDatabase = null, feedbackDatabase = null, piece, version }, ask) {
+export async function progressOf({ database, runsDatabase = null, feedbackDatabase = null, piece, version, clientAccess = null }, ask) {
   const thing = `project_folder:${piece}`;
   const [row] = await ask(database, VERSION_SQL, [thing, version]);
   if (!row) refuse(`${thing} has no version ${version}.`);
@@ -721,7 +759,7 @@ export async function progressOf({ database, runsDatabase = null, feedbackDataba
   ]);
   const runIds = [...new Set([...editRuns.map(item => item.run), row.note?.original_edit_run, ...checks.map(item => item.run)].map(runIdOf).filter(Boolean))];
   const runs = runsDatabase && runIds.length ? await ask(runsDatabase, RUNS_SQL, [runIds]) : [];
-  const comments = feedbackDatabase ? await ask(feedbackDatabase, FEEDBACK_OF_PIECE_SQL, [piece]) : [];
+  const comments = feedbackDatabase ? await ask(feedbackDatabase, FEEDBACK_OF_PIECE_SQL, [piece, clientAccess?.database ?? null, clientAccess?.client ?? null]) : [];
   const cited = versions.flatMap(item => sourceMessagesOf(item.note).map(id => ({ id, at: timeOfUuid7(id), version: item.id, seconds: null }))).filter(item => item.at);
   return {
     piece, version, made_at: row.made_at,
@@ -784,7 +822,7 @@ async function runsOfPiece(ask, runsDatabase, params) {
   }
   return ask(runsDatabase, runsOfPieceSql({ pieceColumn: false }), params);
 }
-export const COMMENTS_OF_PIECE_SQL = "select id, words, at from seeds where came_from->>'piece' = $1 order by at";
+export const COMMENTS_OF_PIECE_SQL = "select id, words, at from seeds where came_from->>'piece' = $1" + FEEDBACK_SCOPE_SQL + " order by at";
 const spokenRun = workflow => String(workflow ?? '').replace(/^workflow[:_]/, '').replace(/[-_]+/g, ' ');
 const iso = value => (value ? new Date(value).toISOString() : null);
 /** A step's stage: the part of its id before the first #, the step a workflow's own sub-steps hang from. */
@@ -801,7 +839,7 @@ export function stagesOfDefinition(steps) {
   return stages;
 }
 
-export async function stagesOf({ database, runsDatabase = null, feedbackDatabase = null, piece, version }, ask) {
+export async function stagesOf({ database, runsDatabase = null, feedbackDatabase = null, piece, version, clientAccess = null }, ask) {
   if (!runsDatabase) return { tasks: [], statuses: [], shows: [], changes: [], unread: [{ ids: [piece], label: piece, error: 'no runs database is named (--runs-database)' }] };
   // Each database is read in its own turn (the reads share one kept connection, one statement at a time).
   const thing = `project_folder:${piece}`;
@@ -813,10 +851,17 @@ export async function stagesOf({ database, runsDatabase = null, feedbackDatabase
   const [{ data } = {}] = await runsOfPiece(ask, runsDatabase, [[...new Set(named)], pieceThing, thing]);
   // A request that names the piece only inside a longer name (part-3 in part-30) is not the piece's.
   const namesWhole = (text, name) => new RegExp(`(^|[^A-Za-z0-9_-])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^A-Za-z0-9_-])`).test(text ?? '');
-  const runs = (data?.runs ?? []).filter(run => named.includes(run.run_id) || !run.request || namesWhole(run.request, pieceThing) || namesWhole(run.request, thing) || !(String(run.request).includes(pieceThing) || String(run.request).includes(thing)));
+  const runs = (data?.runs ?? []).filter(run => named.includes(run.run_id) || (!clientAccess && (!run.request || namesWhole(run.request, pieceThing) || namesWhole(run.request, thing) || !(String(run.request).includes(pieceThing) || String(run.request).includes(thing)))));
+  const native = runs.length ? await tasksOfRuns(ask, runsDatabase, runs.map(run => run.run_id)) : null;
+  const prefixOfRun = run => `record:calendar-task:step-wf-${run.run_id}:`;
+  const nativeById = new Map((native?.tasks ?? []).map(task => [task.id, task]));
+  const tasksForRun = run => (native?.tasks ?? []).filter(task => task.id.startsWith(prefixOfRun(run)));
+  const hasTaskStage = (run, name) => tasksForRun(run).some(task => stageOf(task.id.slice(prefixOfRun(run).length)) === name);
+  const stageParent = (run, name) => nativeById.has(prefixOfRun(run) + name) ? prefixOfRun(run) + name
+    : hasTaskStage(run, name) ? `run:${run.run_id}` : `stage:${run.run_id}:${name}`;
   const answered = data?.answered ?? [], statuses = data?.statuses ?? [];
   const stagesOfWorkflow = new Map((data?.definitions ?? []).map(item => [item.recipe, stagesOfDefinition(item.steps)]));
-  const comments = feedbackDatabase ? await ask(feedbackDatabase, COMMENTS_OF_PIECE_SQL, [piece]) : [];
+  const comments = feedbackDatabase ? await ask(feedbackDatabase, COMMENTS_OF_PIECE_SQL, [piece, clientAccess?.database ?? null, clientAccess?.client ?? null]) : [];
   const made = { made_at: row.made_at, checks };
   const root = `piece:${piece}`, checksNode = `checks:${version}`, commentsNode = `comments:${piece}`;
   const firstAt = [made.made_at, ...runs.map(item => item.started_at), ...comments.map(item => item.at)].map(iso).filter(Boolean).sort()[0] ?? new Date().toISOString();
@@ -829,7 +874,7 @@ export async function stagesOf({ database, runsDatabase = null, feedbackDatabase
   const parentOf = run => {
     const outer = runs.filter(item => item.run_id !== run.run_id && item.workflow !== run.workflow && stageNaming(item, run.workflow))
       .sort((a, b) => String(a.started_at).localeCompare(String(b.started_at)))[0];
-    return outer ? `stage:${outer.run_id}:${stageNaming(outer, run.workflow)}` : root;
+    return outer ? stageParent(outer, stageNaming(outer, run.workflow)) : root;
   };
   for (const run of runs) {
     const status = STATUS_OF.run[run.status] ?? 'Unknown';
@@ -842,13 +887,19 @@ export async function stagesOf({ database, runsDatabase = null, feedbackDatabase
     const waiting = new Set((Array.isArray(run.waiting) ? run.waiting : []).map(stageOf));
     const names = [...(stagesOfWorkflow.get(run.workflow)?.keys() ?? new Set(own.map(item => stageOf(item.step))))];
     for (const name of names) {
+      // A published task's current state and history belong to its owner, even while the workflow waits for its answer.
+      if (hasTaskStage(run, name)) continue;
       const done = own.filter(item => stageOf(item.step) === name).map(item => iso(item.at)).sort().pop();
       const state = waiting.has(name) ? STATUS_OF.stage.waiting : done ? STATUS_OF.stage.done : STATUS_OF.stage.reached;
       const id = `stage:${run.run_id}:${name}`;
       add({ id, title: name.replace(/[-_]+/g, ' '), parent: `run:${run.run_id}`, status: state }, startedAt, STATUS_OF.stage.reached);
       if (done || waiting.has(name)) changes.push({ task: id, at: done ?? iso(run.updated_at) ?? startedAt, kind: 'status', status: state });
     }
+    for (const task of tasksForRun(run)) tasks.push({ ...task,
+      parent: nativeById.has(task.parent) ? task.parent : `run:${run.run_id}` });
   }
+  // Do not manufacture a task's creation or transition from a workflow's updated_at or an answered closure.
+  changes.push(...(native?.changes ?? []));
   if (made.checks.length) {
     add({ id: checksNode, title: 'Checks', parent: root, status: made.checks.every(item => item.state === 'passed') ? 'Done' : 'In progress' }, iso(made.made_at) ?? firstAt, 'In progress');
     for (const check of made.checks) {
@@ -862,7 +913,7 @@ export async function stagesOf({ database, runsDatabase = null, feedbackDatabase
     for (const comment of comments) add({ id: `comment:${comment.id}`, title: String(comment.words ?? ''), parent: commentsNode, status: 'Done' }, iso(comment.at), 'Done');
   }
   return {
-    tasks, shows: [],
+    tasks, shows: native?.shows ?? [], facts: native?.facts ?? [], fact_kinds: native?.fact_kinds ?? [],
     statuses: statuses.map(item => ({ name: item.name, mark: item.mark, tone: item.tone ?? null, counts_as_done: item.counts_as_done === true, closed: item.closed === true, place: Number(item.place) })),
     changes: changes.filter(item => item.at).sort((a, b) => a.at.localeCompare(b.at)),
   };
@@ -883,7 +934,10 @@ export async function lookOfOwner(database, ask) {
   return `${lookVariablesCss(chosen.palette)}\n:root{color-scheme:${chosen.scheme}}\n${lookFontFacesCss(chosen.palette)}`;
 }
 
-export async function startPlayer({ database, piece, ref = 'main', cache, port = 0, budgetBytes = null, filesCaller, feedbackDatabase = null, personHeader = null, passCheck = null, runsDatabase = null }, reads) {
+export async function startPlayer({ database, piece, ref = 'main', cache, port = 0, budgetBytes = null, filesCaller, feedbackDatabase = null, personHeader = null, passCheck = null, runsDatabase = null, clientAccess = null }, reads) {
+  clientAccess = clientAccessFor(clientAccess, database);
+  if (clientAccess && (typeof passCheck !== 'function' || personHeader !== null)) refuse('Client access requires the signed pass checker, without a person header.');
+  if (clientAccess) await (reads?.readHead ?? readHead)({ database, piece, ref });
   mkdirSync(cache, { recursive: true });
   // A head's own folder (its edit, its parent edit, links to its grade tables) is made again by its next load, so none is kept
   // across a start; the heavy files (segments, sounds, joined previews) stay under the budget below.
@@ -908,6 +962,11 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
   const lineFiles = () => new Set([...lines.values()].flatMap(line => line.state?.used ?? []));
   /** Load a head, touch what it plays from, and, when nothing else is loading, bring its piece's cache back inside its budget. */
   async function loadTracked(of, request, readers) {
+    // Prove ownership before creating or evicting any sibling cache. Reuse that exact head for this load.
+    if (clientAccess) {
+      const head = await readers.readHead({ database: request.database, piece: request.piece, ref: request.ref });
+      readers = { ...readers, readHead: async () => head };
+    }
     const folder = request.cache;
     mkdirSync(folder, { recursive: true });
     // Making room comes first. When it cannot (the files pages are playing are over the budget by themselves), a new head,
@@ -1007,8 +1066,8 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
   let heard = 0;
   const OUT_OF_ORDER_WINDOW = 64;
   // What a page can choose to play and what the home view shows. Each is read once and kept until a ref moves, which is the only
-  // thing that changes them; a line's versions are its head's ancestry, and a version's ancestry never changes, so each is kept
-  // by its head. Nothing is read again per page view.
+  // thing that changes the lines. A version's ancestry never changes, but a kept final can arrive later, so its list with
+  // deliverables is kept briefly by head. Opening choices does not render a video or read media from Files.
   let piecesRead = null;
   const homeWatchers = new Set();
   const readPieces = () => (piecesRead ??= ask(database, PIECES_SQL, [EDIT_PATH]).then(piecesOfRows).catch(error => { piecesRead = null; throw error; }));
@@ -1018,14 +1077,17 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
     return linesRead.get(of);
   };
   const versionsOfHead = new Map();
-  const VERSION_CHOICES = 80;
+  const VERSION_CHOICES_KEPT_MS = 15000;
   const readLineVersions = (of, head) => {
     const key = `${of} ${head}`;
-    if (!versionsOfHead.has(key)) {
-      versionsOfHead.set(key, ask(database, "with recursive line as (select v.id, v.generation, v.parents, v.note, v.made_by, v.made_at from versions v where v.thing = $1 and v.id = $2 union select p.id, p.generation, p.parents, p.note, p.made_by, p.made_at from versions p join line l on p.id = any(l.parents) where p.thing = $1) select id, generation, note->>'editorial_version' as label, made_by, made_at from line order by made_at desc limit " + VERSION_CHOICES, [`project_folder:${of}`, head]).catch(error => { versionsOfHead.delete(key); throw error; }));
+    const kept = versionsOfHead.get(key);
+    if (!kept || kept.until < Date.now()) {
+      const entry = { until: Date.now() + VERSION_CHOICES_KEPT_MS, answer: null };
+      entry.answer = ask(database, VERSION_CHOICES_SQL, [`project_folder:${of}`, head]).catch(error => { if (versionsOfHead.get(key) === entry) versionsOfHead.delete(key); throw error; });
+      versionsOfHead.set(key, entry);
       if (versionsOfHead.size > 64) versionsOfHead.delete(versionsOfHead.keys().next().value);
     }
-    return versionsOfHead.get(key);
+    return versionsOfHead.get(key).answer;
   };
   /** Refs of these pieces moved or were made: their lines and the home list are read again on the next ask, and every open page is told. */
   const linesChanged = pieces => {
@@ -1070,6 +1132,18 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
     try {
       const signedIn = passCheck ? await passCheck(request.headers.authorization) : null;
       if (passCheck && !signedIn) { json(response, 401, { error: 'Sign in to see these videos.' }); return; }
+      if (clientAccess && (!Array.isArray(signedIn.teams) || !signedIn.teams.includes(clientAccess.team))) {
+        json(response, 403, { error: 'This account cannot review this client\'s work.' }); return;
+      }
+      if (clientAccess && (!Number.isFinite(signedIn.expiresAt) || signedIn.expiresAt <= Date.now())) {
+        json(response, 401, { error: 'Sign in again to see these videos.' }); return;
+      }
+      if (clientAccess && ['/events', '/home-events'].includes(url.pathname)) {
+        // A long-lived event stream cannot outlive the signed membership that admitted it.
+        const expiry = setTimeout(() => response.end(), Math.min(signedIn.expiresAt - Date.now(), 2147483647));
+        expiry.unref();
+        response.on('close', () => clearTimeout(expiry));
+      }
       if (url.pathname === '/') {
         // One page: at the bare address it is the home view (every piece at once); naming a piece or a ref plays it.
         response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -1090,7 +1164,7 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
         const refs = await readLines(of);
         const shown = refOf(url);
         const head = /^1f:[0-9a-f]{64}$/.test(shown) ? shown : refs.find(line => line.ref === shown)?.head ?? null;
-        json(response, 200, { refs, line: shown, versions: head === null ? [] : await readLineVersions(of, head) });
+        json(response, 200, { piece: of, refs, line: shown, versions: head === null ? [] : await readLineVersions(of, head) });
       } else if (url.pathname === '/export' && request.method === 'POST') {
         // Export is the accept workflow, started for a piece that is done and the version the page shows; this server renders nothing.
         if (!thisComputer(request)) { response.writeHead(403); response.end(); return; }
@@ -1125,7 +1199,10 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
         try { asked = JSON.parse(body); } catch { json(response, 400, { error: 'The body is JSON: {client_id, piece, ref, version, seconds, words}.' }); return; }
         try {
           const person = signedIn ? signedIn.person : request.headers[personHeader.toLowerCase()];
-          const row = feedbackRow(asked, { person, host: request.headers['x-forwarded-host'] ?? request.headers.host ?? '' });
+          const row = feedbackRow(asked, { person, host: request.headers['x-forwarded-host'] ?? request.headers.host ?? '', clientAccess });
+          if (clientAccess && !(await ask(database, VERSION_SQL, [`project_folder:${asked.piece}`, asked.version])).length) {
+            json(response, 404, { error: 'This version is not part of this client\'s work.' }); return;
+          }
           const kept = (await (reads?.write ?? writeDatabase)(feedbackDatabase, FEEDBACK_SQL, row.params))[0];
           if (kept?.matches === false) { json(response, 409, { error: 'This comment id already belongs to different words, a different moment, or another person.' }); return; }
           if (kept?.id !== row.id || kept?.matches !== true) { json(response, 502, { error: `${feedbackDatabase} did not confirm this exact comment.` }); return; }
@@ -1137,7 +1214,7 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
         if (!IDENTITY.test(version)) { json(response, 400, { error: 'version is the version on the screen, 1f: and 64 hex digits.' }); return; }
         const key = `${of} ${version}`;
         const kept = progressRead.get(key);
-        if (!kept || kept.until < Date.now()) progressRead.set(key, { until: Date.now() + PROGRESS_KEPT_MS, answer: progressOf({ database, runsDatabase, feedbackDatabase, piece: of, version }, ask).catch(error => { progressRead.delete(key); throw error; }) });
+        if (!kept || kept.until < Date.now()) progressRead.set(key, { until: Date.now() + PROGRESS_KEPT_MS, answer: progressOf({ database, runsDatabase, feedbackDatabase, piece: of, version, clientAccess }, ask).catch(error => { progressRead.delete(key); throw error; }) });
         json(response, 200, await progressRead.get(key).answer);
       } else if (url.pathname === '/stages.json') {
         // The piece's making as task-page data (stagesOf); the task page asks again every few seconds, so one read is kept briefly.
@@ -1145,7 +1222,7 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
         if (!IDENTITY.test(version)) { json(response, 400, { error: 'version is the version on the screen, 1f: and 64 hex digits.' }); return; }
         const key = `stages ${of} ${version}`;
         const kept = progressRead.get(key);
-        if (!kept || kept.until < Date.now()) progressRead.set(key, { until: Date.now() + STAGES_KEPT_MS, answer: stagesOf({ database, runsDatabase, feedbackDatabase, piece: of, version }, ask).catch(error => { progressRead.delete(key); throw error; }) });
+        if (!kept || kept.until < Date.now()) progressRead.set(key, { until: Date.now() + STAGES_KEPT_MS, answer: stagesOf({ database, runsDatabase, feedbackDatabase, piece: of, version, clientAccess }, ask).catch(error => { progressRead.delete(key); throw error; }) });
         json(response, 200, await progressRead.get(key).answer);
       } else if (url.pathname === '/look.css') {
         // The look the pages wear: the piece owner's own worn look when its database keeps one, else the Trillion look (lookOfOwner).
@@ -1160,14 +1237,23 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
       } else if (url.pathname === '/final.mp4') {
         // A done piece's final, read from Files by byte range under the piece's own label; nothing is rendered or copied.
         const of = pieceOf(url);
-        const final = (await readPieces()).find(item => item.piece === of)?.final;
+        const namedFinal = url.searchParams.get('final');
+        if (namedFinal !== null && !IDENTITY.test(namedFinal)) { json(response, 400, { error: 'final is a kept deliverable identity, 1f: and 64 hex digits.' }); return; }
+        let final = (await readPieces()).find(item => item.piece === of)?.final;
+        if (namedFinal !== null && namedFinal !== final) {
+          const held = (await ask(database, FINAL_OF_PIECE_SQL, [`project_folder:${of}`, namedFinal]))[0];
+          final = held?.identity === namedFinal ? namedFinal : null;
+        }
         if (!final) { response.writeHead(404, { 'Cache-Control': 'no-store' }); response.end(); return; }
         const stream = await streamOf([final], labelOfPiece(of, filesCaller));
-        await relayRange(request, response, stream.address(final), { immutable: url.searchParams.get('final') === final });
+        await relayRange(request, response, stream.address(final), { immutable: !clientAccess && namedFinal === final });
       } else if (url.pathname === '/tile.mp4') {
         // A home tile plays only a preview already made for the head; it never renders and never reads Files.
-        const of = pieceOf(url);
-        const kept = keptPreviewOf(cacheOfPiece({ piece, cache }, of), url.searchParams.get('head'));
+        const of = pieceOf(url), head = url.searchParams.get('head');
+        if (clientAccess && !(await ask(database, VERSION_SQL, [`project_folder:${of}`, head])).length) {
+          json(response, 404, { error: 'This version is not part of this client\'s work.' }); return;
+        }
+        const kept = keptPreviewOf(cacheOfPiece({ piece, cache }, of), head);
         if (!kept) { response.writeHead(404, { 'Cache-Control': 'no-store' }); response.end(); return; }
         touchPlayed([kept]);
         sendFile(request, response, kept);
@@ -1175,6 +1261,9 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
         // A tile with no preview of its head shows this still instead (stillOfVersion), made once per version, one at a time.
         const of = pieceOf(url), head = url.searchParams.get('head') ?? '';
         if (!IDENTITY.test(head)) { json(response, 400, { error: 'head is the version on the tile, 1f: and 64 hex digits.' }); return; }
+        if (clientAccess && !(await ask(database, VERSION_SQL, [`project_folder:${of}`, head])).length) {
+          json(response, 404, { error: 'This version is not part of this client\'s work.' }); return;
+        }
         const key = `${of} ${head}`;
         if (!stills.has(key)) stills.set(key, inTurn(() => stillOfVersion({ database, piece: of, ref: head, cache: cacheOfPiece({ piece, cache }, of), filesCaller: labelOfPiece(of, filesCaller) }, readers)).catch(error => { stills.delete(key); throw error; }));
         sendFile(request, response, await stills.get(key));
@@ -1204,7 +1293,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const args = new Map();
   for (let at = 2; at < process.argv.length; at += 2) args.set(process.argv[at].replace(/^--/, ''), process.argv[at + 1]);
   try {
-    for (const name of ['piece', 'database', 'cache']) if (!args.get(name)) refuse('usage: play-an-edit.mjs --piece PIECE --database DB --cache DIR [--ref main|VERSION_ID] [--port N] [--budget-mb N] [--serve false [--checks-out DIR]] [--feedback-database DB (--pass-keys URL [--pass-issuer I --pass-audience A] [--pass-admit EMAILS] | --person-header NAME)] [--faces FILE] [--runs-database DB]');
+    for (const name of ['piece', 'database', 'cache']) if (!args.get(name)) refuse('usage: play-an-edit.mjs --piece PIECE --database DB --cache DIR [--ref main|VERSION_ID] [--port N] [--budget-mb N] [--serve false [--checks-out DIR]] [--feedback-database DB (--pass-keys URL [--pass-issuer I --pass-audience A] [--pass-admit EMAILS] | --person-header NAME)] [--client-access FILE] [--faces FILE] [--runs-database DB]');
     const serve = args.get('serve') ?? 'true';
     const filesCaller = args.get('files-caller');
     for (const label of String(filesCaller ?? '').split(',').map(item => item.trim()).filter(Boolean)) {
@@ -1236,7 +1325,12 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     if (admitList !== null && (passKeys === null || admitList.some(address => !/^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(address)))) {
       refuse('--pass-admit is the comma-separated email addresses a pass must name (proven), with --pass-keys.');
     }
-    const passCheck = passKeys === null ? null : passChecker({ keys: passKeys, issuer: args.get('pass-issuer') ?? null, audience: args.get('pass-audience') ?? null, admit: admitList });
+    const accessFile = args.get('client-access') ?? null;
+    const clientAccess = clientAccessFor(accessFile === null ? null : JSON.parse(readFileSync(accessFile, 'utf8')), database);
+    if (accessFile !== null && (!clientAccess || !passKeys || !args.get('pass-issuer') || !args.get('pass-audience'))) {
+      refuse('--client-access needs a client/database/team JSON file and --pass-keys, --pass-issuer and --pass-audience.');
+    }
+    const passCheck = passKeys === null ? null : passChecker({ keys: passKeys, issuer: args.get('pass-issuer') ?? null, audience: args.get('pass-audience') ?? null, admit: admitList, teamClaim: clientAccess?.team_claim ?? null });
     // --faces FILE: this computer's face map, {"<face file a recipe names>": "<open-licence face file drawn instead>"}, for faces
     // it may not hold (a Mac system face on a Linux server); each face drawn instead must be on this computer.
     const facesFile = args.get('faces') ?? null;
@@ -1244,7 +1338,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     if (faces !== null && (typeof faces !== 'object' || Array.isArray(faces) || Object.values(faces).some(file => typeof file !== 'string' || !existsSync(file)))) {
       refuse('--faces is a JSON file of {"<face a recipe names>": "<face file on this computer>"}, each drawn-instead file present.');
     }
-    const { url, state, server } = await startPlayer({ database, piece, ref, cache, port: Number(args.get('port') ?? 0), budgetBytes: budget === undefined ? null : Number(budget) * 1e6, filesCaller, feedbackDatabase, personHeader, passCheck, runsDatabase }, faces ? { faces } : undefined);
+    const { url, state, server } = await startPlayer({ database, piece, ref, cache, port: Number(args.get('port') ?? 0), budgetBytes: budget === undefined ? null : Number(budget) * 1e6, filesCaller, feedbackDatabase, personHeader, passCheck, runsDatabase, clientAccess }, faces ? { faces } : undefined);
     if (ref === 'main' && cache.endsWith(`/${piece}/preview-cache`)) {
       const registration = join(cache, 'player.json');
       const pending = `${registration}.${process.pid}`;

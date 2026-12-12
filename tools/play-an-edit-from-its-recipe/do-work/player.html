@@ -89,6 +89,11 @@
   #say textarea { flex: 1; min-height: 88px; max-height: 40dvh; resize: vertical; padding: 10px 12px; color: var(--ink); background: var(--ground); border: 1px solid var(--line); border-radius: 10px; font: inherit; font-size: 16px; }
   #say textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   #say .send { background: var(--accent); color: var(--on-accent); }
+  #choose { width: min(560px, calc(100vw - 32px)); padding: 14px; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+  #choose::backdrop { background: color-mix(in srgb, var(--ink) 55%, transparent); }
+  #choose form { display: flex; justify-content: flex-end; margin: 0 0 8px; }
+  #choose select { display: block; width: 100%; margin: 8px 0; padding: 10px; color: var(--ink); background: var(--ground); border: 1px solid var(--line); border-radius: 10px; font: inherit; font-size: 16px; }
+  #choose select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
   /* A phone fills its width: two upright tiles a row, a wide one across both. */
   @media (max-width: 760px) {
@@ -108,9 +113,11 @@
 </main>
 <main id="full" data-screen="app" hidden>
   <header class="top">
-    <a class="act" href="./" aria-label="All videos"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+    <a id="all-videos" class="act" href="./" aria-label="All videos"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
     <h1 id="title"></h1>
     <span id="export-place"></span>
+    <button id="retry-player" class="act" type="button" aria-label="The video could not be read. Retry." hidden><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5 8a7 7 0 0 1 12-3l3 7M4 12l3 7a7 7 0 0 0 12-3"/></svg></button>
+    <button id="choose-version" class="act" type="button" aria-label="Choose a version" aria-haspopup="dialog" disabled><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.5 7M3 5v6h6M12 7v5l3 2"/></svg></button>
     <button id="comment" class="act" type="button" data-state="ready" aria-label="Comment on this moment" hidden>
       <svg viewBox="0 0 24 24" class="icon speak" aria-hidden="true"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg>
       <svg viewBox="0 0 24 24" class="icon kept" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
@@ -122,6 +129,12 @@
       <textarea id="words" aria-label="Your comment" maxlength="4000" rows="3"></textarea>
       <button class="act send" type="submit" aria-label="Send"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M5 12h13m0 0-5.5-5.5M18 12l-5.5 5.5"/></svg></button>
     </form>
+  </dialog>
+  <dialog id="choose" aria-label="Choose a version">
+    <form method="dialog"><button class="act" aria-label="Close versions"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form>
+    <select id="refs" aria-label="Choose a line"></select>
+    <select id="versions" aria-label="Choose a saved version"></select>
+    <button id="retry-versions" class="act" type="button" aria-label="Retry reading versions" hidden><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5 8a7 7 0 0 1 12-3l3 7M4 12l3 7a7 7 0 0 0 12-3"/></svg></button>
   </dialog>
   <div id="viewport" role="region" aria-label="The video"><div id="stage"></div></div>
   <div class="bar">
@@ -149,7 +162,57 @@
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const named = { piece: params.get('piece'), ref: params.get('ref') };
-const homeList = async () => (await (await fetch('home.json')).json()).pieces;
+const homeList = async () => {
+  const response = await fetch('home.json');
+  if (!response.ok) throw new Error(`The videos could not be read (${response.status}).`);
+  const answer = await response.json();
+  if (!Array.isArray(answer.pieces)) throw new Error('The video list was incomplete.');
+  return answer.pieces;
+};
+
+// Initial metadata is part of choosing the picture. A failed read must not turn an unknown saved final into a preview
+// render or silently change the requested version. Keep that request and wait for an explicit retry of the same read.
+async function readForView(read, retry = $('retry-player')) {
+  for (;;) {
+    retry.hidden = true;
+    try { return await read(); }
+    catch {
+      retry.hidden = false;
+      retry.focus();
+      await new Promise(done => retry.addEventListener('click', done, { once: true }));
+    }
+  }
+}
+
+// Loading the selected media can fail even after its metadata was read from the server. Keep the exact selected URL,
+// expose the existing retry control on an error or a stall, and reload only after the person asks. A late successful
+// load can be used on that retry without fetching it again. Every attempt removes its listeners and deadline.
+async function readMediaForView(video, retry = $('retry-player')) {
+  let reload = false;
+  return readForView(() => {
+    if (!video.error && video.readyState >= 1) return;
+    const reloadNow = reload;
+    reload = true;
+    return new Promise((resolve, reject) => {
+      let timer;
+      const stop = () => {
+        clearTimeout(timer);
+        video.removeEventListener('loadedmetadata', loaded);
+        video.removeEventListener('error', failed);
+      };
+      const loaded = () => { stop(); resolve(); };
+      const failed = () => { stop(); reject(new Error(video.error?.message ?? 'The video could not be loaded.')); };
+      video.addEventListener('loadedmetadata', loaded);
+      video.addEventListener('error', failed);
+      timer = setTimeout(failed, 30_000);
+      try {
+        if (reloadNow) video.load();
+        if (video.error) failed();
+        else if (video.readyState >= 1) loaded();
+      } catch (error) { stop(); reject(error); }
+    });
+  }, retry);
+}
 
 // Export: the accept workflow for a done piece's version on the screen; the icon turns while the run goes and becomes the link to
 // the shared file. No words are shown; each state is named for a screen reader only. The server starts nothing for a piece not done.
@@ -229,7 +292,7 @@ function followHeads({ main, head, read, preview, commit, availability, landed }
 // One comment keeps the target the person was viewing when they began it. A newer head may arrive while they type; it
 // never changes that target. Once a send has an unknown result, its words and client id are kept together for the retry.
 // The server checks that an existing id means the same payload before acknowledging it. A lost response is not a refusal.
-async function enableComments({ main, piece, ref, version }) {
+async function enableComments({ main, piece, ref, version, onKept = () => {} }) {
   const comment = $('comment'), say = $('say'), words = $('words'), form = say.querySelector('form');
   const send = form.querySelector('button[type="submit"]');
   if (!(await fetch('feedback.json').then(answer => answer.json()).catch(() => ({}))).on) return;
@@ -241,7 +304,7 @@ async function enableComments({ main, piece, ref, version }) {
     if (!sending && !target && !version()) comment.setAttribute('aria-label', 'The video is updating.');
     else if (comment.getAttribute('aria-label') === 'The video is updating.') comment.setAttribute('aria-label', 'Comment on this moment');
   };
-  comment.addEventListener('click', () => {
+  const begin = () => {
     if (sending) return;
     const displayed = version();
     if (!target && !displayed) { refresh(); return; }
@@ -253,7 +316,8 @@ async function enableComments({ main, piece, ref, version }) {
     showing('ready', pending ? 'Retry saving this comment' : 'Comment on this moment');
     say.showModal();
     words.focus();
-  });
+  };
+  comment.addEventListener('click', begin);
   say.addEventListener('close', () => { if (!pending && !words.value.trim()) { target = null; refresh(); } });
   form.addEventListener('submit', async event => {
     event.preventDefault();
@@ -279,11 +343,78 @@ async function enableComments({ main, piece, ref, version }) {
       pending = null; target = null; words.value = ''; words.readOnly = false;
       showing('kept', 'The comment was kept');
       window.__comment = answer;
+      // Refresh the current view from its owner after this exact acknowledgment. A read failure cannot unconfirm the save.
+      Promise.resolve().then(onKept).catch(() => {});
     } catch (error) {
       showing('failed', `The comment has not been confirmed. Retry the same comment: ${error.message}`);
     } finally { sending = false; send.disabled = false; refresh(); }
   });
   refresh();
+  return { refresh, beforeNavigate: () => {
+    if (!pending && !words.value.trim()) return true;
+    begin();
+    return false;
+  } };
+}
+
+// Reuse the existing versions/ref reader and the former version menus, opened only when wanted. A saved final stays a
+// final on explicit selection; choosing a version does not turn an already kept deliverable back into a render request.
+function keptFinalForSelection({ piece, ref, all, choices = null }) {
+  const listed = all.find(item => item.piece === piece);
+  if (!ref) return listed?.final ? listed : null;
+  if ((ref === 'main' || ref === listed?.head) && listed?.final) return listed;
+  const head = /^1f:[0-9a-f]{64}$/.test(ref) ? ref : choices?.refs?.find(item => item.ref === ref)?.head;
+  const version = choices?.versions?.find(item => item.id === head);
+  return /^1f:[0-9a-f]{64}$/.test(version?.final ?? '') ? { piece, head, final: version.final } : null;
+}
+
+function enableVersionChoices({ main, piece, ref, version, read, beforeNavigate = () => true }) {
+  const button = $('choose-version'), choose = $('choose'), refs = $('refs'), versions = $('versions'), retry = $('retry-versions');
+  button.disabled = false;
+  const option = (value, text, selected = false, disabled = false) => Object.assign(document.createElement('option'), { value, textContent: text, selected, disabled });
+  const when = text => new Date(text).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  let generation = 0;
+  const loading = () => {
+    refs.disabled = versions.disabled = true;
+    refs.replaceChildren(option('', 'Loading versions', true, true));
+    versions.replaceChildren(option('', 'Loading versions', true, true));
+  };
+  async function refresh() {
+    if (!choose.open) return;
+    const mine = ++generation;
+    retry.hidden = true;
+    loading();
+    try {
+      const choices = await read();
+      if (mine !== generation || !choose.open) return;
+      if (!Array.isArray(choices.refs) || !Array.isArray(choices.versions)) throw new Error('The version list was incomplete.');
+      const onLine = choices.refs.some(item => item.ref === ref);
+      refs.replaceChildren(...(onLine ? [] : [option('', 'One saved version', true, true)]),
+        ...choices.refs.map(item => option(item.ref, item.ref === 'main' ? 'Current version' : item.ref, item.ref === ref)));
+      versions.replaceChildren(...(choices.versions.length ? choices.versions.map(item => option(item.id,
+        `${item.label ?? `Version ${item.generation}`} · ${when(item.made_at)}`, item.id === version())) : [option('', 'No saved versions', true, true)]));
+      refs.disabled = choices.refs.length === 0;
+      versions.disabled = choices.versions.length === 0;
+      if (!refs.disabled) refs.focus();
+      else if (!versions.disabled) versions.focus();
+    } catch {
+      if (mine !== generation || !choose.open) return;
+      refs.replaceChildren(option('', 'The versions could not be read', true, true));
+      versions.replaceChildren(option('', 'Try again', true, true));
+      retry.hidden = false;
+    }
+  }
+  button.addEventListener('click', () => { main.pause(); choose.showModal(); refresh(); });
+  retry.addEventListener('click', refresh);
+  choose.addEventListener('close', () => { generation++; });
+  const open = value => {
+    if (!value) return;
+    choose.close();
+    if (!beforeNavigate()) return;
+    location.search = `?piece=${encodeURIComponent(piece)}&ref=${encodeURIComponent(value)}`;
+  };
+  refs.addEventListener('change', () => open(refs.value));
+  versions.addEventListener('change', () => open(versions.value));
   return { refresh };
 }
 
@@ -291,6 +422,9 @@ async function enableComments({ main, piece, ref, version }) {
 async function home() {
   $('home').hidden = false;
   const stages = $('stages'), tile = $('tile');
+  const retry = $('retry-player');
+  retry.setAttribute('aria-label', 'The videos could not be read. Retry.');
+  $('home').prepend(retry);
   const ORDER = ['done', 'working', 'checking'];
   const SPOKEN = { done: 'Done', working: 'In progress', checking: 'Being checked' };
   const shown = new Map();
@@ -337,9 +471,18 @@ async function home() {
       return list;
     }).filter(Boolean));
   };
+  // Initial reads and later owner events share one pending read/retry. Keep shown tiles on failure, and coalesce events
+  // while waiting so one click cannot start competing reads or leave a second retry listening on the same control.
+  let drawing = null, queued = false;
+  const refresh = () => {
+    queued = true;
+    return drawing ??= (async () => {
+      do { await readForView(async () => { queued = false; await draw(); }, retry); } while (queued);
+    })().finally(() => { drawing = null; });
+  };
   // A ref of any piece moved: the server says so once, and the tiles are drawn again from its one kept answer.
-  new EventSource('home-events').addEventListener('pieces', () => draw().catch(() => {}));
-  await draw();
+  new EventSource('home-events').addEventListener('pieces', refresh);
+  await refresh();
   window.__home = { get tiles() { return [...shown.values()]; } };
 }
 
@@ -351,15 +494,33 @@ async function full() {
   const query = [named.piece ? `piece=${encodeURIComponent(named.piece)}` : '', named.ref ? `ref=${encodeURIComponent(named.ref)}` : ''].filter(Boolean).join('&');
   // Every address is relative to the page, so the page works wherever a front door serves it (at / or under a path).
   const at = (path, more = '') => `${path}?${[query, more].filter(Boolean).join('&')}`;
-  const all = await homeList().catch(() => []);
+  const readChoices = async () => {
+    const response = await fetch(at('versions.json'));
+    if (!response.ok) throw new Error(`The versions could not be read (${response.status}).`);
+    const answer = await response.json();
+    if (!Array.isArray(answer.refs) || !Array.isArray(answer.versions)) throw new Error('The version list was incomplete.');
+    return answer;
+  };
+  const readPlan = async () => {
+    const response = await fetch(at('plan.json'));
+    if (!response.ok) throw new Error(`The video could not be read (${response.status}).`);
+    const answer = await response.json();
+    if (!answer || typeof answer.piece !== 'string' || !answer.piece || !/^1f:[0-9a-f]{64}$/.test(answer.head ?? '')
+      || !Number.isFinite(answer.width) || answer.width <= 0 || !Number.isFinite(answer.height) || answer.height <= 0
+      || !Array.isArray(answer.overlays) || !Array.isArray(answer.images)) throw new Error('The video metadata was incomplete.');
+    return answer;
+  };
+  title.textContent = named.piece ?? 'Videos';
+  const all = await readForView(homeList);
   // A done piece with a kept final plays that final (its captions are in its picture), read from Files by range; nothing is
-  // rendered for it. A named version (?ref=) and every other piece play the version's preview with its layers drawn over it.
-  const chosen = named.ref ? null : all.find(item => item.piece === named.piece && item.final);
+  // rendered for it. An explicitly named version reuses its own kept final too; only a version without one needs its preview.
+  const choices = named.ref ? await readForView(readChoices) : null;
+  const chosen = keptFinalForSelection({ piece: named.piece ?? choices?.piece, ref: named.ref, all, choices });
   const finalVideo = chosen ? make('video', { id: 'main', src: `final.mp4?piece=${encodeURIComponent(chosen.piece)}&final=${encodeURIComponent(chosen.final)}`, preload: 'auto', playsInline: true }) : null;
-  if (finalVideo) await new Promise(done => finalVideo.addEventListener('loadedmetadata', done, { once: true }));
+  if (finalVideo) await readMediaForView(finalVideo);
   let plan = chosen
     ? { piece: `project_folder:${chosen.piece}`, head: chosen.head, width: finalVideo.videoWidth, height: finalVideo.videoHeight, overlays: [], images: [] }
-    : await (await fetch(at('plan.json'))).json();
+    : await readForView(readPlan);
   const piece = plan.piece.replace('project_folder:', '');
   stage.style.width = `${plan.width}px`; stage.style.height = `${plan.height}px`;
 
@@ -407,7 +568,7 @@ async function full() {
     });
   }
   drawLayers();
-  await new Promise(done => { if (main.readyState >= 1) done(); else main.addEventListener('loadedmetadata', done, { once: true }); });
+  await readMediaForView(main);
   let total = main.duration;
   scrub.max = String(Math.round(total * 1000));
 
@@ -435,7 +596,7 @@ async function full() {
 
   // A new head arrives over server-sent events: the page swaps to it and keeps its play position and its play or pause. A final
   // is not a head that moves, and following one would load (and might render) the head, so a final's page does not follow.
-  let comments = null, unmountStages = null;
+  let comments = null, unmountStages = null, makingGeneration = 0;
   const following = followHeads({
     main, head: plan.head,
     read: async () => { const response = await fetch(at('plan.json')); if (!response.ok) throw new Error(String(response.status)); return response.json(); },
@@ -444,20 +605,33 @@ async function full() {
     availability: () => comments?.refresh(),
     landed: detail => { window.__landed = { ...detail, at: performance.timeOrigin + performance.now() }; },
   });
-  if (!finalVideo) new EventSource(at('events')).addEventListener('head', event => following.change(JSON.parse(event.data)));
+  const events = !finalVideo ? new EventSource(at('events')) : null;
+  events?.addEventListener('head', event => following.change(JSON.parse(event.data)));
 
   // Comment: the icon pauses the video and opens the sheet at that second; Send keeps the words as a seed with the piece, the
   // version on the screen and that second. The person is the one the front door signed in, which the server reads itself.
   const say = $('say');
-  comments = await enableComments({ main, piece, ref: named.ref ?? 'main', version: following.version });
+  comments = await enableComments({ main, piece, ref: named.ref ?? 'main', version: following.version, onKept: showMaking });
+  const versionChoices = enableVersionChoices({ main, piece, ref: named.ref ?? 'main', version: following.version,
+    read: readChoices, beforeNavigate: () => comments?.beforeNavigate() ?? true });
+  events?.addEventListener('choices', () => versionChoices.refresh());
 
   const toggle = () => { if (main.paused) { if (main.ended) main.currentTime = 0; main.play().catch(() => {}); } else main.pause(); };
   playButton.addEventListener('click', toggle);
   viewport.addEventListener('click', toggle);
   scrub.addEventListener('input', () => { main.currentTime = Number(scrub.value) / 1000; });
+  $('all-videos').addEventListener('click', event => {
+    // A modified link opens elsewhere and leaves this page's draft intact.
+    if (event.button > 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (!(comments?.beforeNavigate() ?? true)) event.preventDefault();
+  });
   addEventListener('keydown', event => {
-    if (say.open || event.target.tagName === 'TEXTAREA') return;
-    if (event.key === 'Escape') { location.href = './'; return; }
+    if (say.open || $('choose').open || ['TEXTAREA', 'SELECT', 'INPUT'].includes(event.target.tagName)) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      if (comments?.beforeNavigate() ?? true) location.href = './';
+      return;
+    }
     if (event.target.tagName === 'BUTTON' && event.key === ' ') return;
     if (event.key === ' ') { event.preventDefault(); toggle(); }
     if (event.key === 'ArrowLeft') main.currentTime = Math.max(0, main.currentTime - 1);
@@ -466,15 +640,17 @@ async function full() {
   // The comments made on this version at a second, as marks on the scrub bar; and the stages of the piece's making under the
   // video, drawn by the task page's own mount (window.mountStages, pages/stages.js) over /stages.json.
   async function showMaking() {
+    const mine = ++makingGeneration, head = plan.head, duration = total;
     unmountStages?.();
-    unmountStages = window.mountStages?.($('stages-view'), { dataUrl: at('stages.json', `version=${encodeURIComponent(plan.head)}`), seenKey: `stages-${piece}`, intervalMs: 15000 }) ?? null;
+    unmountStages = window.mountStages?.($('stages-view'), { dataUrl: at('stages.json', `version=${encodeURIComponent(head)}`), seenKey: `stages-${piece}`, intervalMs: 15000 }) ?? null;
     let making;
-    try { making = await (await fetch(at('progress.json', `version=${encodeURIComponent(plan.head)}`))).json(); } catch { return; }
+    try { making = await (await fetch(at('progress.json', `version=${encodeURIComponent(head)}`))).json(); } catch { return; }
+    if (mine !== makingGeneration || head !== plan.head) return;
     if (!Array.isArray(making?.feedback)) return;
-    $('moments').replaceChildren(...making.feedback.filter(item => item.version === plan.head && Number.isFinite(item.seconds) && total > 0).map(item => {
+    $('moments').replaceChildren(...making.feedback.filter(item => item.version === head && Number.isFinite(item.seconds) && duration > 0).map(item => {
       const said = make('span', { className: 'said' });
       said.setAttribute('aria-hidden', 'true');
-      said.style.left = `${Math.min(100, (item.seconds / total) * 100)}%`;
+      said.style.left = `${Math.min(100, (item.seconds / duration) * 100)}%`;
       return said;
     }));
   }

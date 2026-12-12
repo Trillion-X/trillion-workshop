@@ -1,0 +1,81 @@
+{
+  "_what": "Verify the exact combined Review product source before production deployment. The player uses original client, version, feedback and task owners; tests use synthetic local fixtures. No approved media, live comment, membership or service is written.",
+  "steps": [
+    {
+      "id": "install-root-dependencies",
+      "run": [
+        "npm",
+        "ci",
+        "--ignore-scripts",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "seconds": 900
+    },
+    {
+      "id": "install-task-page-test-dependencies",
+      "run": [
+        "npm",
+        "ci",
+        "--prefix",
+        "tools/see-what-is-being-worked-on",
+        "--ignore-scripts",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "seconds": 900
+    },
+    {
+      "id": "player-client-version-feedback-and-task-boundaries",
+      "run": [
+        "node",
+        "--test",
+        "tools/play-an-edit-from-its-recipe/test/comment-target-retry.test.mjs",
+        "tools/play-an-edit-from-its-recipe/test/comment-progress-refresh.test.mjs",
+        "tools/play-an-edit-from-its-recipe/test/feedback-retry-sql.test.mjs",
+        "tools/play-an-edit-from-its-recipe/test/version-choices.test.mjs",
+        "tools/play-an-edit-from-its-recipe/test/timed-feedback-order.test.mjs",
+        "tools/play-an-edit-from-its-recipe/test/player-recovery-and-exit.test.mjs",
+        "tools/play-an-edit-from-its-recipe/test/final-identity.test.mjs",
+        "tools/play-an-edit-from-its-recipe/test/client-access.test.mjs",
+        "tools/play-an-edit-from-its-recipe/test/task-progress-owner.test.mjs",
+        "tools/see-what-is-being-worked-on/task-page/test/read-task-page.test.mjs"
+      ],
+      "seconds": 300
+    },
+    {
+      "id": "existing-player-http-and-progress",
+      "run": [
+        "node",
+        "--test",
+        "--test-name-pattern",
+        "comment|behind a door|page script|player verdict tie|page lists every line|piece whose final|where a version|making as|stage|runs database",
+        "tools/play-an-edit-from-its-recipe/test/head.test.mjs"
+      ],
+      "seconds": 240
+    },
+    {
+      "id": "sign-in-policy-page-rendering",
+      "run": [
+        "node",
+        "--test",
+        "--test-skip-pattern",
+        "pages/assets/sign-in.js is the build|the bundle holds one React",
+        "tools/better-auth-official/test/pages.test.mjs",
+        "tools/better-auth-official/test/policy-pages.test.mjs"
+      ],
+      "seconds": 240
+    },
+    {
+      "id": "mounted-task-refresh",
+      "run": [
+        "npm",
+        "--prefix",
+        "tools/see-what-is-being-worked-on",
+        "run",
+        "test:refresh"
+      ],
+      "seconds": 240
+    }
+  ]
+}

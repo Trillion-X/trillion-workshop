@@ -170,6 +170,10 @@
               "type": "string",
               "description": "Optional (add --pass-admit EMAILS, with pass_keys): the comma-separated email addresses admitted; a pass must name one of them and say the address is proven, otherwise the request is answered 401."
             },
+            "client_access": {
+              "type": "string",
+              "description": "Optional (add --client-access FILE, with pass_keys, --pass-issuer and --pass-audience): JSON file {client, database, team}, optionally team_claim (default team_ids). The database must equal this player's. Every route requires signed membership of the configured Better Auth team; comments and progress stay in the configured client scope. Existing deployments without this option retain their behavior."
+            },
             "person_header": {
               "type": "string",
               "description": "Optional (add --person-header NAME, with feedback_database): the header the front door sets after sign-in to name the person; a comment without it keeps nothing."
