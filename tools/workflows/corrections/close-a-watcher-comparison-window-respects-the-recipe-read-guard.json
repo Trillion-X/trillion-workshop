@@ -1,0 +1,24 @@
+{
+  "name": "close-a-watcher-comparison-window-respects-the-recipe-read-guard",
+  "recipe": "workflow:close-a-watcher-comparison-window",
+  "source_key": "close_a_watcher_comparison_window_recipe_read_guard",
+  "why": "Keep this existing recipe writer compatible with the required original read guard. Snapshot payloads retain their original exact kept_at; atomic transforms bind the locked row they compute from. Do not refresh a token on an older payload.",
+  "steps": [
+    {
+      "step": "keep-close-and-disarm",
+      "original_step_sha256": "d9337b74d1af534780c4177389233b15ee22ae571c56a0e84eab5e03b6154909",
+      "corrected_step_sha256": "03db3707bb927ec050abb81c39876ec2572b710bccb55f9827266ff044fdb738",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "sql"
+          ],
+          "value_before": "WITH inserted AS (\n INSERT INTO public.statements(source,told,place,change,at,key,detail,meaning)\n SELECT $1,'row-change-migration/parity-close/'||$2,'evidence','added',statement_timestamp(),\n 'row-change-migration/parity-close/'||$2,$3::jsonb,'Committed row watcher comparison closing marker'\n WHERE $3::jsonb ->>'capture'=$2 AND $3::jsonb ->>'db'=$4\n ON CONFLICT(source,told) DO NOTHING RETURNING id),\n proof AS (\n SELECT id FROM inserted UNION ALL SELECT id FROM public.statements\n WHERE source=$1 AND told='row-change-migration/parity-close/'||$2\n   AND detail ->>'close_key'=$3::jsonb ->>'close_key'),\n disabled AS (\n UPDATE public.workflow_recipes SET wakes=(SELECT jsonb_agg(\n  CASE WHEN w->>'id'=$5 THEN w || '{\"switched_on\":false}'::jsonb ELSE w END ORDER BY n)\n   FROM jsonb_array_elements(wakes) WITH ORDINALITY AS row(w,n))\n WHERE recipe=$6 AND EXISTS (SELECT 1 FROM proof) RETURNING recipe)\n SELECT (SELECT id FROM proof LIMIT 1) AS evidence_id,(SELECT recipe FROM disabled) AS switched_off",
+          "value_after": "WITH inserted AS (\n INSERT INTO public.statements(source,told,place,change,at,key,detail,meaning)\n SELECT $1,'row-change-migration/parity-close/'||$2,'evidence','added',statement_timestamp(),\n 'row-change-migration/parity-close/'||$2,$3::jsonb,'Committed row watcher comparison closing marker'\n WHERE $3::jsonb ->>'capture'=$2 AND $3::jsonb ->>'db'=$4\n ON CONFLICT(source,told) DO NOTHING RETURNING id),\n proof AS (\n SELECT id FROM inserted UNION ALL SELECT id FROM public.statements\n WHERE source=$1 AND told='row-change-migration/parity-close/'||$2\n   AND detail ->>'close_key'=$3::jsonb ->>'close_key'),\n disabled AS (\n UPDATE public.workflow_recipes SET kept_at = set_config('recipes.read_kept_at', workflow_recipes.kept_at::text, true)::timestamptz, wakes=(SELECT jsonb_agg(\n  CASE WHEN w->>'id'=$5 THEN w || '{\"switched_on\":false}'::jsonb ELSE w END ORDER BY n)\n   FROM jsonb_array_elements(wakes) WITH ORDINALITY AS row(w,n))\n WHERE recipe=$6 AND EXISTS (SELECT 1 FROM proof) RETURNING recipe)\n SELECT (SELECT id FROM proof LIMIT 1) AS evidence_id,(SELECT recipe FROM disabled) AS switched_off"
+        }
+      ]
+    }
+  ]
+}

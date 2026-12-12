@@ -1,0 +1,53 @@
+{
+  "_what": "Test the existing version, projection and recipe correction owners against recorded stale-read and concurrency regressions. SQL fixtures are throwaway local databases; no personal workflow, media, deployed service or production database is changed.",
+  "steps": [
+    {
+      "id": "runtime-version",
+      "run": [
+        "node",
+        "--version"
+      ],
+      "seconds": 30
+    },
+    {
+      "id": "locked-root-dependencies",
+      "run": [
+        "npm",
+        "ci",
+        "--ignore-scripts",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "seconds": 900
+    },
+    {
+      "id": "locked-native-postgres-fixture",
+      "run": [
+        "npm",
+        "ci",
+        "--prefix",
+        "tools/run-sql-in-my-database",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "seconds": 900
+    },
+    {
+      "id": "guarded-history-and-recipe-regressions",
+      "run": [
+        "node",
+        "--no-warnings",
+        "--test",
+        "--test-concurrency=1",
+        "tools/merge-changes-from-branches/test/record-origin-guard.test.ts",
+        "tools/merge-changes-from-branches/test/operations.test.ts",
+        "tools/workflows/test/keep-projects-only-recorded-versions.test.mjs",
+        "tools/workflows/test/correct-input-schema.test.mjs",
+        "tools/workflows/test/correct-original-read-token.test.mjs",
+        "tools/workflows/test/turn-a-fix-reads-before-drafting.test.mjs",
+        "tools/workflows/test/recipe-writers-respect-read-guard.test.mjs"
+      ],
+      "seconds": 600
+    }
+  ]
+}

@@ -1,0 +1,295 @@
+{
+  "recipe": "workflow:keep-a-thing",
+  "source_key": "keep_projects_only_recorded_versions",
+  "why": "A versioned keep updated its things row before recording its version, then kept failed record results in facts.version_pending. A stale or refused save could therefore replace the writable projection without a new version. Versioned keeps now assemble content from the ref's actual version, pin that read, and let the existing merge transaction alone write version, ref and things. A failed record fails the keep without a fallback row write. Nonversioned and delegated writers keep their existing paths. Requested links are kept after the saved version is verified.",
+  "observed_definition_md5": "0eab5f17ddd19b6b56c37926accb1afd",
+  "observed_kept_at": "2026-12-09 21:20:26.129913+00",
+  "steps": [
+    {
+      "step": "keep",
+      "original_step_sha256": "8a879cf526b0920839788152762a8f3b03a65561c35f41923d75c2c4550f2779",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "statements",
+            "0",
+            "sql"
+          ],
+          "text_before": ", d0 as (select r.n,",
+          "text_after": ", origin as (select h.head, h.last_told, v.content from ref_heads h join versions v on v.id = h.head where h.thing = $8::text and h.ref = coalesce(nullif($3::text, 'null')::jsonb->>'version_ref', 'main')), d0 as (select r.n,"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "statements",
+            "0",
+            "sql"
+          ],
+          "text_before": "cur as (select t.facts, t.set_by, t.identity from things t where t.id = $8::text)",
+          "text_after": "cur as (select case when exists (select 1 from origin) then (select content->'facts' from origin) else (select t.facts from things t where t.id = $8::text) end as facts, case when exists (select 1 from origin) then (select content->'set_by' from origin) else (select t.set_by from things t where t.id = $8::text) end as set_by, case when exists (select 1 from origin) then (select content->>'identity' from origin) else (select t.identity from things t where t.id = $8::text) end as identity)"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "statements",
+            "0",
+            "sql"
+          ],
+          "text_before": "coalesce((select t0.state from things t0 where t0.id = $8::text), 'working')",
+          "text_after": "coalesce(case when exists (select 1 from origin) then (select content->>'state' from origin) else (select t0.state from things t0 where t0.id = $8::text) end, 'working')"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "statements",
+            "0",
+            "sql"
+          ],
+          "text_before": "'facts', (coalesce((select facts from cur), '{}'::jsonb) - 'version_pending') || (x->'facts') || facts_add",
+          "text_after": "'facts', (coalesce((select facts from cur), '{}'::jsonb) - 'version_pending') || (x->'facts') || facts_add || coalesce((select jsonb_build_object('supersedes', jsonb_agg(s.x order by s.o)) from (select e.x, min(e.o) as o from jsonb_array_elements_text(case jsonb_typeof((select facts from cur)->'supersedes') when 'array' then (select facts from cur)->'supersedes' when 'string' then jsonb_build_array((select facts from cur)->'supersedes') else '[]'::jsonb end || case jsonb_typeof(x->'facts'->'supersedes') when 'array' then x->'facts'->'supersedes' when 'string' then jsonb_build_array(x->'facts'->'supersedes') else '[]'::jsonb end || case when (select identity from cur) is not null and g.identity is not null and (select identity from cur) <> g.identity then jsonb_build_array((select identity from cur)) else '[]'::jsonb end) with ordinality as e(x, o) where e.x is distinct from coalesce(g.identity, (select identity from cur)) group by e.x) s having count(*) > 0), '{}'::jsonb)"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "statements",
+            "0",
+            "sql"
+          ],
+          "text_before": "jsonb_strip_nulls(jsonb_build_object('title', $9::text",
+          "text_after": "coalesce((select content from origin), '{}'::jsonb) || jsonb_strip_nulls(jsonb_build_object('title', $9::text"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "statements",
+            "0",
+            "sql"
+          ],
+          "text_before": "from c where c.route in ('row', 'place', 'move') on conflict (id)",
+          "text_after": "from c where c.route in ('row', 'place', 'move') and not c.versioned on conflict (id)"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "statements",
+            "0",
+            "sql"
+          ],
+          "text_before": "(select id from w) as id, (select identity from w) as identity",
+          "text_after": "case when c.versioned and c.route in ('row', 'place', 'move') then $8::text else (select id from w) end as id, case when c.versioned and c.route in ('row', 'place', 'move') then c.content->>'identity' else (select identity from w) end as identity"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "statements",
+            "0",
+            "sql"
+          ],
+          "text_before": "when c.versioned and (c.accepted or c.x->'facts' ? 'version_ref' or exists (select 1 from ref_heads h where h.thing = $8::text)) then 'record'",
+          "text_after": "when c.versioned then 'record'"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "statements",
+            "0",
+            "sql"
+          ],
+          "text_before": "case when c.x->'facts' ? 'version_parent' then jsonb_build_object('parent', c.x->'facts'->'version_parent') else '{}'::jsonb end",
+          "text_after": "case when c.x->'facts' ? 'version_parent' then jsonb_build_object('parent', c.x->'facts'->'version_parent') else jsonb_build_object('parent', (select head from origin)) end"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "statements",
+            "0",
+            "sql"
+          ],
+          "text_before": "case when c.x->'facts' ? 'version_expected' then jsonb_build_object('expected', c.x->'facts'->'version_expected') else '{}'::jsonb end",
+          "text_after": "case when c.x->'facts' ? 'version_expected' then jsonb_build_object('expected', c.x->'facts'->'version_expected') else jsonb_build_object('expected', coalesce((select last_told from origin), 0)) end"
+        }
+      ],
+      "corrected_step_sha256": "539f55a6350c89580bcb0f2a1995b6ebeeb865819be769cc2730e07deb40078d"
+    },
+    {
+      "step": "recorded",
+      "original_step_sha256": "707b529c1d7815831b6d0e534129d665ea1f508badeb94d67d896f960669a3c0",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "statements",
+            "0",
+            "sql"
+          ],
+          "value_before": "with o as (select coalesce(($1::text::jsonb)->0, 'null'::jsonb) as o), j as (select not (o ? 'tolerated_error') and coalesce(o->'result'->>'status', o->'result'->'result'->>'status', o->>'status') in ('done', 'same') as ok, coalesce(o->'result'->>'version', o->'result'->'result'->>'version', o->>'version') as version, left(coalesce(o->'tolerated_error'->>'error', (o->>'status') || ': ' || (o->>'why'), o::text), 400) as err from o), u as (update things t set facts = case when j.ok then t.facts - 'version_pending' else t.facts || jsonb_build_object('version_pending', j.err) end from j where t.id = $2::text and (not j.ok or t.facts ? 'version_pending') returning 1) select j.ok, j.version, (select count(*) from u) as updated, case when j.ok then '[]'::jsonb else jsonb_build_array(jsonb_build_object('what', 'version', 'why', 'the row is kept but its version could not be recorded: ' || j.err)) end as pending from j",
+          "value_after": "with o as (select coalesce(($1::text::jsonb)->0, 'null'::jsonb) as o),\nj as (select coalesce(not (o ? 'tolerated_error') and coalesce(o->'result'->>'status', o->'result'->'result'->>'status', o->>'status') in ('done', 'same'), false) as ok, coalesce(o->'result'->>'version', o->'result'->'result'->>'version', o->>'version') as version, left(coalesce(o->'tolerated_error'->>'error', (o->>'status') || ': ' || (o->>'why'), o::text), 400) as err from o),\nverified as (select j.*, j.ok and exists (select 1 from public.versions v where v.id = j.version and v.thing = $2::text) as saved from j),\nlinks as (insert into thing_links (from_ref, relation, to_ref, made_by) select $2::text, l->>'relation', l->>'to', $4::text from verified v cross join lateral jsonb_array_elements(case when jsonb_typeof(nullif($3::text, 'null')::jsonb) = 'array' then $3::text::jsonb else '[]'::jsonb end) l where v.saved on conflict do nothing returning 1)\nselect case when v.saved then null::int else ('workflow:keep-a-thing refused: no new row or fallback was kept because its version did not record: ' || coalesce(v.err, 'missing result'))::int end as recorded_or_refused, v.saved as ok, case when v.saved then v.version end as version, (select count(*) from links) as links_written, '[]'::jsonb as pending from verified v"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "statements",
+            "0",
+            "params"
+          ],
+          "value_before": [
+            {
+              "$kind": "binding",
+              "select": {
+                "key": "record",
+                "from": "steps",
+                "path": "output"
+              },
+              "transform": [
+                {
+                  "op": "op:core.stringify",
+                  "args": {
+                    "format": "json"
+                  }
+                }
+              ]
+            },
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "id"
+              }
+            }
+          ],
+          "value_after": [
+            {
+              "$kind": "binding",
+              "select": {
+                "key": "record",
+                "from": "steps",
+                "path": "output"
+              },
+              "transform": [
+                {
+                  "op": "op:core.stringify",
+                  "args": {
+                    "format": "json"
+                  }
+                }
+              ]
+            },
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "id"
+              }
+            },
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "links"
+              },
+              "transform": [
+                {
+                  "args": {
+                    "format": "json"
+                  },
+                  "op": "op:core.stringify"
+                }
+              ]
+            },
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "made_by"
+              }
+            }
+          ]
+        }
+      ],
+      "corrected_step_sha256": "4ab2d9635962e40c125e489d3a0f7c1cbc7e0e5bef16c6b175e041d4119c786a"
+    },
+    {
+      "edges_changed": [
+        {
+          "before": {
+            "to": "check-work-place",
+            "from": "record",
+            "kind": "on_result",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output"
+              },
+              "transform": [
+                {
+                  "op": "op:core.stringify",
+                  "args": {
+                    "format": "json"
+                  }
+                },
+                {
+                  "op": "op:core.contains",
+                  "args": {
+                    "value": "\"ok\":true"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "before": {
+            "to": "recorded",
+            "from": "record",
+            "kind": "on_result",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output"
+              },
+              "transform": [
+                {
+                  "op": "op:core.stringify",
+                  "args": {
+                    "format": "json"
+                  }
+                },
+                {
+                  "op": "op:core.contains",
+                  "args": {
+                    "value": "\"ok\":true"
+                  }
+                },
+                {
+                  "op": "op:core.not"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "after": {
+            "from": "record",
+            "kind": "always",
+            "to": "recorded"
+          }
+        }
+      ]
+    }
+  ]
+}

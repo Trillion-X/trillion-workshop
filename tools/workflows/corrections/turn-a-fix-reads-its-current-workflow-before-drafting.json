@@ -1,0 +1,484 @@
+{
+  "name": "turn-a-fix-reads-its-current-workflow-before-drafting",
+  "recipe": "workflow:turn-a-fix-into-its-workflow",
+  "source_key": "turn_a_fix_reads_before_drafting",
+  "why": "Read the complete current workflow before constructing its replacement, keep its exact original token, and refuse retargeting before a write. This candidate also supplies the strict native read guard token and supersedes the two earlier field-only compatibility edits for this recipe.",
+  "steps": [
+    {
+      "step": "read-the-target",
+      "original_step_sha256": "7c09ea21d1dda86e44a447e36bcc4d3e1130415067d002966b632f27a24ca3fe",
+      "corrected_step_sha256": "09dc79f52a44922b1c6327061f46f69f558f72d12bfdef8db22cc156ab2327ea",
+      "changes": [
+        {
+          "path": [
+            "config"
+          ],
+          "value_before": {
+            "_why": "The row the draft would replace, read for its kept_at so the write can compare it. Null kept_at means no row yet.",
+            "input": {
+              "credential_name": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "fact.where"
+                }
+              },
+              "params": [
+                {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "draft-the-workflow",
+                    "path": "output.recipe"
+                  }
+                }
+              ],
+              "sql": "SELECT recipe, kept_at FROM workflow_recipes WHERE recipe = $1"
+            },
+            "name": "tool:run-sql-in-my-database"
+          },
+          "value_after": {
+            "_why": "Read the complete current row and its exact original kept_at before drafting. An empty result is the original absence snapshot. The authoring and write steps retain this identity and timestamp; they never refresh the token on an old payload.",
+            "input": {
+              "credential_name": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "fact.where"
+                }
+              },
+              "params": [
+                {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "choose-the-target",
+                    "path": "output.recipe"
+                  }
+                }
+              ],
+              "sql": "SELECT recipe, title, job, produces, input_schema, definition, fires_when, wakes, source, made_from, flags, kept_at::text AS kept_at FROM public.workflow_recipes WHERE recipe = $1"
+            },
+            "name": "tool:run-sql-in-my-database"
+          }
+        }
+      ]
+    },
+    {
+      "step": "draft-the-workflow",
+      "original_step_sha256": "7e5cab569ab1e05ddc6c858347738f0944fa90093fed764cc6bb09b0069e881b",
+      "corrected_step_sha256": "fc8883e3dabf42f25153967c08225b80e850e4c11e50193031dff2a1d1317def",
+      "changes": [
+        {
+          "path": [
+            "config"
+          ],
+          "value_before": {
+            "checks": [
+              {
+                "label": "every missed fix in the draft names a round that the lineage shows",
+                "pass_when": "every fix names a round in read-the-misses"
+              },
+              {
+                "label": "recipe id is a workflow id and definition has steps and edges",
+                "pass_when": "recipe starts with workflow: and definition.steps and definition.edges are arrays"
+              }
+            ],
+            "input": {
+              "job": "do-a-task-step",
+              "messages": [
+                {
+                  "content": "From the rounds, the misses each round fixed, the check verdicts and the maker's steps, write the workflow that makes this kind of piece so the fixed misses cannot come back. Make every step a tool step (tool:<id>) or a deterministic SQL step wherever the fix allows; use tool:ask-a-model only where judgement adds value and say why in _why. Every on_result edge ends in a boolean transform. Answer one JSON object only: {\"recipe\": \"workflow:<slug>\", \"title\": string, \"job\": string, \"produces\": string on one line, \"input_schema\": object, \"definition\": object, \"use_case\": {\"id\": \"record:trillion-use-cases:<slug>\", \"title\": string, \"shelf\": string, \"who\": string, \"job\": string, \"how\": string, \"uses\": [recipe id]}, \"seed_words\": string}. The seed_words are the bad-to-good story: the first version, what was wrong, each fix, and the passing version. Quote only the rounds. Any words of the owner's that the seed or use case relays are kept verbatim, with only typos fixed, never softened, cleaned or summarised; a summary may sit beside the verbatim words, never in their place.",
+                  "role": "system"
+                },
+                {
+                  "content": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "steps",
+                      "key": "read-the-lineage",
+                      "path": "output.rows.0.decisions"
+                    }
+                  },
+                  "role": "user"
+                }
+              ]
+            },
+            "name": "tool:ask-a-model"
+          },
+          "value_after": {
+            "checks": [
+              {
+                "label": "every missed fix in the draft names a round that the lineage shows",
+                "pass_when": "every fix names a round in read-the-misses"
+              },
+              {
+                "label": "recipe id is a workflow id and definition has steps and edges",
+                "pass_when": "recipe starts with workflow: and definition.steps and definition.edges are arrays"
+              }
+            ],
+            "input": {
+              "job": "do-a-task-step",
+              "messages": [
+                {
+                  "content": "From the rounds, the misses each round fixed, the check verdicts and the maker's steps, write the workflow that makes this kind of piece so the fixed misses cannot come back. Make every step a tool step (tool:<id>) or a deterministic SQL step wherever the fix allows; use tool:ask-a-model only where judgement adds value and say why in _why. Every on_result edge ends in a boolean transform. Answer one JSON object only: {\"recipe\": \"workflow:<slug>\", \"title\": string, \"job\": string, \"produces\": string on one line, \"input_schema\": object, \"definition\": object, \"use_case\": {\"id\": \"record:trillion-use-cases:<slug>\", \"title\": string, \"shelf\": string, \"who\": string, \"job\": string, \"how\": string, \"uses\": [recipe id]}, \"seed_words\": string}. The seed_words are the bad-to-good story: the first version, what was wrong, each fix, and the passing version. Quote only the rounds. Any words of the owner's that the seed or use case relays are kept verbatim, with only typos fixed, never softened, cleaned or summarised; a summary may sit beside the verbatim words, never in their place. The workflow identity was selected before read-the-target. Use exactly that recipe identity. The complete existing row and exact kept_at supplied below are the original snapshot for this draft. When it exists, make the bounded fix on that current definition, preserving unrelated steps, edges, embedded uses, required checks, reviewer identity checks, approval restrictions and publishing schedule decisions. Preserve every existing step id. Do not claim any new review, approval or test result. When the row is absent, draft a new workflow under the selected identity. Do not request or substitute a later timestamp; a stale write must be refused and the run restarted from a fresh read.",
+                  "role": "system"
+                },
+                {
+                  "content": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "steps",
+                      "key": "read-the-lineage",
+                      "path": "output.rows.0.decisions"
+                    }
+                  },
+                  "role": "user"
+                },
+                {
+                  "role": "user",
+                  "content": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "steps",
+                      "key": "choose-the-target",
+                      "path": "output"
+                    }
+                  }
+                },
+                {
+                  "role": "user",
+                  "content": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "steps",
+                      "key": "read-the-target",
+                      "path": "output.rows"
+                    }
+                  }
+                },
+                {
+                  "role": "user",
+                  "content": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "steps",
+                      "key": "read-the-misses",
+                      "path": "output.rows"
+                    }
+                  }
+                },
+                {
+                  "role": "user",
+                  "content": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "steps",
+                      "key": "read-the-check-verdicts",
+                      "path": "output.rows"
+                    }
+                  }
+                },
+                {
+                  "role": "user",
+                  "content": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "steps",
+                      "key": "read-the-maker-steps",
+                      "path": "output.rows"
+                    }
+                  }
+                }
+              ]
+            },
+            "name": "tool:ask-a-model"
+          }
+        }
+      ]
+    },
+    {
+      "step": "write-the-workflow",
+      "original_step_sha256": "d07c8a1b7b8b7dce631016a9771ac5629cd30b6f11ac1e255add95bae1f2e5a2",
+      "corrected_step_sha256": "808ad70998afb5c1927e31ebf8df870431cd31509d671f6b8ea803e9ef8db93a",
+      "changes": [
+        {
+          "path": [
+            "config"
+          ],
+          "value_before": {
+            "_why": "Compare-and-set on kept_at: a row changed since read-the-target is not overwritten; written false stops the run.",
+            "input": {
+              "credential_name": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "fact.where"
+                }
+              },
+              "params": [
+                {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "draft-the-workflow",
+                    "path": "output.recipe"
+                  }
+                },
+                {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "draft-the-workflow",
+                    "path": "output.title"
+                  }
+                },
+                {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "draft-the-workflow",
+                    "path": "output.job"
+                  }
+                },
+                {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "draft-the-workflow",
+                    "path": "output.produces"
+                  }
+                },
+                {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "draft-the-workflow",
+                    "path": "output.input_schema"
+                  }
+                },
+                {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "draft-the-workflow",
+                    "path": "output.definition"
+                  }
+                },
+                {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "read-the-target",
+                    "path": "output.rows.0.kept_at"
+                  }
+                }
+              ],
+              "sql": "WITH up AS (INSERT INTO workflow_recipes (recipe, title, job, produces, input_schema, definition, fires_when, flags) VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, NULL, '[]'::jsonb) ON CONFLICT (recipe) DO UPDATE SET title = EXCLUDED.title, job = EXCLUDED.job, produces = EXCLUDED.produces, input_schema = EXCLUDED.input_schema, definition = EXCLUDED.definition, kept_at = now() WHERE workflow_recipes.kept_at = $7::timestamptz RETURNING recipe) SELECT count(*) > 0 AS written FROM up"
+            },
+            "name": "tool:run-sql-in-my-database"
+          },
+          "value_after": {
+            "_why": "Write only the identity selected before the full target read and drafted from that original snapshot. Refuse a changed identity, malformed workflow shape or a stale token. The same original kept_at is supplied to the native guard and compare-and-set predicate. No refreshed token can authorize an old payload.",
+            "input": {
+              "credential_name": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "fact.where"
+                }
+              },
+              "params": [
+                {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "choose-the-target",
+                    "path": "output.recipe"
+                  }
+                },
+                {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "draft-the-workflow",
+                    "path": "output.title"
+                  }
+                },
+                {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "draft-the-workflow",
+                    "path": "output.job"
+                  }
+                },
+                {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "draft-the-workflow",
+                    "path": "output.produces"
+                  }
+                },
+                {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "draft-the-workflow",
+                    "path": "output.input_schema"
+                  }
+                },
+                {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "draft-the-workflow",
+                    "path": "output.definition"
+                  }
+                },
+                {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "read-the-target",
+                    "path": "output.rows.0.kept_at"
+                  }
+                },
+                {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "draft-the-workflow",
+                    "path": "output.recipe"
+                  }
+                }
+              ],
+              "sql": "WITH up AS (INSERT INTO public.workflow_recipes (recipe, title, job, produces, input_schema, definition, fires_when, flags) SELECT $1, $2, $3, $4, $5::jsonb, $6::jsonb, NULL, '[]'::jsonb WHERE $1::text = $8::text AND $1::text ~ '^workflow:[^[:space:]]+$' AND jsonb_typeof($6::jsonb->'steps') = 'array' AND jsonb_typeof($6::jsonb->'edges') = 'array' AND coalesce($6::jsonb->>'id', $1::text) = $1::text ON CONFLICT (recipe) DO UPDATE SET title = EXCLUDED.title, job = EXCLUDED.job, produces = EXCLUDED.produces, input_schema = EXCLUDED.input_schema, definition = EXCLUDED.definition, kept_at = set_config('recipes.read_kept_at', $7::timestamptz::text, true)::timestamptz WHERE workflow_recipes.kept_at = $7::timestamptz RETURNING recipe) SELECT count(*) > 0 AS written FROM up"
+            },
+            "name": "tool:run-sql-in-my-database"
+          }
+        }
+      ]
+    },
+    {
+      "step": "stop-cas-refused",
+      "original_step_sha256": "3372f22c9af6e58af1dd40a7e8a66b806231cf8f4703081c7335627795ecaf68",
+      "corrected_step_sha256": "289d795944a589bf82084e5e73d56be18f7d8839af68a8837457235433ffd632",
+      "changes": [
+        {
+          "path": [
+            "config"
+          ],
+          "value_before": {
+            "error": "The workflow row changed since it was read, so the draft was not written. Read it again and start the run again."
+          },
+          "value_after": {
+            "error": "The draft identity or workflow shape was invalid, or the workflow row changed since its complete original read. Nothing was written. Start the run again so the replacement is drafted from a fresh complete snapshot."
+          }
+        }
+      ]
+    },
+    {
+      "step": "choose-the-target",
+      "added_step": {
+        "id": "choose-the-target",
+        "kind": "ask",
+        "config": {
+          "name": "tool:ask-a-model",
+          "_why": "Identify the recipe before reading its current row. This step chooses an identity only; it cannot author the replacement that will be written.",
+          "input": {
+            "job": "do-a-task-step",
+            "messages": [
+              {
+                "role": "system",
+                "content": "Name the workflow for this kind of fix from the supplied decision lineage, fixed misses and maker steps. Reuse the existing workflow identity when those records identify it. Answer exactly one JSON object {\"recipe\":\"workflow:<slug>\"}. Choose only its identity. Do not draft a definition, implementation, review result, approval, publishing schedule or replacement payload; the next step must first read the complete current workflow."
+              },
+              {
+                "role": "user",
+                "content": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "read-the-lineage",
+                    "path": "output.rows.0.decisions"
+                  }
+                }
+              },
+              {
+                "role": "user",
+                "content": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "read-the-misses",
+                    "path": "output.rows"
+                  }
+                }
+              },
+              {
+                "role": "user",
+                "content": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "read-the-maker-steps",
+                    "path": "output.rows"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "corrected_step_sha256": "7471203c1081f411f7ac7c2a470fcf16df39b668335278bb74746602078759a1"
+    },
+    {
+      "edges_changed": [
+        {
+          "before": {
+            "from": "read-the-maker-steps",
+            "kind": "always",
+            "to": "draft-the-workflow"
+          },
+          "after": {
+            "from": "read-the-maker-steps",
+            "kind": "always",
+            "to": "choose-the-target"
+          }
+        },
+        {
+          "before": {
+            "from": "draft-the-workflow",
+            "kind": "always",
+            "to": "read-the-target"
+          },
+          "after": {
+            "from": "choose-the-target",
+            "kind": "always",
+            "to": "read-the-target"
+          }
+        },
+        {
+          "before": {
+            "from": "read-the-target",
+            "kind": "always",
+            "to": "write-the-workflow"
+          },
+          "after": {
+            "from": "read-the-target",
+            "kind": "always",
+            "to": "draft-the-workflow"
+          }
+        },
+        {
+          "after": {
+            "from": "draft-the-workflow",
+            "kind": "always",
+            "to": "write-the-workflow"
+          }
+        }
+      ]
+    }
+  ]
+}
