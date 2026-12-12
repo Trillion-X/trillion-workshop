@@ -70,7 +70,7 @@ test('the actual task state, claimant, evidence and recorded history survive a p
     assert.equal(data.tasks.find(t => t.id === audienceTask).evidence, evidence);
     assert.equal(data.tasks.some(t => t.id === `stage:${run}:titles-and-hooks`), false, 'there is no second synthetic Waiting row for the same task');
     assert.deepEqual(data.changes.filter(c => c.task === titleTask).map(c => [c.at,c.kind,c.status]), [
-      ['2026-12-12T17:30:37.479+00:00','made','To do'], ['2026-12-12T20:28:47.227+00:00','take','In progress']]);
+      ['2026-12-12T17:30:37.479000Z','made','To do'], ['2026-12-12T20:28:47.227000Z','take','In progress']]);
     assert.equal(data.changes.some(c => c.task === titleTask && c.at.startsWith('2026-12-12T17:31:14')), false, 'a run update is not invented as this task transition');
     assert.equal(data.shows[0].task, audienceTask); assert.equal(data.facts[0].task, titleTask);
     assert.equal(data.fact_kinds[0].name, 'next');
@@ -124,5 +124,26 @@ test('a run nested under a materialized native stage keeps a real parent when th
     assert.equal(data.tasks.some(t => t.id === `stage:${run}:edit`), false);
     const ids = new Set(data.tasks.map(t => t.id));
     assert.ok(data.tasks.every(t => t.parent === null || ids.has(t.parent)), 'no deleted synthetic parent leaves an orphan');
+  } finally { await f.db.close(); }
+});
+
+test('native and synthetic history are ordered by the same UTC instant in every database time zone, retaining microseconds', async () => {
+  const f = await fixture();
+  try {
+    await f.db.query('insert into task_changes(task_id,at,kind,status) values ($1,$2,$3,$4)', [titleTask, '2026-12-12T17:31:14.873001Z', 'status', 'Waiting']);
+    await f.db.query('insert into task_changes(task_id,at,kind,status) values ($1,$2,$3,$4)', [titleTask, '2026-12-12T17:31:14.873002Z', 'status', 'In progress']);
+    const project = data => data.changes.map(c => [c.task, c.at, c.kind, c.status]);
+    await f.db.exec("set time zone 'UTC'");
+    const baseline = project(await f.read());
+    for (const zone of ['America/Chicago', 'Asia/Kathmandu', 'Pacific/Auckland']) {
+      await f.db.exec("set time zone '" + zone + "'");
+      assert.deepEqual(project(await f.read()), baseline, zone + ' must not change the ordering or identities');
+    }
+    const stage = baseline.findIndex(c => c[0] === 'stage:' + run + ':script' && c[2] === 'made');
+    const before = baseline.findIndex(c => c[0] === titleTask && c[1] === '2026-12-12T17:31:14.873001Z');
+    const after = baseline.findIndex(c => c[0] === titleTask && c[1] === '2026-12-12T17:31:14.873002Z');
+    assert.ok(stage >= 0 && before > stage && after > before);
+    const timestamps = baseline.map(c => c[1]);
+    assert.deepEqual(timestamps, [...timestamps].sort(), 'mixed native and synthetic timestamps sort chronologically');
   } finally { await f.db.close(); }
 });

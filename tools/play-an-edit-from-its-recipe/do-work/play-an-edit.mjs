@@ -824,7 +824,15 @@ async function runsOfPiece(ask, runsDatabase, params) {
 }
 export const COMMENTS_OF_PIECE_SQL = "select id, words, at from seeds where came_from->>'piece' = $1" + FEEDBACK_SCOPE_SQL + " order by at";
 const spokenRun = workflow => String(workflow ?? '').replace(/^workflow[:_]/, '').replace(/[-_]+/g, ' ');
-const iso = value => (value ? new Date(value).toISOString() : null);
+// Postgres emits timestamptz in the connection's time zone; synthetic events previously used UTC.
+// Use one fixed-width UTC representation for chronological sorting, retaining Postgres microseconds.
+const iso = value => {
+  if (!value) return null;
+  const utc = new Date(value).toISOString();
+  const fractional = typeof value === 'string' ? /\.(\d{1,6})(?:Z|[+-]\d{2}:?\d{2})$/i.exec(value)?.[1] : null;
+  const micros = (fractional ?? utc.slice(20, 23)).padEnd(6, '0');
+  return utc.slice(0, 20) + micros + 'Z';
+};
 /** A step's stage: the part of its id before the first #, the step a workflow's own sub-steps hang from. */
 const stageOf = step => String(step ?? '').split('#')[0];
 /** A workflow's stages in the order its definition lists them, each with the steps under it (their definitions). */
@@ -899,7 +907,7 @@ export async function stagesOf({ database, runsDatabase = null, feedbackDatabase
       parent: nativeById.has(task.parent) ? task.parent : `run:${run.run_id}` });
   }
   // Do not manufacture a task's creation or transition from a workflow's updated_at or an answered closure.
-  changes.push(...(native?.changes ?? []));
+  changes.push(...(native?.changes ?? []).map(change => ({ ...change, at: iso(change.at) })));
   if (made.checks.length) {
     add({ id: checksNode, title: 'Checks', parent: root, status: made.checks.every(item => item.state === 'passed') ? 'Done' : 'In progress' }, iso(made.made_at) ?? firstAt, 'In progress');
     for (const check of made.checks) {
