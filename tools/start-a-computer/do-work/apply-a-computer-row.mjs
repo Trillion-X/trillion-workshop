@@ -349,19 +349,21 @@ export function checkRequest(request) {
  * null when either commit is not known even after one fetch), `sleep(ms)`, `now()`, and `holdRow(name)` (do-work/hold-a-computer-row.mjs:
  * the row held from before it is read until after its last write-back, or a refusal naming who holds it; a dry run takes none).
  */
-export async function applyARow(rawRequest, { dryRun = false, plan = false, stagePrebuilt = false }, deps) {
+export async function applyARow(rawRequest, { dryRun = false, plan = false, differences = false, stagePrebuilt = false }, deps) {
   const request = checkRequest(rawRequest);
-  if (stagePrebuilt && (dryRun || plan || !request.scope || typeof deps.holdRow !== 'function')) throw refused('--stage-prebuilt requires a real engine-slot apply with its row hold.');
+  if ([dryRun, plan, differences].filter(Boolean).length > 1) throw refused('Choose one read-only row operation.');
+  if (stagePrebuilt && (dryRun || plan || differences || !request.scope || typeof deps.holdRow !== 'function')) throw refused('--stage-prebuilt requires a real engine-slot apply with its row hold.');
   if (plan && request.scope) throw refused('--plan is for an ordinary apply: an engine scope has its own preflight.');
+  if (differences && request.scope) throw refused('--differences is for an ordinary computer row.');
   // A plan holds no row and writes none: the edited row is rendered and the computer's apply steps run reading only.
-  if (plan) return applyHeld(request, { plan }, deps, null);
+  if (plan || differences) return applyHeld(request, { plan, differences }, deps, null);
   if (dryRun || !deps.holdRow) return applyHeld(request, { dryRun }, deps, null);
   const hold = await deps.holdRow(request.computer);
   try { return await applyHeld(request, { dryRun, stagePrebuilt }, deps, hold); } finally { await hold.release(); }
 }
 
 /** The run of one request, with the row held (`hold`, null for a dry run, which writes nothing). */
-async function applyHeld(request, { dryRun, plan, stagePrebuilt }, deps, hold) {
+async function applyHeld(request, { dryRun, plan, differences, stagePrebuilt }, deps, hold) {
   const { computer, siteSetting, rowVersion } = await deps.store.read(request.computer);
   const { row, changes } = applyEdits(computer, request.edits);
   refuseDerivedActs(row);
@@ -406,6 +408,12 @@ async function applyHeld(request, { dryRun, plan, stagePrebuilt }, deps, hold) {
   const writeRequest = () => writeFileSync(applyRequest, `${JSON.stringify(childRequest, null, 1)}\n`);
   writeRequest();
 
+  if (differences) {
+    if (typeof renderer.computerRowDifferences !== 'function') throw refused('the selected Workshop commit cannot read computer-row differences.');
+    const report = await deps.runApply({ tree, requestFile: applyRequest, held, out: join(log, 'differences.out'), err: join(log, 'differences.err'), operation: 'differences' });
+    if (report.exit !== 0 || !isObject(report.receipt) || !Array.isArray(report.receipt.differences)) throw new Error(`the differences read did not finish (exit ${report.exit}); logs are in ${log}.`);
+    return { code: 0, summary: { operation: 'differences', read_only: true, computer: row.name, workshop_check: workshopCheck, changes, ...report.receipt, log_folder: log } };
+  }
   if (plan) {
     if (typeof renderer.computerRowPlan !== 'function') throw refused('the selected Workshop commit cannot plan an apply.');
     const report = await deps.runApply({ tree, requestFile: applyRequest, held, out: join(log, 'plan.out'), err: join(log, 'plan.err'), operation: 'plan' });
@@ -900,11 +908,11 @@ const realDeps = ({ store, targets, workshop, repository, connection }) => ({
 });
 
 if (startedAsThisProgram()) {
-  const args = process.argv.slice(2), dryRun = args.includes('--dry-run'), plan = args.includes('--plan'), make = args.includes('--make'), stagePrebuilt = args.includes('--stage-prebuilt');
+  const args = process.argv.slice(2), dryRun = args.includes('--dry-run'), plan = args.includes('--plan'), differences = args.includes('--differences'), make = args.includes('--make'), stagePrebuilt = args.includes('--stage-prebuilt');
   const flagAt = args.indexOf('--targets'), targetsFile = flagAt < 0 ? undefined : args[flagAt + 1];
-  const [file, extra] = args.filter((arg, index) => !['--dry-run', '--plan', '--make', '--stage-prebuilt', '--targets'].includes(arg) && index !== flagAt + 1);
+  const [file, extra] = args.filter((arg, index) => !['--dry-run', '--plan', '--differences', '--make', '--stage-prebuilt', '--targets'].includes(arg) && index !== flagAt + 1);
   try {
-    if (!file || extra || !targetsFile || [dryRun, plan, make].filter(Boolean).length > 1 || (stagePrebuilt && (dryRun || plan || make))) throw refused('usage: apply-a-computer-row.mjs [--dry-run | --plan | --make | --stage-prebuilt] --targets FILE REQUEST_FILE (the database connection string on descriptor 3)');
+    if (!file || extra || !targetsFile || [dryRun, plan, differences, make].filter(Boolean).length > 1 || (stagePrebuilt && (dryRun || plan || differences || make))) throw refused('usage: apply-a-computer-row.mjs [--dry-run | --plan | --differences | --make | --stage-prebuilt] --targets FILE REQUEST_FILE (the database connection string on descriptor 3)');
     const connection = await pipe(3);
     if (!connection) throw refused('the database connection string arrives on descriptor 3; none did.');
     const defaults = JSON.parse(readFileSync(join(here, '../read-data/apply-a-computer-row.json'), 'utf8'));
@@ -918,11 +926,13 @@ if (startedAsThisProgram()) {
       const wanted = JSON.parse(readFileSync(file, 'utf8'));
       const { computer } = await sqlRowStore(sql).read(wanted.computer);
       process.stdout.write(`${JSON.stringify(requestFromRow(computer, wanted), null, 1)}\n`);
-      process.exit(0);
+      // Let stdout drain before the process ends. A whole-row request can exceed a pipe's buffer;
+      // process.exit(0) discarded all but 65,536 of 4,001,585 bytes in the native CLI regression.
+    } else {
+      const { code, summary } = await applyARow(JSON.parse(readFileSync(file, 'utf8')), { dryRun, plan, differences, stagePrebuilt }, realDeps({ store: sqlRowStore(sql), targets, workshop, repository: await keptWorkshopRepository(repositoryCache()), connection }));
+      process.stdout.write(`${JSON.stringify(summary, null, 1)}\n`);
+      process.exitCode = code;
     }
-    const { code, summary } = await applyARow(JSON.parse(readFileSync(file, 'utf8')), { dryRun, plan, stagePrebuilt }, realDeps({ store: sqlRowStore(sql), targets, workshop, repository: await keptWorkshopRepository(repositoryCache()), connection }));
-    process.stdout.write(`${JSON.stringify(summary, null, 1)}\n`);
-    process.exitCode = code;
   } catch (error) {
     const { apply_outcome, child_exit, child_receipt, log_folder, row_hold_loss, row_written, row_put_back, apply_not_started } = error;
     if (apply_outcome || apply_not_started) process.stdout.write(`${JSON.stringify({ apply_outcome, child_exit, child_receipt, log_folder, row_hold_loss, row_written, row_put_back, apply_not_started })}\n`);

@@ -4,13 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#151513">
+<link rel="stylesheet" href="stages.css">
+<link rel="stylesheet" href="look.css">
+<script src="stages.js" defer></script>
 <title>Videos</title>
 <style>
   /* One look for both views. The only words on the screen are each piece's name (Jibran, Dec 11 2026: no small lines over a
      heading, no labels, no secondary text, counts, instructions or tooltips). A stage is told by its place and one quiet mark:
      done owns the green ring, being checked owns the breathing dot, in progress has no mark. */
-  :root { color-scheme: dark; --ink: #f2efe8; --ground: #151513; --panel: #1f1f1c; --line: #34332e; --accent: #f8c21a; --done: #5bd16f;
+  /* Every colour is a Screen Look token (look.css: the piece owner's look, else the Trillion look); none is named here. */
+  :root { --ink: var(--text-primary); --ground: var(--bg-primary); --panel: var(--bg-surface); --line: var(--border-secondary); --accent: var(--accent-primary); --on-accent: var(--inverse-text-primary); --done: var(--color-success); --failed: var(--color-error);
     --tile: 300px; --gap: 20px; --row-gap: 28px; --stage-gap: 56px; --radius: 10px; --ease: cubic-bezier(.2, .8, .2, 1); --layer-top: 2; }
   * { box-sizing: border-box; }
   html, body { margin: 0; min-height: 100dvh; background: var(--ground); color: var(--ink); font: 15px/1.4 var(--font-primary, system-ui); }
@@ -45,13 +48,15 @@
   .export a, .export .icon { display: none; }
   .export[data-state=ready] .icon.export-mark, .export[data-state=busy] .icon.busy, .export[data-state=failed] .icon.failed { display: block; }
   .export[data-state=busy] .icon.busy { animation: turn 900ms linear infinite; }
-  .export[data-state=failed] button { color: #ff6b5b; }
+  .export[data-state=failed] button { color: var(--failed); }
   .export[data-state=shared] button { display: none; }
   .export[data-state=shared] a, .export[data-state=shared] a .icon { display: inline-grid; }
   @keyframes turn { to { transform: rotate(360deg); } }
 
   /* Full: the piece with sound, a way back, and nothing else. */
-  #full { display: flex; flex-direction: column; align-items: center; gap: 14px; height: 100dvh; padding: 14px 20px 20px; }
+  #full { display: flex; flex-direction: column; align-items: center; gap: 14px; min-height: 100dvh; padding: 14px 20px 20px; }
+  /* Under the video, the stages of the piece's making: the task page's own Now and History (show/stages-view.tsx). */
+  .stages { width: 100%; max-width: 760px; }
   .top { display: flex; align-items: center; gap: 10px; width: 100%; max-width: 1200px; }
   .top h1 { flex: 1; margin: 0; font-size: 17px; font-weight: 600; text-wrap: balance; }
   #viewport { flex: none; position: relative; overflow: hidden; background: #000; border-radius: var(--radius); cursor: pointer; }
@@ -60,49 +65,30 @@
   .layer { background: transparent; pointer-events: none; }
   .image { position: absolute; display: none; pointer-events: none; }
   .bar { display: flex; align-items: center; gap: 12px; width: 100%; max-width: 720px; }
-  .bar .act { background: var(--accent); color: #1c1b19; }
+  .bar .act { background: var(--accent); color: var(--on-accent); }
   .bar .act .pause, .bar .act.playing .play { display: none; }
   .bar .act.playing .pause { display: block; }
   input[type=range] { flex: 1; width: 100%; accent-color: var(--accent); }
   .track { position: relative; flex: 1; display: flex; }
 
-  /* Where the version is in its making, by marks alone (Jibran, Dec 11 2026): one dot per required check (filled green passed,
-     filled red failed, a hollow ring measured but not run, a faint dot not reached yet); a rail over time with each run a bar in
-     its status colour, each version a thin tick (this one brighter), and each comment a small diamond; a comment made on this
-     version at a second also sits on the scrub bar at that second. Names are for screen readers only. */
-  .making { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; max-width: 720px; }
-  .checks { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0; padding: 0; list-style: none; }
-  .mark { width: 10px; height: 10px; border-radius: 50%; background: var(--line); }
-  .mark.passed { background: var(--done); }
-  .mark.failed { background: #ff6b5b; }
-  .mark.not-run { background: transparent; box-shadow: inset 0 0 0 2px var(--ink); opacity: .55; }
-  .mark.not-reached { opacity: .45; }
-  .rail { position: relative; width: 100%; height: 22px; border-radius: 4px; background: var(--panel); }
-  .rail span, .moments span { position: absolute; }
-  .rail .run { top: 7px; height: 8px; min-width: 4px; border-radius: 4px; background: var(--line); }
-  .rail .run.completed { background: var(--done); }
-  .rail .run.failed { background: #ff6b5b; }
-  .rail .run.paused, .rail .run.waiting { background: var(--accent); }
-  .rail .run.running { background: var(--accent); animation: breathe 2s ease-in-out infinite; }
-  .rail .tick { top: 3px; width: 1px; height: 16px; background: var(--ink); opacity: .35; }
-  .rail .tick.here { width: 2px; opacity: .9; }
-  .rail .said, .moments .said { width: 8px; height: 8px; margin-left: -4px; transform: rotate(45deg); background: var(--ink); }
-  .rail .said { top: -2px; }
+  /* A comment made on this version at a second sits on the scrub bar at that second. */
+  .moments span { position: absolute; }
+  .moments .said { width: 8px; height: 8px; margin-left: -4px; transform: rotate(45deg); background: var(--ink); }
   .moments { position: absolute; left: 0; right: 0; top: -9px; height: 0; pointer-events: none; }
 
   /* Comment: one icon on the full view. It opens a sheet with a box for the words and a send icon; the icon says by its look
      whether the comment was kept (a check) or not (the mark), and nothing is written on the screen. */
   #comment[data-state=kept] { color: var(--done); }
-  #comment[data-state=failed] { color: #ff6b5b; }
+  #comment[data-state=failed] { color: var(--failed); }
   #comment .icon { display: none; }
   #comment[data-state=ready] .icon.speak, #comment[data-state=busy] .icon.speak, #comment[data-state=kept] .icon.kept, #comment[data-state=failed] .icon.failed { display: block; }
   #comment[data-state=busy] .icon.speak { animation: breathe 1.2s ease-in-out infinite; }
   #say { width: min(560px, calc(100vw - 32px)); margin: auto auto 16px; padding: 12px; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
-  #say::backdrop { background: rgba(0, 0, 0, .55); }
+  #say::backdrop { background: color-mix(in srgb, var(--ink) 55%, transparent); }
   #say form { display: flex; align-items: flex-end; gap: 8px; margin: 0; }
   #say textarea { flex: 1; min-height: 88px; max-height: 40dvh; resize: vertical; padding: 10px 12px; color: var(--ink); background: var(--ground); border: 1px solid var(--line); border-radius: 10px; font: inherit; font-size: 16px; }
   #say textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  #say .send { background: var(--accent); color: #1c1b19; }
+  #say .send { background: var(--accent); color: var(--on-accent); }
 
   /* A phone fills its width: two upright tiles a row, a wide one across both. */
   @media (max-width: 760px) {
@@ -112,7 +98,7 @@
     .piece.wide { grid-column: span 2; }
     .tile { width: 100%; height: auto; }
   }
-  @media (prefers-reduced-motion: reduce) { .stage.checking .cue, .export[data-state=busy] .icon.busy, #comment[data-state=busy] .icon.speak, .rail .run.running { animation: none; } .tile, .act { transition: none; } .tile:hover { transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .stage.checking .cue, .export[data-state=busy] .icon.busy, #comment[data-state=busy] .icon.speak { animation: none; } .tile, .act { transition: none; } .tile:hover { transform: none; } }
 </style>
 </head>
 <body>
@@ -142,10 +128,7 @@
     <button id="play" class="act" type="button" aria-label="Play"><svg viewBox="0 0 24 24" class="icon play" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg viewBox="0 0 24 24" class="icon pause" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button>
     <div class="track"><input id="scrub" type="range" min="0" value="0" step="1" aria-label="Position in the video"><div id="moments" class="moments"></div></div>
   </div>
-  <section id="making" class="making" aria-label="Where this version is in its making" hidden>
-    <ol id="checks" class="checks" aria-label="Checks"></ol>
-    <div id="rail" class="rail" role="img" aria-label="Runs, versions and comments over time"></div>
-  </section>
+  <section id="stages-view" class="stages" aria-label="Stages"></section>
 </main>
 <template id="tile">
   <li class="piece">
@@ -193,6 +176,115 @@ function exportAction({ piece, head }) {
     } catch (error) { showing('failed', `The export could not run: ${error.message}`); }
   });
   return action;
+}
+
+// Following a head is a media handoff, not a plan assignment. No new comment can name a pending picture. A newer event
+// supersedes an older fetch/load, and every overlapping handoff keeps the last displayed playback position. Only after
+// metadata and seek restoration does commit publish the new plan/head. An already composed comment keeps its own target.
+function followHeads({ main, head, read, preview, commit, availability, landed }) {
+  let displayed = head, changing = false, sourceChanged = false, generation = 0, position = 0, playing = false;
+  const waitFor = kind => {
+    let stop;
+    const promise = new Promise((resolve, reject) => {
+      const done = () => { stop(); resolve(); };
+      const failed = () => { stop(); reject(new Error(main.error?.message ?? 'The video could not be loaded.')); };
+      stop = () => { main.removeEventListener(kind, done); main.removeEventListener('error', failed); };
+      main.addEventListener(kind, done); main.addEventListener('error', failed);
+    });
+    return { promise, stop: () => stop() };
+  };
+  return {
+    version: () => changing ? null : displayed,
+    async change(event) {
+      if (event.head === displayed && !changing) return;
+      if (!changing) { position = main.currentTime; playing = !main.paused; sourceChanged = false; }
+      const mine = ++generation;
+      changing = true; availability();
+      try {
+        const next = await read();
+        if (mine !== generation) return;
+        const loaded = waitFor('loadedmetadata');
+        try { sourceChanged = true; main.src = preview(next.head); await loaded.promise; } finally { loaded.stop(); }
+        if (mine !== generation) return;
+        const moved = waitFor('seeked');
+        try {
+          main.currentTime = Math.min(position, Math.max(0, main.duration - 0.05));
+          if (main.seeking) await moved.promise;
+        } finally { moved.stop(); }
+        if (mine !== generation) return;
+        commit(next);
+        displayed = next.head; changing = false; sourceChanged = false;
+        availability();
+        if (playing) main.play().catch(() => {});
+        landed({ head: displayed, server_at: event.at });
+      } catch (error) {
+        // A failed fetch before touching the picture leaves the old displayed target valid. After changing src, no
+        // picture is certified until a later successful handoff; do not relabel the loading/error frame as the old head.
+        if (mine === generation) { changing = sourceChanged; availability(); }
+      }
+    },
+  };
+}
+
+// One comment keeps the target the person was viewing when they began it. A newer head may arrive while they type; it
+// never changes that target. Once a send has an unknown result, its words and client id are kept together for the retry.
+// The server checks that an existing id means the same payload before acknowledging it. A lost response is not a refusal.
+async function enableComments({ main, piece, ref, version }) {
+  const comment = $('comment'), say = $('say'), words = $('words'), form = say.querySelector('form');
+  const send = form.querySelector('button[type="submit"]');
+  if (!(await fetch('feedback.json').then(answer => answer.json()).catch(() => ({}))).on) return;
+  comment.hidden = false;
+  let target = null, pending = null, sending = false;
+  const showing = (state, spoken) => { comment.dataset.state = state; comment.setAttribute('aria-label', spoken); };
+  const refresh = () => {
+    comment.disabled = sending || (!target && !version());
+    if (!sending && !target && !version()) comment.setAttribute('aria-label', 'The video is updating.');
+    else if (comment.getAttribute('aria-label') === 'The video is updating.') comment.setAttribute('aria-label', 'Comment on this moment');
+  };
+  comment.addEventListener('click', () => {
+    if (sending) return;
+    const displayed = version();
+    if (!target && !displayed) { refresh(); return; }
+    main.pause();
+    target ??= Object.freeze({ piece, ref, version: displayed, seconds: main.currentTime });
+    words.readOnly = Boolean(pending);
+    if (pending) words.value = pending.words;
+    send.setAttribute('aria-label', pending ? 'Retry saving this comment' : 'Send');
+    showing('ready', pending ? 'Retry saving this comment' : 'Comment on this moment');
+    say.showModal();
+    words.focus();
+  });
+  say.addEventListener('close', () => { if (!pending && !words.value.trim()) { target = null; refresh(); } });
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (sending) return;
+    const typed = words.value.trim();
+    if (!typed && !pending) { target = null; say.close(); return; }
+    if (!target) return;
+    if (pending && typed !== pending.words) {
+      words.value = pending.words;
+      showing('failed', 'The earlier comment is still being confirmed. Retry its original words.');
+      return;
+    }
+    pending ??= Object.freeze({ client_id: crypto.randomUUID(), ...target, words: typed });
+    const submitted = pending;
+    sending = true; comment.disabled = true; words.readOnly = true; send.disabled = true;
+    say.close();
+    showing('busy', 'Sending the comment');
+    try {
+      const sent = await fetch('feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(submitted) });
+      const answer = await sent.json();
+      if (!sent.ok) throw new Error(answer.error ?? `the server answered ${sent.status}`);
+      if (answer.id !== `review:${submitted.client_id}` || typeof answer.kept_at !== 'string' || !answer.kept_at) throw new Error('the reply did not confirm this comment');
+      pending = null; target = null; words.value = ''; words.readOnly = false;
+      showing('kept', 'The comment was kept');
+      window.__comment = answer;
+    } catch (error) {
+      showing('failed', `The comment has not been confirmed. Retry the same comment: ${error.message}`);
+    } finally { sending = false; send.disabled = false; refresh(); }
+  });
+  refresh();
+  return { refresh };
 }
 
 // Home: every piece at once. Each tile plays the preview already made for its main head, muted and looping, while it is on the screen.
@@ -279,8 +371,8 @@ async function full() {
 
   function fit() {
     const room = $('full');
-    const making = $('making').hidden ? 0 : $('making').offsetHeight + 14;
-    const free = room.clientHeight - room.querySelector('.top').offsetHeight - room.querySelector('.bar').offsetHeight - making - 56;
+    // The video and its bar fill the first screen; the stages follow below it.
+    const free = innerHeight - room.querySelector('.top').offsetHeight - room.querySelector('.bar').offsetHeight - 56;
     const scale = Math.min(Math.max(200, free) / plan.height, (room.clientWidth - 40) / plan.width);
     stage.style.transform = `scale(${scale})`;
     viewport.style.width = `${plan.width * scale}px`; viewport.style.height = `${plan.height * scale}px`;
@@ -343,57 +435,21 @@ async function full() {
 
   // A new head arrives over server-sent events: the page swaps to it and keeps its play position and its play or pause. A final
   // is not a head that moves, and following one would load (and might render) the head, so a final's page does not follow.
-  let shownHead = plan.head;
-  if (!finalVideo) new EventSource(at('events')).addEventListener('head', async event => {
-    const landed = JSON.parse(event.data);
-    if (landed.head === shownHead) return;
-    const position = main.currentTime, playing = !main.paused;
-    plan = await (await fetch(at('plan.json'))).json();
-    shownHead = plan.head;
-    main.src = at('preview.mp4', `head=${encodeURIComponent(plan.head)}`);
-    await new Promise(done => main.addEventListener('loadedmetadata', done, { once: true }));
-    total = main.duration;
-    scrub.max = String(Math.round(total * 1000));
-    drawLayers();
-    main.currentTime = Math.min(position, Math.max(0, total - 0.05));
-    await new Promise(done => { if (!main.seeking) done(); else main.addEventListener('seeked', done, { once: true }); });
-    if (playing) main.play().catch(() => {});
-    showExport();
-    showMaking();
-    window.__landed = { head: plan.head, at: performance.timeOrigin + performance.now(), server_at: landed.at };
+  let comments = null, unmountStages = null;
+  const following = followHeads({
+    main, head: plan.head,
+    read: async () => { const response = await fetch(at('plan.json')); if (!response.ok) throw new Error(String(response.status)); return response.json(); },
+    preview: head => at('preview.mp4', `head=${encodeURIComponent(head)}`),
+    commit: next => { plan = next; total = main.duration; scrub.max = String(Math.round(total * 1000)); drawLayers(); showExport(); showMaking(); },
+    availability: () => comments?.refresh(),
+    landed: detail => { window.__landed = { ...detail, at: performance.timeOrigin + performance.now() }; },
   });
+  if (!finalVideo) new EventSource(at('events')).addEventListener('head', event => following.change(JSON.parse(event.data)));
 
   // Comment: the icon pauses the video and opens the sheet at that second; Send keeps the words as a seed with the piece, the
   // version on the screen and that second. The person is the one the front door signed in, which the server reads itself.
-  const comment = $('comment'), say = $('say'), words = $('words');
-  if ((await fetch('feedback.json').then(answer => answer.json()).catch(() => ({}))).on) {
-    comment.hidden = false;
-    let moment = 0;
-    const showing = (state, spoken) => { comment.dataset.state = state; comment.setAttribute('aria-label', spoken); };
-    comment.addEventListener('click', () => {
-      main.pause();
-      moment = main.currentTime;
-      showing('ready', 'Comment on this moment');
-      say.showModal();
-      words.focus();
-    });
-    say.querySelector('form').addEventListener('submit', async event => {
-      event.preventDefault();
-      const typed = words.value.trim();
-      if (!typed) { say.close(); return; }
-      say.close();
-      showing('busy', 'Sending the comment');
-      try {
-        const sent = await fetch('feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
-          client_id: crypto.randomUUID(), piece, ref: named.ref ?? 'main', version: plan.head, seconds: moment, words: typed }) });
-        const answer = await sent.json();
-        if (!sent.ok) throw new Error(answer.error ?? `the server answered ${sent.status}`);
-        words.value = '';
-        showing('kept', 'The comment was kept');
-        window.__comment = answer;
-      } catch (error) { showing('failed', `The comment was not kept: ${error.message}`); }
-    });
-  }
+  const say = $('say');
+  comments = await enableComments({ main, piece, ref: named.ref ?? 'main', version: following.version });
 
   const toggle = () => { if (main.paused) { if (main.ended) main.currentTime = 0; main.play().catch(() => {}); } else main.pause(); };
   playButton.addEventListener('click', toggle);
@@ -407,41 +463,20 @@ async function full() {
     if (event.key === 'ArrowLeft') main.currentTime = Math.max(0, main.currentTime - 1);
     if (event.key === 'ArrowRight') main.currentTime = Math.min(total, main.currentTime + 1);
   });
-  // Where this version is in its making: the checks, the runs, the versions and the comments, as marks (progressOf on the server).
-  const spoken = text => String(text).replace(/[-_]+/g, ' ');
-  const timeOf = text => new Date(text).getTime();
+  // The comments made on this version at a second, as marks on the scrub bar; and the stages of the piece's making under the
+  // video, drawn by the task page's own mount (window.mountStages, pages/stages.js) over /stages.json.
   async function showMaking() {
+    unmountStages?.();
+    unmountStages = window.mountStages?.($('stages-view'), { dataUrl: at('stages.json', `version=${encodeURIComponent(plan.head)}`), seenKey: `stages-${piece}`, intervalMs: 15000 }) ?? null;
     let making;
     try { making = await (await fetch(at('progress.json', `version=${encodeURIComponent(plan.head)}`))).json(); } catch { return; }
-    if (!Array.isArray(making?.checks)) return;
-    $('checks').replaceChildren(...making.checks.map(item => {
-      const mark = make('li', { className: `mark ${item.state}` });
-      mark.setAttribute('aria-label', `${spoken(item.check)}: ${spoken(item.state)}`);
-      return mark;
-    }));
-    const times = [...making.versions.map(item => timeOf(item.made_at)), ...making.runs.flatMap(item => [timeOf(item.started_at), timeOf(item.updated_at)]), ...making.feedback.map(item => timeOf(item.at))].filter(Number.isFinite);
-    const first = Math.min(...times), last = Math.max(Date.now(), ...times);
-    const place = when => `${Math.max(0, Math.min(100, ((timeOf(when) - first) / Math.max(1, last - first)) * 100))}%`;
-    const rail = making.runs.map(item => {
-      const bar = make('span', { className: `run ${item.status}` });
-      Object.assign(bar.style, { left: place(item.started_at), width: `calc(${place(item.updated_at)} - ${place(item.started_at)})` });
-      return bar;
-    });
-    rail.push(...making.versions.map(item => {
-      const tick = make('span', { className: `tick${item.id === plan.head ? ' here' : ''}` });
-      tick.style.left = place(item.made_at);
-      return tick;
-    }));
-    rail.push(...making.feedback.map(item => { const said = make('span', { className: 'said' }); said.style.left = place(item.at); return said; }));
-    $('rail').replaceChildren(...rail);
-    $('rail').setAttribute('aria-label', `${making.runs.length} runs, ${making.versions.length} versions and ${making.feedback.length} comments over time`);
+    if (!Array.isArray(making?.feedback)) return;
     $('moments').replaceChildren(...making.feedback.filter(item => item.version === plan.head && Number.isFinite(item.seconds) && total > 0).map(item => {
       const said = make('span', { className: 'said' });
+      said.setAttribute('aria-hidden', 'true');
       said.style.left = `${Math.min(100, (item.seconds / total) * 100)}%`;
       return said;
     }));
-    $('making').hidden = false;
-    fit();
   }
   showMaking();
 
@@ -454,3 +489,4 @@ if (named.piece || named.ref) await full(); else await home();
 </script>
 </body>
 </html>
+

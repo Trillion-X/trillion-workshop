@@ -148,7 +148,10 @@ test('the checker proxy admits only its existing public hosts and three exact lo
     { host: '127.0.0.1', port: 11434 },
     { host: '127.0.0.1', port: 8099 },
   ]);
-  assert.deepEqual(card.invoke.capabilities, ['use-this-computer-as-you']);
+  assert.deepEqual(card.invoke.capabilities, ['use-this-computer-as-you', 'read-processes']);
+  assert.deepEqual(card.input_schema.properties.computer.required, ['use-this-computer-as-you', 'read-processes']);
+  assert.deepEqual(Object.keys(card.input_schema.properties.computer.properties), ['use-this-computer-as-you', 'read-processes']);
+  assert.deepEqual(card.input_schema.properties.computer.properties['read-processes'].properties, {});
   assert.equal(card.invoke.capabilities_named_by_input, undefined);
   assert.deepEqual(Object.keys(card.invoke.files), ['package_files']);
   assert.equal(card.input_schema.additionalProperties, false);
