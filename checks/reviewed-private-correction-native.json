@@ -1,0 +1,14 @@
+{
+  "steps": [
+    {
+      "id": "prepare-hash-dependency",
+      "run": ["npm", "install", "--prefix", "{out}/dependencies", "--no-save", "--ignore-scripts", "--no-audit", "--no-fund", "--package-lock=false", "@noble/hashes@2.4.0"],
+      "seconds": 180
+    },
+    {
+      "id": "inspect-exact-private-correction",
+      "run": ["node", "tools/workflows/test/native-reviewed-private-correction.mjs", "{commit}", "tools/workflows/checks/requests/reviewed-private-r7-inspection.request.json", "{out}", "{out}/dependencies/node_modules"],
+      "seconds": 300
+    }
+  ]
+}

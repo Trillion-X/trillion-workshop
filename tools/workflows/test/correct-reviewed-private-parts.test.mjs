@@ -1,0 +1,193 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
+import { hash, correctedDefinition, correctedInputSchema } from '../do-work/correct-checks-read-bindings.mjs';
+import { admittedSource, checkedRequest, readReviewedPayload, reviewedPartHashes, REVIEWED_CLAIM_GUARD, runCorrection } from '../do-work/correct-a-stored-step-on-this-computer.mjs';
+
+const source = { commit: 'a'.repeat(40), files: [] };
+// A test row witness only; native PostgreSQL tests separately use md5(to_jsonb(actual_row)::text).
+const fixtureRowHash = row => createHash('md5').update(JSON.stringify(row)).digest('hex');
+function graphFixture(options = {}) {
+  const first = { id: 'first', kind: 'return', config: { value: 'first' } };
+  const last = { id: 'last', kind: 'return', config: { value: 'last' } };
+  const added = { id: 'added', kind: 'return', config: { value: 'reviewed new step' } };
+  const beforeEdge = { from: 'first', to: 'last', kind: 'always' };
+  const raw = { recipe: 'workflow:fixture', source_key: 'fixture_correction', why: 'Exercise real existing graph operations.', steps: [
+    { step: 'added', added_step: added, corrected_step_sha256: hash(added) },
+    { edges_changed: [{ before: beforeEdge }, { after: { from: 'first', to: 'added', kind: 'always' } }, { after: { from: 'added', to: 'last', kind: 'always' } }] },
+  ] };
+  let row = { recipe: raw.recipe, definition: { steps: [first, last], edges: [beforeEdge] }, input_schema: { type: 'object' }, source: { prior: 'preserved' }, source_is_sql_null: false, read_kept_at: '2026-12-12 20:00:00.123456+00' };
+  const rule = { ...raw, name: 'fixture' };
+  const request = { database: 'fixture', by: 'ai:actual', task_id: 'record:calendar-task:original', taken_at: '2026-12-12T20:00:00Z', claim_key: 'actual-current-claim', correction_name: rule.name,
+    rule_sha256: hash(raw), part_hashes: reviewedPartHashes(rule), reviewed_head: { original_row_md5: fixtureRowHash(row), corrected_definition_sha256: hash(correctedDefinition(row.definition, rule).definition) } };
+  const calls = []; let writes = 0;
+  const ask = transaction => {
+    calls.push(structuredClone(transaction));
+    if (transaction.sql) {
+      assert.equal(writes, 1);
+      if (options.readbackLost) throw new Error('readback unavailable');
+      return { result: { rows: [structuredClone(row)] } };
+    }
+    assert.equal(transaction.then, 'commit');
+    const [guard, owner] = transaction.statements;
+    const changing = /^update public.workflow_recipes/.test(owner.sql);
+    assert.equal(guard.sql, REVIEWED_CLAIM_GUARD);
+    assert.equal(guard.params.length, 6);
+    if (options.changeBeforeWrite && changing) row.definition.steps[1].config.value = 'newer unrelated work';
+    if (options.changeMetadataBeforeWrite && changing) row.read_kept_at = '2026-12-12 20:00:00.123457+00';
+    if (guard.params[5] !== fixtureRowHash(row) || options.noClaim || (options.loseClaim && changing)) return { error: 'guard refused', result: { statements: [{ statement: 0, error: 'division by zero' }] } };
+    let rows;
+    if (changing) {
+      const [definition, nextSource, recipe, previous, previousSource, schema, previousSchema, token] = owner.params;
+      assert.equal(token, row.read_kept_at);
+      assert.equal(previous, JSON.stringify(row.definition)); assert.equal(previousSchema, JSON.stringify(row.input_schema)); assert.equal(previousSource, JSON.stringify(row.source));
+      row = { ...row, definition: JSON.parse(definition), source: JSON.parse(nextSource), input_schema: schema === null ? row.input_schema : JSON.parse(schema) };
+      writes++; rows = [{ recipe }];
+      if (options.unknownWrite) throw Object.assign(new Error('reply lost after write'), { code: 'reader_outcome_unknown' });
+    } else rows = [structuredClone(row)];
+    return { result: { statements: [{ statement: 0, rows: [{ verified_claim: 1 }] }, { statement: 1, rows }] } };
+  };
+  return { request, raw, rule, ask, calls, writes: () => writes, current: () => structuredClone(row), deps: { source, ask, loadRule: () => rule } };
+}
+
+test('the existing owner admits added steps and edge-only parts without a fabricated original hash or step id', async () => {
+  const f = graphFixture(); const before = f.current();
+  assert.equal(f.rule.steps[0].original_step_sha256, undefined);
+  assert.equal(f.rule.steps[1].step, undefined);
+  const inspected = await runCorrection('inspect', f.request, f.deps);
+  assert.equal(inspected.read_only, true); assert.equal(inspected.planned_definition_sha256, f.request.reviewed_head.corrected_definition_sha256); assert.equal(f.writes(), 0);
+  const result = await runCorrection('apply', f.request, f.deps);
+  assert.equal(result.outcome, 'verified_committed'); assert.equal(result.after_definition_sha256, inspected.planned_definition_sha256); assert.equal(f.writes(), 1);
+  assert.deepEqual(f.current().definition.steps.slice(0, 2), before.definition.steps); assert.equal(f.current().source.prior, 'preserved');
+  assert.deepEqual(f.current().input_schema, before.input_schema);
+});
+
+test('the complete ordered part witness and whole rule identity both fail closed before SQL', async () => {
+  for (const change of [r => r.part_hashes.reverse(), r => r.part_hashes.pop(), r => r.part_hashes.push('b'.repeat(64)), r => r.part_hashes[0] = 'b'.repeat(64), r => r.rule_sha256 = 'b'.repeat(64)]) {
+    const f = graphFixture(); const request = structuredClone(f.request); change(request);
+    await assert.rejects(runCorrection('inspect', request, f.deps), /reviewed_parts_differ|reviewed_rule_differs/);
+    assert.equal(f.calls.length, 0);
+  }
+  const f = graphFixture();
+  assert.throws(() => checkedRequest({ ...f.request, step_hashes: [{ step: 'made-up', original: 'a'.repeat(64), corrected: 'b'.repeat(64) }] }), /one_reviewed_part_witness/);
+  const missingHead = structuredClone(f.request); delete missingHead.reviewed_head;
+  assert.throws(() => checkedRequest(missingHead), /exact_reviewed_recipe_head/);
+});
+
+test('a changed whole row or lost actual claim refuses before the owner write and preserves the later data', async () => {
+  for (const options of [{ changeBeforeWrite: true }, { changeMetadataBeforeWrite: true }, { noClaim: true }, { loseClaim: true }]) {
+    const f = graphFixture(options); const result = await runCorrection('apply', f.request, f.deps);
+    assert.equal(result.outcome, 'refused_before_write'); assert.equal(f.writes(), 0);
+    assert.equal(f.current().definition.steps.length, 2);
+    if (options.changeBeforeWrite) assert.equal(f.current().definition.steps[1].config.value, 'newer unrelated work');
+    if (options.changeMetadataBeforeWrite) assert.equal(f.current().read_kept_at, '2026-12-12 20:00:00.123457+00');
+  }
+});
+
+test('a different complete candidate cannot be inspected as reviewed or sent to the writer', async () => {
+  for (const mode of ['inspect', 'apply']) {
+    const f = graphFixture(); f.request.reviewed_head.corrected_definition_sha256 = 'b'.repeat(64);
+    if (mode === 'inspect') await assert.rejects(runCorrection(mode, f.request, f.deps), /reviewed_candidate_differs/);
+    else { const result = await runCorrection(mode, f.request, f.deps); assert.equal(result.outcome, 'refused_before_write'); assert.equal(result.mutation_attempted, false); }
+    assert.equal(f.writes(), 0); assert.equal(f.calls.length, 1);
+  }
+});
+
+test('a committed effect with missing readback remains distinct from an unknown write', async () => {
+  const missing = graphFixture({ readbackLost: true }); const first = await runCorrection('apply', missing.request, missing.deps);
+  assert.equal(first.outcome, 'committed_readback_failed'); assert.equal(first.confirmed, false); assert.equal(missing.writes(), 1);
+  const unknown = graphFixture({ unknownWrite: true }); const second = await runCorrection('apply', unknown.request, unknown.deps);
+  assert.equal(second.outcome, 'outcome_unknown'); assert.equal(second.confirmed, false); assert.equal(unknown.writes(), 1);
+});
+
+test('schema-only, removed-step, added-use and parent constraints use the same exact owner parts', async () => {
+  const base = { steps: [{ id: 'old', kind: 'return', config: { value: 'old' } }], edges: [] };
+  const used = { id: 'workflow:child', steps: [{ id: 'answer', kind: 'return', config: { value: 'done' } }], edges: [] };
+  const cases = [
+    { steps: [{ step: 'old', removed_step: true, original_step_sha256: hash(base.steps[0]) }] },
+    { steps: [{ use: used.id, added_use: used, corrected_use_sha256: hash(used) }] },
+    { steps: [{ starts_only_inside: ['workflow:parent'] }] },
+    { steps: [], input_schema: { original_sha256: hash({ type: 'object' }), corrected_sha256: hash({ type: 'object', description: 'reviewed' }), changes: [{ path: ['description'], value_after: 'reviewed' }] } },
+  ];
+  for (const body of cases) {
+    const raw = { recipe: 'workflow:fixture', source_key: 'fixture', why: 'Existing documented part.', ...body };
+    const rule = { ...raw, name: 'fixture' };
+    const f = graphFixture();
+    const request = { ...f.request, rule_sha256: hash(raw), part_hashes: reviewedPartHashes(rule), reviewed_head: { original_row_md5: 'a'.repeat(32), corrected_definition_sha256: hash(correctedDefinition(base, rule).definition) } };
+    assert.ok(request.part_hashes.length);
+    let called = 0;
+    const inspected = await runCorrection('inspect', request, { source, loadRule: () => rule, ask: query => {
+      called++; assert.equal(query.statements[0].sql, REVIEWED_CLAIM_GUARD);
+      return { result: { statements: [{ rows: [{ verified_claim: 1 }] }, { rows: [{ recipe: raw.recipe, definition: base, input_schema: { type: 'object' }, source: null, source_is_sql_null: true }] }] } };
+    } });
+    assert.equal(inspected.planned_definition_sha256, request.reviewed_head.corrected_definition_sha256); assert.equal(called, 1);
+    assert.equal(inspected.planned_input_schema_sha256, hash(correctedInputSchema({ type: 'object' }, rule).input_schema));
+  }
+});
+
+function privateFixture() {
+  const top = mkdtempSync(join(tmpdir(), 'reviewed-correction-'));
+  const root = join(top, 'checkout'); mkdirSync(root);
+  const f = graphFixture(); const payload = { request: f.request, correction: f.raw };
+  const privatePath = join(top, 'private.json'); const requestPath = join(root, 'request.json');
+  const keep = data => { const bytes = Buffer.from(JSON.stringify(data)); writeFileSync(privatePath, bytes); writeFileSync(requestPath, JSON.stringify({ private_input: { path: privatePath, identity: makeHashCodeHexFromBytes(bytes) } })); };
+  keep(payload);
+  return { ...f, top, root, privatePath, requestPath, payload, keep, cleanup: () => rmSync(top, { recursive: true, force: true }) };
+}
+
+test('a committed private reference verifies complete bytes, exact rule and original head before admission', () => {
+  const f = privateFixture();
+  try {
+    const loaded = readReviewedPayload(f.requestPath, f.root);
+    assert.deepEqual(loaded.request, f.request); assert.deepEqual(loaded.loadRule('fixture'), f.rule);
+    assert.equal(loaded.private_input.identity, makeHashCodeHexFromBytes(readFileSync(f.privatePath)));
+    assert.equal(loaded.private_input.bytes, readFileSync(f.privatePath).length);
+    const calls = [];
+    const git = (_program, args) => { calls.push(args); return args.includes('HEAD') ? source.commit : args.includes('status') ? '' : 'b'.repeat(40); };
+    const admitted = admittedSource(f.root, 'tools/workflows/checks/requests/private.request.json', 'fixture', source.commit, git, loaded.private_input);
+    assert.deepEqual(admitted.private_input, loaded.private_input);
+    const listed = calls.find(args => args.includes('ls-files'));
+    assert.equal(listed.includes('tools/workflows/corrections/fixture.json'), false);
+    assert.equal(listed.includes('tools/content-identity/read-data/identity.mjs'), true);
+    assert.equal(listed.includes('package-lock.json'), true);
+    assert.throws(() => loaded.loadRule('another'), /reviewed_rule_differs/);
+  } finally { f.cleanup(); }
+});
+
+test('altered private bytes, unreviewed payload fields, invalid UTF-8 and unbound heads are refused', () => {
+  const f = privateFixture();
+  try {
+    writeFileSync(f.privatePath, readFileSync(f.privatePath, 'utf8') + ' ');
+    assert.throws(() => readReviewedPayload(f.requestPath, f.root), /private_correction_identity_differs/);
+    for (const mutate of [p => p.sql_reader = ['arbitrary'], p => p.correction.why = 'unreviewed', p => delete p.request.reviewed_head, p => p.request.program = 'arbitrary', p => p.correction.name = 'another']) {
+      const payload = structuredClone(f.payload); mutate(payload); f.keep(payload);
+      assert.throws(() => readReviewedPayload(f.requestPath, f.root), /private_correction_payload_required|reviewed_rule_differs|exact_reviewed_recipe_head_required|Only the reviewed/);
+    }
+    const invalid = Buffer.from([0xff]); writeFileSync(f.privatePath, invalid); writeFileSync(f.requestPath, JSON.stringify({ private_input: { path: f.privatePath, identity: makeHashCodeHexFromBytes(invalid) } }));
+    assert.throws(() => readReviewedPayload(f.requestPath, f.root), /encoded data was not valid/);
+  } finally { f.cleanup(); }
+});
+
+test('private data cannot be inside the public checkout, oversized, absent or named by an unbound reference', () => {
+  const f = privateFixture();
+  try {
+    const inside = join(f.root, 'private.json'); writeFileSync(inside, readFileSync(f.privatePath));
+    const link = join(f.top, 'link.json'); symlinkSync(inside, link);
+    for (const path of [inside, link]) {
+      writeFileSync(f.requestPath, JSON.stringify({ private_input: { path, identity: makeHashCodeHexFromBytes(readFileSync(inside)) } }));
+      assert.throws(() => readReviewedPayload(f.requestPath, f.root), /outside_source_checkout/);
+    }
+    f.keep(f.payload); writeFileSync(f.privatePath, Buffer.alloc(1048577));
+    assert.throws(() => readReviewedPayload(f.requestPath, f.root), /private_correction_size_refused/);
+    f.keep(f.payload); rmSync(f.privatePath);
+    assert.throws(() => readReviewedPayload(f.requestPath, f.root), /ENOENT/);
+    for (const ref of [{ path: '../private.json', identity: '1f:' + 'a'.repeat(64) }, { path: f.privatePath, identity: 'not-an-identity' }, { path: f.privatePath, identity: '1f:' + 'a'.repeat(64), sql: 'SELECT 1' }]) {
+      writeFileSync(f.requestPath, JSON.stringify({ private_input: ref }));
+      assert.throws(() => readReviewedPayload(f.requestPath, f.root), /committed_private_reference_required/);
+    }
+  } finally { f.cleanup(); }
+});
