@@ -1,0 +1,16 @@
+{
+  "database": "trillion_x_pursuits_for_who_runs_it",
+  "by": "ai:chatgpt-video-technology-96705665db29",
+  "task_id": "record:calendar-task:plan-one-piece-one-history:finding-kept-sound-zero-gain-becomes-default",
+  "taken_at": "2026-12-12T22:00:54.734Z",
+  "claim_key": "ws4-zero-gain-take-96705665-20261212-a:take:record:calendar-task:plan-one-piece-one-history:finding-kept-sound-zero-gain-becomes-default",
+  "correction_name": "kept-sound-explicit-zero-gain",
+  "rule_sha256": "4233440602bb97cf73f0abb2d5b29ae135718df6074ce0076143c0de8d1da9da",
+  "step_hashes": [
+    {
+      "step": "lay",
+      "original": "0fde4377a861fed94620d02ee89c02801bfe30f62b1a70189b02f9dee1995552",
+      "corrected": "4476b0f05e596f8ffe21324614438d1da44b01c1b502fd1edd8efc8301aca89b"
+    }
+  ]
+}

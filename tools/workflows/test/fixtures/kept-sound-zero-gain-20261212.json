@@ -1,0 +1,632 @@
+{
+  "definition": {
+    "edges": [
+      {
+        "from": "choose",
+        "kind": "always",
+        "to": "lay"
+      },
+      {
+        "from": "lay",
+        "kind": "always",
+        "to": "check-work-place"
+      },
+      {
+        "from": "check-work-place",
+        "kind": "always",
+        "to": "check-the-owners-rules"
+      },
+      {
+        "from": "check-the-owners-rules",
+        "kind": "always",
+        "to": "answer"
+      }
+    ],
+    "id": "workflow:lay-kept-sound-and-motion-over-a-cut",
+    "input_schema": {
+      "properties": {
+        "caller": {
+          "type": "string"
+        },
+        "cues": {
+          "description": "sound cues: {at_s (the visible moment the sound lands on), words (purpose words: whoosh, riser, hit, pop, click, chime, glitch, typing, transition, card, notification, error, ui, music, bed...), kind (sound_effect or music_track, default sound_effect), thing (a things id to use exactly), volume}",
+          "type": "array"
+        },
+        "loudness_lufs": {
+          "type": "number"
+        },
+        "owner": {
+          "type": "string"
+        },
+        "pictures": {
+          "description": "motion pictures: {from_s, to_s, words (device, mockup, icon, reference...), kind (default graphic), thing, x, y, size}",
+          "type": "array"
+        },
+        "role": {
+          "type": "string"
+        },
+        "slug": {
+          "type": "string"
+        },
+        "video": {
+          "pattern": "^1f:[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "video",
+        "owner",
+        "cues"
+      ],
+      "type": "object"
+    },
+    "is_active": true,
+    "kind": "workflow",
+    "name": "Lay kept sound effects and motion pictures over a kept cut",
+    "steps": [
+      {
+        "config": {
+          "context": {
+            "step_id": "choose",
+            "title": "Choose one kept row per cue and per picture from things by kind and purpose words (the most matching words, then the shortest, then the id); m4a copies and svg files are never chosen"
+          },
+          "input": {
+            "argv": [
+              "-I",
+              "-c",
+              "import json, sys\nsys.path.insert(0, \"/Users/brianakhtar/dev/ai-command-center/.claude/hooks/lib\")\nsys.path.insert(0, \"/Users/brianakhtar/.trillion/places/trillion-workshop/tools/run-sql-in-my-database/do-work\"); from sql_here import connect\ng = json.load(sys.stdin)\nconn = connect(g[\"conn\"])\ncur = conn.cursor()\ncur.execute(g[\"sql\"], g[\"params\"])\ncols = [c[0] for c in cur.description]\nprint(json.dumps({\"rows\": [dict(zip(cols, r)) for r in cur.fetchall()]}, default=str))\n"
+            ],
+            "do": "Choose one kept row per cue and per picture from things by kind and purpose words (the most matching words, then the shortest, then the id); m4a copies and svg files are never chosen, run directly on this computer by the held database road (sql_here.py); prints {{rows}.\n\nYT24 conditional source practice (2026-12-07). Use the existing cue purpose words for motion/weight, anticipation, emphasis/contact or snappy click sequences. Match cue and sound qualities, select only existing verified licensed assets, do not add unplanned cues; preserve the selection and output contract. Sources: record:library:yt24:JOm_EqBoW0M:whoosh-motion-weight, record:library:yt24:JOm_EqBoW0M:risers-anticipation, record:library:yt24:JOm_EqBoW0M:impact-emphasis, record:library:yt24:JOm_EqBoW0M:click-cut-sequence.\n\nL082 ASSET USE ROUTING r10: Read the existing owner rule standing_rule:sound-and-motion-come-from-kept-assets-first in trillion_x_pursuits_for_who_runs_it.public.things. Load the complete skill/SOP record record:agent-skill:files~use-kept-media-assets in trillion_x_pursuits_for_who_runs_it.public.skills, or call tool:your-files read_file {name_or_identity:\"1f:f56ae29a266d123fa282488e3eca04e17e57b2d912b2de945a30579d46e53fc0\",offset:0,length:23411}. For relevant newly collected assets read tool:your-files read_file {name_or_identity:\"1f:4f31a9494305f35a5b5a920988f56b838ae4c2aecd0960c50410d561b4464f42\",offset:0,length:43840}, parse packs[].files[], and use the exact returned source/file IDs. Follow the appropriate when/do/submit/done_when/check/if_missing route, not merely a generic search. Verify actual rights, kept bytes, cue fit and compatible tool. A source filename alone, unclassified working record, or reference-only download is not a production asset. Do not add effects without a job. Preserve the existing owner's output requirements. This automatic layer selector admits only kept recorded-purpose items with recorded nonrestricted terms; an item with private/uncertain rights, preview-only file or missing classification goes to review, not output. This is not itself a rights determination. Exact item IDs remain preferred. A true no-match remains in chosen.unmatched; do not silently choose an unreviewed substitute. This route handles audio and compatible still pictures, not video overlays or engine archives.",
+            "stdin": {
+              "$kind": "binding",
+              "resolve_nested_bindings": true,
+              "select": {
+                "from": "literal",
+                "value": 0
+              },
+              "transform": [
+                {
+                  "args": {
+                    "values": [
+                      {
+                        "conn": "trillion_x_pursuits_for_who_runs_it-connection",
+                        "params": [
+                          {
+                            "$kind": "binding",
+                            "select": {
+                              "from": "input",
+                              "path": "cues"
+                            },
+                            "transform": [
+                              {
+                                "args": {
+                                  "format": "json"
+                                },
+                                "op": "op:core.stringify"
+                              }
+                            ]
+                          },
+                          {
+                            "$kind": "binding",
+                            "select": {
+                              "from": "literal",
+                              "value": null
+                            },
+                            "transform": [
+                              {
+                                "args": {
+                                  "values": [
+                                    {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "input",
+                                        "path": "pictures"
+                                      }
+                                    },
+                                    []
+                                  ]
+                                },
+                                "op": "op:core.coalesce"
+                              },
+                              {
+                                "args": {
+                                  "format": "json"
+                                },
+                                "op": "op:core.stringify"
+                              }
+                            ]
+                          }
+                        ],
+                        "sql": "WITH c AS (SELECT n, x FROM jsonb_array_elements(%s::jsonb) WITH ORDINALITY t(x, n)), p AS (SELECT n, x FROM jsonb_array_elements(%s::jsonb) WITH ORDINALITY t(x, n)), cs AS (SELECT c.n, c.x, k.* FROM c LEFT JOIN LATERAL (SELECT t.id, t.identity, t.title, t.facts FROM public.things t\n   WHERE t.kind = coalesce(c.x->>'kind', 'sound_effect') AND t.identity IS NOT NULL AND t.facts ? 'purpose'\n     AND (c.x->>'thing' IS NULL OR t.id = c.x->>'thing') AND coalesce(t.facts->>'format', '') <> 'm4a'\n     AND (c.x->>'thing' IS NOT NULL OR coalesce(t.facts->'purpose_words', '[]'::jsonb) ?| ARRAY(SELECT jsonb_array_elements_text(coalesce(c.x->'words', '[]'::jsonb))))\n   ORDER BY (SELECT count(*) FROM jsonb_array_elements_text(coalesce(t.facts->'purpose_words', '[]'::jsonb)) w\n             WHERE w IN (SELECT jsonb_array_elements_text(coalesce(c.x->'words', '[]'::jsonb)))) DESC,\n            (t.facts->>'duration_s')::float NULLS LAST, t.id LIMIT 1) k ON true), ps AS (SELECT c.n, c.x, k.* FROM p c LEFT JOIN LATERAL (SELECT t.id, t.identity, t.title, t.facts FROM public.things t\n   WHERE t.kind = coalesce(c.x->>'kind', 'graphic') AND t.identity IS NOT NULL AND t.facts ? 'purpose'\n     AND (c.x->>'thing' IS NULL OR t.id = c.x->>'thing') AND t.facts->>'file_name' !~* '[.]svg$'\n     AND (c.x->>'thing' IS NOT NULL OR coalesce(t.facts->'purpose_words', '[]'::jsonb) ?| ARRAY(SELECT jsonb_array_elements_text(coalesce(c.x->'words', '[]'::jsonb))))\n   ORDER BY (SELECT count(*) FROM jsonb_array_elements_text(coalesce(t.facts->'purpose_words', '[]'::jsonb)) w\n             WHERE w IN (SELECT jsonb_array_elements_text(coalesce(c.x->'words', '[]'::jsonb)))) DESC,\n            (t.facts->>'duration_s')::float NULLS LAST, t.id LIMIT 1) k ON true) SELECT jsonb_build_object('sounds', coalesce((SELECT jsonb_agg(jsonb_build_object('id', id, 'identity', identity, 'title', title, 'purpose', facts->>'purpose', 'licence', facts->>'licence', 'duration_s', facts->'duration_s', 'hit_peak_s', facts->'hit_peak_s', 'at_s', x->'at_s', 'volume', x->'volume', 'cue', x) ORDER BY n) FROM cs WHERE id IS NOT NULL), '[]'::jsonb), 'pictures', coalesce((SELECT jsonb_agg(jsonb_build_object('id', id, 'identity', identity, 'title', title, 'purpose', facts->>'purpose', 'licence', facts->>'licence', 'from_s', x->'from_s', 'to_s', x->'to_s', 'x', coalesce(x->'x', '0.5'), 'y', coalesce(x->'y', '0.5'), 'size', coalesce(x->'size', '0.25'), 'cue', x) ORDER BY n) FROM ps WHERE id IS NOT NULL), '[]'::jsonb), 'unmatched', coalesce((SELECT jsonb_agg(x) FROM (SELECT x FROM cs WHERE id IS NULL UNION ALL SELECT x FROM ps WHERE id IS NULL) u), '[]'::jsonb)) AS chosen"
+                      }
+                    ]
+                  },
+                  "op": "op:core.coalesce"
+                }
+              ]
+            },
+            "submit": {
+              "properties": {
+                "rows": {
+                  "type": "array"
+                }
+              },
+              "required": [
+                "rows"
+              ],
+              "type": "object"
+            }
+          },
+          "name": "python3"
+        },
+        "id": "choose",
+        "kind": "ask"
+      },
+      {
+        "config": {
+          "context": {
+            "step_id": "lay",
+            "title": "Lay the chosen kept assets over the cut and keep it"
+          },
+          "input": {
+            "argv": [
+              "-I",
+              "-c",
+              "\nimport json, os, select, subprocess, sys, time\n# Lay kept sound effects and pictures (things rows chosen by the step before) over one kept cut, read only through the\n# Files stream (HTTP byte ranges, no media copied), render with media-composition's layer-over-video.mjs from the run's\n# Workshop tree, keep the result first (keep_first.py, facts.made_by_run) and print one JSON line.\ng = json.loads(sys.stdin.read())\n# The render's work place is judged before anything is laid (space-and-editing T18-10, Brian Dec 8 2026 4:22 PM and 4:23 PM CST: no piece of work runs in the\n# Workshop or a tool source repository, and each piece runs in its own project under dev/): a work place outside dev/, or inside a repository that\n# scratch-roots.json marks tool_source, is refused. The rows are DATA (.ai-orchestra/data/scratch-roots.json, roots[].tool_source), read here, not listed here.\n_wp = (g.get(\"work_place\") or \"\").rstrip(\"/\") + \"/\"\nif g.get(\"work_place\"):\n    _roots = json.load(open(\"/Users/brianakhtar/dev/ai-command-center/.ai-orchestra/data/scratch-roots.json\"))[\"roots\"]\n    _src = [r[\"repo\"] for r in _roots if r.get(\"tool_source\") is not None and r.get(\"repo\") and _wp.startswith(\"/Users/brianakhtar/\" + r[\"repo\"] + \"/\")]\n    if not _wp.startswith(\"/Users/brianakhtar/dev/\") or _src:\n        sys.exit(\"lay: the work place \" + g[\"work_place\"] + \" is \" + (\"outside dev/\" if not _wp.startswith(\"/Users/brianakhtar/dev/\") else \"inside the tool source repository \" + _src[0]) + \"; a piece of work runs in its own project under dev/, so nothing was laid\")\n# Lay from recipes, keep only the timeline and the accepted final (Brian, Dec 8 2026, grade_rule:previews-are-played-not-exported\n# and grade_rule:keep-only-what-cannot-be-remade; space-and-editing T11). The timeline below is the recipe: the laid cut can be\n# made again from it and the held inputs. Nothing is rendered unless the caller gives role \"deliverable\" (an accepted final: it is\n# rendered and kept in Files with facts.made_from) or preview true (one 540p file at no more than 2 Mbps, listed in the answer,\n# registered scratch with a made-from record beside it so the scratch road drains it without an upload).\nrole = g.get(\"role\") or \"intermediate\"\nchosen = g.get(\"chosen\") or {}\nsounds, pictures = chosen.get(\"sounds\") or [], chosen.get(\"pictures\") or []\nif not sounds and not pictures:\n    sys.exit(\"lay: no kept row matched any cue or picture (see the choose step's unmatched list); nothing was laid\")\nvideo = g[\"video\"]\ntimeline = {\"recipe\": \"workflow:lay-kept-sound-and-motion-over-a-cut\", \"video\": video, \"loudness_lufs\": g.get(\"loudness_lufs\", -14),\n            \"sounds\": [{k2: s[k2] for k2 in (\"id\", \"identity\", \"at_s\", \"hit_peak_s\", \"volume\") if k2 in s} for s in sounds],\n            \"pictures\": [{k2: p[k2] for k2 in (\"id\", \"identity\", \"from_s\", \"to_s\", \"x\", \"y\", \"size\") if k2 in p} for p in pictures]}\nmade_inputs = [{\"identity\": i} for i in sorted({video} | {s[\"identity\"] for s in sounds} | {p[\"identity\"] for p in pictures})]\nif role != \"deliverable\" and not g.get(\"preview\"):\n    print(json.dumps({\"identity\": None, \"kept\": False, \"timeline\": timeline, \"laid\": None, \"sounds\": [s[\"id\"] for s in sounds], \"pictures\": [p[\"id\"] for p in pictures],\n                      \"why\": \"nothing was rendered or kept: the timeline is the recipe; give role deliverable for an accepted final or preview true for one 540p file\"}))\n    sys.exit(0)\n# The Workshop's own checkout on this computer (work happens in a repository's own checkout, never a side place).\ntree = \"/Users/brianakhtar/dev/trillion-workshop\"\nif not os.path.isdir(os.path.join(tree, \"tools\")):\n    sys.exit(\"lay: the Workshop checkout \" + tree + \" has no tools folder; nothing was laid\")\nids = sorted({video} | {s[\"identity\"] for s in sounds} | {p[\"identity\"] for p in pictures})\nstream = subprocess.Popen([\"/opt/homebrew/bin/node\", os.path.join(tree, \"tools/live-namespace/do-work/files-stream.mjs\")],\n                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,\n                          env={**os.environ, \"FILES_STREAM_LOG\": \"/Users/brianakhtar/dev/ai-command-center/.git/scratch/keep-a-thing-send/lay-stream-ranges.jsonl\"})\n# One Files read allowance for THIS run (space-and-editing T11, Dec 9 2026): the shared label lay-kept-sound-and-motion had one 1 GiB release for\n# every run that would ever use it, and the earlier runs' probe and encode reads of the video had spent most of it, so a later run's stream refused\n# the next open (the sound) with an I/O error. The stream releases a label of this run's own (files-stream.mjs `release`; a release is written\n# once and a new allowance is a new label), sized to 4 GiB, the lane's and this run's alone.\nlabel = (g.get(\"caller\") or \"lay-kept-sound-and-motion\")[:40] + \"-\" + __import__(\"hashlib\").sha256((os.environ.get(\"WF_RUN\") or (str(os.getpid()) + \"-\" + str(time.time()))).encode()).hexdigest()[:24]\nstream.stdin.write(json.dumps({\"identities\": ids, \"waitSeconds\": 300, \"caller\": label,\n                               \"release\": {\"lane\": \"workflow:lay-kept-sound-and-motion-over-a-cut\", \"lead\": \"workflow:lay-kept-sound-and-motion-over-a-cut\", \"cap_bytes\": 4294967296}}) + \"\\n\")\nstream.stdin.flush()\nbase = stream.stdout.readline().strip() if select.select([stream.stdout], [], [], 60)[0] else \"\"\nif not (base.startswith(\"http://127.0.0.1:\") and base.endswith(\"/\")):\n    stream.kill()\n    sys.exit(\"lay: the local Files stream did not start; nothing was laid\")\ntry:\n    url = lambda i: base + i\n    s_layers = [{\"file\": url(s[\"identity\"]), \"start\": max(0.0, round(float(s[\"at_s\"]) - float(s.get(\"hit_peak_s\") or 0), 3)),\n                 \"volume\": float(s.get(\"volume\") or 0.8), \"label\": s[\"id\"]} for s in sounds]\n    p_layers = [{\"file\": url(p[\"identity\"]), \"kind\": \"image\", \"start\": float(p[\"from_s\"]), \"from\": 0,\n                 \"to\": round(float(p[\"to_s\"]) - float(p[\"from_s\"]), 3), \"x\": float(p.get(\"x\", 0.5)), \"y\": float(p.get(\"y\", 0.5)),\n                 \"size\": float(p.get(\"size\", 0.25))} for p in pictures]\n    scratch = g.get(\"scratch\")\n    if not scratch:\n        rs = subprocess.run([\"python3\", \"-I\", \"/Users/brianakhtar/dev/ai-command-center/.claude/hooks/reclaim-scratch.py\", \"new\",\n                             (os.environ.get(\"WF_RUN\") or \"lay\") + \"-lay\", \"--owner\", \"workflow:lay-kept-sound-and-motion-over-a-cut\",\n                             \"--pursuit\", g[\"database\"]] + ([\"--in\", os.path.join(g[\"work_place\"], \".git\", \"scratch\")] if g.get(\"work_place\") else []), capture_output=True, text=True)\n        scratch = json.loads([l for l in rs.stdout.splitlines() if l.startswith(\"{\")][-1])[\"path\"]\n    os.makedirs(scratch, exist_ok=True)\n    out = os.path.join(scratch, (g.get(\"slug\") or \"laid\") + \".mp4\")\n    t0 = time.time()\n    r = subprocess.run([\"/opt/homebrew/bin/node\", os.path.join(tree, \"tools/media-composition/do-work/layer-over-video.mjs\"),\n                        \"--video\", url(video), \"--sounds\", json.dumps(s_layers), \"--pictures\", json.dumps(p_layers),\n                        \"--loudness\", str(g.get(\"loudness_lufs\", -14)), \"--output\", out], capture_output=True, text=True, timeout=1800)\n    if r.returncode != 0:\n        sys.exit(\"lay: layer-over-video.mjs refused or failed: \" + (r.stderr or r.stdout)[-600:])\n    laid = json.loads([l for l in r.stdout.splitlines() if l.startswith(\"{\")][-1])\nfinally:\n    stream.kill()\nif role != \"deliverable\":\n    sys.path.insert(0, \"/Users/brianakhtar/dev/ai-command-center/.claude/hooks/lib\")\n    import made_from, pathlib\n    preview = os.path.join(scratch, (g.get(\"slug\") or \"laid\") + \"-preview.mp4\")\n    pv = subprocess.run([\"/opt/homebrew/bin/ffmpeg\", \"-y\", \"-i\", out, \"-vf\", \"scale=-2:540\", \"-c:v\", \"libx264\", \"-b:v\", \"1500k\", \"-maxrate\", \"2000k\",\n                         \"-bufsize\", \"3000k\", \"-c:a\", \"aac\", \"-b:a\", \"96k\", preview], capture_output=True, text=True, timeout=1800)\n    if pv.returncode != 0:\n        sys.exit(\"lay: the 540p preview was not made: \" + pv.stderr[-400:])\n    os.remove(out)\n    made_from.record(pathlib.Path(preview), \"workflow:lay-kept-sound-and-motion-over-a-cut\", made_inputs, run=os.environ.get(\"WF_RUN\") or \"\")\n    print(json.dumps({\"identity\": None, \"kept\": False, \"timeline\": timeline, \"laid\": laid, \"preview\": preview, \"preview_mbps_max\": 2, \"render_s\": round(time.time() - t0, 1),\n                      \"sounds\": [s[\"id\"] for s in sounds], \"pictures\": [p[\"id\"] for p in pictures]}))\n    sys.exit(0)\nos.environ[\"KEEP_FIRST_FACTS\"] = json.dumps({\"made_from\": {\"recipe\": \"workflow:lay-kept-sound-and-motion-over-a-cut\", \"inputs\": [i[\"identity\"] for i in made_inputs], \"timeline\": timeline}})\nk = subprocess.run([\"python3\", \"-I\", \"/Users/brianakhtar/dev/trillion-x/tools/live-namespace/do-work/keep_first.py\", \"keep\", out,\n                    \"--role\", \"deliverable\", \"--slug\", g.get(\"slug\") or \"laid\", \"--owner\", g[\"owner\"]], capture_output=True, text=True)\nkept = json.loads([l for l in k.stdout.splitlines() if l.startswith(\"{\")][-1]) if k.stdout.strip() else {\"kept\": False, \"error\": k.stderr[-400:]}\nif not kept.get(\"kept\"):\n    sys.exit(\"lay: the laid video was made but not kept, so it is not handed on: \" + json.dumps(kept)[:600])\nprint(json.dumps({\"identity\": kept[\"identity\"], \"laid\": laid, \"render_s\": round(time.time() - t0, 1),\n                  \"sounds\": [{k2: s[k2] for k2 in (\"id\", \"identity\", \"at_s\") if k2 in s} for s in sounds],\n                  \"pictures\": [{k2: p[k2] for k2 in (\"id\", \"identity\", \"from_s\", \"to_s\") if k2 in p} for p in pictures]}))\n"
+            ],
+            "do": "Lay the chosen kept sounds (each starts so its hit_peak_s lands on its cue's at_s) and pictures over the kept cut, reading every file only through the Files stream, render with media-composition layer-over-video.mjs from this run's Workshop tree, keep the result first with keep_first.py (facts.made_by_run names this run and step), and print {identity, laid, sounds, pictures}.\n\nL082 ASSET USE ROUTING r10: Read the existing owner rule standing_rule:sound-and-motion-come-from-kept-assets-first in trillion_x_pursuits_for_who_runs_it.public.things. Load the complete skill/SOP record record:agent-skill:files~use-kept-media-assets in trillion_x_pursuits_for_who_runs_it.public.skills, or call tool:your-files read_file {name_or_identity:\"1f:f56ae29a266d123fa282488e3eca04e17e57b2d912b2de945a30579d46e53fc0\",offset:0,length:23411}. For relevant newly collected assets read tool:your-files read_file {name_or_identity:\"1f:4f31a9494305f35a5b5a920988f56b838ae4c2aecd0960c50410d561b4464f42\",offset:0,length:43840}, parse packs[].files[], and use the exact returned source/file IDs. Follow the appropriate when/do/submit/done_when/check/if_missing route, not merely a generic search. Verify actual rights, kept bytes, cue fit and compatible tool. A source filename alone, unclassified working record, or reference-only download is not a production asset. Do not add effects without a job. Preserve the existing owner's output requirements. Lay only the actual chosen.sounds and chosen.pictures, inspect unmatched, and use a compatible separate route for video overlays or engine outputs. Retain exact IDs and times in output; a successful encode is not the final visual/audio quality or rights check.",
+            "stdin": {
+              "caller": {
+                "$kind": "binding",
+                "select": {
+                  "from": "literal",
+                  "value": null
+                },
+                "transform": [
+                  {
+                    "args": {
+                      "values": [
+                        {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "input",
+                            "path": "caller"
+                          }
+                        },
+                        "lay-kept-sound-and-motion"
+                      ]
+                    },
+                    "op": "op:core.coalesce"
+                  }
+                ]
+              },
+              "chosen": {
+                "$kind": "binding",
+                "select": {
+                  "from": "steps",
+                  "key": "choose",
+                  "path": "output.rows.0.chosen"
+                }
+              },
+              "database": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "kept_in.database"
+                }
+              },
+              "loudness_lufs": {
+                "$kind": "binding",
+                "select": {
+                  "from": "literal",
+                  "value": null
+                },
+                "transform": [
+                  {
+                    "args": {
+                      "values": [
+                        {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "input",
+                            "path": "loudness_lufs"
+                          }
+                        },
+                        -14
+                      ]
+                    },
+                    "op": "op:core.coalesce"
+                  }
+                ]
+              },
+              "owner": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "owner"
+                }
+              },
+              "preview": {
+                "$kind": "binding",
+                "select": {
+                  "from": "literal",
+                  "value": null
+                },
+                "transform": [
+                  {
+                    "args": {
+                      "values": [
+                        {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "input",
+                            "path": "preview"
+                          }
+                        },
+                        false
+                      ]
+                    },
+                    "op": "op:core.coalesce"
+                  }
+                ]
+              },
+              "role": {
+                "$kind": "binding",
+                "select": {
+                  "from": "literal",
+                  "value": null
+                },
+                "transform": [
+                  {
+                    "args": {
+                      "values": [
+                        {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "input",
+                            "path": "role"
+                          }
+                        },
+                        "intermediate"
+                      ]
+                    },
+                    "op": "op:core.coalesce"
+                  }
+                ]
+              },
+              "slug": {
+                "$kind": "binding",
+                "select": {
+                  "from": "literal",
+                  "value": null
+                },
+                "transform": [
+                  {
+                    "args": {
+                      "values": [
+                        {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "input",
+                            "path": "slug"
+                          }
+                        },
+                        "laid"
+                      ]
+                    },
+                    "op": "op:core.coalesce"
+                  }
+                ]
+              },
+              "video": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "video"
+                }
+              },
+              "work_place": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "work_place"
+                }
+              }
+            },
+            "submit": {
+              "properties": {
+                "identity": {
+                  "pattern": "^1f:[0-9a-f]{64}$",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "timeline": {
+                  "type": "object"
+                }
+              },
+              "required": [
+                "identity",
+                "timeline"
+              ],
+              "type": "object"
+            }
+          },
+          "name": "python3"
+        },
+        "id": "lay",
+        "kind": "ask"
+      },
+      {
+        "config": {
+          "value": {
+            "identity": {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "lay",
+                "path": "output.identity"
+              }
+            },
+            "laid": {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "lay",
+                "path": "output.laid"
+              }
+            },
+            "pictures": {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "choose",
+                "path": "output.rows.0.chosen.pictures"
+              }
+            },
+            "sounds": {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "choose",
+                "path": "output.rows.0.chosen.sounds"
+              }
+            },
+            "timeline": {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "lay",
+                "path": "output.timeline"
+              }
+            },
+            "unmatched": {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "choose",
+                "path": "output.rows.0.chosen.unmatched"
+              }
+            }
+          }
+        },
+        "id": "answer",
+        "kind": "return"
+      },
+      {
+        "config": {
+          "context": {
+            "step_id": "check-work-place",
+            "title": "Check the kept cut was not made in the Workshop or a source repository, and was made in its own project"
+          },
+          "input": {
+            "argv": [
+              "-I",
+              "-c",
+              "import json, os, shutil, subprocess, sys\n\n# Work-place check (space-and-editing T18-10, Brian Dec 8 2026 4:22 PM and 4:23 PM CST: no piece of work runs in the Workshop\n# or a tool source repository; each piece of work has its own project place). The owner's two active grade_rule rows are read\n# now, from things, and decided by the Workshop's judge-database-rules over the owner's database. A rule reads every kept render\n# that records the path it was made at; this step refuses only on a finding about what THIS run kept (the old renders the rules\n# already name are the sweep's, not this run's). A kept thing that records no path has nothing for these rules to read.\ng = json.load(sys.stdin)\ndb = g[\"database\"]\nconn = db + \"-connection\"\nRULES = [\"grade_rule:no-work-runs-in-the-workshop-or-a-source-repository\", \"grade_rule:each-piece-of-work-has-its-own-project-place\"]\nSQL_HERE = \"/Users/brianakhtar/dev/trillion-workshop/tools/run-sql-in-my-database/do-work/sql_here.py\"\nJUDGE = \"/Users/brianakhtar/dev/trillion-workshop/tools/page-critic/do-work/judge-database-rules.mjs\"\n\n\ndef ask(sql):\n    r = subprocess.run([\"python3\", \"-I\", SQL_HERE, conn], input=sql, capture_output=True, text=True, timeout=120)\n    lines = r.stdout.strip().splitlines()\n    if r.returncode != 0 or not lines:\n        sys.exit(\"work-place check: could not read \" + db + \": \" + (r.stderr or r.stdout)[-300:])\n    return json.loads(lines[0])\n\n\ndef lit(text):\n    return \"'\" + str(text).replace(\"'\", \"''\") + \"'\"\n\n\nby = \"id = \" + lit(g[\"id\"]) if g.get(\"id\") else (\"identity = \" + lit(g[\"identity\"]) if g.get(\"identity\") else None)\nif by is None:\n    print(json.dumps({\"checked\": False, \"why\": \"this run kept no bytes and no row, so no place was recorded\"}))\n    sys.exit(0)\nids = ask(\"select coalesce(jsonb_agg(id), '[]'::jsonb) as ids from things where \" + by + \" and facts->>'source_path' is not null\")[\"ids\"]\nif not ids:\n    print(json.dumps({\"checked\": False, \"why\": \"the kept thing records no path it was made at; the rules read only a recorded path\"}))\n    sys.exit(0)\nrules = ask(\"select coalesce(jsonb_agg(facts), '[]'::jsonb) as rules from things where kind = 'grade_rule' and state = 'active' and id in (\" + \",\".join(lit(r) for r in RULES) + \")\")[\"rules\"]\nhave = sorted(r.get(\"id\") for r in rules)\nwant = sorted(r.split(\":\", 1)[1] for r in RULES)\nif have != want:\n    sys.exit(\"work-place check: the active rules read were \" + json.dumps(have) + \", not \" + json.dumps(want) + \"; refusing rather than passing unjudged\")\nnode = shutil.which(\"node\") or \"/opt/homebrew/bin/node\"\nr = subprocess.run([node, JUDGE], input=json.dumps({\"rubrics\": rules, \"subjects\": [{\"kind\": \"database\", \"name\": db}]}), capture_output=True, text=True, timeout=300)\nif r.returncode != 0:\n    sys.exit(\"work-place check: the judge failed: \" + (r.stderr or r.stdout)[-300:])\nrep = json.loads(r.stdout)\ndecided = sorted(c.get(\"rubric\") for c in rep.get(\"calibration\", []))\nrefused = [x for x in rep.get(\"refused\", []) if x.get(\"rubric\") in want]\nmine = [f for f in rep.get(\"findings\", []) if (f.get(\"values\") or {}).get(\"name\") in ids]\nread = sorted({v.get(\"rubric\") for v in rep.get(\"verdicts\", []) if v.get(\"subject\") == db})\nif decided != want or refused:\n    sys.exit(\"work-place check: a rule was not decided (decided \" + json.dumps(decided) + \", refused \" + json.dumps(refused) + \")\")\nif mine:\n    sys.exit(\"work-place check: refused. \" + \" | \".join(f[\"says\"] for f in mine))\nprint(json.dumps({\"checked\": True, \"things\": ids, \"rules\": want, \"readings\": len(rep.get(\"verdicts\", [])), \"findings\": 0, \"elapsed_ms\": rep.get(\"elapsed_ms\")}))"
+            ],
+            "do": "Check what the lay step kept against the owner's two work-place grade_rule rows (no work runs in the Workshop or a source repository; each piece of work has its own project place). Refuses on a finding about the kept cut.",
+            "stdin": {
+              "database": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "kept_in.database"
+                }
+              },
+              "identity": {
+                "$kind": "binding",
+                "select": {
+                  "from": "steps",
+                  "key": "lay",
+                  "path": "output.identity"
+                }
+              }
+            },
+            "submit": {
+              "properties": {
+                "checked": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "checked"
+              ],
+              "type": "object"
+            }
+          },
+          "name": "python3"
+        },
+        "id": "check-work-place",
+        "kind": "ask"
+      },
+      {
+        "config": {
+          "context": {
+            "checks": [
+              "The owner's active grade_rule rows judged by media file, kept thing or repository (chosen by each row's reads.kind and run through the Workshop's judge-database-rules) report no finding and no refused rule for what this step made or kept"
+            ],
+            "do": "Run the owner's active grade_rule rows for what this workflow kept (read by each row's reads.kind through the Workshop's judge-database-rules) and report every finding or refused rule, or say none came back. Finish by recording what was found and what is still open.",
+            "flags": [
+              "public"
+            ],
+            "step_id": "check-the-owners-rules",
+            "submit": {
+              "properties": {
+                "found": {
+                  "items": {
+                    "properties": {
+                      "evidence": {
+                        "minLength": 3,
+                        "type": "string"
+                      },
+                      "what": {
+                        "minLength": 3,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "open": {
+                  "items": {
+                    "properties": {
+                      "needs": {
+                        "type": "string"
+                      },
+                      "what": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "found",
+                "open"
+              ],
+              "type": "object"
+            },
+            "title": "Judge what was kept against the owner rules"
+          },
+          "input": {
+            "checks": [
+              "The owner's active grade_rule rows judged by media file, kept thing or repository (chosen by each row's reads.kind and run through the Workshop's judge-database-rules) report no finding and no refused rule for what this step made or kept"
+            ],
+            "do": "Run the owner's active grade_rule rows for what this workflow kept (read by each row's reads.kind through the Workshop's judge-database-rules) and report every finding or refused rule, or say none came back. Finish by recording what was found and what is still open.",
+            "submit": {
+              "properties": {
+                "found": {
+                  "items": {
+                    "properties": {
+                      "evidence": {
+                        "minLength": 3,
+                        "type": "string"
+                      },
+                      "what": {
+                        "minLength": 3,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "what",
+                      "evidence"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "open": {
+                  "items": {
+                    "properties": {
+                      "needs": {
+                        "type": "string"
+                      },
+                      "what": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "what",
+                      "needs"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "found",
+                "open"
+              ],
+              "type": "object"
+            }
+          },
+          "name": "anyone"
+        },
+        "id": "check-the-owners-rules",
+        "kind": "ask"
+      }
+    ],
+    "version": 1
+  },
+  "definition_md5": "3dc41da673b828e4bfed2913b361d066",
+  "input_schema": {
+    "properties": {
+      "caller": {
+        "type": "string"
+      },
+      "cues": {
+        "description": "sound cues: {at_s (the visible moment the sound lands on), words (purpose words: whoosh, riser, hit, pop, click, chime, glitch, typing, transition, card, notification, error, ui, music, bed...), kind (sound_effect or music_track, default sound_effect), thing (a things id to use exactly), volume}",
+        "type": "array"
+      },
+      "loudness_lufs": {
+        "type": "number"
+      },
+      "owner": {
+        "type": "string"
+      },
+      "pictures": {
+        "description": "motion pictures: {from_s, to_s, words (device, mockup, icon, reference...), kind (default graphic), thing, x, y, size}",
+        "type": "array"
+      },
+      "preview": {
+        "description": "true: also make one 540p file at no more than 2 Mbps (removed after review); role deliverable: render and keep the accepted final; neither: only the timeline",
+        "type": "boolean"
+      },
+      "role": {
+        "type": "string"
+      },
+      "slug": {
+        "type": "string"
+      },
+      "video": {
+        "pattern": "^1f:[0-9a-f]{64}$",
+        "type": "string"
+      }
+    },
+    "required": [
+      "video",
+      "owner",
+      "cues"
+    ],
+    "type": "object"
+  },
+  "kept_at": "2026-12-11T22:59:15.860Z",
+  "recipe": "workflow:lay-kept-sound-and-motion-over-a-cut",
+  "row_guard": "bb5c4835fe8dd3c964927be40306c9b4",
+  "source": null,
+  "source_is_sql_null": true
+}

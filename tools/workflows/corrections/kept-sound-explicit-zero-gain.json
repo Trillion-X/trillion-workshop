@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "recipe": "workflow:lay-kept-sound-and-motion-over-a-cut",
+  "source_key": "kept_sound_explicit_zero_gain",
+  "why": "The kept-layer lay adapter treats explicit volume:0 as missing and substitutes 0.8, making a deliberately silent synthetic cue audible. The existing mixer preserves numeric zero. Correct only this adapter default: null and omitted values retain 0.8, numeric zero stays zero, and nonzero gains/timing stay unchanged. Preserve the current selector, asset-purpose and use-specific rights rules, speech rows, intermediate timeline behavior and production videos. Immutable complete failure/control evidence: 1f:f4d53ecc6c44c68de11e1f2f220c09eea14cead90b4c77c8d0a4d6363a8e579f.",
+  "baseline_observation": {
+    "kept_at": "2026-12-11T22:59:15.860Z",
+    "row_md5": "bb5c4835fe8dd3c964927be40306c9b4",
+    "definition_md5": "3dc41da673b828e4bfed2913b361d066",
+    "definition_sha256": "3d89857d70cec2dc5669227782ea8f5210eabd462f27095cce7926ddbef4bc27",
+    "input_schema_sha256": "8156aaeb454341e52cb9905b1cfa0b1f6194218fd77d8e2b811518e277575dba",
+    "source_sha256": "34d6e4d5b1893a46006d2c64be6c9c7c75687e5522cdad6768dd5b2fec2de432",
+    "source_is_sql_null": true,
+    "note": "This is the inspected source observation, not a substituted write guard. The unchanged correction owner reads the current row, requires the exact reviewed whole step, and compares the entire current definition, input_schema and SQL-null-aware source atomically under the actual task claim and heartbeat."
+  },
+  "steps": [
+    {
+      "step": "lay",
+      "original_step_sha256": "0fde4377a861fed94620d02ee89c02801bfe30f62b1a70189b02f9dee1995552",
+      "corrected_step_sha256": "4476b0f05e596f8ffe21324614438d1da44b01c1b502fd1edd8efc8301aca89b",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "float(s.get(\"volume\") or 0.8)",
+          "text_after": "float(0.8 if s.get(\"volume\") is None else s[\"volume\"])"
+        }
+      ]
+    }
+  ]
+}
