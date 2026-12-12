@@ -1017,3 +1017,123 @@ for(const [recipe,ruleName] of [["workflow:judge-script-coverage","script-covera
    });
  }
 }
+
+/* The read-takes owner SQL route is applied after the installed-checker route. */
+const transcriptReaderRule=correction('script-coverage-read-takes-through-owner-sql');
+const readTakesFixture={
+  "config": {
+    "context": {
+      "step_id": "read-takes",
+      "title": "The timed words of each recording the piece was filmed on, from the owner's transcripts"
+    },
+    "input": {
+      "argv": [
+        "-I",
+        "-c",
+        "\"\"\"read-takes of workflow:judge-script-coverage, run directly on this computer. stdin = the run's input {database, recordings: [Files identity], lines}.\nReads, from the owner's own database by its held connection name, the timed words of each recording (transcript_segment.words of the entry whose media_ref is\nthe identity). A recording with no transcript is listed in `no_words`, never guessed. Prints {lines, recordings: [{identity, label, words}], no_words}.\"\"\"\nimport json, sys\nsys.path.insert(0, '/Users/brianakhtar/dev/ai-command-center/.claude/hooks/lib')\nsys.path.insert(0, \"/Users/brianakhtar/.trillion/places/trillion-workshop/tools/run-sql-in-my-database/do-work\"); from sql_here import connect\ng = json.load(sys.stdin)\nconn = connect(g['database'] + '-connection')\nrecs, none = [], []\ntry:\n    cur = conn.cursor()\n    for ident in g['recordings']:\n        cur.execute(\"SELECT e.label, s.words::text FROM public.transcript_segment s JOIN public.transcript_entry e ON e.id = s.transcript_ref WHERE e.media_ref = %s ORDER BY s.start_ms::numeric\", (ident,))\n        rows = cur.fetchall()\n        words = sorted([{'text': w['text'], 'start': w['start'], 'end': w['end']} for _, ws in rows for w in json.loads(ws)], key=lambda w: w['start'])\n        if words:\n            recs.append({'identity': ident, 'label': rows[0][0], 'words': words})\n        else:\n            none.append(ident)\nfinally:\n    conn.close()\nprint(json.dumps({'lines': g['lines'], 'recordings': recs, 'no_words': none, 'rubric': g.get('rubric'), 'examples': g.get('examples') or []}))\n"
+      ],
+      "do": "Read the timed words of every recording of the piece from the owner's own transcripts (no model). Before judging or marking any take, read the owner's notes for the shoot (standing_rule:ethos-owner-quality-note-applies-only-to-the-part-he-names and the editorial_note rows about it): a quality note applies only to the part the owner names, so hold only that kind of take.",
+      "stdin": {
+        "$kind": "binding",
+        "resolve_nested_bindings": true,
+        "select": {
+          "from": "literal",
+          "value": 0
+        },
+        "transform": [
+          {
+            "args": {
+              "values": [
+                {
+                  "database": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "input",
+                      "path": "database"
+                    }
+                  },
+                  "examples": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "input",
+                      "path": "examples"
+                    }
+                  },
+                  "lines": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "input",
+                      "path": "lines"
+                    }
+                  },
+                  "recordings": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "input",
+                      "path": "recordings"
+                    }
+                  },
+                  "rubric": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "input",
+                      "path": "rubric"
+                    }
+                  }
+                }
+              ]
+            },
+            "op": "op:core.coalesce"
+          }
+        ]
+      },
+      "submit": {
+        "required": [
+          "lines",
+          "recordings",
+          "no_words"
+        ],
+        "type": "object"
+      }
+    },
+    "name": "python3"
+  },
+  "id": "read-takes",
+  "kind": "ask"
+};
+const readTakesBefore=()=>({steps:[structuredClone(readTakesFixture),...installedCheckFixtures.filter(x=>x.recipe==='workflow:judge-script-coverage').map(x=>structuredClone(x.step))],edges:[{from:'read-takes',to:'align',kind:'always'}]});
+test('transcript owner SQL route preserves exact bindings, checker and edge',()=>{
+ const first=correctedDefinition(readTakesBefore(),correction('script-coverage-checks-use-installed-workshop')).definition;
+ const saved=structuredClone(first);
+ const fixed=correctedDefinition(first,transcriptReaderRule);
+ assert.equal(fixed.changed,true);
+ assert.deepEqual(first,saved);
+ const [read,align,verdicts]=fixed.definition.steps;
+ assert.equal(read.config.name,'tool:run-sql-in-my-database');
+ assert.deepEqual(read.config.input.database,{$kind:'binding',select:{from:'input',path:'database'}});
+ const param=structuredClone(readTakesFixture.config.input.stdin);
+ param.transform.push({op:'op:core.stringify',args:{format:'json'}});
+ assert.deepEqual(read.config.input.params,[param]);
+ assert.deepEqual(Object.keys(read.config.input).sort(),['database','params','sql']);
+ assert.equal(read.config.context.do,readTakesFixture.config.input.do);
+ assert.equal(align.config.name,'sh');
+ const expected=structuredClone(first.steps[1]);
+ for(const v of Object.values(expected.config.input.stdin.transform[0].args.values[0]))
+  if(v?.select?.key==='read-takes')v.select.path=v.select.path.replace(/^output\./,'output.rows.0.');
+ assert.deepEqual(align,expected);
+ assert.deepEqual(verdicts,first.steps[2]);
+ assert.deepEqual(fixed.definition.edges,first.edges);
+ assert.equal(correctedDefinition(fixed.definition,transcriptReaderRule).changed,false);
+ assert.equal(hash(read),transcriptReaderRule.steps[0].corrected_step_sha256);
+ assert.equal(hash(align),transcriptReaderRule.steps[1].corrected_step_sha256);
+});
+test('transcript owner SQL route refuses wrong correction order and altered owner scope',()=>{
+ const before=readTakesBefore(), saved=structuredClone(before);
+ assert.throws(()=>correctedDefinition(before,transcriptReaderRule),/step_changed/);
+ assert.deepEqual(before,saved);
+ const first=correctedDefinition(before,correction('script-coverage-checks-use-installed-workshop')).definition;
+ first.steps[0].config.context.title+=' changed';
+ const drift=structuredClone(first);
+ assert.throws(()=>correctedDefinition(first,transcriptReaderRule),/step_changed/);
+ assert.deepEqual(first,drift);
+});
