@@ -12,7 +12,7 @@ import { makeHashCodeHexFromJson } from '../../content-identity/read-data/identi
 import { checkedHost } from '../../administer-a-rented-host/do-work/administration-arguments.mjs';
 import { throughProxy } from '../../run-sql-in-my-database/do-work/through-the-run-proxy.mjs';
 import { applyARow, applyEdits, checkApplyProtocol, checkRequest, checkWorkshopCommit, engineProbeOf, runFolder, sqlRowStore } from './apply-a-computer-row.mjs';
-import { engineScopeSiteFile, prebuiltStore, readEngineScope } from './start-a-computer.mjs';
+import { engineScopeSiteFile, prebuiltStore, readEngineInspectionScope } from './start-a-computer.mjs';
 import { holdComputerRow } from './hold-a-computer-row.mjs';
 import { IDENTITY, WORKSHOP_REPOSITORY, checkedCommits, object, onlyKeys, openSource, refuse } from './contained-source.mjs';
 import { requestIdentity } from './contained-ssh-worker.mjs';
@@ -33,7 +33,13 @@ export function checkedOwnerInput(input) {
   if (!credential.test(input.credential_name ?? '') || !credential.test(input.ssh_credential_name ?? '')) throw refuse('Give the two existing credential names; values are never inputs.');
   if (!IDENTITY.test(input.source_identity ?? '') || !object(input.host)) throw refuse('Give the immutable reviewed source and pinned SSH host settings.');
   onlyKeys(input.host, ['ssh_port', 'admin_user', 'host_key'], 'Host settings');
-  const request = checkRequest(input.request);
+  let request;
+  if (input.operation === 'inspect') {
+    const { scope, ...rest } = input.request ?? {};
+    readEngineInspectionScope(scope);
+    if (Object.hasOwn(rest, 'links')) throw refuse('Inspect accepts no page links.');
+    request = { ...checkRequest(rest), scope };
+  } else request = checkRequest(input.request);
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(request.computer) || !request.scope || request.workshop_commit !== input.renderer_commit) throw refuse('The contained owner accepts one engine scope rendered by its bound reviewed commit.');
   if (input.operation === 'inspect' && request.edits.length) throw refuse('Inspect accepts no edits.');
   if (input.operation === 'apply' && (!IDENTITY.test(input.artifact ?? '') || input.artifact !== input.artifact_identity)) throw refuse('Apply requires one immutable Files executable identity.');
@@ -137,13 +143,13 @@ export async function runContainedOwner(input, { store, archives, connect, door,
   if (input.operation === 'inspect') {
     const before = await boundStore.read(input.request.computer), current = before.computer;
     await checkWorkshopCommit(current, input.renderer_commit, source.isAncestor);
-    const scope = readEngineScope(input.request.scope), selected = current.runs.units.find(unit => unit.unit === scope.unit);
+    const scope = readEngineInspectionScope(input.request.scope), selected = current.runs.units.find(unit => unit.unit === scope.unit);
     if (!selected?.source) throw refuse('The inspected row has no selected engine.');
     const internalScope = { ...scope, rollback: selected.source };
     const folder = newFolder(current.name), tree = join(folder, 'tree'), rowFolder = join(folder, 'row');
     mkdirSync(rowFolder, { recursive: true });
     writeFileSync(join(rowFolder, 'computer.json'), `${JSON.stringify(current)}\n`);
-    const siteFile = engineScopeSiteFile(current, internalScope);
+    const siteFile = engineScopeSiteFile(current, internalScope, { inspection: true });
     if (siteFile) {
       if (typeof before.siteSetting !== 'string') throw refuse('Inspection needs the same owner site setting as an apply.');
       mkdirSync(dirname(join(rowFolder, siteFile)), { recursive: true }); writeFileSync(join(rowFolder, siteFile), before.siteSetting);
@@ -152,7 +158,8 @@ export async function runContainedOwner(input, { store, archives, connect, door,
     const renderer = await checkProtocol(tree, internalScope);
     const file = join(folder, 'inspect.json');
     writeFileSync(file, JSON.stringify({ machine: { address: current.address }, computer_row_file: join(rowFolder, 'computer.json'), scope: internalScope }));
-    const inspection = await remote.phase('inspect', renderer.readRequest(file));
+    if (!scope.incumbent && typeof renderer.readEngineInspectionScope !== 'function') throw refuse('The reviewed renderer does not support read-only incumbent discovery.');
+    const inspection = await remote.phase('inspect', renderer.readRequest(file, { inspection: true }));
     const expected = engineProbeOf(current, scope);
     const probe = await remote.startProbe({ urls: [expected.url], expectedResource: expected.expectedResource });
     let measured; try { await wait(500); } finally { measured = await probe.stop(); }

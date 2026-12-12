@@ -963,7 +963,7 @@
         "id": "tool:apply-a-computer-row",
         "label": "Apply a computer row",
         "job": "Inspect a running engine or apply one verified release while its computer row stays held",
-        "description": "Executes the existing canonical applyARow owner. plan validates exact compare-and-set edits and renderer ancestry without a hold, remote preflight, probe or writes. inspect reads current declared slot identities, resident executable bytes and public resource metadata without changing anything; use it for an already-deployed repair. apply requires one engine-slot scope, distinct source and executable pins, exact immutable artifact, canonical advisory hold, exact row CAS, pinned SSH, measured public probe and canonical receipts. The existing credentials stay in separate processes under unchanged host policies. It accepts no shell, SQL, replacement native caller context, whole-computer reconciliation or credential value. An uncertain outcome requires readback before another apply.",
+        "description": "Executes the existing canonical applyARow owner. plan validates exact compare-and-set edits and renderer ancestry without a hold, remote preflight, probe or writes. inspect reads current declared slot identities, resident executable bytes and public resource metadata without changing anything; use it for an already-deployed repair. apply requires one engine-slot scope, distinct source and executable pins, exact immutable artifact, canonical advisory hold, exact row CAS, pinned SSH, measured public probe and canonical receipts. The existing credentials stay in separate processes under unchanged host policies. It accepts no shell, SQL, replacement native caller context, whole-computer reconciliation or credential value. An uncertain outcome requires readback before another apply. Inspect may omit incumbent to discover the single stable live slot and returns its observed unit, PID and invocation; plan and apply still require that complete identity. Owned plain text files are preserved and must match on the host. The existing fixed all_running readiness contract is checked as JSON, never executed as caller shell text.",
         "status": "active",
         "input_schema": {
           "type": "object",
@@ -1079,8 +1079,7 @@
                   },
                   "required": [
                     "kind",
-                    "unit",
-                    "incumbent"
+                    "unit"
                   ]
                 },
                 "edits": {
@@ -2195,7 +2194,7 @@
         "id": "tool:measure-an-engine-apply",
         "label": "Measure an engine apply",
         "job": "Measure every public resource-metadata response while one engine release is applied",
-        "description": "Internal no-secret helper of tool:apply-a-computer-row. Uses the exact approved canonical probe in one bounded native calls session. start returns only after clean completed real responses; stop returns that same process\u2019s actual totals. Its immutable lifetime of at most twelve minutes survives restart. Disconnect and deadline stop the probe. A replacement process refuses stop because it has no samples. Only one HTTPS protected-resource metadata URL and its same-origin /mcp resource are accepted.",
+        "description": "Internal no-secret helper of tool:apply-a-computer-row. Uses the exact approved canonical probe in one bounded native calls session. start returns only after clean completed real responses; stop returns that same process’s actual totals. Its immutable lifetime of at most twelve minutes survives restart. Disconnect and deadline stop the probe. A replacement process refuses stop because it has no samples. Only one HTTPS protected-resource metadata URL and its same-origin /mcp resource are accepted.",
         "status": "active",
         "input_schema": {
           "type": "object",

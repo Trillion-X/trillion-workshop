@@ -1,0 +1,20 @@
+{
+  "steps": [
+    {
+      "id": "locked-install",
+      "run": ["npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"],
+      "seconds": 600
+    },
+    {
+      "id": "contained-engine-owner",
+      "run": [
+        "node", "--test", "--test-reporter=tap", "--test-reporter-destination={out}/contained-engine-owner.tap",
+        "tools/start-a-computer/test/engine-inspection.test.mjs",
+        "tools/start-a-computer/test/contained-owner.test.mjs",
+        "tools/start-a-computer/test/contained-worker.test.mjs",
+        "tools/start-a-computer/test/stage-and-apply-an-engine.test.mjs"
+      ],
+      "seconds": 120
+    }
+  ]
+}

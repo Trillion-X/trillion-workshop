@@ -56,15 +56,16 @@ export function requestIdentity(request) {
 
 /** Read exact live slot identities without preparing, selecting or restarting. */
 export async function inspectEngine(request, { renderer, withSlots, run }) {
-  const scope = renderer.readEngineScope(request.scope, true);
+  const scope = (renderer.readEngineInspectionScope ?? renderer.readEngineScope)(request.scope, true);
+  renderer.engineScopeSiteFile(request.computer_row, scope, { inspection: true });
   const selected = request.computer_row?.runs?.units?.filter(unit => unit.unit === scope.unit) ?? [];
   const engine = selected[0];
   if (selected.length !== 1 || engine.template !== 'tools/keep-an-engine-on-a-computer/serve-computer.service' ||
       !object(engine.slots) || Object.keys(engine.slots).length !== 2 ||
-      ['prepare', 'site', 'owned_folders', 'files', 'script', 'switch_check_command', 'parts'].some(key => Object.hasOwn(engine, key))) throw refuse('Inspect requires one hydrated canonical two-slot engine.');
+      ['prepare', 'site', 'owned_folders', 'script', 'parts'].some(key => Object.hasOwn(engine, key))) throw refuse('Inspect requires one hydrated canonical two-slot engine.');
   const units = withSlots({ units: [engine] }).units;
   if (units.length !== 2 || units.some(unit => !service.test(unit.unit))) throw refuse('Inspect requires two distinct declared service slots.');
-  const machine = { address: request.computer_row.address }, observations = [];
+  const machine = { address: request.computer_row.address }, observations = [], states = [];
   const stateOf = async unit => {
     const text = await run(machine, `systemctl show -p Id -p LoadState -p ActiveState -p SubState -p UnitFileState -p MainPID -p InvocationID -p NeedDaemonReload -p Job ${q(unit.unit)}`);
     return Object.fromEntries(text.trim().split('\n').map(line => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]));
@@ -80,14 +81,18 @@ export async function inspectEngine(request, { renderer, withSlots, run }) {
     if (!Number.isSafeInteger(pid) || pid < 0 || (active && !pid)) throw refuse('The live slot has an invalid process identity.');
     const executable = active ? (await run(machine, `readlink -f -- /proc/${pid}/exe`)).trim() : null;
     if (!isDeepStrictEqual(state, await stateOf(unit))) throw refuse('The engine changed during the read-only observation.');
-    const incumbent = unit.unit === scope.incumbent.unit;
+    const incumbent = scope.incumbent ? unit.unit === scope.incumbent.unit : active;
     const matches = state.Id === unit.unit && state.LoadState === 'loaded' && state.NeedDaemonReload === 'no' && ['0', ''].includes(state.Job) &&
-      (incumbent ? active && state.SubState === 'running' && state.UnitFileState === 'enabled' && pid === scope.incumbent.pid &&
-        state.InvocationID === scope.incumbent.invocation && selection === source.commit && blake3 === source.prebuilt && executable === file
+      (incumbent ? active && state.SubState === 'running' && state.UnitFileState === 'enabled' && /^(?!0{32}$)[0-9a-f]{32}$/.test(state.InvocationID ?? '') &&
+        (!scope.incumbent || (pid === scope.incumbent.pid && state.InvocationID === scope.incumbent.invocation)) && selection === source.commit && blake3 === source.prebuilt && executable === file
         : !active && state.ActiveState === 'inactive' && state.SubState === 'dead' && state.UnitFileState === 'disabled' && pid === 0);
     observations.push({ unit: unit.unit, pid, invocation: state.InvocationID, active, selection, blake3, matches });
+    states.push(state);
   }
-  return { inspected: true, changed: false, computer: request.computer_row.name, unit: scope.unit, matches: observations.every(slot => slot.matches), slots: observations };
+  for (let i = 0; i < units.length; i++) if (!isDeepStrictEqual(states[i], await stateOf(units[i]))) throw refuse('The engine changed during the read-only observation.');
+  const active = observations.filter(slot => slot.active), matches = active.length === 1 && observations.every(slot => slot.matches);
+  const incumbent = matches ? { unit: active[0].unit, pid: active[0].pid, invocation: active[0].invocation } : null;
+  return { inspected: true, changed: false, computer: request.computer_row.name, unit: scope.unit, matches, incumbent, slots: observations };
 }
 
 export function createWorker(start, { keyFile, door, loadSource = openSource, runFactory = sshRunner, dependencies, now = Date.now } = {}) {
@@ -128,17 +133,18 @@ export function createWorker(start, { keyFile, door, loadSource = openSource, ru
     return { renderer, withSlots, run, store, folder };
   };
   const reconstruct = (renderer, folder, asked) => {
-    const publicScope = { kind: asked.scope?.kind, unit: asked.scope?.unit, incumbent: asked.scope?.incumbent };
+    const publicScope = { kind: asked.scope?.kind, unit: asked.scope?.unit, ...(asked.scope?.incumbent && { incumbent: asked.scope.incumbent }) };
     let scope;
     if (phase === 'inspect') {
       if (!isDeepStrictEqual(rawBefore, rawAfter)) throw refuse('Inspect cannot change its row snapshots.');
       const selected = rawAfter.runs?.units?.find(unit => unit.unit === publicScope.unit);
-      scope = { ...renderer.readEngineScope(publicScope), rollback: selected?.source };
-      renderer.readEngineScope(scope, true);
+      const readScope = renderer.readEngineInspectionScope ?? renderer.readEngineScope;
+      scope = { ...readScope(publicScope), rollback: selected?.source };
+      readScope(scope, true);
     } else scope = renderer.engineScopeForEdit(rawBefore, rawAfter, publicScope);
     const rowFolder = join(folder, 'row'); mkdirSync(rowFolder, { recursive: true });
     writeFileSync(join(rowFolder, 'computer.json'), JSON.stringify(rawAfter));
-    const siteFile = renderer.engineScopeSiteFile(rawAfter, scope);
+    const siteFile = renderer.engineScopeSiteFile(rawAfter, scope, { inspection: phase === 'inspect' });
     if (siteFile) {
       if (typeof siteSetting !== 'string') throw refuse('The raw engine requires its bound owner site setting.');
       mkdirSync(dirname(join(rowFolder, siteFile)), { recursive: true }); writeFileSync(join(rowFolder, siteFile), siteSetting);
@@ -146,7 +152,7 @@ export function createWorker(start, { keyFile, door, loadSource = openSource, ru
     const file = join(folder, 'request.json');
     writeFileSync(file, JSON.stringify({ machine: { address: start.host.address }, computer_row_file: join(rowFolder, 'computer.json'), scope,
       ...(preparation && { prebuilt_preparation: preparation }) }));
-    const rebuilt = renderer.readRequest(file);
+    const rebuilt = renderer.readRequest(file, { inspection: phase === 'inspect' });
     if (requestIdentity(rebuilt) !== start.request_identity || requestIdentity(rebuilt) !== requestIdentity(asked)) throw refuse('The supplied phase request is not the canonical hydration of its protected raw row.');
     return rebuilt;
   };

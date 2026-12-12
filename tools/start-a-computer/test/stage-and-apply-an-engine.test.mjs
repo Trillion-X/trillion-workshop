@@ -52,6 +52,11 @@ function fixture(t, options = {}) {
       [b]: { pid: 0, invocation: '', enabled: false, selection: options.absent ? null : earlier.commit, executing: null } },
     rendered: Object.fromEntries(renderWhatItRuns(withSlots({ units: [engine] })).map(({ path, text }) => [path, text])),
   };
+  if (options.ownedMetadata) {
+    Object.assign(f.row.runs.units[0], { files: [{ path: '/etc/example/product-settings.json', text: '{"kept":true}\n' }],
+      switch_check_command: `curl -s -m 5 http://{listen}/readyz | grep -q '"all_running":true'`, switch_check_seconds: 5 });
+    f.rendered = Object.fromEntries(renderWhatItRuns(withSlots({ units: [f.row.runs.units[0]] })).map(({ path, text }) => [path, text]));
+  }
   const event = async name => { f.events.push(name); await options.on?.(name, f); };
   const file = commit => `${engine.builds}/${commit}/${engine.program}`;
   const stateOf = unit => {
@@ -115,7 +120,8 @@ function fixture(t, options = {}) {
     if (command.startsWith('curl --fail')) {
       await event('ready');
       if (options.badReady === 'timeout') throw failed('readiness timeout');
-      return JSON.stringify({ release_commit: options.badReady === 'commit' ? old.commit : next.commit, draining: options.badReady === 'draining' });
+      return JSON.stringify({ release_commit: options.badReady === 'commit' ? old.commit : next.commit, draining: options.badReady === 'draining',
+        ...(options.ownedMetadata && { all_running: options.badReady !== 'all_running' }) });
     }
     if (command === `systemctl stop '${b}'`) {
       f.slots[b].pid = 0; await event('stop'); if (options.lostPhase === 'stop') throw failed('lost stop acknowledgement', 255); return '';
@@ -165,6 +171,30 @@ const retained = f => { assert.deepEqual(f.row, initial); assert.equal(f.slots[a
 const noSwitch = f => assert.ok(!f.events.some(event => ['select', 'start', 'enable', 'retire'].includes(event)));
 const nextRow = () => { const row = copied(initial); row.runs.units[0].source = copied(next); return row; };
 const loss = { lost_at: '2026-12-05T00:00:00.000Z', cause: 'fixture transport loss' };
+
+test('scoped release preserves and verifies owned text while enforcing the existing all_running readiness contract', async t => {
+  const f = fixture(t, { ownedMetadata: true }), before = copied(f.row);
+  const { code, summary } = await f.apply();
+  const expected = copied(before); expected.runs.units[0].source = copied(next);
+  assert.equal(code, 0); assert.deepEqual(f.row, expected); assert.deepEqual(f.child.receipt.written, []);
+  assert.equal(f.rendered['/etc/example/product-settings.json'], before.runs.units[0].files[0].text);
+  assert.ok(f.commands.every(command => !command.includes('grep -q')));
+});
+
+test('owned-file drift prevents staging and all_running failure retains the incumbent and restores the row', async t => {
+  await t.test('settings drift', async t => {
+    const f = fixture(t, { ownedMetadata: true }); f.rendered['/etc/example/product-settings.json'] = 'drift';
+    await assert.rejects(f.apply(), /existing rendered files differ/);
+    assert.equal(f.writes.length, 0); assert.ok(!f.events.includes('stage')); noSwitch(f);
+  });
+  await t.test('not all running', async t => {
+    const f = fixture(t, { ownedMetadata: true, badReady: 'all_running' }), before = copied(f.row);
+    const { code, summary } = await f.apply();
+    assert.equal(code, 1); assert.equal(summary.row_put_back, true);
+    assert.deepEqual(f.row, before); assert.equal(f.slots[a].pid, 101); assert.equal(f.slots[a].enabled, true);
+    assert.ok(!f.events.includes('retire')); assert.equal(f.slots[b].pid, 0);
+  });
+});
 
 test('staged apply preserves older or absent standby history, whole renderer, auth and every unrelated field', async t => {
   for (const absent of [false, true]) await t.test(absent ? 'absent standby selection' : 'older valid standby selection', async t => {
