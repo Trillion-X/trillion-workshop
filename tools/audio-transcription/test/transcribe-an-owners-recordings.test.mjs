@@ -349,6 +349,7 @@ test('unproven hearing neither replaces existing transcript rows nor records com
     {duration:2,segments:[{...valid,end:-1}]}, {duration:2,segments:[{...valid,words:[]}]},
     {duration:2,segments:[{...valid,words:[{word:'hi',start:1,end:0}]}]},
     {segments:[valid]}, {duration:2,segments:[{...valid,text:'hi again'}]},
+    {duration:2,segments:[{...valid,text:'  '},{start:1,end:2,text:'kept',words:[{word:'kept',start:1,end:2}]}]},
   ];
   for (const heard of invalid) {
     const state = mkdtempSync(join(tmpdir(), 'transcribe-unproven-'));
