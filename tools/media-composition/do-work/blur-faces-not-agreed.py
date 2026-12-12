@@ -22,6 +22,9 @@ Reads the tool's input as one JSON object on stdin:
   agreed_voices  optional recordings of each person who agreed speaking, as local paths; with none, all speech is silenced
   voice_match    optional cosine similarity a stretch of speech must reach to be kept
   match          optional cosine similarity a face must reach to be kept
+  person_tracks  optional [{result, mask}]: the existing selected-object tracker's bound result.json and mask.mkv;
+                 every supplied mask is blurred in full, regardless of face recognition. Missing/empty masks or a
+                 different source, frame grid or geometry are refused before writing output. This grants no consent.
   out, models    optional, for running it by hand: where to write the copy and { detector, recognizer, voice } model paths
 Writes the copy to OUT (the tool's output) unless `out` says otherwise.
 Prints one JSON line, { result: { frames, seconds, width, height, faces, blurred, kept,
@@ -29,21 +32,23 @@ agreed_faces, pictures_without_a_face, agreed_voices, silenced, silenced_seconds
 """
 import importlib.util
 import json
+import math
 import os
 import subprocess
 import sys
+from pathlib import Path
 
 import numpy as np
 import onnxruntime as ort
 from PIL import Image, ImageFilter
 sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
-from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
+from made_from import FFMPEG, IDENTITY, identity_of_file_bytes, record_made_from  # noqa: E402
 
 ort.set_default_logger_severity(3)
 
 SIDE = 640                       # YuNet 2023mar takes a fixed 640x640 picture
 STRIDES = (8, 16, 32)
-DETECTION = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'blur-detection.json')))  # score, tile, stride
+DETECTION = json.loads(Path(__file__).with_name('blur-detection.json').read_text(encoding='utf-8'))  # score, tile, stride
 NMS_IOU = 0.3
 KEEP_BLURRED_FRAMES = 6          # frames a face stays blurred after it was last seen
 RECOGNIZE_EVERY = 15             # frames between recognizing the same tracked face again
@@ -282,10 +287,209 @@ def probe(path):
     return int(stream['width']), int(stream['height']), fps or 30.0, float(info.get('format', {}).get('duration') or 0)
 
 
+def file_stamp(path):
+    stat = Path(path).stat()
+    return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns
+
+
+def checked_identity(path):
+    before = file_stamp(path)
+    identity = identity_of_file_bytes(path)
+    if file_stamp(path) != before:
+        raise ValueError('A person-track input changed while its identity was read.')
+    return identity, before
+
+
+def same_file(first, second):
+    return (Path(first).resolve() == Path(second).resolve()
+            or Path(first).exists() and Path(second).exists() and os.path.samefile(first, second))
+
+
+def mask_reader(path):
+    # One decoder thread per active track; masks are streamed, never collected as a whole video in memory.
+    return subprocess.Popen([FFMPEG, '-v', 'error', '-xerror', '-threads', '1', '-i', str(path), '-map', '0:v:0',
+                             '-vsync', '0', '-f', 'rawvideo', '-pix_fmt', 'gray', '-'],
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+
+def read_mask_frame(reader, width, height, pixels):
+    raw = reader.stdout.read(width * height)
+    if len(raw) != width * height:
+        raise ValueError('A person mask is missing a decoded frame. Regenerate it with the existing tracker.')
+    mask = np.frombuffer(raw, dtype=np.uint8).reshape(height, width)
+    if np.any((mask != 0) & (mask != 255)) or int(np.count_nonzero(mask)) != pixels or pixels == 0:
+        raise ValueError('A person mask is empty, nonbinary or differs from its tracker result. Regenerate it.')
+    return mask
+
+
+def finish_mask_reader(reader):
+    extra = reader.stdout.read(1)
+    if extra:
+        stop_mask_reader(reader)
+        raise ValueError('A person mask has extra decoded frames.')
+    error = reader.stderr.read().decode('utf-8', errors='replace')
+    code = reader.wait()
+    reader.stdout.close()
+    reader.stderr.close()
+    if code or error.strip():
+        raise ValueError('A person mask has extra frames or a decode error: ' + error.strip()[:200])
+
+
+def stop_mask_reader(reader):
+    if reader.poll() is None:
+        reader.terminate()
+    for pipe in (reader.stdout, reader.stderr):
+        if pipe is not None and not pipe.closed:
+            pipe.close()
+    try:
+        reader.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        reader.kill()
+        reader.wait()
+
+
+def blur_person_mask(frame, mask):
+    """Blur the entire tracked silhouette, including raised arms and a turned head, preserving every outside pixel.
+
+    No head position is guessed from a fraction of the body's height. The track still needs visual coverage review.
+    """
+    height, width = frame.shape[:2]
+    selected = np.asarray(Image.fromarray(mask).resize((width, height), Image.Resampling.NEAREST)) > 0
+    ys, xs = np.nonzero(selected)
+    if not len(xs):
+        raise ValueError('The person mask has no foreground after mapping to the source picture.')
+    hidden = frame.copy()
+    blur(hidden, [int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1])
+    frame[selected] = hidden[selected]
+
+
+class PersonTracks:
+    """A consumer of the existing SAM tracker result and mask video, with a checked source-frame binding.
+
+    Frames stay on their original indices. A 12-fps track cannot cover a 24-fps source; regenerate with the source rate.
+    Matroska masks have millisecond timestamps, so grid checks allow at most one millisecond, always below half a frame.
+    Legacy unbound masks, gaps and empty foreground are refused rather than treated as permission to show a person.
+    """
+    def __init__(self, video, tracks, out):
+        if not isinstance(tracks, list) or not tracks or len(tracks) > 50:
+            raise ValueError('person_tracks must contain one to 50 existing tracker results and masks.')
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'read-a-videos-shape' / 'do-work'))
+        from read_videos_shape import probe_frame_grid
+        self.grid = probe_frame_grid(video, .001)
+        self.video, self.source_identity, self.source_stamp = video, *checked_identity(video)
+        self.items = []
+        self.applied = 0
+        self.inputs = [{'path': video, 'identity': self.source_identity}]
+        self.tolerance = min(.001, .1 / self.grid['fps'])
+        if same_file(out, video):
+            raise ValueError('The masked copy must not overwrite its source video.')
+        for entry in tracks:
+            if (not isinstance(entry, dict) or set(entry) != {'result', 'mask'}
+                    or any(not isinstance(entry[key], str) or not entry[key] for key in entry)):
+                raise ValueError('Each person track needs the existing tracker result.json and mask.mkv paths.')
+            if any(same_file(out, path) for path in entry.values()):
+                raise ValueError('The masked copy must not overwrite its tracking evidence.')
+            result_identity, result_stamp = checked_identity(entry['result'])
+            result = json.loads(Path(entry['result']).read_text(encoding='utf-8'))
+            if file_stamp(entry['result']) != result_stamp:
+                raise ValueError('A person-track result changed while it was read.')
+            if (not isinstance(result, dict)
+                    or not all(isinstance(result.get(key), str) and IDENTITY.fullmatch(result[key])
+                               for key in ('source_identity', 'mask_identity'))):
+                raise ValueError('This legacy mask is not bound to source bytes. Regenerate it with tool:track-a-selected-object-in-a-video.')
+            mask_identity, stamp = checked_identity(entry['mask'])
+            if result['source_identity'] != self.source_identity or result['mask_identity'] != mask_identity:
+                raise ValueError('The person track is not bound to these exact source and mask bytes.')
+            for key in ('start', 'end', 'fps'):
+                value = result.get(key)
+                if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+                    raise ValueError('The tracker result needs finite start, end and fps values.')
+            for key in ('width', 'height', 'frames'):
+                value = result.get(key)
+                if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+                    raise ValueError('The tracker result needs positive integer dimensions and frame count.')
+            if max(result['width'], result['height']) > 720 or result['frames'] > 901 or not 1 <= result['fps'] <= 30:
+                raise ValueError('The person mask is outside the existing tracker output limits.')
+            pixels = result.get('pixels')
+            if (not isinstance(pixels, list) or len(pixels) != result['frames']
+                    or any(isinstance(n, bool) or not isinstance(n, int) or not 0 < n <= result['width'] * result['height'] for n in pixels)):
+                raise ValueError('Every tracked person frame needs nonempty measured mask pixels; regenerate gaps.')
+            fps = self.grid['fps']
+            start, end = result['start'], result['end']
+            first, stop = round(start * fps), round(end * fps)
+            if (not 0 <= first < stop <= self.grid['frames'] or end - start > 30
+                    or abs(start - first / fps) > self.tolerance or abs(end - stop / fps) > self.tolerance
+                    or stop - first != result['frames'] or not math.isclose(result['fps'], fps, rel_tol=1e-6)):
+                raise ValueError(f'The person track must cover exact source frame boundaries at the source rate; regenerate without resampling with tool:track-a-selected-object-in-a-video --fps {fps:.12g}.')
+            grid = probe_frame_grid(entry['mask'], self.tolerance)
+            if (grid['width'] != result['width'] or grid['height'] != result['height']
+                    or grid['frames'] != result['frames'] or not math.isclose(grid['fps'], fps, rel_tol=1e-6)
+                    or abs(grid['width'] * self.grid['height'] - grid['height'] * self.grid['width']) > max(self.grid['width'], self.grid['height'])):
+                raise ValueError('The decoded person mask differs in dimensions, aspect ratio, frame count or rate.')
+            reader = mask_reader(entry['mask'])
+            try:
+                for count in pixels:
+                    read_mask_frame(reader, grid['width'], grid['height'], count)
+                finish_mask_reader(reader)
+            finally:
+                if reader.poll() is None:
+                    stop_mask_reader(reader)
+            self.inputs.extend([{'path': entry['mask'], 'identity': mask_identity},
+                                {'path': entry['result'], 'identity': result_identity}])
+            self.items.append({'path': entry['mask'], 'stamp': stamp, 'result': result,
+                               'result_path': entry['result'], 'result_stamp': result_stamp,
+                               'first': first, 'stop': stop, 'next': first, 'reader': None})
+        self.ensure_unchanged()
+
+    def ensure_unchanged(self):
+        if file_stamp(self.video) != self.source_stamp or any(
+                file_stamp(item['path']) != item['stamp'] or file_stamp(item['result_path']) != item['result_stamp']
+                for item in self.items):
+            raise ValueError('A source, mask or result changed after its person-track evidence was checked.')
+
+    def apply(self, frame, index):
+        count = 0
+        for item in self.items:
+            if not item['first'] <= index < item['stop']:
+                continue
+            if index != item['next']:
+                raise ValueError('Person masks must be consumed on the exact source frame grid.')
+            if item['reader'] is None:
+                self.ensure_unchanged()
+                item['reader'] = mask_reader(item['path'])
+            result = item['result']
+            mask = read_mask_frame(item['reader'], result['width'], result['height'], result['pixels'][index - item['first']])
+            blur_person_mask(frame, mask)
+            item['next'] += 1
+            if item['next'] == item['stop']:
+                finish_mask_reader(item['reader'])
+                item['reader'] = None
+            count += 1
+        self.applied += count
+        return count
+
+    def finish(self, frames):
+        if frames != self.grid['frames'] or any(item['next'] != item['stop'] for item in self.items):
+            raise ValueError('The video ended before every checked person mask was consumed.')
+        self.ensure_unchanged()
+
+    def close(self):
+        for item in self.items:
+            if item['reader'] is not None:
+                stop_mask_reader(item['reader'])
+                item['reader'] = None
+
+    def record_output(self, path):
+        # Raw frames enter ffmpeg through a pipe. The tool itself records the checked masks/results that made those frames.
+        self.ensure_unchanged()
+        return record_made_from(path, tool='tool:blur-faces-not-agreed', recipe='tool:blur-faces-not-agreed', inputs=self.inputs)
+
+
 def main():
     asked = json.load(sys.stdin)
     models = {**MODELS, **(asked.get('models') or {})}
     out = asked.get('out') or OUT
+    person_tracks = PersonTracks(asked['video'], asked['person_tracks'], out) if asked.get('person_tracks') else None
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     faces = Faces(models['detector'], models['recognizer'])
     match = float(asked.get('match') or 0.363)
@@ -299,7 +503,8 @@ def main():
 
     width, height, fps, seconds = probe(asked['video'])
     size = width * height * 3
-    reader = subprocess.Popen([FFMPEG, '-v', 'error', '-i', asked['video'], '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE)
+    source_grid = ['-map', '0:v:0', '-vsync', '0'] if person_tracks else []
+    reader = subprocess.Popen([FFMPEG, '-v', 'error', '-i', asked['video'], *source_grid, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE)
     writer = subprocess.Popen([FFMPEG, '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{width}x{height}', '-r', f'{fps}', '-i', '-',
                                '-i', asked['video'], '-map', '0:v', '-map', '1:a?', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20',
                                '-pix_fmt', 'yuv420p', *sound, '-movflags', '+faststart', out], stdin=subprocess.PIPE)
@@ -311,48 +516,67 @@ def main():
     # detector misses is never shown. A frame counts as blurred when it has a blurred face or sits in one of these spans.
     unknown = [(float(first), float(last)) for first, last in asked.get('unknown_spans') or []]
     blurred_at = []
-    while True:
-        raw = reader.stdout.read(size)
-        if len(raw) < size:
-            break
-        frame = np.frombuffer(raw, dtype=np.uint8).reshape(height, width, 3).copy()
-        for face in faces.find(frame):
-            box = face[:4]
-            track = max(tracks, key=lambda t: iou(t['box'], box), default=None)
-            if track is None or iou(track['box'], box) < 0.3:
-                track = {'id': next_id, 'kept': False, 'recognized': -RECOGNIZE_EVERY}
-                next_id += 1
-                tracks.append(track)
-            track['box'], track['seen'] = box, frames
-            if frames - track['recognized'] >= RECOGNIZE_EVERY:
-                track['recognized'] = frames
-                track['kept'] = bool(len(agreed)) and float((agreed @ faces.print_of(frame, face)).max()) >= match
-        tracks = [track for track in tracks if frames - track['seen'] <= KEEP_BLURRED_FRAMES]
-        for track in tracks:
-            seen_ids.add(track['id'])
-            if track['kept']:
-                kept_ids.add(track['id'])
-            else:
-                blurred_ids.add(track['id'])
-                blur(frame, track['box'])
-        at = frames / fps
-        whole = any(first <= at <= last for first, last in unknown)
-        if whole:
-            blur(frame, [0, 0, width, height])
-        if whole or any(not track['kept'] for track in tracks):
-            blurred_at.append(at)
-        writer.stdin.write(frame.tobytes())
-        frames += 1
-    reader.wait()
-    writer.stdin.close()
-    if writer.wait() != 0:
+    try:
+        while True:
+            raw = reader.stdout.read(size)
+            if len(raw) < size:
+                if raw:
+                    raise ValueError('The source ended with an incomplete picture.')
+                break
+            frame = np.frombuffer(raw, dtype=np.uint8).reshape(height, width, 3).copy()
+            for face in faces.find(frame):
+                box = face[:4]
+                track = max(tracks, key=lambda t: iou(t['box'], box), default=None)
+                if track is None or iou(track['box'], box) < 0.3:
+                    track = {'id': next_id, 'kept': False, 'recognized': -RECOGNIZE_EVERY}
+                    next_id += 1
+                    tracks.append(track)
+                track['box'], track['seen'] = box, frames
+                if frames - track['recognized'] >= RECOGNIZE_EVERY:
+                    track['recognized'] = frames
+                    track['kept'] = bool(len(agreed)) and float((agreed @ faces.print_of(frame, face)).max()) >= match
+            tracks = [track for track in tracks if frames - track['seen'] <= KEEP_BLURRED_FRAMES]
+            for track in tracks:
+                seen_ids.add(track['id'])
+                if track['kept']:
+                    kept_ids.add(track['id'])
+                else:
+                    blurred_ids.add(track['id'])
+                    blur(frame, track['box'])
+            masked_people = person_tracks.apply(frame, frames) if person_tracks else 0
+            at = frames / fps
+            whole = any(first <= at <= last for first, last in unknown)
+            if whole:
+                blur(frame, [0, 0, width, height])
+            if whole or masked_people or any(not track['kept'] for track in tracks):
+                blurred_at.append(at)
+            writer.stdin.write(frame.tobytes())
+            frames += 1
+        if reader.wait() != 0:
+            raise ValueError('The source video could not be fully decoded.')
+        if person_tracks:
+            person_tracks.finish(frames)
+    finally:
+        reader.stdout.close()
+        if reader.poll() is None:
+            reader.terminate()
+            reader.wait()
+        writer.stdin.close()
+        writer_code = writer.wait()
+        if person_tracks:
+            person_tracks.close()
+    if writer_code != 0:
         raise SystemExit('The blurred copy could not be written.')
+    if person_tracks:
+        person_tracks.record_output(out)
     print(json.dumps({'result': {
         'frames': frames, 'seconds': seconds or frames / fps, 'width': width, 'height': height,
         'faces': len(seen_ids), 'blurred': len(blurred_ids), 'kept': len(kept_ids - blurred_ids),
         'agreed_faces': int(len(agreed)), 'pictures_without_a_face': without, 'agreed_voices': voices_used,
         'silenced': len(silenced), 'silenced_seconds': round(sum(last - first for first, last in silenced), 2), 'video_bytes': os.path.getsize(out),
         'blurred_spans': spans_of(blurred_at, 1 / fps), 'unknown_spans': [[first, last] for first, last in unknown],
+        'person_tracks': len(person_tracks.items) if person_tracks else 0,
+        'masked_person_frames': person_tracks.applied if person_tracks else 0,
     }}))
 
 

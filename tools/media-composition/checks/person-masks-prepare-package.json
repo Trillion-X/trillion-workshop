@@ -1,0 +1,34 @@
+{
+  "steps": [
+    {
+      "id": "locked-node-dependencies",
+      "run": [
+        "npm",
+        "ci",
+        "--ignore-scripts",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "seconds": 600
+    },
+    {
+      "id": "canonical-package-generation",
+      "run": [
+        "node",
+        "test-helpers/write-package-files.mjs"
+      ],
+      "seconds": 300
+    },
+    {
+      "id": "retain-generated-map-and-closure",
+      "run": [
+        "node",
+        "--input-type=module",
+        "-e",
+        "import assert from 'node:assert/strict'; import {execFileSync} from 'node:child_process'; import {constants,copyFileSync,readFileSync,writeFileSync} from 'node:fs'; import {join} from 'node:path'; import {createHash} from 'node:crypto'; import {makeHashCodeHexFromBytes} from './tools/content-identity/read-data/identity.mjs'; import {catalogueBlock,readReadme,spliceCatalogue} from './test-helpers/tool-catalogue.mjs'; const out=process.argv[1]; const bytes=readFileSync('package-files.json'); const map=JSON.parse(bytes); const id='tool:blur-faces-not-agreed'; const items=map[id]; assert.ok(Array.isArray(items)); const covers=(pkg,file)=>items.some(item=>item.package===pkg && item.at==='/opt/'+pkg && item.paths?.some(path=>path==='.' || file===path || file.startsWith(path+'/'))); for(const [pkg,file] of [['media-composition','do-work/blur-faces-not-agreed.py'],['content-identity','read-data/made_from.py'],['read-a-videos-shape','do-work/read_videos_shape.py']]) assert.ok(covers(pkg,file),pkg+'/'+file+' must be packed'); assert.ok(items.some(item=>item.packages?.includes('node_modules/@noble/hashes'))); const row=JSON.parse(readFileSync('tools/media-composition/records.json')).things.find(item=>item.payload?.id===id).payload; assert.equal(row.invoke.run[1],'/opt/media-composition/do-work/blur-faces-not-agreed.py'); for(const field of ['result','mask']) assert.equal(row.input_schema.properties.person_tracks.items.properties[field].format,'namespace-file'); const readme=readReadme(); assert.equal(spliceCatalogue(readme,catalogueBlock()),readme); const git=(...args)=>execFileSync('git',args,{encoding:'utf8'}).trim(); const copied=join(out,'generated-package-files.json'); copyFileSync('package-files.json',copied,constants.COPYFILE_EXCL); assert.deepEqual(readFileSync(copied),bytes); const receipt={kind:'person-mask-package-preparation',commit:git('rev-parse','HEAD'),origin_main:git('rev-parse','origin/main'),generator_blob:git('rev-parse','HEAD:test-helpers/write-package-files.mjs'),generated_file:copied,bytes:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex'),identity:makeHashCodeHexFromBytes(bytes),rows:Object.keys(map).length,tool:id,package_files:items,catalogue_current:true,nested_files_schema:true,model_inference:false,installed_or_live_verification:false}; writeFileSync(join(out,'person-mask-package-preparation.json'),JSON.stringify(receipt,null,2)+'\\n',{flag:'wx'}); console.log(JSON.stringify(receipt));",
+        "{out}"
+      ],
+      "seconds": 120
+    }
+  ]
+}

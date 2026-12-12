@@ -8,13 +8,14 @@
         "uses_tools": [
           "trillion-workshop/content-media-evidence",
           "trillion-workshop/record-voice-and-meetings",
-          "trillion-workshop/ui"
+          "trillion-workshop/ui",
+          "trillion-workshop/content-identity"
         ],
         "kind": "ai-tool-descriptor",
         "id": "tool:track-a-selected-object-in-a-video",
         "label": "Follow one thing I point at through a video clip and outline it in every frame (runs on your computer)",
         "job": "Follow an object or a person I pointed at through a clip and get its outline in every frame",
-        "description": "Takes a video, a stretch of up to 30 seconds, the second at which the person pointed, and one to 32 points on that frame, each marked as inside the object or outside it. It runs a point-prompted SAM 2 video model on the person's own computer and writes, in a new folder, a lossless grayscale mask video (mask.mkv), one mask picture and one transparent preview picture per frame, and result.json with how many pixels the object covers in each frame. A frame where the object is hidden has an empty mask: it is kept empty, not filled with a guess. If nothing is found at the pointed spot the run fails and says to choose another point. Frames never leave the computer, the model is read from the local cache and never downloaded, and the video is only read.",
+        "description": "Takes a video, a stretch of up to 30 seconds, the second at which the person pointed, and one to 32 points on that frame, each marked as inside the object or outside it. It runs a point-prompted SAM 2 video model on the person's own computer and writes, in a new folder, a lossless grayscale mask video (mask.mkv), one mask picture and one transparent preview picture per frame, and result.json with how many pixels the object covers in each frame. A frame where the object is hidden has an empty mask: it is kept empty, not filled with a guess. If nothing is found at the pointed spot the run fails and says to choose another point. Frames never leave the computer, the model is read from the local cache and never downloaded, and the video is only read. result.json also binds the exact source video and mask.mkv with canonical source_identity and mask_identity values. The source is checked again after tracking; changed bytes are refused. The existing made-from mechanism records result.json provenance. This is tracking evidence, not consent or a guarantee that the silhouette covers the intended person.",
         "status": "active",
         "input_schema": {
           "type": "object",
@@ -54,10 +55,10 @@
               "description": "JSON text: a list of {x, y, include} where x and y are 0 to 1 across and down the picture and include is true for a point inside the object and false for one outside it. At least one must be inside. Put where {points} is, which is inside single quotes."
             },
             "fps": {
-              "type": "integer",
+              "type": "number",
               "minimum": 1,
               "maximum": 30,
-              "description": "Masks per second, 12 if the person says nothing, put where {fps} is."
+              "description": "Masks per second, including a fractional source rate, 12 if unspecified. For privacy masking use the exact source frame rate and source-frame-aligned range; a resampled mask cannot establish every source frame."
             },
             "model": {
               "type": "string",
@@ -71,7 +72,7 @@
         },
         "output_schema": {
           "type": "object",
-          "description": "The last line the script prints: {\"result\": {start, end, fps, frames, width, height, selected_frame, pixels: [object pixels per frame], model}} or {\"error\": \"what to change\"}."
+          "description": "The last line the script prints: {\"result\": {start, end, fps, frames, width, height, selected_frame, pixels: [object pixels per frame], model, source_identity, mask_identity}} or {\"error\": \"what to change\"}."
         },
         "invoke": {
           "kind": "on-your-computer",
@@ -80,15 +81,15 @@
             "git clone https://github.com/Trillion-X/trillion-workshop.git",
             "install ffmpeg (brew install ffmpeg)",
             "python3 -m venv motion-env",
-            "motion-env/bin/python -m pip install numpy pillow torch transformers"
+            "motion-env/bin/python -m pip install numpy pillow torch transformers blake3"
           ],
           "run": "motion-env/bin/python trillion-workshop/tools/track-and-compare-movement/do-work/track_selected_object.py --video {video} --output {output} --start {start} --end {end} --time {time} --points '{points}' --fps {fps} --model {model} --device {device}",
           "needs": [
-            "python 3.10 or later with numpy, pillow, torch and a transformers release that has Sam2VideoModel",
+            "python 3.10 or later with numpy, pillow, blake3, torch and a transformers release that has Sam2VideoModel",
             "ffmpeg",
             "the SAM 2 video model (for example facebook/sam2.1-hiera-tiny, Apache-2.0) already in the local Hugging Face cache: the script runs offline, so fetch it once beforehand"
           ],
-          "say": "This runs on the person's own computer, never on Trillion. Ask which moment of the clip and which thing they mean; get a frame at that second, let them point at it (or read their point from what they said) and turn the point into x and y between 0 and 1, adding a point outside the object if it sits next to something similar. Run `run`, then read the last line. Tell the person how many frames were followed and in which frames the object is hidden (pixels 0). Say the outline can miss thin edges and never guarantees the same object after a long hiding."
+          "say": "This runs on the person's own computer, never on Trillion. Ask which moment of the clip and which thing they mean; get a frame at that second, let them point at it (or read their point from what they said) and turn the point into x and y between 0 and 1, adding a point outside the object if it sits next to something similar. Run `run`, then read the last line. Tell the person how many frames were followed and in which frames the object is hidden (pixels 0). Say the outline can miss thin edges and never guarantees the same object after a long hiding. For tool:blur-faces-not-agreed, use the exact source rate rather than the 12-fps default, choose source-frame boundaries, and keep both result.json and mask.mkv through Files. Legacy masks lack the byte binding and must be regenerated; do not add a claimed binding by hand."
         },
         "maker": "maker:track-and-compare-movement",
         "licence_class": "licence:maker-own",

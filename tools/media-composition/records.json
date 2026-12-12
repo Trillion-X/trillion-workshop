@@ -5561,7 +5561,7 @@
     "status": "active",
     "label": "Blur and silence everyone who has not agreed to be filmed",
     "job": "Make a copy of a video with every face blurred and every word silenced except those of the people who agreed to be filmed, before it is posted or shared",
-    "description": "Give video, a video in the person's files, and agreed, pictures of each person who agreed to be filmed (a clear picture of their face; the person themself included). Every face in every frame is found; a face that matches someone who agreed stays as it is, and every other face, including one it cannot be sure of, is blurred past recognition. Give agreed_voices too, a recording of each of them speaking, and every word said by anyone else is silenced, judged half a second at a time; without it the sound is copied unchanged. The original video is never changed. The copy is kept in the person's files under Made by tools, named by name when given. Returns how many faces were seen, blurred and kept, how much speech was silenced, and any agreed picture in which no face was found. Faces are found with YuNet and recognized with SFace (OpenCV Zoo) and voices told apart with CAM++, on the tool's own computer; nothing leaves it.",
+    "description": "Give video, a video in the person's files, and agreed, pictures of each person who agreed to be filmed (a clear picture of their face; the person themself included). Faces detected in each frame are matched; a face that matches someone who agreed stays as it is, and every other face, including one it cannot be sure of, is blurred past recognition. Give agreed_voices too, a recording of each of them speaking, and every word said by anyone else is silenced, judged half a second at a time; without agreed voices every stretch of speech is silenced. The original video is never changed. The copy is kept in the person's files under Made by tools, named by name when given. Returns how many faces were seen, blurred and kept, how much speech was silenced, and any agreed picture in which no face was found. Faces are found with YuNet and recognized with SFace (OpenCV Zoo) and voices told apart with CAM++, on the tool's own computer; nothing leaves it. Optional person_tracks takes the existing selected-object tracker result.json and mask.mkv, bound to these exact source and mask bytes. The whole supplied silhouette is blurred without guessing where its head lies. The existing face and speech rules still apply elsewhere, and the copy is encoded normally. Missing, empty, unbound or misaligned masks are refused before output. Regenerate legacy masks with the existing tracker at the source frame rate. Coverage still needs visual review; blurring grants no consent.",
     "input_schema": {
      "type": "object",
      "required": [
@@ -5622,6 +5622,31 @@
        "maxLength": 120,
        "description": "What to call the copy, like Serve practice without strangers",
        "x-free-text-because": "What to call the blurred copy this run makes: the name of the new file itself."
+      },
+      "person_tracks": {
+       "type": "array",
+       "maxItems": 50,
+       "items": {
+        "type": "object",
+        "required": [
+         "result",
+         "mask"
+        ],
+        "additionalProperties": false,
+        "properties": {
+         "result": {
+          "type": "string",
+          "format": "namespace-file",
+          "description": "The existing selected-object tracker result.json, with source_identity and mask_identity."
+         },
+         "mask": {
+          "type": "string",
+          "format": "namespace-file",
+          "description": "That result’s lossless mask.mkv; every supplied foreground pixel is blurred."
+         }
+        }
+       },
+       "description": "Tracked people to conceal, using their existing bound result and mask in Files. Each track must use the constant source frame rate (1 to 30 fps), cover up to 30 seconds on exact source-frame boundaries, retain its aspect ratio, and have a nonempty mask in every covered frame. Legacy, empty or incompatible evidence is refused; source bytes, faces and speech outside these tracks retain the existing rules."
       }
      }
     },
@@ -5692,6 +5717,23 @@
         "video_bytes": {
          "type": "integer",
          "minimum": 1
+        },
+        "person_tracks": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "masked_person_frames": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "blurred_spans": {
+         "type": "array",
+         "items": {
+          "type": "array",
+          "items": {
+           "type": "number"
+          }
+         }
         }
        }
       },
@@ -5759,6 +5801,20 @@
          "campplus-voice-model"
         ],
         "at": "/opt/models/campplus-voice"
+       },
+       {
+        "package": "read-a-videos-shape",
+        "paths": [
+         "do-work"
+        ],
+        "at": "/opt/read-a-videos-shape"
+       },
+       {
+        "package": "content-identity",
+        "paths": [
+         "read-data"
+        ],
+        "at": "/opt/content-identity"
        }
       ]
      },
@@ -5766,7 +5822,7 @@
      "stdout": "json",
      "run": [
       "python3",
-      "do-work/blur-faces-not-agreed.py"
+      "/opt/media-composition/do-work/blur-faces-not-agreed.py"
      ],
      "stdin": {
       "fill": {
@@ -5890,6 +5946,10 @@
       },
       "tolerance": 0
      }
+    ],
+    "uses_tools": [
+     "trillion-workshop/content-identity",
+     "trillion-workshop/read-a-videos-shape"
     ]
    }
   },

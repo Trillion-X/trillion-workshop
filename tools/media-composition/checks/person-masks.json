@@ -1,0 +1,63 @@
+{
+  "steps": [
+    {
+      "id": "locked-node-dependencies",
+      "run": [
+        "npm",
+        "ci",
+        "--ignore-scripts",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "seconds": 600
+    },
+    {
+      "id": "canonical-package-map",
+      "run": [
+        "node",
+        "test-helpers/write-package-files.mjs",
+        "--check"
+      ],
+      "seconds": 300
+    },
+    {
+      "id": "tool-kit-contract",
+      "run": [
+        "node",
+        "test-helpers/every-item-kit.mjs"
+      ],
+      "seconds": 120
+    },
+    {
+      "id": "canonical-catalogue",
+      "run": [
+        "node",
+        "--test",
+        "test/tool-catalogue-is-current.test.mjs"
+      ],
+      "seconds": 120
+    },
+    {
+      "id": "owned-python-test-profile",
+      "run": [
+        "node",
+        "test-helpers/python-environment.mjs",
+        "setup",
+        "default"
+      ],
+      "seconds": 300
+    },
+    {
+      "id": "person-mask-source-and-packed-layout",
+      "run": [
+        "node",
+        "--test",
+        "--test-concurrency=1",
+        "--test-reporter=tap",
+        "--test-reporter-destination={out}/person-masks.tap",
+        "tools/media-composition/test/person-mask.test.mjs"
+      ],
+      "seconds": 300
+    }
+  ]
+}
