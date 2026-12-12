@@ -1675,11 +1675,19 @@ export async function makeVersionFromHead({ request: given, out }, {
   if (existsSync(out) && readdirSync(out).length) refuse('The output folder is not empty; give a new folder.');
   const started = Date.now();
   const made = await Promise.all(request.corrections.map(correction => versionOfCorrection(request, correction, out, { keeper, toolCall, merge, heldInFiles })));
-  const merging = Date.now();
+  const only = made.length === 1 ? made[0] : null;
   const refs = made.map(correction => correction.ref);
+  // An experiment stays on its try ref and main does not move (merge: false): one correction answers its own version on it.
+  if (request.merge === false) {
+    return {
+      ok: true, status: 'versions_made_on_try_refs', version: only?.version ?? null, ref: only?.ref ?? null, fast_forward: null,
+      corrections: made.map(({ timeline, ...rest }) => rest), merge_seconds: 0, seconds: secondsSince(started),
+      edit: only?.edit ?? null, receipt: only?.plan_file ?? null, plan_file: only?.plan_file ?? null, timeline: only?.timeline ?? null,
+    };
+  }
+  const merging = Date.now();
   const merged = await merge({ database: request.database, thing: request.thing, by: request.by, run: request.run, op: 'merge', from: refs,
     into: 'main', required: refs, rules_from: request.rules_from, why: request.why ?? `corrections ${refs.join(', ')} onto main` }, toolCall);
-  const only = made.length === 1 ? made[0] : null;
   return {
     ok: true, status: 'version_made', version: merged.version, ref: 'main', fast_forward: merged.fast_forward ?? null,
     corrections: made.map(({ timeline, ...rest }) => rest), merge_seconds: secondsSince(merging), seconds: secondsSince(started),
