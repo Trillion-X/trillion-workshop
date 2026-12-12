@@ -277,6 +277,36 @@ test('a plan unpacks the edited row and runs the computer\'s own plan with the h
   await assert.rejects(applyARow(request(), { plan: true }, { ...deps, checkApplyProtocol: async () => ({}) }), /cannot plan an apply/);
 });
 
+test('differences reads the edited row through its original renderer, without a hold, row write or probe', async () => {
+  const { deps, seen } = world(), operations = [];
+  const differences = [{ path: '/etc/extra.conf', reason: 'existing difference' }];
+  deps.holdRow = async () => { throw new Error('a differences read holds no row'); };
+  deps.checkApplyProtocol = async () => ({ computerRowDifferences: () => {} });
+  deps.runApply = async ({ requestFile, held, operation }) => {
+    operations.push(operation);
+    seen.applied.push({ request: JSON.parse(readFileSync(requestFile, 'utf8')), held });
+    return { exit: 0, receipt: { differences } };
+  };
+  const { code, summary } = await applyARow(request(), { differences: true }, deps);
+  assert.equal(code, 0);assert.equal(summary.read_only, true);assert.equal(summary.operation, 'differences');
+  assert.deepEqual(summary.differences, differences);assert.deepEqual(operations, ['differences']);
+  assert.deepEqual([seen.writes.length, seen.probes.length, seen.archived.length], [0, 0, 1]);
+  assert.equal(JSON.parse(readFileSync(seen.applied[0].request.computer_row_file, 'utf8')).runs.units[1].source.commit, NEW);
+});
+
+test('differences refuses stale requests, unsupported renderers and unreadable answers without applying', async () => {
+  for (const fault of ['stale', 'renderer', 'exit', 'malformed']) {
+    const { deps, seen } = world();
+    deps.holdRow = async () => { throw new Error('no hold'); };
+    deps.checkApplyProtocol = async () => fault === 'renderer' ? {} : { computerRowDifferences: () => {} };
+    deps.runApply = async ({ operation }) => { assert.equal(operation, 'differences');return { exit: fault === 'exit' ? 1 : 0, receipt: fault === 'malformed' ? {} : { differences: [] } }; };
+    const wanted = request();if (fault === 'stale') wanted.edits[0].from = NEW;
+    await assert.rejects(applyARow(wanted, { differences: true }, deps));
+    assert.deepEqual([seen.writes.length, seen.probes.length], [0, 0]);
+  }
+  await assert.rejects(applyARow(request(), { differences: true, plan: true }, world().deps), /one read-only/);
+});
+
 test('a row that records no commit is applied and then records the commit it was rendered from, in the same write', async () => {
   const { deps, seen, log } = world({ exit: 0 });
   const { summary } = await applyARow(request(), {}, deps);
