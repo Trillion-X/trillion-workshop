@@ -77,6 +77,8 @@
         "tools/play-an-edit-from-its-recipe/test/comment-target-retry.test.mjs",
         "tools/play-an-edit-from-its-recipe/test/comment-progress-refresh.test.mjs",
         "tools/play-an-edit-from-its-recipe/test/comment-cache-http.test.mjs",
+        "tools/play-an-edit-from-its-recipe/test/measured-check-intervals.test.mjs",
+        "tools/play-an-edit-from-its-recipe/test/measured-check-intervals-refresh.test.mjs",
         "tools/play-an-edit-from-its-recipe/test/feedback-retry-sql.test.mjs",
         "tools/play-an-edit-from-its-recipe/test/version-choices.test.mjs",
         "tools/play-an-edit-from-its-recipe/test/timed-feedback-order.test.mjs",

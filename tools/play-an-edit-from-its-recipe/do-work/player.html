@@ -75,6 +75,9 @@
   .moments span { position: absolute; }
   .moments .said { width: 8px; height: 8px; margin-left: -4px; transform: rotate(45deg); background: var(--ink); }
   .moments { position: absolute; left: 0; right: 0; top: -9px; height: 0; pointer-events: none; }
+  .moments .failed-range { top: 3px; height: 4px; border-radius: 2px; background: var(--failed); }
+  .moments .failed-interval { position: absolute; left: 50%; top: -10px; width: 100%; min-width: 24px; height: 24px; transform: translateX(-50%); margin: 0; padding: 0; border: 0; border-radius: 2px; background: transparent; pointer-events: auto; cursor: pointer; }
+  .moments .failed-interval:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
   /* Comment: one icon on the full view. It opens a sheet with a box for the words and a send icon; the icon says by its look
      whether the comment was kept (a check) or not (the mark), and nothing is written on the screen. */
@@ -641,18 +644,79 @@ async function full() {
   // video, drawn by the task page's own mount (window.mountStages, pages/stages.js) over /stages.json.
   async function showMaking() {
     const mine = ++makingGeneration, head = plan.head, duration = total;
+    const moments = $('moments');
+    // A marker belongs to the picture being displayed. Keep a valid same-view read through a refresh failure, but remove
+    // the old view's marks as soon as a media handoff commits, before the new evidence read has answered.
+    if (moments.dataset.version !== head) {
+      const focused = document.activeElement?.dataset?.interval && moments.contains(document.activeElement);
+      moments.replaceChildren(); moments.dataset.version = head;
+      if (focused) $('scrub').focus();
+    }
     unmountStages?.();
-    unmountStages = window.mountStages?.($('stages-view'), { dataUrl: at('stages.json', `version=${encodeURIComponent(head)}`), seenKey: `stages-${piece}`, intervalMs: 15000 }) ?? null;
-    let making;
-    try { making = await (await fetch(at('progress.json', `version=${encodeURIComponent(head)}`))).json(); } catch { return; }
-    if (mine !== makingGeneration || head !== plan.head) return;
-    if (!Array.isArray(making?.feedback)) return;
-    $('moments').replaceChildren(...making.feedback.filter(item => item.version === head && Number.isFinite(item.seconds) && duration > 0).map(item => {
-      const said = make('span', { className: 'said' });
-      said.setAttribute('aria-hidden', 'true');
-      said.style.left = `${Math.min(100, (item.seconds / duration) * 100)}%`;
-      return said;
-    }));
+    let active = true, reading = null, shown = null;
+    const readMarks = () => {
+      if (!active) return Promise.resolve();
+      if (reading) return reading;
+      reading = (async () => {
+        let making;
+        try {
+          const response = await fetch(at('progress.json', `version=${encodeURIComponent(head)}`), { cache: 'no-store', credentials: 'same-origin' });
+          if (!response.ok) return;
+          making = await response.json();
+        } catch { return; }
+        if (!active || mine !== makingGeneration || head !== plan.head) return;
+        if (making?.piece !== piece || making.version !== head) return;
+        const ranges = [];
+        for (const check of Array.isArray(making.checks) ? making.checks : []) {
+          if (check?.state !== 'failed' || typeof check.check !== 'string' || !Array.isArray(check.spans)) continue;
+          for (const span of check.spans) {
+            if (!(span?.passed === false && Number.isFinite(duration) && duration > 0 && Number.isFinite(span.start_s) && Number.isFinite(span.end_s)
+              && span.start_s >= 0 && span.end_s > span.start_s && span.end_s <= duration)) continue;
+            ranges.push({ check: check.check, start_s: span.start_s, end_s: span.end_s });
+          }
+        }
+        const feedback = (Array.isArray(making.feedback) ? making.feedback : []).filter(item => item?.version === head && Number.isFinite(item.seconds) && duration > 0)
+          .map(item => ({ id: item.id, seconds: item.seconds }));
+        const next = JSON.stringify([ranges, feedback]);
+        if (next === shown) return; // An unchanged polling reply must not remove a focused keyboard control.
+        const focused = document.activeElement && moments.contains(document.activeElement) ? document.activeElement.dataset.interval : null;
+        const buttons = [];
+        const intervals = ranges.map(span => {
+          const range = make('span', { className: 'failed-range' });
+          range.style.left = `${(span.start_s / duration) * 100}%`;
+          range.style.width = `${((span.end_s - span.start_s) / duration) * 100}%`;
+          const failed = make('button', { className: 'failed-interval', type: 'button' });
+          failed.dataset.interval = JSON.stringify([head, span.check, span.start_s, span.end_s]);
+          failed.setAttribute('aria-label', `${span.check.replace(/[-_]+/g, ' ')}: failed from ${span.start_s} to ${span.end_s} seconds`);
+          failed.addEventListener('click', () => { if (head === plan.head && following.version() === head) main.currentTime = span.start_s; });
+          range.append(failed); buttons.push(failed); return range;
+        });
+        moments.replaceChildren(...intervals, ...feedback.map(item => {
+          const said = make('span', { className: 'said' });
+          said.setAttribute('aria-hidden', 'true');
+          said.style.left = `${Math.min(100, (item.seconds / duration) * 100)}%`;
+          return said;
+        }));
+        shown = next;
+        if (focused) (buttons.find(button => button.dataset.interval === focused) ?? $('scrub')).focus();
+      })().finally(() => { reading = null; });
+      return reading;
+    };
+    const initial = readMarks();
+    // Reuse the task page's visible-tab, non-overlapping polling lifecycle. A new verdict on this same version refreshes
+    // the scrub strip in that cycle too; a slow/failed progress source never creates a second independent timer.
+    const stop = window.mountStages?.($('stages-view'), {
+      dataUrl: at('stages.json', `version=${encodeURIComponent(head)}`), seenKey: `stages-${piece}`, intervalMs: 15000,
+      ask: async url => {
+        if (!active) throw new Error('The video view has changed.');
+        readMarks().catch(() => {});
+        const response = await fetch(url, { cache: 'no-store', credentials: 'same-origin' });
+        if (!response.ok) throw new Error(String(response.status));
+        return response.text();
+      },
+    });
+    unmountStages = () => { active = false; stop?.(); };
+    await initial;
   }
   showMaking();
 
