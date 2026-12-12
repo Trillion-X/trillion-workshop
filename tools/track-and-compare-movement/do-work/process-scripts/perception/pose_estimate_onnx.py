@@ -41,6 +41,7 @@ sys.path.insert(0, str(_HERE))                       # tools/motion (pose_estima
 sys.path.insert(0, str(_HERE.parent / "match"))      # tools/match  (pose_schema, pose_onnx)
 from pose_estimate import fingerprint, full_content_md5, _cache_valid   # SSOT helpers
 from pose_schema import COCO as COCO17, canonicalize_pose_track          # SSOT (iter75)
+from pose_source import content_digest                                 # full byte binding shared with avatar consumers
 import pose_onnx
 
 from model_location import model_path               # where the models are found at run time (never a tracked link)
@@ -251,7 +252,8 @@ def main() -> int:
         source_record = {"source_identity": a.source_identity, "source_fingerprint": a.source_identity,
                          "frame_limit": a.max_frames}
     else:
-        source_record = {"source_fingerprint": fingerprint(a.video), "content_md5": full_content_md5(a.video)}
+        source_record = {"source_fingerprint": fingerprint(a.video), "content_md5": full_content_md5(a.video),
+                         "content_digest": content_digest(a.video)}
 
     # cache: reuse ONLY a pose of the SAME video CONTENT by the SAME checkpoint (iter117 discipline)
     if not limits and not a.no_cache and os.path.exists(a.out):
@@ -266,7 +268,8 @@ def main() -> int:
                     and previous_video.get("frame_limit") == a.max_frames
                 )
             else:
-                cached = _cache_valid(prev, source_record["content_md5"], a.checkpoint)
+                cached = (_cache_valid(prev, source_record["content_md5"], a.checkpoint)
+                          and prev.get("video", {}).get("content_digest") == source_record["content_digest"])
             if cached:
                 log(f"cache hit -> {a.out} ({sum(len(p['frames']) for p in prev.get('persons',[]))} person-frames)")
                 return 0
@@ -302,6 +305,9 @@ def main() -> int:
         nframes = i + 1
         if i and i % 60 == 0:
             log(f"  {i} frames, {len(persons)} persons, {nframes/(time.time()-t0):.1f} fps")
+
+    if not a.media_url and content_digest(a.video) != source_record["content_digest"]:
+        raise RuntimeError("source video bytes changed during pose estimation; no track was written")
 
     out = {
         "schema": "pose.keypoints.v1",

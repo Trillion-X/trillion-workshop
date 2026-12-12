@@ -23,7 +23,6 @@ The last line printed is {"result": {...}} or {"error": "what to change"}.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
 import sys
@@ -33,6 +32,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "read-data"))
 from pose_schema import COCO, canonicalize_pose_track  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).resolve().parent / "process-scripts" / "perception"))
+from pose_source import content_digest  # noqa: E402  shared full-source identity; re-exported for existing consumers
+
 
 def log(message):
     print(f"[pose] {message}", file=sys.stderr, flush=True)
@@ -41,15 +43,6 @@ def log(message):
 def refuse(message, code=2):
     print(json.dumps({"error": message}))
     return code
-
-
-def content_digest(path):
-    """A digest of every byte of the file: two videos share one only when they are the same bytes."""
-    digest = hashlib.blake2b(digest_size=32)
-    with open(path, "rb") as handle:
-        for chunk in iter(lambda: handle.read(1 << 20), b""):
-            digest.update(chunk)
-    return "blake2b:" + digest.hexdigest()
 
 
 def cache_valid(previous, digest, checkpoint):
