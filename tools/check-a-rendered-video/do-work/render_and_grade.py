@@ -50,6 +50,16 @@ def timing_rows(value):
 def render_seconds_per_second(c, rows, seconds):
     if not isinstance(seconds, (int, float)) or seconds <= 0:
         raise Unmeasurable('the piece has no length, so seconds of render for each second of piece cannot be read')
+    if ('phase' in c) == ('step' in c):
+        raise Unmeasurable('name the render by exactly one of phase (a regular expression over the engine phases) or step (a step id a program writes its own timing under)')
+    if 'step' in c:
+        # a program step that keeps its own timing writes {kind: "program", step, timing_ms} to the run's timings (checks#version-preview does); the engine's
+        # own phase line for the same step carries no step id, so it is never read for a step
+        found = [r for r in rows if isinstance(r, dict) and r.get('kind') == 'program' and r.get('step') == c['step'] and isinstance(r.get('timing_ms'), (int, float))]
+        if not found:
+            raise Unmeasurable(f"the run's timings hold no program line for step {c['step']!r}, so its render time was not recorded (a step that failed writes none)")
+        spent = sum(r['timing_ms'] for r in found) / 1000
+        return round(spent / seconds, 3), {'render_s': round(spent, 3), 'piece_s': round(seconds, 3), 'step': c['step'], 'lines': len(found)}
     pattern = re.compile(c['phase'], re.I)
     phases = [r for r in rows if isinstance(r, dict) and r.get('kind') == 'phase' and isinstance(r.get('ms'), (int, float))
               and pattern.search(str(r.get('what', '')))]
