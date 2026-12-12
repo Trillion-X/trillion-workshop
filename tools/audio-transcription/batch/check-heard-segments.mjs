@@ -16,7 +16,16 @@ export function checkHeardSegments(heard, requireWords = false) {
   for (const segment of heard.segments) {
     if (typeof segment?.text !== 'string') throw new Error('Invalid hearing segment text; existing transcript left unchanged.');
     const text = segment.text.trim();
-    if (!text) continue;
+    if (!text) {
+      // Blank segment text must not conceal measured lexical words or malformed word data.
+      if (segment.words != null && (!Array.isArray(segment.words) || segment.words.some(word => {
+        const raw = word?.word ?? word?.text;
+        return typeof raw !== 'string' || raw.trim() !== '';
+      }))) {
+        throw new Error('Blank hearing segment contains unaccounted word data; existing transcript left unchanged.');
+      }
+      continue;
+    }
     if (!span(segment.start, segment.end, true)) throw new Error('Invalid hearing segment timing; existing transcript left unchanged.');
     if (segment.end > heard.duration) throw new Error('Hearing segment exceeds measured hearing duration; existing transcript left unchanged.');
     if (segment.words != null && !Array.isArray(segment.words)) throw new Error('Invalid hearing word array; existing transcript left unchanged.');
