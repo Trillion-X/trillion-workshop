@@ -378,10 +378,13 @@ export async function add(input: AddInput, { reuseHeldDependencies = false } = {
         // before reusing a copy; otherwise a newly executable file (or a removed
         // executable bit) would silently keep the old runtime behavior.
         const verifyModes = same && line.copied_at_commit !== wanted.commit;
+        // For a legacy record at the exact same revision, the pinned tree is
+        // also its original mode baseline. Check it without rewriting the record.
+        const recoverModes = same && line.copied_at_commit === wanted.commit && line.executable_files === undefined;
         const compatibleDependency = !same && wanted !== root && line.synced && line.files && line.copied_at_files_blake3
           && identityOfDigests(line.files) === line.copied_at_files_blake3
           && line.source?.repo === source.repo && line.source?.path === source.path;
-        if (!held && clean && (verifyModes || compatibleDependency)) {
+        if (!held && clean && (verifyModes || compatibleDependency || recoverModes)) {
           let fetched: Fetched;
           try { fetched = fetchFolder(wanted); } catch (error) { refused.push(fetchRefusal(wanted.folder, error)); continue; }
           if (wanted.files_blake3 !== null && fetched.files_blake3 !== wanted.files_blake3) {
@@ -392,11 +395,23 @@ export async function add(input: AddInput, { reuseHeldDependencies = false } = {
           if (!same) same = canonicalJson(runtime(line.files!)) === canonicalJson(runtime(fetched.digests));
           if (same) {
             const modes = new Map(fetched.files.map(([path, , executable]) => [path, executable]));
-            const retained = Object.keys(line.files ?? {}).filter(path => wanted === root || !isTestFile(path));
-            // Older records without a mode baseline must use the existing sync
-            // owner, which recovers original Git modes, rather than guess.
-            same = line.files !== undefined && line.executable_files !== undefined &&
-              retained.every(path => modes.get(path) === line.executable_files!.includes(path));
+            const retained = Object.keys(line.files ?? {}).filter(path => recoverModes || wanted === root || !isTestFile(path));
+            if (recoverModes) {
+              // The original bytes must still be the bytes named by the record.
+              // Compare every retained file, including its executable bit, with
+              // the original pinned tree, not with a newer candidate's modes.
+              same = line.files !== undefined && identityOfDigests(line.files) === line.copied_at_files_blake3 &&
+                retained.every(path => fetched.digests[path] === line.files![path] && modes.has(path));
+              if (same && retained.some(path => modes.get(path) !== Boolean(lstatSync(join(here, path)).mode & 0o111))) {
+                refused.push({ tool: wanted.folder, why: 'edited-copy', said: `${here} has an execution mode different from its pinned original; nothing was written.` });
+                continue;
+              }
+            } else {
+              // Across revisions a legacy record needs the existing sync owner
+              // to recover its original modes; the new tree is not that baseline.
+              same = line.files !== undefined && line.executable_files !== undefined &&
+                retained.every(path => modes.get(path) === line.executable_files!.includes(path));
+            }
           }
         }
         if (same && clean) {
