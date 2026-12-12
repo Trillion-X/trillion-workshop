@@ -166,6 +166,10 @@
               "type": "string",
               "description": "Optional (add --pass-keys URL, and --pass-issuer and --pass-audience): the https address of the front door sign-in's public key list. Every request must then carry that sign-in's session pass (Authorization: Bearer), checked by signature; a comment names the pass's person. For a player a front door on another computer passes requests to."
             },
+            "pass_admit": {
+              "type": "string",
+              "description": "Optional (add --pass-admit EMAILS, with pass_keys): the comma-separated email addresses admitted; a pass must name one of them and say the address is proven, otherwise the request is answered 401."
+            },
             "person_header": {
               "type": "string",
               "description": "Optional (add --person-header NAME, with feedback_database): the header the front door sets after sign-in to name the person; a comment without it keeps nothing."

@@ -7,8 +7,9 @@ function reply(structuredContent, { ok = true, status = 200 } = {}) {
 }
 
 /** options: recipe (the recipe exists), waiterOn, wakeListRefusal (the detail a refused wake:list gives), rows (the SQL rows),
+ *  sql (a function (sql, params) answering the rows of a statement, or undefined to fall through to the defaults),
  *  arrive (what wake:arrive answers; by default a kept fact one wake hears). */
-export function fakeDoor({ recipe = true, waiterOn = true, wakeListRefusal = null, rows = [], wakes, wakeNext = null, arrive = { kept: true, heard_by: 1, starts: 'now' } } = {}) {
+export function fakeDoor({ recipe = true, waiterOn = true, wakeListRefusal = null, rows = [], wakes, wakeNext = null, sql: sqlHook = null, arrive = { kept: true, heard_by: 1, starts: 'now' } } = {}) {
   const calls = [];
   // The rows an UPDATE returns are the withdrawn ids; a read of a run's envelope returns the rows the options give.
   const sqlAnswer = sql => (sql.includes("set status = 'Withdrawn'") ? [] : null);
@@ -27,7 +28,8 @@ export function fakeDoor({ recipe = true, waiterOn = true, wakeListRefusal = nul
     if (method === 'tools:run' && input.tool === 'tool:run-sql-in-my-database') {
       const { sql, params } = input.input;
       if (sql.startsWith('select recipe from workflow_recipes')) return reply({ exit_code: 0, result: { rows: recipe ? [{ recipe: params[0] }] : [] } });
-      return reply({ exit_code: 0, result: { rows: sqlAnswer(sql) ?? rows } });
+      const hooked = sqlHook?.(sql, params);
+      return reply({ exit_code: 0, result: { rows: hooked ?? sqlAnswer(sql) ?? rows } });
     }
     throw new Error(`the fake door has no answer for ${method} ${input?.tool ?? ''}`);
   };

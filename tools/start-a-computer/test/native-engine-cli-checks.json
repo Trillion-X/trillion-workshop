@@ -1,0 +1,26 @@
+{
+  "steps": [
+    {
+      "id": "locked-install",
+      "run": [
+        "npm",
+        "ci",
+        "--ignore-scripts",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "seconds": 600
+    },
+    {
+      "id": "actual-cli",
+      "run": [
+        "node",
+        "--test",
+        "--test-reporter=tap",
+        "--test-reporter-destination={out}/native-cli.tap",
+        "tools/start-a-computer/test/native-engine-cli.test.mjs"
+      ],
+      "seconds": 120
+    }
+  ]
+}

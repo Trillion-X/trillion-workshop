@@ -531,3 +531,28 @@ sends to the lead) chained by `always` edges, and leaves out a step the recorder
 A path with nothing to draft keeps no row. Recording a path again updates its Draft while the Draft keeps every step it had;
 a Draft that was promoted is never overwritten. `match` counts the steps to draft without the read steps. Apply with
 `do-work/correct-checks-read-bindings.mjs --correction the-recorded-path-drafter-keeps-one-draft-per-path --database D --by ACTOR`.
+
+`checks-gather-hands-the-versions-plan.json` (2026-12-12) adds the version's plan to the request `checks#gather` builds: the player writes the version's `plan.json` (`src/rebuild/timeline/plan.json` in its file map) beside its preview as the part `plan`, and gather hands it to tool:measure-a-cut-against-its-limits as `version_plan`, where `same_recording_framing` reads each segment's `composition` as the reason its recording is framed as it is. Applied by `do-work/correct-checks-read-bindings.mjs`; the corrected step hash is proved with `correctedDefinition` (changes once, nothing on a second apply).
+
+Withdrawn is a kept task status (Dec 12 2026). `consent-stack-keeps-the-withdrawn-status.json`
+(workflow:make-a-database-for-each-pursuit, step `consent-stack`): the status list every pursuit database is made with
+(`task_statuses`, inserted by the step's SQL, which `sql/consent-stack.sql` is the byte-for-byte copy of) had no `Withdrawn`
+row, so `tool:workflow-run-cancel` could not withdraw a task: its write failed on the foreign key
+`calendar_tasks_status_is_a_kept_status`. The row is added beside `Landed, not live` (mark todo, closed, not done, place 12) and the
+file is regenerated from it. The cancel tool carries no insert of its own. Applied with
+`do-work/correct-checks-read-bindings.mjs --correction consent-stack-keeps-the-withdrawn-status --database D --by ACTOR`;
+applying it again changes nothing. A database made before this still needs the row once.
+
+The Pikzels credits gate reads the account through `workspace_read` (Dec 12 2026).
+`pikzels-budget-reads-the-account-through-workspace-read.json` (workflow:make-one-piece-of-content-from-audience-to-publish, step
+`titles-and-hooks#pikzels-budget`): the Pikzels server (https://api.pikzels.com/mcp) folded its read tools into one tool,
+`workspace_read`, called with `{request: {operation}}` (account_get, chat_list, persona_list, style_list, ...). The step called a tool
+named `account_get`, which the engine answers "No tool has this id on this computer", so it said remaining 0 and no paid cover
+was ever allowed. It now calls `workspace_read` with `operation: account_get`; the credits are still read from
+`structuredContent.credits`. Measured on this Mac after the correction: `{remaining: 1702, monthly_limit: 25000, spent: 605,
+credits: 1702}`. The content row is 1.9 MB, over the 1,114,112 bytes the engine door takes in one request, so
+`do-work/correct-checks-read-bindings.mjs` could not write it through the door; the record was applied by the same applier with
+`applyCorrection`'s `sqlRows` given the computer's own SQL reader (`sqlReader()` of `tools/run-sql-in-my-database`). The step's
+other words that name `account_get`, `persona_list`, `style_list` or `chat_list` (answerer instructions of `titles-and-hooks` and
+of workflow:choose-and-package-a-long-video-idea-then-read-where-viewers-leave) still name the old tool ids.
+

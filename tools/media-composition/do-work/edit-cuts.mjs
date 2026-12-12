@@ -36,14 +36,30 @@ export function secondsOf(segment, fps) {
   return (segment.out - (segment.in ?? 0)) / (segment.speed > 0 ? segment.speed : 1);
 }
 
+/**
+ * The fields of a clip or a split cell that set how its picture looks (its grade and the table it reads, its crop, and how it is
+ * placed in the frame). An export carries them under these names, so a reader compares them with the edit by name.
+ */
+export const LOOK_FIELDS = ['grade', 'grade_lut_ref', 'crop', 'crop_rect', 'reframe', 'framing'];
+
+/** The look fields an item holds, with the edit's own values; null when it holds none. */
+export function looksOf(item) {
+  const looks = Object.fromEntries(LOOK_FIELDS.filter(field => item[field] !== undefined).map(field => [field, item[field]]));
+  return Object.keys(looks).length ? looks : null;
+}
+
 /** The source ranges one segment shows: one for a clip, one per cell for a split, none for any other kind. */
 export function sourcesOf(segment) {
-  const range = item => ({
-    source: item.source,
-    ...(item.identity ? { identity: item.identity } : {}),
-    in: item.in ?? 0,
-    out: item.out,
-  });
+  const range = item => {
+    const looks = looksOf(item);
+    return {
+      source: item.source,
+      ...(item.identity ? { identity: item.identity } : {}),
+      in: item.in ?? 0,
+      out: item.out,
+      ...(looks ? { looks } : {}),
+    };
+  };
   if (segment.kind === 'clip') return [range(segment)];
   if (segment.kind === 'split') return (segment.sources ?? []).map(range);
   return [];

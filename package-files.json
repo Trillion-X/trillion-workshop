@@ -1354,6 +1354,15 @@
    "at": "/opt/shared-code"
   }
  ],
+ "tool:answer-an-original-workflow-step": [
+  {
+   "package": "read-an-original-workflow-context",
+   "paths": [
+    "do-work"
+   ],
+   "at": "/opt/read-an-original-workflow-context"
+  }
+ ],
  "tool:answer-in-a-community": [
   {
    "package": "form-groups-and-matches",
@@ -3578,6 +3587,15 @@
     "do-work/serve-sql-calls.mjs"
    ],
    "at": "/opt/run-sql-in-my-database"
+  }
+ ],
+ "tool:apply-a-native-engine-build": [
+  {
+   "package": "start-a-computer",
+   "paths": [
+    "do-work/native-engine-build.mjs"
+   ],
+   "at": "/opt/start-a-computer"
   }
  ],
  "tool:apply-a-pair-state-message": [
@@ -24313,6 +24331,13 @@
    "at": "/opt/node_modules/@noble/hashes"
   },
   {
+   "package": "content-identity",
+   "paths": [
+    "read-data/made_from.py"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
    "package": "audio-transcription",
    "paths": [
     "hearing/lib/hearing/__init__.py",
@@ -24401,6 +24426,12 @@
     "sympy"
    ],
    "at": "/opt/audio-transcription/hearing/lib/hearing/footage"
+  },
+  {
+   "packages": [
+    "blake3"
+   ],
+   "at": "/opt/content-identity/read-data"
   }
  ],
  "tool:hear-for-a-device": [
@@ -40033,6 +40064,15 @@
     "read-data/whole-file.mjs"
    ],
    "at": "/opt/workflows"
+  }
+ ],
+ "tool:move-a-stored-task": [
+  {
+   "package": "plan-tasks-and-todo-lists",
+   "paths": [
+    "do-work/move-a-stored-task.mjs"
+   ],
+   "at": "/opt/plan-tasks-and-todo-lists"
   }
  ],
  "tool:move-code-between-trees": [
@@ -60053,6 +60093,23 @@
    "at": "/opt/workflows"
   }
  ],
+ "tool:release-a-mac-app-from-published-source": [
+  {
+   "package": "build-xcode-artifacts",
+   "paths": [
+    "build/release-a-mac-app.mjs",
+    "build/mac-release-places.json"
+   ],
+   "at": "/opt/build-xcode-artifacts"
+  },
+  {
+   "package": "build-a-linux-engine-archive",
+   "paths": [
+    "do-work/build-engine-archive.mjs"
+   ],
+   "at": "/opt/build-a-linux-engine-archive"
+  }
+ ],
  "tool:remove-a-file-files-holds-from-a-card": [
   {
    "package": "work-on-connected-drives",
@@ -61627,6 +61684,15 @@
     "node_modules/@noble/hashes"
    ],
    "at": "/opt/node_modules/@noble/hashes"
+  }
+ ],
+ "tool:resume-an-original-workflow-after-repair": [
+  {
+   "package": "read-an-original-workflow-context",
+   "paths": [
+    "do-work"
+   ],
+   "at": "/opt/read-an-original-workflow-context"
   }
  ],
  "tool:resume-importing-my-conversations": [
@@ -74251,6 +74317,13 @@
    "at": "/opt/node_modules/@noble/hashes"
   },
   {
+   "package": "content-identity",
+   "paths": [
+    "read-data/made_from.py"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
    "package": "audio-transcription",
    "paths": [
     "show/AudioTranscriptionPanel.tsx",
@@ -74316,6 +74389,12 @@
     "sympy"
    ],
    "at": "/opt/audio-transcription/hearing/lib/hearing/footage"
+  },
+  {
+   "packages": [
+    "blake3"
+   ],
+   "at": "/opt/content-identity/read-data"
   }
  ],
  "tool:trash-a-conversation": [

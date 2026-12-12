@@ -879,7 +879,8 @@ INSERT INTO public.task_statuses (name, mark, tone, counts_as_done, place, close
   ('Not started', 'todo', NULL, false, 8, false),
   ('Not needed', 'todo', '#94a3b8', false, 9, true),
   ('Unknown', 'unknown', '#6b7280', false, 10, false),
-  ('Landed, not live', 'landed', '#0891b2', false, 11, false)
+  ('Landed, not live', 'landed', '#0891b2', false, 11, false),
+  ('Withdrawn', 'todo', '#94a3b8', false, 12, true)
 ON CONFLICT (name) DO NOTHING;
 CREATE TABLE IF NOT EXISTS public.calendar_tasks (
   "id" text NOT NULL,

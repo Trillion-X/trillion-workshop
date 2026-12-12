@@ -1,0 +1,8 @@
+{
+  "recipe": "workflow:make-one-piece-checks",
+  "source_key": "checks_are_a_part_of_the_content_workflow",
+  "why": "The person, Dec 11 2026 8:38 PM CST (seed 766dbcac08ba4910bda9fdb3d4bde7e4): \"thsi was  skipped step\". The checks of a piece are a stage of making it and run only inside a run of the workflow they are a stage of; wf (workflow-host part_of) refuses their start on its own and holds every later answer of a run of them started on its own. See edit-is-a-part-of-the-content-workflow.json.",
+  "steps": [
+    { "starts_only_inside": ["workflow:make-one-piece-of-content-from-audience-to-publish", "workflow:proof-a-borrowed-cut-is-refused", "workflow:proof-a-cut-is-measured-only-when-this-run-made-it", "workflow:proof-checks-measure-by-id", "workflow:proof-nested-edit-and-checks"] }
+  ]
+}

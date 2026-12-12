@@ -7,7 +7,14 @@
 //              index_by_type: { row type: index id } (required, read by the caller from the person's own map; a kind of row not named carries no index_id
 //              and ranks after the named kinds, which rank in the order given),
 //              seen_rows? (recording_facts perception rows or media_index_vectors rows),
+//              map_in? (the database whose where_each_kind_lives lists every place transcripts and recording moments are kept),
+//              recordings? (with map_in: the Files identities searched), computer?,
 //              kept_vectors_in? [{ database, computer? }] and cli? (the installed command, for a run on this computer) }
+// map_in: every place the owner's map lists for those kinds is read by the search's own map reader (placesFromMap), and in each
+// place the rows of the recordings are read as that database's kept-vectors descriptors describe them (rowsOfRecordings), added
+// to the records handed in; a mapped table no descriptor describes is named in unavailable. The meaning lane then asks every
+// mapped place too, unless kept_vectors_in names the databases. Dec 12 2026: the caller handed only Ethos's own transcript
+// tables, so three Dec 4 recordings transcribed into the second listed place (passages) were never searched.
 //            -> { needs, candidates, judge_requests: [{ need_ids, messages }], seen_from, unavailable }
 //   assemble { prepared, picks }  -> { points, gaps, slot_needs }  (the step's submit shape); picks is { need id: [candidate ids] } or a
 //            list of such objects, one per judge request, merged.
@@ -23,6 +30,8 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { searchEverything } from './search-everything.mjs';
 import { hostOnThisComputer } from '../meaning/read-data/host-on-this-computer.mjs';
+import { placesFromMap, rowsOfRecordings } from '../meaning/read-data/kept-vectors.mjs';
+import searchSettings from '../read-data/settings.json' with { type: 'json' };
 import settings from './filmed-points-settings.json' with { type: 'json' };
 
 const STOP = new Set(settings.stopwords);
@@ -85,8 +94,9 @@ export function rowsOf(records) {
     const start = v.start_s != null ? num(v.start_s) : num(v.start_ms) === null ? null : num(v.start_ms) / 1000;
     const end = v.end_s != null ? num(v.end_s) : num(v.end_ms) === null ? null : num(v.end_ms) / 1000;
     const entry = entries.get(media);
-    const timed = start !== null && (Array.isArray(v.words) || wordTimed(v.came_from) || wordTimed(entry?.extra));
-    rows.push({ id: r.id, type: r.type, media, file: v.title ?? entry?.label ?? null, start, end, text: text.trim(), time_basis: start === null ? 'none' : timed ? 'word' : 'estimated' });
+    const heldWordTimes = settings.word_time_columns.some(column => v[column] !== null && v[column] !== undefined && v[column] !== '' && v[column] !== '[]');
+    const timed = start !== null && (Array.isArray(v.words) || heldWordTimes || wordTimed(v.came_from) || wordTimed(entry?.extra));
+    rows.push({ id: r.id, type: r.type, index_id: r.index_id ?? null, media, file: v.title ?? v.name ?? entry?.label ?? null, start, end, text: text.trim(), time_basis: start === null ? 'none' : timed ? 'word' : 'estimated' });
   }
   return rows;
 }
@@ -140,13 +150,28 @@ function seenRowsOf(seenRows, unavailable) {
 
 export async function prepare(input, host) {
   const fields = input && typeof input === 'object' ? input : {};
-  const records = Array.isArray(fields.records) ? fields.records.filter(r => r && typeof r === 'object') : [];
+  const handed = Array.isArray(fields.records) ? fields.records.filter(r => r && typeof r === 'object') : [];
+  const fromMap = typeof fields.map_in === 'string' && fields.map_in.length > 0;
+  if (fromMap && !(Array.isArray(fields.recordings) && fields.recordings.length)) throw refuse('no_recordings', 'map_in reads the rows of the recordings searched: give recordings, their Files identities.');
   const questions = (Array.isArray(fields.questions) ? fields.questions : []).filter(q => q?.id && stemsOf(q.words).length);
   if (typeof fields.allowed_use !== 'string' || !fields.allowed_use.trim()) throw refuse('no_allowed_use', 'allowed_use is required: what use the recordings allow, as the person said.');
   const indexByType = fields.index_by_type;
   if (!indexByType || typeof indexByType !== 'object' || Array.isArray(indexByType) || !Object.keys(indexByType).length) throw refuse('no_index_by_type', 'index_by_type is required: { row type: index id }, read from the person\'s own map.');
   const k = Number.isInteger(fields.k) && fields.k > 0 ? fields.k : settings.k;
   const unavailable = [];
+  // The places to read: every database and table the owner's map (map_in) lists for the kinds the said lane reads, read by the
+  // search's own map reader, and in each place the rows of the recordings searched, read as that place's descriptors say.
+  let door = null;
+  const doorOf = () => door ??= typeof host?.run === 'function' ? host : hostOnThisComputer({ cli: fields.cli });
+  let places = null;
+  const records = [...handed];
+  if (fromMap) {
+    places = await placesFromMap({ map_in: fields.map_in, computer: fields.computer ?? null }, { host: doorOf(), settings: searchSettings });
+    const read = await rowsOfRecordings({ places, recordings: fields.recordings }, { host: doorOf(), settings: searchSettings });
+    for (const item of read.unread) unavailable.push({ lane: 'said', ...item });
+    const handedIds = new Set(handed.map(r => r.id));
+    records.push(...read.records.filter(r => !handedIds.has(r.id)));
+  }
   const seenRows = seenRowsOf(fields.seen_rows, unavailable);
   const perceptionOf = new Map(seenRows.filter(row => row.perception).map(row => [row.identity, row.perception]));
   if (!seenRows.some(row => row.text)) unavailable.push({ lane: 'seen', reason: 'no seen rows with a description (from media index vectors or perception facts) were handed in, so no seen candidates are made' });
@@ -179,14 +204,15 @@ export async function prepare(input, host) {
   // The semantic lane: each need asked by meaning once, its hits on the recordings handed in mapped to rows, best first.
   const semantic = new Map();
   const refused = new Map();
-  const wanted = Array.isArray(fields.kept_vectors_in) && fields.kept_vectors_in.length > 0;
-  if (wanted) {
-    let door;
-    try { door = typeof host?.run === 'function' ? host : hostOnThisComputer({ cli: fields.cli }); } catch (error) { unavailable.push({ lane: 'semantic', reason: error.message }); }
-    if (door) {
+  // The owner databases asked by meaning: the ones handed in, else every place the map listed.
+  const keptIn = Array.isArray(fields.kept_vectors_in) && fields.kept_vectors_in.length > 0 ? fields.kept_vectors_in : places;
+  if (keptIn?.length) {
+    let asking = null;
+    try { asking = doorOf(); } catch (error) { unavailable.push({ lane: 'semantic', reason: error.message }); }
+    if (asking) {
       const ask = async need => {
-        const answer = await searchEverything({ question: need.words, kept_vectors_in: fields.kept_vectors_in, limit: settings.semantic_limit,
-          ...(Array.isArray(fields.query_vectors) ? { query_vectors: fields.query_vectors } : {}) }, door);
+        const answer = await searchEverything({ question: need.words, kept_vectors_in: keptIn, limit: settings.semantic_limit,
+          ...(Array.isArray(fields.query_vectors) ? { query_vectors: fields.query_vectors } : {}) }, asking);
         for (const lane of answer.unavailable ?? []) if (lane.source === 'owner-databases') refused.set(`${lane.place}\n${lane.reason}`, { lane: 'semantic', place: lane.place, reason: lane.reason, needs: [...(refused.get(`${lane.place}\n${lane.reason}`)?.needs ?? []), need.id] });
         const mapped = [];
         for (const [place, hit] of (answer.results ?? []).entries()) {
@@ -256,7 +282,7 @@ export async function prepare(input, host) {
       const point = {
         id: `c-${hash(`${need.id}\n${rowsIn.map(item => item.id).join('\n')}`).slice(0, 8)}`, need: need.id, ...(need.question_id ? { question_id: need.question_id } : {}), moment_kind: 'said',
         file: fileOf(row.file, row.media), start: span.start, end: span.end, quote: span.text, score: round(score), time_basis: span.time_basis, how_found: 'searched',
-        ...(indexByType[row.type] ? { index_id: indexByType[row.type] } : {}), material_kind: 'recording', private: false,
+        ...(row.index_id ?? indexByType[row.type] ? { index_id: row.index_id ?? indexByType[row.type] } : {}), material_kind: 'recording', private: false,
         source_record: rowsIn.map(item => sourceRecordOf(item.id)).join(', '), media_location: locationOf(row.media), allowed_use: fields.allowed_use,
       };
       return { ...point, ...(perceptionOf.has(row.media) ? { perception: perceptionOf.get(row.media) } : {}), coverage: round(coverage, 3), around: { before: list[from - 1]?.text ?? null, after: list[to + 1]?.text ?? null } };

@@ -1,0 +1,45 @@
+{
+  "recipe": "workflow:make-one-piece-checks",
+  "source_key": "checks_preview_takes_the_runs_files_caller",
+  "why": "team-lead, Dec 12 2026 ~2:0x AM CST: checks#version-preview runs the player with no --files-caller, so it reads under the piece's base label play-an-edit-from-its-recipe:<piece>. A base label owned by another lane cannot be re-owned, so a piece whose base label is not this lane's can never be checked (racket-tip: 'Files refused the read for play-an-edit-from-its-recipe:dec04-forehand-raise-the-racket-tip: caller_not_yours', checks run 1797043581-97671568904000). The step now passes the run's input files_caller, when one is given, as --files-caller; with none it reads as before.",
+  "steps": [
+    {
+      "step": "checks#version-preview",
+      "original_step_sha256": "a624c5708568c325931432011539544c664c0cc336f8a6ec10135a0cdfaeead4",
+      "corrected_step_sha256": "a8678d52687908ad32b4674f4e725551c5c325aa7bc2782b7c4b034c6061d457",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "stdin",
+            "transform",
+            "0",
+            "args",
+            "values",
+            "0",
+            "files_caller"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "input",
+              "path": "files_caller"
+            },
+            "omit_if_missing": true
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "'--ref', str(given['version']), '--serve', 'false', '--checks-out', checks_out],",
+          "text_after": "'--ref', str(given['version']), '--serve', 'false', '--checks-out', checks_out,\n                       *(['--files-caller', str(given['files_caller'])] if given.get('files_caller') else [])],"
+        }
+      ]
+    }
+  ]
+}

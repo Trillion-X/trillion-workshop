@@ -1,0 +1,98 @@
+{
+  "drafted_from": "tool row in tools/plan-tasks-and-todo-lists/what-this-tool-does-and-how-to-run-it.json, do-work/move-a-stored-task.mjs and test/move-a-stored-task.test.mjs (run: node --test tools/plan-tasks-and-todo-lists/test/move-a-stored-task.test.mjs, 18 tests, 18 pass, 0 fail)",
+  "start_here": "Say to your AI: \"Take the calendar task record:calendar-task:example-1 in my database as ai:my-ai with claim key take-example-1. If its holder stopped and it has been held 120 minutes or more, release it instead, because the holder stopped.\"",
+  "lists": [],
+  "no_lists_because": "It keeps no list of its own: it claims one existing calendar task row and appends its normal task_changes history in the database that already holds the task.",
+  "workflows": [],
+  "tools": [
+    "tool:move-a-stored-task"
+  ],
+  "instructions": [
+    "1. Have the exact task id (record:calendar-task:...), the database that holds it, your registered actor and a claim_key you make up once, such as take-example-1. Never type SQL, a connection or a record: the tool accepts none.",
+    "2. Say the line in start_here. Your AI runs tools:run with tool:move-a-stored-task and those four values, on this computer with use-this-computer-as-you. Add action to move it any other way (release, hand-on, withdraw, finish); with no action it takes.",
+    "3. Read claimed (a take) or moved (any other action) and written_record_verified. True means a readback found the task exactly as the rule proposed. If the reply was lost or uncertain, call again with the same claim_key: the move and its history row are not made twice.",
+    "4. If kept is false, read reason (for example changed, meaning the task changed while you moved it). If the move rules refuse (for example releasing a task held under 120 minutes by someone else), the call stops with the rule's words and nothing is written."
+  ],
+  "worked_examples": [
+    {
+      "title": "A task with a very large original is claimed with a small request and a small answer",
+      "ask": "Take calendar task record:calendar-task:example-1 for me.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "address": "@tools",
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:move-a-stored-task",
+            "input": {
+              "database": "my_pursuit",
+              "as": "ai:my-ai",
+              "id": "record:calendar-task:example-1",
+              "claim_key": "take-example-1",
+              "computer": {
+                "use-this-computer-as-you": {}
+              }
+            }
+          }
+        }
+      },
+      "given": "From tools/plan-tasks-and-todo-lists/test/move-a-stored-task.test.mjs, run on this tree (18 pass, 0 fail), test 'a multi-megabyte original is claimed by the real rule without crossing the HTTP input or output'. The stored task holds more than 3,000,000 bytes of asks; the request is under 1,024 bytes and the answer under 4,096 bytes.",
+      "hands_back": "claimed true and written_record_verified true and original_asks_preserved true, with the protocol stored-task-take/1, the task id, the actor and the claim_key. In the stored row the status is now In progress and taken_by is the actor, one task_changes history row carries the claim_key, and the asks, original_run and author are byte-for-byte as before. The answer holds none of the original evidence text."
+    },
+    {
+      "title": "A lost reply is recovered with the same claim key, and a changed task keeps its changes",
+      "ask": "My last take call timed out. Take the task again.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "address": "@tools",
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:move-a-stored-task",
+            "input": {
+              "database": "my_pursuit",
+              "as": "ai:my-ai",
+              "id": "record:calendar-task:example-1",
+              "claim_key": "take-example-1",
+              "computer": {
+                "use-this-computer-as-you": {}
+              }
+            }
+          }
+        }
+      },
+      "given": "From the same real run: test 'a lost reply is recovered with the same logical key and does not claim or append history twice' calls the tool twice with one claim_key and finds claimed true both times, the same taken_at, one write and one history row. Test 'a whole-record conflict preserves the intervening original-task change' changes the task's evidence between read and write.",
+      "hands_back": "The retry returns claimed true with the first call's taken_at and take_request, and no second history row exists. If another change landed first, the answer is kept false, claimed false and reason changed, the task is still To do and the new evidence is still in it."
+    },
+    {
+      "title": "Anyone releases a task whose holder stopped, once it has been held 120 minutes",
+      "ask": "The holder of record:calendar-task:example-1 stopped. Release the task so someone else can take it.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "address": "@tools",
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:move-a-stored-task",
+            "input": {
+              "database": "my_pursuit",
+              "as": "ai:my-ai",
+              "id": "record:calendar-task:example-1",
+              "claim_key": "release-example-1",
+              "action": "release",
+              "because": "The holder stopped; the lease ran out.",
+              "computer": {
+                "use-this-computer-as-you": {}
+              }
+            }
+          }
+        }
+      },
+      "given": "From tools/plan-tasks-and-todo-lists/test/move-a-stored-task.test.mjs, run on this tree (18 pass, 0 fail). Test 'a non-taker releases a task held 121 minutes' keeps an In progress task taken by ai:stopped-holder 121 minutes before. Test 'a non-taker may not release a task held under 120 minutes' holds it 119 minutes and test 'releasing an In-progress task with no taker and no taken time is refused' clears taken_by and taken_at.",
+      "hands_back": "For 121 minutes: protocol stored-task-move/1, action release, moved true, written_record_verified true, from In progress, to To do; the stored task has released.by the caller, taken_by and taken_at gone, the asks unchanged, and one history row of kind release with the claim_key. For 119 minutes or for a task with no taker and no taken time, the call stops with the rule's words (The rule for \"release\" on a task that is In progress does not hold for the caller ...) and nothing is written."
+    }
+  ]
+}

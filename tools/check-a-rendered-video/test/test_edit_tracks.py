@@ -82,13 +82,23 @@ class EditOpensAsTracks(unittest.TestCase):
         v1.reverse()
         self.assertIn('picture track order', {p['what'] for p in self.read_with(otio)[1]['problems']})
 
-    def test_a_layer_the_export_could_not_place_is_a_missing_track(self):
+    def test_a_layer_with_no_length_is_not_measured_without_source_metadata_and_a_missing_track_with_it(self):
         bare = copy.deepcopy(edit())
         bare['audio_graph']['narration'] = [{'artifact': 'voice/no-length.wav', 'start': 0}]      # no out, and no probe given: its length is unknown
-        count, detail = edit_tracks.edit_opens_as_tracks(bare)
-        self.assertGreaterEqual(count, 2)
+        with self.assertRaises(edit_tracks.Unmeasurable) as caught:
+            edit_tracks.edit_opens_as_tracks(bare)
+        self.assertIn('narration 0', str(caught.exception))
+        # a probe that does not cover the layer leaves it unplaced: now a mismatch of the recipe and its export
+        count, detail = edit_tracks.edit_opens_as_tracks(bare, None, {'/elsewhere.wav': {'duration': 3}})
         self.assertIn('layer not placed', {p['what'] for p in detail['problems']})
         self.assertIn('narration tracks', {p['what'] for p in detail['problems']})
+        # a real mismatch is still counted when a layer is not measured
+        with tempfile.TemporaryDirectory() as folder:
+            otio, _ = edit_tracks.make_export(bare, folder)
+            otio['tracks']['children'][0]['children'][1]['source_range']['duration']['value'] = 40
+            path = Path(folder) / 'lengths.otio'
+            path.write_text(json.dumps(otio))
+            self.assertGreaterEqual(edit_tracks.edit_opens_as_tracks(bare, str(path))[0], 1)
 
     def test_generated_sound_that_names_no_file_is_not_a_missing_track(self):
         spoken = copy.deepcopy(edit())
@@ -99,19 +109,20 @@ class EditOpensAsTracks(unittest.TestCase):
         with self.assertRaises(edit_tracks.Unmeasurable):
             edit_tracks.edit_opens_as_tracks({'spine': {'segments': []}})
 
-    def test_a_graded_and_cropped_edit_fails_until_the_export_carries_its_looks(self):
-        """the owner's words were about the edit opening as the edit, looks included: an export that drops the grade and the crop is not that"""
+    def test_a_graded_and_cropped_edit_round_trips_its_looks_and_an_export_that_drops_them_fails(self):
+        """the owner's words were about the edit opening as the edit, looks included (Part D of the export carries them as metadata.trillion.looks)"""
         looked = copy.deepcopy(edit())
         looked['spine']['segments'][1].update({'grade': 'lut3d=file=${LUT}', 'grade_lut_ref': IDENTITY, 'crop': {'x': 0, 'y': 10, 'w': 1080, 'h': 1500}})
-        count, detail = edit_tracks.edit_opens_as_tracks(looked)
-        self.assertEqual({(p['what'], p['look']) for p in detail['problems']}, {('look not exported', 'grade'), ('look not exported', 'grade_lut_ref'), ('look not exported', 'crop')})
+        self.assertEqual(edit_tracks.edit_opens_as_tracks(looked)[0], 0)
         with tempfile.TemporaryDirectory() as folder:
             otio, _ = edit_tracks.make_export(looked, folder)
             entry = otio['tracks']['children'][0]['children'][1]
-            entry['metadata']['trillion']['looks'] = {k: looked['spine']['segments'][1][k] for k in ('grade', 'grade_lut_ref', 'crop')}
-            path = Path(folder) / 'looked.otio'
+            self.assertEqual(entry['metadata']['trillion']['looks']['crop'], looked['spine']['segments'][1]['crop'])
+            del entry['metadata']['trillion']['looks']
+            path = Path(folder) / 'dropped.otio'
             path.write_text(json.dumps(otio))
-            self.assertEqual(edit_tracks.edit_opens_as_tracks(looked, str(path))[0], 0)
+            count, detail = edit_tracks.edit_opens_as_tracks(looked, str(path))
+        self.assertEqual({(p['what'], p['look']) for p in detail['problems']}, {('look not exported', 'grade'), ('look not exported', 'grade_lut_ref'), ('look not exported', 'crop')})
 
 
 if __name__ == '__main__':

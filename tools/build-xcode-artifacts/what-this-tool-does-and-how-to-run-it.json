@@ -1,0 +1,254 @@
+{
+  "records": [
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "id": "tool:release-a-mac-app-from-published-source",
+        "label": "Release the Mac app from its reviewed published sources",
+        "job": "Prepare the exact signed native engine, run the existing Mac app release workflow, and hand its checked candidate to the app's existing quiet updater",
+        "description": "A narrow adapter of the existing build-xcode-artifacts owner. The app, engine, Workshop, native workflow and admission paths come only from this owner's mac-release-places.json; callers select exact published commits and their actual registered actor, never a command, script, path, secret or answer. plan reads the sources and owner readiness. prepare-engine invokes the existing native-heavy-work committed loader, then the app's held-release signing owner and build-from-main.sh. release starts the existing workflow:release-a-mac-app-with-apples-own-tools with those checked carried inputs, retaining its native run and any preceding failed-before-steps attempt; native workflow gates own signing, notarization, checks and publication. inspect reads only this candidate's retained receipts. stage rereads the accepted native check, verifies the exact carried engine and product-settings bytes, then invokes stage-macos-app.sh with screen-update-gates.json; the existing ManagedUpdate owner installs at a quiet moment and rolls back on failed checks. Staged is not installed. An attempted phase is never blindly repeated: keep the exact request key, reconcile its receipt and original native run. The run gets no held key; the existing local signing owner reads its own named vault records through private pipes, never returned or logged.",
+        "status": "active",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "operation",
+            "engine_commit",
+            "app_commit",
+            "workshop_commit",
+            "actor",
+            "computer"
+          ],
+          "properties": {
+            "operation": {
+              "enum": [
+                "plan",
+                "prepare-engine",
+                "release",
+                "inspect",
+                "stage"
+              ]
+            },
+            "engine_commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "app_commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "workshop_commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "actor": {
+              "type": "string",
+              "pattern": "^ai:[A-Za-z0-9_.:-]{1,180}$",
+              "description": "The existing actual registered actor; the native workflow validates account/actor rights."
+            },
+            "prior_run": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_:-]{1,256}$",
+              "description": "The original release attempt that failed before any step; retained as native input provenance, never rewritten as a successful run."
+            },
+            "computer": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "use-this-computer-as-you",
+                "read-processes"
+              ],
+              "properties": {
+                "use-this-computer-as-you": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {}
+                },
+                "read-processes": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {}
+                }
+              }
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "type": "string"
+            },
+            "workflow": {
+              "type": "string"
+            },
+            "work": {
+              "type": "string"
+            },
+            "actor": {
+              "type": "string"
+            },
+            "app_commit": {
+              "type": "string"
+            },
+            "engine_commit": {
+              "type": "string"
+            },
+            "workshop_commit": {
+              "type": "string"
+            },
+            "native": {
+              "type": "object"
+            },
+            "carry": {
+              "type": "object"
+            },
+            "sources": {
+              "type": "object"
+            },
+            "receipts": {
+              "type": "object"
+            },
+            "receipt": {
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "run": {
+              "type": [
+                "object",
+                "string",
+                "null"
+              ]
+            },
+            "log": {
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "note": {
+              "type": "string"
+            },
+            "next": {
+              "type": "string"
+            },
+            "said": {
+              "type": "string"
+            },
+            "build": {
+              "type": "string"
+            },
+            "snapshot": {
+              "type": "string"
+            },
+            "staged": {
+              "type": "boolean"
+            },
+            "installed": {
+              "type": "boolean"
+            },
+            "installs": {
+              "type": "boolean"
+            },
+            "reused": {
+              "type": "boolean"
+            },
+            "already_started": {
+              "type": "boolean"
+            },
+            "already_staged_or_pending": {
+              "type": "boolean"
+            },
+            "admission": {
+              "type": "string"
+            },
+            "signing_owner": {
+              "type": "string"
+            },
+            "refused": {
+              "type": "object",
+              "properties": {
+                "said": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "said"
+              ]
+            }
+          }
+        },
+        "invoke": {
+          "kind": "computer",
+          "capabilities": [
+            "use-this-computer-as-you",
+            "read-processes"
+          ],
+          "max_run_ms": 7200000,
+          "workdir": "/opt/build-xcode-artifacts",
+          "may_reach": [
+            "github.com",
+            "githubusercontent.com",
+            "registry.npmjs.org",
+            "nodejs.org",
+            "index.crates.io",
+            "static.crates.io",
+            "app.gettrillion.ai",
+            "api.appstoreconnect.apple.com",
+            "appstoreconnect.apple.com",
+            "s3-accelerate.amazonaws.com",
+            "timestamp.apple.com",
+            "api.apple-cloudkit.com",
+            "ocsp.apple.com",
+            "ocsp2.apple.com",
+            "valid.apple.com"
+          ],
+          "stdout": "json",
+          "run": [
+            "node",
+            "/opt/build-xcode-artifacts/build/release-a-mac-app.mjs"
+          ],
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "files": {
+            "package_files": [
+              {
+                "package": "build-xcode-artifacts",
+                "paths": [
+                  "build/release-a-mac-app.mjs",
+                  "build/mac-release-places.json"
+                ],
+                "at": "/opt/build-xcode-artifacts"
+              },
+              {
+                "package": "build-a-linux-engine-archive",
+                "paths": [
+                  "do-work/build-engine-archive.mjs"
+                ],
+                "at": "/opt/build-a-linux-engine-archive"
+              }
+            ]
+          }
+        },
+        "result_selector": "$.result",
+        "needs": {
+          "expected_seconds": 1800,
+          "network_egress": true
+        },
+        "maker": "maker:build-xcode-artifacts",
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "provenance": {
+          "source": "Dec 12 2026: the original canonical Mac release start failed before its first step because the installed signed app omitted installed_artefacts, while its fix required the normal signed release. This adapter supplies the existing owner route without disabling work-place/source judgment, changing a grant, exposing a general shell, replacing admission/signing/installer code, or manufacturing a native answer. Apple domains come from the existing Notary API/signing/stapler owners; the S3 accelerate parent covers only Apple's validated submission upload destinations. Source and package hosts cover the fixed reviewed repositories and their declared builds."
+        }
+      }
+    }
+  ]
+}

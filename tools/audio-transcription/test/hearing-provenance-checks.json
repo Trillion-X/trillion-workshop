@@ -1,0 +1,7 @@
+{
+  "steps": [
+    { "id": "locked-node-dependencies", "run": ["npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"], "seconds": 600 },
+    { "id": "packaged-hearing-provenance", "run": ["node", "--test", "--test-reporter=tap", "--test-reporter-destination={out}/hearing-provenance.tap", "tools/audio-transcription/test/packaged-hearing-provenance.test.mjs"], "seconds": 360 },
+    { "id": "existing-transcription-seam", "run": ["node", "--test", "tools/audio-transcription/test/transcribe-a-file.test.mjs", "tools/audio-transcription/test/hear-a-recording.test.mjs"], "seconds": 180 }
+  ]
+}
