@@ -55,7 +55,7 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { blake3 } from '../../content-identity/read-data/blake3.mjs';
-import { endStatementsBy, namesTarget, openClient, runLeftOf, runOne, runSql, sayWithout } from './run-sql.mjs';
+import { endStatementsBy, namesTarget, openClient, runLeftOf, runOne, runSql, sayWithout, tlsModeOf } from './run-sql.mjs';
 
 const PROTOCOL_VERSION = '2025-06-18';
 export const CALL_NAME = 'run-sql';
@@ -284,18 +284,19 @@ export function connectionBudget(most = TIME_LIMITS.most_connections_in_all) {
 }
 
 /**
- * One pool per connection value (`keptConnections`), keyed by the value's BLAKE3: a call's connection reaches the pool of
- * every other call that held the same value, and a pool that empties (its last connection closed, no request waiting) is
+ * One pool per connection value and requested TLS mode (`keptConnections`), keyed by their BLAKE3: a verified call cannot
+ * reuse a weaker connection. A pool that empties (its last connection closed, no request waiting) is
  * dropped with its value. `open` makes a connected client for a value (a test hands its own).
  */
 export function connectionPools(open = openClient, options = {}) {
   const pools = new Map();
   const budget = options.budget ?? connectionBudget();
-  const of = connection => {
-    const key = Buffer.from(blake3(Buffer.from(connection, 'utf8'))).toString('hex');
+  const of = (connection, tls = undefined) => {
+    const mode = tlsModeOf(tls);
+    const key = Buffer.from(blake3(Buffer.from(JSON.stringify([connection, mode ?? null]), 'utf8'))).toString('hex');
     let pool = pools.get(key);
     if (!pool) {
-      pool = keptConnections(() => open(connection), { ...options, budget, onEmpty: () => { if (pools.get(key) === pool) { pools.delete(key); budget.leave(pool); } } });
+      pool = keptConnections(() => open(connection, undefined, mode), { ...options, budget, onEmpty: () => { if (pools.get(key) === pool) { pools.delete(key); budget.leave(pool); } } });
       pools.set(key, pool);
     }
     return pool;
@@ -357,8 +358,8 @@ export const handedValues = (meta, input = {}, started = { connection: '', roleC
 export async function answerCall(pools, input, meta = {}, started = undefined, { lentTo = () => {}, signal } = {}, runLeft = runLeftOf) {
   const arrived = Date.now();
   let failed = false;
-  const lent = async (connection, timeLimit) => {
-    const kept = pools.of(connection);
+  const lent = async (connection, timeLimit, _fallbackName, tls) => {
+    const kept = pools.of(connection, tls);
     const client = await kept.take(runLeft(Date.now() - arrived), { signal });
     try {
       lentTo(client);
@@ -409,8 +410,8 @@ const send = message => process.stdout.write(`${JSON.stringify(message)}\n`);
  */
 export function cancelling(open = openClient) {
   const running = new Map();
-  const watch = (id, connection) => {
-    const entry = { connection, client: undefined, cancelled: false, stop: new AbortController() };
+  const watch = (id, connection, tls = undefined) => {
+    const entry = { connection, tls, client: undefined, cancelled: false, stop: new AbortController() };
     running.set(id, entry);
     return {
       signal: entry.stop.signal,
@@ -430,7 +431,7 @@ export function cancelling(open = openClient) {
     if (!pid || !entry.connection) return true;
     let canceller;
     try {
-      canceller = await open(entry.connection);
+      canceller = await open(entry.connection, undefined, entry.tls);
       await runOne(canceller, 'SELECT pg_cancel_backend($1)', [pid]);
     } catch {
       // The statement still ends by its own time (endStatementsBy); a cancel that could not be sent changes nothing else.
@@ -493,7 +494,7 @@ async function serve() {
     clearTimeout(idleTimer);
     const input = params.arguments ?? {};
     const meta = params._meta ?? {};
-    const watched = calls.watch(id, handedValues(meta, input, started).connection);
+    const watched = calls.watch(id, handedValues(meta, input, started).connection, input.tls);
     answerCall(pools, input, meta, started, watched)
       .then(answer => send({ jsonrpc: '2.0', id, result: resultOf(answer) }))
       .catch(error => {

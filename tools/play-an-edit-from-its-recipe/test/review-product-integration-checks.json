@@ -2,6 +2,14 @@
   "_what": "Verify the exact combined Review product source before production deployment. The player uses original client, version, feedback and task owners; tests use synthetic local fixtures. No approved media, live comment, membership or service is written.",
   "steps": [
     {
+      "id": "read-native-tls-runtime",
+      "run": [
+        "openssl",
+        "version"
+      ],
+      "seconds": 30
+    },
+    {
       "id": "install-root-dependencies",
       "run": [
         "npm",
@@ -26,6 +34,38 @@
       "seconds": 900
     },
     {
+      "id": "install-sql-test-dependencies",
+      "run": [
+        "npm",
+        "ci",
+        "--prefix",
+        "tools/run-sql-in-my-database",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "seconds": 900
+    },
+    {
+      "id": "verified-tls-and-existing-sql-session-contracts",
+      "run": [
+        "env",
+        "HTTPS_PROXY=",
+        "node",
+        "--test",
+        "--test-reporter=spec",
+        "--test-reporter-destination=stdout",
+        "--test-reporter=tap",
+        "--test-reporter-destination={out}/verified-tls-and-existing-sql-session-contracts.tap",
+        "tools/run-sql-in-my-database/test/verified-tls.test.mjs",
+        "tools/run-sql-in-my-database/test/use-binding.test.mjs",
+        "tools/run-sql-in-my-database/test/through-the-run-proxy-retry.test.mjs",
+        "tools/run-sql-in-my-database/test/kept-reader-close.test.mjs",
+        "tools/run-sql-in-my-database/test/serve-sql-calls.test.mjs",
+        "tools/run-sql-in-my-database/test/one-statement-as-one-process.test.mjs"
+      ],
+      "seconds": 240
+    },
+    {
       "id": "player-client-version-feedback-and-task-boundaries",
       "run": [
         "node",
@@ -43,6 +83,8 @@
         "tools/play-an-edit-from-its-recipe/test/final-identity.test.mjs",
         "tools/play-an-edit-from-its-recipe/test/client-access.test.mjs",
         "tools/play-an-edit-from-its-recipe/test/task-progress-owner.test.mjs",
+        "tools/play-an-edit-from-its-recipe/test/row-listener-startup.test.mjs",
+        "tools/play-an-edit-from-its-recipe/test/explicit-config-descriptor.test.mjs",
         "tools/see-what-is-being-worked-on/task-page/test/read-task-page.test.mjs"
       ],
       "seconds": 300

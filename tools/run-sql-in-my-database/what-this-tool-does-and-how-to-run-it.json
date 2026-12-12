@@ -27,6 +27,13 @@
               "minLength": 1,
               "description": "The name of one of the person's databases, such as shop_for_who_runs_it. The computer opens it with the login its vault holds as that name and -connection; no caller names a login."
             },
+            "tls": {
+              "type": "string",
+              "enum": [
+                "verify-full"
+              ],
+              "description": "Require an encrypted connection with certificate-chain and hostname verification to the network host the held connection names. It preserves the held login, value and existing TLS certificate files, and uses a separate kept pool from calls without this option. It cannot disable verification or name another destination. Omit to keep the held connection's existing behavior."
+            },
             "statement_timeout_ms": {
               "type": "integer",
               "minimum": 1,
