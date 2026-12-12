@@ -60,3 +60,21 @@ test('every row that reads or keeps a print kind says in its description that th
     }
   }
 });
+
+test('every packaged recognizer carries the shared FFmpeg provenance runtime, including its hash library', () => {
+  const ids = ['tool:enrol-a-voice-or-face', 'tool:who-is-in-this', 'tool:find-faces'];
+  for (const id of ids) {
+    const row = rows.find(candidate => candidate.id === id);
+    const parts = row.invoke.files.package_files;
+    const owner = parts.find(part => part.package === 'content-identity' && part.at === '/opt/content-identity');
+    assert.ok(owner, id);
+    for (const path of ['identity.mjs', 'blake3.mjs', 'made_from.py', 'ffmpeg', 'ffmpeg.mjs', 'made-from.mjs']) {
+      assert.ok(owner.paths.includes('read-data/' + path) || owner.paths.includes('read-data'), id + ': missing ' + path);
+    }
+    const hashes = parts.find(part => part.at === '/opt/node_modules/@noble/hashes');
+    assert.ok(hashes && hashes.packages.includes('node_modules/@noble/hashes'), id + ': missing pinned hash dependency');
+    for (const path of ['LICENSE', 'package.json', 'blake3.js', 'blake2.js', '_blake.js', '_md.js', '_u64.js', 'utils.js']) {
+      assert.ok(!hashes.paths || hashes.paths.includes(path), id + ': missing hash dependency ' + path);
+    }
+  }
+});
