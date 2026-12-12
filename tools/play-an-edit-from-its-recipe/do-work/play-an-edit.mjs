@@ -57,6 +57,7 @@ import { workflowExporter } from './exporter.mjs';
 import { previewSegments } from './preview-segments.mjs';
 import { cacheFileOf, captionLayerOf, captionSpecForLayer, dryRunDiff, mediaOf, namedFiles, pathResolver, playPlan, previewEdit, segmentKeys } from './recipe.mjs';
 import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
+import { tasksOfRuns } from '../read-data/tasks-of-runs.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OVERLAY_RENDERER = fileURLToPath(new URL('../../render-a-motion-graphics-overlay/do-work/render_a_motion_graphics_overlay.py', import.meta.url));
@@ -837,6 +838,13 @@ export async function stagesOf({ database, runsDatabase = null, feedbackDatabase
   // A request that names the piece only inside a longer name (part-3 in part-30) is not the piece's.
   const namesWhole = (text, name) => new RegExp(`(^|[^A-Za-z0-9_-])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^A-Za-z0-9_-])`).test(text ?? '');
   const runs = (data?.runs ?? []).filter(run => named.includes(run.run_id) || (!clientAccess && (!run.request || namesWhole(run.request, pieceThing) || namesWhole(run.request, thing) || !(String(run.request).includes(pieceThing) || String(run.request).includes(thing)))));
+  const native = runs.length ? await tasksOfRuns(ask, runsDatabase, runs.map(run => run.run_id)) : null;
+  const prefixOfRun = run => `record:calendar-task:step-wf-${run.run_id}:`;
+  const nativeById = new Map((native?.tasks ?? []).map(task => [task.id, task]));
+  const tasksForRun = run => (native?.tasks ?? []).filter(task => task.id.startsWith(prefixOfRun(run)));
+  const hasTaskStage = (run, name) => tasksForRun(run).some(task => stageOf(task.id.slice(prefixOfRun(run).length)) === name);
+  const stageParent = (run, name) => nativeById.has(prefixOfRun(run) + name) ? prefixOfRun(run) + name
+    : hasTaskStage(run, name) ? `run:${run.run_id}` : `stage:${run.run_id}:${name}`;
   const answered = data?.answered ?? [], statuses = data?.statuses ?? [];
   const stagesOfWorkflow = new Map((data?.definitions ?? []).map(item => [item.recipe, stagesOfDefinition(item.steps)]));
   const comments = feedbackDatabase ? await ask(feedbackDatabase, COMMENTS_OF_PIECE_SQL, [piece, clientAccess?.database ?? null, clientAccess?.client ?? null]) : [];
@@ -852,7 +860,7 @@ export async function stagesOf({ database, runsDatabase = null, feedbackDatabase
   const parentOf = run => {
     const outer = runs.filter(item => item.run_id !== run.run_id && item.workflow !== run.workflow && stageNaming(item, run.workflow))
       .sort((a, b) => String(a.started_at).localeCompare(String(b.started_at)))[0];
-    return outer ? `stage:${outer.run_id}:${stageNaming(outer, run.workflow)}` : root;
+    return outer ? stageParent(outer, stageNaming(outer, run.workflow)) : root;
   };
   for (const run of runs) {
     const status = STATUS_OF.run[run.status] ?? 'Unknown';
@@ -865,13 +873,19 @@ export async function stagesOf({ database, runsDatabase = null, feedbackDatabase
     const waiting = new Set((Array.isArray(run.waiting) ? run.waiting : []).map(stageOf));
     const names = [...(stagesOfWorkflow.get(run.workflow)?.keys() ?? new Set(own.map(item => stageOf(item.step))))];
     for (const name of names) {
+      // A published task's current state and history belong to its owner, even while the workflow waits for its answer.
+      if (hasTaskStage(run, name)) continue;
       const done = own.filter(item => stageOf(item.step) === name).map(item => iso(item.at)).sort().pop();
       const state = waiting.has(name) ? STATUS_OF.stage.waiting : done ? STATUS_OF.stage.done : STATUS_OF.stage.reached;
       const id = `stage:${run.run_id}:${name}`;
       add({ id, title: name.replace(/[-_]+/g, ' '), parent: `run:${run.run_id}`, status: state }, startedAt, STATUS_OF.stage.reached);
       if (done || waiting.has(name)) changes.push({ task: id, at: done ?? iso(run.updated_at) ?? startedAt, kind: 'status', status: state });
     }
+    for (const task of tasksForRun(run)) tasks.push({ ...task,
+      parent: nativeById.has(task.parent) ? task.parent : `run:${run.run_id}` });
   }
+  // Do not manufacture a task's creation or transition from a workflow's updated_at or an answered closure.
+  changes.push(...(native?.changes ?? []));
   if (made.checks.length) {
     add({ id: checksNode, title: 'Checks', parent: root, status: made.checks.every(item => item.state === 'passed') ? 'Done' : 'In progress' }, iso(made.made_at) ?? firstAt, 'In progress');
     for (const check of made.checks) {
@@ -885,7 +899,7 @@ export async function stagesOf({ database, runsDatabase = null, feedbackDatabase
     for (const comment of comments) add({ id: `comment:${comment.id}`, title: String(comment.words ?? ''), parent: commentsNode, status: 'Done' }, iso(comment.at), 'Done');
   }
   return {
-    tasks, shows: [],
+    tasks, shows: native?.shows ?? [], facts: native?.facts ?? [], fact_kinds: native?.fact_kinds ?? [],
     statuses: statuses.map(item => ({ name: item.name, mark: item.mark, tone: item.tone ?? null, counts_as_done: item.counts_as_done === true, closed: item.closed === true, place: Number(item.place) })),
     changes: changes.filter(item => item.at).sort((a, b) => a.at.localeCompare(b.at)),
   };
