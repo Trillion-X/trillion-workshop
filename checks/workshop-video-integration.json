@@ -1,0 +1,72 @@
+{
+  "steps": [
+    {
+      "id": "canonical-checkout-origin",
+      "run": [
+        "node",
+        "--input-type=module",
+        "-e",
+        "import assert from 'node:assert/strict'; import {execFileSync} from 'node:child_process'; import {realpathSync,writeFileSync} from 'node:fs'; import {join} from 'node:path'; const [checkout,commit,out]=process.argv.slice(1); const cwd=realpathSync(checkout); assert.equal(realpathSync(process.cwd()),cwd,'Run inside the checker checkout'); assert.match(commit,/^[0-9a-f]{40}$/); const git=(...args)=>execFileSync('git',args,{cwd,encoding:'utf8',env:{...process.env,GIT_TERMINAL_PROMPT:'0'},stdio:['ignore','pipe','pipe']}).trim(); assert.equal(realpathSync(git('rev-parse','--show-toplevel')),cwd); assert.equal(git('rev-parse','HEAD'),commit,'The checkout must be the exact checked commit'); const origin='https://github.com/Trillion-X/trillion-workshop.git'; const existed=git('remote').split('\\n').includes('origin'); if(existed) assert.ok(git('config','--get-all','remote.origin.url').split('\\n').every(value=>value===origin),'Existing origin differs from the authorized repository; preserve it and refuse'); else git('remote','add','--track','main','origin',origin); assert.ok(git('config','--get-all','remote.origin.url').split('\\n').every(value=>value===origin),'origin must name only the authorized repository'); const fetch=git('config','--get-all','remote.origin.fetch').split('\\n'); assert.ok(fetch.some(value=>['refs/heads/main:refs/remotes/origin/main','refs/heads/*:refs/remotes/origin/*'].includes(value.replace(/^\\+/,''))),'origin must already fetch main; preserve a different existing configuration and refuse'); git('fetch','--quiet','--no-tags','origin','refs/heads/main:refs/remotes/origin/main'); const originMain=git('rev-parse','origin/main'); git('merge-base','--is-ancestor',originMain,commit); const receipt={kind:'workshop-video-integration-checkout-origin',commit,checkout:cwd,origin,created:!existed,fetch,origin_main:originMain,fresh_origin_main_is_ancestor:true,canonical_generator_guard:'unchanged'}; writeFileSync(join(out,'checkout-origin.json'),JSON.stringify(receipt,null,2)+'\\n',{flag:'wx'}); console.log(JSON.stringify(receipt));",
+        "{checkout}",
+        "{commit}",
+        "{out}"
+      ],
+      "seconds": 120
+    },
+    {
+      "id": "install",
+      "run": [
+        "node",
+        "checks/capture-existing-check.mjs",
+        "tools/audio-transcription/checks/staged-input.json",
+        "install",
+        "{out}/install"
+      ],
+      "seconds": 1800
+    },
+    {
+      "id": "test",
+      "run": [
+        "node",
+        "checks/capture-existing-check.mjs",
+        "tools/audio-transcription/checks/staged-input.json",
+        "test",
+        "{out}/test"
+      ],
+      "seconds": 1800
+    },
+    {
+      "id": "kit-gate",
+      "run": [
+        "node",
+        "checks/capture-existing-check.mjs",
+        "checks/workshop-kit-validation.json",
+        "kit-gate",
+        "{out}/kit-gate"
+      ],
+      "seconds": 120
+    },
+    {
+      "id": "kit-validator-regression",
+      "run": [
+        "node",
+        "checks/capture-existing-check.mjs",
+        "checks/workshop-kit-validation.json",
+        "kit-validator-regression",
+        "{out}/kit-validator-regression"
+      ],
+      "seconds": 180
+    },
+    {
+      "id": "patch-format",
+      "run": [
+        "node",
+        "checks/capture-existing-check.mjs",
+        "checks/workshop-kit-validation.json",
+        "patch-format",
+        "{out}/patch-format"
+      ],
+      "seconds": 30
+    }
+  ]
+}

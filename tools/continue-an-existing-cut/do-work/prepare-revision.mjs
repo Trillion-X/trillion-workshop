@@ -13,7 +13,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { jsonDigest, prepare, Refused } from './continue-cut.mjs';
 import { makeHashCodeHexFromBytes, makeHashCodeHasher } from '../../content-identity/read-data/identity.mjs';
 import { declaredFramesPerSecond } from '../../media-composition/do-work/edit-cuts.mjs';
-import { previewEncode } from '../../media-composition/do-work/render-an-edit.mjs';
+import { measureVideo, previewEncode } from '../../media-composition/do-work/render-an-edit.mjs';
 import { dryRunDiff, namedFiles, pathResolver } from '../../play-an-edit-from-its-recipe/do-work/recipe.mjs';
 import { readMadeFrom } from '../../content-identity/read-data/made-from.mjs';
 import { accountCommandHere, keptBytesHere } from '../../live-namespace/do-work/kept-bytes-on-this-computer.mjs';
@@ -668,6 +668,90 @@ const EDIT_OPERATIONS = {
     },
   },
   /**
+   * Re-align one cell of an existing split against another at measured contact. Only that cell's source window moves;
+   * the split keeps its uniform speed and length, its other cells, and every spatial and audio decision. An optional
+   * replacement source is pinned like replace-source. A held or ramped cell needs its own timing model and is refused.
+   */
+  'realign-split': {
+    fields: ['op', 'why', 'span', 'cell', 'against', 'align', 'source', 'identity'],
+    apply(edl, op, index, context = {}) {
+      const label = `ops[${index}]`, segments = edl.spine.segments, at = spanAt(segments, op.span, index), before = segments[at];
+      if (before.kind !== 'split' || !Array.isArray(before.sources) || before.sources.length < 2) refuse(`${label}: span ${op.span} must be an existing split with at least two cells.`);
+      for (const field of ['cell', 'against']) if (!Number.isSafeInteger(op[field]) || op[field] < 0 || op[field] >= before.sources.length) refuse(`${label}.${field} must be the index of an existing split cell.`);
+      if (op.cell === op.against) refuse(`${label}: cell and against must name different split cells.`);
+      const align = alignOf(op.align, index), rate = declaredFramesPerSecond(edl.encode), speed = before.speed ?? 1;
+      if (!rate) refuse(`${label}: the edit has no encode.fps, so a contact cannot be placed on an output frame.`);
+      if (!finite(speed) || speed <= 0) refuse(`${label}: the split's uniform speed must be positive.`);
+      const cells = before.sources.map((cell, n) => {
+        const spec = typeof cell === 'string' ? { source: cell } : cell;
+        if (!object(spec) || typeof spec.source !== 'string' || !spec.source) refuse(`${label}: split cell ${n} has no source.`);
+        return spec;
+      });
+      if (before.still != null || cells.some(cell => Array.isArray(cell.speed_ramp) && cell.speed_ramp.length)) refuse(`${label}: a held or ramped split cannot be re-aligned by a uniform source-window shift; its timing stays unchanged.`);
+      const frames = Number.isSafeInteger(before.frames) && before.frames > 0 ? before.frames
+        : finite(before.duration) && before.duration > 0 ? Math.round(before.duration * rate) : null;
+      if (!(frames > 0)) refuse(`${label}: split ${op.span} has no positive length in frames or duration.`);
+      const windows = cells.map((cell, n) => {
+        const from = cell.in ?? 0, length = cell.out === undefined ? before.duration : cell.out - from;
+        if (!finite(from) || from < 0 || !finite(length) || length <= 0) refuse(`${label}: split cell ${n} has no valid source window.`);
+        if (Math.round(length / speed * rate) !== frames) refuse(`${label}: split cell ${n} does not play the split's ${frames} frames at its existing ${speed}x speed.`);
+        return { from, to: from + length, length };
+      });
+      if (op.source === undefined && op.identity !== undefined) refuse(`${label}.identity goes with source.`);
+      const replacement = op.source === undefined ? null : pinnedMedia(op.source, op.identity, `${label}.source`);
+      const resolveSource = source => context.resolveFile ? context.resolveFile(source) : isAbsolute(source) ? source : resolve(workPlace(), source);
+      const cell = cells[op.cell], anchor = cells[op.against], window = windows[op.cell], anchorWindow = windows[op.against];
+      // At 1x the existing compositor mixes each unmuted source's own audio, independently of audio_graph. Moving even
+      // one such source changes its speech/sound. Read both the old and replacement source before measuring or writing;
+      // existing mute decisions stay as they are, and an unreadable probe never means that a source is silent.
+      if (speed === 1 && before.muted !== true && before.silent_audio !== true) {
+        const audioFiles = new Set([resolveSource(cell.source), ...(replacement ? [replacement.path] : [])]);
+        for (const file of audioFiles) {
+          let audible;
+          try { audible = measureVideo(file).has_audio; }
+          catch { refuse(`${label}.cell: its source audio could not be verified; an unmuted 1x split cannot be re-aligned without knowing whether its sound would change.`); }
+          if (audible) refuse(`${label}.cell: an unmuted 1x split plays this source's audio, so re-aligning it would change the sound. Preserve the original audio through the existing full content workflow's audio_graph placements and explicitly muted or silent_audio split before requesting this correction; this operation never mutes or moves audio for you.`);
+        }
+      }
+      const measure = context.measureContact ?? measureContact;
+      const anchorContact = measure({ video: resolveSource(anchor.source), from: anchorWindow.from, to: anchorWindow.to, crop: anchor.crop, pose: align.pose }, `${label}.against`);
+      const cellContact = measure({ video: replacement?.path ?? resolveSource(cell.source), from: align.search[0], to: align.search[1], crop: cell.crop, pose: align.pose }, `${label}.cell`);
+      for (const [contact, from, to, name] of [[anchorContact, anchorWindow.from, anchorWindow.to, 'against'], [cellContact, align.search[0], align.search[1], 'cell']]) {
+        if (!finite(contact?.contact_s) || contact.contact_s < from || contact.contact_s >= to) refuse(`${label}.${name}: the measured contact must fall inside its measured source window.`);
+        if (!finite(contact.length_s) || contact.length_s <= 0 || to > contact.length_s + 1e-6) refuse(`${label}.${name}: the measured source window is not known to fit inside its file.`);
+        if (!finite(contact.fps) || contact.fps <= 0) refuse(`${label}.${name}: the measured source needs its frame rate to place contact on its own frame grid.`);
+      }
+      // Seeking half a source frame into a plain slowed split can shorten its actual render by one output frame even when
+      // its declared length is unchanged. Re-align only windows whose frame count is already defined on their source grid.
+      const onGrid = (seconds, fps) => Math.abs(seconds * fps - Math.round(seconds * fps)) <= 1e-4;
+      if (![anchorWindow.from, anchorWindow.to].every(time => onGrid(time, anchorContact.fps)) ||
+        !onGrid(window.length, cellContact.fps) || (!replacement && ![window.from, window.to].every(time => onGrid(time, cellContact.fps))))
+        refuse(`${label}: the existing source windows and preserved length must land on their source-frame grids; an off-grid seek can change the rendered frame count.`);
+      const anchorFrame = Math.round((anchorContact.contact_s - anchorWindow.from) / speed * rate);
+      if (anchorFrame < 0 || anchorFrame >= frames) refuse(`${label}.against: its contact falls outside the split's output frames.`);
+      const desiredIn = cellContact.contact_s - anchorFrame / rate * speed;
+      const sourceIn = Math.round(Math.round(desiredIn * cellContact.fps) / cellContact.fps * 1e6) / 1e6;
+      const sourceOut = Math.round((sourceIn + window.length) * 1e6) / 1e6;
+      if (sourceIn < 0 || sourceOut > cellContact.length_s + 1e-6) refuse(`${label}.cell: lined up at contact the cell would play ${sourceIn} to ${sourceOut} s outside its ${cellContact.length_s} s file; the split keeps its length.`);
+      const cellFrame = Math.round((cellContact.contact_s - sourceIn) / speed * rate), difference = Math.abs(cellFrame - anchorFrame);
+      if (cellFrame < 0 || cellFrame >= frames || difference > 1) refuse(`${label}.cell: its source-frame grid leaves contact ${difference} output frames apart at ${speed}x; the split keeps its speed, so this alignment is refused.`);
+      const after = clone(before), changed = clone(cell);
+      Object.assign(changed, { in: sourceIn, out: sourceOut });
+      if (replacement) {
+        Object.assign(changed, { source: replacement.path, identity: replacement.identity });
+        if (changed.source_identity !== undefined) changed.source_identity = replacement.identity;
+      }
+      if (jsonDigest(changed) === jsonDigest(cell)) refuse(`${label}: split cell ${op.cell} is already aligned on the requested source-frame grid; nothing changes.`);
+      after.sources[op.cell] = changed;
+      after.alignment = { at: 'contact', output_frame: anchorFrame, difference_frames: difference, speed,
+        cell: { index: op.cell, contact_s: cellContact.contact_s, search: align.search, source_fps: cellContact.fps, output_frame: cellFrame },
+        against: { index: op.against, contact_s: anchorContact.contact_s, search: [anchorWindow.from, anchorWindow.to] },
+        by: { cell: cellContact.by, against: anchorContact.by } };
+      segments[at] = after;
+      return { target: { span: before.id }, before, after, aligned: after.alignment };
+    },
+  },
+  /**
    * Cut away for a range inside a span and come back, the cut keeping its length: the span becomes up to three spans
    * (`<id>:before`, `<id>:cut-away`, `<id>:after`, cut on the span's own frames). The middle shows `clip` for exactly the
    * range's frames: another file (source with its identity, and in), or, with no source, the span's own file on the span's
@@ -879,19 +963,20 @@ const EDIT_OPERATIONS = {
    * never mixed into another placement or file. Every row already there stays the same bytes.
    */
   'add-placement': {
-    fields: ['op', 'why', 'role', 'artifact', 'artifact_identity', 'text', 'start', 'in', 'out', 'volume'],
+    fields: ['op', 'why', 'role', 'artifact', 'artifact_identity', 'text', 'start', 'in', 'out', 'volume', 'duck', 'fade_in', 'fade_out'],
     apply(edl, op, index, context) {
       const role = placementRole(op.role, index);
       const media = pinnedMedia(op.artifact, op.artifact_identity, `ops[${index}].artifact`);
-      seconds(op, ['start', 'in', 'out'], index);
+      seconds(op, ['start', 'in', 'out', 'fade_in', 'fade_out'], index);
       if (!finite(op.start)) refuse(`ops[${index}].start must be the cut second the placement starts at.`);
       if (finite(op.in) && finite(op.out) && op.out <= op.in) refuse(`ops[${index}].out must come after in.`);
       if (op.text !== undefined && (typeof op.text !== 'string' || !op.text.trim())) refuse(`ops[${index}].text must be the words the placement says, when it says any.`);
       if (op.volume !== undefined && !(finite(op.volume) && op.volume >= 0)) refuse(`ops[${index}].volume must be a number of 0 or more.`);
+      if (op.duck !== undefined && typeof op.duck !== 'boolean') refuse(`ops[${index}].duck must be true or false.`);
       if (!edl.audio_graph) edl.audio_graph = {};
       if (!Array.isArray(edl.audio_graph.narration)) edl.audio_graph.narration = [];
       const after = { artifact: media.path, artifact_identity: media.identity, role, start: op.start };
-      for (const key of ['in', 'out', 'volume']) if (op[key] !== undefined) after[key] = op[key];
+      for (const key of ['in', 'out', 'volume', 'duck', 'fade_in', 'fade_out']) if (op[key] !== undefined) after[key] = op[key];
       if (op.text !== undefined) after.name = op.text;
       edl.audio_graph.narration.push(after);
       context.origin.push(null);
