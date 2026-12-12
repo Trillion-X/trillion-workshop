@@ -94,7 +94,7 @@ test('the batch judges each recording, writes the kind with its keep in one tran
     const keep = { o_db: { segment: { ...ROWS.segment } } };
     const result = await transcribeRecordings({ cli: 'x', state, videos_at_once: 1, keep, content_kind: CONFIG,
       jobs: [ID(1), ID(2)].map(identity => ({ identity, name: '/d/a.MP4', owner_db: 'o_db' })) },
-    { skipEmbed: true, read, sql, ask, makeSound: async () => ({ read_bytes: 10, seconds: 20 }), hear: async () => ({ segments: SEGMENTS, seconds: 0.1 }) });
+    { skipEmbed: true, read, sql, ask, makeSound: async () => ({ read_bytes: 10, seconds: 20 }), hear: async () => ({ segments: SEGMENTS, duration: 20, seconds: 0.1 }) });
     assert.deepEqual([result.done, result.failed, result.content_kinds, result.words_not_kept_as_passages], [2, 0, { talk: 1, posing: 1 }, 1]);
     const [talk, posing] = sent;
     assert.ok(talk.some(s => /^insert into lines/.test(s.sql)) && talk.some(s => /^update things set facts/.test(s.sql)));
