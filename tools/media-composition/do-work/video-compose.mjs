@@ -2361,7 +2361,9 @@ function narrationGraph(nar, narFiles, spineSeconds = null) {
     const compressed = ducked.map((k, j) => {
       const d = typeof nar[k].duck === 'object' ? nar[k].duck : {};
       const sc = `threshold=${d.threshold ?? 0.015}:ratio=${d.ratio ?? 20}:attack=${d.attack ?? 5}:release=${d.release ?? 250}`;
-      return `[n${k}][key${j}]sidechaincompress=${sc}[d${k}]`;
+      // sidechaincompress can forward either input's EOF while the other still has buffered samples.
+      // Feed silence after both streams end; the outer mix still ends with its finite first input (the spine).
+      return `[n${k}]apad[duck${k}];[key${j}]apad[duckkey${j}];[duck${k}][duckkey${j}]sidechaincompress=${sc}[d${k}]`;
     });
     const mixLabels = [...heard.map((i) => `[h${i}mix]`), ...ducked.map((k) => `[d${k}]`)].join('');
     filter = [spineChain, ...chains, ...splits, key, keys, ...compressed, `${mixLabels}amix=inputs=${nar.length + 1}:duration=first:normalize=0[a]`].join(';');

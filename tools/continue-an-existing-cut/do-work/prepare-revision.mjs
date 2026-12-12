@@ -963,19 +963,20 @@ const EDIT_OPERATIONS = {
    * never mixed into another placement or file. Every row already there stays the same bytes.
    */
   'add-placement': {
-    fields: ['op', 'why', 'role', 'artifact', 'artifact_identity', 'text', 'start', 'in', 'out', 'volume'],
+    fields: ['op', 'why', 'role', 'artifact', 'artifact_identity', 'text', 'start', 'in', 'out', 'volume', 'duck', 'fade_in', 'fade_out'],
     apply(edl, op, index, context) {
       const role = placementRole(op.role, index);
       const media = pinnedMedia(op.artifact, op.artifact_identity, `ops[${index}].artifact`);
-      seconds(op, ['start', 'in', 'out'], index);
+      seconds(op, ['start', 'in', 'out', 'fade_in', 'fade_out'], index);
       if (!finite(op.start)) refuse(`ops[${index}].start must be the cut second the placement starts at.`);
       if (finite(op.in) && finite(op.out) && op.out <= op.in) refuse(`ops[${index}].out must come after in.`);
       if (op.text !== undefined && (typeof op.text !== 'string' || !op.text.trim())) refuse(`ops[${index}].text must be the words the placement says, when it says any.`);
       if (op.volume !== undefined && !(finite(op.volume) && op.volume >= 0)) refuse(`ops[${index}].volume must be a number of 0 or more.`);
+      if (op.duck !== undefined && typeof op.duck !== 'boolean') refuse(`ops[${index}].duck must be true or false.`);
       if (!edl.audio_graph) edl.audio_graph = {};
       if (!Array.isArray(edl.audio_graph.narration)) edl.audio_graph.narration = [];
       const after = { artifact: media.path, artifact_identity: media.identity, role, start: op.start };
-      for (const key of ['in', 'out', 'volume']) if (op[key] !== undefined) after[key] = op[key];
+      for (const key of ['in', 'out', 'volume', 'duck', 'fade_in', 'fade_out']) if (op[key] !== undefined) after[key] = op[key];
       if (op.text !== undefined) after.name = op.text;
       edl.audio_graph.narration.push(after);
       context.origin.push(null);

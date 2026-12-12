@@ -1,0 +1,36 @@
+{
+  "steps": [
+    {
+      "id": "locked-node-dependencies",
+      "run": ["npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"],
+      "seconds": 600
+    },
+    {
+      "id": "placement-mix-controls",
+      "run": [
+        "env",
+        "WS4_MUSIC_EVIDENCE={out}/synthetic-music",
+        "node",
+        "--test",
+        "--test-concurrency=1",
+        "--test-reporter=tap",
+        "--test-reporter-destination={out}/placement-mix-controls.tap",
+        "tools/continue-an-existing-cut/test/placement-mix-controls.test.mjs"
+      ],
+      "seconds": 180
+    },
+    {
+      "id": "existing-placement-and-approval-guards",
+      "run": [
+        "node",
+        "--test",
+        "--test-concurrency=1",
+        "--test-reporter=tap",
+        "--test-reporter-destination={out}/existing-placement-and-approval-guards.tap",
+        "--test-name-pattern=add-placement|an approved part|a failed check|restoring a span|unchanged|source|atomic",
+        "tools/continue-an-existing-cut/test/prepare-revision.test.mjs"
+      ],
+      "seconds": 180
+    }
+  ]
+}
