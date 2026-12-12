@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { readMadeFrom } from '../../content-identity/read-data/made-from.mjs';
-import { cacheOfPiece, checkState, stagesOf, STATUS_OF, newestPreviewOf, stillFilterOf, stillOfVersion, keptPreviewOf, progressOf, runIdOf, sourceMessagesOf, timeOfUuid7, labelOfPiece, nameOfPiece, notePreviewOf, openVersion, piecesOfRows, previewOfVersion, startPlayer, readLabel } from '../do-work/play-an-edit.mjs';
+import { CHECKS_SQL, cacheOfPiece, checkState, stagesOf, STATUS_OF, newestPreviewOf, stillFilterOf, stillOfVersion, keptPreviewOf, progressOf, runIdOf, sourceMessagesOf, timeOfUuid7, labelOfPiece, nameOfPiece, notePreviewOf, openVersion, piecesOfRows, previewOfVersion, startPlayer, readLabel } from '../do-work/play-an-edit.mjs';
 import { EDIT_PATH, readHead } from '../do-work/head.mjs';
 import { startStream } from '../do-work/files-road.mjs';
 
@@ -939,3 +939,10 @@ test('a runs database whose wf_runs keeps no piece yet is read by the runs\' req
   assert.deepEqual(sent.map(sql => /from wf_runs where piece in/.test(sql)), [true, false, false], 'the missing column is learnt once');
 });
 
+
+
+test('the player verdict tie chooses failure before pass at the same instant', () => {
+  // The table can retain both polarities at the same timestamp; the newest
+  // timestamp still takes precedence, with a failed check winning only a tie.
+  assert.match(CHECKS_SQL, /order by at desc, passed asc limit 1/i);
+});
