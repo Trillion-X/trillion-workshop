@@ -1,0 +1,13 @@
+{
+  "steps": [
+    {
+      "id": "preview-proof-correction",
+      "run": [
+        "node",
+        "--test",
+        "{checkout}/tools/workflows/test/preview-verdict-proof-correction.test.mjs"
+      ],
+      "seconds": 90
+    }
+  ]
+}
