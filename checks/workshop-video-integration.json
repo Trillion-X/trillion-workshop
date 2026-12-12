@@ -25,6 +25,17 @@
       "seconds": 1800
     },
     {
+      "id": "owned-python-test-profile",
+      "run": [
+        "node",
+        "checks/capture-existing-check.mjs",
+        "tools/media-composition/checks/person-masks.json",
+        "owned-python-test-profile",
+        "{out}/owned-python-test-profile"
+      ],
+      "seconds": 300
+    },
+    {
       "id": "test",
       "run": [
         "node",
