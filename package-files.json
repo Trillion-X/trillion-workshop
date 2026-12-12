@@ -1354,6 +1354,15 @@
    "at": "/opt/shared-code"
   }
  ],
+ "tool:answer-an-original-workflow-step": [
+  {
+   "package": "read-an-original-workflow-context",
+   "paths": [
+    "do-work"
+   ],
+   "at": "/opt/read-an-original-workflow-context"
+  }
+ ],
  "tool:answer-in-a-community": [
   {
    "package": "form-groups-and-matches",
