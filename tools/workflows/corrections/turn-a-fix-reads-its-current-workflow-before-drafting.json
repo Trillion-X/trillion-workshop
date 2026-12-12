@@ -200,7 +200,7 @@
     {
       "step": "write-the-workflow",
       "original_step_sha256": "d07c8a1b7b8b7dce631016a9771ac5629cd30b6f11ac1e255add95bae1f2e5a2",
-      "corrected_step_sha256": "29d18d85301a6049f907817556626fd8d9c26d295feee41e46a543512c4cbd26",
+      "corrected_step_sha256": "340c47ccce4cfa102de7ceb72dcac065e08c9a75c710942c0a151183df2825fc",
       "changes": [
         {
           "path": [
@@ -342,8 +342,16 @@
                   "select": {
                     "from": "steps",
                     "key": "read-the-target",
-                    "path": "output.rows.0.kept_at"
-                  }
+                    "path": "output.rows"
+                  },
+                  "transform": [
+                    {
+                      "op": "op:core.get_path",
+                      "args": {
+                        "path": "0.kept_at"
+                      }
+                    }
+                  ]
                 },
                 {
                   "$kind": "binding",
