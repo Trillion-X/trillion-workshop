@@ -43,6 +43,15 @@ The only words on either view are each piece's name: its `things.title`, or its 
 
 One server serves every piece. Each piece reads Files under its own label (`--files-caller` takes one label per piece, separated by commas; a piece with none given reads under `play-an-edit-from-its-recipe:PIECE`) and keeps its own cache beside the started piece's (`<place>/<piece>/preview-cache`, the same budget). Only the full view loads a head (and renders only the segments the cache does not hold); heads load one at a time. A piece whose head cannot load (its label not released, its read budget spent) answers its reason at `/plan.json?piece=PIECE`; it is tried again when a ref of that piece moves, or five minutes later (a released allowance is not announced by any row).
 
+## No tile is ever black, and no words sit under a tile
+
+- **Names:** a tile's name is its link's accessible name only (grade_rule:screens-show-no-labels-or-secondary-text). A done tile keeps its export icon.
+- **Stills:** a tile whose head has no preview yet shows a still instead (`GET /still.jpg?piece=&head=`, `stillOfVersion`).
+  - The still is the first frame of the edit's first clip, with its crop and grade, read by byte range from Files under the piece's label.
+  - It is made once per version and kept in the piece's cache as `still-<version>.jpg`, with its made-from record.
+- **When the clip cannot be read** (the piece's read allowance is spent or not released), the still is the first frame of the newest preview the cache holds of an earlier version. With neither, the tile stays dark, and the response gives the reason.
+- **Finals:** a done tile's final is addressed by its identity (`final.mp4?piece=&final=1f:...`) and answered as immutable. A looping tile is then read from Files once, not once per loop.
+
 ## Comments: what a person types is kept as a seed
 
 Started with `--feedback-database DB --person-header NAME`, the full view shows one more icon, a speech bubble. It pauses the video and opens a sheet with a box for the words and a send icon. Send posts `POST /feedback` `{client_id, piece, ref, version, seconds, words}`. The server keeps it as one row of DB's `seeds` table (`FEEDBACK_SQL`): the same table and columns the shared composer keeps a message in (messages-screen `send-to-seeds.json`) and a chat message is kept in. Whatever acts on seeds takes it from there; this tool routes nothing.

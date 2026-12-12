@@ -14,6 +14,7 @@
     --tile: 300px; --gap: 20px; --row-gap: 28px; --stage-gap: 56px; --radius: 10px; --ease: cubic-bezier(.2, .8, .2, 1); --layer-top: 2; }
   * { box-sizing: border-box; }
   html, body { margin: 0; min-height: 100dvh; background: var(--ground); color: var(--ink); font: 15px/1.4 var(--font-primary, system-ui); }
+  a, a:visited { color: inherit; }
   [hidden] { display: none !important; }
   .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .act { display: inline-grid; place-items: center; width: 36px; height: 36px; flex: none; padding: 0; color: var(--ink); background: transparent; border: 0; border-radius: 50%; cursor: pointer; transition: background-color 160ms var(--ease); }
@@ -26,7 +27,7 @@
   #stages { display: flex; flex-direction: column; gap: var(--stage-gap); }
   .stage { display: flex; flex-wrap: wrap; gap: var(--row-gap) var(--gap); margin: 0; padding: 0; list-style: none; }
   .piece { display: flex; flex-direction: column; gap: 10px; width: min-content; }
-  .tile { position: relative; display: block; height: var(--tile); aspect-ratio: 9 / 16; overflow: hidden; border-radius: var(--radius); background: #000; transition: transform 200ms var(--ease); }
+  .tile { position: relative; display: block; color: inherit; height: var(--tile); aspect-ratio: 9 / 16; overflow: hidden; border-radius: var(--radius); background: #000; transition: transform 200ms var(--ease); }
   .piece.wide .tile { aspect-ratio: 16 / 9; }
   .tile:hover { transform: scale(1.015); }
   .tile video { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -35,8 +36,7 @@
   .cue { display: none; position: absolute; top: 12px; right: 12px; z-index: var(--layer-top); width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
   .stage.checking .cue { display: block; animation: breathe 2s ease-in-out infinite; }
   @keyframes breathe { 50% { opacity: .35; } }
-  .under { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-  .name { margin: 0; font-size: 14px; font-weight: 550; line-height: 1.35; text-wrap: balance; padding-top: 2px; }
+  .under { display: flex; justify-content: flex-end; }
   .under .act { width: 28px; height: 28px; margin-top: -4px; }
   .under .icon { width: 18px; height: 18px; }
 
@@ -150,7 +150,6 @@
 <template id="tile">
   <li class="piece">
     <a class="tile"><video muted loop playsinline preload="metadata" aria-hidden="true"></video><span class="cue" aria-hidden="true"></span></a>
-    <div class="under"><h2 class="name"></h2></div>
   </li>
 </template>
 <template id="export">
@@ -213,15 +212,20 @@ async function home() {
     const link = li.querySelector('.tile');
     link.href = `./?piece=${encodeURIComponent(item.piece)}`;
     link.setAttribute('aria-label', item.name);
-    li.querySelector('.name').textContent = item.name;
     const video = li.querySelector('video');
     video.addEventListener('loadedmetadata', () => li.classList.toggle('wide', video.videoWidth > video.videoHeight));
-    video.addEventListener('error', () => li.classList.add('empty'));
-    // A done piece with a kept final plays that final, read from Files by range; any other plays only a preview already made for
-    // its head, and a head with none stays dark until its edit run makes one.
-    video.src = item.final ? `final.mp4?piece=${encodeURIComponent(item.piece)}` : `tile.mp4?piece=${encodeURIComponent(item.piece)}&head=${encodeURIComponent(item.head)}`;
+    // A head with no preview yet shows its still instead: the first frame of its first clip, made once by the server (still.jpg).
+    video.addEventListener('error', () => {
+      const still = new Image();
+      still.addEventListener('load', () => { li.classList.toggle('wide', still.naturalWidth > still.naturalHeight); video.poster = still.src; });
+      still.addEventListener('error', () => li.classList.add('empty'));
+      still.src = `still.jpg?piece=${encodeURIComponent(item.piece)}&head=${encodeURIComponent(item.head)}`;
+    }, { once: true });
+    // A done piece with a kept final plays that final, read from Files by range; any other plays the preview already made for its head.
+    video.src = item.final ? `final.mp4?piece=${encodeURIComponent(item.piece)}&final=${encodeURIComponent(item.final)}` : `tile.mp4?piece=${encodeURIComponent(item.piece)}&head=${encodeURIComponent(item.head)}`;
     seen.observe(video);
-    if (item.stage === 'done') li.querySelector('.under').append(exportAction(item));
+    // No words under a tile: its name is the link's accessible name only. A done piece keeps its export icon under it.
+    if (item.stage === 'done') { const under = document.createElement('div'); under.className = 'under'; under.append(exportAction(item)); li.append(under); }
     shown.set(key, li);
     return li;
   };
@@ -257,7 +261,7 @@ async function full() {
   // A done piece with a kept final plays that final (its captions are in its picture), read from Files by range; nothing is
   // rendered for it. A named version (?ref=) and every other piece play the version's preview with its layers drawn over it.
   const chosen = named.ref ? null : all.find(item => item.piece === named.piece && item.final);
-  const finalVideo = chosen ? make('video', { id: 'main', src: `final.mp4?piece=${encodeURIComponent(chosen.piece)}`, preload: 'auto', playsInline: true }) : null;
+  const finalVideo = chosen ? make('video', { id: 'main', src: `final.mp4?piece=${encodeURIComponent(chosen.piece)}&final=${encodeURIComponent(chosen.final)}`, preload: 'auto', playsInline: true }) : null;
   if (finalVideo) await new Promise(done => finalVideo.addEventListener('loadedmetadata', done, { once: true }));
   let plan = chosen
     ? { piece: `project_folder:${chosen.piece}`, head: chosen.head, width: finalVideo.videoWidth, height: finalVideo.videoHeight, overlays: [], images: [] }
