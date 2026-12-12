@@ -1,0 +1,60 @@
+{
+  "steps": [
+    {
+      "id": "install-locked-test-dependencies",
+      "run": [
+        "npm",
+        "ci",
+        "--ignore-scripts"
+      ],
+      "seconds": 600
+    },
+    {
+      "id": "literal-child-source-regression",
+      "run": [
+        "node",
+        "--input-type=module",
+        "-e",
+        "import {mkdtempSync,mkdirSync,writeFileSync,rmSync} from 'node:fs'; import {execFileSync} from 'node:child_process'; import {join,dirname} from 'node:path'; import assert from 'node:assert/strict'; import {toolRowFindings} from './test-helpers/tool-row-imports.mjs'; const repo=mkdtempSync('/tmp/trillion-layout-'); try {const put=(name,data)=>{const file=join(repo,name);mkdirSync(dirname(file),{recursive:true});writeFileSync(file,typeof data==='string'?data:JSON.stringify(data))};const row=(id,entry)=>({payload:{kind:'ai-tool-descriptor',id,status:'active',invoke:{kind:'container',run:['node','/opt/user/do-work/'+entry],workdir:'/opt/user',files:{package_files:[{package:'user',paths:['do-work/'+entry],at:'/opt/user'}]}}}});put('tools/user/what-this-tool-does-and-how-to-run-it.json',{records:[row('tool:positive','positive.mjs'),row('tool:negative','negative.mjs')]});put('tools/user/do-work/positive.mjs',\"import {fileURLToPath} from 'node:url'; const child=fileURLToPath(new URL('../../child/do-work/entry.mjs', import.meta.url));\");put('tools/user/do-work/negative.mjs',\"// new URL('../../child/do-work/entry.mjs', import.meta.url)\\nconst chosen='entry.mjs'; const child=new URL('../../child/do-work/'+chosen, import.meta.url);\");put('tools/child/do-work/entry.mjs',\"import './helper.mjs';\");put('tools/child/do-work/helper.mjs','export const ready=true;');put('tools/child/do-work/unrelated.mjs','export const unrelated=true;');put('package.json',{name:'fixture-workshop'});put('test-helpers/tool-row-imports.json',{provided_by_the_system:[],python_stdlib:[],python_packages:{},python_requires:{}});put('package-lock.json',{packages:{}});put('pinned-files.json',{programs:{},packages:{}});const git=args=>execFileSync('git',['-C',repo,...args],{env:{...process.env,GIT_AUTHOR_NAME:'check',GIT_AUTHOR_EMAIL:'check@example.test',GIT_COMMITTER_NAME:'check',GIT_COMMITTER_EMAIL:'check@example.test'}});git(['init','-q']);git(['add','-A']);git(['commit','-qm','fixture']);const {results}=toolRowFindings({repo});const positive=results.find(r=>r.id==='tool:positive');const items=positive.items.filter(i=>i.package==='child'&&i.at==='/opt/child');assert.deepEqual(items.flatMap(i=>i.paths).sort(),['do-work/entry.mjs','do-work/helper.mjs']);assert(!results.find(r=>r.id==='tool:negative').items.some(i=>i.package==='child'));console.log('Exact literal child source and imports included; comments, computed paths and unrelated file excluded.');}finally{rmSync(repo,{recursive:true,force:true})}"
+      ],
+      "seconds": 120
+    },
+    {
+      "id": "actual-workplace-classifier-layout",
+      "run": [
+        "node",
+        "--input-type=module",
+        "-e",
+        "import {writeFileSync} from 'node:fs'; import {toolRowFindings} from './test-helpers/tool-row-imports.mjs'; import assert from 'node:assert/strict'; const ref=process.argv[1]; const {results}=toolRowFindings({repo:process.cwd(),ref}); const row=results.find(r=>r.id==='tool:check-where-work-is-kept'); assert(row,'actual workplace tool row'); const items=row.items.filter(i=>i.package==='ask-a-small-model-for-a-verdict'&&i.at==='/opt/ask-a-small-model-for-a-verdict'); const required=['do-work/ask-a-small-model.mjs','do-work/ask-for-a-verdict.mjs','do-work/judge-content.mjs']; for(const file of required) assert(items.some(i=>i.paths.some(p=>p==='.'||p===file||file.startsWith(p+'/'))),'missing actual classifier source '+file); const receipt={commit:ref,rows:results.length,id:row.id,package_files:row.items}; writeFileSync(process.argv[2],JSON.stringify(receipt,null,2)+'\\n'); console.log(JSON.stringify({commit:ref,rows:results.length,required,items}));",
+        "{commit}",
+        "{out}/workplace-classifier-layout.json"
+      ],
+      "seconds": 300
+    },
+    {
+      "id": "generate-exact-published-package-layout",
+      "run": [
+        "node",
+        "--input-type=module",
+        "-e",
+        "import { readFileSync,writeFileSync } from 'node:fs'; import { createHash } from 'node:crypto'; import { packageFilesText } from './test-helpers/write-package-files.mjs'; import { classify } from './tools/keep-package-files-current/do-work/keep-package-files-current.mjs'; import assert from 'node:assert/strict'; const ref=process.argv[1],out=process.argv[2]; const made=packageFilesText({repo:process.cwd(),ref}); const held=readFileSync('package-files.json','utf8'); const rows=JSON.parse(made); const delta=classify({oldRows:JSON.parse(held),newRows:rows}); const id='tool:check-where-work-is-kept'; const expected=rows[id].filter(i=>i.package==='ask-a-small-model-for-a-verdict'); assert(expected.some(i=>i.paths.includes('do-work/ask-a-small-model.mjs'))); writeFileSync(out+'/generated-package-files.json',made); const summary={ref,bytes:Buffer.byteLength(made),sha256:createHash('sha256').update(made).digest('hex'),rows:Object.keys(rows).length,already_exact:held===made,delta,expected}; writeFileSync(out+'/generated-package-files-delta.json',JSON.stringify(summary,null,2)+'\\n'); console.log(JSON.stringify({ref,bytes:summary.bytes,rows:summary.rows,already_exact:summary.already_exact,added:delta.added.length,removed:delta.removed.length}));",
+        "{commit}",
+        "{out}"
+      ],
+      "seconds": 300
+    },
+    {
+      "id": "separate-current-main-generator-baseline",
+      "run": [
+        "node",
+        "--input-type=module",
+        "-e",
+        "import {spawnSync} from 'node:child_process'; import {mkdtempSync,readFileSync,writeFileSync,symlinkSync,unlinkSync,rmSync} from 'node:fs'; import {join} from 'node:path'; import {tmpdir} from 'node:os'; import {pathToFileURL} from 'node:url'; import {createHash} from 'node:crypto'; import {classify} from './tools/keep-package-files-current/do-work/keep-package-files-current.mjs'; import assert from 'node:assert/strict'; const [base,ref,out]=process.argv.slice(1), repo=process.cwd(), folder=mkdtempSync(join(tmpdir(),'trillion-layout-base-')); const link=join(folder,'node_modules'); const hash=x=>createHash('sha256').update(x).digest('hex'); const summarize=d=>({added:d.added.length,removed:d.removed.length,rows:[...new Set([...d.added,...d.removed].map(x=>x.row))].sort()}); try { const a=spawnSync('git',['archive',base],{maxBuffer:2**30}); assert.equal(a.status,0,'archive pinned base'); const t=spawnSync('tar',['-x','-C',folder],{input:a.stdout}); assert.equal(t.status,0,'extract pinned base'); symlinkSync(join(repo,'node_modules'),link); const oldArg=process.argv[1]; process.argv[1]=repo; let gen; try {gen=await import(pathToFileURL(join(folder,'test-helpers','write-package-files.mjs')).href)} finally {process.argv[1]=oldArg}; const old=gen.packageFilesText({repo,ref:base}); const held=readFileSync('package-files.json','utf8'), made=readFileSync(join(out,'generated-package-files.json'),'utf8'); const b=JSON.parse(old), h=JSON.parse(held), m=JSON.parse(made); const change=classify({oldRows:b,newRows:m}), drift=classify({oldRows:h,newRows:b}); const summary={base,ref,base_exact:held===old,base_sha256:hash(old),held_sha256:hash(held),candidate_sha256:hash(made),candidate_only:summarize(change),preexisting_drift:summarize(drift),change,drift}; assert(change.added.some(x=>x.row==='tool:check-where-work-is-kept'&&x.item?.package==='ask-a-small-model-for-a-verdict'),'expected candidate classifier delta'); writeFileSync(join(out,'package-layout-provenance.json'),JSON.stringify(summary,null,2)+'\\n'); const changedRows=Object.fromEntries(Object.keys(m).filter(id=>JSON.stringify(h[id])!==JSON.stringify(m[id])).sort().map(id=>[id,m[id]])); const removedRows=Object.keys(h).filter(id=>!(id in m)).sort(); const rebuilt={...h,...changedRows}; for(const id of removedRows) delete rebuilt[id]; const exact=JSON.stringify(Object.fromEntries(Object.keys(rebuilt).sort().map(id=>[id,rebuilt[id]])),null,1)+'\\n'; assert.equal(exact,made,'changed rows reconstruct exact generator bytes'); const transfer={base,ref,base_exact:summary.base_exact,held_sha256:summary.held_sha256,candidate_sha256:summary.candidate_sha256,bytes:Buffer.byteLength(made),rows:Object.keys(m).length,changed_rows:changedRows,removed_rows:removedRows,preexisting_drift:summary.preexisting_drift,candidate_only:summary.candidate_only}; writeFileSync(join(out,'package-layout-changed-rows.json'),JSON.stringify(transfer)+'\\n'); console.log(JSON.stringify({...summary,change:undefined,drift:undefined})); } finally {try{unlinkSync(link)}catch{};rmSync(folder,{recursive:true,force:true})}",
+        "ef75b49618d6a4cc0f2de36a6bfaaf659ba442e9",
+        "{commit}",
+        "{out}"
+      ],
+      "seconds": 600
+    }
+  ]
+}
