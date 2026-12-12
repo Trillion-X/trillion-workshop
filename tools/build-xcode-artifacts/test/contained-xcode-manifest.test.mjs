@@ -10,15 +10,14 @@ const fastfile = fileURLToPath(new URL('../fastlane/fastlane/Fastfile', import.m
 const places = JSON.parse(readFileSync(new URL('../build/mac-release-places.json', import.meta.url), 'utf8'));
 const flag = '-IDEPackageSupportDisableManifestSandbox=YES';
 
-// The original admitted run reached XcodeGen, then exhausted a 180-second
-// worker budget without retaining which Xcode call was still running. The real
-// failed release's build_mac_app step took 174 seconds. This gate makes three
-// Xcode calls; give this first measured rerun a bounded 600-second worker
-// allowance and preserve the existing 900-second admission wait. Cleanup can
-// take longer than the caller's additional allowance: a caller timeout is still
+// The first measured gate spent 254, 171 and 171 seconds in its three Xcode
+// calls, then reached Gym configuration as the 600-second worker limit expired.
+// Give the measured 596 seconds of Xcode work a bounded 900-second worker
+// allowance for setup and assertions; preserve the 900-second admission wait.
+// Cleanup can take longer than the caller's additional allowance: a caller timeout is still
 // a failure, and never proves that the native owner's cleanup is complete.
 const admissionSeconds = 900;
-const workerSeconds = 600;
+const workerSeconds = 900;
 const callerTimeoutMs = (admissionSeconds + workerSeconds + 30) * 1000;
 const testTimeoutMs = callerTimeoutMs + 30_000;
 const keepJson = (path, value) => {
@@ -157,9 +156,21 @@ platform :mac do
       command = project.build_xcodebuild_showbuildsettings_command
       settings = xcode.call(:settings, command)
       raise command_output.call(settings) unless settings[:exit] == 0
-      phase.call('check-archive-arguments')
+      phase.call('configure-gym-fixture')
+      # Gym.config= runs DetectValues and expects the real Configuration API,
+      # not a Hash. The fixture supplies its known project and output values;
+      # the empty installer identity avoids unrelated keychain discovery here.
+      # The resolver and settings assertions above still execute real Xcode.
+      Gym.config = FastlaneCore::Configuration.create(Gym::Options.available_options, {
+        project: File.join(root, 'ContainedManifestFixture.xcodeproj'),
+        scheme: 'ContainedManifestFixture', configuration: 'Debug',
+        derived_data_path: File.join(root, 'DerivedData'), skip_archive: true,
+        destination: 'generic/platform=macOS', skip_profile_detection: true,
+        output_name: 'ContainedManifestFixture', build_path: File.join(root, 'Archives'),
+        installer_cert_name: ''
+      })
       Gym.project = project
-      Gym.config = { skip_archive: true }
+      phase.call('check-archive-arguments')
       proof[:archive_arguments] = Gym::BuildCommandGenerator.options
       proof[:inside_during] = mac_release_inside_sandbox?
     end

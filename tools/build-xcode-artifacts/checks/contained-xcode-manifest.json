@@ -12,7 +12,7 @@
         "tools/build-xcode-artifacts/test/without-nulls.test.mjs",
         "tools/build-xcode-artifacts/test/fresh-node-dependencies.test.mjs"
       ],
-      "seconds": 1800,
+      "seconds": 2100,
       "env": {
         "TRILLION_CONTAINED_MANIFEST_PROOF": "{out}/contained-xcode-manifest-proof.json"
       }
