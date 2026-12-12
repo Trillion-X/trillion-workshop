@@ -2,11 +2,11 @@
  * file: tools/play-an-edit-from-its-recipe/do-work/recipe.mjs
  *
  * PURPOSE: The one reading of an edit (edit.json, the EDL the compositor renders) that the live player and the segment
- * cache both use, so they can never disagree about what a segment is. Pure apart from reading file sizes: it renders
+ * cache both use, so they can never disagree about what a segment is. Pure apart from reading local file bytes: it renders
  * nothing and writes nothing.
  *
  * - segmentKeys: each spine segment's key, the BLAKE3 identity of its own recipe (the segment, the preview encode, and
- *   the size and time of every file the segment names). A segment whose recipe did not change keeps its key.
+ *   the byte identity of every file the segment names). A segment whose recipe and bytes did not change keeps its key.
  * - diffEdits: what changed between a parent edit and its child, named by segment id, as operations.
  * - mediaOf: the layer files (images, caption layers) an edit names, resolved to one path.
  * - playPlan: the edit as the player shows it: the segment list and the layers over the picture.
@@ -14,6 +14,7 @@
 import { existsSync, statSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { makeHashCodeHexFromJson } from '../../content-identity/read-data/identity.mjs';
+import { identityOfFileBytes } from '../../content-identity/read-data/made-from.mjs';
 import { cutsOf, framesPerSecond, secondsOf } from '../../media-composition/do-work/edit-cuts.mjs';
 import { zoneOf } from '../../media-composition/do-work/safe-zone.mjs';
 import { projectSplitFits } from '../../media-composition/do-work/split-cells.mjs';
@@ -108,12 +109,14 @@ export function namedFiles(value, resolveFile, found = []) {
   return found;
 }
 
-/** A file as the recipe knows it: its name in the edit and its Files identity, or else its size and its time; never its bytes. */
-function fingerprint([name, path], resolveFile) {
+/** A file as the recipe knows it: its name and byte identity. Files already supplies its immutable identity.
+ * A local path is hashed through the existing bounded-chunk owner once per calculation, never cached across calls by
+ * size or time: an equal-size replacement can restore its mtime while changing the picture or sound (WS8, Dec 12 2026). */
+function fingerprint([name, path], resolveFile, localIdentities) {
   const identity = resolveFile.identityOf?.(name);
   if (identity) return { name, identity };
-  const stat = statSync(path);
-  return { name, bytes: stat.size, modified_ms: Math.round(stat.mtimeMs) };
+  if (!localIdentities.has(path)) localIdentities.set(path, identityOfFileBytes(path));
+  return { name, identity: localIdentities.get(path) };
 }
 
 /** The encode every segment of a preview is rendered with: the edit's own, at the preview size and rate. */
@@ -133,20 +136,25 @@ export function previewEdit(edl, previewEncode) {
 
 /** The recipe of one segment: what a render of that segment alone depends on. */
 export function segmentRecipe(edl, segment, resolveFile) {
+  return segmentRecipeWithIdentities(edl, segment, resolveFile, new Map());
+}
+
+function segmentRecipeWithIdentities(edl, segment, resolveFile, localIdentities) {
   return {
     protocol: 'segment-picture/1',
     segment,
     encode: edl.encode,
-    files: namedFiles(segment, resolveFile).map(entry => fingerprint(entry, resolveFile)),
+    files: namedFiles(segment, resolveFile).map(entry => fingerprint(entry, resolveFile, localIdentities)),
   };
 }
 
 /** Each spine segment with its key. */
 export function segmentKeys(edl, resolveFile) {
+  const localIdentities = new Map();
   return (edl.spine?.segments ?? []).map((segment, index) => ({
     index,
     id: segment.id,
-    key: makeHashCodeHexFromJson(segmentRecipe(edl, segment, resolveFile)),
+    key: makeHashCodeHexFromJson(segmentRecipeWithIdentities(edl, segment, resolveFile, localIdentities)),
   }));
 }
 
@@ -180,9 +188,9 @@ export function diffEdits(parent, child, resolveFile) {
   return operations;
 }
 
-/** A layer with the size and time of every file it names, so a replaced file shows as a change though its name stayed. */
+/** A layer with the byte identity of every file it names, so a replaced file shows as a change though its name stayed. */
 function withFiles(layer, resolveFile) {
-  return { layer, files: namedFiles(layer, resolveFile).map(entry => fingerprint(entry, resolveFile)) };
+  return { layer, files: namedFileFingerprints(layer, resolveFile) };
 }
 
 /** The file name a rendered preview segment is kept under in the cache: the one place that names it. */
@@ -290,7 +298,8 @@ export function mediaOf(edl, resolveFile) {
 
 /** The size and time of every file a value names, for a key that follows the files as well as the words. */
 export function namedFileFingerprints(value, resolveFile) {
-  return namedFiles(value, resolveFile).map(entry => fingerprint(entry, resolveFile));
+  const localIdentities = new Map();
+  return namedFiles(value, resolveFile).map(entry => fingerprint(entry, resolveFile, localIdentities));
 }
 
 /**
