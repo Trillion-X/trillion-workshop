@@ -1,4 +1,4 @@
-// A throwaway PostgreSQL for the operation tests: embedded-postgres started in this run's temp folder, one database per name
+// A throwaway PostgreSQL for the operation tests: embedded-postgres started in its own private temp folder, one database per name
 // given, each holding the owner tables of owner-database.sql, every request sent through the real tool:run-sql-in-my-database
 // (runSql) as the engine would send it. `limit` bounds the connections open at once (each request opens one).
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -15,11 +15,20 @@ const pg = fromTheSqlTool('pg');
 
 export type Throwaway = { io: Io; asked: string[]; plain: (database: string, sql: string, params?: unknown[]) => Promise<Record<string, any>[]>; stop: () => Promise<void> };
 
+/** PostgreSQL's socket pathname must fit macOS's 103-byte limit, including its own filename. The native run's TMPDIR
+ * can be much longer than that. Follow the existing test temp-folder convention: mkdtemp creates a unique 0700 folder,
+ * using the short /tmp prefix already used by the native tool-reach fixture only when the requested temp root is too long. */
+export function makeFixtureFolder(temporaryRoot = tmpdir()): string {
+  const prefix = join(temporaryRoot, 'merge-ops-');
+  const longestSocket = join(prefix + 'XXXXXX', '.s.PGSQL.65535');
+  return mkdtempSync(Buffer.byteLength(longestSocket, 'utf8') <= 103 ? prefix : '/tmp/merge-ops-');
+}
+
 export async function startThrowaway(databases: string[], { port = 55000 + (process.pid % 900), limit = 40 } = {}): Promise<Throwaway> {
   const admin = { user: 'postgres', password: 'made-up-admin-pw' };
   // This fixture owns a private Unix socket, not a remote database. An inherited run proxy must keep judging remote
   // connections; do not clear HTTPS_PROXY or change the SQL tool's production connector to reach our throwaway server.
-  const folder = mkdtempSync(join(tmpdir(), 'merge-ops-'));
+  const folder = makeFixtureFolder();
   const connectionOf = (database: string) => `postgres://${admin.user}:${admin.password}@localhost:${port}/${encodeURIComponent(database)}?host=${encodeURIComponent(folder)}`;
   const owns = new Set(['postgres', ...databases]);
   const byConnection = new Map([...owns].map(database => [connectionOf(database), database]));
