@@ -612,7 +612,7 @@ async function full() {
   // version on the screen and that second. The person is the one the front door signed in, which the server reads itself.
   const say = $('say');
   comments = await enableComments({ main, piece, ref: named.ref ?? 'main', version: following.version, onKept: showMaking });
-  const versionChoices = enableVersionChoices({ main, piece, ref: named.ref ?? 'main', version: following.version,
+  const versionChoices = enableVersionChoices({ main, piece, ref: named.ref ?? plan.ref ?? 'main', version: following.version,
     read: readChoices, beforeNavigate: () => comments?.beforeNavigate() ?? true });
   events?.addEventListener('choices', () => versionChoices.refresh());
 

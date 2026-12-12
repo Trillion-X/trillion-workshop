@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import vm from 'node:vm';
+import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
+import { PIECES_SQL, VERSION_CHOICES_SQL, VERSION_SQL, startPlayer } from '../do-work/play-an-edit.mjs';
 
 const html = readFileSync(new URL('../do-work/player.html', import.meta.url), 'utf8');
 const script = html.split('<script type="module">')[1].split('</script>')[0]
@@ -35,7 +40,10 @@ class Control {
   getAttribute(name) { return this.attributes.get(name); }
   append(...children) { this.children.push(...children); }
   prepend(...children) { this.children.unshift(...children); }
-  replaceChildren(...children) { this.children = children; }
+  replaceChildren(...children) {
+    this.children = children;
+    if (this.tagName === 'SELECT') this.value = children.find(item => item.selected)?.value ?? children[0]?.value ?? '';
+  }
   querySelector(selector) { return this.parts?.[selector]; }
   cloneNode() { return this; }
   focus() { this.focused = true; }
@@ -55,8 +63,9 @@ class Media extends Control {
 }
 
 async function page({ final = false, readyState = 1, feedback = true, post = acknowledgment,
-  screen = 'full', search = '?piece=forehand', homeRead = null, planRead = null } = {}) {
+  screen = 'full', search = '?piece=forehand', homeRead = null, planRead = null, origin = null } = {}) {
   const controls = Object.fromEntries([...html.matchAll(/id="([^"]+)"/g)].map(([, id]) => [id, new Control()]));
+  controls.refs.tagName = controls.versions.tagName = 'SELECT';
   const form = new Control(), send = new Control(), top = new Control(), bar = new Control();
   controls.say.parts = { form }; form.parts = { 'button[type="submit"]': send };
   controls.full.parts = { '.top': top, '.bar': bar };
@@ -89,6 +98,7 @@ async function page({ final = false, readyState = 1, feedback = true, post = ack
     clearTimeout: id => timers.delete(id),
     fetch: async (url, options) => {
       reads.push(url);
+      if (origin) return fetch(new URL(url, origin), options);
       if (url === 'home.json') return homeRead ? homeRead(++homeCount, pieces) : { ok: true, json: async () => ({ pieces }) };
       if (url.startsWith('plan.json?')) return planRead ? planRead(++planCount, plan) : { ok: true, json: async () => plan };
       if (url.startsWith('versions.json?')) return { ok: true, json: async () => ({ refs: [], versions: [] }) };
@@ -110,6 +120,92 @@ async function page({ final = false, readyState = 1, feedback = true, post = ack
   };
   return h;
 }
+
+// The whole page uses the real HTTP ref resolver. Only the database, Files and render adapters are synthetic;
+// no function is copied out of the server and no media program or production connection is opened.
+async function withVersionServer({ ref = 'main', final = false }, work) {
+  const folder = mkdtempSync(join(tmpdir(), 'player-page-ref-'));
+  const edit = JSON.stringify({ encode: { width: 1080, height: 1920, fps: '30/1' },
+    spine: { segments: [{ id: 'one', kind: 'clip', source: 'fixture.mp4', in: 0, out: 1, frames: 30 }] } });
+  const refs = [{ ref: 'main', head: identity('a') }, { ref: 'try/one', head: identity('b') }];
+  const asked = [];
+  let player;
+  try {
+    player = await startPlayer({ database: 'fixture', piece: 'forehand', ref,
+      cache: join(folder, 'forehand', 'preview-cache') }, {
+      readHead: ({ piece, ref: selected }) => {
+        const head = refs.find(row => row.ref === selected)?.head ?? selected;
+        assert.ok([identity('a'), identity('b'), identity('c')].includes(head));
+        asked.push(selected);
+        return { thing: 'project_folder:' + piece, ref: selected, head, generation: 1,
+          parent: null, parentEditIdentity: null, files: {}, editIdentity: makeHashCodeHexFromBytes(Buffer.from(edit)) };
+      },
+      readSmall: () => Buffer.from(edit),
+      startStream: async () => ({ address: id => id, stop() {} }),
+      previewSegments: async ({ cache }) => {
+        const out = join(cache, 'fixture.mp4');
+        writeFileSync(out, 'fixture');
+        return { out, segments: 1, segments_reused: 1, rendered: [], flat_reused: true, bytes: 7, mbps: 0.1 };
+      },
+      ask: async (database, sql, params) => {
+        assert.equal(database, 'fixture');
+        if (sql === PIECES_SQL) return [{ piece: 'forehand', title: 'Forehand', head: identity('a'),
+          generation: 1, made_at: '2026-12-12T12:00:00Z', final: final ? identity('f') : null }];
+        if (sql.startsWith('select h.ref, h.head')) { assert.deepEqual(params, ['project_folder:forehand']); return refs; }
+        if (sql === VERSION_CHOICES_SQL || sql === VERSION_SQL) {
+          assert.equal(params[0], 'project_folder:forehand');
+          return [{ id: params[1], generation: 1, note: {}, made_at: '2026-12-12T12:00:00Z',
+            final: final && params[1] === identity('a') ? identity('f') : null }];
+        }
+        return [];
+      },
+      listen: () => ({ stop() {} }),
+    });
+    await work(player, asked);
+  } finally {
+    if (player) { player.server.closeAllConnections(); await new Promise(resolve => player.server.close(resolve)); }
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+for (const { name, ref, selected, head, line } of [
+  { name: 'server default try/one when the URL has no ref', ref: 'try/one', head: identity('b'), line: 'try/one' },
+  { name: 'server default main when the URL has no ref', ref: 'main', head: identity('a'), line: 'main' },
+  { name: 'explicit main over a try/one server default', ref: 'try/one', selected: 'main', head: identity('a'), line: 'main' },
+  { name: 'explicit try/one over a main server default', ref: 'main', selected: 'try/one', head: identity('b'), line: 'try/one' },
+  { name: 'an explicit immutable version over a try/one server default', ref: 'try/one', selected: identity('c'), head: identity('c'), line: '' },
+]) {
+  test(`the full page selects ${name}`, async () => withVersionServer({ ref }, async player => {
+    const search = '?piece=forehand' + (selected ? '&ref=' + encodeURIComponent(selected) : '');
+    const h = await page({ search, origin: player.url }); await h.ready;
+    assert.equal(h.context.window.__player.plan.ref, selected ?? ref);
+    assert.equal(h.context.window.__player.plan.head, head);
+    await h['choose-version'].fire('click');
+    const deadline = Date.now() + 5000;
+    while (h.refs.disabled && Date.now() < deadline) await delay(10);
+    assert.equal(h.refs.disabled, false, 'the actual HTTP version choices finished loading');
+    assert.equal(h.refs.value, line, 'the selected line matches the displayed plan');
+    assert.equal(h.versions.value, head, 'the selected saved version matches the displayed picture');
+    assert.equal(h.reads.find(url => url.startsWith('versions.json?')), 'versions.json' + search);
+    if (!line) assert.equal(h.refs.children[0].textContent, 'One saved version');
+  }));
+}
+
+test('the full page keeps the main fallback when a saved final has no plan ref', async () =>
+  withVersionServer({ final: true }, async (player, asked) => {
+    const initialReads = [...asked];
+    const h = await page({ origin: player.url }); await h.ready;
+    assert.equal(h.context.window.__player.plan.ref, undefined);
+    assert.equal(h.context.window.__player.plan.head, identity('a'));
+    assert.equal(h.media[0].src, `final.mp4?piece=forehand&final=${encodeURIComponent(identity('f'))}`);
+    await h['choose-version'].fire('click');
+    const deadline = Date.now() + 5000;
+    while (h.refs.disabled && Date.now() < deadline) await delay(10);
+    assert.equal(h.refs.disabled, false);
+    assert.equal(h.refs.value, 'main'); assert.equal(h.versions.value, identity('a'));
+    assert.equal(h.reads.some(url => /^(plan|preview)\./.test(url)), false);
+    assert.deepEqual(asked, initialReads, 'opening the saved final and its choices never loads another preview head');
+  }));
 
 for (const exit of ['home', 'escape']) {
   test(`${exit} keeps a closed unsent draft on its original target`, async () => {
