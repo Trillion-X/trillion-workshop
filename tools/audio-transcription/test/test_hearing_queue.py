@@ -26,6 +26,18 @@ class HearingQueue(unittest.TestCase):
         self.assertTrue(all(w['bounded'] for s in segs for w in s['words']))
         self.assertEqual((segs[0]['start'], segs[0]['end']), (0.1, 0.6))
 
+    def test_measured_confidence_survives_the_hearing_adapter(self):
+        words = [{'text': 'one', 'start': 0.1, 'end': 0.2, 'conf': 0.83},
+                 {'text': 'uh', 'start': 0.3, 'end': 0.4, 'type': 'filler', 'conf': 0.0},
+                 {'text': 'two', 'start': 0.5, 'end': 0.6},
+                 {'text': 'three', 'start': 0.7, 'end': 0.8, 'confidence': 0.42},
+                 {'text': 'four', 'start': 0.9, 'end': 1.0, 'conf': 0.72, 'confidence': 0.12}]
+        saved = hearing_queue.segments_of(words)[0]['words']
+        self.assertEqual([w['probability'] for w in saved], [0.83, 0.0, None, 0.42, 0.72])
+        self.assertEqual([(w['word'], w['start'], w['end']) for w in saved],
+                         [(w['text'], w['start'], w['end']) for w in words])
+        self.assertEqual(saved[1]['type'], 'filler')
+
     def test_overlapping_words_keep_exact_bounds(self):
         words = [{'text':'first','start':100.0,'end':101.5}, {'text':'second','start':101.0,'end':101.25}]
         s = hearing_queue.segments_of(words)
