@@ -186,3 +186,42 @@ test('judge requests are batches of at most max_needs needs and max_bytes; assem
   const answer = assemble({ prepared, picks });
   assert.equal(answer.points.length, picks.filter(one => Object.values(one)[0].length).length);
 });
+
+// Two places the owner's map lists for transcripts: the owner's own segments (which hold nothing of this recording) and a
+// second database's passages, the only place the recording is kept, plus a mapped table no descriptor describes.
+// Dec 12 2026: three Dec 4 recordings were transcribed only into the second place, and the step never searched it.
+const SECOND = `1f:${'a'.repeat(64)}`;
+const mapHost = () => ({ asked: [], run: async function run(tool, input) {
+  this.asked.push({ tool, ...input });
+  if (input.statements) return { rows: [{ statement: 0, rows: [] }, { statement: 1, rows: [] }] };
+  if (/where_each_kind_lives/.test(input.sql)) return { rows: [
+    { database: 'owner_db', source_table: 'transcript_segment' }, { database: 'second_db', source_table: 'passages' }, { database: 'second_db', source_table: 'lesson_words' }] };
+  if (/kept_vectors/.test(input.sql) && input.params?.[0] === 'semantic-index-descriptor') return { rows: input.database === 'owner_db'
+    ? [{ facts: { index_id: 'semantic-index-descriptor:owner-segments', kept_vectors: { table: 'transcript_segment', id: 'id', text: 'text', joins: [{ table: 'transcript_entry', alias: 'e', on: ['id', 'transcript_ref'] }], points_to: { file: { alias: 'e', column: 'media_ref' }, start: { column: 'start_ms' }, end: { column: 'end_ms' } }, seconds_per_unit: 0.001, vector_column: 'meaning_vector', digest_column: 'meaning_vector_of' } } }]
+    : [{ facts: JSON.stringify({ index_id: 'semantic-index-descriptor:second-recording-transcripts', kept_vectors: { table: 'passages', id: 'id', text: 'words', points_to: { file: { column: 'media' }, name: { column: 'title' }, start: { column: 'start_s' }, end: { column: 'end_s' } }, only_rows_with: ['media'], seconds_per_unit: 1, vector_column: 'meaning_vector', digest_column: 'meaning_vector_of' } }) }] };
+  if (/= any\(\$1::text\[\]\)/.test(input.sql)) {
+    assert.deepEqual(input.params[0], [SECOND]);
+    assert.deepEqual(input.params[2], ['meaning_vector', 'meaning_vector_of']);
+    return { rows: input.database === 'second_db' ? [{ row_id: 'p-7', value: JSON.stringify({ id: 'p-7', media: SECOND, name: 'C0007.MP4', start_s: 7.8, end_s: 21.16, text: 'The pelican turns when the hand lets go a little bit earlier.', words: 'The pelican turns when the hand lets go a little bit earlier.', word_timings: '[{"w":"The","s":7.8}]' }) }] : [] };
+  }
+  throw new Error(`unexpected SQL: ${input.sql}`);
+} });
+
+test('map_in: a recording kept only in the second place the map lists is read and found, with its index and word times', async () => {
+  const host = mapHost();
+  const prepared = await prepare({ ...INPUT, records: [], map_in: 'owner_db', recordings: [SECOND], query_vectors: QV }, host);
+  const found = prepared.candidates.q1.find(c => /hand lets go/.test(c.quote));
+  assert.ok(found, JSON.stringify(prepared.candidates.q1));
+  assert.equal(found.file, `C0007.MP4 (${SECOND})`);
+  assert.equal(found.index_id, 'semantic-index-descriptor:second-recording-transcripts');
+  assert.equal(found.time_basis, 'word');
+  assert.equal(found.start, 7.8);
+  assert.ok(prepared.unavailable.some(item => item.lane === 'said' && item.database === 'second_db' && item.table === 'lesson_words'), JSON.stringify(prepared.unavailable));
+  // the meaning lane asked both mapped databases
+  const meaning = host.asked.filter(call => call.statements).map(call => call.database);
+  assert.deepEqual([...new Set(meaning)].sort(), ['owner_db', 'second_db']);
+});
+
+test('map_in without the recordings searched is refused', async () => {
+  await assert.rejects(prepare({ ...INPUT, map_in: 'owner_db' }, mapHost()), /recordings/);
+});
