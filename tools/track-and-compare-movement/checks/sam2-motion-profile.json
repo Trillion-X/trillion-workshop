@@ -1,0 +1,37 @@
+{
+  "steps": [
+    {
+      "id": "locked-checkout-node-dependencies",
+      "run": [
+        "npm",
+        "ci",
+        "--ignore-scripts",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "seconds": 600
+    },
+    {
+      "id": "prepare-existing-owned-motion-profile",
+      "run": [
+        "node",
+        "--input-type=module",
+        "-e",
+        "process.env.OMP_NUM_THREADS='1'; process.env.MKL_NUM_THREADS='1'; process.env.HF_HUB_OFFLINE='1'; process.env.TRANSFORMERS_OFFLINE='1'; process.env.HF_HUB_DISABLE_TELEMETRY='1'; import { setupPythonEnvironment } from './test-helpers/python-environment.mjs'; import { writeFileSync } from 'node:fs'; import { join } from 'node:path'; const answer=setupPythonEnvironment('motion'); writeFileSync(join(process.argv[1], 'sam2-motion-profile-setup.json'), JSON.stringify(answer,null,2)+'\\n', {flag:'wx'}); console.log(JSON.stringify(answer));",
+        "{out}"
+      ],
+      "seconds": 600
+    },
+    {
+      "id": "verify-motion-imports-and-exact-existing-shared-cache",
+      "run": [
+        "node",
+        "--input-type=module",
+        "-e",
+        "import { pythonForTests } from './test-helpers/python-environment.mjs'; import { spawnSync } from 'node:child_process'; import { join } from 'node:path'; const r=spawnSync(pythonForTests('motion'),['-I','-B','tools/track-and-compare-movement/checks/check-sam2-motion-profile.py',join(process.argv[1],'sam2-motion-profile-check.json')],{encoding:'utf8',timeout:180000,maxBuffer:1048576,env:{...process.env,HF_HUB_OFFLINE:'1',TRANSFORMERS_OFFLINE:'1',HF_HUB_DISABLE_TELEMETRY:'1',OMP_NUM_THREADS:'1',MKL_NUM_THREADS:'1',TOKENIZERS_PARALLELISM:'false'}}); if(r.stdout)process.stdout.write(r.stdout); if(r.stderr)process.stderr.write(r.stderr); if(r.error)throw r.error; if(r.status!==0)process.exit(r.status??1);",
+        "{out}"
+      ],
+      "seconds": 300
+    }
+  ]
+}

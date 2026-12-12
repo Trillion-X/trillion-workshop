@@ -43,5 +43,12 @@
       "python3.14",
       "python3"
     ]
+  },
+  "motion": {
+    "file": "python-motion-environment.json",
+    "runtimes": [
+      "python3.14",
+      "python3"
+    ]
   }
 }
