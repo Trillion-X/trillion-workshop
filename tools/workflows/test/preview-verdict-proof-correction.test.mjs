@@ -495,3 +495,248 @@ test('presentation gate correction refuses drift in the reviewed step',()=>{
  assert.throws(()=>correctedDefinition(changed,presentationRule),/step_changed/);
  assert.deepEqual(changed,saved);
 });
+
+/* Exact live acceptance step, read 2026-12-12. No acceptance side effects. */
+const acceptanceRule=correction('review-accept-uses-kept-project-thing');
+const acceptanceFixture={steps:[{
+  "config": {
+    "context": {
+      "do": "When the person the run acts for passed a version in their own words at review (a passing review with said, read back by the review gate), mark that version accepted on the piece's one history: tool:merge-changes-from-branches {op: branch, database, thing: project_folder:PIECE_ID, from: that version id, names: [release/accepted/ and the 8 hex after 1f: of that id]}, the same mark workflow:make-one-piece-of-content-from-audience-to-publish makes at its accept step. ref_rule:*:release-accepted-is-frozen lets nobody move it afterwards; an answer refused because the ref already exists means that version was accepted before. The mark is the seed of everything after the edit: its statements row reaches the pursuit's row_changes and every workflow row whose fires_when matches a release/accepted ref made starts its own run (Brian, Dec 10 2026: one seed \"is supposed to go down many branches and leaves ... automatically triggered ... no one is triggering these things manually\").",
+      "step_id": "review#accept",
+      "title": "Mark the version the person accepted"
+    },
+    "input": {
+      "by": {
+        "$kind": "binding",
+        "resolve_nested_bindings": true,
+        "select": {
+          "from": "literal",
+          "value": null
+        },
+        "transform": [
+          {
+            "args": {
+              "values": [
+                "workflow:make-one-piece-edit run ",
+                {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "start",
+                    "path": "start_id"
+                  }
+                },
+                " review by the person"
+              ]
+            },
+            "op": "op:core.concat"
+          }
+        ]
+      },
+      "database": {
+        "$kind": "binding",
+        "select": {
+          "from": "input",
+          "path": "database"
+        }
+      },
+      "from": {
+        "$kind": "binding",
+        "select": {
+          "from": "steps",
+          "key": "review",
+          "path": "output"
+        },
+        "transform": [
+          {
+            "args": {
+              "predicate": [
+                {
+                  "args": {
+                    "path": "passed"
+                  },
+                  "op": "op:core.get_path"
+                },
+                {
+                  "args": {
+                    "value": true
+                  },
+                  "op": "op:core.equals"
+                }
+              ]
+            },
+            "op": "op:core.filter_where"
+          },
+          {
+            "args": {
+              "predicate": [
+                {
+                  "args": {
+                    "path": "said"
+                  },
+                  "op": "op:core.get_path"
+                },
+                {
+                  "op": "op:core.is_not_null"
+                }
+              ]
+            },
+            "op": "op:core.filter_where"
+          },
+          {
+            "op": "op:core.first"
+          },
+          {
+            "args": {
+              "path": "version"
+            },
+            "op": "op:core.get_path"
+          }
+        ]
+      },
+      "names": [
+        {
+          "$kind": "binding",
+          "resolve_nested_bindings": true,
+          "select": {
+            "from": "literal",
+            "value": null
+          },
+          "transform": [
+            {
+              "args": {
+                "values": [
+                  "release/accepted/",
+                  {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "steps",
+                      "key": "review",
+                      "path": "output"
+                    },
+                    "transform": [
+                      {
+                        "args": {
+                          "predicate": [
+                            {
+                              "args": {
+                                "path": "passed"
+                              },
+                              "op": "op:core.get_path"
+                            },
+                            {
+                              "args": {
+                                "value": true
+                              },
+                              "op": "op:core.equals"
+                            }
+                          ]
+                        },
+                        "op": "op:core.filter_where"
+                      },
+                      {
+                        "args": {
+                          "predicate": [
+                            {
+                              "args": {
+                                "path": "said"
+                              },
+                              "op": "op:core.get_path"
+                            },
+                            {
+                              "op": "op:core.is_not_null"
+                            }
+                          ]
+                        },
+                        "op": "op:core.filter_where"
+                      },
+                      {
+                        "op": "op:core.first"
+                      },
+                      {
+                        "args": {
+                          "path": "version"
+                        },
+                        "op": "op:core.get_path"
+                      },
+                      {
+                        "args": {
+                          "pattern": "^1f:",
+                          "replacement": ""
+                        },
+                        "op": "op:core.text_regex_replace"
+                      },
+                      {
+                        "args": {
+                          "count": 8
+                        },
+                        "op": "op:core.left"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "op": "op:core.concat"
+            }
+          ]
+        }
+      ],
+      "op": "branch",
+      "run": {
+        "$kind": "binding",
+        "select": {
+          "from": "start",
+          "path": "start_id"
+        }
+      },
+      "thing": {
+        "$kind": "binding",
+        "resolve_nested_bindings": true,
+        "select": {
+          "from": "literal",
+          "value": null
+        },
+        "transform": [
+          {
+            "args": {
+              "values": [
+                "project_folder:",
+                {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "input",
+                    "path": "piece_id"
+                  }
+                }
+              ]
+            },
+            "op": "op:core.concat"
+          }
+        ]
+      }
+    },
+    "name": "tool:merge-changes-from-branches"
+  },
+  "id": "review#accept",
+  "kind": "ask"
+}],edges:[]};
+test('acceptance uses the kept canonical project, preserving the review and version bindings',()=>{
+ const before=structuredClone(acceptanceFixture);
+ const part=acceptanceRule.steps[0];
+ assert.equal(hash(before.steps[0]),part.original_step_sha256);
+ const fixed=correctedDefinition(before,acceptanceRule);
+ assert.equal(fixed.changed,true);
+ assert.equal(hash(fixed.definition.steps[0]),part.corrected_step_sha256);
+ const expected=structuredClone(before);
+ expected.steps[0].config.input.thing={$kind:'binding',select:{from:'steps',key:'edit#keep',path:'output.piece'}};
+ expected.steps[0].config.context.do=fixed.definition.steps[0].config.context.do;
+ assert.deepEqual(fixed.definition,expected);
+ assert.deepEqual(before,acceptanceFixture);
+ assert.equal(correctedDefinition(fixed.definition,acceptanceRule).changed,false);
+});
+test('acceptance correction refuses drift without altering the definition',()=>{
+ const changed=structuredClone(acceptanceFixture);
+ changed.steps[0].config.context.title+=' changed';
+ const saved=structuredClone(changed);
+ assert.throws(()=>correctedDefinition(changed,acceptanceRule),/step_changed/);
+ assert.deepEqual(changed,saved);
+});
