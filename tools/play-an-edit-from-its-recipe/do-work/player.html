@@ -113,7 +113,7 @@
 </main>
 <main id="full" data-screen="app" hidden>
   <header class="top">
-    <a class="act" href="./" aria-label="All videos"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+    <a id="all-videos" class="act" href="./" aria-label="All videos"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
     <h1 id="title"></h1>
     <span id="export-place"></span>
     <button id="retry-player" class="act" type="button" aria-label="The video could not be read. Retry." hidden><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5 8a7 7 0 0 1 12-3l3 7M4 12l3 7a7 7 0 0 0 12-3"/></svg></button>
@@ -182,6 +182,36 @@ async function readForView(read, retry = $('retry-player')) {
       await new Promise(done => retry.addEventListener('click', done, { once: true }));
     }
   }
+}
+
+// Loading the selected media can fail even after its metadata was read from the server. Keep the exact selected URL,
+// expose the existing retry control on an error or a stall, and reload only after the person asks. A late successful
+// load can be used on that retry without fetching it again. Every attempt removes its listeners and deadline.
+async function readMediaForView(video, retry = $('retry-player')) {
+  let reload = false;
+  return readForView(() => {
+    if (!video.error && video.readyState >= 1) return;
+    const reloadNow = reload;
+    reload = true;
+    return new Promise((resolve, reject) => {
+      let timer;
+      const stop = () => {
+        clearTimeout(timer);
+        video.removeEventListener('loadedmetadata', loaded);
+        video.removeEventListener('error', failed);
+      };
+      const loaded = () => { stop(); resolve(); };
+      const failed = () => { stop(); reject(new Error(video.error?.message ?? 'The video could not be loaded.')); };
+      video.addEventListener('loadedmetadata', loaded);
+      video.addEventListener('error', failed);
+      timer = setTimeout(failed, 30_000);
+      try {
+        if (reloadNow) video.load();
+        if (video.error) failed();
+        else if (video.readyState >= 1) loaded();
+      } catch (error) { stop(); reject(error); }
+    });
+  }, retry);
 }
 
 // Export: the accept workflow for a done piece's version on the screen; the icon turns while the run goes and becomes the link to
@@ -466,7 +496,7 @@ async function full() {
   const choices = named.ref ? await readForView(readChoices) : null;
   const chosen = keptFinalForSelection({ piece: named.piece ?? choices?.piece, ref: named.ref, all, choices });
   const finalVideo = chosen ? make('video', { id: 'main', src: `final.mp4?piece=${encodeURIComponent(chosen.piece)}&final=${encodeURIComponent(chosen.final)}`, preload: 'auto', playsInline: true }) : null;
-  if (finalVideo) await new Promise(done => finalVideo.addEventListener('loadedmetadata', done, { once: true }));
+  if (finalVideo) await readMediaForView(finalVideo);
   let plan = chosen
     ? { piece: `project_folder:${chosen.piece}`, head: chosen.head, width: finalVideo.videoWidth, height: finalVideo.videoHeight, overlays: [], images: [] }
     : await (await fetch(at('plan.json'))).json();
@@ -517,7 +547,7 @@ async function full() {
     });
   }
   drawLayers();
-  await new Promise(done => { if (main.readyState >= 1) done(); else main.addEventListener('loadedmetadata', done, { once: true }); });
+  await readMediaForView(main);
   let total = main.duration;
   scrub.max = String(Math.round(total * 1000));
 
@@ -569,9 +599,18 @@ async function full() {
   playButton.addEventListener('click', toggle);
   viewport.addEventListener('click', toggle);
   scrub.addEventListener('input', () => { main.currentTime = Number(scrub.value) / 1000; });
+  $('all-videos').addEventListener('click', event => {
+    // A modified link opens elsewhere and leaves this page's draft intact.
+    if (event.button > 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (!(comments?.beforeNavigate() ?? true)) event.preventDefault();
+  });
   addEventListener('keydown', event => {
     if (say.open || $('choose').open || ['TEXTAREA', 'SELECT', 'INPUT'].includes(event.target.tagName)) return;
-    if (event.key === 'Escape') { location.href = './'; return; }
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      if (comments?.beforeNavigate() ?? true) location.href = './';
+      return;
+    }
     if (event.target.tagName === 'BUTTON' && event.key === ' ') return;
     if (event.key === ' ') { event.preventDefault(); toggle(); }
     if (event.key === 'ArrowLeft') main.currentTime = Math.max(0, main.currentTime - 1);
