@@ -20,7 +20,9 @@ let staleClaimRefused = false;
 try { await runCorrection('inspect', { ...request, claim_key: request.claim_key + '-stale' }, { source, ask }); }
 catch (error) { staleClaimRefused = error.code === 'current_claim_refused'; }
 assert.equal(staleClaimRefused, true, 'The actual database must refuse a stale expected claim before any owner statement.');
-const clockAfterLock = await inspectClaimClockAfterRecipeLock(request, current.recipe);
+let clockAfterLock = null, clockFailure = null;
+try { clockAfterLock = await inspectClaimClockAfterRecipeLock(request, current.recipe); }
+catch (error) { clockFailure = String(error.message).slice(0, 4000); }
 const after = await runCorrection('inspect', request, { source, ask });
 assert.equal(after.before_definition_sha256, current.before_definition_sha256);
 assert.equal(after.before_input_schema_sha256, current.before_input_schema_sha256);
@@ -38,8 +40,10 @@ if (installedRoot && isAbsolute(installedRoot)) {
     } catch { return { path, available: false, why: 'The declared installed file could not be read.' }; }
   }) };
 }
-const proof = { protocol: 'native-correction-inspection-proof/1', read_only: true, current, stale_claim_refused: staleClaimRefused,
+const proof = { protocol: 'native-correction-inspection-proof/1', ok: clockFailure === null, read_only: true, current, stale_claim_refused: staleClaimRefused,
   claim_clock_after_recipe_lock: clockAfterLock, unchanged_after_refusal_and_concurrency_proof: true,
+  concurrency_proof_error: clockFailure,
   installed_source_observation: installed, scope: 'Native inspection only. No canonical value changes, correction apply, generation, task move, remote coding agent, deployment or workflow continuation. The concurrency proof briefly locks existing rows and uses a synthetic short heartbeat only inside a SELECT.' };
 writeFileSync(output, JSON.stringify(proof, null, 2) + '\n', { flag: 'wx' });
 process.stdout.write(JSON.stringify(proof) + '\n');
+if (clockFailure !== null) process.exitCode = 1;
