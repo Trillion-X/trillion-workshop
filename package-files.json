@@ -5366,6 +5366,20 @@
    "at": "/opt/models/campplus-voice"
   },
   {
+   "package": "read-a-videos-shape",
+   "paths": [
+    "do-work"
+   ],
+   "at": "/opt/read-a-videos-shape"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
    "package": "calibrate-a-camera-frame",
    "paths": [
     "src/frame-calibration.mjs"
@@ -5391,17 +5405,6 @@
     "read-data/program-here.mjs"
    ],
    "at": "/opt/computer-programs"
-  },
-  {
-   "package": "content-identity",
-   "paths": [
-    "read-data/blake3.mjs",
-    "read-data/ffmpeg",
-    "read-data/ffmpeg.mjs",
-    "read-data/identity.mjs",
-    "read-data/made-from.mjs"
-   ],
-   "at": "/opt/content-identity"
   },
   {
    "package": "content-media-evidence",
