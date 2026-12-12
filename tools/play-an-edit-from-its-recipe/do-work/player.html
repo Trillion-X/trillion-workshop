@@ -543,7 +543,7 @@ async function full() {
 
   // A new head arrives over server-sent events: the page swaps to it and keeps its play position and its play or pause. A final
   // is not a head that moves, and following one would load (and might render) the head, so a final's page does not follow.
-  let comments = null, unmountStages = null;
+  let comments = null, unmountStages = null, makingGeneration = 0;
   const following = followHeads({
     main, head: plan.head,
     read: async () => { const response = await fetch(at('plan.json')); if (!response.ok) throw new Error(String(response.status)); return response.json(); },
@@ -578,15 +578,17 @@ async function full() {
   // The comments made on this version at a second, as marks on the scrub bar; and the stages of the piece's making under the
   // video, drawn by the task page's own mount (window.mountStages, pages/stages.js) over /stages.json.
   async function showMaking() {
+    const mine = ++makingGeneration, head = plan.head, duration = total;
     unmountStages?.();
-    unmountStages = window.mountStages?.($('stages-view'), { dataUrl: at('stages.json', `version=${encodeURIComponent(plan.head)}`), seenKey: `stages-${piece}`, intervalMs: 15000 }) ?? null;
+    unmountStages = window.mountStages?.($('stages-view'), { dataUrl: at('stages.json', `version=${encodeURIComponent(head)}`), seenKey: `stages-${piece}`, intervalMs: 15000 }) ?? null;
     let making;
-    try { making = await (await fetch(at('progress.json', `version=${encodeURIComponent(plan.head)}`))).json(); } catch { return; }
+    try { making = await (await fetch(at('progress.json', `version=${encodeURIComponent(head)}`))).json(); } catch { return; }
+    if (mine !== makingGeneration || head !== plan.head) return;
     if (!Array.isArray(making?.feedback)) return;
-    $('moments').replaceChildren(...making.feedback.filter(item => item.version === plan.head && Number.isFinite(item.seconds) && total > 0).map(item => {
+    $('moments').replaceChildren(...making.feedback.filter(item => item.version === head && Number.isFinite(item.seconds) && duration > 0).map(item => {
       const said = make('span', { className: 'said' });
       said.setAttribute('aria-hidden', 'true');
-      said.style.left = `${Math.min(100, (item.seconds / total) * 100)}%`;
+      said.style.left = `${Math.min(100, (item.seconds / duration) * 100)}%`;
       return said;
     }));
   }
