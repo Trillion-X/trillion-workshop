@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "recipe": "workflow:make-a-database-for-each-pursuit",
+  "why": "A task a workflow run was stopped on is withdrawn (status Withdrawn, tool:workflow-run-cancel), but the kept statuses every pursuit database is made with had no Withdrawn row, so the write failed on the foreign key calendar_tasks_status_is_a_kept_status (Dec 12 2026, 967 runaway runs of workflow:find-the-truth-before-taking-what-is-said could not be cancelled). The status is now kept with the others (mark todo, closed, not done, place 12), by the one owner of the status list, so every fresh database has it and the cancel tool carries no insert of its own.",
+  "source_key": "consent_stack_keeps_the_withdrawn_status",
+  "steps": [
+    {
+      "step": "consent-stack",
+      "original_step_sha256": "6b5dc9dc68e1cf512eb791a672783bf17d5a29b815cf3d6cc52fea4f8120af79",
+      "corrected_step_sha256": "22bec403936f228d7c5e3551c50083e83ffafa513d9668ac4a5f662040d68533",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "sql"
+          ],
+          "text_before": "('Landed, not live', 'landed', '#0891b2', false, 11, false)\nON CONFLICT (name) DO NOTHING;",
+          "text_after": "('Landed, not live', 'landed', '#0891b2', false, 11, false),\n  ('Withdrawn', 'todo', '#94a3b8', false, 12, true)\nON CONFLICT (name) DO NOTHING;"
+        }
+      ]
+    }
+  ]
+}

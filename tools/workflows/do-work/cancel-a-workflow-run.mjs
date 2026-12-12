@@ -50,9 +50,6 @@ export async function cancelWorkflowRun(input, { door = readDoor(), fetchImpl = 
   if (run.status !== undefined && !PARKED.includes(run.status)) return { run_key: runKey, withdrawn: 0, run_row: 'already-ended' };
   const holder = holderCheck(run, caller);
   if (!holder.ok) throw new Error(holder.why);
-  // The status the withdraw writes is a kept status of the person's own database: every database the tool reaches gets the row.
-  await sqlRows(door, database, `insert into task_statuses (name, mark, tone, counts_as_done, place, closed)
-    values ('Withdrawn', 'todo', '#94a3b8', false, 12, true) on conflict (name) do nothing returning name`, [], `cancel-status:${runKey}:${Date.now()}`, fetchImpl);
   const withdrawn = await sqlRows(door, database, `update calendar_tasks set status = 'Withdrawn',
       details = details || jsonb_build_object('withdrawn', jsonb_build_object('at', now()::text, 'by', $2::text, 'why', $3::text))
     where details->'told_as'->'payload'->'run'->>'run' = $1
