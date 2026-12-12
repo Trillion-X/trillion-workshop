@@ -1,0 +1,6 @@
+{
+  "recipe": "workflow:make-one-piece-checks-fix-once",
+  "source_key": "fix_once_is_a_part_of_the_checks",
+  "why": "The person, Dec 11 2026 8:38 PM CST (seed 766dbcac08ba4910bda9fdb3d4bde7e4): \"thsi was  skipped step\". The fix-once loop is a stage of a piece's checks and runs only inside a run of them; wf (workflow-host part_of) refuses its start on its own. See edit-is-a-part-of-the-content-workflow.json.",
+  "steps": [ { "starts_only_inside": ["workflow:make-one-piece-checks"] } ]
+}

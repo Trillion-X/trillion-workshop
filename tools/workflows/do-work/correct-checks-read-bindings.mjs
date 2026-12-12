@@ -188,6 +188,18 @@ export function correctedInputSchema(before,rule) {
   return {changed:true,input_schema:schema};
 }
 
+/** The workflows a part runs inside (`starts_only_inside`, a reviewed list of workflow ids): wf refuses a start of the part
+ * on its own and holds every later answer of a run of it started on its own (workflow-host part_of). Set once: a definition
+ * that already names exactly that list is left alone, one that names another list is refused. */
+function setParents(definition,part) {
+  const parents=part.starts_only_inside;
+  if(!Array.isArray(parents)||!parents.length||parents.some(id=>typeof id!=='string'||!/^workflow:[a-z0-9][a-z0-9:._-]*$/.test(id)))
+    throw new Error('starts_only_inside_differs');
+  if(definition.starts_only_inside===undefined){definition.starts_only_inside=[...parents];return true;}
+  if(same(definition.starts_only_inside,parents))return false;
+  throw new Error('starts_only_inside_changed');
+}
+
 /** The definition with each step a record names corrected: a record names one step (its fields at the top) or several of one
  * recipe (`steps`, each with its own hashes). A step already corrected is left alone; a step that is neither the reviewed
  * original nor the corrected step is refused, and nothing is written. A part may instead add a reviewed step (`added_step`),
@@ -198,6 +210,10 @@ export function correctedDefinition(before,rule) {
   let changed=false;
   const removed=new Map();
   for(const part of rule.steps??(schemaOnly(rule)?[]:[rule])) {
+    if(part.starts_only_inside!==undefined) {
+      changed=setParents(definition,part)||changed;
+      continue;
+    }
     if(part.added_use!==undefined) {
       changed=addUse(definition,part)||changed;
       continue;

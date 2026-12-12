@@ -1,0 +1,8 @@
+{
+  "recipe": "workflow:make-one-piece-edit",
+  "source_key": "edit_is_a_part_of_the_content_workflow",
+  "why": "The person, Dec 11 2026 8:38 PM CST (seed 766dbcac08ba4910bda9fdb3d4bde7e4): \"no hook. thsi failed. thsi was  skipped step. there is no packaging or idea or hook step is thre? or script step is theer? i know there is. i know it is exists. but ayall are treating A roll as if it is gosptel, thats wrong.\" Eleven runs of this workflow for two pieces were started on their own (Dec 10 to 11 2026), so the content workflow never answered their idea, hook, script and packaging. A stage of making a piece runs only inside a run of the workflow it is a stage of: its definition names them in starts_only_inside, and wf (workflow-host part_of) refuses its start on its own and holds every later answer of a run of it started on its own.",
+  "steps": [
+    { "starts_only_inside": ["workflow:make-one-piece-of-content-from-audience-to-publish", "workflow:proof-edit-continues-a-prior-cut", "workflow:proof-nested-edit-and-checks"] }
+  ]
+}
