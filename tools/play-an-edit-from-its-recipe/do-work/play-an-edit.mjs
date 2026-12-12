@@ -691,7 +691,7 @@ export const VERSION_SQL = "select v.id, v.note->>'piece_id' as piece_id, v.note
 export const VERSIONS_SQL = 'select id, generation, made_at, note from versions where thing = $1 order by made_at';
 export const CHECKS_SQL = `select r.check_id, c.passed, c.run, c.at, c.evidence->'result'->>'status' as status
 from piece_required_checks r left join lateral (select passed, run, at, evidence from piece_check_verdicts c
-  where c.check_id = r.check_id and c.piece = $2 and c.file_identity = $3 order by at desc limit 1) c on true
+  where c.check_id = r.check_id and c.piece = $2 and c.file_identity = $3 order by at desc, passed asc limit 1) c on true
 where r.kind = $1 and r.required order by r.check_id`;
 export const EDIT_RUNS_SQL = "select distinct facts->'made_by_run'->>'run' as run from things where kind = 'render' and jsonb_exists(coalesce(facts->'recipe_of', '[]'::jsonb), $1) and facts->'made_by_run'->>'run' is not null";
 export const RUNS_SQL = 'select run_id, workflow, status, started_at, updated_at from wf_runs where run_id = any($1)';
