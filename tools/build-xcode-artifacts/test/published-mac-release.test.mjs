@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, symlinkSync, rmSync, realpathSync, statSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, symlinkSync, rmSync, realpathSync, statSync, readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { spawn } from 'node:child_process';
-import { requestOf, makeUnder, sourceOrigin, admissionCommand, releaseInput, checkedRelease, runRelease, retainOwnerOutput } from '../build/release-a-mac-app.mjs';
+import { spawn, execFileSync } from 'node:child_process';
+import { requestOf, makeUnder, sourceOrigin, admissionCommand, releaseInput, checkedRelease, runRelease, retainOwnerOutput, keepNativeInput, placesOf, admitted } from '../build/release-a-mac-app.mjs';
 
 const request = () => ({ operation: 'plan', app_commit: 'a'.repeat(40), engine_commit: 'b'.repeat(40),
   workshop_commit: 'c'.repeat(40), actor: 'ai:test-release', prior_run: 'prior-native-run' });
@@ -63,6 +63,49 @@ test('the release stays in the existing native workflow with the actual precedin
   assert.equal(value.engine_commit, input.engine_commit);
   assert.deepEqual(value.expect_entitlements['Contents/Helpers/trillion'], ['com.apple.security.cs.allow-unsigned-executable-memory']);
   assert.equal(Object.hasOwn(value, 'answers'), false);
+});
+
+test('native input is kept once in the physical owner folder and never placed in command arguments', () => {
+  const work = realpathSync(mkdtempSync(join(tmpdir(), 'mac-release-input-')));
+  try {
+    const value = releaseInput(request(), '/owned/app', '/owned/workshop', { engine: '/owned/engine', host_events: '/owned/events' });
+    const argument = keepNativeInput(work, value);
+    assert.equal(argument, '@' + join(work, 'release-input.json'));
+    assert.deepEqual(JSON.parse(readFileSync(argument.slice(1), 'utf8')), value);
+    assert.equal(statSync(argument.slice(1)).mode & 0o777, 0o600);
+    assert.throws(() => keepNativeInput(work, { changed: true }), /EEXIST/);
+    assert.deepEqual(JSON.parse(readFileSync(argument.slice(1), 'utf8')), value);
+  } finally { rmSync(work, { recursive: true, force: true }); }
+});
+
+test('the real admission supervisor and installed wf read the kept @FILE before refusing a fixture input schema', {
+  skip: !process.env.TRILLION_PROVE_MAC_RELEASE_INPUT,
+}, async () => {
+  const input = JSON.parse(process.env.TRILLION_PROVE_MAC_RELEASE_INPUT);
+  const paths = placesOf(input);
+  const work = realpathSync(mkdtempSync(join(tmpdir(), 'mac-release-supervised-input-')));
+  try {
+    // A local fixture is deliberately impossible to start with this input. The
+    // real wf input-schema refusal precedes make_run, so this proves its actual
+    // supervised parser without making a native run, answer, build or release.
+    const definition = join(work, 'input-schema-fixture.json');
+    writeFileSync(definition, JSON.stringify({ id: 'workflow:test-supervised-release-file-input',
+      input_schema: { type: 'object', properties: { transport_probe: { type: 'string', const: 'expected-schema-value' } },
+        required: ['transport_probe'], additionalProperties: false }, steps: [], edges: [] }), { mode: 0o600 });
+    const argument = keepNativeInput(work, { transport_probe: 'deliberately-refused-value' });
+    const log = join(work, 'supervised-input.log'), nativeHome = join(work, 'native-state');
+    await assert.rejects(admitted(paths, [paths.wf, 'start', definition, argument], {
+      cwd: process.cwd(), env: { ...process.env, WF_ACTOR: input.actor, WF_CONFIG: paths.config,
+        WF_HOME: nativeHome, WF_WORKSHOP_PLACE: process.cwd(),
+        WF_WORKSHOP_COMMIT: execFileSync('/usr/bin/git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim() }, log,
+    }), /existing release owner ended with 1/);
+    const evidence = readFileSync(log, 'utf8');
+    assert.match(evidence, /input\.transport_probe/);
+    assert.match(evidence, /no run folder was written/);
+    assert.match(evidence, /worker_exit=1 process_group_stopped=true/);
+    assert.doesNotMatch(evidence, /the input is a JSON object/);
+    assert.ok(!existsSync(join(nativeHome, 'runs')) || readdirSync(join(nativeHome, 'runs')).length === 0);
+  } finally { rmSync(work, { recursive: true, force: true }); }
 });
 
 test('staging requires the fresh accepted native check of this exact app and engine', () => {

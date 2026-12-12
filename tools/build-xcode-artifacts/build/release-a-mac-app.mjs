@@ -74,6 +74,11 @@ const json = file => {
   return JSON.parse(readFileSync(file, 'utf8'));
 };
 function keep(file, value) { writeFileSync(file, JSON.stringify(value, null, 2) + '\n', { flag: 'wx', mode: 0o600 }); }
+export function keepNativeInput(work, value) {
+  const file = join(physical(work), 'release-input.json');
+  keep(file, value);
+  return '@' + physical(file);
+}
 async function command(program, args, options = {}) {
   const done = await execute(program, args, { encoding: 'utf8', maxBuffer: MAX_OUTPUT, timeout: 60_000, ...options });
   return done.stdout.trim();
@@ -150,13 +155,11 @@ export async function retainOwnerOutput(child, { log, onStderr = () => {} }) {
     stdout_truncated: bytes.stdout > DIAGNOSTIC_TAIL, stderr_truncated: bytes.stderr > DIAGNOSTIC_TAIL };
 }
 
-async function admitted(paths, argv, { cwd, env, input = '', log, onStderr = () => {} }) {
+export async function admitted(paths, argv, { cwd, env, log, onStderr = () => {} }) {
   physical(paths.admission);
   const [program, args] = admissionCommand(paths, argv);
-  const child = spawn(program, args, { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] });
+  const child = spawn(program, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
   const retained = retainOwnerOutput(child, { log, onStderr });
-  child.stdin.on('error', () => {}); // A refusing native owner may close stdin before reading.
-  child.stdin.end(input);
   const done = await retained;
   if (done.code !== 0) throw new Error('The existing release owner ended with ' + String(done.code ?? done.signal) + '; inspect ' + log + '.');
   return done;
@@ -205,7 +208,7 @@ export function checkedRelease(input, context, app) {
 export async function runRelease(given, { home = homedir(), platform = process.platform } = {}) {
   const input = requestOf(given), paths = placesOf(input, home);
   if (platform !== 'darwin') throw new Error('The existing Mac release owners run on macOS.');
-  const receipts = ['prepared.json', 'release-started.json', 'release-run.json', 'release-result.json', 'stage-started.json', 'staged.json'];
+  const receipts = ['prepared.json', 'release-input.json', 'release-started.json', 'release-run.json', 'release-result.json', 'stage-started.json', 'staged.json'];
   if (input.operation === 'inspect') {
     return { operation: input.operation, work: paths.work,
       receipts: Object.fromEntries(receipts.filter(name => existsSync(join(paths.work, name))).map(name => [name, json(join(paths.work, name))])) };
@@ -277,15 +280,19 @@ export async function runRelease(given, { home = homedir(), platform = process.p
     reason: 'Reconcile or continue the same native release run; no second start was made.' };
   if (publishedSources.app.head !== input.app_commit) throw new Error('The native release requires current app main; re-review the newer app source before release.');
   const nativeInput = releaseInput(input, clones.app, clones.workshop, await verifyEngine(input, paths));
-  keep(marker, { input, native_input: nativeInput, at: new Date().toISOString() });
+  // The current admission supervisor owns its lifetime pipe and deliberately gives
+  // workers stdin=DEVNULL. wf's existing @FILE input preserves the exact request
+  // without changing that supervisor or exposing personal input in process argv.
+  const inputArgument = keepNativeInput(paths.work, nativeInput);
+  keep(marker, { input, native_input: nativeInput, input_file: inputArgument.slice(1), at: new Date().toISOString() });
   const log = join(paths.work, 'release.log');
   const runReceipt = join(paths.work, 'release-run.json');
   const saveRun = text => {
     const run = text.match(/^run (\/[^\r\n]+workflow_release-a-mac-app-with-apples-own-tools)\s*$/m)?.[1];
     if (run && !existsSync(runReceipt)) keep(runReceipt, { run, actor: input.actor, prior_run: input.prior_run ?? null });
   };
-  const done = await admitted(paths, [paths.wf, 'start', WORKFLOW, '-'], {
-    cwd: clones.app, env, input: JSON.stringify(nativeInput), log, onStderr: saveRun,
+  const done = await admitted(paths, [paths.wf, 'start', WORKFLOW, inputArgument], {
+    cwd: clones.app, env, log, onStderr: saveRun,
   });
   if (done.stdout_truncated) throw new Error('The native release ended with a result larger than its bounded receipt; reconcile the complete retained log.');
   const nativeResult = JSON.parse(done.stdout);
