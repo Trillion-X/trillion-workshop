@@ -2,12 +2,12 @@
   "version": 1,
   "recipe": "workflow:make-one-piece-of-content-from-audience-to-publish",
   "source_key": "presentation_gate_refuses_missing_framing_scope",
-  "why": "PostgreSQL NULL propagates through the former <> comparison, so the NOT EXISTS guard ignores a missing or JSON-null framing scope. Use IS DISTINCT FROM for both window and not-applicable scope. Tested exact original and candidate gate against seven synthetic full-gate cases in rollback-only SQL. This only fixes scope; it does not establish actual evidence existence, authenticated reviewer identity, complete render binding, or full master delivery. Keep existing owner release hold until those are addressed. A schema-valid measured-movement segment can omit window_id, causing SQL NULL to escape the membership guard, even when no measured window exists. Require a nonblank window_id and its membership in used_window_ids for measured movements only; valid still holds and preserved portrait sources need no movement window. Exact full-gate rollback controls passed 8/8. No deployment; prior native test outcome remains unknown.",
+  "why": "PostgreSQL NULL propagates through the former <> comparison, so the NOT EXISTS guard ignores a missing or JSON-null framing scope. Use IS DISTINCT FROM for both window and not-applicable scope. Tested exact original and candidate gate against seven synthetic full-gate cases in rollback-only SQL. This only fixes scope; it does not establish actual evidence existence, authenticated reviewer identity, complete render binding, or full master delivery. Keep existing owner release hold until those are addressed. A schema-valid measured-movement segment can omit window_id, causing SQL NULL to escape the membership guard, even when no measured window exists. Require a nonblank window_id and its membership in used_window_ids for measured movements only; valid still holds and preserved portrait sources need no movement window. Exact full-gate rollback controls passed 8/8. No deployment; prior native test outcome remains unknown. Additional read-only live SQL controls: refuse blank reviewers, orphan measured windows and contradictory framing exemptions. These validate report consistency only, not reviewer authentication or actual file existence.",
   "steps": [
     {
       "step": "checks#presentation-gate",
       "original_step_sha256": "55e054fb7e023f4f04ca63de6c12b8b6b84460996b94328dbdb82a3cd6bad5fc",
-      "corrected_step_sha256": "44f1bc7a1afa5f65ac46025776ce182f00b8ed5b5171dede1be27b0a5b56a613",
+      "corrected_step_sha256": "d09920b0fa91914453e17eac3aef6fbc099717a20755400a6a0b720814586384",
       "changes": [
         {
           "path": [
@@ -35,6 +35,33 @@
           ],
           "text_before": "(e->>'kind'='measured-movement' AND NOT(coalesce(c->'framing'->'used_window_ids','[]') ? (e->>'window_id')))",
           "text_after": "(e->>'kind'='measured-movement' AND (nullif(btrim(e->>'window_id'),'') IS NULL OR NOT(coalesce(c->'framing'->'used_window_ids','[]') ? (e->>'window_id'))))"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "sql"
+          ],
+          "text_before": "length(r->>'reviewer')>0",
+          "text_after": "length(btrim(r->>'reviewer'))>0"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "sql"
+          ],
+          "text_before": "WHERE (SELECT count(*) FROM jsonb_array_elements(coalesce(c->'framing'->'windows','[]')) w WHERE w->>'id'=used)<>1",
+          "text_after": "WHERE (SELECT count(*) FROM jsonb_array_elements(coalesce(c->'framing'->'windows','[]')) w WHERE w->>'id'=used)<>1 OR NOT EXISTS(SELECT 1 FROM jsonb_array_elements(coalesce(c->'framing'->'segment_evidence','[]')) e WHERE e->>'kind'='measured-movement' AND e->>'window_id'=used)"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "sql"
+          ],
+          "text_before": "coalesce(length(c->'framing'->>'not_applicable_because'),0)<30 OR c->'framing'->>'scope' IS DISTINCT FROM 'not-applicable'",
+          "text_after": "coalesce(length(btrim(c->'framing'->>'not_applicable_because')),0)<30 OR c->'framing'->>'scope' IS DISTINCT FROM 'not-applicable' OR jsonb_array_length(coalesce(c->'framing'->'used_window_ids','[]'))>0 OR jsonb_array_length(coalesce(c->'framing'->'windows','[]'))>0 OR EXISTS(SELECT 1 FROM jsonb_array_elements(coalesce(c->'framing'->'segment_evidence','[]')) e WHERE e->>'kind'='measured-movement')"
         }
       ]
     }
