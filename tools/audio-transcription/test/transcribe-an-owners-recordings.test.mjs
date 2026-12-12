@@ -513,3 +513,30 @@ test('only the vector indexes the keep shape names are made after a recording is
   await run({ a_db: ROWS });
   assert.deepEqual(asked, [{ cli: 'x', database: 'a_db', computer: 'a-pin', index_ids: ['idx:a'] }, { cli: 'x', database: 'a_db', computer: 'a-pin' }]);
 });
+
+test('a decoder-reported corrupt PCM packet cannot become a successful aligned sound', async t => {
+  for (const program of ['ffmpeg', 'ffprobe']) {
+    if (spawnSync(program, ['-version'], { stdio: 'ignore' }).status !== 0) {
+      t.skip(program + ' is not installed'); return;
+    }
+  }
+  const { alignedSoundOfAVideo } = await import('../do-work/aligned-sound-of-a-video.mjs');
+  const folder = mkdtempSync(join(tmpdir(), 'aligned-sound-corrupt-packet-'));
+  try {
+    // A two-second, mono, 16 kHz, signed 16-bit PCM WAV, with a truncated
+    // variant whose declared payload ends mid-sample. No account media is read.
+    const wav = Buffer.alloc(44 + 64000);
+    wav.write('RIFF', 0); wav.writeUInt32LE(wav.length - 8, 4);
+    wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16);
+    wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22);
+    wav.writeUInt32LE(16000, 24); wav.writeUInt32LE(32000, 28);
+    wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34);
+    wav.write('data', 36); wav.writeUInt32LE(64000, 40);
+    for (let at = 44; at < wav.length; at += 2) wav.writeInt16LE(1000, at);
+    const valid = join(folder, 'valid.wav'), corrupt = join(folder, 'corrupt.wav');
+    writeFileSync(valid, wav); writeFileSync(corrupt, wav.subarray(0, 20001));
+    const result = await alignedSoundOfAVideo(valid, join(folder, 'valid-output.wav'));
+    assert.equal(result.seconds, 2);
+    await assert.rejects(alignedSoundOfAVideo(corrupt, join(folder, 'corrupt-output.wav')), /ffmpeg.*failed/i);
+  } finally { rmSync(folder, { recursive: true, force: true }); }
+});
