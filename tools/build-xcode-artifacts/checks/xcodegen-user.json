@@ -1,0 +1,15 @@
+{
+  "steps": [
+    {
+      "id": "xcodegen-process-user-contract",
+      "run": [
+        "node",
+        "--test",
+        "tools/build-xcode-artifacts/test/xcodegen-user.test.mjs",
+        "tools/build-xcode-artifacts/test/without-nulls.test.mjs",
+        "tools/build-xcode-artifacts/test/fresh-node-dependencies.test.mjs"
+      ],
+      "seconds": 180
+    }
+  ]
+}
