@@ -1,0 +1,116 @@
+{
+  "recipe": "workflow:make-a-database-for-each-pursuit",
+  "observed_kept_at": "2026-12-12T17:30:34.940Z",
+  "observed_definition_md5": "2c2024dc6c15670e1232d111f2afc096",
+  "observed_source_md5": "72c7bd3698c7846547d591255d4af5b1",
+  "source": {
+    "added": [
+      "added 2026-12-03 by build lane agents: give-agent-database-access (creator nick-saraev)"
+    ],
+    "commit": "7da8f6f09e56cd1a75d768a3b75f62f9b8e6f863",
+    "consent_stack_keeps_the_withdrawn_status": {
+      "by": "ai:claude-code-c6704b72dca9-on-mac",
+      "original_definition_sha256": "a6c0f4e96e02d026ce589ec7447bc27a9d6abddd797048e5e033b57a2cf8145f",
+      "source_path": "tools/workflows/corrections/consent-stack-keeps-the-withdrawn-status.json",
+      "why": "A task a workflow run was stopped on is withdrawn (status Withdrawn, tool:workflow-run-cancel), but the kept statuses every pursuit database is made with had no Withdrawn row, so the write failed on the foreign key calendar_tasks_status_is_a_kept_status (Dec 12 2026, 967 runaway runs of workflow:find-the-truth-before-taking-what-is-said could not be cancelled). The status is now kept with the others (mark todo, closed, not done, place 12), by the one owner of the status list, so every fresh database has it and the cancel tool carries no insert of its own."
+    },
+    "from": "tools/workflows/definitions/make-a-database-for-each-pursuit.json",
+    "piece_gate_current_evidence_fix": {
+      "at": "2026-12-07T03:48:10.046205+00:00",
+      "commit": "f2d2e144ace4e816f5c5a185e4f77f83058087ce",
+      "path": "tools/workflows/sql/piece-gate-tables.sql"
+    },
+    "piece_gate_decision_provisioning": {
+      "commit": "db105f0b7d4995aa174cf9fffa3b4cfa435ce7b4",
+      "decision_table_blob": "988163113f410d37c4a8744dbd984ec80bd95841",
+      "preserved": "previously installed current-evidence function, snapshot and results tables",
+      "prs": [
+        79,
+        116
+      ],
+      "release_door_blob": "78c9e821ce8f13ac35523243f0183f22636ffb28",
+      "steps": [
+        "piece-gate-tables",
+        "piece-gate"
+      ]
+    }
+  },
+  "exact_unchanged_consent_step_sha256": "22bec403936f228d7c5e3551c50083e83ffafa513d9668ac4a5f662040d68533",
+  "exact_other_step_sha256": {
+    "keep-the-login": "e856193dbdb10a5e81bd86f9b44fcf98ab4c02bc869d877f61d518485f966921",
+    "make-the-database": "c8cd2627cb307d0ab16d1c7742ba23cc1e4348679b36bd70b553d04e6592804e",
+    "search-by-meaning": "805ec7e97faa4aa3e4c9bdb2e5260bf4cee3d2ef142e1c738ce424045afb473b",
+    "consent-stack": "22bec403936f228d7c5e3551c50083e83ffafa513d9668ac4a5f662040d68533",
+    "read-owner-grants": "a5d89882ed44d37d5fdaa91e8d4dac7f42122e7949dd6fbd83c43b15e422c8c2",
+    "write-owner-grants": "cffb584ff432aa1c081eb4aaea4a26a13051467d24f924699f4f10dade5452e0",
+    "piece-gate": "8fca8688bb66e243c8948906ad96e54a42bb3ea545032b0c9a382a8a5306c269",
+    "read-it-back": "7acedc99e190bd66234696a5ba7732f971ccf6db7ce5ec2f95bd65e232fd5371",
+    "keep-the-uses-login": "0fdc3322e6adeb7d9efc015c675a9b4351cf3c08521d3f9f8d5eabd7c5aa5a2f",
+    "make-the-uses-database": "dcaa95e6c5be66e1c1f2e943b7ea39eb7d34596473f16bc500a2afcf5a4b633e",
+    "uses-search-by-meaning": "d779d406261380a2fbe94d24e44240b5ccdb4ac65ace7a12be46d09ca2a82576",
+    "read-the-uses-store-back": "a7117d3b7350486e380ef803149d3835e0e7dc36e49e23fd44ead8697aac56b8",
+    "pair-the-stores": "c71c76b849911db80bf6f596683fb2ac60a8d59fea40f62c6d110609c2ce8e98",
+    "write-the-map": "cd7a864ecc7917ed94c0819309d78a3dc57041f869c9ec04be7578a63dd0bf0f",
+    "hand-the-pursuit-s-agent-its-database": "ce626fcc2cc514a6b438d6c642e3c645eea6f0bed1d7b2bc3cf6c49de791d568",
+    "where-accounts-live": "c35d2103259162fb45f8a73c4aa839ae465c95920324e12bc3a4a8b82bb0dc05"
+  },
+  "definition": {
+    "id": "workflow:make-a-database-for-each-pursuit",
+    "steps": [
+      {
+        "config": {
+          "context": {
+            "step_id": "piece-gate-tables",
+            "title": "Add the piece gate tables: verdicts, required checks, gate decisions",
+            "why": "piece_may_go_out reads piece_gate_decisions; the tables must exist before its function is made."
+          },
+          "input": {
+            "credential_name": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "credential_name"
+              }
+            },
+            "sql": "DO $pursuit_setup$\nBEGIN\n-- Piece gate for one pursuit database: the verdicts a check writes, the checks each kind of piece must pass, and each gate\n-- decision wf writes. piece_gate_misses returns why a piece of a kind is refused (no rows = it passes); piece_gate_passes is\n-- true when it returns none. A missing verdict is a miss, a failed verdict is a miss, a verdict by one of the piece's makers\n-- is a miss, and a kind with no required checks is a miss. Read by every gate and by the publish trigger.\n-- Parameters: none. Safe to run again.\nCREATE TABLE IF NOT EXISTS public.piece_check_verdicts (\n  piece text,\n  file_identity text NOT NULL,\n  check_id text NOT NULL,\n  passed boolean NOT NULL,\n  reviewer text,\n  maker text,\n  reason text,\n  evidence jsonb,\n  run text,\n  at timestamptz NOT NULL DEFAULT now(),\n  PRIMARY KEY (file_identity, check_id, at)\n);\n\nCREATE TABLE IF NOT EXISTS public.piece_required_checks (\n  kind text NOT NULL,\n  check_id text NOT NULL,\n  required boolean NOT NULL DEFAULT true,\n  threshold jsonb,\n  since timestamptz,\n  PRIMARY KEY (kind, check_id)\n);\n\nCREATE TABLE IF NOT EXISTS public.piece_gate_decisions (\n  run text NOT NULL,\n  piece text,\n  file_identity text NOT NULL,\n  kind text NOT NULL,\n  passed boolean NOT NULL,\n  misses jsonb,\n  maker text,\n  reviewer text,\n  round integer NOT NULL DEFAULT 1,\n  steps jsonb NOT NULL DEFAULT '[]'::jsonb,\n  at timestamptz NOT NULL DEFAULT now(),\n  PRIMARY KEY (run, file_identity, kind, at)\n);\n\n-- A piece is the stable id of the thing across its versions (a series episode id); a file is one version of it.\nALTER TABLE public.piece_check_verdicts ADD COLUMN IF NOT EXISTS piece text;\nALTER TABLE public.piece_gate_decisions ADD COLUMN IF NOT EXISTS piece text;\n\n-- Existing canonical PR116 decision invariants.\n  IF NOT EXISTS (\n    SELECT 1 FROM pg_constraint\n    WHERE conrelid = 'public.piece_gate_decisions'::regclass\n      AND conname = 'piece_gate_decisions_valid_pass'\n  ) THEN\n    ALTER TABLE public.piece_gate_decisions ADD CONSTRAINT piece_gate_decisions_valid_pass\n      CHECK (NOT passed OR (\n        misses IS NOT DISTINCT FROM '[]'::jsonb\n        -- Match the existing workflow host's ASCII actor-name syntax, not a list of whitespace characters.\n        AND reviewer IS NOT NULL AND reviewer COLLATE \"C\" ~ '^[A-Za-z0-9:_./-]+$'\n        AND maker IS NOT NULL AND maker COLLATE \"C\" ~ '^[A-Za-z0-9:_./-]+(,[A-Za-z0-9:_./-]+)*$'\n        AND NOT (reviewer = ANY(string_to_array(maker, ',')))\n      ));\n  END IF;\n  IF NOT EXISTS (\n    SELECT 1 FROM pg_constraint\n    WHERE conrelid = 'public.piece_gate_decisions'::regclass\n      AND conname = 'piece_gate_decisions_not_future'\n  ) THEN\n    ALTER TABLE public.piece_gate_decisions ADD CONSTRAINT piece_gate_decisions_not_future\n      CHECK (at <= now());\n  END IF;\n\n\nCREATE OR REPLACE FUNCTION public.piece_required_check_snapshot(p_kind text, p_check_id text)\nRETURNS jsonb LANGUAGE sql STABLE AS $$\n  SELECT jsonb_build_object(\n    'schema', 1, 'kind', r.kind, 'check_id', r.check_id,\n    'required', r.required, 'threshold', r.threshold,\n    'since_epoch', extract(epoch from r.since))\n  FROM public.piece_required_checks r\n  WHERE r.kind = p_kind AND r.check_id = p_check_id\n$$;\n\nCREATE OR REPLACE FUNCTION public.piece_gate_misses(file_identity text, kind text, makers text[])\nRETURNS TABLE (check_id text, reason text, named jsonb)\nLANGUAGE sql STABLE AS $$\n  WITH required AS (\n    SELECT r.check_id, r.since FROM public.piece_required_checks r\n    WHERE r.kind = piece_gate_misses.kind AND r.required AND (r.since IS NULL OR r.since <= now())\n  ),\n  latest AS (\n    SELECT DISTINCT ON (v.check_id) v.check_id, v.passed, v.reviewer, v.maker, v.reason, v.at, v.evidence\n    FROM public.piece_check_verdicts v\n    WHERE v.file_identity = piece_gate_misses.file_identity\n      AND v.check_id IN (SELECT check_id FROM required)\n    ORDER BY v.check_id, v.at DESC\n  )\n  SELECT 'kind:' || piece_gate_misses.kind, 'no required checks for this kind', '{}'::jsonb\n  WHERE NOT EXISTS (SELECT 1 FROM required)\n  UNION ALL\n  SELECT r.check_id, 'no verdict for this file', jsonb_build_object('file_identity', piece_gate_misses.file_identity)\n  FROM required r\n  WHERE NOT EXISTS (SELECT 1 FROM latest l WHERE l.check_id = r.check_id)\n  UNION ALL\n  SELECT l.check_id, 'latest verdict failed: ' || coalesce(l.reason, ''), jsonb_build_object('reason', l.reason)\n  FROM latest l WHERE NOT l.passed\n  UNION ALL\n  SELECT l.check_id, 'verdict is dated after the current gate evaluation', jsonb_build_object('verdict_at', l.at, 'gate_at', now())\n  FROM latest l WHERE l.at > now()\n  UNION ALL\n  SELECT l.check_id, 'verdict predates the active required check',\n         jsonb_build_object('verdict_at', l.at, 'required_since', r.since)\n  FROM latest l JOIN required r ON r.check_id = l.check_id\n  WHERE r.since IS NOT NULL AND l.at < r.since\n  UNION ALL\n  SELECT l.check_id, 'verdict reviewer is missing', '{}'::jsonb\n  FROM latest l WHERE nullif(btrim(l.reviewer, chr(9)||chr(10)||chr(11)||chr(12)||chr(13)||chr(32)||chr(160)||chr(8203)||chr(8204)||chr(8205)||chr(8239)||chr(8288)||chr(65279)), '') IS NULL\n  UNION ALL\n  SELECT l.check_id, 'verdict producer is missing', '{}'::jsonb\n  FROM latest l WHERE nullif(btrim(l.maker, chr(9)||chr(10)||chr(11)||chr(12)||chr(13)||chr(32)||chr(160)||chr(8203)||chr(8204)||chr(8205)||chr(8239)||chr(8288)||chr(65279)), '') IS NULL\n  UNION ALL\n  SELECT l.check_id, 'verdict reviewer is a maker of this piece', jsonb_build_object('reviewer', l.reviewer)\n  FROM latest l WHERE btrim(l.reviewer, chr(9)||chr(10)||chr(11)||chr(12)||chr(13)||chr(32)||chr(160)||chr(8203)||chr(8204)||chr(8205)||chr(8239)||chr(8288)||chr(65279)) = ANY (ARRAY(SELECT btrim(m, chr(9)||chr(10)||chr(11)||chr(12)||chr(13)||chr(32)||chr(160)||chr(8203)||chr(8204)||chr(8205)||chr(8239)||chr(8288)||chr(65279)) FROM unnest(coalesce(piece_gate_misses.makers, '{}'::text[])) AS m))\n    OR btrim(l.reviewer, chr(9)||chr(10)||chr(11)||chr(12)||chr(13)||chr(32)||chr(160)||chr(8203)||chr(8204)||chr(8205)||chr(8239)||chr(8288)||chr(65279)) = btrim(l.maker, chr(9)||chr(10)||chr(11)||chr(12)||chr(13)||chr(32)||chr(160)||chr(8203)||chr(8204)||chr(8205)||chr(8239)||chr(8288)||chr(65279))\n  UNION ALL\n  SELECT l.check_id, 'verdict has no evidence', '{}'::jsonb\n  FROM latest l WHERE l.passed AND (l.evidence IS NULL OR l.evidence IN ('null'::jsonb, '{}'::jsonb, '[]'::jsonb, '\"\"'::jsonb) OR (jsonb_typeof(l.evidence) = 'string' AND nullif(btrim(l.evidence #>> '{}', chr(9)||chr(10)||chr(11)||chr(12)||chr(13)||chr(32)||chr(160)||chr(8203)||chr(8204)||chr(8205)||chr(8239)||chr(8288)||chr(65279)), '') IS NULL))\n$$;\n\nCREATE OR REPLACE FUNCTION public.piece_gate_passes(file_identity text, kind text, makers text[])\nRETURNS boolean\nLANGUAGE sql STABLE AS $$\n  SELECT NOT EXISTS (SELECT 1 FROM public.piece_gate_misses(piece_gate_passes.file_identity, piece_gate_passes.kind, piece_gate_passes.makers))\n$$;\n\n-- Verdict tables for the works and flops library (per piece, from a baseline). Per-channel thresholds are data rows, not here.\nCREATE TABLE IF NOT EXISTS public.piece_results (\n  piece_id text NOT NULL,\n  pulled_at timestamptz NOT NULL DEFAULT now(),\n  channel text NOT NULL,\n  metrics jsonb NOT NULL,\n  PRIMARY KEY (piece_id, pulled_at));\nCOMMENT ON TABLE public.piece_results IS 'Results of one published piece, pulled back per piece and kept as the platform reported them.';\n\nCREATE TABLE IF NOT EXISTS public.piece_verdicts (\n  piece_id text PRIMARY KEY,\n  verdict text NOT NULL CHECK (verdict IN ('worked','flopped','mixed','no baseline yet')),\n  why text NOT NULL,\n  title text,\n  thumbnail text,\n  kept_at timestamptz NOT NULL DEFAULT now());\nCOMMENT ON TABLE public.piece_verdicts IS 'Works, flops, mixed or no baseline yet, with the reason, for each published piece. These rows are the works and flops library.';\n\nCREATE TABLE IF NOT EXISTS public.channel_verdict_thresholds (\n  channel text PRIMARY KEY,\n  metric text NOT NULL DEFAULT 'views',\n  worked_at_least numeric NOT NULL,\n  flopped_at_most numeric NOT NULL,\n  min_baseline int NOT NULL DEFAULT 5,\n  set_at timestamptz NOT NULL DEFAULT now());\nCOMMENT ON TABLE public.channel_verdict_thresholds IS 'Per channel: the ratio of a piece metric to the median of the channel earlier pieces that makes it worked or flopped, and how many earlier pieces are needed before any verdict.';\nALTER TABLE public.channel_verdict_thresholds ADD COLUMN IF NOT EXISTS note text;\nEND\n$pursuit_setup$;\n",
+            "statement_timeout_ms": 60000
+          },
+          "name": "tool:run-sql-in-my-database"
+        },
+        "id": "piece-gate-tables",
+        "kind": "ask"
+      },
+      {
+        "config": {
+          "context": {
+            "step_id": "piece-gate",
+            "title": "Add the piece gate: one rule every outlet asks before a file goes out",
+            "why": "Hand-made files reached people past the workflows; piece_may_go_out is the one rule each outlet calls."
+          },
+          "input": {
+            "credential_name": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "credential_name"
+              }
+            },
+            "sql": "-- The one rule every outlet asks before a file reaches a person or the public: a piece may go out only when the latest gate\n-- decision for its content identity (1f: plus 64 lowercase hex BLAKE3) in THIS pursuit's store is passed. A file no run\n-- made, a file that failed review, and a file that passed in another pursuit's store all have no passed decision here, so\n-- all are refused. The reason says which rule refused it. Parameters: file_identity. Safe to run again.\n-- The latest decision is the newest one made by now: a decision dated ahead has not happened yet, so it cannot hide a\n-- fail. A fail and a pass at the same instant are not a pass (the fail is read first). A passed decision that contradicts\n-- itself (misses listed, no reviewer, or its reviewer is its maker) is not a pass: the gate never writes one.\n-- (T10 generated cases, Dec 9 2026: gauntlet_may_this_file_go_out found each of these let a file out.)\nCREATE OR REPLACE FUNCTION public.piece_may_go_out(file_identity text)\nRETURNS TABLE (allowed boolean, reason text)\nLANGUAGE plpgsql STABLE\nSET search_path TO 'public', 'pg_temp'\nAS $function$\nDECLARE d record;\nBEGIN\n  IF file_identity IS NULL OR file_identity !~ '^1f:[0-9a-f]{64}$' THEN\n    RETURN QUERY SELECT false, 'not a content identity (1f: plus 64 lowercase hex BLAKE3)'::text;\n    RETURN;\n  END IF;\n  SELECT g.passed, g.run, g.misses, g.reviewer, g.maker INTO d\n    FROM public.piece_gate_decisions g\n   WHERE g.file_identity = piece_may_go_out.file_identity\n     AND g.at <= now()\n   ORDER BY g.at DESC, g.passed ASC\n   LIMIT 1;\n  IF NOT FOUND THEN\n    RETURN QUERY SELECT false, 'no gate decision for this file in this pursuit';\n    RETURN;\n  END IF;\n  IF NOT d.passed THEN\n    RETURN QUERY SELECT false, 'latest gate decision failed (run ' || coalesce(d.run, '') || ')';\n    RETURN;\n  END IF;\n  IF d.misses IS NOT NULL AND jsonb_typeof(d.misses) = 'array' AND jsonb_array_length(d.misses) > 0 THEN\n    RETURN QUERY SELECT false, 'latest gate decision says passed but lists misses (run ' || coalesce(d.run, '') || ')';\n    RETURN;\n  END IF;\n  IF nullif(btrim(coalesce(d.reviewer, '')), '') IS NULL THEN\n    RETURN QUERY SELECT false, 'latest gate decision names no reviewer (run ' || coalesce(d.run, '') || ')';\n    RETURN;\n  END IF;\n  IF d.reviewer = d.maker THEN\n    RETURN QUERY SELECT false, 'latest gate decision was reviewed by its maker (run ' || coalesce(d.run, '') || ')';\n    RETURN;\n  END IF;\n  RETURN QUERY SELECT true, 'passed review (run ' || coalesce(d.run, '') || ')';\nEND\n$function$;\n",
+            "statement_timeout_ms": 60000
+          },
+          "name": "tool:run-sql-in-my-database"
+        },
+        "id": "piece-gate",
+        "kind": "ask"
+      },
+      {
+        "id": "untouched-fixture",
+        "kind": "return",
+        "config": {
+          "value": "An unrelated concurrent correction remains untouched."
+        }
+      }
+    ],
+    "edges": []
+  }
+}

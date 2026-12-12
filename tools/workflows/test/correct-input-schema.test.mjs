@@ -57,7 +57,7 @@ function store(row) {
   const asked = [];
   const sqlRows = (sql, params) => {
     asked.push({ sql, params });
-    if (sql.startsWith('select recipe,definition,input_schema,source,source is null')) return [{ ...structuredClone(row), source_is_sql_null: row.source == null }];
+    if (sql.startsWith('select recipe,definition,input_schema,source,source is null')) return [{ ...structuredClone(row), source_is_sql_null: row.source == null, read_kept_at: '2001-01-01 00:00:00.123456+00' }];
     if (sql.startsWith('update')) {
       const [definition, source, , definitionBefore, sourceBefore, schemaAfter, schemaBefore] = params;
       if (definitionBefore !== JSON.stringify(row.definition) || schemaBefore !== (row.input_schema == null ? null : JSON.stringify(row.input_schema))
@@ -106,7 +106,7 @@ test('a record that removes steps names each removal in its one write, and a rec
   const asked = [];
   const sqlRows = (sql, params) => {
     asked.push({ sql, params });
-    if (sql.startsWith('select recipe,definition,input_schema,source,source is null')) return [{ ...structuredClone(row), source_is_sql_null: true }];
+    if (sql.startsWith('select recipe,definition,input_schema,source,source is null')) return [{ ...structuredClone(row), source_is_sql_null: true, read_kept_at: '2001-01-01 00:00:00.123456+00' }];
     if (sql.includes('update public.workflow_recipes')) { Object.assign(row, { definition: JSON.parse(params[0]), source: JSON.parse(params[1]) }); return [{ recipe: 'r' }]; }
     if (sql.startsWith('select recipe,definition,input_schema,source from')) return [structuredClone(row)];
     throw new Error('unexpected ' + sql);
@@ -121,5 +121,6 @@ test('a record that removes steps names each removal in its one write, and a rec
   const { asked: plain, sqlRows: plainRows } = store({ recipe: 'workflow:change-a-computer-row', definition: definition(), input_schema: original(), source: null });
   await applyCorrection({ database: 'd', by: 'b', rule: record() }, { sqlRows: plainRows });
   const plainWrite = plain.find(ask => ask.sql.startsWith('update'));
-  assert.equal(plainWrite.params.length, 7, 'no removal is named when none is made');
+  assert.equal(plainWrite.params.length, 8, 'the original read token is carried without naming a removal');
 });
+

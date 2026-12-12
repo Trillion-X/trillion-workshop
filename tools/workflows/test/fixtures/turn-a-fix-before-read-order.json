@@ -1,0 +1,812 @@
+{
+  "edges": [
+    {
+      "from": "read-the-decision",
+      "kind": "always",
+      "to": "read-the-lineage"
+    },
+    {
+      "config": {
+        "$kind": "binding",
+        "select": {
+          "from": "input",
+          "path": "output.rows.0.is_fix"
+        },
+        "transform": [
+          {
+            "args": {
+              "value": true
+            },
+            "op": "op:core.equals"
+          }
+        ]
+      },
+      "from": "read-the-lineage",
+      "kind": "on_result",
+      "to": "read-the-misses"
+    },
+    {
+      "config": {
+        "$kind": "binding",
+        "select": {
+          "from": "input",
+          "path": "output.rows.0.is_fix"
+        },
+        "transform": [
+          {
+            "args": {
+              "value": false
+            },
+            "op": "op:core.equals"
+          }
+        ]
+      },
+      "from": "read-the-lineage",
+      "kind": "on_result",
+      "to": "stop-not-a-fix"
+    },
+    {
+      "from": "read-the-misses",
+      "kind": "always",
+      "to": "read-the-check-verdicts"
+    },
+    {
+      "from": "read-the-check-verdicts",
+      "kind": "always",
+      "to": "read-the-maker-steps"
+    },
+    {
+      "from": "read-the-maker-steps",
+      "kind": "always",
+      "to": "draft-the-workflow"
+    },
+    {
+      "from": "draft-the-workflow",
+      "kind": "always",
+      "to": "read-the-target"
+    },
+    {
+      "from": "read-the-target",
+      "kind": "always",
+      "to": "write-the-workflow"
+    },
+    {
+      "config": {
+        "$kind": "binding",
+        "select": {
+          "from": "input",
+          "path": "output.rows.0.written"
+        },
+        "transform": [
+          {
+            "args": {
+              "value": true
+            },
+            "op": "op:core.equals"
+          }
+        ]
+      },
+      "from": "write-the-workflow",
+      "kind": "on_result",
+      "to": "read-the-uses-store"
+    },
+    {
+      "config": {
+        "$kind": "binding",
+        "select": {
+          "from": "input",
+          "path": "output.rows.0.written"
+        },
+        "transform": [
+          {
+            "args": {
+              "value": false
+            },
+            "op": "op:core.equals"
+          }
+        ]
+      },
+      "from": "write-the-workflow",
+      "kind": "on_result",
+      "to": "stop-cas-refused"
+    },
+    {
+      "from": "read-the-uses-store",
+      "kind": "always",
+      "to": "write-the-use-case"
+    },
+    {
+      "from": "write-the-use-case",
+      "kind": "always",
+      "to": "write-the-seed"
+    },
+    {
+      "from": "write-the-seed",
+      "kind": "always",
+      "to": "return-the-result"
+    }
+  ],
+  "id": "workflow:turn-a-fix-into-its-workflow",
+  "kind": "workflow",
+  "name": "Turn a fix into its workflow",
+  "steps": [
+    {
+      "config": {
+        "definition_id": "workflow:turn-a-fix-into-its-workflow:read-change-for-read-the-decision",
+        "definition_refs": [
+          "workflow:read-a-change-by-key"
+        ]
+      },
+      "id": "read-the-decision",
+      "kind": "action"
+    },
+    {
+      "config": {
+        "_why": "Every decision for this file and kind, in order. is_fix is true when a passed decision follows an earlier failed one (the previous decision for the same file and kind is the row before it by at).",
+        "input": {
+          "credential_name": {
+            "$kind": "binding",
+            "select": {
+              "from": "input",
+              "path": "fact.where"
+            }
+          },
+          "params": [
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "read-the-decision",
+                "path": "output.rows.0.file_identity"
+              }
+            },
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "read-the-decision",
+                "path": "output.rows.0.kind"
+              }
+            }
+          ],
+          "sql": "WITH g AS (SELECT * FROM piece_gate_decisions WHERE file_identity = $1 AND kind = $2), lp AS (SELECT max(at) AS at FROM g WHERE passed) SELECT coalesce((SELECT bool_or(NOT g.passed AND g.at < lp.at) FROM g, lp), false) AS is_fix, (SELECT jsonb_agg(to_jsonb(g) ORDER BY g.at) FROM g) AS decisions"
+        },
+        "name": "tool:run-sql-in-my-database"
+      },
+      "id": "read-the-lineage",
+      "kind": "ask"
+    },
+    {
+      "config": {
+        "value": {
+          "file_identity": {
+            "$kind": "binding",
+            "select": {
+              "from": "steps",
+              "key": "read-the-decision",
+              "path": "output.rows.0.file_identity"
+            }
+          },
+          "fixed": false,
+          "kind": {
+            "$kind": "binding",
+            "select": {
+              "from": "steps",
+              "key": "read-the-decision",
+              "path": "output.rows.0.kind"
+            }
+          },
+          "reason": "No failed decision comes before this passed one for the same file and kind, so nothing was fixed."
+        }
+      },
+      "id": "stop-not-a-fix",
+      "kind": "return"
+    },
+    {
+      "config": {
+        "_why": "Fixed misses: each misses entry of a decision that is absent from the next decision for the same file and kind (previous by at).",
+        "input": {
+          "credential_name": {
+            "$kind": "binding",
+            "select": {
+              "from": "input",
+              "path": "fact.where"
+            }
+          },
+          "params": [
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "read-the-decision",
+                "path": "output.rows.0.file_identity"
+              }
+            },
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "read-the-decision",
+                "path": "output.rows.0.kind"
+              }
+            }
+          ],
+          "sql": "WITH g AS (SELECT round, at, misses, lag(misses) OVER (ORDER BY at) AS prev_misses FROM piece_gate_decisions WHERE file_identity = $1 AND kind = $2) SELECT m.value AS miss, g.round, g.at FROM g CROSS JOIN LATERAL jsonb_array_elements(g.prev_misses) m WHERE g.prev_misses IS NOT NULL AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(g.misses) n WHERE n.value = m.value) ORDER BY g.at, miss::text"
+        },
+        "name": "tool:run-sql-in-my-database"
+      },
+      "id": "read-the-misses",
+      "kind": "ask"
+    },
+    {
+      "config": {
+        "_why": "Each check verdict for this file, with its reason and evidence, so the drafted workflow can name the check each fix answered.",
+        "input": {
+          "credential_name": {
+            "$kind": "binding",
+            "select": {
+              "from": "input",
+              "path": "fact.where"
+            }
+          },
+          "params": [
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "read-the-decision",
+                "path": "output.rows.0.file_identity"
+              }
+            }
+          ],
+          "sql": "SELECT check_id, run, passed, reason, evidence, maker, reviewer, at FROM piece_check_verdicts WHERE file_identity = $1 ORDER BY at"
+        },
+        "name": "tool:run-sql-in-my-database"
+      },
+      "id": "read-the-check-verdicts",
+      "kind": "ask"
+    },
+    {
+      "config": {
+        "_why": "The maker steps of every decision for this file and kind: step, kind, answered_by, at, made and misses, from the steps column of each row.",
+        "input": {
+          "credential_name": {
+            "$kind": "binding",
+            "select": {
+              "from": "input",
+              "path": "fact.where"
+            }
+          },
+          "params": [
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "read-the-decision",
+                "path": "output.rows.0.file_identity"
+              }
+            },
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "read-the-decision",
+                "path": "output.rows.0.kind"
+              }
+            }
+          ],
+          "sql": "SELECT g.round, g.at, s.value AS step FROM piece_gate_decisions g CROSS JOIN LATERAL jsonb_array_elements(g.steps) s WHERE g.file_identity = $1 AND g.kind = $2 ORDER BY g.at"
+        },
+        "name": "tool:run-sql-in-my-database"
+      },
+      "id": "read-the-maker-steps",
+      "kind": "ask"
+    },
+    {
+      "config": {
+        "checks": [
+          {
+            "label": "every missed fix in the draft names a round that the lineage shows",
+            "pass_when": "every fix names a round in read-the-misses"
+          },
+          {
+            "label": "recipe id is a workflow id and definition has steps and edges",
+            "pass_when": "recipe starts with workflow: and definition.steps and definition.edges are arrays"
+          }
+        ],
+        "input": {
+          "job": "do-a-task-step",
+          "messages": [
+            {
+              "content": "From the rounds, the misses each round fixed, the check verdicts and the maker's steps, write the workflow that makes this kind of piece so the fixed misses cannot come back. Make every step a tool step (tool:<id>) or a deterministic SQL step wherever the fix allows; use tool:ask-a-model only where judgement adds value and say why in _why. Every on_result edge ends in a boolean transform. Answer one JSON object only: {\"recipe\": \"workflow:<slug>\", \"title\": string, \"job\": string, \"produces\": string on one line, \"input_schema\": object, \"definition\": object, \"use_case\": {\"id\": \"record:trillion-use-cases:<slug>\", \"title\": string, \"shelf\": string, \"who\": string, \"job\": string, \"how\": string, \"uses\": [recipe id]}, \"seed_words\": string}. The seed_words are the bad-to-good story: the first version, what was wrong, each fix, and the passing version. Quote only the rounds. Any words of the owner's that the seed or use case relays are kept verbatim, with only typos fixed, never softened, cleaned or summarised; a summary may sit beside the verbatim words, never in their place.",
+              "role": "system"
+            },
+            {
+              "content": {
+                "$kind": "binding",
+                "select": {
+                  "from": "steps",
+                  "key": "read-the-lineage",
+                  "path": "output.rows.0.decisions"
+                }
+              },
+              "role": "user"
+            }
+          ]
+        },
+        "name": "tool:ask-a-model"
+      },
+      "id": "draft-the-workflow",
+      "kind": "ask"
+    },
+    {
+      "config": {
+        "_why": "The row the draft would replace, read for its kept_at so the write can compare it. Null kept_at means no row yet.",
+        "input": {
+          "credential_name": {
+            "$kind": "binding",
+            "select": {
+              "from": "input",
+              "path": "fact.where"
+            }
+          },
+          "params": [
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "draft-the-workflow",
+                "path": "output.recipe"
+              }
+            }
+          ],
+          "sql": "SELECT recipe, kept_at FROM workflow_recipes WHERE recipe = $1"
+        },
+        "name": "tool:run-sql-in-my-database"
+      },
+      "id": "read-the-target",
+      "kind": "ask"
+    },
+    {
+      "config": {
+        "_why": "Compare-and-set on kept_at: a row changed since read-the-target is not overwritten; written false stops the run.",
+        "input": {
+          "credential_name": {
+            "$kind": "binding",
+            "select": {
+              "from": "input",
+              "path": "fact.where"
+            }
+          },
+          "params": [
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "draft-the-workflow",
+                "path": "output.recipe"
+              }
+            },
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "draft-the-workflow",
+                "path": "output.title"
+              }
+            },
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "draft-the-workflow",
+                "path": "output.job"
+              }
+            },
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "draft-the-workflow",
+                "path": "output.produces"
+              }
+            },
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "draft-the-workflow",
+                "path": "output.input_schema"
+              }
+            },
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "draft-the-workflow",
+                "path": "output.definition"
+              }
+            },
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "read-the-target",
+                "path": "output.rows.0.kept_at"
+              }
+            }
+          ],
+          "sql": "WITH up AS (INSERT INTO workflow_recipes (recipe, title, job, produces, input_schema, definition, fires_when, flags) VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, NULL, '[]'::jsonb) ON CONFLICT (recipe) DO UPDATE SET title = EXCLUDED.title, job = EXCLUDED.job, produces = EXCLUDED.produces, input_schema = EXCLUDED.input_schema, definition = EXCLUDED.definition, kept_at = now() WHERE workflow_recipes.kept_at = $7::timestamptz RETURNING recipe) SELECT count(*) > 0 AS written FROM up"
+        },
+        "name": "tool:run-sql-in-my-database"
+      },
+      "id": "write-the-workflow",
+      "kind": "ask"
+    },
+    {
+      "config": {
+        "error": "The workflow row changed since it was read, so the draft was not written. Read it again and start the run again."
+      },
+      "id": "stop-cas-refused",
+      "kind": "fail"
+    },
+    {
+      "config": {
+        "_why": "The default store fill pairs a runs store with its uses store. Reads the uses store for the runs store the fact names, so no name is typed here.",
+        "input": {
+          "credential_name": {
+            "$kind": "binding",
+            "select": {
+              "from": "input",
+              "path": "fact.where"
+            }
+          },
+          "params": [
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "fact.where"
+              }
+            }
+          ],
+          "sql": "SELECT fills->'uses_store'->>'credential_name' AS uses_credential_name FROM account_stores WHERE fills->'store'->>'credential_name' = $1"
+        },
+        "name": "tool:run-sql-in-my-database"
+      },
+      "id": "read-the-uses-store",
+      "kind": "ask"
+    },
+    {
+      "config": {
+        "_why": "Writes the marketplace use case into the who-uses-it store paired with the runs store, once, keyed by its id.",
+        "input": {
+          "credential_name": {
+            "$kind": "binding",
+            "select": {
+              "from": "steps",
+              "key": "read-the-uses-store",
+              "path": "output.rows.0.uses_credential_name"
+            }
+          },
+          "params": [
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "draft-the-workflow",
+                "path": "output.use_case.id"
+              }
+            },
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "draft-the-workflow",
+                "path": "output.use_case.title"
+              }
+            },
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "draft-the-workflow",
+                "path": "output.use_case.shelf"
+              }
+            },
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "draft-the-workflow",
+                "path": "output.use_case.who"
+              }
+            },
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "draft-the-workflow",
+                "path": "output.use_case.job"
+              }
+            },
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "draft-the-workflow",
+                "path": "output.use_case.how"
+              }
+            },
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "draft-the-workflow",
+                "path": "output.use_case.uses"
+              }
+            }
+          ],
+          "sql": "INSERT INTO trillion_use_cases (id, title, shelf, who, job, how, uses, marketplace, demo, compare, extra, address) SELECT $1, $2, $3, $4, $5, $6, $7::jsonb, NULL, NULL, NULL, NULL, NULL WHERE NOT EXISTS (SELECT 1 FROM trillion_use_cases WHERE id = $1) RETURNING id"
+        },
+        "name": "tool:run-sql-in-my-database"
+      },
+      "id": "write-the-use-case",
+      "kind": "ask"
+    },
+    {
+      "config": {
+        "_why": "The bad-to-good story as one seed for the content engine, keyed by file and kind so a second run does not add a second seed.",
+        "input": {
+          "credential_name": {
+            "$kind": "binding",
+            "select": {
+              "from": "input",
+              "path": "fact.where"
+            }
+          },
+          "params": [
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "fact.key"
+              },
+              "transform": [
+                {
+                  "args": {
+                    "values": [
+                      "seed:fix-",
+                      {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "read-the-decision",
+                          "path": "output.rows.0.file_identity"
+                        }
+                      },
+                      ":",
+                      {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "read-the-decision",
+                          "path": "output.rows.0.kind"
+                        }
+                      }
+                    ]
+                  },
+                  "op": "op:core.concat"
+                }
+              ]
+            },
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "draft-the-workflow",
+                "path": "output.seed_words"
+              }
+            },
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "fact.key"
+              },
+              "transform": [
+                {
+                  "args": {
+                    "values": [
+                      "{\"kind\":\"workflow\",\"workflow\":\"workflow:turn-a-fix-into-its-workflow\",\"file_identity\":\"",
+                      {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "read-the-decision",
+                          "path": "output.rows.0.file_identity"
+                        }
+                      },
+                      "\",\"gate_kind\":\"",
+                      {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "read-the-decision",
+                          "path": "output.rows.0.kind"
+                        }
+                      },
+                      "\"}"
+                    ]
+                  },
+                  "op": "op:core.concat"
+                }
+              ]
+            }
+          ],
+          "sql": "INSERT INTO seeds (id, words, came_from, media, at, kept_at) SELECT $1, $2, $3::jsonb, NULL, now(), now() WHERE NOT EXISTS (SELECT 1 FROM seeds WHERE id = $1) RETURNING id"
+        },
+        "name": "tool:run-sql-in-my-database"
+      },
+      "id": "write-the-seed",
+      "kind": "ask"
+    },
+    {
+      "config": {
+        "value": {
+          "file_identity": {
+            "$kind": "binding",
+            "select": {
+              "from": "steps",
+              "key": "read-the-decision",
+              "path": "output.rows.0.file_identity"
+            }
+          },
+          "fixed": true,
+          "kind": {
+            "$kind": "binding",
+            "select": {
+              "from": "steps",
+              "key": "read-the-decision",
+              "path": "output.rows.0.kind"
+            }
+          },
+          "misses_fixed": {
+            "$kind": "binding",
+            "select": {
+              "from": "steps",
+              "key": "read-the-misses",
+              "path": "output.rows"
+            }
+          },
+          "recipe": {
+            "$kind": "binding",
+            "select": {
+              "from": "steps",
+              "key": "draft-the-workflow",
+              "path": "output.recipe"
+            }
+          },
+          "rounds": {
+            "$kind": "binding",
+            "select": {
+              "from": "steps",
+              "key": "read-the-lineage",
+              "path": "output.rows.0.decisions"
+            }
+          },
+          "seed_id": {
+            "$kind": "binding",
+            "select": {
+              "from": "steps",
+              "key": "write-the-seed",
+              "path": "output.rows.0.id"
+            }
+          },
+          "use_case_id": {
+            "$kind": "binding",
+            "select": {
+              "from": "steps",
+              "key": "write-the-use-case",
+              "path": "output.rows.0.id"
+            }
+          }
+        }
+      },
+      "id": "return-the-result",
+      "kind": "return"
+    }
+  ],
+  "uses": [
+    {
+      "edges": [
+        {
+          "from": "read-event",
+          "kind": "always",
+          "to": "read-the-decision"
+        }
+      ],
+      "id": "workflow:turn-a-fix-into-its-workflow:read-change-for-read-the-decision",
+      "is_active": true,
+      "kind": "action",
+      "name": "Read the change for read-the-decision",
+      "steps": [
+        {
+          "config": {
+            "definition_id": "workflow:read-a-change-by-key",
+            "inputs": {
+              "key": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "fact.key"
+                }
+              },
+              "projection": {
+                "after": {
+                  "file_identity": true,
+                  "kind": true,
+                  "run": true
+                },
+                "before": {}
+              },
+              "reader": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "fact.where"
+                }
+              }
+            }
+          },
+          "id": "read-event",
+          "kind": "action"
+        },
+        {
+          "config": {
+            "_why": "The fact names the gate row: fact.place is the table, fact.key ends in the row-change position. The row gives file_identity and kind, the lineage this workflow reads.",
+            "input": {
+              "credential_name": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "fact.where"
+                }
+              },
+              "params": [
+                {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "input",
+                    "path": "fact.place"
+                  }
+                },
+                {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "input",
+                    "path": "fact.key"
+                  }
+                },
+                {
+                  "$kind": "binding",
+                  "resolve_nested_bindings": false,
+                  "select": {
+                    "from": "steps",
+                    "key": "read-event",
+                    "path": "output.rows.0.event"
+                  }
+                }
+              ],
+              "sql": "WITH supplied_row_event AS (SELECT * FROM jsonb_to_record($3::jsonb) AS event(txid xid8, position bigint, table_name text, op text, at timestamptz, before jsonb, after jsonb, changed_by text) WHERE $3::jsonb IS NOT NULL)\nSELECT c.after->>'file_identity' AS file_identity, c.after->>'kind' AS kind, c.after->>'run' AS run FROM supplied_row_event c WHERE $1 = 'piece_gate_decisions' AND c.position = split_part($2, ':', 3)::bigint"
+            },
+            "name": "tool:run-sql-in-my-database"
+          },
+          "id": "read-the-decision",
+          "kind": "ask"
+        }
+      ],
+      "version": 1
+    }
+  ]
+}
