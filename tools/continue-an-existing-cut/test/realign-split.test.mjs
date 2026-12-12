@@ -188,6 +188,46 @@ test('a stale edit pin and a failed contact reader create no revision output', t
   assert.equal(existsSync(failedArgs.out), false);
 });
 
+test('an audible unmuted 1x split and an audible replacement are refused before contact measurement or revision output', t => {
+  const f = fixture(t), makeClip = (name, audio) => {
+    const file = join(f.folder, name + '.mp4');
+    execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'color=c=blue:s=32x32:r=30:d=3',
+      ...(audio ? ['-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=48000:duration=3', '-c:a', 'aac'] : ['-an']),
+      '-c:v', 'libx264', '-preset', 'ultrafast', '-threads', '1', file]);
+    return file;
+  };
+  const silent = makeClip('silent-source', false), otherSilent = makeClip('other-silent-source', false), audible = makeClip('audible-source', true);
+  const span = f.base.spine.segments[0]; span.speed = 1; span.frames = 60; span.duration = 2; delete span.muted;
+  span.sources = [{ source: silent, in: 0, out: 2 }, { source: audible, in: 0, out: 2 }];
+  f.op.align.search = [1, 2];
+  let measured = 0;
+  f.measured = args => { measured++; return { contact_s: args.video === silent ? 1 : 1.5, fps: 30, length_s: 3, by: { fixture: true } }; };
+  const before = structuredClone(f.base), args = operations(f);
+  assert.throws(() => continueByOperations({ ...args, measureContact: f.measured }), /unmuted 1x split plays this source's audio.*existing full content workflow/);
+  assert.equal(measured, 0); assert.equal(existsSync(args.out), false); assert.deepEqual(f.base, before);
+  span.sources[1].source = silent;
+  f.op.source = audible; f.op.identity = identityOfFile(audible);
+  assert.throws(() => apply(f), /unmuted 1x split plays this source's audio/);
+  assert.equal(measured, 0);
+  // A pre-existing explicit silence decision is respected, never introduced by the operation.
+  for (const field of ['muted', 'silent_audio']) {
+    span[field] = true;
+    const after = apply(f).edl.spine.segments[0];
+    assert.equal(after[field], true); assert.equal(after.sources[1].in, 0.5); assert.equal(after.speed, 1);
+    delete span[field];
+  }
+  delete f.op.source; delete f.op.identity; span.sources[1].source = otherSilent;
+  const quiet = apply(f).edl.spine.segments[0];
+  assert.equal(quiet.sources[1].in, 0.5); assert.equal(quiet.muted, undefined); assert.equal(quiet.silent_audio, undefined);
+});
+
+test('an unmuted 1x cell with unreadable source audio is refused instead of assumed silent', t => {
+  const f = fixture(t), span = f.base.spine.segments[0];
+  span.speed = 1; span.frames = 60; span.duration = 2; delete span.muted;
+  assert.throws(() => apply(f), /source audio could not be verified/);
+  assert.equal(f.reads.length, 0);
+});
+
 test('the existing compositor renders a synthetic half-speed split with coincident observed contact frames and unchanged duration', { timeout: 60000 }, t => {
   const f = fixture(t), makeClip = (name, contact) => {
     const path = join(f.folder, name + '-pulse.mp4');

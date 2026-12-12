@@ -13,7 +13,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { jsonDigest, prepare, Refused } from './continue-cut.mjs';
 import { makeHashCodeHexFromBytes, makeHashCodeHasher } from '../../content-identity/read-data/identity.mjs';
 import { declaredFramesPerSecond } from '../../media-composition/do-work/edit-cuts.mjs';
-import { previewEncode } from '../../media-composition/do-work/render-an-edit.mjs';
+import { measureVideo, previewEncode } from '../../media-composition/do-work/render-an-edit.mjs';
 import { dryRunDiff, namedFiles, pathResolver } from '../../play-an-edit-from-its-recipe/do-work/recipe.mjs';
 import { readMadeFrom } from '../../content-identity/read-data/made-from.mjs';
 import { accountCommandHere, keptBytesHere } from '../../live-namespace/do-work/kept-bytes-on-this-computer.mjs';
@@ -701,6 +701,18 @@ const EDIT_OPERATIONS = {
       const replacement = op.source === undefined ? null : pinnedMedia(op.source, op.identity, `${label}.source`);
       const resolveSource = source => context.resolveFile ? context.resolveFile(source) : isAbsolute(source) ? source : resolve(workPlace(), source);
       const cell = cells[op.cell], anchor = cells[op.against], window = windows[op.cell], anchorWindow = windows[op.against];
+      // At 1x the existing compositor mixes each unmuted source's own audio, independently of audio_graph. Moving even
+      // one such source changes its speech/sound. Read both the old and replacement source before measuring or writing;
+      // existing mute decisions stay as they are, and an unreadable probe never means that a source is silent.
+      if (speed === 1 && before.muted !== true && before.silent_audio !== true) {
+        const audioFiles = new Set([resolveSource(cell.source), ...(replacement ? [replacement.path] : [])]);
+        for (const file of audioFiles) {
+          let audible;
+          try { audible = measureVideo(file).has_audio; }
+          catch { refuse(`${label}.cell: its source audio could not be verified; an unmuted 1x split cannot be re-aligned without knowing whether its sound would change.`); }
+          if (audible) refuse(`${label}.cell: an unmuted 1x split plays this source's audio, so re-aligning it would change the sound. Preserve the original audio through the existing full content workflow's audio_graph placements and explicitly muted or silent_audio split before requesting this correction; this operation never mutes or moves audio for you.`);
+        }
+      }
       const measure = context.measureContact ?? measureContact;
       const anchorContact = measure({ video: resolveSource(anchor.source), from: anchorWindow.from, to: anchorWindow.to, crop: anchor.crop, pose: align.pose }, `${label}.against`);
       const cellContact = measure({ video: replacement?.path ?? resolveSource(cell.source), from: align.search[0], to: align.search[1], crop: cell.crop, pose: align.pose }, `${label}.cell`);
