@@ -4,16 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#151513">
+<link rel="stylesheet" href="stages.css">
+<link rel="stylesheet" href="look.css">
+<script src="stages.js" defer></script>
 <title>Videos</title>
 <style>
   /* One look for both views. The only words on the screen are each piece's name (Jibran, Dec 11 2026: no small lines over a
      heading, no labels, no secondary text, counts, instructions or tooltips). A stage is told by its place and one quiet mark:
      done owns the green ring, being checked owns the breathing dot, in progress has no mark. */
-  :root { color-scheme: dark; --ink: #f2efe8; --ground: #151513; --panel: #1f1f1c; --line: #34332e; --accent: #f8c21a; --done: #5bd16f;
+  /* Every colour is a Screen Look token (look.css: the piece owner's look, else the Trillion look); none is named here. */
+  :root { --ink: var(--text-primary); --ground: var(--bg-primary); --panel: var(--bg-surface); --line: var(--border-secondary); --accent: var(--accent-primary); --on-accent: var(--inverse-text-primary); --done: var(--color-success); --failed: var(--color-error);
     --tile: 300px; --gap: 20px; --row-gap: 28px; --stage-gap: 56px; --radius: 10px; --ease: cubic-bezier(.2, .8, .2, 1); --layer-top: 2; }
   * { box-sizing: border-box; }
   html, body { margin: 0; min-height: 100dvh; background: var(--ground); color: var(--ink); font: 15px/1.4 var(--font-primary, system-ui); }
+  a, a:visited { color: inherit; }
   [hidden] { display: none !important; }
   .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .act { display: inline-grid; place-items: center; width: 36px; height: 36px; flex: none; padding: 0; color: var(--ink); background: transparent; border: 0; border-radius: 50%; cursor: pointer; transition: background-color 160ms var(--ease); }
@@ -26,7 +30,7 @@
   #stages { display: flex; flex-direction: column; gap: var(--stage-gap); }
   .stage { display: flex; flex-wrap: wrap; gap: var(--row-gap) var(--gap); margin: 0; padding: 0; list-style: none; }
   .piece { display: flex; flex-direction: column; gap: 10px; width: min-content; }
-  .tile { position: relative; display: block; height: var(--tile); aspect-ratio: 9 / 16; overflow: hidden; border-radius: var(--radius); background: #000; transition: transform 200ms var(--ease); }
+  .tile { position: relative; display: block; color: inherit; height: var(--tile); aspect-ratio: 9 / 16; overflow: hidden; border-radius: var(--radius); background: #000; transition: transform 200ms var(--ease); }
   .piece.wide .tile { aspect-ratio: 16 / 9; }
   .tile:hover { transform: scale(1.015); }
   .tile video { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -35,8 +39,7 @@
   .cue { display: none; position: absolute; top: 12px; right: 12px; z-index: var(--layer-top); width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
   .stage.checking .cue { display: block; animation: breathe 2s ease-in-out infinite; }
   @keyframes breathe { 50% { opacity: .35; } }
-  .under { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-  .name { margin: 0; font-size: 14px; font-weight: 550; line-height: 1.35; text-wrap: balance; padding-top: 2px; }
+  .under { display: flex; justify-content: flex-end; }
   .under .act { width: 28px; height: 28px; margin-top: -4px; }
   .under .icon { width: 18px; height: 18px; }
 
@@ -45,13 +48,15 @@
   .export a, .export .icon { display: none; }
   .export[data-state=ready] .icon.export-mark, .export[data-state=busy] .icon.busy, .export[data-state=failed] .icon.failed { display: block; }
   .export[data-state=busy] .icon.busy { animation: turn 900ms linear infinite; }
-  .export[data-state=failed] button { color: #ff6b5b; }
+  .export[data-state=failed] button { color: var(--failed); }
   .export[data-state=shared] button { display: none; }
   .export[data-state=shared] a, .export[data-state=shared] a .icon { display: inline-grid; }
   @keyframes turn { to { transform: rotate(360deg); } }
 
   /* Full: the piece with sound, a way back, and nothing else. */
-  #full { display: flex; flex-direction: column; align-items: center; gap: 14px; height: 100dvh; padding: 14px 20px 20px; }
+  #full { display: flex; flex-direction: column; align-items: center; gap: 14px; min-height: 100dvh; padding: 14px 20px 20px; }
+  /* Under the video, the stages of the piece's making: the task page's own Now and History (show/stages-view.tsx). */
+  .stages { width: 100%; max-width: 760px; }
   .top { display: flex; align-items: center; gap: 10px; width: 100%; max-width: 1200px; }
   .top h1 { flex: 1; margin: 0; font-size: 17px; font-weight: 600; text-wrap: balance; }
   #viewport { flex: none; position: relative; overflow: hidden; background: #000; border-radius: var(--radius); cursor: pointer; }
@@ -60,49 +65,30 @@
   .layer { background: transparent; pointer-events: none; }
   .image { position: absolute; display: none; pointer-events: none; }
   .bar { display: flex; align-items: center; gap: 12px; width: 100%; max-width: 720px; }
-  .bar .act { background: var(--accent); color: #1c1b19; }
+  .bar .act { background: var(--accent); color: var(--on-accent); }
   .bar .act .pause, .bar .act.playing .play { display: none; }
   .bar .act.playing .pause { display: block; }
   input[type=range] { flex: 1; width: 100%; accent-color: var(--accent); }
   .track { position: relative; flex: 1; display: flex; }
 
-  /* Where the version is in its making, by marks alone (Jibran, Dec 11 2026): one dot per required check (filled green passed,
-     filled red failed, a hollow ring measured but not run, a faint dot not reached yet); a rail over time with each run a bar in
-     its status colour, each version a thin tick (this one brighter), and each comment a small diamond; a comment made on this
-     version at a second also sits on the scrub bar at that second. Names are for screen readers only. */
-  .making { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; max-width: 720px; }
-  .checks { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0; padding: 0; list-style: none; }
-  .mark { width: 10px; height: 10px; border-radius: 50%; background: var(--line); }
-  .mark.passed { background: var(--done); }
-  .mark.failed { background: #ff6b5b; }
-  .mark.not-run { background: transparent; box-shadow: inset 0 0 0 2px var(--ink); opacity: .55; }
-  .mark.not-reached { opacity: .45; }
-  .rail { position: relative; width: 100%; height: 22px; border-radius: 4px; background: var(--panel); }
-  .rail span, .moments span { position: absolute; }
-  .rail .run { top: 7px; height: 8px; min-width: 4px; border-radius: 4px; background: var(--line); }
-  .rail .run.completed { background: var(--done); }
-  .rail .run.failed { background: #ff6b5b; }
-  .rail .run.paused, .rail .run.waiting { background: var(--accent); }
-  .rail .run.running { background: var(--accent); animation: breathe 2s ease-in-out infinite; }
-  .rail .tick { top: 3px; width: 1px; height: 16px; background: var(--ink); opacity: .35; }
-  .rail .tick.here { width: 2px; opacity: .9; }
-  .rail .said, .moments .said { width: 8px; height: 8px; margin-left: -4px; transform: rotate(45deg); background: var(--ink); }
-  .rail .said { top: -2px; }
+  /* A comment made on this version at a second sits on the scrub bar at that second. */
+  .moments span { position: absolute; }
+  .moments .said { width: 8px; height: 8px; margin-left: -4px; transform: rotate(45deg); background: var(--ink); }
   .moments { position: absolute; left: 0; right: 0; top: -9px; height: 0; pointer-events: none; }
 
   /* Comment: one icon on the full view. It opens a sheet with a box for the words and a send icon; the icon says by its look
      whether the comment was kept (a check) or not (the mark), and nothing is written on the screen. */
   #comment[data-state=kept] { color: var(--done); }
-  #comment[data-state=failed] { color: #ff6b5b; }
+  #comment[data-state=failed] { color: var(--failed); }
   #comment .icon { display: none; }
   #comment[data-state=ready] .icon.speak, #comment[data-state=busy] .icon.speak, #comment[data-state=kept] .icon.kept, #comment[data-state=failed] .icon.failed { display: block; }
   #comment[data-state=busy] .icon.speak { animation: breathe 1.2s ease-in-out infinite; }
   #say { width: min(560px, calc(100vw - 32px)); margin: auto auto 16px; padding: 12px; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
-  #say::backdrop { background: rgba(0, 0, 0, .55); }
+  #say::backdrop { background: color-mix(in srgb, var(--ink) 55%, transparent); }
   #say form { display: flex; align-items: flex-end; gap: 8px; margin: 0; }
   #say textarea { flex: 1; min-height: 88px; max-height: 40dvh; resize: vertical; padding: 10px 12px; color: var(--ink); background: var(--ground); border: 1px solid var(--line); border-radius: 10px; font: inherit; font-size: 16px; }
   #say textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  #say .send { background: var(--accent); color: #1c1b19; }
+  #say .send { background: var(--accent); color: var(--on-accent); }
 
   /* A phone fills its width: two upright tiles a row, a wide one across both. */
   @media (max-width: 760px) {
@@ -112,7 +98,7 @@
     .piece.wide { grid-column: span 2; }
     .tile { width: 100%; height: auto; }
   }
-  @media (prefers-reduced-motion: reduce) { .stage.checking .cue, .export[data-state=busy] .icon.busy, #comment[data-state=busy] .icon.speak, .rail .run.running { animation: none; } .tile, .act { transition: none; } .tile:hover { transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .stage.checking .cue, .export[data-state=busy] .icon.busy, #comment[data-state=busy] .icon.speak { animation: none; } .tile, .act { transition: none; } .tile:hover { transform: none; } }
 </style>
 </head>
 <body>
@@ -142,15 +128,11 @@
     <button id="play" class="act" type="button" aria-label="Play"><svg viewBox="0 0 24 24" class="icon play" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg viewBox="0 0 24 24" class="icon pause" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button>
     <div class="track"><input id="scrub" type="range" min="0" value="0" step="1" aria-label="Position in the video"><div id="moments" class="moments"></div></div>
   </div>
-  <section id="making" class="making" aria-label="Where this version is in its making" hidden>
-    <ol id="checks" class="checks" aria-label="Checks"></ol>
-    <div id="rail" class="rail" role="img" aria-label="Runs, versions and comments over time"></div>
-  </section>
+  <section id="stages-view" class="stages" aria-label="Stages"></section>
 </main>
 <template id="tile">
   <li class="piece">
     <a class="tile"><video muted loop playsinline preload="metadata" aria-hidden="true"></video><span class="cue" aria-hidden="true"></span></a>
-    <div class="under"><h2 class="name"></h2></div>
   </li>
 </template>
 <template id="export">
@@ -213,15 +195,22 @@ async function home() {
     const link = li.querySelector('.tile');
     link.href = `./?piece=${encodeURIComponent(item.piece)}`;
     link.setAttribute('aria-label', item.name);
-    li.querySelector('.name').textContent = item.name;
     const video = li.querySelector('video');
     video.addEventListener('loadedmetadata', () => li.classList.toggle('wide', video.videoWidth > video.videoHeight));
-    video.addEventListener('error', () => li.classList.add('empty'));
-    // A done piece with a kept final plays that final, read from Files by range; any other plays only a preview already made for
-    // its head, and a head with none stays dark until its edit run makes one.
-    video.src = item.final ? `final.mp4?piece=${encodeURIComponent(item.piece)}` : `tile.mp4?piece=${encodeURIComponent(item.piece)}&head=${encodeURIComponent(item.head)}`;
+    // A head with no preview yet shows its still instead: the first frame of its first clip, made once by the server (still.jpg).
+    video.addEventListener('error', () => {
+      const still = new Image();
+      still.addEventListener('load', () => { li.classList.toggle('wide', still.naturalWidth > still.naturalHeight); video.poster = still.src; });
+      still.addEventListener('error', () => li.classList.add('empty'));
+      still.src = `still.jpg?piece=${encodeURIComponent(item.piece)}&head=${encodeURIComponent(item.head)}`;
+    }, { once: true });
+    // A done piece with a kept final plays that final, read from Files by range; any other plays the preview already made for its head.
+    // `#t=0.1` makes the browser decode and paint the first picture with only the metadata loaded, so a tile below the fold,
+    // which is not played until it is seen, shows its picture rather than a black box.
+    video.src = `${item.final ? `final.mp4?piece=${encodeURIComponent(item.piece)}&final=${encodeURIComponent(item.final)}` : `tile.mp4?piece=${encodeURIComponent(item.piece)}&head=${encodeURIComponent(item.head)}`}#t=0.1`;
     seen.observe(video);
-    if (item.stage === 'done') li.querySelector('.under').append(exportAction(item));
+    // No words under a tile: its name is the link's accessible name only. A done piece keeps its export icon under it.
+    if (item.stage === 'done') { const under = document.createElement('div'); under.className = 'under'; under.append(exportAction(item)); li.append(under); }
     shown.set(key, li);
     return li;
   };
@@ -257,7 +246,7 @@ async function full() {
   // A done piece with a kept final plays that final (its captions are in its picture), read from Files by range; nothing is
   // rendered for it. A named version (?ref=) and every other piece play the version's preview with its layers drawn over it.
   const chosen = named.ref ? null : all.find(item => item.piece === named.piece && item.final);
-  const finalVideo = chosen ? make('video', { id: 'main', src: `final.mp4?piece=${encodeURIComponent(chosen.piece)}`, preload: 'auto', playsInline: true }) : null;
+  const finalVideo = chosen ? make('video', { id: 'main', src: `final.mp4?piece=${encodeURIComponent(chosen.piece)}&final=${encodeURIComponent(chosen.final)}`, preload: 'auto', playsInline: true }) : null;
   if (finalVideo) await new Promise(done => finalVideo.addEventListener('loadedmetadata', done, { once: true }));
   let plan = chosen
     ? { piece: `project_folder:${chosen.piece}`, head: chosen.head, width: finalVideo.videoWidth, height: finalVideo.videoHeight, overlays: [], images: [] }
@@ -273,8 +262,8 @@ async function full() {
 
   function fit() {
     const room = $('full');
-    const making = $('making').hidden ? 0 : $('making').offsetHeight + 14;
-    const free = room.clientHeight - room.querySelector('.top').offsetHeight - room.querySelector('.bar').offsetHeight - making - 56;
+    // The video and its bar fill the first screen; the stages follow below it.
+    const free = innerHeight - room.querySelector('.top').offsetHeight - room.querySelector('.bar').offsetHeight - 56;
     const scale = Math.min(Math.max(200, free) / plan.height, (room.clientWidth - 40) / plan.width);
     stage.style.transform = `scale(${scale})`;
     viewport.style.width = `${plan.width * scale}px`; viewport.style.height = `${plan.height * scale}px`;
@@ -401,41 +390,21 @@ async function full() {
     if (event.key === 'ArrowLeft') main.currentTime = Math.max(0, main.currentTime - 1);
     if (event.key === 'ArrowRight') main.currentTime = Math.min(total, main.currentTime + 1);
   });
-  // Where this version is in its making: the checks, the runs, the versions and the comments, as marks (progressOf on the server).
-  const spoken = text => String(text).replace(/[-_]+/g, ' ');
-  const timeOf = text => new Date(text).getTime();
+  // The comments made on this version at a second, as marks on the scrub bar; and the stages of the piece's making under the
+  // video, drawn by the task page's own mount (window.mountStages, pages/stages.js) over /stages.json.
+  let unmountStages = null;
   async function showMaking() {
+    unmountStages?.();
+    unmountStages = window.mountStages?.($('stages-view'), { dataUrl: at('stages.json', `version=${encodeURIComponent(plan.head)}`), seenKey: `stages-${piece}`, intervalMs: 15000 }) ?? null;
     let making;
     try { making = await (await fetch(at('progress.json', `version=${encodeURIComponent(plan.head)}`))).json(); } catch { return; }
-    if (!Array.isArray(making?.checks)) return;
-    $('checks').replaceChildren(...making.checks.map(item => {
-      const mark = make('li', { className: `mark ${item.state}` });
-      mark.setAttribute('aria-label', `${spoken(item.check)}: ${spoken(item.state)}`);
-      return mark;
-    }));
-    const times = [...making.versions.map(item => timeOf(item.made_at)), ...making.runs.flatMap(item => [timeOf(item.started_at), timeOf(item.updated_at)]), ...making.feedback.map(item => timeOf(item.at))].filter(Number.isFinite);
-    const first = Math.min(...times), last = Math.max(Date.now(), ...times);
-    const place = when => `${Math.max(0, Math.min(100, ((timeOf(when) - first) / Math.max(1, last - first)) * 100))}%`;
-    const rail = making.runs.map(item => {
-      const bar = make('span', { className: `run ${item.status}` });
-      Object.assign(bar.style, { left: place(item.started_at), width: `calc(${place(item.updated_at)} - ${place(item.started_at)})` });
-      return bar;
-    });
-    rail.push(...making.versions.map(item => {
-      const tick = make('span', { className: `tick${item.id === plan.head ? ' here' : ''}` });
-      tick.style.left = place(item.made_at);
-      return tick;
-    }));
-    rail.push(...making.feedback.map(item => { const said = make('span', { className: 'said' }); said.style.left = place(item.at); return said; }));
-    $('rail').replaceChildren(...rail);
-    $('rail').setAttribute('aria-label', `${making.runs.length} runs, ${making.versions.length} versions and ${making.feedback.length} comments over time`);
+    if (!Array.isArray(making?.feedback)) return;
     $('moments').replaceChildren(...making.feedback.filter(item => item.version === plan.head && Number.isFinite(item.seconds) && total > 0).map(item => {
       const said = make('span', { className: 'said' });
+      said.setAttribute('aria-hidden', 'true');
       said.style.left = `${Math.min(100, (item.seconds / total) * 100)}%`;
       return said;
     }));
-    $('making').hidden = false;
-    fit();
   }
   showMaking();
 

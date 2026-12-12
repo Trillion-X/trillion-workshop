@@ -21,7 +21,8 @@ export const EDIT_LIST_FORMATS = ['edl_json', 'otio'];
 const LIMITATIONS = {
   edl_json: [],
   otio: [
-    { code: 'looks-not-translated', message: 'Crops, grades, overlay positions and sizes, audio effects beyond a scalar gain, and the split layout stay in the edit; the file holds the cuts and each layer\'s file, place and range.' },
+    { code: 'looks-as-metadata', message: 'Each clip\'s grade, grade table, crop and reframe are carried with the edit\'s own values in the clip\'s metadata, beside its kind, as looks; an editor shows them there but does not apply them as its own effects.' },
+    { code: 'looks-not-translated', message: 'Overlay positions and sizes, audio effects beyond a scalar gain, and the split layout stay in the edit; the file holds each layer\'s file, place and range.' },
   ],
 };
 
@@ -33,6 +34,7 @@ function sourceRow(item, withPaths) {
     ...(withPaths ? { path: item.source } : {}),
     in: item.in,
     out: item.out,
+    ...(item.looks ? { looks: item.looks } : {}),
   };
 }
 
@@ -60,10 +62,16 @@ const time = (value, rate) => ({ OTIO_SCHEMA: 'RationalTime.1', rate, value });
 const range = (start, duration, rate) => ({ OTIO_SCHEMA: 'TimeRange.1', start_time: time(start, rate), duration: time(duration, rate) });
 const parts = { effects: [], markers: [] };
 
-/** One OpenTimelineIO clip for a cut's source: its media, the part of it shown, and the retime when the cut has one. */
+/** A clip with the source's looks (edit-cuts.mjs looksOf) added to its metadata namespace beside its kind, when it has any. */
+function withLooks(clip, looks) {
+  if (looks) for (const space of Object.values(clip.metadata)) space.looks = looks;
+  return clip;
+}
+
+/** One OpenTimelineIO clip for a cut's source: its media, the part of it shown, the retime when the cut has one, and its looks. */
 function otioClip(cut, item, rate, withPaths) {
   const row = sourceRow(item, withPaths);
-  return {
+  return withLooks({
     OTIO_SCHEMA: 'Clip.1',
     name: cut.id,
     source_range: range(Math.round(item.in * rate), cut.end_frame - cut.start_frame, rate),
@@ -71,7 +79,7 @@ function otioClip(cut, item, rate, withPaths) {
     markers: [],
     effects: cut.speed !== undefined && cut.speed !== 1 ? [{ OTIO_SCHEMA: 'LinearTimeWarp.1', name: '', effect_name: 'LinearTimeWarp', time_scalar: cut.speed, metadata: {} }] : [],
     metadata: { trillion: { kind: cut.kind } },
-  };
+  }, item.looks);
 }
 
 /** One OpenTimelineIO clip for a layer: its media, the part of it shown, and what kind of layer it is. */

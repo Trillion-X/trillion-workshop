@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { readMadeFrom } from '../../content-identity/read-data/made-from.mjs';
-import { cacheOfPiece, checkState, keptPreviewOf, progressOf, runIdOf, sourceMessagesOf, timeOfUuid7, labelOfPiece, nameOfPiece, notePreviewOf, openVersion, piecesOfRows, previewOfVersion, startPlayer, readLabel } from '../do-work/play-an-edit.mjs';
+import { cacheOfPiece, checkState, stagesOf, STATUS_OF, newestPreviewOf, stillFilterOf, stillOfVersion, keptPreviewOf, progressOf, runIdOf, sourceMessagesOf, timeOfUuid7, labelOfPiece, nameOfPiece, notePreviewOf, openVersion, piecesOfRows, previewOfVersion, startPlayer, readLabel } from '../do-work/play-an-edit.mjs';
 import { EDIT_PATH, readHead } from '../do-work/head.mjs';
 import { startStream } from '../do-work/files-road.mjs';
 
@@ -817,4 +819,79 @@ test('the page script parses: one name declared twice in a view stops the whole 
   const script = html.split('<script type="module">')[1].split('</script>')[0];
   // The module's own top-level awaits are taken out; the rest is compiled as one async function body, as the browser compiles it.
   assert.doesNotThrow(() => new Function(`return async () => {${script.replace(/^if \(named\.piece[^\n]*$/m, '')}}`));
+});
+
+test('a tile with no preview of its head shows a still: the first clip framed as the edit frames it, else an earlier preview', async () => {
+  assert.equal(stillFilterOf({ crop: { x: 1, y: 2, w: 300, h: 400 }, grade: 'lut3d=file=a.cube' }), 'crop=300:400:1:2,lut3d=file=a.cube,scale=-2:540,format=yuvj420p');
+  assert.equal(stillFilterOf({}), 'scale=-2:540,format=yuvj420p');
+  const folder = mkdtempSync(join(tmpdir(), 'still-'));
+  try {
+    assert.equal(newestPreviewOf(folder), null);
+    await assert.rejects(stillOfVersion({ piece: 'p', cache: folder, ref: hex('a') }, { readHead: async () => { throw new Error('read allowance spent'); } }), /read allowance spent/, 'with no clip and no earlier preview there is no still, and the reason is kept');
+    execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=c=red:s=64x96:d=0.2', '-pix_fmt', 'yuv420p', join(folder, `flat-${'b'.repeat(8)}.mp4`)]);
+    assert.ok(newestPreviewOf(folder).endsWith(`flat-${'b'.repeat(8)}.mp4`));
+    const still = await stillOfVersion({ piece: 'p', cache: folder, ref: hex('a') }, { readHead: async () => { throw new Error('read allowance spent'); } });
+    assert.ok(still.endsWith(`still-1f-${'a'.repeat(64)}.jpg`) && statSync(still).size > 0);
+    assert.ok(!readdirSync(folder).some(name => /\.\d+\.jpg/.test(name)), 'nothing is left under a pending name');
+    assert.equal(await stillOfVersion({ cache: folder, ref: hex('a') }, {}), still, 'made once: the kept still is answered again');
+  } finally { rmSync(folder, { recursive: true, force: true }); }
+});
+
+test('no words under a home tile: the name is the link\'s accessible name only', () => {
+  const html = readFileSync(new URL('../do-work/player.html', import.meta.url), 'utf8');
+  const tile = html.split('<template id="tile">')[1].split('</template>')[0];
+  assert.ok(!/<h[1-6]|class="name"/.test(tile), 'the tile template holds no visible name');
+  assert.match(html, /link\.setAttribute\('aria-label', item\.name\)/);
+});
+
+test('on a computer with no engine command the edit is read through the Files stream, opened for the two edits first', async () => {
+  const cache = mkdtempSync(join(tmpdir(), 'player-no-engine-'));
+  const opened = [];
+  const reads = {
+    readHead: ({ ref }) => ({ thing: 'project_folder:p', ref, head: hex('a'), generation: 1, parent: null, parentEditIdentity: null, files: {}, editIdentity: identityOf(editA) }),
+    readSmall: () => { throw new Error('Files did not answer: '); },
+    readSmallFromStream: async identity => Buffer.from(identity === identityOf(editA) ? editA : ''),
+    startStream: async identities => { opened.push(identities); return { address: identity => identity, stop() {} }; },
+    previewSegments: async () => { const file = join(cache, `${Math.random()}.mp4`); writeFileSync(file, 'x'); return { out: file, segments: 2, segments_reused: 2, rendered: [], flat_reused: true, bytes: 1, mbps: 0.1 }; },
+    ask: async () => [], listen: () => ({ stop() {} }),
+  };
+  const { server, url } = await startPlayer({ database: 'd', piece: 'p', ref: 'main', cache }, reads);
+  try {
+    const plan = await (await fetch(`${url}plan.json`)).json();
+    assert.equal(plan.head, hex('a'));
+    assert.deepEqual(opened[0], [identityOf(editA)], 'the first stream is opened for the edit alone');
+  } finally { server.closeAllConnections(); server.close(); }
+});
+
+test('a piece\'s making as task-page data: the piece, its runs with their steps, the checks of the version and the comments', async () => {
+  const asked = [];
+  const ask = async (database, sql, params) => {
+    asked.push(database);
+    if (/select distinct r from/.test(sql)) return [{ r: '/x/runs/1-2-workflow_make-one-piece-edit' }];
+    if (/from versions v where v.thing/.test(sql)) return [{ id: hex('b'), piece_id: 'thing:ethos:piece:p', note: {}, made_at: '2026-12-11T18:00:00Z' }];
+    if (/piece_required_checks/.test(sql)) return [{ check_id: 'breath-between-cuts', passed: true, at: '2026-12-11T19:00:00Z' }, { check_id: 'voice-in-sync', passed: null }];
+    if (/with named as/.test(sql)) {
+      assert.deepEqual(params, [['1-2-workflow_make-one-piece-edit'], 'thing:ethos:piece:p', 'project_folder:p']);
+      return [{ data: {
+        runs: [{ run_id: '1-2-workflow_make-one-piece-edit', workflow: 'workflow:make-one-piece-edit', status: 'paused', started_at: '2026-12-11T17:00:00Z', updated_at: '2026-12-11T17:30:00Z' }],
+        steps: [{ id: 'record:calendar-task:step-wf-1-2-workflow_make-one-piece-edit:edit#clock', title: 'Say what sets the clock', status: 'Done', made_at: '2026-12-11T17:01:00Z' }],
+        changes: [{ task_id: 'record:calendar-task:step-wf-1-2-workflow_make-one-piece-edit:edit#clock', at: '2026-12-11T17:05:00Z', kind: 'status', status: 'Done' }],
+        statuses: [{ name: 'Done', mark: 'done', tone: null, counts_as_done: true, closed: true, place: 1 }],
+      } }];
+    }
+    if (/from seeds/.test(sql)) return [{ id: 'review:abc12345', words: 'slow the swing here', at: '2026-12-11T20:00:00Z' }];
+    throw new Error(`unexpected ${sql}`);
+  };
+  const data = await stagesOf({ database: 'ethos', runsDatabase: 'runs', feedbackDatabase: 'runs', piece: 'p', version: hex('b') }, ask);
+  const byId = new Map(data.tasks.map(task => [task.id, task]));
+  assert.equal(byId.get('piece:p').parent, null);
+  assert.deepEqual([byId.get('run:1-2-workflow_make-one-piece-edit').parent, byId.get('run:1-2-workflow_make-one-piece-edit').status], ['piece:p', STATUS_OF.run.paused]);
+  assert.equal(byId.get('record:calendar-task:step-wf-1-2-workflow_make-one-piece-edit:edit#clock').parent, 'run:1-2-workflow_make-one-piece-edit', 'a run\'s step rows sit under it');
+  assert.equal(byId.get('record:calendar-task:step-wf-1-2-workflow_make-one-piece-edit:edit#clock').plain_title, 'edit, clock', 'a step with no plain title is named by its step');
+  assert.deepEqual([`check:${hex('b')}:breath-between-cuts`, `check:${hex('b')}:voice-in-sync`].map(id => byId.get(id).status), ['Done', 'Not started']);
+  assert.equal(byId.get('comment:review:abc12345').title, 'slow the swing here');
+  assert.ok(data.tasks.every(task => data.changes.some(change => change.task === task.id)), 'every task is made by a change, so both views draw it');
+  assert.deepEqual(data.changes.map(change => change.at), [...data.changes.map(change => change.at)].sort());
+  assert.deepEqual(asked, ['ethos', 'ethos', 'ethos', 'runs', 'runs'], 'each database is read in its own turn, the runs database once for all its rows');
+  assert.deepEqual((await stagesOf({ database: 'ethos', piece: 'p', version: hex('b') }, ask)).tasks, [], 'with no runs database there is nothing to draw');
 });

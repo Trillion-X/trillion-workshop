@@ -1,0 +1,24 @@
+{
+  "recipe": "workflow:make-one-piece-edit",
+  "source_key": "edit_continue_makes_its_version_in_one_call",
+  "why": "team-lead, Dec 11 2026 9:1x PM CST, on the speed measurement of run 1797043831-40339320676000 (the owner's seed of Dec 11 2026 ~8:55 PM CST: a content factory, every step done in 10 minutes): edit#continue's mechanical tail (branch, apply, keep, record, merge) is one call of continue-an-existing-cut's make-a-version phase, so the AI hands in decisions only. The hand road took 110 tool calls and 42 of 179 active minutes across five Dec 4 shorts, and its re-read context drained the subscription window. The words after the replaced range (render and hand in no file, a single correction goes the same way, say the seconds) are kept as they were.",
+  "steps": [
+    {
+      "step": "edit#continue",
+      "original_step_sha256": "b5452d0b38babcb4e7fb93c1e8945068b60baaa992d5c122d301ac8369fa1ce1",
+      "corrected_step_sha256": "13245c166e9a3d3a103734fb449b5d8e4880f3b428aa284733879a3cdcadf41e",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "Write the file into the run's own scratch (reclaim-scratch.py new RUN_ID",
+          "text_through": "into NEW_FOLDER/merged/edit.json.",
+          "text_after": "Write each correction as its own operations file on the same base into the run's own scratch (reclaim-scratch.py new RUN_ID --owner workflow:make-one-piece-of-content-from-audience-to-publish --pursuit DATABASE); corrections that change the same words or picture go in one file (captions follow the words and cuts they caption). Then make the version in one call, never op by op by hand (team-lead, Dec 11 2026, from the speed measurement of run 1797043831-40339320676000: branching, applying, keeping, recording and merging by hand took 110 tool calls and 42 of 179 active minutes across five Dec 4 shorts): node WORKSHOP/tools/continue-an-existing-cut/do-work/continue-cut.mjs --job REQUEST --phase make-a-version --out NEW_FOLDER, with REQUEST {database: the owner's, piece: input.piece_id, head: prior.head, run: this run, by: who answers, rules_from: [the agency workflows database], corrections: [{name, operations, note}]}. It branches try/<name> from prior.head for each correction, applies each with no render, keeps the edit and its operations in Files and records them on its ref, all at once (lesson L232: corrections that do not depend on each other are made at once, never chained), then merges every try ref into main in one merge by the piece's merge_rule rows, and answers {version, corrections (each with apply_seconds and record_seconds), merge_seconds, seconds, edit, receipt, plan_file, timeline}. A refusal names its step and that step's own words; a conflict is parked on conflict/main/<id8>: stop, name the conflict ref and its two sides, and never resolve it by hand. With several corrections, read the merged edit from main's files by its Files identity into NEW_FOLDER/merged/edit.json."
+        }
+      ]
+    }
+  ]
+}

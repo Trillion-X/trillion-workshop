@@ -19,6 +19,11 @@ The request:
   cut_words    the edit's own words in the cut's seconds (a path or the JSON): [{text, start, end, line_db?}] or {words: [...]} (the
                cutter's words.json); read by caption_sync, breath_s and room_join. A word without text, start and end makes those
                checks not run, named
+  files        the version's file map (its path or the JSON): read by grade_files_not_held_by_identity, else the <stem>.files.json beside <stem>.edit.json
+  framing_reasons  [{segments: [span ids], why}]: the plan's reason a recording is shown at more than one framing (a wide then a close as a beat),
+               read by same_recording_framing with each span's own `framing.why`
+  version_plan the plan the version was cut from (its plan.json, the path or the JSON): each segment's `composition` is the reason its recording is
+               shown at its framing, read by same_recording_framing
   timings      the run's timings.jsonl (its path, or the rows): read by render_seconds_per_second
   geometry, framing, edit  the cutter's geometry.json, framing.json and edit.json (paths or the JSON); framing and edit are read
                beside geometry.json when not given
@@ -50,9 +55,9 @@ The request:
                a field it does not read, a field it needs, or a row the rows lack makes that check not run, named
 
 Measures (the field each reads):
-  render_seconds_per_second   (phase) seconds of render for each second of the piece: the ms of every timings phase whose `what` matches the
+  render_seconds_per_second   (phase or step) seconds of render for each second of the piece: the ms of every timings phase whose `what` matches the
                        regular expression `phase`, over the cut's length (render_and_grade.py)
-  edit_opens_as_tracks   (export?) problems found reading the edit's OpenTimelineIO export back against the edit: its picture track by segment id and
+  edit_opens_as_tracks   (export?, source_metadata?) problems found reading the edit's OpenTimelineIO export back against the edit: its picture track by segment id and
                        length, each source in-point, and a track for each overlay, music bed and narration row that names a file; the export is made by
                        media-composition export-editor-timeline.mjs unless `export` names the .otio a version keeps (edit_tracks.py)
   grade_files_not_held_by_identity   (identity) grade files the edit opens that it does not hold by a Files identity matching `identity`
@@ -224,9 +229,9 @@ FIELDS = {
     'same_recording_framing': ((), ('tolerance',)),
     'same_recording_look': (('tolerance',), ('boxes', 'samples', 'edge_s', 'min_s')),
     'text_on_screen': ((), ('forbid', 'label', 'opening', 'allow', 'read', 'every_s', 'min_conf')),
-    'render_seconds_per_second': (('phase',), ()),
+    'render_seconds_per_second': ((), ('phase', 'step')),
     'grade_files_not_held_by_identity': (('identity',), ()),
-    'edit_opens_as_tracks': ((), ('export',)),
+    'edit_opens_as_tracks': ((), ('export', 'source_metadata')),
 }
 EVERY_CHECK = ('id', 'measure', 'why', 'note', 'then') + RELATIONS  # then: what the step after does with it, not read here
 
@@ -800,6 +805,17 @@ def cut_picture_detail(c, url, framing, timeline, size, read=None):
 COLOURS = {'black': (0, 0, 0), 'white': (255, 255, 255)}
 
 
+def version_files(ctx, edit_given):
+    """the version's file map: the request's `files`, else the <stem>.files.json the player wrote beside <stem>.edit.json, else None"""
+    if ctx.get('files') is not None:
+        return loaded(ctx['files'], 'files')
+    if isinstance(edit_given, str) and edit_given.endswith('.edit.json'):
+        beside = Path(edit_given[:-len('.edit.json')] + '.files.json')
+        if beside.is_file():
+            return json.loads(beside.read_text())
+    return None
+
+
 def cutter_files(ctx):
     """{geometry, framing, edit}: the request's, else the cutter's framing.json and edit.json beside its geometry.json"""
     import same_recording
@@ -1088,14 +1104,14 @@ def measure(c, cut, ctx):
         given = cutter_files(ctx)['edit']
         if not given:
             raise Refused('grade_files_not_held_by_identity reads the cut\'s edit (the request\'s edit, else edit.json beside its geometry.json); neither is given')
-        return render_and_grade.grade_files(c, loaded(given, 'edit'))
+        return render_and_grade.grade_files(c, loaded(given, 'edit'), version_files(ctx, given))
     if kind == 'edit_opens_as_tracks':
         import edit_tracks
         given = cutter_files(ctx)['edit']
         if not given:
             raise Refused('edit_opens_as_tracks reads the cut\'s edit (the request\'s edit, else edit.json beside its geometry.json); neither is given')
         try:
-            return edit_tracks.edit_opens_as_tracks(loaded(given, 'edit'), c.get('export'))
+            return edit_tracks.edit_opens_as_tracks(loaded(given, 'edit'), c.get('export'), c.get('source_metadata'))
         except edit_tracks.Unmeasurable as err:
             raise Refused(str(err))
     if kind in ('same_recording_framing', 'same_recording_look'):
@@ -1103,7 +1119,7 @@ def measure(c, cut, ctx):
         cutter = cutter_files(ctx)
         try:
             if kind == 'same_recording_framing':
-                return same_recording.framing(c, cutter['geometry'], cutter['framing'], cutter['edit'])
+                return same_recording.framing(c, cutter['geometry'], cutter['framing'], cutter['edit'], ctx.get('framing_reasons'), ctx.get('version_plan'))
             width, height = cut.probe()['width'], cut.probe()['height']
             boxes = c.get('boxes') or {}
             return same_recording.look(c, cutter, lambda frames: picture_stats(cut.url, frames),
@@ -1231,7 +1247,7 @@ def run(req, work):
             script, script_from = '', 'none'
     ctx = {'timeline': timeline, 'script': script, 'script_from': script_from,
            'spoken_forms': from_rows(req.get('spoken_forms') or {}, rows), 'geometry': req.get('geometry'), 'framing': req.get('framing'),
-           'edit': req.get('edit'), 'timings': req.get('timings'), 'spec_handed': req.get('spec') is not None, 'files_stream': req.get('files_stream')}
+           'edit': req.get('edit'), 'timings': req.get('timings'), 'files': req.get('files'), 'framing_reasons': req.get('framing_reasons'), 'version_plan': req.get('version_plan'), 'spec_handed': req.get('spec') is not None, 'files_stream': req.get('files_stream')}
     for key, read in (('events', lambda: overlay_events(req.get('spec'))), ('cut_words', lambda: edit_words(req.get('cut_words')))):
         try:
             ctx[key] = read()
@@ -1334,7 +1350,7 @@ def canonical(value):
 # segment check measures only the segments whose recipe changed. Kept in request.reuse.folder, else the run's work place
 # (WF_WORK_PLACE, which wf gives the program of a step) under .kept-results/measure-a-cut; with neither nothing is kept or reused.
 KEPT_KEY = b'measure-a-cut kept 1'
-KEPT_INPUTS = ('timeline', 'spec', 'cut_words', 'geometry', 'framing', 'edit', 'timings', 'script', 'spoken_forms', 'stage', 'word_timer')
+KEPT_INPUTS = ('timeline', 'spec', 'cut_words', 'geometry', 'framing', 'edit', 'timings', 'files', 'framing_reasons', 'version_plan', 'script', 'spoken_forms', 'stage', 'word_timer')
 
 
 def content_identity(value):

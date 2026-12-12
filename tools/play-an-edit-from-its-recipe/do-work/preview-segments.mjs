@@ -65,31 +65,49 @@ async function probeAll(files) {
   }));
 }
 
+/** Whether `file` holds a picture stream (a render whose picture reads were refused can hold sound alone). */
+function holdsPicture(file) {
+  try {
+    return execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v', '-show_entries', 'stream=index', '-of', 'csv=p=0', file], { encoding: 'utf8' }).trim() !== '';
+  } catch { return false; }
+}
+
 /**
  * Render the picture of `segments` (one segment, or the whole spine for a parity check) into `file`; the pieces video-compose
- * makes are in a folder removed after.
+ * makes are in a folder removed after. A render is kept only when the Files stream refused no read while it was made and it
+ * holds a picture; otherwise its part is removed and the segment fails by name with the stream's refusal, before any picture
+ * is taken from it. A caller whose budget is already spent is refused before anything is rendered.
+ * Why (Dec 11 2026): Ethos Part 4's segments were rendered after its label's 200 MB were spent; video-compose took the refused
+ * reads for the end of the recordings and wrote a sound-only part, and the player died on an ffmpeg "Stream map '' matches no
+ * streams" that named neither the refusal nor the label.
  */
-export function renderSpine(edl, segments, file, root, resolveFile) {
+export async function renderSpine(edl, segments, file, root, resolveFile) {
+  const label = segments.length === 1 ? `Segment ${segments[0].id}` : 'The whole spine';
+  const stream = streamOf(resolveFile);
+  const before = stream ? await streamState(stream) : null;
+  if (before?.capped.length) refuse(`${label} was not rendered: Files refused the reads of ${before.capped.join(', ')} (read_cap_reached) before it began`);
   const work = `${file}.work`;
   mkdirSync(work, { recursive: true });
   const one = { encode: edl.encode, spine: { segments: segments.map(segment => withStreamAddresses(segment, resolveFile)) } };
-  const label = segments.length === 1 ? `Segment ${segments[0].id}` : 'The whole spine';
   const started = Date.now();
-  return new Promise((done, fail) => {
-    const child = spawn(process.execPath, [COMPOSE, '--edl', JSON.stringify(one), '--out', `${file}.part.mp4`, '--workdir', work], { cwd: root, stdio: ['ignore', 'ignore', 'pipe'] });
-    let said = '';
-    child.stderr.on('data', chunk => { said = (said + chunk).slice(-1500); });
-    child.on('close', code => {
-      rmSync(work, { recursive: true, force: true });
-      if (code !== 0) return fail(new Error(`${label} could not be rendered: ${said.trim().split('\n').slice(-2).join(' ')}`));
-      // The picture alone: a segment's audio is a little longer than its frames (AAC padding), and the join would carry
-      // that surplus into every later segment's time. The narration is laid on after the join.
-      execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-i', `${file}.part.mp4`, '-map', '0:v', '-c:v', 'copy', '-an', file]);
-      rmSync(`${file}.part.mp4`, { force: true });
-      for (const sidecar of ['made-from.json', 'result.json']) rmSync(`${file}.part.mp4.${sidecar}`, { force: true });
-      done((Date.now() - started) / 1000);
-    });
+  const part = `${file}.part.mp4`;
+  const dropPart = () => { for (const made of [part, `${part}.made-from.json`, `${part}.result.json`]) rmSync(made, { force: true }); };
+  const { code, said } = await new Promise(done => {
+    const child = spawn(process.execPath, [COMPOSE, '--edl', JSON.stringify(one), '--out', part, '--workdir', work], { cwd: root, stdio: ['ignore', 'ignore', 'pipe'] });
+    let heard = '';
+    child.stderr.on('data', chunk => { heard = (heard + chunk).slice(-1500); });
+    child.on('close', exit => done({ code: exit, said: heard }));
   });
+  rmSync(work, { recursive: true, force: true });
+  const refused = refusedWhileMade(before, stream ? await streamState(stream) : null);
+  if (refused) { dropPart(); refuse(`${label} was not kept: ${refused}`); }
+  if (code !== 0) { dropPart(); refuse(`${label} could not be rendered: ${said.trim().split('\n').slice(-2).join(' ')}`); }
+  if (!holdsPicture(part)) { dropPart(); refuse(`${label} was not kept: its render holds no picture`); }
+  // The picture alone: a segment's audio is a little longer than its frames (AAC padding), and the join would carry
+  // that surplus into every later segment's time. The narration is laid on after the join.
+  execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-i', part, '-map', '0:v', '-c:v', 'copy', '-an', file]);
+  dropPart();
+  return (Date.now() - started) / 1000;
 }
 
 /** Run `jobs` (functions returning promises) `limit` at a time, keeping the results in order. */

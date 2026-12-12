@@ -33,7 +33,7 @@ REQUEST.json:
                                                      model_dir has none (the 1.3B and 14B ship the same files)
   "depth_model_dir": "/path/Depth-Anything-V2",      needed for control "depth" or "depth_pose" (transformers
                                                      depth estimation, run on the same crops the model sees)
-  "work": "/path/work-folder",                       frames and segments are written here
+  "work": "/path/work-folder",                       new source-frames, control and out-frames subfolders; never reuse them
   "out": "/path/out.mp4",
   "settings": {"steps": 30, "guidance": 5.0, "seed": 0, "pixels": 230400, "segment_frames": 21,
                "overlap_frames": 4, "box_margin": 0.35, "feather": 4, "device": "mps", "prompt": "...",
@@ -224,7 +224,9 @@ def segment_plan(frames, segment_frames, overlap):
             start = 0
         else:
             length = min(segment_frames, at_least(frames - made + overlap), at_most(frames))
-            start = max(0, min(made - overlap, frames - length))
+            # A short clip may have fewer usable frames than the requested overlap.
+            # Keep at most length - 1 old frames so every iteration makes progress.
+            start = max(0, min(max(made - overlap, made - length + 1), frames - length))
         plan.append((start, length, made - start))
         made = start + length
     return plan
@@ -386,10 +388,26 @@ def check_encoded_grid(video, source_grid, expected_metadata):
     return metadata, error
 
 
+def fresh_frame_folder(folder):
+    """Reserve a new generated-frame folder; never erase or reuse earlier evidence."""
+    try:
+        folder.mkdir(parents=True, exist_ok=False)
+    except FileExistsError as error:
+        raise Refusal(f"generated frame folder already exists: {folder}; choose a fresh work folder") from error
+
+
+def reserve_output_frame_folders(work):
+    """Check all generated directories before creating any; mkdir still guards races."""
+    for name in ("source-frames", "control", "out-frames"):
+        folder = work / name
+        if folder.exists() or folder.is_symlink():
+            raise Refusal(f"generated frame folder already exists: {folder}; choose a fresh work folder")
+    fresh_frame_folder(work / "control")
+    fresh_frame_folder(work / "out-frames")
+
+
 def decode(video, folder):
-    folder.mkdir(parents=True, exist_ok=True)
-    for old in folder.glob("*.png"):
-        old.unlink()
+    fresh_frame_folder(folder)
     subprocess.run([FFMPEG, "-v", "error", "-y", "-i", str(video), "-map", "0:v:0", "-fps_mode", "passthrough",
                     str(folder / "%05d.png")], check=True)
     return sorted(folder.glob("[0-9]*.png"))
@@ -613,6 +631,7 @@ def run(request):
     require_single_source_video(source)
     source_grid = checked_frame_grid(source, (fw, fh, rate, nframes))
     pose_frames = checked_pose_frames(track, person, source_grid)
+    reserve_output_frame_folders(work)
     frames = decode(source, work / "source-frames")
     check_decoded_frames(frames, (fw, fh), nframes)
     if s["max_frames"]:
@@ -680,7 +699,6 @@ def run(request):
             control = pose_over(control, openpose_points(by_index[i], min_conf), (cx, cy), (sx, sy), stick, opacity)
         controls.append(control)
         masks.append(mask)
-    (work / "control").mkdir(parents=True, exist_ok=True)
     for i in (0, n // 2, n - 1):
         controls[i].save(work / "control" / f"{i:05d}.png")
 
@@ -722,9 +740,6 @@ def run(request):
         raise Refusal("a frame was not made")
 
     outdir = work / "out-frames"
-    outdir.mkdir(parents=True, exist_ok=True)
-    for old in outdir.glob("*.png"):
-        old.unlink()
     for i in range(n):
         frame = Image.open(frames[i]).convert("RGB")
         composite_character(frame, made[i], masks[i], windows[i], s["feather"],

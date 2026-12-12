@@ -59,7 +59,7 @@ import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OVERLAY_RENDERER = fileURLToPath(new URL('../../render-a-motion-graphics-overlay/do-work/render_a_motion_graphics_overlay.py', import.meta.url));
-const TYPES = { '.mp4': 'video/mp4', '.webm': 'video/webm', '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' };
+const TYPES = { '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mp4': 'video/mp4', '.webm': 'video/webm', '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' };
 
 const refuse = message => { throw new Error(message); };
 /** The Files read label of a piece: each piece has its own allowance, released once by a lead, so one piece never spends another's. */
@@ -139,8 +139,13 @@ export function passChecker({ keys, issuer = null, audience = null }, readKeys =
     return typeof person === 'string' && person ? { person, subject: payload.sub } : null;
   };
 }
+/** The file a plan's layer address names: `m/<id>` as the page reads it (relative to the page, so a front door may serve it under a
+ *  path), or `/m/<id>` as plans written before Dec 11 2026 named it; a remote address is itself. Null when no file is served by that id. */
+export const servedFileOf = (files, address) => (/^https?:\/\//.test(address) ? address : files.get(String(address).replace(/^\/?m\//, '')) ?? null);
 const hexOf = identity => identity.replace(':', '-');
 const CAPTION_REQUEST_PATH = 'src/rebuild/timeline/caption-request.json';
+/** The plan the version was cut from (its goal and each segment's composition), kept beside the edit by the edit step's keeper. */
+const PLAN_PATH = 'src/rebuild/timeline/plan.json';
 const alphaPreviewEncoding = ['-c:v', 'libvpx-vp9', '-pix_fmt', 'yuva420p', '-b:v', '0', '-crf', '38',
   '-auto-alt-ref', '0', '-row-mt', '1', '-deadline', 'realtime', '-cpu-used', '8'];
 const captionDraws = new Map();
@@ -234,14 +239,18 @@ export function sendFile(request, response, path) {
 }
 
 /** Answer one request for a file the Files stream serves, passing the Range asked for and the stream's answer through as they are. */
-export async function relayRange(request, response, address) {
+/**
+ * `immutable`: the address names a file by its identity, so a page may keep the bytes and play them again (a looping tile) without
+ * asking again; every read that reaches the stream counts against the piece's read allowance.
+ */
+export async function relayRange(request, response, address, { immutable = false } = {}) {
   const asked = /^bytes=\d*-\d*$/.test(request.headers.range ?? '') ? { range: request.headers.range } : {};
   // A page that seeks or leaves closes its request; the read from the stream stops with it, so no byte is read for nobody.
   const leaving = new AbortController();
   response.on('close', () => leaving.abort());
   try {
     const answer = await fetch(address, { headers: asked, signal: leaving.signal });
-    const headers = { 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store' };
+    const headers = { 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes', 'Cache-Control': immutable && answer.ok ? 'private, max-age=31536000, immutable' : 'no-store' };
     for (const name of ['content-length', 'content-range', 'x-files-refusal']) if (answer.headers.get(name)) headers[name] = answer.headers.get(name);
     response.writeHead(answer.status, headers);
     if (!answer.body) { response.end(); return; }
@@ -305,12 +314,24 @@ export async function openVersion({ database, piece, ref, cache, filesCaller }, 
   };
   const dir = join(cache, 'heads', hexOf(head.head));
   const editFile = join(dir, 'edit.json');
-  await keepOnce(editFile, head.editIdentity, readSmall);
+  const edits = [head.editIdentity, head.parentEditIdentity].filter(value => typeof value === 'string' && IDENTITY.test(value));
+  await keepOnce(editFile, head.editIdentity, async identity => {
+    try { return await readSmall(identity); } catch (engineRoad) {
+      // A computer with no engine command (a server running the player on its own) reads the edit through the stream instead, opened
+      // for the two edits first (Dec 12 2026, Elestio: "Files did not answer"); the stream is the Files road every player has.
+      if (stream || !reads.readSmallFromStream || !edits.includes(identity)) throw engineRoad;
+      stream = await reads.startStream(edits, label);
+      return readSmall(identity);
+    }
+  });
   const edit = JSON.parse(readFileSync(editFile, 'utf8'));
   const names = [...allStrings(edit), ...tableNames(edit)];
   if (edit.video_overlays?.length) names.push(CAPTION_REQUEST_PATH);
   head.files = head.readFiles ? await head.readFiles(names) : head.files ?? {};
-  const held = [...new Set([head.editIdentity, head.parentEditIdentity, ...Object.values(head.files)].filter(value => typeof value === 'string' && IDENTITY.test(value)))];
+  const held = [...new Set([...edits, ...Object.values(head.files)].filter(value => typeof value === 'string' && IDENTITY.test(value)))];
+  // The stream for every file of the head: the player's own stream of this label takes the new names; a stream started for the
+  // edits alone by a caller that keeps none is ended first, so one head holds one stream.
+  if (stream && !stream.shared) stream.stop();
   stream = held.length ? await reads.startStream(held, label) : null;
   const streamOpened = Date.now();
   let parentFile = null;
@@ -346,8 +367,10 @@ export async function openVersion({ database, piece, ref, cache, filesCaller }, 
   for (const name of tables) { const held = head.files[name]; if (typeof held === 'string' && IDENTITY.test(held)) remote.set(name, { identity: held, url: null }); }
   const identity = head.files[CAPTION_REQUEST_PATH];
   const caption = IDENTITY.test(identity ?? '') ? { identity, read: () => readSmall(identity) } : null;
+  const planned = head.files[PLAN_PATH];
+  const plan = IDENTITY.test(planned ?? '') ? { identity: planned, read: () => readSmall(planned) } : null;
   const read = Date.now();
-  return { started, head, headRead, streamOpened, read, stream, dir, editFile, edit, parentFile, root, remote, caption };
+  return { started, head, headRead, streamOpened, read, stream, dir, editFile, edit, parentFile, root, remote, caption, versionPlan: plan };
 }
 
 /**
@@ -357,7 +380,7 @@ export async function openVersion({ database, piece, ref, cache, filesCaller }, 
  */
 export async function loadHead(request, reads = { readHead, readSmall, readSmallFromStream, startStream, previewSegments }) {
   const { cache } = request;
-  const { started, head, headRead, streamOpened, read, stream, editFile, edit, parentFile, root, remote, caption } = await openVersion(request, reads);
+  const { started, head, headRead, streamOpened, read, stream, editFile, edit, parentFile, root, remote, caption, versionPlan } = await openVersion(request, reads);
 
   const preparing = Date.now();
   const prepared = await reads.previewSegments({ editFile, cache, out: null, root, parentFile, versionOut: null, remote });
@@ -422,7 +445,7 @@ export async function loadHead(request, reads = { readHead, readSmall, readSmall
       timing_ms: { read_version_and_files: read - started, prepare_preview: finished - read, total: finished - started, steps: { read_head_row: headRead - started, open_stream: streamOpened - headRead, read_edit_and_tables: read - streamOpened, preview_segments: preparedAt - preparing, dry_run_diff: diffed - preparedAt, layers: finished - diffed } },
     },
     files,
-    recipe: { edit, root, resolveFile, caption },
+    recipe: { edit, root, resolveFile, caption, versionPlan },
     preview: prepared.out,
     // The cache files this head plays from (its segments, sound, joined preview) and draws over the picture (caption proxies):
     // they are touched as played, and kept while a page holds the head.
@@ -468,6 +491,10 @@ export async function previewOfVersion({ database, piece, ref, cache, filesCalle
       const where = ([name, path]) => [name, /^https?:\/\//.test(path) ? { identity: state.recipe.resolveFile.identityOf?.(name) ?? null } : path];
       writeFileSync(`${state.preview}.files.json`, `${JSON.stringify(Object.fromEntries(namedFiles(state.recipe.edit, state.recipe.resolveFile).map(where)))}\n`);
     } catch (error) { partsNotMade.files = String(error.message ?? error).slice(0, 400); }
+    // The plan the version was cut from, as the version holds it: a check reads each segment's composition as the reason for its framing.
+    if (state.recipe.versionPlan) {
+      try { writeFileSync(`${state.preview}.plan.json`, await state.recipe.versionPlan.read()); parts.plan = `${state.preview}.plan.json`; } catch (error) { partsNotMade.plan = String(error.message ?? error).slice(0, 400); }
+    }
     for (const [name, file, make] of [['geometry', geometry, () => geometryOfEdit(state.recipe.edit, state.recipe.resolveFile, geometry)],
       ['words', words, () => wordsOfEdit(state.preview, words)]]) {
       try { make(); parts[name] = file; } catch (error) { partsNotMade[name] = String(error.message ?? error).slice(0, 400); }
@@ -486,7 +513,7 @@ export async function previewOfVersion({ database, piece, ref, cache, filesCalle
         const kept = typeof name === 'string' ? state.recipe.resolveFile.identityOf?.(name) : null;
         if (at && kept) held.set(at, kept);
       }
-      const media = id => (/^https?:\/\//.test(id) ? id : state.files.get(id.replace(/^\/m\//, '')) ?? null);
+      const media = address => servedFileOf(state.files, address);
       const identityOf = file => held.get(file) ?? makeHashCodeHexFromBytes(readFileSync(file));
       const made = compositeOfVersion({ flat: state.preview, flatIdentity: identity, plan: state.plan, media, out: resolve(checksOut), identityOf });
       recordMadeFrom(made.file, { tool: 'tool:play-an-edit-from-its-recipe', recipe: state.head, inputs: [{ identity }, { identity: state.plan.edit_identity }], output: made.identity,
@@ -550,6 +577,64 @@ export function keptPreviewOf(folder, head) {
     } catch { /* a record that cannot be read names nothing */ }
   }
   return null;
+}
+
+/** The newest preview a piece's cache holds of any of its versions, or null (a still is taken from it when the head's cannot be). */
+export function newestPreviewOf(folder) {
+  if (!existsSync(folder)) return null;
+  const flats = readdirSync(folder).filter(name => FLAT_NAME.test(name)).map(name => join(folder, name));
+  return flats.sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)[0] ?? null;
+}
+const stillName = head => `still-${hexOf(head)}.jpg`;
+/** Put a still made under its pending name in place; the ffmpeg wrapper's own record of the pending file gives way to the still's. */
+const placeStill = (pending, out) => { renameSync(pending, out); rmSync(`${pending}${SIDECAR}`, { force: true }); };
+const STILL_HEIGHT = 540;
+const ffmpegStill = (args, cwd) => new Promise((done, failed) => {
+  execFile(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', ...args], { cwd, timeout: 90000 }, (error, stdout, stderr) => (error ? failed(new Error(`ffmpeg could not take the still: ${String(stderr).trim() || error.message}`)) : done()));
+});
+/** The ffmpeg picture filter of one clip of an edit for its still: its crop, its grade, and the still's height. */
+export function stillFilterOf(segment) {
+  const crop = segment.crop && ['w', 'h', 'x', 'y'].every(key => Number.isFinite(segment.crop[key])) ? [`crop=${segment.crop.w}:${segment.crop.h}:${segment.crop.x}:${segment.crop.y}`] : [];
+  const grade = typeof segment.grade === 'string' && segment.grade.trim() ? [segment.grade.trim()] : [];
+  return [...crop, ...grade, `scale=-2:${STILL_HEIGHT}`, 'format=yuvj420p'].join(',');
+}
+/**
+ * One still of a version for a home tile that has no preview of that version yet: the first frame of the edit's first clip, with
+ * its crop and grade, read by byte range from Files through the version's stream (openVersion), never the whole recording. It is
+ * made once per version and kept in the piece's cache as still-<version>.jpg with its made-from record. When the clip cannot be
+ * read (no read allowance left for the piece), the still is the first frame of the newest preview the cache holds of an earlier
+ * version, made from local bytes; with neither, there is no still.
+ */
+export async function stillOfVersion(request, reads) {
+  const { cache, ref: head } = request;
+  if (!IDENTITY.test(head ?? '')) refuse('A still is of a version: 1f: and 64 hex digits.');
+  const out = join(cache, stillName(head));
+  if (existsSync(out)) return out;
+  mkdirSync(cache, { recursive: true });
+  const pending = `${out}.${process.pid}.jpg`;
+  let opened = null;
+  try { opened = await openVersion(request, reads); } catch (error) { opened = { error }; }
+  // The first clip is the first segment's own source, or a split's first panel (its source is a file name or an identity).
+  const clips = (opened.edit?.spine?.segments ?? []).flatMap(segment => (Array.isArray(segment?.sources) ? segment.sources.slice(0, 1) : [segment]));
+  const sourceOf = item => (typeof item?.source !== 'string' ? null : opened.remote?.get(item.source)?.url ? opened.remote.get(item.source)
+    : IDENTITY.test(item.source) && opened.stream ? { identity: item.source, url: opened.stream.address(item.source) } : null);
+  const clip = clips.find(sourceOf);
+  let failed = opened.error ?? null;
+  if (clip) {
+    const source = sourceOf(clip);
+    try {
+      await ffmpegStill(['-ss', String(Number(clip.in) || 0), '-i', source.url, '-frames:v', '1', '-vf', stillFilterOf(clip), '-q:v', '4', pending], opened.root);
+      placeStill(pending, out);
+      recordMadeFrom(out, { tool: 'tool:play-an-edit-from-its-recipe', recipe: head, inputs: [{ identity: source.identity }, { identity: opened.head.editIdentity }], made_as: 'home tile still: first frame of the first clip' });
+      return out;
+    } catch (error) { failed = error; }
+  }
+  const earlier = newestPreviewOf(cache);
+  if (!earlier) throw failed ?? new Error(`${head} has no clip to take a still from, and its piece's cache holds no preview.`);
+  await ffmpegStill(['-i', earlier, '-frames:v', '1', '-vf', `scale=-2:${STILL_HEIGHT},format=yuvj420p`, '-q:v', '4', pending], cache);
+  placeStill(pending, out);
+  recordMadeFrom(out, { tool: 'tool:play-an-edit-from-its-recipe', recipe: head, inputs: [earlier], made_as: 'home tile still: first frame of an earlier version\'s preview' });
+  return out;
 }
 
 /**
@@ -631,6 +716,113 @@ export async function progressOf({ database, runsDatabase = null, feedbackDataba
     feedback: [...comments.map(item => ({ id: item.id, at: item.at, version: item.version ?? null, seconds: item.seconds === null || item.seconds === undefined ? null : Number(item.seconds) })), ...cited]
       .sort((a, b) => String(a.at).localeCompare(String(b.at))),
   };
+}
+
+/**
+ * A piece's making as task-page data (tools/see-what-is-being-worked-on/task-page, the shape readTaskPage answers), so the full
+ * view draws it with the task page's own Now and History (one component, not a copy):
+ * - the piece is the root; under it each run that worked on it, and under each run the run's own step rows (the runs database's
+ *   calendar_tasks `record:calendar-task:step-wf-<run>:...`, with their task_changes);
+ * - the runs are the ones the owners' rows name with the piece: every version note's *_run, the render things made from a version
+ *   (made_by_run), every check verdict of the piece, and the runs database's idea_resolutions, piece_gate_decisions and
+ *   packaging_candidates rows of the piece; their status and times come from wf_runs;
+ * - the checks of the version on the screen (progressOf) sit under one node, each with its verdict's status and time;
+ * - each comment on the piece (the feedback database's seeds that name it) sits under one node, at the time it was made.
+ * Statuses are the runs database's task_statuses rows; a run's or a check's state is said by one of their names (STATUS_OF).
+ * With no runs database named there is nothing to draw (no statuses), and the answer says so.
+ */
+export const STATUS_OF = Object.freeze({
+  run: { completed: 'Done', failed: 'Broken', cancelled: 'Not needed', paused: 'Waiting', waiting: 'Waiting', running: 'In progress' },
+  check: { passed: 'Done', failed: 'Broken', 'not-run': 'Blocked', 'not-reached': 'Not started' },
+});
+export const ALL_VERSION_RUNS_SQL = `select distinct r from (
+  select facts->'made_by_run'->>'run' as r from things where kind = 'render' and exists (select 1 from versions v where v.thing = $1 and jsonb_exists(coalesce(facts->'recipe_of', '[]'::jsonb), v.id))
+  union select value #>> '{}' from versions v, jsonb_each(coalesce(v.note, '{}'::jsonb)) where v.thing = $1 and key ~ '_run$' and jsonb_typeof(value) = 'string'
+  union select run from piece_check_verdicts where piece = $2) runs where r is not null`;
+/** Everything the runs database holds for the runs of a piece, in one read: the runs the owners' rows name ($1) and the ones its
+ *  own rows name with the piece ($2, $3), their wf_runs rows, their step task rows and those rows' changes, and the statuses. */
+export const RUNS_OF_PIECE_SQL = `with named as (select unnest($1::text[]) as run
+    union select run from idea_resolutions where piece in ($2, $3) and run is not null
+    union select run from piece_gate_decisions where piece in ($2, $3) and run is not null
+    union select run from packaging_candidates where piece in ($2, $3) and run is not null),
+  runs as (select run_id, workflow, status, started_at, updated_at from wf_runs where run_id in (select run from named)),
+  steps as (select id, title, plain_title, status, coalesce(made_at, changed_at) as made_at from calendar_tasks c
+    where c.id like 'record:calendar-task:step-wf-%' and exists (select 1 from runs r where c.id like 'record:calendar-task:step-wf-' || r.run_id || ':%')),
+  changes as (select task_id, at, kind, status, id from task_changes where task_id in (select id from steps))
+select json_build_object('runs', (select json_agg(runs order by started_at) from runs), 'steps', (select json_agg(steps order by made_at, id) from steps),
+  'changes', (select json_agg(changes order by at, id) from changes),
+  'statuses', (select json_agg(s order by place) from (select name, mark, tone, counts_as_done, closed, place from task_statuses) s)) as data`;
+export const COMMENTS_OF_PIECE_SQL = "select id, words, at from seeds where came_from->>'piece' = $1 order by at";
+const spokenRun = workflow => String(workflow ?? '').replace(/^workflow[:_]/, '').replace(/[-_]+/g, ' ');
+const iso = value => (value ? new Date(value).toISOString() : null);
+/** A step row's step, spoken: record:calendar-task:step-wf-<run>:edit#layers_iter_3/decide is "edit, layer 4, decide". */
+export const stepName = id => String(id).replace(/^.*?:step-wf-[^:]+:/, '').replace(/_iter_(\d+)/g, (_, at) => ` ${Number(at) + 1}`)
+  .replace(/s (\d+)/g, ' $1').split(/[#/]/).map(part => part.replace(/[-_]+/g, ' ').trim()).filter(Boolean).join(', ');
+
+export async function stagesOf({ database, runsDatabase = null, feedbackDatabase = null, piece, version }, ask) {
+  if (!runsDatabase) return { tasks: [], statuses: [], shows: [], changes: [], unread: [{ ids: [piece], label: piece, error: 'no runs database is named (--runs-database)' }] };
+  // Each database is read in its own turn (the reads share one kept connection, one statement at a time).
+  const thing = `project_folder:${piece}`;
+  const [row] = await ask(database, VERSION_SQL, [thing, version]);
+  if (!row) refuse(`${thing} has no version ${version}.`);
+  const pieceThing = row.piece_id ?? `thing:${piece}`;
+  const checks = (row.piece_id ? await ask(database, CHECKS_SQL, [VIDEO_CHECK_KIND, row.piece_id, version]) : []).map(item => ({ check: item.check_id, state: checkState(item), at: item.at ?? null }));
+  const named = (await ask(database, ALL_VERSION_RUNS_SQL, [thing, pieceThing])).map(item => runIdOf(item.r)).filter(Boolean);
+  const [{ data } = {}] = await ask(runsDatabase, RUNS_OF_PIECE_SQL, [[...new Set(named)], pieceThing, thing]);
+  const runs = data?.runs ?? [], steps = data?.steps ?? [], stepChanges = data?.changes ?? [], statuses = data?.statuses ?? [];
+  const comments = feedbackDatabase ? await ask(feedbackDatabase, COMMENTS_OF_PIECE_SQL, [piece]) : [];
+  const made = { made_at: row.made_at, checks };
+  const root = `piece:${piece}`, checksNode = `checks:${version}`, commentsNode = `comments:${piece}`;
+  const firstAt = [made.made_at, ...runs.map(item => item.started_at), ...comments.map(item => item.at)].map(iso).filter(Boolean).sort()[0] ?? new Date().toISOString();
+  const tasks = [], changes = [];
+  const add = (task, at, status) => { tasks.push({ plain_title: null, plain_detail: null, waiting_on: null, evidence: null, assignees: [], taken_by: null, ...task }); changes.push({ task: task.id, at, kind: 'made', status }); };
+  add({ id: root, title: nameOfPiece({ piece, title: null }), parent: null, status: 'In progress' }, firstAt, 'In progress');
+  for (const run of runs) {
+    const status = STATUS_OF.run[run.status] ?? 'Unknown';
+    add({ id: `run:${run.run_id}`, title: spokenRun(run.workflow), parent: root, status }, iso(run.started_at), 'In progress');
+    if (run.updated_at && status !== 'In progress') changes.push({ task: `run:${run.run_id}`, at: iso(run.updated_at), kind: 'status', status });
+  }
+  const runOfStep = id => runs.find(item => id.startsWith(`record:calendar-task:step-wf-${item.run_id}:`))?.run_id;
+  for (const step of steps) {
+    const own = stepChanges.filter(item => item.task_id === step.id);
+    // A step row's title (and its plain title) is the step's whole instruction; in the tree it is named by its step
+    // (edit#layers_iter_3/decide: "edit, layer 4, decide"), and the instruction is what an opened row shows.
+    tasks.push({ id: step.id, title: step.title ?? '', plain_title: stepName(step.id), plain_detail: step.plain_title ?? step.title ?? null, parent: `run:${runOfStep(step.id)}`, status: step.status ?? 'Unknown', waiting_on: null, evidence: null, assignees: [], taken_by: null });
+    changes.push({ task: step.id, at: iso(step.made_at) ?? firstAt, kind: 'made', status: own[0]?.status ?? step.status ?? null });
+    for (const change of own) changes.push({ task: step.id, at: iso(change.at), kind: change.kind ?? 'status', status: change.status ?? null });
+  }
+  if (made.checks.length) {
+    add({ id: checksNode, title: 'Checks', parent: root, status: made.checks.every(item => item.state === 'passed') ? 'Done' : 'In progress' }, iso(made.made_at) ?? firstAt, 'In progress');
+    for (const check of made.checks) {
+      const status = STATUS_OF.check[check.state];
+      add({ id: `check:${version}:${check.check}`, title: check.check.replace(/[-_]+/g, ' '), parent: checksNode, status }, iso(made.made_at) ?? firstAt, 'Not started');
+      if (check.at) changes.push({ task: `check:${version}:${check.check}`, at: iso(check.at), kind: 'status', status });
+    }
+  }
+  if (comments.length) {
+    add({ id: commentsNode, title: 'Comments', parent: root, status: 'Done' }, iso(comments[0].at), 'Done');
+    for (const comment of comments) add({ id: `comment:${comment.id}`, title: String(comment.words ?? ''), parent: commentsNode, status: 'Done' }, iso(comment.at), 'Done');
+  }
+  return {
+    tasks, shows: [],
+    statuses: statuses.map(item => ({ name: item.name, mark: item.mark, tone: item.tone ?? null, counts_as_done: item.counts_as_done === true, closed: item.closed === true, place: Number(item.place) })),
+    changes: changes.filter(item => item.at).sort((a, b) => a.at.localeCompare(b.at)),
+  };
+}
+
+/**
+ * The look the player's pages wear, as one stylesheet of Screen Look variables (tools/screen-look): the piece owner's worn look
+ * when the owner's database keeps one (a things row of kind screen_look whose facts are the worn look's store answer, {worn,
+ * looks}: what wornLook reads), else the look every Trillion page wears (PAGE_LOOK). No look is named here: a client's look
+ * is DATA on the client's own row. Read once per server start.
+ */
+export const OWNER_LOOK_SQL = "select facts from things where kind = 'screen_look' order by coalesce((facts->>'changed_at')::timestamptz, now()) desc limit 1";
+export async function lookOfOwner(database, ask) {
+  const { PAGE_LOOK, wornLook } = await import('../../screen-look/read-data/page-look.mjs');
+  const { lookVariablesCss, lookFontFacesCss } = await import('../../screen-look/read-data/look-document-css.js');
+  let chosen = PAGE_LOOK;
+  try { const [row] = await ask(database, OWNER_LOOK_SQL, []); if (row?.facts) chosen = wornLook(row.facts); } catch { /* no owner look: the Trillion look */ }
+  return `${lookVariablesCss(chosen.palette)}\n:root{color-scheme:${chosen.scheme}}\n${lookFontFacesCss(chosen.palette)}`;
 }
 
 export async function startPlayer({ database, piece, ref = 'main', cache, port = 0, budgetBytes = null, filesCaller, feedbackDatabase = null, personHeader = null, passCheck = null, runsDatabase = null }, reads) {
@@ -809,7 +1001,10 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
   // A request a front door on this computer passes on also comes from the loopback, so one it forwarded (X-Forwarded-For) is not this computer's own.
   const thisComputer = request => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(request.socket.remoteAddress) && request.headers['x-forwarded-for'] === undefined;
   const progressRead = new Map();
+  const stills = new Map();
   const PROGRESS_KEPT_MS = 60 * 1000;
+  const STAGES_KEPT_MS = 15 * 1000;
+  let look = null;
   const json = (response, status, value) => { response.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); response.end(JSON.stringify(value)); };
 
   const server = createServer(async (request, response) => {
@@ -885,6 +1080,22 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
         const kept = progressRead.get(key);
         if (!kept || kept.until < Date.now()) progressRead.set(key, { until: Date.now() + PROGRESS_KEPT_MS, answer: progressOf({ database, runsDatabase, feedbackDatabase, piece: of, version }, ask).catch(error => { progressRead.delete(key); throw error; }) });
         json(response, 200, await progressRead.get(key).answer);
+      } else if (url.pathname === '/stages.json') {
+        // The piece's making as task-page data (stagesOf); the task page asks again every few seconds, so one read is kept briefly.
+        const of = pieceOf(url), version = url.searchParams.get('version') ?? '';
+        if (!IDENTITY.test(version)) { json(response, 400, { error: 'version is the version on the screen, 1f: and 64 hex digits.' }); return; }
+        const key = `stages ${of} ${version}`;
+        const kept = progressRead.get(key);
+        if (!kept || kept.until < Date.now()) progressRead.set(key, { until: Date.now() + STAGES_KEPT_MS, answer: stagesOf({ database, runsDatabase, feedbackDatabase, piece: of, version }, ask).catch(error => { progressRead.delete(key); throw error; }) });
+        json(response, 200, await progressRead.get(key).answer);
+      } else if (url.pathname === '/look.css') {
+        // The look the pages wear: the piece owner's own worn look when its database keeps one, else the Trillion look (lookOfOwner).
+        look ??= lookOfOwner(database, ask);
+        response.writeHead(200, { 'Content-Type': 'text/css; charset=utf-8', 'Cache-Control': 'no-store' });
+        response.end(await look);
+      } else if (url.pathname === '/stages.js' || url.pathname === '/stages.css') {
+        // The task page's Now and History, bundled for this page (do-work/build-stages-view.mjs); the files are kept in pages/.
+        sendFile(request, response, join(HERE, '..', 'pages', url.pathname.slice(1)));
       } else if (url.pathname === '/feedback.json') {
         json(response, 200, { on: Boolean(feedbackDatabase && (personHeader || passCheck)) });
       } else if (url.pathname === '/final.mp4') {
@@ -893,7 +1104,7 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
         const final = (await readPieces()).find(item => item.piece === of)?.final;
         if (!final) { response.writeHead(404, { 'Cache-Control': 'no-store' }); response.end(); return; }
         const stream = await streamOf([final], labelOfPiece(of, filesCaller));
-        await relayRange(request, response, stream.address(final));
+        await relayRange(request, response, stream.address(final), { immutable: url.searchParams.get('final') === final });
       } else if (url.pathname === '/tile.mp4') {
         // A home tile plays only a preview already made for the head; it never renders and never reads Files.
         const of = pieceOf(url);
@@ -901,6 +1112,13 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
         if (!kept) { response.writeHead(404, { 'Cache-Control': 'no-store' }); response.end(); return; }
         touchPlayed([kept]);
         sendFile(request, response, kept);
+      } else if (url.pathname === '/still.jpg') {
+        // A tile with no preview of its head shows this still instead (stillOfVersion), made once per version, one at a time.
+        const of = pieceOf(url), head = url.searchParams.get('head') ?? '';
+        if (!IDENTITY.test(head)) { json(response, 400, { error: 'head is the version on the tile, 1f: and 64 hex digits.' }); return; }
+        const key = `${of} ${head}`;
+        if (!stills.has(key)) stills.set(key, inTurn(() => stillOfVersion({ database, piece: of, ref: head, cache: cacheOfPiece({ piece, cache }, of), filesCaller: labelOfPiece(of, filesCaller) }, readers)).catch(error => { stills.delete(key); throw error; }));
+        sendFile(request, response, await stills.get(key));
       } else if (url.pathname === '/preview.mp4') {
         const shown = await stateOf(pieceOf(url), refOf(url));
         touchPlayed([shown.preview]);

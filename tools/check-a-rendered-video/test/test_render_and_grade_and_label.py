@@ -53,6 +53,19 @@ class RenderTime(unittest.TestCase):
         with self.assertRaises(render_and_grade.Unmeasurable):
             render_and_grade.render_seconds_per_second({'phase': RENDER}, [phase(RENDER, 1000)], 0)
 
+    def test_a_step_that_keeps_its_own_timing_is_read_by_its_id_and_the_engine_phase_line_is_not(self):
+        """workflow:make-one-piece-checks checks#version-preview writes {kind: program, step, timing_ms} (Dec 12 2026)"""
+        rows = [{'kind': 'program', 'step': 'checks#version-preview', 'timing_ms': 16_000}, phase('tool-step python3', 99_000), {'kind': 'program', 'step': 'edit#keep', 'timing_ms': 5}]
+        value, detail = render_and_grade.render_seconds_per_second({'step': 'checks#version-preview'}, rows, 32.0)
+        self.assertEqual((value, detail['lines']), (0.5, 1))
+        with self.assertRaises(render_and_grade.Unmeasurable) as caught:
+            render_and_grade.render_seconds_per_second({'step': 'checks#version-preview'}, [phase('tool-step python3', 99_000)], 32.0)
+        self.assertIn('writes none', str(caught.exception))
+        with self.assertRaises(render_and_grade.Unmeasurable):
+            render_and_grade.render_seconds_per_second({'step': 'a', 'phase': 'b'}, rows, 32.0)
+        with self.assertRaises(render_and_grade.Unmeasurable):
+            render_and_grade.render_seconds_per_second({}, rows, 32.0)
+
     def test_the_run_file_is_read_line_by_line_and_a_broken_line_is_named(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / 'timings.jsonl'
@@ -97,6 +110,16 @@ class GradeFiles(unittest.TestCase):
     def test_quoted_paths_and_a_lut_given_without_file_equals_are_found(self):
         for chain in ("lut3d='/a b/c.cube'", 'lut3d="/a b/c.cube":interp=tetrahedral', 'lut3d=/a/b.cube'):
             self.assertEqual(render_and_grade.grade_files({'identity': IDENTITY}, {'grade': chain})[0], 1, chain)
+
+    def test_a_grade_named_by_a_name_the_version_file_map_holds_is_held(self):
+        """the accepted Part 3 head (Dec 12 2026): eight relative cube names, each held by identity in its file map"""
+        chain = 'format=gbrp16le,lut3d=file=sony-slog3-to-709.cube,lut3d=file=grade/jibran-base-stack/01-basic.cube'
+        edit = {'spine': {'segments': [{'id': 'a', 'grade': chain}]}}
+        files = {'sony-slog3-to-709.cube': '1f:' + '1' * 64, 'grade/jibran-base-stack/01-basic.cube': '1f:' + '2' * 64}
+        self.assertEqual(render_and_grade.grade_files({'identity': IDENTITY}, edit, files)[0], 0)
+        self.assertEqual(render_and_grade.grade_files({'identity': IDENTITY}, edit)[0], 2)
+        count, detail = render_and_grade.grade_files({'identity': IDENTITY}, edit, {'sony-slog3-to-709.cube': '1f:' + '1' * 64})
+        self.assertEqual((count, detail['not_held_by_identity'][0]['opens']), (1, 'grade/jibran-base-stack/01-basic.cube'))
 
 
 class SeriesLabel(unittest.TestCase):
@@ -159,9 +182,21 @@ class ThroughMeasureACut(unittest.TestCase):
         checks = [{'id': 'grade', 'measure': 'grade_files_not_held_by_identity', 'identity': IDENTITY, 'at_most': 0}]
         bad = {'spine': {'segments': [{'id': '01', 'grade': 'lut3d=file=/Users/someone/forehand.cube'}]}}
         good = {'spine': {'segments': [{'id': '01', 'grade': 'lut3d=file=${LUT}', 'grade_lut_ref': LUT}]}}
+        named = {'spine': {'segments': [{'id': '01', 'grade': 'lut3d=file=grade/look.cube'}]}}
+        self.assertEqual(self.measured('named-grade', checks, edit=named)['grade']['passed'], False)
+        self.assertEqual(self.measured('mapped-grade', checks, edit=named, files={'grade/look.cube': LUT})['grade']['passed'], True)
         self.assertEqual(self.measured('bad-grade', checks, edit=bad)['grade']['passed'], False)
         self.assertEqual(self.measured('good-grade', checks, edit=good)['grade']['passed'], True)
         self.assertIsNone(self.measured('no-edit', checks)['grade']['passed'])
+
+    def test_the_file_map_the_player_wrote_beside_the_edit_is_read_when_the_request_gives_none(self):
+        """the player writes <preview>.edit.json and <preview>.files.json together; the check's request names the edit path only"""
+        edit = self.folder / 'v.mp4.edit.json'
+        edit.write_text(json.dumps({'spine': {'segments': [{'id': '01', 'grade': 'lut3d=file=grade/look.cube'}]}}))
+        checks = [{'id': 'grade', 'measure': 'grade_files_not_held_by_identity', 'identity': IDENTITY, 'at_most': 0}]
+        self.assertEqual(self.measured('no-files', checks, edit=str(edit))['grade']['passed'], False)
+        (self.folder / 'v.mp4.files.json').write_text(json.dumps({'grade/look.cube': str(self.folder / 'cache' / 'look.cube')}))
+        self.assertEqual(self.measured('beside-files', checks, edit=str(edit))['grade']['passed'], True)
 
     def test_an_edit_that_exports_to_its_tracks_is_met_and_a_missing_export_is_not(self):
         import test_edit_tracks
