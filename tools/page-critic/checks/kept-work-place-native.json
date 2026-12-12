@@ -1,0 +1,25 @@
+{
+ "steps": [
+  {
+   "id": "locked-node-dependencies",
+   "run": ["npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"],
+   "seconds": 600
+  },
+  {
+   "id": "canonical-package-map",
+   "run": ["node", "--test", "--test-reporter=tap", "--test-reporter-destination={out}/package-files.tap", "test/package-files.test.mjs"],
+   "seconds": 300
+  },
+  {
+   "id": "keeper-check-and-guarded-correction",
+   "run": ["node", "--test", "--test-reporter=tap", "--test-reporter-destination={out}/keeper-check.tap", "tools/page-critic/test/check-kept-work-place.test.mjs"],
+   "seconds": 120
+  },
+  {
+   "id": "published-package-and-fixed-entry",
+   "run": ["node", "--test", "--test-reporter=tap", "--test-reporter-destination={out}/packaged-keeper-check.tap", "tools/page-critic/test/packaged-kept-work-place.test.mjs"],
+   "env": {"KEPT_WORK_PLACE_CHECK_OUTPUT": "{out}"},
+   "seconds": 300
+  }
+ ]
+}
