@@ -727,3 +727,52 @@ test('a comment is kept as one seed naming the front door\'s person, the piece, 
     assert.equal(cameFrom.at, params[3]);
   } finally { server.closeAllConnections(); server.close(); }
 });
+
+test('behind a door on another computer every request needs a session pass the sign-in signed, and a comment names the pass\'s person', async () => {
+  const { generateKeyPairSync, sign } = await import('node:crypto');
+  const { passChecker } = await import('../do-work/play-an-edit.mjs');
+  const pair = generateKeyPairSync('ed25519');
+  const other = generateKeyPairSync('ed25519');
+  const jwk = { ...pair.publicKey.export({ format: 'jwk' }), kid: 'k1' };
+  const b64 = value => Buffer.from(JSON.stringify(value)).toString('base64url');
+  const pass = (payload, key = pair.privateKey, kid = 'k1') => {
+    const body = `${b64({ alg: 'EdDSA', kid })}.${b64(payload)}`;
+    return `Bearer ${body}.${sign(null, Buffer.from(body), key).toString('base64url')}`;
+  };
+  let reads = 0;
+  const check = passChecker({ keys: 'https://door.example.test/api/auth/jwks', issuer: 'https://door.example.test', audience: 'https://door.example.test' }, async () => { reads++; return { keys: [jwk] }; });
+  const later = Math.floor(Date.now() / 1000) + 600;
+  const good = { sub: 'u1', email: 'reviewer-one', iss: 'https://door.example.test', aud: 'https://door.example.test', exp: later };
+  assert.deepEqual(await check(pass(good)), { person: 'reviewer-one', subject: 'u1' });
+  assert.equal(await check(pass(good, other.privateKey)), null);
+  assert.equal(await check(pass({ ...good, exp: 10 })), null);
+  assert.equal(await check(pass({ ...good, iss: 'https://elsewhere.test' })), null);
+  assert.equal(await check(pass(good).replace('Bearer ', '')), null);
+  assert.equal(await check(undefined), null);
+  assert.equal(reads, 1);
+
+  const cache = mkdtempSync(join(tmpdir(), 'player-pass-'));
+  const written = [];
+  const stand = {
+    readHead: ({ ref }) => ({ thing: 'project_folder:p', ref, head: hex('a'), generation: 1, parent: null, parentEditIdentity: null, files: {}, editIdentity: identityOf(editA) }),
+    readSmall: () => Buffer.from(editA),
+    startStream: async () => ({ address: identity => identity, stop() {} }),
+    previewSegments: async () => { const file = join(cache, `${Math.random()}.mp4`); writeFileSync(file, 'x'); return { out: file, segments: 2, segments_reused: 2, rendered: [], flat_reused: true, bytes: 1, mbps: 0.1 }; },
+    ask: async () => [], listen: () => ({ stop() {} }),
+    write: async (database, sql, params) => { written.push(params); return [{ id: params[0], kept_at: 'now' }]; },
+  };
+  const { server, url } = await startPlayer({ database: 'd', piece: 'p', ref: 'main', cache, feedbackDatabase: 'owners_own_database', passCheck: check }, stand);
+  try {
+    assert.equal((await fetch(url)).status, 401);
+    assert.equal((await fetch(`${url}home.json`, { headers: { 'X-Signed-In-Email': 'someone-else' } })).status, 401);
+    const signed = { Authorization: pass(good) };
+    assert.equal((await fetch(url, { headers: signed })).status, 200);
+    assert.deepEqual(await (await fetch(`${url}feedback.json`, { headers: signed })).json(), { on: true });
+    const body = JSON.stringify({ client_id: '11112222-3333-4444-5555-666677778888', piece: 'p', version: hex('a'), seconds: 1, words: 'tighter here' });
+    assert.equal((await fetch(`${url}feedback`, { method: 'POST', body })).status, 401);
+    const kept = await fetch(`${url}feedback`, { method: 'POST', headers: { ...signed, 'X-Forwarded-For': '203.0.113.9' }, body });
+    assert.equal(kept.status, 200);
+    assert.equal(JSON.parse(written[0][2]).sender, 'reviewer-one');
+    assert.equal((await fetch(`${url}head`, { method: 'POST', headers: { ...signed, 'X-Forwarded-For': '203.0.113.9' }, body: '{}' })).status, 403);
+  } finally { server.closeAllConnections(); server.close(); }
+});

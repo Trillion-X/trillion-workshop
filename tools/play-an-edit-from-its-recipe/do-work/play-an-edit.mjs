@@ -103,6 +103,40 @@ export function feedbackRow(asked, { person, at = new Date(), host = '' }) {
   const id = `review:${asked.client_id}`;
   return { id, params: [id, words, JSON.stringify(cameFrom), when] };
 }
+// Behind a front door on another computer, the server is reachable by more than its front door, so it checks every request itself:
+// the door's sign-in hands each request the person's session pass in Authorization (Bearer, an EdDSA JWT its sign-in signs, the
+// same pass the door gives a signed-in engine page), and the server answers only a pass its keys sign, for its issuer and audience,
+// not yet expired. The person is the pass's email, else its subject. Keys are read from the sign-in's public key list once, and
+// again when a pass names a key not yet read (at most once a minute).
+const fromBase64Url = text => Buffer.from(text.replace(/-/g, '+').replace(/_/g, '/'), 'base64');
+export function passChecker({ keys, issuer = null, audience = null }, readKeys = async url => (await fetch(url)).json(), now = () => Date.now()) {
+  const known = new Map();
+  let readAt = -Infinity;
+  const read = async () => {
+    readAt = now();
+    for (const key of (await readKeys(keys))?.keys ?? []) {
+      if (key.kty !== 'OKP' || key.crv !== 'Ed25519' || typeof key.kid !== 'string' || known.has(key.kid)) continue;
+      known.set(key.kid, await crypto.subtle.importKey('jwk', { kty: 'OKP', crv: 'Ed25519', x: key.x }, { name: 'Ed25519' }, false, ['verify']));
+    }
+  };
+  return async authorization => {
+    const token = /^Bearer ([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/.exec(String(authorization ?? ''));
+    if (!token) return null;
+    let header, payload;
+    try { header = JSON.parse(fromBase64Url(token[1])); payload = JSON.parse(fromBase64Url(token[2])); } catch { return null; }
+    if (header.alg !== 'EdDSA' || typeof header.kid !== 'string') return null;
+    if (!known.has(header.kid) && now() - readAt > 60000) await read().catch(() => {});
+    const key = known.get(header.kid);
+    if (!key) return null;
+    const signed = await crypto.subtle.verify({ name: 'Ed25519' }, key, fromBase64Url(token[3]), Buffer.from(`${token[1]}.${token[2]}`));
+    if (!signed) return null;
+    if (typeof payload.exp !== 'number' || payload.exp * 1000 <= now()) return null;
+    if (issuer !== null && payload.iss !== issuer) return null;
+    if (audience !== null && ![payload.aud].flat().includes(audience)) return null;
+    const person = typeof payload.email === 'string' && payload.email ? payload.email : payload.sub;
+    return typeof person === 'string' && person ? { person, subject: payload.sub } : null;
+  };
+}
 const hexOf = identity => identity.replace(':', '-');
 const CAPTION_REQUEST_PATH = 'src/rebuild/timeline/caption-request.json';
 const alphaPreviewEncoding = ['-c:v', 'libvpx-vp9', '-pix_fmt', 'yuva420p', '-b:v', '0', '-crf', '38',
@@ -360,7 +394,7 @@ export async function loadHead(request, reads = { readHead, readSmall, readSmall
     }
     if (served.made) captionProxiesMade += 1;
     if (/^https?:\/\//.test(served.path)) layerAddress.set(item.name, served.path);
-    else { const id = `${hexOf(head.head).slice(3, 11)}-${files.size}`; files.set(id, served.path); layerAddress.set(item.name, `/m/${id}`); }
+    else { const id = `${hexOf(head.head).slice(3, 11)}-${files.size}`; files.set(id, served.path); layerAddress.set(item.name, `m/${id}`); }
   }
   const plan = playPlan(edit, name => layerAddress.get(name) ?? null, operations);
   for (const segment of edit.spine?.segments ?? []) {
@@ -539,7 +573,7 @@ export function piecesOfRows(rows) {
   return STAGES.flatMap(stage => pieces.filter(item => item.stage === stage));
 }
 
-export async function startPlayer({ database, piece, ref = 'main', cache, port = 0, budgetBytes = null, filesCaller, feedbackDatabase = null, personHeader = null }, reads) {
+export async function startPlayer({ database, piece, ref = 'main', cache, port = 0, budgetBytes = null, filesCaller, feedbackDatabase = null, personHeader = null, passCheck = null }, reads) {
   mkdirSync(cache, { recursive: true });
   // A head's own folder (its edit, its parent edit, links to its grade tables) is made again by its next load, so none is kept
   // across a start; the heavy files (segments, sounds, joined previews) stay under the budget below.
@@ -712,12 +746,15 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
   const listener = hearing.listen
     ? hearing.listen({ database, onOpen: catchUp, onNotify: changed, onTrouble: error => process.stderr.write(`${error.message}\n`) })
     : null;
-  const thisComputer = request => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(request.socket.remoteAddress);
+  // A request a front door on this computer passes on also comes from the loopback, so one it forwarded (X-Forwarded-For) is not this computer's own.
+  const thisComputer = request => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(request.socket.remoteAddress) && request.headers['x-forwarded-for'] === undefined;
   const json = (response, status, value) => { response.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); response.end(JSON.stringify(value)); };
 
   const server = createServer(async (request, response) => {
     const url = new URL(request.url, 'http://127.0.0.1');
     try {
+      const signedIn = passCheck ? await passCheck(request.headers.authorization) : null;
+      if (passCheck && !signedIn) { json(response, 401, { error: 'Sign in to see these videos.' }); return; }
       if (url.pathname === '/') {
         // One page: at the bare address it is the home view (every piece at once); naming a piece or a ref plays it.
         response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -766,19 +803,20 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
         json(response, 200, await follow(pieceOf(url), asked.ref ?? refOf(url), asked.head ?? null));
       } else if (url.pathname === '/feedback' && request.method === 'POST') {
         // Comments are on only when the server was started with the database that keeps them and the header that names the person.
-        if (!feedbackDatabase || !personHeader) { response.writeHead(404); response.end(); return; }
+        if (!feedbackDatabase || !(personHeader || passCheck)) { response.writeHead(404); response.end(); return; }
         let body = '';
         for await (const chunk of request) { body += chunk; if (body.length > FEEDBACK_WORDS_MOST * 8) { json(response, 413, { error: 'A comment is too long.' }); return; } }
         let asked;
         try { asked = JSON.parse(body); } catch { json(response, 400, { error: 'The body is JSON: {client_id, piece, ref, version, seconds, words}.' }); return; }
         try {
-          const row = feedbackRow(asked, { person: request.headers[personHeader.toLowerCase()], host: request.headers.host ?? '' });
+          const person = signedIn ? signedIn.person : request.headers[personHeader.toLowerCase()];
+          const row = feedbackRow(asked, { person, host: request.headers['x-forwarded-host'] ?? request.headers.host ?? '' });
           const kept = (await (reads?.write ?? writeDatabase)(feedbackDatabase, FEEDBACK_SQL, row.params))[0];
           if (!kept?.id) { json(response, 502, { error: `${feedbackDatabase} answered without the comment's row.` }); return; }
           json(response, 200, { id: kept.id, kept_at: kept.kept_at });
         } catch (error) { json(response, error.status ?? 500, { error: error.message }); }
       } else if (url.pathname === '/feedback.json') {
-        json(response, 200, { on: Boolean(feedbackDatabase && personHeader) });
+        json(response, 200, { on: Boolean(feedbackDatabase && (personHeader || passCheck)) });
       } else if (url.pathname === '/final.mp4') {
         // A done piece's final, read from Files by byte range under the piece's own label; nothing is rendered or copied.
         const of = pieceOf(url);
@@ -819,7 +857,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const args = new Map();
   for (let at = 2; at < process.argv.length; at += 2) args.set(process.argv[at].replace(/^--/, ''), process.argv[at + 1]);
   try {
-    for (const name of ['piece', 'database', 'cache']) if (!args.get(name)) refuse('usage: play-an-edit.mjs --piece PIECE --database DB --cache DIR [--ref main|VERSION_ID] [--port N] [--budget-mb N] [--serve false [--checks-out DIR]] [--feedback-database DB --person-header NAME]');
+    for (const name of ['piece', 'database', 'cache']) if (!args.get(name)) refuse('usage: play-an-edit.mjs --piece PIECE --database DB --cache DIR [--ref main|VERSION_ID] [--port N] [--budget-mb N] [--serve false [--checks-out DIR]] [--feedback-database DB (--pass-keys URL [--pass-issuer I --pass-audience A] | --person-header NAME)]');
     const serve = args.get('serve') ?? 'true';
     const filesCaller = args.get('files-caller');
     for (const label of String(filesCaller ?? '').split(',').map(item => item.trim()).filter(Boolean)) {
@@ -838,9 +876,13 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const ref = args.get('ref') ?? 'main', cache = resolve(args.get('cache'));
     const feedbackDatabase = args.get('feedback-database') ?? null, personHeader = args.get('person-header') ?? null;
     if (feedbackDatabase !== null && !/^[a-z0-9_]+$/.test(feedbackDatabase)) refuse('--feedback-database is the held name of the database whose seeds table keeps the comments.');
-    if ((feedbackDatabase === null) !== (personHeader === null)) refuse('--feedback-database and --person-header go together: comments are kept only with the person the front door signed in.');
+    const passKeys = args.get('pass-keys') ?? null;
+    if (passKeys !== null && !/^https:\/\/[^\s]+$/.test(passKeys)) refuse('--pass-keys is the https address of the sign-in\'s public key list (its /api/auth/jwks).');
+    if (personHeader !== null && passKeys !== null) refuse('--person-header and --pass-keys are two ways to name the person; give one.');
+    if (feedbackDatabase !== null && personHeader === null && passKeys === null) refuse('--feedback-database needs the person the front door signed in: --pass-keys (a checked session pass) or --person-header.');
     if (personHeader !== null && !/^[A-Za-z0-9-]+$/.test(personHeader)) refuse('--person-header is the name of the header the front door sets after sign-in.');
-    const { url, state, server } = await startPlayer({ database, piece, ref, cache, port: Number(args.get('port') ?? 0), budgetBytes: budget === undefined ? null : Number(budget) * 1e6, filesCaller, feedbackDatabase, personHeader });
+    const passCheck = passKeys === null ? null : passChecker({ keys: passKeys, issuer: args.get('pass-issuer') ?? null, audience: args.get('pass-audience') ?? null });
+    const { url, state, server } = await startPlayer({ database, piece, ref, cache, port: Number(args.get('port') ?? 0), budgetBytes: budget === undefined ? null : Number(budget) * 1e6, filesCaller, feedbackDatabase, personHeader, passCheck });
     if (ref === 'main' && cache.endsWith(`/${piece}/preview-cache`)) {
       const registration = join(cache, 'player.json');
       const pending = `${registration}.${process.pid}`;
