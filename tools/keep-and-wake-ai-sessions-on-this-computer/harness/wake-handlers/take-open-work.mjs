@@ -13,8 +13,6 @@
 //   3. One timer: starting again stops the earlier one. The timer keeps the helper's process running.
 //   4. An idle account is looked at less and less often.
 //
-import takeOpenWork, { readSettings } from '../take-open-work.mjs';
-import { chosenAi } from '../chosen-ai.mjs';
 
 /** One full pass at a time: asked for while one runs, it runs once more after that one ends. Resolves when it ends. */
 export function passer({ run, log = () => {} }) {
@@ -41,26 +39,5 @@ export function passWait({ every_minutes, most_minutes }) {
   };
 }
 
-let fullPass = null;
-let timer = null;
-
-// Takes the work waiting now, and looks again on a timer.
-export const start = ({ rules, log }) => {
-  // No AI chosen here (neither by hand nor in the computer's row): nothing is taken, and the log says so, so a computer
-  // that never takes work is seen at once rather than after hours of silence.
-  if (!chosenAi(rules)) { log?.(readSettings().words.no_chosen_ai); return null; }
-  // Started again: the earlier timer stops, so one timer runs.
-  clearTimeout(timer);
-  const settings = readSettings();
-  const wait = passWait({ every_minutes: settings.full_pass_every_minutes, most_minutes: settings.idle_pass_most_minutes ?? settings.full_pass_every_minutes });
-  const schedule = () => {
-    clearTimeout(timer);
-    timer = setTimeout(fullPass, wait.minutes() * 60_000);
-  };
-  fullPass = passer({ run: async () => {
-    try { wait.after(await takeOpenWork({ afterRuns: () => fullPass() })); }
-    finally { schedule(); }
-  }, log });
-  fullPass();
-  return timer;
-};
+// Retired: no timer, task claim, model login or task execution may be started here.
+export const start = () => { throw new Error("Dedicated task taker retired; the actual requesting AI owns its work."); };

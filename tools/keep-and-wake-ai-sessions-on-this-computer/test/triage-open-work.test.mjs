@@ -1,18 +1,12 @@
-// The step before a full AI run (harness/triage-open-work.mjs): a cheap model sorts each job this computer may take,
-// with what its chat said after it arrived; what is handled is closed, information gathered into one digest, and only
-// real work is left for the full run.
+// Retired automatic triage cannot act on work. Preserve independently useful helper regressions.
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { candidates, laterMessages, modelCommand, runModels, runTriage, unread, verdictOf } from '../harness/triage-open-work.mjs';
-import { plan, readTriaged } from '../harness/take-open-work.mjs';
+import { candidates, laterMessages, modelCommand, runModels, runTriage, verdictOf } from '../harness/triage-open-work.mjs';
 import settingsFile from '../harness/take-open-work.json' with { type: 'json' };
-import { makeAgents } from '../../shared-code/src/agents.mjs';
-import { agentStoreForTests } from '../../shared-code/test/agent-store-for-tests.mjs';
-import { closeMany } from '../../hand-off-jobs-between-agents/src/close-many.mjs';
 
 const NOW = '2026-09-30T12:00:00.000Z';
 const base = { ...settingsFile, use_ai: 'claude' };
@@ -120,63 +114,6 @@ test('what the chat said after the job arrived is read from its transcript, and 
   assert.equal(laterMessages(settings, { input: { arrived: { source_id: 'note-1' } } }), '');
 });
 
-test('a pass closes what is handled, gathers information into one digest, and leaves only real work for the full run', async () => {
-  const state = tempFolder(join(tmpdir(), 'triage-state-'));
-  const settings = { ...base, state_folder: state };
-  const agents = makeAgents({ store: agentStoreForTests(), now: () => new Date(NOW) });
-  const ids = ['done already', 'just a status', 'please build it'].map((job, index) => agents.handOff({ job, request_key: `k${index}` }).handoff.handoff_id);
-  const calls = [];
-  const call = async (path, body) => {
-    calls.push(path);
-    if (path === '/handoffs/open-page') return { work: agents.board({ limit: 50 }).work.filter(item => item.state !== 'finished'), agents: [], next_after: null };
-    if (path === '/handoffs/close-many') return closeMany({ agents, engine: null, admit: null }, body);
-    return agents.read(body);
-  };
-  const answers = { 'done already': '{"outcome":"handled","reason":"Already done."}', 'just a status': '{"outcome":"information","reason":"A status."}', 'please build it': '{"outcome":"work","reason":"Asks for a build."}' };
-  const ask = async ({ prompt }) => answers[Object.keys(answers).find(job => prompt.includes(job))];
-  const result = await runTriage({ settings, call, computer: 'Mac', ask, now: () => new Date(NOW) });
-  assert.deepEqual(result.sorted, { handled: 1, information: 1, work: 1 });
-  assert.deepEqual(result.problems, []);
-  assert.equal(agents.read({ handoff_id: ids[0] }).handoff.state, 'finished');
-  assert.equal(calls.filter(path => path === '/handoffs/close-many').length, 1, 'everything to close goes in one call');
-  const [digest] = result.digests;
-  assert.equal(agents.read({ handoff_id: ids[1] }).handoff.result.into, digest.into);
-  assert.equal(agents.read({ handoff_id: digest.into }).handoff.input.arrived.count, 1);
-  const open = agents.board({ limit: 50 }).work.filter(item => item.state !== 'finished');
-  const planned = plan({ open, agents: [], settings, started: new Map(), headroom: { load_per_core: 0, free_memory_bytes: Infinity }, chats: new Map(), agent_id: 'a', computer: 'Mac', now: NOW, triaged: readTriaged(state) });
-  assert.deepEqual(new Set(planned.ready.map(job => job.handoff_id)), new Set([ids[2], digest.into]), 'the job sorted as work runs, and so does the digest, which is never sorted again');
-  assert.deepEqual((await runTriage({ settings, call, computer: 'Mac', ask: async () => '{"outcome":"information","reason":"x"}', now: () => new Date(NOW) })).sorted, {}, 'a second pass has nothing new to sort');
-});
-
-test('a model that answers nothing sorts nothing: no verdict is kept, and the pass stops asking it', async () => {
-  const state = tempFolder(join(tmpdir(), 'triage-silent-'));
-  const settings = { ...base, state_folder: state };
-  const agents = makeAgents({ store: agentStoreForTests(), now: () => new Date(NOW) });
-  for (let i = 0; i < 12; i += 1) agents.handOff({ job: `job ${i}`, request_key: `k${i}` });
-  let asked = 0;
-  const call = async (path, body) => (path === '/handoffs/open-page' ? { work: agents.board({ limit: 50 }).work, agents: [], next_after: null } : agents.read(body));
-  const result = await runTriage({ settings, call, computer: 'Mac', ask: async () => { asked += 1; return null; }, now: () => new Date(NOW) });
-  assert.deepEqual(result.sorted, {});
-  assert.equal(result.unsorted, 12);
-  assert.equal(asked, settings.triage.at_once, 'one silent batch and it stops');
-  assert.equal(readTriaged(state).size, 0);
-});
-
-test('a failed exact job read keeps sorting retryable', async () => {
-  const state = tempFolder(join(tmpdir(), 'triage-read-failed-'));
-  const settings = { ...base, state_folder: state };
-  const agents = makeAgents({ store: agentStoreForTests(), now: () => new Date(NOW) });
-  const id = agents.handOff({ job: 'Calculate 7 times 8', request_key: 'read-failed' }).handoff.handoff_id;
-  let reads = 0;
-  const call = async (path, body) => {
-    if (path === '/handoffs/open-page') throw new Error('exact job should not scan open work');
-    if (path === '/handoffs/read' && ++reads === 2) throw new Error('account temporarily busy');
-    return agents.read(body);
-  };
-  await assert.rejects(runTriage({ settings, call, computer: 'Mac', onlyHandoffId: id, now: () => new Date(NOW) }), /account temporarily busy/);
-  assert.equal(readTriaged(state).size, 0);
-});
-
 test('a model row that keeps answering nothing gives way to the next row for the rest of the pass', async () => {
   const { runModels } = await import('../harness/triage-open-work.mjs');
   const settings = { ...base, triage: { ...base.triage, give_up_after: 2, models: [{ id: 'first', ai: 'claude' }, { id: 'second', ai: 'claude' }] } };
@@ -186,74 +123,13 @@ test('a model row that keeps answering nothing gives way to the next row for the
   assert.deepEqual(asked, ['first', 'second', 'first', 'second', 'second', 'second']);
 });
 
-test('a job is sorted by the file it points at, and a job sorted to the full run before that is sorted once more', async () => {
-  const state = tempFolder(join(tmpdir(), 'triage-attached-'));
-  const settings = { ...base, state_folder: state };
-  const agents = makeAgents({ store: agentStoreForTests(), now: () => new Date(NOW) });
-  // Two jobs with the same standing words, told apart only by the words in the file each points at.
-  const recording = (name, request_key) => agents.handOff({ job: 'Work through my recording: read all of it and turn it into work.', request_key, input: { arrived: { context: { audio_file: `/R/${name}.mp4`, transcript_file: `/R/${name} transcript.txt` } } } }).handoff.handoff_id;
-  const casual = recording('golf', 'k-golf');
-  const idea = recording('idea', 'k-idea');
-  const plain = agents.handOff({ job: 'please build it', request_key: 'k-plain' }).handoff.handoff_id;
-  const files = { '/R/golf transcript.txt': 'Good shot. Do you want to play more holes?', '/R/idea transcript.txt': 'Note to self: build the spin-the-globe game for Morgan this week.' };
-  const read = async name => (files[name] ? { encoding: 'utf-8', content: files[name] } : { encoding: 'base64', content: 'AAAA' });
-  const call = async (path, body) => {
-    if (path === '/handoffs/open-page') return { work: agents.board({ limit: 50 }).work.filter(item => item.state !== 'finished'), agents: [], next_after: null };
-    if (path === '/handoffs/close-many') return closeMany({ agents, engine: null, admit: null }, body);
-    return agents.read(body);
-  };
-  const seen = [];
-  const ask = async ({ prompt }) => { seen.push(prompt); return prompt.includes('play more holes') ? '{"outcome":"information","reason":"Golf chatter."}' : '{"outcome":"work","reason":"Asks for work."}'; };
-  // The earlier sort, made without the files, sent all three to the full run.
-  mkdirSync(join(state, 'triaged'), { recursive: true });
-  for (const id of [casual, idea, plain]) writeFileSync(join(state, 'triaged', `${id}.json`), JSON.stringify({ handoff_id: id, outcome: 'work', then: 'take', at: NOW }));
-  const result = await runTriage({ settings, call, computer: 'Mac', ask, read, now: () => new Date(NOW) });
-  assert.deepEqual(result.sorted, { information: 1, work: 2 }, 'recordings and the plain job are sorted again because each now carries its own words');
-  assert.ok(seen.some(prompt => prompt.includes('Good shot.')), 'the model is given the words in the file');
-  assert.equal(agents.read({ handoff_id: casual }).handoff.state, 'finished', 'the chatter is gathered, not left for a full run');
-  assert.equal(agents.read({ handoff_id: idea }).handoff.state, 'open');
-  const records = readTriaged(state);
-  assert.ok([casual, idea, plain].every(id => unread(settings, records.get(id)).length === 0), 'each is marked as read in full so it is never sorted a third time');
-  assert.deepEqual((await runTriage({ settings, call, computer: 'Mac', ask, read, now: () => new Date(NOW) })).sorted, {});
-});
 
-test('a job is sorted by the person\'s own words it shows, and one sorted to the full run without them is sorted once more', async () => {
-  const state = tempFolder(join(tmpdir(), 'triage-said-'));
-  const settings = { ...base, state_folder: state };
-  const agents = makeAgents({ store: agentStoreForTests(), now: () => new Date(NOW) });
-  // Two jobs with the same standing words, told apart only by what the person wrote.
-  const standing = 'Do two things with what the person said: turn it into content, or reach out to people.';
-  const passing = agents.handOff({ job: standing, said: 'I will be there Friday', request_key: 'k-friday', input: { said: 'I will be there Friday' } }).handoff.handoff_id;
-  const ask_ = agents.handOff({ job: standing, said: 'Book the court for Morgan and me on Saturday', request_key: 'k-court' }).handoff.handoff_id;
-  const bare = agents.handOff({ job: 'please build it', request_key: 'k-bare' }).handoff.handoff_id;
-  const call = async (path, body) => {
-    if (path === '/handoffs/open-page') return { work: agents.board({ limit: 50 }).work.filter(item => item.state !== 'finished'), agents: [], next_after: null };
-    if (path === '/handoffs/close-many') return closeMany({ agents, engine: null, admit: null }, body);
-    return agents.read(body);
-  };
-  const seen = [];
-  const ask = async ({ prompt }) => { seen.push(prompt); return prompt.includes('there Friday') ? '{"outcome":"information","reason":"A reply in passing."}' : '{"outcome":"work","reason":"Asks for a booking."}'; };
-  // The earlier sort, made before the sorter read the person's words, sent all three to the full run.
-  mkdirSync(join(state, 'triaged'), { recursive: true });
-  for (const id of [passing, ask_, bare]) writeFileSync(join(state, 'triaged', `${id}.json`), JSON.stringify({ handoff_id: id, outcome: 'work', then: 'take', at: NOW, attached_read: true }));
-  const result = await runTriage({ settings, call, computer: 'Mac', ask, now: () => new Date(NOW) });
-  assert.deepEqual(result.sorted, { information: 1, work: 2 }, 'all three jobs now carry words and are sorted once more');
-  assert.ok(seen.every(prompt => prompt.includes('<said>')) && seen.some(prompt => prompt.includes('Book the court')), 'the model is given the person\'s words');
-  assert.equal(agents.read({ handoff_id: passing }).handoff.state, 'finished', 'the reply in passing is gathered, not left for a full run');
-  assert.equal(agents.read({ handoff_id: ask_ }).handoff.state, 'open');
-  const records = readTriaged(state);
-  assert.ok([passing, ask_, bare].every(id => unread(settings, records.get(id)).length === 0));
-  assert.deepEqual((await runTriage({ settings, call, computer: 'Mac', ask, now: () => new Date(NOW) })).sorted, {});
-});
-
-test('a pass that stops for want of an answer logs why each model row gave none', async () => {
-  const state = tempFolder(join(tmpdir(), 'triage-why-'));
-  const settings = { ...base, state_folder: state, triage: { ...base.triage, models: [{ id: 'first', ai: 'claude' }, { id: 'second', ai: 'claude' }] } };
-  const agents = makeAgents({ store: agentStoreForTests(), now: () => new Date(NOW) });
-  agents.handOff({ job: 'please build it', request_key: 'k-why' });
-  const call = async (path, body) => (path === '/handoffs/open-page' ? { work: agents.board({ limit: 50 }).work, agents: [], next_after: null } : agents.read(body));
-  const ask = runModels(settings, state, async (_, __, row) => ({ none: row.id === 'first' ? 'exit 1: You have hit your weekly limit' : 'ran out of time' }));
-  const logged = [];
-  await runTriage({ settings, call, computer: 'Mac', ask, log: entry => logged.push(entry), now: () => new Date(NOW) });
-  assert.deepEqual(logged.find(entry => entry.did === 'model gave no answer').why, { first: 'exit 1: You have hit your weekly limit', second: 'ran out of time' });
+// The previous six positive automatic-pass fixtures remain in Git history. Their
+// effects are no longer authorized, including exact-job reads, close/digest writes,
+// attached-file and transcript reads, model calls and retries.
+test('retired automatic triage refuses every old invocation before inspecting or acting on caller input', async () => {
+  const untouched = new Proxy({}, { get() { assert.fail('retired triage inspected input'); }, ownKeys() { assert.fail('retired triage enumerated input'); } });
+  for (const input of [undefined, untouched]) {
+    await assert.rejects(runTriage(input), /Dedicated task taker retired/);
+  }
 });

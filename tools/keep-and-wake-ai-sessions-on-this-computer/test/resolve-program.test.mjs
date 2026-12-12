@@ -112,60 +112,12 @@ test('a chat whose AI is not installed waits: its work is not claimed for anothe
   assert.equal(resumed.start[0].mode, 'chat');
 });
 
-test('a pass whose chosen AI has no program runs the next AI, and the card says what is missing', async t => {
-  const folder = scratch(t, 'next');
-  const calls = [];
-  const spawned = [];
-  const call = async (path, body) => {
-    calls.push([path, body]);
-    if (path === '/handoffs/open-page') return { work: [job('h1')], agents: [], next_after: null };
-    if (path === '/handoffs/take') return { handoff: { handoff_id: 'h1' } };
-    if (path === '/handoffs/read') return { handoff: { handoff_id: 'h1', state: 'taken', taken_by: 'take-open-work-mac', generation: 1 } };
-    return {};
-  };
-  const spawnRun = (command, args, options) => {
-    spawned.push([command, ...args]);
-    assert.ok(options.env.PATH.includes('/opt/homebrew/bin'), 'the started program is given the folders the data names');
-    return { pid: process.pid, on: (name, fn) => { if (name === 'close') setTimeout(() => fn(0), 5); } };
-  };
-  const locate = name => (name === 'claude' ? '/fake/bin/claude' : null);
-  const pass = await runPass({ locate, settings: { ...settings, ai_order: ['codex', 'claude'], state_folder: folder }, call, computer: 'Mac', spawnRun, now: () => new Date(NOW) });
-  assert.deepEqual(pass.started, ['h1']);
-  assert.deepEqual(spawned.map(([command]) => command), ['/fake/bin/claude']);
-  await Promise.all(pass.runs);
-  const card = calls.filter(([p]) => p === '/agents/publish').at(-1)[1];
-  assert.equal(card.name, 'Claude Code on Mac');
-  assert.equal(card.capacity.trouble[0].ai, 'codex');
-  assert.match(card.description, /Codex: codex is not installed where Trillion looks \(/);
-  assert.match(JSON.parse(fs.readFileSync(path.join(folder, 'trouble.json'), 'utf8')).codex.what, /^codex is not installed where Trillion looks \(/);
-  assert.equal(fs.existsSync(path.join(folder, 'resting.json')), false, 'a missing program is not a usage limit: nothing rests');
+// The dedicated pass is retired. Program discovery and explicit helper choice above stay tested.
+test('retired pass refuses even when an AI program is available, without touching its caller or state', async t => {
+  const folder = scratch(t, 'retired');
+  const before = fs.readdirSync(folder);
+  let calls = 0;
+  await assert.rejects(runPass({ settings: { ...settings, state_folder: folder }, locate: () => '/fake/bin/claude', call: async () => { calls++; throw new Error('unexpected account call'); }, spawnRun: () => { calls++; throw new Error('unexpected spawn'); } }), /Dedicated task taker retired/);
+  assert.equal(calls, 0);
+  assert.deepEqual(fs.readdirSync(folder), before);
 });
-
-test('with no AI\'s program found anywhere, nothing is claimed or taken, and the card names what is missing', async t => {
-  const folder = scratch(t, 'none');
-  const calls = [];
-  const call = async (path, body) => {
-    calls.push([path, body]);
-    if (path === '/handoffs/open-page') return { work: [job('h1')], agents: [], next_after: null };
-    return {};
-  };
-  const pass = await runPass({ locate: () => null, settings: { ...settings, ai_order: ['codex'], state_folder: folder }, call, computer: 'Mac', spawnRun: () => { throw new Error('nothing should be started'); }, now: () => new Date(NOW) });
-  assert.deepEqual(pass.started, []);
-  assert.equal(pass.left['no chosen AI is installed here'], 1);
-  assert.equal(calls.some(([p]) => p === '/handoffs/take'), false, 'no job is taken for an AI that cannot run');
-  const card = calls.filter(([p]) => p === '/agents/publish').at(-1)[1];
-  assert.match(card.description, /Codex: codex is not installed where Trillion looks \(/);
-});
-
-test('the card clears once the program is found', async t => {
-  const folder = scratch(t, 'cleared');
-  fs.writeFileSync(path.join(folder, 'trouble.json'), JSON.stringify({ codex: { at: NOW, what: programMissingWords('codex') } }));
-  const calls = [];
-  const call = async (path, body) => { calls.push([path, body]); return path === '/handoffs/open-page' ? { work: [], agents: [], next_after: null } : {}; };
-  const before = { ...settings, ai_order: ['codex'], state_folder: folder, trouble: { codex: { at: NOW, what: programMissingWords('codex') } } };
-  await runPass({ locate: name => `/fake/bin/${name}`, settings: before, call, computer: 'Mac', spawnRun: () => { throw new Error('nothing to start'); }, now: () => new Date(NOW) });
-  const card = calls.filter(([p]) => p === '/agents/publish').at(-1)[1];
-  assert.equal(card.capacity.trouble, undefined);
-  assert.equal(JSON.parse(fs.readFileSync(path.join(folder, 'trouble.json'), 'utf8')).codex, undefined);
-});
-
