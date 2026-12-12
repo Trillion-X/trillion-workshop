@@ -5,6 +5,8 @@
       "run": [
         "node",
         "--test",
+        "--test-reporter=spec",
+        "--test-reporter-destination={out}/xcodegen-user.log",
         "tools/build-xcode-artifacts/test/xcodegen-user.test.mjs",
         "tools/build-xcode-artifacts/test/without-nulls.test.mjs",
         "tools/build-xcode-artifacts/test/fresh-node-dependencies.test.mjs"
