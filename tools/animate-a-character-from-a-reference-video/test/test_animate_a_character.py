@@ -485,6 +485,18 @@ class CharacterTransformTests(unittest.TestCase):
             self.assertTrue((other / "control").is_symlink())
             self.assertFalse((other / "out-frames").exists())
 
+    def test_model_segment_requires_the_exact_picture_grid(self):
+        from PIL import Image
+        pictures = [Image.new("RGB", (64, 48)) for _ in range(5)]
+        a.check_model_segment(pictures, 2, 5, (64, 48))
+        with self.assertRaisesRegex(a.Refusal, "segment 2 returned 4 frames"):
+            a.check_model_segment(pictures[:-1], 2, 5, (64, 48))
+        for bad in (None, Image.new("RGB", (48, 64)), Image.new("L", (64, 48)),
+                    Image.new("RGBA", (64, 48))):
+            with self.subTest(bad=bad):
+                with self.assertRaisesRegex(a.Refusal, "segment 2 frame 3 must be an RGB picture"):
+                    a.check_model_segment(pictures[:3] + [bad] + pictures[4:], 2, 5, (64, 48))
+
     def test_decoded_frame_grid_refuses_wrong_size_count_and_unreadable(self):
         from PIL import Image
         with tempfile.TemporaryDirectory() as directory:

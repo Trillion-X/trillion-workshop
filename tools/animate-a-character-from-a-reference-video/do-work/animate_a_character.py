@@ -467,6 +467,16 @@ def encode(folder, rate, out, *, verify=None):
 
 # ---------- the model ----------
 
+def check_model_segment(frames, segment_index, length, size):
+    """A correctly timed encoder cannot repair a wrongly shaped model frame."""
+    from PIL import Image
+    if len(frames) != length:
+        raise Refusal(f"segment {segment_index} returned {len(frames)} frames for {length}")
+    for i, frame in enumerate(frames):
+        if not isinstance(frame, Image.Image) or frame.size != size or frame.mode != "RGB":
+            raise Refusal(f"segment {segment_index} frame {i} must be an RGB picture on model grid {size}")
+
+
 def component_folder(model_dir, components_dir, name):
     """Where a pipeline part is read: model_dir/name, else components_dir/name (the 14B download leaves out the text
     encoder, tokenizer and VAE, which are byte-identical to the 1.3B's)."""
@@ -637,6 +647,8 @@ def run(request):
     if s["max_frames"]:
         frames = frames[: int(s["max_frames"])]
     n = len(frames)
+    # Validate segmentation before any model is loaded or asked to generate.
+    plan = segment_plan(n, int(s["segment_frames"]), int(s["overlap_frames"]))
 
     by_index = {f["i"]: f["kp"] for f in pose_frames}
     min_conf = float(s.get("min_confidence", 0.3))
@@ -709,7 +721,6 @@ def run(request):
     load_s = time.time() - t0
     reference = Image.open(request["reference_image"]).convert("RGB")
     made = [None] * n
-    plan = segment_plan(n, int(s["segment_frames"]), int(s["overlap_frames"]))
     segments = []
     for k, (start, length, keep) in enumerate(plan):
         t1 = time.time()
@@ -728,8 +739,7 @@ def run(request):
                       conditioning_scale=float(s["conditioning_scale"]),
                       generator=torch.Generator(device="cpu").manual_seed(int(s["seed"]) + (k if s["seed_per_segment"] else 0)),
                       output_type="pil").frames[0]
-        if len(result) != length:
-            raise Refusal(f"segment {k} returned {len(result)} frames for {length}")
+        check_model_segment(result, k, length, (gw, gh))
         for j, i in enumerate(idx):
             if j >= keep and made[i] is None:
                 made[i] = result[j]
