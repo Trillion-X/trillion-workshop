@@ -17,17 +17,18 @@ const plainObject = value => value !== null && typeof value === 'object' && !Arr
 const placeAddress = (postId, accountId) => `post:${postId}:${accountId}`;
 const firstLine = text => (typeof text === 'string' ? text.trim().split('\n')[0].slice(0, 120) : '');
 
-// Each place a post was published to, as the published row the join reads.
-function publishedRows(post) {
-  return Object.entries(post.deliveries ?? {}).filter(([, delivery]) => delivery?.status === 'posted' && delivery.platform_post_id)
+// Each place a post was published to, as the published row the join reads. Historical deliveries retain their
+// media_id and post_url fields; reading their identity does not rewrite those accepted delivery records.
+function publishedRows(post, postId) {
+  return Object.entries(post.deliveries ?? {}).filter(([, delivery]) => delivery?.status === 'posted' && (delivery.platform_post_id ?? delivery.media_id))
     .map(([accountId, delivery]) => ({
-      address: placeAddress(post.post_id, accountId),
+      address: placeAddress(postId, accountId),
       role: 'accepted_publish_statuses',
       payload: {
-        kind: 'generic.action-state-event', state: 'published', intent_id: post.post_id, destination_id: accountId,
-        title: firstLine(post.caption) || null, observed_at: post.sent_at ?? post.updated_at ?? null,
+        kind: 'generic.action-state-event', state: 'published', intent_id: postId, destination_id: accountId,
+        title: firstLine(post.caption) || null, observed_at: delivery.sent_at ?? post.sent_at ?? post.updated_at ?? null,
         ...(post.project_id ? { project_id: post.project_id } : {}),
-        external_result: { remote_content_id: delivery.platform_post_id, ...(delivery.url ? { remote_url: delivery.url } : {}), service_connection_ref: accountId },
+        external_result: { remote_content_id: delivery.platform_post_id ?? delivery.media_id, ...((delivery.url ?? delivery.post_url) ? { remote_url: delivery.url ?? delivery.post_url } : {}), service_connection_ref: accountId },
       },
     }));
 }
@@ -62,11 +63,13 @@ export async function seeHowEachPostDid(input = {}) {
   const wanted = post_ids ? new Set(post_ids) : null;
   const published = [];
   for (const record of recordsOfType(records, KIND)) {
-    if (record.value && (!wanted || wanted.has(record.value.post_id))) published.push(...publishedRows(record.value));
+    const postId = record.value?.post_id ?? record.id;
+    if (record.value && (!wanted || wanted.has(postId))) published.push(...publishedRows(record.value, postId));
   }
   const rows = readPostPerformanceAttributionRows([...published, ...observations.map(observationRow), ...visits.map(visitRow), ...conversions.map(conversionRow)]);
   const posts = rows.map(({ payload }) => {
-    const place = published.find(row => row.address === payload.evidence.publish_status_ref || row.payload.external_result.remote_content_id === payload.remote_content_id);
+    // The join has already settled the exact published record. Provider IDs can collide across accounts.
+    const place = published.find(row => row.address === payload.evidence.publish_status_ref);
     return {
       post_id: payload.intent_id, account_id: place?.payload.destination_id ?? null, title: payload.title,
       platform_post_id: payload.remote_content_id, url: payload.remote_url ?? null, metrics: payload.metrics,
