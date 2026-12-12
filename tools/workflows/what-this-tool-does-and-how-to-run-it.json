@@ -2406,8 +2406,8 @@
         "id": "tool:workflow-run-cancel",
         "label": "Withdraw waiting tasks from a workflow run",
         "status": "active",
-        "job": "Withdraw one workflow run's waiting-step tasks so their later answers are refused",
-        "description": "Give run_key (the run's key, from show), caller (the run's starter), database (the person's database the run is in), and why (optional). Answers result {run_key, withdrawn: the number of waiting tasks withdrawn}. The holder check runs before any change. Only that run's unfinished tasks are withdrawn. No engine cancellation is requested; this tool does not cancel or resume the engine run. Runs on the person's own computer through the run's door.",
+        "job": "Stop one workflow run for good: withdraw its waiting-step tasks and mark its parked wf_runs row cancelled with the reason",
+        "description": "Give run_key (the run's key, from show), caller (the run's starter), database (the person's database the run is in), and why (optional). Answers result {run_key, withdrawn: the number of waiting tasks withdrawn, run_row: 'cancelled' when the run's wf_runs row was paused or started and is now cancelled with the reason kept, 'already-ended' when the row was not parked (it is never rewritten), 'no-row' when the database has no wf_runs row for the run}. The holder check runs before any change; a run with no waiting task left (its tasks were withdrawn earlier) is checked against the starter on its wf_runs row. Only that run's unfinished tasks are withdrawn. The Withdrawn status is kept in the database's task_statuses first (no change when it is there). No engine cancellation is requested; this tool does not cancel or resume the engine run, and marks the run's wf_runs row cancelled with its reason. Runs on the person's own computer through the run's door.",
         "input_schema": {
           "type": "object",
           "required": [
@@ -2439,7 +2439,8 @@
           "type": "object",
           "required": [
             "run_key",
-            "withdrawn"
+            "withdrawn",
+            "run_row"
           ],
           "properties": {
             "run_key": {
@@ -2447,6 +2448,13 @@
             },
             "withdrawn": {
               "type": "integer"
+            },
+            "run_row": {
+              "enum": [
+                "cancelled",
+                "already-ended",
+                "no-row"
+              ]
             }
           }
         },
