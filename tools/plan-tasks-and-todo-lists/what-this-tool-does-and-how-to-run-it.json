@@ -2610,8 +2610,12 @@
             "id": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 200,
-              "description": "The exact existing record:calendar-task identity."
+              "maxLength": 4096,
+              "anyOf": [
+                {"maxLength": 200},
+                {"pattern": "^record:calendar-task:step-"}
+              ],
+              "description": "The exact existing record:calendar-task identity. Ordinary IDs remain limited to 200 characters; longer native waiting-step IDs require the original stored event envelope at the pure move owner."
             },
             "claim_key": {
               "type": "string",

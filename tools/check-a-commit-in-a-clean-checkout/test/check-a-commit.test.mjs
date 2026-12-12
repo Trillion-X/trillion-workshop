@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { checkACommit, filled } from '../do-work/check-a-commit.mjs';
 
 const env = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 'Maker', GIT_AUTHOR_EMAIL: 'maker@example.com', GIT_COMMITTER_NAME: 'Maker', GIT_COMMITTER_EMAIL: 'maker@example.com' };
@@ -88,12 +88,35 @@ test('a step past its seconds is stopped', async () => {
 test('a second commit replaces the first checkout, so one stays, and its own steps run', async () => {
   const p = project();
   const first = p.commit('one\n', [{ id: 'read', run: node('') }]);
-  await run(p, first);
+  const previous = await run(p, first);
+  const checkouts = join(p.clone, 'checkouts');
+  const finderEntry = join(checkouts, '.DS_Store');
+  writeFileSync(finderEntry, 'unrelated');
   const second = p.commit('two\n', [{ id: 'read-two', run: node("process.stdout.write(require('fs').readFileSync('page.txt','utf8'))") }]);
   const got = await run(p, second);
   assert.deepEqual(got.steps.map(step => [step.id, step.last_lines]), [['read-two', ['two']]]);
-  assert.deepEqual(readdirSync(join(p.clone, 'checkouts')), [second]);
-  assert.ok(!existsSync(join(p.clone, 'checkouts', first)));
+  assert.equal(git(got.checkout, 'rev-parse', 'HEAD'), second);
+  assert.equal(git(got.checkout, 'rev-parse', '--git-common-dir'), '.git');
+  assert.deepEqual(readdirSync(checkouts).sort(), ['.DS_Store', basename(got.checkout)].sort());
+  assert.equal(readFileSync(finderEntry, 'utf8'), 'unrelated');
+  assert.ok(!existsSync(previous.checkout));
+});
+
+test('overlapping checks of the same commit keep independent source and output', async () => {
+  const p = project();
+  const commit = p.commit('one\n', [
+    { id: 'read', run: node("setTimeout(() => console.log(require('fs').readFileSync('page.txt','utf8').trim()), 200)") },
+  ]);
+  const input = { repo: p.origin, commit, clone_folder: p.clone, out_folder: p.out, steps_file: STEPS };
+  const then = { now: () => 0 };
+  const [first, second] = await Promise.all([checkACommit(input, then), checkACommit(input, then)]);
+  for (const result of [first, second]) {
+    assert.equal(result.ok, true, JSON.stringify(result));
+    assert.deepEqual(result.steps[0].last_lines, ['one']);
+    assert.equal(git(result.checkout, 'rev-parse', 'HEAD'), commit);
+  }
+  assert.notEqual(first.checkout, second.checkout);
+  assert.notEqual(first.out, second.out);
 });
 
 test('steps in the input are refused by name before anything is fetched: the commit says how it is checked', async () => {

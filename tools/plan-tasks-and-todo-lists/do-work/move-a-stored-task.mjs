@@ -22,7 +22,9 @@ export function checkedInput(input) {
   }
   if (!/^[a-z_][a-z0-9_]{0,62}$/.test(input.database ?? '')) throw new Error('database must name the existing task database.');
   if (!word(input.as, 200)) throw new Error('as must name the actual registered actor.');
-  if (!word(input.id, 200) || !input.id.startsWith('record:calendar-task:')) throw new Error('id must name one existing calendar task.');
+  // Only the pure move owner may validate a native event envelope and authorize a move.
+  const nativeCandidate = word(input.id, 4096) && input.id.startsWith('record:calendar-task:step-') && !/[\x00-\x1f\x7f]/.test(input.id);
+  if ((!word(input.id, 200) && !nativeCandidate) || !input.id.startsWith('record:calendar-task:')) throw new Error('id must name one existing calendar task.');
   if (!/^[A-Za-z0-9._:-]{1,200}$/.test(input.claim_key ?? '')) throw new Error('claim_key must be the stable key of this logical take, reused unchanged after an uncertain reply.');
   if (input.action !== undefined && !/^[a-z][a-z-]{0,40}$/.test(input.action)) throw new Error('action must name one action of task-moves.json; absent means take.');
   for (const field of MOVE_WORDS) if (input[field] !== undefined && !word(input[field], 4000)) throw new Error(`${field} must be one line of words of at most 4000 characters.`);

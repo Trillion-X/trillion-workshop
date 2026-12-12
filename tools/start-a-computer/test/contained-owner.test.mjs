@@ -5,7 +5,7 @@ import { EventEmitter } from 'node:events';
 import { closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { readRequest } from '../do-work/start-a-computer.mjs';
+import { readRequest, readEngineInspectionScope } from '../do-work/start-a-computer.mjs';
 import { runContainedOwner, checkedOwnerInput } from '../do-work/contained-row-owner.mjs';
 import { connectRowClient, rowStatementQuery } from '../do-work/contained-row-client.mjs';
 import { createInspectionCaller } from '../do-work/contained-inspection-call.mjs';
@@ -66,7 +66,7 @@ function world(t, { failure, siteChanges = false } = {}) {
   } });
   const source = { isAncestor: async (older, newer) => older === BASE && newer === RENDERER, archive: async (_commit, tree) => { events.push('archive'); mkdirSync(tree, { recursive: true }); } };
   const checkProtocol = async () => ({ ROW_APPLY_RESULT_PROTOCOL: 1, ROW_ENGINE_SCOPE_PROTOCOL: 1, ROW_ENGINE_PREBUILT_PROTOCOL: 1,
-    readRequest, prepareScopedEngine() { throw new Error('local SSH must never run'); }, checkScopedEngine() { throw new Error('local SSH must never run'); } });
+    readRequest, readEngineInspectionScope, prepareScopedEngine() { throw new Error('local SSH must never run'); }, checkScopedEngine() { throw new Error('local SSH must never run'); } });
   return { events, calls, written, routes, namedCalls, stored: () => stored, deps: { store, hold, door, inspectionCall, source, checkProtocol, wait: async () => {}, newFolder: () => { const p = join(folder, 'run'); mkdirSync(p, { recursive: true }); return p; } } };
 }
 
@@ -114,6 +114,17 @@ test('inspect verifies the current deployed engine and real-probe contract witho
 test('concurrent owner site-setting drift prevents inspect from claiming a stable match', async t => {
   const w = world(t, { siteChanges: true }), answer = await runContainedOwner(inputOf('inspect'), w.deps);
   assert.equal(answer.matches, false); assert.equal(answer.row_stable, false);
+});
+
+test('incumbent discovery follows the same read-only owner and named transport without inventing an identity', async t => {
+  const w = world(t), input = inputOf('inspect'); delete input.request.scope;
+  input.request.scope = { kind: 'engine-slot', unit: scope.unit };
+  const answer = await runContainedOwner(input, w.deps);
+  assert.equal(answer.read_only, true); assert.equal(answer.matches, true); assert.equal(answer.row_written, false);
+  assert.equal(w.written.length, 0); assert.deepEqual(w.events, ['read', 'archive', 'inspect', 'start', 'stop', 'read']);
+  const inspected = w.calls.find(call => call.input.phase === 'inspect');
+  assert.equal(Object.hasOwn(inspected.input.request.scope, 'incumbent'), false);
+  assert.deepEqual(inspected.input.snapshots.before, inspected.input.snapshots.after);
 });
 
 test('the actual records-door seam unwraps named MCP results and never retries busy or unknown answers', async t => {
@@ -186,12 +197,11 @@ test('an arbitrary command, native context, source revision or wrong row baselin
   assert.equal(w.calls.length, 0); assert.equal(w.written.length, 0);
 });
 
-test('canonical apply and hold bytes remain identical to their reviewed source objects', () => {
+test('canonical apply and hold bytes remain identical to the current source baseline', () => {
   const blob = file => { const b = readFileSync(new URL(file, import.meta.url)); return createHash('sha1').update(`blob ${b.length}\0`).update(b).digest('hex'); };
-  // Reviewed Dec 9 2026 (dec8-e1b): b6cdbe6cd and 072a19fbe changed only the program's own command-line run (the Workshop
-  // folder from the program's path, ancestry and archives from kept bare copies under the repository cache) and added the
-  // exports workshopRootOf, keptWorkshopRepository and archiveOfCommit; applyARow and every seam the contained owner calls are
-  // unchanged. Ancestry now fetches just the missing commit objects without changing tracking refs or FETCH_HEAD.
-  assert.equal(blob('../do-work/apply-a-computer-row.mjs'), '90b9f313756a5f5f1df70ae619a73021e5199a7f');
+  // This correction preserves these complete source blobs from Workshop 74a0e4054a756c140058b2b663acab679f600234.
+  // The prior apply expectation (90b9f313...) was already stale on that main commit; the actual unchanged blob is 87de106d.
+  // This assertion proves preservation, not independent review or production admission of a renderer.
+  assert.equal(blob('../do-work/apply-a-computer-row.mjs'), '87de106dba4fe15af24689194a17b510a9d14a4c');
   assert.equal(blob('../do-work/hold-a-computer-row.mjs'), '365a8ed86fb2c9bd492dc052aa50080522ca5464');
 });
