@@ -31,7 +31,10 @@
         "--test",
         "--test-concurrency=1",
         "tools/social-posts/test/settings-at-send-boundary.test.mjs",
-        "tools/social-posts/test/send-a-post.test.mjs"
+        "tools/social-posts/test/send-a-post.test.mjs",
+        "tools/social-posts/test/publish-by-format.test.mjs",
+        "tools/social-posts/test/publish-uncertain.test.mjs",
+        "tools/social-posts/test/publish-http-unknown.test.mjs"
       ],
       "seconds": 180
     }

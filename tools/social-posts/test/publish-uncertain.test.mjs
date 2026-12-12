@@ -23,28 +23,32 @@ function graphWithLostPublish({ missingId = false, story = false } = {}) {
   return { calls, send };
 }
 
-test('a lost main publish response requires readback and retains its container', async () => {
-  const graph = graphWithLostPublish();
-  const outcome = await publishByFormat({ format: 'reel', options, media, send: graph.send, sleep: async () => {} });
-  assert.equal(outcome.state, 'unknown');
-  assert.equal(outcome.delivery.container_id, 'container-1');
-  assert.match(outcome.diagnostic, /read.*back|readback/i);
-  assert.equal(graph.calls.filter(call => call.path.endsWith('/media_publish')).length, 1);
-});
+for (const graduationStrategy of ['MANUAL', 'SS_PERFORMANCE']) {
+  const settings = { trial_params: { graduation_strategy: graduationStrategy } };
 
-test('a main publish response without an id retains the container for readback', async () => {
-  const graph = graphWithLostPublish({ missingId: true });
-  const outcome = await publishByFormat({ format: 'reel', options, media, send: graph.send, sleep: async () => {} });
-  assert.equal(outcome.state, 'unknown');
-  assert.equal(outcome.delivery.container_id, 'container-1');
-});
+  test(`a lost main publish response requires readback and retains its container (${graduationStrategy})`, async () => {
+    const graph = graphWithLostPublish();
+    const outcome = await publishByFormat({ format: 'reel', settings, options, media, send: graph.send, sleep: async () => {} });
+    assert.equal(outcome.state, 'unknown');
+    assert.equal(outcome.delivery.container_id, 'container-1');
+    assert.match(outcome.diagnostic, /read.*back|readback/i);
+    assert.equal(graph.calls.filter(call => call.path.endsWith('/media_publish')).length, 1);
+  });
 
-test('a lost cover story publish response preserves the main result and the uncertain story container', async () => {
-  const graph = graphWithLostPublish({ story: true });
-  const outcome = await publishByFormat({ format: 'reel', options, media, cover: 'https://files.example.test/cover.jpg', send: graph.send, sleep: async () => {} });
-  assert.equal(outcome.state, 'published');
-  assert.equal(outcome.post.postId, 'published-main');
-  assert.equal(outcome.delivery.cover_story.state, 'unknown');
-  assert.equal(outcome.delivery.cover_story.container_id, 'container-2');
-  assert.equal(graph.calls.filter(call => call.path.endsWith('/media_publish')).length, 2);
-});
+  test(`a main publish response without an id retains the container for readback (${graduationStrategy})`, async () => {
+    const graph = graphWithLostPublish({ missingId: true });
+    const outcome = await publishByFormat({ format: 'reel', settings, options, media, send: graph.send, sleep: async () => {} });
+    assert.equal(outcome.state, 'unknown');
+    assert.equal(outcome.delivery.container_id, 'container-1');
+  });
+
+  test(`a lost cover story publish response preserves the main result and the uncertain story container (${graduationStrategy})`, async () => {
+    const graph = graphWithLostPublish({ story: true });
+    const outcome = await publishByFormat({ format: 'reel', settings, options, media, cover: 'https://files.example.test/cover.jpg', send: graph.send, sleep: async () => {} });
+    assert.equal(outcome.state, 'published');
+    assert.equal(outcome.post.postId, 'published-main');
+    assert.equal(outcome.delivery.cover_story.state, 'unknown');
+    assert.equal(outcome.delivery.cover_story.container_id, 'container-2');
+    assert.equal(graph.calls.filter(call => call.path.endsWith('/media_publish')).length, 2);
+  });
+}
