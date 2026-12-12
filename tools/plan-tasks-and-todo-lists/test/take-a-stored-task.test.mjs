@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { runRow } from '../../../test-helpers/run-a-row.mjs';
 import { packageFilesByRow } from '../../../test-helpers/tool-row-imports.mjs';
-import { checkedInput, takeStoredTask } from '../do-work/take-a-stored-task.mjs';
+import { checkedInput, takeStoredTask, takeStoredTaskAndClose } from '../do-work/take-a-stored-task.mjs';
 import { readFor, runTaskMove } from '../run-a-task-move.mjs';
 import { takeATask } from '../task-moves.mjs';
 
@@ -140,4 +140,30 @@ test('the real packaged CLI loads and refuses a caller SQL override before any o
   assert.equal(result.code, 1);
   assert.match(result.stderr, /Only computer, database, as, id and claim_key/);
   assert.equal(result.calls.length, 0);
+});
+
+test('the claim receipt waits for its reader to close after the verified write', async () => {
+  const store = account();
+  let closed = false;
+  store.deps.close = async () => { await new Promise(resolve => setTimeout(resolve, 10)); closed = true; };
+  const result = await takeStoredTaskAndClose(request, store.deps);
+  assert.equal(result.claimed, true);
+  assert.equal(closed, true);
+});
+
+test('a refused claim still closes its owned reader', async () => {
+  const store = account();
+  store.rows.delete(actor);
+  let closed = false;
+  store.deps.close = async () => { closed = true; };
+  await assert.rejects(takeStoredTaskAndClose(request, store.deps), /registered record/);
+  assert.equal(closed, true);
+  assert.equal(store.written(), 0);
+});
+
+test('an abnormal reader shutdown cannot be returned as a successful receipt', async () => {
+  const store = account();
+  store.deps.close = async () => { throw new Error('reader did not close cleanly'); };
+  await assert.rejects(takeStoredTaskAndClose(request, store.deps), /did not close cleanly/);
+  assert.equal(store.written(), 1, 'the caller must reconcile the canonical write after a failed shutdown');
 });

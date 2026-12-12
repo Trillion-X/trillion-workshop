@@ -80,7 +80,7 @@ export async function ownerDependencies(database) {
   const reader = sql.sqlReader();
   if (!reader) throw new Error('The existing SQL owner has no configured local reader on this computer.');
   const ask = sql.keptReader(reader);
-  return { ...transport, takeATask: moves.takeATask, runSql: async (statement, params) => {
+  return { ...transport, takeATask: moves.takeATask, close: () => ask.close(), runSql: async (statement, params) => {
     // sql_here owns private credential access, transaction commit and its normal database checks.
     const answer = await ask({ database, sql: statement, params });
     if (answer.exit_code !== 0 || !Array.isArray(answer.result?.rows)) {
@@ -88,6 +88,12 @@ export async function ownerDependencies(database) {
     }
     return answer.result.rows;
   } };
+}
+
+/** Finish the reader before returning a receipt, including when a claim refuses. */
+export async function takeStoredTaskAndClose(input, dependencies) {
+  try { return await takeStoredTask(input, dependencies); }
+  finally { await dependencies.close(); }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -98,7 +104,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       if (Buffer.byteLength(raw) > 16384) throw new Error('A stored-task claim accepts only bounded identifiers.');
     }
     const request = checkedInput(JSON.parse(raw));
-    const result = await takeStoredTask(request, await ownerDependencies(request.database));
+    const result = await takeStoredTaskAndClose(request, await ownerDependencies(request.database));
     process.stdout.write(JSON.stringify(result) + '\n');
   } catch (error) {
     process.stderr.write(JSON.stringify({ error: String(error.message).slice(0,2000) }) + '\n');
