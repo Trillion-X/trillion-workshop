@@ -33,7 +33,11 @@ try {
     console.log(JSON.stringify({ result }));
   }
 } catch (error) {
-  console.log(JSON.stringify({ ...fieldsOf(error), error: error?.message ?? String(error) }));
+  const line = JSON.stringify({ ...fieldsOf(error), error: error?.message ?? String(error) });
+  console.log(line);
+  // The native caller chooses stderr on failure when a dependency has already warned there. Repeat the same filtered
+  // refusal so that warning cannot hide it, preserving its message and fields for callers with or without warnings.
+  console.error(line);
   process.exitCode = 1;
 }
 
