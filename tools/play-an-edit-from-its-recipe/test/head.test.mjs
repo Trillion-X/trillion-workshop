@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { readMadeFrom } from '../../content-identity/read-data/made-from.mjs';
-import { cacheOfPiece, checkState, keptPreviewOf, progressOf, runIdOf, sourceMessagesOf, timeOfUuid7, labelOfPiece, nameOfPiece, notePreviewOf, openVersion, piecesOfRows, previewOfVersion, startPlayer, readLabel } from '../do-work/play-an-edit.mjs';
+import { cacheOfPiece, checkState, newestPreviewOf, stillFilterOf, stillOfVersion, keptPreviewOf, progressOf, runIdOf, sourceMessagesOf, timeOfUuid7, labelOfPiece, nameOfPiece, notePreviewOf, openVersion, piecesOfRows, previewOfVersion, startPlayer, readLabel } from '../do-work/play-an-edit.mjs';
 import { EDIT_PATH, readHead } from '../do-work/head.mjs';
 import { startStream } from '../do-work/files-road.mjs';
 
@@ -817,4 +819,27 @@ test('the page script parses: one name declared twice in a view stops the whole 
   const script = html.split('<script type="module">')[1].split('</script>')[0];
   // The module's own top-level awaits are taken out; the rest is compiled as one async function body, as the browser compiles it.
   assert.doesNotThrow(() => new Function(`return async () => {${script.replace(/^if \(named\.piece[^\n]*$/m, '')}}`));
+});
+
+test('a tile with no preview of its head shows a still: the first clip framed as the edit frames it, else an earlier preview', async () => {
+  assert.equal(stillFilterOf({ crop: { x: 1, y: 2, w: 300, h: 400 }, grade: 'lut3d=file=a.cube' }), 'crop=300:400:1:2,lut3d=file=a.cube,scale=-2:540,format=yuvj420p');
+  assert.equal(stillFilterOf({}), 'scale=-2:540,format=yuvj420p');
+  const folder = mkdtempSync(join(tmpdir(), 'still-'));
+  try {
+    assert.equal(newestPreviewOf(folder), null);
+    await assert.rejects(stillOfVersion({ piece: 'p', cache: folder, ref: hex('a') }, { readHead: async () => { throw new Error('read allowance spent'); } }), /read allowance spent/, 'with no clip and no earlier preview there is no still, and the reason is kept');
+    execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=c=red:s=64x96:d=0.2', '-pix_fmt', 'yuv420p', join(folder, `flat-${'b'.repeat(8)}.mp4`)]);
+    assert.ok(newestPreviewOf(folder).endsWith(`flat-${'b'.repeat(8)}.mp4`));
+    const still = await stillOfVersion({ piece: 'p', cache: folder, ref: hex('a') }, { readHead: async () => { throw new Error('read allowance spent'); } });
+    assert.ok(still.endsWith(`still-1f-${'a'.repeat(64)}.jpg`) && statSync(still).size > 0);
+    assert.ok(!readdirSync(folder).some(name => /\.\d+\.jpg/.test(name)), 'nothing is left under a pending name');
+    assert.equal(await stillOfVersion({ cache: folder, ref: hex('a') }, {}), still, 'made once: the kept still is answered again');
+  } finally { rmSync(folder, { recursive: true, force: true }); }
+});
+
+test('no words under a home tile: the name is the link\'s accessible name only', () => {
+  const html = readFileSync(new URL('../do-work/player.html', import.meta.url), 'utf8');
+  const tile = html.split('<template id="tile">')[1].split('</template>')[0];
+  assert.ok(!/<h[1-6]|class="name"/.test(tile), 'the tile template holds no visible name');
+  assert.match(html, /link\.setAttribute\('aria-label', item\.name\)/);
 });
