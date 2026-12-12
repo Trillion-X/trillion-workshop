@@ -95,6 +95,7 @@ test('real XcodeGen refuses the missing value and the same lane generates the pr
 require 'open3'
 def sh(*args, **options)
   output, status = Open3.capture2e(*args)
+  output.force_encoding(Encoding::UTF_8)
   raise output unless status.success?
   output
 end
