@@ -113,4 +113,3 @@ test('an initial version read failure waits for an explicit retry of the same re
   assert.equal(await pending, choices);
   assert.equal(attempts, 3); assert.equal(retry.hidden, true);
 });
-

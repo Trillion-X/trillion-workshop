@@ -93,4 +93,3 @@ test('final byte ranges keep their requested identity across a head move, and re
     await db.close(); rmSync(folder, { recursive: true, force: true });
   }
 });
-
