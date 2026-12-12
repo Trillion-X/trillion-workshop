@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { readMadeFrom } from '../../content-identity/read-data/made-from.mjs';
-import { cacheOfPiece, keptPreviewOf, labelOfPiece, nameOfPiece, notePreviewOf, openVersion, piecesOfRows, previewOfVersion, startPlayer, readLabel } from '../do-work/play-an-edit.mjs';
+import { cacheOfPiece, checkState, keptPreviewOf, progressOf, runIdOf, sourceMessagesOf, timeOfUuid7, labelOfPiece, nameOfPiece, notePreviewOf, openVersion, piecesOfRows, previewOfVersion, startPlayer, readLabel } from '../do-work/play-an-edit.mjs';
 import { EDIT_PATH, readHead } from '../do-work/head.mjs';
 import { startStream } from '../do-work/files-road.mjs';
 
@@ -775,4 +775,46 @@ test('behind a door on another computer every request needs a session pass the s
     assert.equal(JSON.parse(written[0][2]).sender, 'reviewer-one');
     assert.equal((await fetch(`${url}head`, { method: 'POST', headers: { ...signed, 'X-Forwarded-For': '203.0.113.9' }, body: '{}' })).status, 403);
   } finally { server.closeAllConnections(); server.close(); }
+});
+
+test('where a version is in its making: each required check by its newest verdict, the runs that made and checked it, every version and every comment', async () => {
+  assert.equal(checkState({ passed: true }), 'passed');
+  assert.equal(checkState({ passed: null }), 'not-reached');
+  assert.equal(checkState({ passed: false, status: 'not-run' }), 'not-run');
+  assert.equal(checkState({ passed: false, status: 'failed' }), 'failed');
+  assert.equal(runIdOf('/Users/x/.trillion/otfh/runs/1795574956-47809501412000-workflow_publish-swing-clips'), '1795574956-47809501412000-workflow_publish-swing-clips');
+  assert.equal(runIdOf('not a run'), null);
+  assert.equal(timeOfUuid7('msg_01a2623f-9e29-72c0-9562-0dda16f9b10e'), new Date(parseInt('01a2623f9e29', 16)).toISOString());
+  assert.equal(timeOfUuid7('msg_01a2623f-9e29-42c0-9562-0dda16f9b10e'), null, 'only a UUIDv7 carries its time');
+  assert.deepEqual(sourceMessagesOf({ source_message: 'a', follow_up_source_message: 'b', other: 'c', recovery_source_message: 3 }), ['a', 'b']);
+  const asked = [];
+  const ask = async (database, sql, params) => {
+    asked.push({ database, sql, params });
+    if (/from versions v where v.thing/.test(sql)) return [{ id: hex('b'), piece_id: 'thing:ethos:piece:p', note: { original_edit_run: '1-2-workflow_make-one-piece-edit' }, made_at: '2026-12-11T18:00:00Z' }];
+    if (/piece_required_checks/.test(sql)) return [
+      { check_id: 'breath-between-cuts', passed: true, run: '/x/runs/3-4-workflow_make-one-piece-checks', at: '2026-12-11T19:00:00Z' },
+      { check_id: 'no-verbal-tics-kept', passed: false, status: 'not-run', run: '/x/runs/3-4-workflow_make-one-piece-checks' },
+      { check_id: 'voice-and-mouth-in-sync', passed: null, run: null }];
+    if (/kind = 'render'/.test(sql)) return [];
+    if (/from versions where thing/.test(sql)) return [{ id: hex('a'), generation: 0, made_at: '2026-12-10T12:00:00Z', note: { source_message: 'msg_01a2623f-9e29-72c0-9562-0dda16f9b10e' } }, { id: hex('b'), generation: 1, made_at: '2026-12-11T18:00:00Z', note: {} }];
+    if (/from wf_runs/.test(sql)) return params[0].map((run, index) => ({ run_id: run, workflow: 'w', status: index ? 'completed' : 'paused', started_at: '2026-12-11T17:00:00Z', updated_at: '2026-12-11T19:00:00Z' }));
+    if (/from seeds/.test(sql)) return [{ id: 'review:abc12345', at: '2026-12-11T20:00:00Z', version: hex('b'), seconds: '12.5' }];
+    throw new Error(`unexpected ${sql}`);
+  };
+  const made = await progressOf({ database: 'ethos', runsDatabase: 'runs', feedbackDatabase: 'seeds_db', piece: 'p', version: hex('b') }, ask);
+  assert.deepEqual(made.checks.map(item => [item.check, item.state]), [['breath-between-cuts', 'passed'], ['no-verbal-tics-kept', 'not-run'], ['voice-and-mouth-in-sync', 'not-reached']]);
+  assert.deepEqual(made.runs.map(item => item.run).sort(), ['1-2-workflow_make-one-piece-edit', '3-4-workflow_make-one-piece-checks']);
+  assert.equal(asked.find(item => /from wf_runs/.test(item.sql))?.database, 'runs', 'runs are read from the runs database named');
+  assert.equal(made.versions.length, 2);
+  assert.deepEqual(made.feedback.map(item => [item.version, item.seconds]), [[hex('a'), null], [hex('b'), 12.5]]);
+  const none = await progressOf({ database: 'ethos', piece: 'p', version: hex('b') }, ask);
+  assert.deepEqual([none.runs, none.feedback.filter(item => item.id.startsWith('review:'))], [[], []], 'with no runs or feedback database named, neither is read');
+  await assert.rejects(progressOf({ database: 'ethos', piece: 'p', version: hex('c') }, async () => []), /has no version/);
+});
+
+test('the page script parses: one name declared twice in a view stops the whole page', () => {
+  const html = readFileSync(new URL('../do-work/player.html', import.meta.url), 'utf8');
+  const script = html.split('<script type="module">')[1].split('</script>')[0];
+  // The module's own top-level awaits are taken out; the rest is compiled as one async function body, as the browser compiles it.
+  assert.doesNotThrow(() => new Function(`return async () => {${script.replace(/^if \(named\.piece[^\n]*$/m, '')}}`));
 });

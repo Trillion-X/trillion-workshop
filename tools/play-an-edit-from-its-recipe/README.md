@@ -13,7 +13,7 @@ From the root of the Workshop checkout:
 
 ```sh
 D=tools/play-an-edit-from-its-recipe/do-work
-node $D/play-an-edit.mjs --piece PIECE --database DB --cache DIR [--ref main|VERSION_ID] [--port N] [--files-caller LABEL[,LABEL...]] [--feedback-database DB (--pass-keys URL [--pass-issuer I --pass-audience A] | --person-header NAME)]
+node $D/play-an-edit.mjs --piece PIECE --database DB --cache DIR [--ref main|VERSION_ID] [--port N] [--files-caller LABEL[,LABEL...]] [--feedback-database DB (--pass-keys URL [--pass-issuer I --pass-audience A] | --person-header NAME)] [--runs-database DB]
 node $D/preview-segments.mjs --edit EDIT.json --cache DIR [--out FILE.mp4] [--root DIR] [--parent PARENT_EDIT.json] [--version-out FILE.json]
 node $D/preview-segments.mjs --dry-run true --edit EDIT.json --parent HEAD_EDIT.json [--cache DIR] [--root DIR]
 node --test tools/play-an-edit-from-its-recipe/test/recipe.test.mjs
@@ -54,6 +54,17 @@ Started with `--feedback-database DB --person-header NAME`, the full view shows 
 - The icon tells by its look alone whether the comment was kept: a check, or a mark. No words are shown (grade_rule:screens-show-no-labels-or-secondary-text).
 
 Checked Dec 11 2026: `test/head.test.mjs` (a comment without the header keeps nothing, bad bodies are refused, a kept comment names the header's person). A real row was written to the owner's seeds table through `writeDatabase`, read back, sent again to show the same row came back, and deleted.
+
+## Where a version is in its making, by marks alone
+
+Under the scrub bar the full view shows where the version on the screen is in its making (Jibran, Dec 11 2026, 3:51 PM CST: he could not see which stages and checks had run, so feedback might come before a stage that had not happened yet). `GET /progress.json?piece=PIECE&version=1f:...` answers it from the owners' rows (`progressOf`), kept a minute per version, since a verdict lands without a ref moving:
+
+- **Checks**: one dot per required check of a video (`piece_required_checks`, kind `Video`), from the newest verdict for this version (`piece_check_verdicts` by the piece's thing, `versions.note.piece_id`, and the version id): filled green passed, filled red failed, a hollow ring measured but not run (the verdict's result says not run or not measured), a faint dot not reached (no verdict).
+- **Runs**: a rail over time. Each run that made or checked the version is a bar in its status colour: the render things whose `recipe_of` lists the version (`made_by_run`), the note's `original_edit_run`, and each verdict's run. Status and times come from `wf_runs` in `--runs-database DB`; with none named, no runs are read.
+- **Versions**: a thin tick for each version of the piece at the time it was made; the one on the screen is brighter.
+- **Comments**: a small diamond on the rail at the time each comment was made. These are the seeds in `--feedback-database` whose `came_from.piece` names the piece, and the messages any version note cites (`*source_message`), timed by their UUIDv7 id. A comment made on this version at a second also sits on the scrub bar at that second. Without a signed-in person the feedback database is only read: the comment icon stays off.
+
+No words are shown. Each mark's name (the check and its state) is for screen readers only. A check does not yet say which part of the video it measured, because verdict evidence is prose. Until the checks write `evidence.spans`, no check sits on the scrub bar.
 
 ## Behind a front door on another computer
 
