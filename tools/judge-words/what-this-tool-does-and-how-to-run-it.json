@@ -40,6 +40,7 @@
          "path": { "type": "string", "description": "A dot path into an artifact; * is one segment, ** any depth" },
          "where": { "description": "Keep only the picked values equal to this value or one of this list" },
          "when": { "description": "One { path, where } or a list of them: the row applies only to an artifact holding, at every path, a value equal to one of its where (a plan of one format)" },
+         "unless": { "description": "One { path, where } or a nonempty list: the row is excluded only when every condition matches the item value. Missing or different facts keep the rule active. The caller verifies source facts; the judge does not authenticate them." },
          "kinds": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "The kinds of item the row applies to" },
          "fields": { "type": "array", "items": { "type": "string" }, "description": "The keys whose words the row reads" },
          "under": { "type": "string", "description": "Only words somewhere under this key" },
