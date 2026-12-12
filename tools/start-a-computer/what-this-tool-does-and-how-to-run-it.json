@@ -3026,6 +3026,309 @@
           "source": "Contained execution of the existing canonical computer row owner. The canonical apply, lock and renderer remain unchanged. Tests and bounded transport documentation are in this folder."
         }
       }
+    },
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "id": "tool:apply-a-native-engine-build",
+        "status": "active",
+        "licence_class": "licence:maker-own",
+        "maker": "maker:start-a-computer",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "label": "Apply a kept engine build through the native computer-row owner",
+        "job": "Inspect the kept Linux engine archive, make and review its exact Docker computer-row request, then call the existing native held apply owner",
+        "description": "This exposes the existing native apply-a-computer-row owner for a computer whose existing runs.engine_build is a Linux x86_64 GNU Docker engine. It verifies the actual archive and binary BLAKE3 plus embedded commit, derives the actual binary SHA256, and changes only those four engine pins, plus the one existing review-player.service workshop_commit when review_player_commit is explicitly requested. Make uses the real live row and the owner make operation, binding all rendered row DATA and machine fields through the owner compare-and-set. Plan calls the native read-only plan and returns the exact affected files/units/removals for review. Apply requires the made request SHA256 and reviewed plan SHA256, repeats the read-only plan, and delegates once to the existing owner with its advisory hold, whole row CAS, native probe, rollback and unknown acknowledgment semantics. Continue the existing change-a-computer-row workflow and its booking/window/readback steps; this tool does not complete any workflow or task. It uses the person's existing native held-reader configuration and public SSH target DATA; no caller-controlled program, SQL, credentials, links, new service or engine-slot scope is accepted. An optional review pin requires exactly one existing Workshop player unit; unrelated unit fields and pins are refused. The combined change still uses one apply and separate engine and review-player readbacks. On an unknown result, read the owner logs and machine before any new apply. Repeat the exact tool request key to recover its kept receipt. It runs as you and is handed no held key.",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "operation",
+            "commit",
+            "archive_blake3",
+            "binary_blake3",
+            "artifact_folder"
+          ],
+          "properties": {
+            "operation": {
+              "enum": [
+                "artifact",
+                "make",
+                "plan",
+                "apply"
+              ]
+            },
+            "computer": {
+              "type": "object",
+              "required": [
+                "use-this-computer-as-you"
+              ],
+              "properties": {
+                "use-this-computer-as-you": {
+                  "type": "object",
+                  "properties": {},
+                  "required": []
+                }
+              }
+            },
+            "computer_name": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:@/-]{1,256}$"
+            },
+            "actor": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:@/-]{1,256}$"
+            },
+            "commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "workshop_commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "archive_blake3": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "binary_blake3": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "artifact_folder": {
+              "type": "string",
+              "description": "The existing native Linux archive folder, containing the kept archive and out/trillion-x86_64-unknown-linux-gnu/trillion."
+            },
+            "targets_file": {
+              "type": "string",
+              "description": "Existing native public SSH target DATA. Only its machines/ssh identity and known_hosts paths are used; executable, SQL, credential and actor overrides are ignored."
+            },
+            "request_file": {
+              "type": "string",
+              "description": "The exact request file returned by make."
+            },
+            "request_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "expected_plan_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "description": "The exact reviewed written/restarted/removed projection returned by plan."
+            },
+            "review_player_commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$",
+              "description": "Optional reviewed Workshop commit for exactly one already-existing review-player.service owned by the player. Only that unit workshop_commit changes; omission preserves all units."
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "operation": {
+                    "enum": [
+                      "make",
+                      "plan",
+                      "apply"
+                    ]
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "computer_name",
+                  "actor",
+                  "workshop_commit",
+                  "targets_file"
+                ]
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "operation": {
+                    "enum": [
+                      "plan",
+                      "apply"
+                    ]
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "request_file",
+                  "request_sha256"
+                ]
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "operation": {
+                    "const": "apply"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "expected_plan_sha256"
+                ]
+              }
+            }
+          ]
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "protocol"
+          ],
+          "properties": {
+            "protocol": {
+              "const": "native-engine-build/1"
+            },
+            "operation": {
+              "type": "string"
+            },
+            "submitted": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "outcome": {
+              "type": "string"
+            },
+            "artifact": {
+              "type": "object"
+            },
+            "candidate": {
+              "type": "object"
+            },
+            "request_file": {
+              "type": "string"
+            },
+            "request_sha256": {
+              "type": "string"
+            },
+            "plan": {
+              "type": "object"
+            },
+            "plan_sha256": {
+              "type": "string"
+            },
+            "owner": {
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "logs": {
+              "type": "object"
+            },
+            "error": {
+              "type": "string"
+            },
+            "review_player_commit": {
+              "type": "string"
+            }
+          }
+        },
+        "invoke": {
+          "kind": "computer",
+          "capabilities": [
+            "use-this-computer-as-you"
+          ],
+          "max_run_ms": 3600000,
+          "stdout": "json",
+          "source_tree": {
+            "env": "WORKSHOP_SOURCE"
+          },
+          "run": [
+            "node",
+            "/opt/start-a-computer/do-work/native-engine-build.mjs"
+          ],
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "files": {
+            "package_files": [
+              {
+                "package": "start-a-computer",
+                "paths": [
+                  "do-work/native-engine-build.mjs"
+                ],
+                "at": "/opt/start-a-computer"
+              }
+            ]
+          },
+          "programs": {
+            "b3sum": {
+              "search": "b3sum",
+              "search_path": [
+                "/opt/homebrew/bin",
+                "/usr/local/bin",
+                "/usr/bin",
+                "/bin"
+              ]
+            },
+            "git": {
+              "search": "git",
+              "search_path": [
+                "/opt/homebrew/bin",
+                "/usr/local/bin",
+                "/usr/bin",
+                "/bin"
+              ]
+            },
+            "ssh": {
+              "search": "ssh",
+              "search_path": [
+                "/opt/homebrew/bin",
+                "/usr/local/bin",
+                "/usr/bin",
+                "/bin"
+              ]
+            },
+            "tar": {
+              "search": "tar",
+              "search_path": [
+                "/opt/homebrew/bin",
+                "/usr/local/bin",
+                "/usr/bin",
+                "/bin"
+              ]
+            },
+            "sh": {
+              "search": "sh",
+              "search_path": [
+                "/opt/homebrew/bin",
+                "/usr/local/bin",
+                "/usr/bin",
+                "/bin"
+              ]
+            }
+          }
+        },
+        "needs": {
+          "expected_seconds": 120,
+          "network_egress": true
+        },
+        "result_selector": "$",
+        "verify": [
+          {
+            "kind": "needs-a-machine",
+            "requires": "A native authorized computer with the installed Workshop source, existing private row reader, SSH target DATA and kept archive. Unit and staged-entry tests do not prove a real deployment. The current change-a-computer-row workflow owns booking, window authorization and live readback.",
+            "proved_on": null
+          }
+        ],
+        "provenance": {
+          "source": "tools/start-a-computer/do-work/apply-a-computer-row.mjs owns make/plan/hold/CAS/apply/probes/recovery. This entry only types its native Docker engine-build call and uses the actual Linux builder embedded-commit reader."
+        }
+      }
     }
   ]
 }

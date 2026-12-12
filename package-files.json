@@ -3589,6 +3589,15 @@
    "at": "/opt/run-sql-in-my-database"
   }
  ],
+ "tool:apply-a-native-engine-build": [
+  {
+   "package": "start-a-computer",
+   "paths": [
+    "do-work/native-engine-build.mjs"
+   ],
+   "at": "/opt/start-a-computer"
+  }
+ ],
  "tool:apply-a-pair-state-message": [
   {
    "package": "media-composition",
