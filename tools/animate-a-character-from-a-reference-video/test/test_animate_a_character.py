@@ -113,6 +113,36 @@ class CharacterTransformTests(unittest.TestCase):
             self.assertEqual(first.getpixel((16, 20)), (255, 0, 0))
             self.assertEqual(second.getpixel((16, 20)), (0, 255, 0))
 
+    def test_pose_control_cannot_resample_measured_foreground_rgb(self):
+        from PIL import Image, ImageDraw
+        mask = Image.new("L", (60, 40), 0)
+        ImageDraw.Draw(mask).line((19, 2, 19, 37), fill=255)
+        first = Image.new("RGB", mask.size, (60, 80, 100))
+        second = first.copy()
+        first.paste((255, 0, 0), mask=mask)
+        second.paste((0, 255, 0), mask=mask)
+        for size in ((7, 5), (60, 40), (120, 80)):
+            with self.subTest(size=size):
+                self.assertNotEqual(first.resize(size, Image.LANCZOS).tobytes(),
+                                    second.resize(size, Image.LANCZOS).tobytes())
+                left = a.prepare_control_crop(first, size, mask, "source", "pose")
+                right = a.prepare_control_crop(second, size, mask, "source", "pose")
+                self.assertEqual(left.tobytes(), right.tobytes())
+                self.assertEqual(left.size, size)
+                self.assertEqual(a.prepare_control_crop(first, size, None, "source", "pose").tobytes(),
+                                 first.resize(size, Image.LANCZOS).tobytes())
+                self.assertEqual(a.prepare_control_crop(first, size, mask, "source", "depth").tobytes(),
+                                 first.resize(size, Image.LANCZOS).tobytes())
+        self.assertEqual(first.getpixel((19, 3)), (255, 0, 0))
+
+    def test_neutral_control_crop_and_mismatched_mask(self):
+        from PIL import Image
+        crop = Image.new("RGB", (20, 20), (255, 0, 0))
+        self.assertEqual(a.prepare_control_crop(crop, (8, 8), None, "neutral", "pose").getpixel((0, 0)),
+                         a.NEUTRAL_BACKGROUND)
+        with self.assertRaisesRegex(a.Refusal, "does not match the control crop"):
+            a.prepare_control_crop(crop, (8, 8), Image.new("L", (19, 20)), "source", "pose")
+
     def test_original_foreground_must_match_composite_crop(self):
         from PIL import Image
         with self.assertRaisesRegex(a.Refusal, "does not match"):
