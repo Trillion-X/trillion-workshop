@@ -43,7 +43,7 @@ export async function applyAComputerRow(request,{run}) { await run(request.machi
   const request = inspection ? { machine: { address: snapshot.after.address }, computer_row: structuredClone(snapshot.after),
     scope: { kind: 'engine-slot', unit: publicScope.unit, rollback: snapshot.before.runs.units[0].source } } : makeRequest(snapshot);
   let clock = Date.now();
-  const start = { session_id: 'synthetic-deployment-0001', session_deadline_ms: clock + (expiresWhileVerifying ? 5 : 60000), source_bundle: '/native/source.bundle', source_identity: sourceIdentity,
+  const start = { session_id: 'synthetic-deployment-0001', session_deadline_ms: clock + (expiresWhileVerifying ? 5000 : 60000), source_bundle: '/native/source.bundle', source_identity: sourceIdentity,
     renderer_commit: renderer, baseline_commit: baseline, artifact, artifact_identity: artifactIdentity,
     host: { address: '192.0.2.7', ssh_port: 22, admin_user: 'root', host_key: 'ssh-ed25519 AAAA' }, credential_name: 'synthetic-row-connection', ssh_credential_name: 'synthetic-ssh-key',
     computer: 'example-box', holder_nonce: 'd'.repeat(64), before_identity: makeHashCodeHexFromJson(snapshot.before), after_identity: makeHashCodeHexFromJson(snapshot.after),
