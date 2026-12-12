@@ -1,0 +1,30 @@
+{
+  "steps": [
+    {
+      "id": "install",
+      "run": [
+        "npm",
+        "ci"
+      ],
+      "seconds": 1800
+    },
+    {
+      "id": "preview-source-audio-and-existing-consumers",
+      "run": [
+        "node",
+        "--test",
+        "--test-concurrency=1",
+        "--test-reporter=tap",
+        "--test-reporter-destination={out}/preview-source-audio.tap",
+        "tools/play-an-edit-from-its-recipe/test/preview-source-audio.test.mjs",
+        "tools/play-an-edit-from-its-recipe/test/sound-reads.test.mjs",
+        "tools/play-an-edit-from-its-recipe/test/picture-reads.test.mjs",
+        "tools/play-an-edit-from-its-recipe/test/recipe.test.mjs"
+      ],
+      "env": {
+        "PREVIEW_SOURCE_AUDIO_PROOF_DIR": "{out}"
+      },
+      "seconds": 300
+    }
+  ]
+}
