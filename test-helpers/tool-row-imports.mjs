@@ -43,6 +43,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { MODULES, SCRIPTS_NOT_NEEDED, treeOf } from './pinned-files.mjs';
 import { CARD, programOf } from './tool-rows.mjs';
+import { requestsIn, isCode, isRelative } from '../tools/move-code-between-trees/read-data/imports.mjs';
 
 const SYSTEM_DATA = 'test-helpers/tool-row-imports.json';
 const PINNED_FILES = 'pinned-files.json';
@@ -447,6 +448,24 @@ function layOnce(items) {
   return out;
 }
 
+// Reuse the existing source parser for literal source-relative child script URLs.
+// This is source packaging only, not permission to execute a child or an eager program pin.
+const codeUrlCache = new Map();
+function sourceCodeUrls(ws, src) {
+  if (codeUrlCache.has(ws)) return codeUrlCache.get(ws);
+  let urls = new Set();
+  if (isCode(ws) && src.includes('import.meta.url')) {
+    try {
+      urls = new Set(requestsIn(src).filter(request => request.how === 'url'
+        && typeof request.specifier === 'string' && isRelative(request.specifier)
+        && !/[%?#]/u.test(request.specifier) && /\.(mjs|js|cjs|ts)$/u.test(request.specifier))
+        .map(request => request.specifier));
+    } catch { /* Unparsed source does not establish a new mount. */ }
+  }
+  codeUrlCache.set(ws, urls);
+  return urls;
+}
+
 function checkRow(rowFile, desc) {
   const rawFiles = desc.invoke?.files;
   const shape = rawFiles === undefined ? "no-files" : Array.isArray(rawFiles.package_files) ? "array" : rawFiles.package_files && typeof rawFiles.package_files === "object" ? "single-object" : "other";
@@ -668,9 +687,11 @@ function checkRow(rowFile, desc) {
       }
     }
     // A file the module reads at run time (read-data/whole-file.mjs reads large-file.json) is laid out beside it, as an import is.
-    for (const read of readsOf(src)) {
+    const codeUrls = sourceCodeUrls(ws, src);
+    for (const read of new Set([...readsOf(src), ...codeUrls])) {
       const file = path.posix.normalize(path.posix.join(path.posix.dirname(ws), read));
-      if (!fileSet.has(file) || /\.(mjs|js|cjs|ts)$/.test(file)) continue;
+      const code = /\.(mjs|js|cjs|ts)$/.test(file);
+      if (!fileSet.has(file) || (code && !codeUrls.has(read))) continue;
       const [, pkg, ...rest] = file.split('/');
       const place = path.posix.normalize(path.posix.join(path.posix.dirname(installed), read));
       const placeRoot = rootOf(place, file);
@@ -680,7 +701,8 @@ function checkRow(rowFile, desc) {
         if (!seen.has(key)) { seen.add(key); findings.push({ kind: 'read-file-not-packed', from: ws, read, needs: file, pkg }); }
         if (own) layAt(placeRoot, pkg, rest.join('/'));
       }
-      readFiles.add(file);
+      if (code) queue.push({ ws: file, from: ws, at: place });
+      else readFiles.add(file);
       (own ? ownReached : plain).add(file);
     }
   }
