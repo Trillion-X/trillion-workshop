@@ -40,10 +40,14 @@ test('each system the engine is released for has one pinned wf, and every system
 // run the engine wakes uses the card's wf, so carry-kept-rows-to-their-schema's pinned step failed on Elestio at 8:54 PM CST in the
 // old words "only a tool step or a door operation is sent to another computer".
 const PROGRAM_STEPS_WAIT_FOR_THEIR_COMPUTER_FROM = '4d8c4f6ad8f4c075b3a61865453284f2bfc6aa4c';
+// The wf commit where an answer told back with `withdrawn` (its step's task settled as Not needed) ends the run cancelled
+// (trillion-x PR 107). Dec 12 2026: 212 correction runs stayed paused on Elestio after their step tasks were marked Not needed.
+const A_WITHDRAWN_STEP_ENDS_ITS_RUN_FROM = '7ef75b88e3593d7a60267534adbda56ee4532f97';
 // Each commit the pinned wf must hold, and what a run it wakes loses without it.
 const THE_PINNED_WF_HOLDS = [
   [RECORDS_A_WOKEN_RUN_FROM, 'a run it wakes would leave wf_runs.workshop_tree empty'],
   [PROGRAM_STEPS_WAIT_FOR_THEIR_COMPUTER_FROM, 'a program step that names its computer would be refused instead of waiting for it'],
+  [A_WITHDRAWN_STEP_ENDS_ITS_RUN_FROM, 'a run whose waiting step was withdrawn would fail or stay paused instead of ending cancelled'],
 ];
 
 test('the pinned wf holds every commit a woken run needs', { skip: !process.env.WF_SOURCE_CHECKOUT || !existsSync(process.env.WF_SOURCE_CHECKOUT) }, () => {
