@@ -222,7 +222,9 @@ async function home() {
       still.src = `still.jpg?piece=${encodeURIComponent(item.piece)}&head=${encodeURIComponent(item.head)}`;
     }, { once: true });
     // A done piece with a kept final plays that final, read from Files by range; any other plays the preview already made for its head.
-    video.src = item.final ? `final.mp4?piece=${encodeURIComponent(item.piece)}&final=${encodeURIComponent(item.final)}` : `tile.mp4?piece=${encodeURIComponent(item.piece)}&head=${encodeURIComponent(item.head)}`;
+    // `#t=0.1` makes the browser decode and paint the first picture with only the metadata loaded, so a tile below the fold,
+    // which is not played until it is seen, shows its picture rather than a black box.
+    video.src = `${item.final ? `final.mp4?piece=${encodeURIComponent(item.piece)}&final=${encodeURIComponent(item.final)}` : `tile.mp4?piece=${encodeURIComponent(item.piece)}&head=${encodeURIComponent(item.head)}`}#t=0.1`;
     seen.observe(video);
     // No words under a tile: its name is the link's accessible name only. A done piece keeps its export icon under it.
     if (item.stage === 'done') { const under = document.createElement('div'); under.className = 'under'; under.append(exportAction(item)); li.append(under); }

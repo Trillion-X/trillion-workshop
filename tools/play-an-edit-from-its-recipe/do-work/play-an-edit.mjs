@@ -606,10 +606,14 @@ export async function stillOfVersion(request, reads) {
   const pending = `${out}.${process.pid}.jpg`;
   let opened = null;
   try { opened = await openVersion(request, reads); } catch (error) { opened = { error }; }
-  const clip = opened.edit?.spine?.segments?.find(segment => typeof segment?.source === 'string' && opened.remote?.get(segment.source)?.url);
+  // The first clip is the first segment's own source, or a split's first panel (its source is a file name or an identity).
+  const clips = (opened.edit?.spine?.segments ?? []).flatMap(segment => (Array.isArray(segment?.sources) ? segment.sources.slice(0, 1) : [segment]));
+  const sourceOf = item => (typeof item?.source !== 'string' ? null : opened.remote?.get(item.source)?.url ? opened.remote.get(item.source)
+    : IDENTITY.test(item.source) && opened.stream ? { identity: item.source, url: opened.stream.address(item.source) } : null);
+  const clip = clips.find(sourceOf);
   let failed = opened.error ?? null;
   if (clip) {
-    const source = opened.remote.get(clip.source);
+    const source = sourceOf(clip);
     try {
       await ffmpegStill(['-ss', String(Number(clip.in) || 0), '-i', source.url, '-frames:v', '1', '-vf', stillFilterOf(clip), '-q:v', '4', pending], opened.root);
       placeStill(pending, out);
