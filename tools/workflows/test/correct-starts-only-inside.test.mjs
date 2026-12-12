@@ -44,3 +44,15 @@ test('the cover-provider record lets the hook step run when the provider cannot 
   assert.deepEqual(edges.edges_changed[0].after, { from: 'titles-and-hooks#no-credits', kind: 'always', to: 'pretest#mode' });
   for (const part of [budget, noCredits]) assert.match(part.corrected_step_sha256, /^[0-9a-f]{64}$/);
 });
+
+test('the hook step scores a recorded opening and cannot answer without it', () => {
+  const rule = correction('content-hook-step-scores-the-recorded-opening');
+  const [part] = rule.steps;
+  assert.equal(part.step, 'titles-and-hooks');
+  const [words, shape, required] = part.changes;
+  assert.match(words.text_after, /never the hook by default/);
+  assert.match(words.text_after, /library.*then holdings.*then research/s);
+  assert.deepEqual(shape.value_after.properties.verdict, { enum: ['strong', 'weak'] });
+  assert.equal(required.value_after.at(-1), 'recorded_opening');
+  assert.deepEqual(required.value_after.slice(0, -1), required.value_before);
+});
