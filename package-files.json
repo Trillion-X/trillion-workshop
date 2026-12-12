@@ -336,13 +336,6 @@
    "at": "/opt/media-composition"
   },
   {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
-  },
-  {
    "package": "process-session",
    "paths": [
     "do-work/computer-cache-folder.mjs",
@@ -4327,13 +4320,6 @@
    "at": "/opt/media-composition"
   },
   {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
-  },
-  {
    "package": "process-session",
    "paths": [
     "do-work/computer-cache-folder.mjs",
@@ -5470,13 +5456,6 @@
    "at": "/opt/media-composition"
   },
   {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
-  },
-  {
    "package": "process-session",
    "paths": [
     "do-work/computer-cache-folder.mjs",
@@ -5645,13 +5624,6 @@
     "src/confidence-filter.mjs"
    ],
    "at": "/opt/media-composition"
-  },
-  {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
   },
   {
    "package": "process-session",
@@ -7799,13 +7771,6 @@
     "src/confidence-filter.mjs"
    ],
    "at": "/opt/media-composition"
-  },
-  {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
   },
   {
    "package": "process-session",
@@ -15309,13 +15274,6 @@
    "at": "/opt/media-composition"
   },
   {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
-  },
-  {
    "package": "process-session",
    "paths": [
     "do-work/computer-cache-folder.mjs",
@@ -18040,13 +17998,6 @@
    "at": "/opt/know-who-is-in-this"
   },
   {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
-  },
-  {
    "package": "running-programs",
    "paths": [
     "read-data/mac-process-inspection.py"
@@ -18295,13 +18246,6 @@
    "at": "/opt/media-composition"
   },
   {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
-  },
-  {
    "package": "process-session",
    "paths": [
     "do-work/computer-cache-folder.mjs",
@@ -18511,13 +18455,6 @@
     "src/confidence-filter.mjs"
    ],
    "at": "/opt/media-composition"
-  },
-  {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
   },
   {
    "package": "process-session",
@@ -18785,13 +18722,6 @@
     "src/confidence-filter.mjs"
    ],
    "at": "/opt/media-composition"
-  },
-  {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
   },
   {
    "package": "process-session",
@@ -19380,13 +19310,6 @@
    "at": "/opt/media-composition"
   },
   {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
-  },
-  {
    "package": "process-session",
    "paths": [
     "do-work/computer-cache-folder.mjs",
@@ -19595,13 +19518,6 @@
     "src/confidence-filter.mjs"
    ],
    "at": "/opt/media-composition"
-  },
-  {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
   },
   {
    "package": "process-session",
@@ -19900,13 +19816,6 @@
    "at": "/opt/media-composition"
   },
   {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
-  },
-  {
    "package": "process-session",
    "paths": [
     "do-work/computer-cache-folder.mjs",
@@ -20195,13 +20104,6 @@
     "do-work/arcface.py"
    ],
    "at": "/opt/know-who-is-in-this"
-  },
-  {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
   },
   {
    "package": "running-programs",
@@ -21298,13 +21200,6 @@
    "at": "/opt/media-composition"
   },
   {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
-  },
-  {
    "package": "process-session",
    "paths": [
     "do-work/computer-cache-folder.mjs",
@@ -21613,13 +21508,6 @@
    "at": "/opt/media-composition"
   },
   {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
-  },
-  {
    "package": "process-session",
    "paths": [
     "do-work/computer-cache-folder.mjs",
@@ -21828,13 +21716,6 @@
     "src/confidence-filter.mjs"
    ],
    "at": "/opt/media-composition"
-  },
-  {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
   },
   {
    "package": "process-session",
@@ -23960,13 +23841,6 @@
    "at": "/opt/media-composition"
   },
   {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
-  },
-  {
    "package": "process-session",
    "paths": [
     "do-work/computer-cache-folder.mjs",
@@ -24410,38 +24284,37 @@
  ],
  "tool:hear-a-recording": [
   {
-   "at": "/opt/run-on-a-persons-computer",
    "package": "run-on-a-persons-computer",
    "paths": [
     "confined-run.mjs",
     "confined-run.json"
-   ]
+   ],
+   "at": "/opt/run-on-a-persons-computer"
   },
   {
-   "at": "/opt/audio-transcription",
    "package": "audio-transcription",
    "paths": [
     "do-work",
     "read-data"
-   ]
+   ],
+   "at": "/opt/audio-transcription"
   },
   {
-   "at": "/opt/workflows",
    "package": "workflows",
    "paths": [
     "do-work/run-a-function.mjs",
     "read-data/host-actions.mjs"
-   ]
+   ],
+   "at": "/opt/workflows"
   },
   {
-   "at": "/opt/computer-programs",
    "package": "computer-programs",
    "paths": [
     "read-data"
-   ]
+   ],
+   "at": "/opt/computer-programs"
   },
   {
-   "at": "/opt/node_modules/@noble/hashes",
    "packages": [
     "node_modules/@noble/hashes"
    ],
@@ -24454,10 +24327,17 @@
     "_md.js",
     "_u64.js",
     "utils.js"
-   ]
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
   },
   {
-   "at": "/opt/audio-transcription",
+   "package": "content-identity",
+   "paths": [
+    "read-data/made_from.py"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
    "package": "audio-transcription",
    "paths": [
     "hearing/lib/hearing/__init__.py",
@@ -24485,20 +24365,20 @@
     "hearing/lib/hearing/review_mode.py",
     "show/AudioTranscriptionPanel.tsx",
     "things-to-store-and-run.json"
-   ]
+   ],
+   "at": "/opt/audio-transcription"
   },
   {
-   "at": "/opt/browse-and-upload-my-files",
    "package": "browse-and-upload-my-files",
    "paths": [
     "do-work/send-a-file-to-a-namespace.mjs",
     "do-work/send-retry.mjs",
     "do-work/send-window.mjs",
     "send-settings.json"
-   ]
+   ],
+   "at": "/opt/browse-and-upload-my-files"
   },
   {
-   "at": "/opt/content-identity",
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
@@ -24506,33 +24386,33 @@
     "read-data/ffmpeg.mjs",
     "read-data/identity.mjs",
     "read-data/made-from.mjs"
-   ]
+   ],
+   "at": "/opt/content-identity"
   },
   {
-   "at": "/opt/content-media-evidence",
    "package": "content-media-evidence",
    "paths": [
     "do-work/content-media-work-loop.ts"
-   ]
+   ],
+   "at": "/opt/content-media-evidence"
   },
   {
-   "at": "/opt/records-door",
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
     "read-data/raw-pieces.mjs"
-   ]
+   ],
+   "at": "/opt/records-door"
   },
   {
-   "at": "/opt/workflows",
    "package": "workflows",
    "paths": [
     "read-data/large-file.json",
     "read-data/whole-file.mjs"
-   ]
+   ],
+   "at": "/opt/workflows"
   },
   {
-   "at": "/opt/audio-transcription/hearing/lib/hearing/footage",
    "packages": [
     "blake3",
     "coloredlogs",
@@ -24544,20 +24424,14 @@
     "packaging",
     "protobuf",
     "sympy"
-   ]
+   ],
+   "at": "/opt/audio-transcription/hearing/lib/hearing/footage"
   },
   {
-   "at": "/opt/content-identity",
-   "package": "content-identity",
-   "paths": [
-    "read-data/made_from.py"
-   ]
-  },
-  {
-   "at": "/opt/content-identity/read-data",
    "packages": [
     "blake3"
-   ]
+   ],
+   "at": "/opt/content-identity/read-data"
   }
  ],
  "tool:hear-for-a-device": [
@@ -24770,13 +24644,6 @@
     "read-data/speak.mjs"
    ],
    "at": "/opt/generate-speech"
-  },
-  {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
   },
   {
    "package": "records-door",
@@ -25057,13 +24924,6 @@
     "read-data/speak.mjs"
    ],
    "at": "/opt/generate-speech"
-  },
-  {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
   },
   {
    "package": "records-door",
@@ -30530,13 +30390,6 @@
    "at": "/opt/media-composition"
   },
   {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
-  },
-  {
    "package": "process-session",
    "paths": [
     "do-work/computer-cache-folder.mjs",
@@ -34567,13 +34420,6 @@
    "at": "/opt/generate-speech"
   },
   {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
-  },
-  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
@@ -36013,13 +35859,6 @@
    "at": "/opt/media-composition"
   },
   {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
-  },
-  {
    "package": "process-session",
    "paths": [
     "do-work/computer-cache-folder.mjs",
@@ -36529,13 +36368,6 @@
    "at": "/opt/media-composition"
   },
   {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
-  },
-  {
    "package": "process-session",
    "paths": [
     "do-work/computer-cache-folder.mjs",
@@ -36738,13 +36570,6 @@
     "src/confidence-filter.mjs"
    ],
    "at": "/opt/media-composition"
-  },
-  {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
   },
   {
    "package": "process-session",
@@ -36951,13 +36776,6 @@
    "at": "/opt/media-composition"
   },
   {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
-  },
-  {
    "package": "process-session",
    "paths": [
     "do-work/computer-cache-folder.mjs",
@@ -37160,13 +36978,6 @@
     "src/confidence-filter.mjs"
    ],
    "at": "/opt/media-composition"
-  },
-  {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
   },
   {
    "package": "process-session",
@@ -38157,13 +37968,6 @@
     "src/confidence-filter.mjs"
    ],
    "at": "/opt/media-composition"
-  },
-  {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
   },
   {
    "package": "process-session",
@@ -40081,13 +39885,6 @@
    "at": "/opt/media-composition"
   },
   {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
-  },
-  {
    "package": "process-session",
    "paths": [
     "do-work/computer-cache-folder.mjs",
@@ -41097,13 +40894,6 @@
     "src/confidence-filter.mjs"
    ],
    "at": "/opt/media-composition"
-  },
-  {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
   },
   {
    "package": "process-session",
@@ -44317,13 +44107,6 @@
     "src/confidence-filter.mjs"
    ],
    "at": "/opt/media-composition"
-  },
-  {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
   },
   {
    "package": "process-session",
@@ -59170,13 +58953,6 @@
    "at": "/opt/media-composition"
   },
   {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
-  },
-  {
    "package": "process-session",
    "paths": [
     "do-work/computer-cache-folder.mjs",
@@ -60767,13 +60543,6 @@
     "src/confidence-filter.mjs"
    ],
    "at": "/opt/media-composition"
-  },
-  {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
   },
   {
    "package": "process-session",
@@ -74572,15 +74341,14 @@
  "tool:transcribe-audio-and-repair-whisper-loops": [],
  "tool:transcribe-file": [
   {
-   "at": "/opt/run-on-a-persons-computer",
    "package": "run-on-a-persons-computer",
    "paths": [
     "confined-run.mjs",
     "confined-run.json"
-   ]
+   ],
+   "at": "/opt/run-on-a-persons-computer"
   },
   {
-   "at": "/opt/audio-transcription",
    "package": "audio-transcription",
    "paths": [
     "do-work",
@@ -74590,25 +74358,25 @@
     "hearing/setup/fillers.json",
     "hearing/setup/setup.py",
     "hearing/LICENSE"
-   ]
+   ],
+   "at": "/opt/audio-transcription"
   },
   {
-   "at": "/opt/workflows",
    "package": "workflows",
    "paths": [
     "do-work/run-a-function.mjs",
     "read-data/host-actions.mjs"
-   ]
+   ],
+   "at": "/opt/workflows"
   },
   {
-   "at": "/opt/computer-programs",
    "package": "computer-programs",
    "paths": [
     "read-data"
-   ]
+   ],
+   "at": "/opt/computer-programs"
   },
   {
-   "at": "/opt/node_modules/@noble/hashes",
    "packages": [
     "node_modules/@noble/hashes"
    ],
@@ -74621,28 +74389,35 @@
     "_md.js",
     "_u64.js",
     "utils.js"
-   ]
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
   },
   {
-   "at": "/opt/audio-transcription",
+   "package": "content-identity",
+   "paths": [
+    "read-data/made_from.py"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
    "package": "audio-transcription",
    "paths": [
     "show/AudioTranscriptionPanel.tsx",
     "things-to-store-and-run.json"
-   ]
+   ],
+   "at": "/opt/audio-transcription"
   },
   {
-   "at": "/opt/browse-and-upload-my-files",
    "package": "browse-and-upload-my-files",
    "paths": [
     "do-work/send-a-file-to-a-namespace.mjs",
     "do-work/send-retry.mjs",
     "do-work/send-window.mjs",
     "send-settings.json"
-   ]
+   ],
+   "at": "/opt/browse-and-upload-my-files"
   },
   {
-   "at": "/opt/content-identity",
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
@@ -74650,33 +74425,33 @@
     "read-data/ffmpeg.mjs",
     "read-data/identity.mjs",
     "read-data/made-from.mjs"
-   ]
+   ],
+   "at": "/opt/content-identity"
   },
   {
-   "at": "/opt/content-media-evidence",
    "package": "content-media-evidence",
    "paths": [
     "do-work/content-media-work-loop.ts"
-   ]
+   ],
+   "at": "/opt/content-media-evidence"
   },
   {
-   "at": "/opt/records-door",
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
     "read-data/raw-pieces.mjs"
-   ]
+   ],
+   "at": "/opt/records-door"
   },
   {
-   "at": "/opt/workflows",
    "package": "workflows",
    "paths": [
     "read-data/large-file.json",
     "read-data/whole-file.mjs"
-   ]
+   ],
+   "at": "/opt/workflows"
   },
   {
-   "at": "/opt/audio-transcription/hearing/lib/hearing/footage",
    "packages": [
     "blake3",
     "coloredlogs",
@@ -74688,20 +74463,14 @@
     "packaging",
     "protobuf",
     "sympy"
-   ]
+   ],
+   "at": "/opt/audio-transcription/hearing/lib/hearing/footage"
   },
   {
-   "at": "/opt/content-identity",
-   "package": "content-identity",
-   "paths": [
-    "read-data/made_from.py"
-   ]
-  },
-  {
-   "at": "/opt/content-identity/read-data",
    "packages": [
     "blake3"
-   ]
+   ],
+   "at": "/opt/content-identity/read-data"
   }
  ],
  "tool:trash-a-conversation": [
@@ -77053,13 +76822,6 @@
     "do-work/arcface.py"
    ],
    "at": "/opt/know-who-is-in-this"
-  },
-  {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
   },
   {
    "package": "running-programs",
