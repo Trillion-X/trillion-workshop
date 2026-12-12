@@ -30,6 +30,18 @@
         "{out}/workplace-classifier-layout.json"
       ],
       "seconds": 300
+    },
+    {
+      "id": "generate-exact-published-package-layout",
+      "run": [
+        "node",
+        "--input-type=module",
+        "-e",
+        "import { readFileSync,writeFileSync } from 'node:fs'; import { createHash } from 'node:crypto'; import { packageFilesText } from './test-helpers/write-package-files.mjs'; import { classify } from './tools/keep-package-files-current/do-work/keep-package-files-current.mjs'; import assert from 'node:assert/strict'; const ref=process.argv[1],out=process.argv[2]; const made=packageFilesText({repo:process.cwd(),ref}); const held=readFileSync('package-files.json','utf8'); const rows=JSON.parse(made); const delta=classify({oldRows:JSON.parse(held),newRows:rows}); const id='tool:check-where-work-is-kept'; const expected=rows[id].filter(i=>i.package==='ask-a-small-model-for-a-verdict'); assert(expected.some(i=>i.paths.includes('do-work/ask-a-small-model.mjs'))); writeFileSync(out+'/generated-package-files.json',made); const summary={ref,bytes:Buffer.byteLength(made),sha256:createHash('sha256').update(made).digest('hex'),rows:Object.keys(rows).length,already_exact:held===made,delta,expected}; writeFileSync(out+'/generated-package-files-delta.json',JSON.stringify(summary,null,2)+'\\n'); console.log(JSON.stringify({ref,bytes:summary.bytes,rows:summary.rows,already_exact:summary.already_exact,added:delta.added.length,removed:delta.removed.length}));",
+        "{commit}",
+        "{out}"
+      ],
+      "seconds": 300
     }
   ]
 }
