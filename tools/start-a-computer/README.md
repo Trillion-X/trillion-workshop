@@ -177,6 +177,7 @@ A computer whose row has `runs.engine_build` runs a container stack built from a
 `runs.compose_stacks` (optional) does the same for every other compose project on the computer, with no build to pin: a list of `{ directory, services }`, where `services` is the `{ set, reset }` map above. Each entry writes `<directory>/docker-compose.override.yml` and runs `docker compose up -d` there, which recreates only the services whose settings changed. It is how a service's memory is bounded from the row (`mem_limit` and `memswap_limit` in `set`): on Dec 9 2026 (dec8-e1c) Elestio's site containers and nginx had no limit when the computer ran out of memory. One folder is one stack; the same folder twice, or the `engine_build` folder, is refused. A container no compose project owns (Elestio's `elestio-postfix`, started by its own script) is not covered.
 
 
+
 ## Native Docker engine build entry
 
 `tool:apply-a-native-engine-build` is the typed native entry for the existing
@@ -219,3 +220,10 @@ different owners are refused, and no unit can be created or otherwise changed.
 Omitting it retains the engine-only behavior. The complete row CAS and reviewed
 plan still bind one apply; installed engine proof and user-visible review-player
 proof remain separate outcomes, even when deployed in the same window.
+
+
+### Native request transport and retained evidence
+
+The native engine entry binds the existing engine-owned `task.kept_folder` through its descriptor. Each invocation makes a private session beneath that account/tool folder. Made requests, sanitized owner output and the native owner's recovery files survive the transient tool run; the child receives only this fixed session as TMPDIR. No caller may choose the kept-folder binding. Plan and apply still require the original request bytes and reviewed plan identity.
+
+The row owner's `--make` CLI lets stdout drain naturally. A full row can be larger than a pipe buffer: the actual Mac regression observed 65,536 bytes delivered out of a 4,001,585-byte synthetic request before the former immediate exit. The committed tests exercise that real CLI and its durable transport, not only imported request functions.
