@@ -25,7 +25,6 @@ import { withAbsoluteSources } from './edit-cuts.mjs';
 import { EDIT_LIST_FORMATS, exportEditList } from './export-edit-list.mjs';
 import { exportXmeml } from './export-xmeml.mjs';
 import { probeLayerLengths } from './probe-layer-lengths.mjs';
-import { readSmall } from '../../play-an-edit-from-its-recipe/do-work/files-road.mjs';
 
 const USAGE = 'usage: export-editor-timeline.mjs (--edl JSON | --edit FILE.json [--root DIR]) --title TEXT --output FILE [--format xmeml|otio|edl_json] [--with-paths true] [--source-metadata JSON]';
 
@@ -60,6 +59,10 @@ if (import.meta.url === (process.argv[1] ? pathToFileURL(realpathSync(process.ar
     }
     // a layer the edit places without saying how long it plays is probed from its file (this computer's, or a small one Files holds by identity);
     // lengths the caller hands in with --source-metadata win
+    // The Files reader is the player's own (files-road.mjs); it is looked for by a path built at run time, so this tool does not carry the player
+    // in its package: where the player is not beside it (a container run), a layer held only in Files stays unplaced and the export says so.
+    const filesRoad = new URL('../../play-an-edit-from-its-recipe/do-work/files-road.mjs', import.meta.url).href;
+    const readSmall = await import(filesRoad).then(module => module.readSmall, () => undefined);
     const sourceMetadata = { ...probeLayerLengths(edl, { readSmall }), ...parse('source-metadata', {}) };
     const { text, result } = exportTimeline({ format, title: args.get('title') ?? 'Edit', edl, sourceMetadata, withPaths: args.get('with-paths') === 'true' });
     writeFileSync(output, text);
