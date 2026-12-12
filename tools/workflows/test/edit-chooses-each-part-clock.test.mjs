@@ -9,7 +9,7 @@ import test from 'node:test';
 import Ajv from 'ajv';
 
 import { runWorkflow } from '../../write-a-job-done-in-several-steps-have/read-data/run-a-workflow.mjs';
-import { correctedDefinition } from '../do-work/correct-checks-read-bindings.mjs';
+import { changeAtPath, correctedDefinition } from '../do-work/correct-checks-read-bindings.mjs';
 
 const record = JSON.parse(readFileSync(new URL('../corrections/edit-chooses-each-part-clock-and-every-element-in-order.json', import.meta.url), 'utf8'));
 const added = record.steps.filter(part => part.added_step).map(part => part.added_step);
@@ -82,4 +82,56 @@ test('every beat answers every element group; a missing group, an empty reason o
   assert.equal(accepts([{ ...beat, choices: [bare] }]), false, 'a music bed without its fits');
   const { payoff: _nopayoff, ...loose } = hit;
   assert.equal(accepts([{ ...beat, choices: [loose] }]), false, 'a sound effect on no payoff');
+});
+
+// corrections/edit-decides-every-layer-in-one-answer.json (team-lead, Dec 11 2026, from the speed measurement of run
+// 1797043831-40339320676000: keep the layer order, drop the round trips): the loop above becomes one ask holding every layer in
+// the kept order; an answer with every layer goes on, one missing or adding a layer is refused.
+const oneAnswer = JSON.parse(readFileSync(new URL('../corrections/edit-decides-every-layer-in-one-answer.json', import.meta.url), 'utf8'));
+const inOneAnswer = () => { const [own, ...uses] = definition(); return [correctedDefinition(own, oneAnswer).definition, ...uses]; };
+const runOne = answers => runWorkflow({ definitions: inOneAnswer(), workflow_id: 'w:edit', input: {}, answers, partition: 'person' });
+const decidedLayer = layer => ({ layer, decisions: [{ beat: 'b1', group: 'story', use: 'declined', why: 'Nothing in this beat needs it.', research_q: [22], choices: [] }] });
+const clocked = { 'edit#prior-cut': { piece, prior: { head: '1f:head' } }, 'edit#clock': clock };
+
+test('in one answer: after the clock one step waits, holding every layer in the kept order', async () => {
+  const ran = await runOne(clocked);
+  assert.deepEqual(ran.waiting.map(item => item.step_id), ['edit#layers']);
+  assert.deepEqual(ran.waiting[0].input.layers.map(row => row.layer), order);
+});
+
+test('in one answer: every layer decided goes on to the continued cut', async () => {
+  const ran = await runOne({ ...clocked, 'edit#layers': { layers: order.map(decidedLayer) } });
+  assert.deepEqual(ran.waiting.map(item => item.step_id), ['edit#continue']);
+});
+
+test('in one answer: a missing layer, or one outside the order, is refused with what it names', async () => {
+  const missing = await runOne({ ...clocked, 'edit#layers': { layers: order.slice(0, 4).map(decidedLayer) } });
+  assert.equal(missing.status, 'failed');
+  assert.match(String(missing.error_message), /Every layer of the kept order is decided/);
+  const extra = await runOne({ ...clocked, 'edit#layers': { layers: [...order, 'confetti'].map(decidedLayer) } });
+  assert.equal(extra.status, 'failed');
+  assert.match(String(extra.error_message), /Only the layers of the kept order are decided/);
+});
+
+test('in one answer: the record changes the reviewed loop once, and a second pass changes nothing', () => {
+  const [own] = definition();
+  const once = correctedDefinition(own, oneAnswer);
+  assert.equal(once.changed, true);
+  assert.equal(once.definition.steps.find(step => step.id === 'edit#layers').kind, 'ask');
+  assert.equal(correctedDefinition(once.definition, oneAnswer).changed, false);
+});
+
+// corrections/edit-continue-makes-its-version-in-one-call.json: edit#continue's hand road (branch, apply, keep, record, merge, op
+// by op) is replaced by one call of continue-an-existing-cut's make-a-version phase; the text around it is kept.
+test('edit#continue makes its version in one call of make-a-version, and keeps the words around the road it replaces', () => {
+  const oneCall = JSON.parse(readFileSync(new URL('../corrections/edit-continue-makes-its-version-in-one-call.json', import.meta.url), 'utf8'));
+  const [change] = oneCall.steps[0].changes;
+  const step = { id: 'edit#continue', kind: 'ask', config: { name: 'anyone', input: { do: `Before. ${change.text_before} branch, record and merge op by op ${change.text_through} After.` } } };
+  changeAtPath(step, change);
+  const words = step.config.input.do;
+  assert.match(words, /^Before\. /);
+  assert.match(words, / After\.$/);
+  assert.match(words, /--phase make-a-version --out NEW_FOLDER/);
+  assert.doesNotMatch(words, /--phase apply-operations/);
+  assert.doesNotMatch(words, /branch, record and merge op by op/);
 });
