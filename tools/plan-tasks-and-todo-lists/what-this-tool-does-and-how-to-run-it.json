@@ -2548,6 +2548,158 @@
         ],
         "result_selector": "$.result"
       }
+    },
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "id": "tool:take-a-stored-task",
+        "status": "active",
+        "licence_class": "licence:maker-own",
+        "maker": "maker:plan-tasks-and-todo-lists",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "needs": {
+          "expected_seconds": 10,
+          "network_egress": true
+        },
+        "label": "Take one existing task by its stored identity",
+        "job": "Claim one existing task without resending its full original evidence through HTTP",
+        "description": "Reads the complete original calendar task and actual actor through this computer's configured SQL owner, calls the existing pure take-a-task rule in process, and saves its whole-record conditional write and existing task_changes history together. A readback must verify the same current claim before claimed is true. Returns only bounded claim metadata and evidence digests; the full asks, original run, author and evidence remain in the canonical row. Reuse claim_key unchanged after an uncertain reply. This performs no task answer, status override, assignment change or acting-for alias. It requires the person's full computer reach because the existing private SQL reader runs in their OS account. The caller supplies no SQL, connection, reader program, settings path or record bytes.",
+        "uses_tools": [
+          "trillion-workshop/run-sql-in-my-database",
+          "trillion-workshop/plan-tasks-and-todo-lists"
+        ],
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "database",
+            "as",
+            "id",
+            "claim_key"
+          ],
+          "properties": {
+            "computer": {
+              "type": "object",
+              "required": [
+                "use-this-computer-as-you"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "use-this-computer-as-you": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": false,
+                  "required": [],
+                  "description": "Run this fixed existing-task claim with the person's normal configured SQL owner; no held key is returned."
+                }
+              }
+            },
+            "database": {
+              "type": "string",
+              "pattern": "^[a-z_][a-z0-9_]{0,62}$",
+              "description": "Existing database holding this calendar task and the actual registered actor."
+            },
+            "as": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The actual registered actor taking this task."
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The exact existing record:calendar-task identity."
+            },
+            "claim_key": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{1,200}$",
+              "description": "Stable logical request key of this take. Reuse unchanged when recovering an uncertain result."
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "protocol",
+            "database",
+            "task_id",
+            "actor",
+            "claim_key",
+            "kept",
+            "claimed"
+          ],
+          "properties": {
+            "protocol": {
+              "const": "stored-task-take/1"
+            },
+            "database": {
+              "type": "string"
+            },
+            "task_id": {
+              "type": "string"
+            },
+            "actor": {
+              "type": "string"
+            },
+            "claim_key": {
+              "type": "string"
+            },
+            "kept": {
+              "type": "boolean"
+            },
+            "claimed": {
+              "type": "boolean"
+            },
+            "reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "written_record_verified": {
+              "type": "boolean"
+            },
+            "original_asks_preserved": {
+              "type": "boolean"
+            }
+          }
+        },
+        "result_selector": "$",
+        "invoke": {
+          "kind": "computer",
+          "capabilities": [
+            "use-this-computer-as-you"
+          ],
+          "stdout": "json",
+          "max_run_ms": 120000,
+          "source_tree": {
+            "env": "WORKSHOP_SOURCE"
+          },
+          "run": [
+            "node",
+            "/opt/plan-tasks-and-todo-lists/do-work/take-a-stored-task.mjs"
+          ],
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "files": {
+            "package_files": [
+              {
+                "package": "plan-tasks-and-todo-lists",
+                "paths": [
+                  "do-work/take-a-stored-task.mjs"
+                ],
+                "at": "/opt/plan-tasks-and-todo-lists"
+              }
+            ]
+          }
+        }
+      }
     }
   ]
 }
