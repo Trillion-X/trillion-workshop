@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { runRow, select } from '../../../test-helpers/run-a-row.mjs';
+import { runRow, select, laidSpecs } from '../../../test-helpers/run-a-row.mjs';
 import { packageFilesByRow } from '../../../test-helpers/tool-row-imports.mjs';
 
 const id = 'tool:answer-an-original-workflow-step';
@@ -44,7 +44,11 @@ test('the manifest-staged entry loads its installed source owner and refuses bui
     // This is the actual installed failure observed before the manifest repair:
     // the engine overlays an absent package entry as [], leaving /opt unmapped.
     const missing = structuredClone(effective);
+    // The shared runner always reloads a published row's manifest by id. Use an
+    // explicitly unpublished fixture id to represent the absent-row overlay.
+    missing.id = 'test:unpublished-original-workflow-answer';
     missing.invoke.files.package_files = [];
+    assert.deepEqual(laidSpecs(missing), []);
     const refused = await runRow(missing, input, sample);
     assert.notEqual(refused.code, 0);
     assert.match(refused.stderr, /MODULE_NOT_FOUND|Cannot find module/);
