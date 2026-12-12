@@ -13,7 +13,7 @@ From the root of the Workshop checkout:
 
 ```sh
 D=tools/play-an-edit-from-its-recipe/do-work
-node $D/play-an-edit.mjs --piece PIECE --database DB --cache DIR [--ref main|VERSION_ID] [--port N] [--files-caller LABEL[,LABEL...]] [--feedback-database DB (--pass-keys URL [--pass-issuer I --pass-audience A] [--pass-admit EMAILS] | --person-header NAME)] [--runs-database DB]
+node $D/play-an-edit.mjs --piece PIECE --database DB --cache DIR [--ref main|VERSION_ID] [--port N] [--files-caller LABEL[,LABEL...]] [--feedback-database DB (--pass-keys URL [--pass-issuer I --pass-audience A] [--pass-admit EMAILS] | --person-header NAME)] [--faces FILE] [--runs-database DB]
 node $D/preview-segments.mjs --edit EDIT.json --cache DIR [--out FILE.mp4] [--root DIR] [--parent PARENT_EDIT.json] [--version-out FILE.json]
 node $D/preview-segments.mjs --dry-run true --edit EDIT.json --parent HEAD_EDIT.json [--cache DIR] [--root DIR]
 node --test tools/play-an-edit-from-its-recipe/test/recipe.test.mjs
@@ -108,6 +108,10 @@ A client's look is DATA on the client's own row, and no client is named in code.
 ## The cache has a home and a budget
 
 `--cache DIR` is a cache, never a store: everything in it (segments, sounds, joined previews, caption proxies, small files read from Files by identity) is made again from the recipe. The folder and its byte budget are declared as DATA by the work place that holds it (`scratch-roots.json`, `work_place.caches` of the video-editing root: `.git/scratch/<piece>/preview-cache`, 200 MB) and handed to the player as `--budget-mb`; the tool reads no DATA file itself. With a budget, `cache-budget.mjs` removes the least recently played files (a file's modified time, set to now each time a head is loaded or played) once nothing is loading, never a file a page is playing, and never a file with another name (a grade table a head links to). If the protected files alone are over the budget (nothing more can be made room for), a new head, which would write more into the cache, is refused and the reason is read back (`holds N MB that open pages are playing, over its M MB budget, so a new head is refused`); the pages already open keep playing. The player removes its `heads/` folders at every start; a head's folder holds only its edit, its parent edit and links to its grade tables, and its next load makes it again.
+
+## Faces a computer does not hold
+
+A caption recipe names its face files as the computer that made it holds them (on the Mac, a system face under `/Library/Fonts`). A computer that does not hold such a face, or whose licence does not cover it (a Mac system face on a Linux server), is given `--faces FILE`, a JSON map from each face a recipe names to the open-licence face file drawn in its place on that computer (`withFaces`); the caption preview is kept under that map too, so a changed map draws it again. The face drawn instead is chosen by measurement: on Dec 12 2026, Inter 4.1 Bold and SemiBold (SIL OFL 1.1, Ubuntu's `fonts-inter`) drew the caption boxes of effortless-forehands-dec04-filmed-part-3 within 1 px of the Mac's own bold and semibold caption faces at 540p, on every one of 231 frames compared (each box's left, top, right and bottom edge; the renderer run on the same caption request with each face).
 
 ## Parity: the preview shows what the renderer shows
 

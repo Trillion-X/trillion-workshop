@@ -185,15 +185,23 @@ function playableOverlay(source, cache, identity) {
  * overlays it holds). The layer is drawn with the version's clip geometry (`geometry`, clip_geometry.py's {frame, clips}), so each caption
  * box is placed by the framing of the shot under it (render-a-motion-graphics-overlay boxed_words), and with its length fitted to the
  * layer (captionSpecForLayer); the preview is kept under the caption recipe, that geometry and that length together.
+ * `faces` (the computer's own, from --faces) names, for a face file the recipe names that this computer may not hold (a Mac
+ * system face on a Linux server), the open-licence face drawn in its place; the preview is kept under that choice too.
  */
-async function savedCaptionPreview({ cache, caption, recipe, encode, overlay, draw, geometry }) {
-  const { settings } = recipe;
+export function withFaces(settings, faces) {
+  if (!faces) return settings;
+  const swap = value => (typeof value === 'string' ? faces[value] ?? value : Array.isArray(value) ? value.map(swap)
+    : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, swap(inner)])) : value);
+  return swap(settings);
+}
+async function savedCaptionPreview({ cache, caption, recipe, encode, overlay, draw, geometry, faces = null }) {
+  const settings = withFaces(recipe.settings, faces);
   if (!settings || !Array.isArray(recipe.spec?.events) || recipe.spec.events.length === 0 ||
       recipe.spec.events.some(event => event?.type !== 'boxed_words')) {
     refuse('The saved caption recipe needs inline settings and timed boxed words.');
   }
   const spec = captionSpecForLayer(recipe.spec, overlay, encode);
-  const placed = makeHashCodeHexFromBytes(Buffer.from(JSON.stringify({ geometry, length: spec.duration_s }))).slice(3, 19);
+  const placed = makeHashCodeHexFromBytes(Buffer.from(JSON.stringify({ geometry, length: spec.duration_s, ...(faces ? { faces } : {}) }))).slice(3, 19);
   const file = join(cache, `caption-preview-v2-${hexOf(caption.identity)}-${placed}.webm`);
   if (existsSync(file)) return { path: file, made: false };
   if (captionDraws.has(file)) { await captionDraws.get(file); return { path: file, made: false }; }
@@ -419,7 +427,7 @@ export async function loadHead(request, reads = { readHead, readSmall, readSmall
       served = overlay ? playableOverlay(item.path, cache, identity) : { path: item.path, made: false };
     } else if (captionLayer && overlay === captionLayer) {
       const geometry = (reads.geometryOfEdit ?? geometryOfEdit)(edit, resolveFile, join(cache, `geometry-${hexOf(head.head)}.json`));
-      served = await savedCaptionPreview({ cache, caption, recipe: captionRecipe, encode: edit.encode, overlay, draw: reads.drawCaption ?? drawCaptionOverlay, geometry });
+      served = await savedCaptionPreview({ cache, caption, recipe: captionRecipe, encode: edit.encode, overlay, draw: reads.drawCaption ?? drawCaptionOverlay, geometry, faces: reads.faces ?? null });
     } else {
       localOnly.push({ name: item.name, missing: true });
       continue;
@@ -1196,7 +1204,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const args = new Map();
   for (let at = 2; at < process.argv.length; at += 2) args.set(process.argv[at].replace(/^--/, ''), process.argv[at + 1]);
   try {
-    for (const name of ['piece', 'database', 'cache']) if (!args.get(name)) refuse('usage: play-an-edit.mjs --piece PIECE --database DB --cache DIR [--ref main|VERSION_ID] [--port N] [--budget-mb N] [--serve false [--checks-out DIR]] [--feedback-database DB (--pass-keys URL [--pass-issuer I --pass-audience A] [--pass-admit EMAILS] | --person-header NAME)] [--runs-database DB]');
+    for (const name of ['piece', 'database', 'cache']) if (!args.get(name)) refuse('usage: play-an-edit.mjs --piece PIECE --database DB --cache DIR [--ref main|VERSION_ID] [--port N] [--budget-mb N] [--serve false [--checks-out DIR]] [--feedback-database DB (--pass-keys URL [--pass-issuer I --pass-audience A] [--pass-admit EMAILS] | --person-header NAME)] [--faces FILE] [--runs-database DB]');
     const serve = args.get('serve') ?? 'true';
     const filesCaller = args.get('files-caller');
     for (const label of String(filesCaller ?? '').split(',').map(item => item.trim()).filter(Boolean)) {
@@ -1229,7 +1237,14 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       refuse('--pass-admit is the comma-separated email addresses a pass must name (proven), with --pass-keys.');
     }
     const passCheck = passKeys === null ? null : passChecker({ keys: passKeys, issuer: args.get('pass-issuer') ?? null, audience: args.get('pass-audience') ?? null, admit: admitList });
-    const { url, state, server } = await startPlayer({ database, piece, ref, cache, port: Number(args.get('port') ?? 0), budgetBytes: budget === undefined ? null : Number(budget) * 1e6, filesCaller, feedbackDatabase, personHeader, passCheck, runsDatabase });
+    // --faces FILE: this computer's face map, {"<face file a recipe names>": "<open-licence face file drawn instead>"}, for faces
+    // it may not hold (a Mac system face on a Linux server); each face drawn instead must be on this computer.
+    const facesFile = args.get('faces') ?? null;
+    const faces = facesFile === null ? null : JSON.parse(readFileSync(facesFile, 'utf8'));
+    if (faces !== null && (typeof faces !== 'object' || Array.isArray(faces) || Object.values(faces).some(file => typeof file !== 'string' || !existsSync(file)))) {
+      refuse('--faces is a JSON file of {"<face a recipe names>": "<face file on this computer>"}, each drawn-instead file present.');
+    }
+    const { url, state, server } = await startPlayer({ database, piece, ref, cache, port: Number(args.get('port') ?? 0), budgetBytes: budget === undefined ? null : Number(budget) * 1e6, filesCaller, feedbackDatabase, personHeader, passCheck, runsDatabase }, faces ? { faces } : undefined);
     if (ref === 'main' && cache.endsWith(`/${piece}/preview-cache`)) {
       const registration = join(cache, 'player.json');
       const pending = `${registration}.${process.pid}`;
