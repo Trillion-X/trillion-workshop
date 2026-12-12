@@ -210,6 +210,113 @@ test('candidate first working versioned keep creates canonical version before pr
   return { prepared, result, finalResult, after };
 });
 
+async function holdAndRelease(thing, ref = 'main') {
+  const held = await op({ op: 'hold', thing, ref });
+  assert.equal(held.status, 'done', JSON.stringify(held));
+  const released = await op({ op: 'release', thing, ref });
+  assert.equal(released.status, 'done', JSON.stringify(released));
+  return released;
+}
+
+for (const setup of ['hold and release before first record', 'undo the first record']) {
+  test(`candidate keeps after ${setup} using existing history with no head`, async () => {
+    const thing = `fixture:keeper:no-head:${setup.startsWith('hold') ? 'held' : 'undone'}`;
+    let previous;
+    if (setup.startsWith('hold')) {
+      previous = await holdAndRelease(thing);
+    } else {
+      await seed(thing);
+      previous = await op({ op: 'undo', thing, ref: 'main' });
+      assert.equal(previous.status, 'done', JSON.stringify(previous));
+    }
+    assert.equal(previous.sequence, 2);
+    assert.equal(previous.version, null);
+    const before = await snapshot(thing);
+    assert.equal(before.heads.length, 0);
+    assert.equal(before.statements.length, 2);
+    const prepared = await keep('candidate', thing, { facts: { continued_after_empty_head: true } });
+    assert.equal(prepared.next, 'record');
+    assert.equal(prepared.one[0].parent, null);
+    assert.equal(prepared.one[0].expected, previous.sequence);
+    assert.deepEqual(await snapshot(thing), before, 'preparation writes no projection or history or links');
+    const result = await record(prepared);
+    assert.equal(result.status, 'done', JSON.stringify(result));
+    assert.equal(result.sequence, 3);
+    const afterRecord = await snapshot(thing);
+    assert.deepEqual(afterRecord.statements.slice(0, 2), before.statements);
+    assert.ok(before.versions.every(old => afterRecord.versions.some(saved => saved.id === old.id)));
+    assert.equal(afterRecord.projection.head, result.version);
+    assert.equal(afterRecord.links.length, 0);
+    const receipt = await recorded('candidate', thing, result);
+    assert.equal(receipt[0].ok, true);
+    assert.equal((await snapshot(thing)).links.length, 1);
+  });
+}
+
+test('candidate reads the sequence after holds even when an unchanged head exists', async () => {
+  const thing = 'fixture:keeper:head-with-later-holds';
+  const first = await seed(thing);
+  const released = await holdAndRelease(thing);
+  assert.equal(released.sequence, 3);
+  const before = await snapshot(thing);
+  const prepared = await keep('candidate', thing, { facts: { after_release: true } });
+  assert.equal(prepared.one[0].parent, first.version);
+  assert.equal(prepared.one[0].expected, released.sequence);
+  assert.deepEqual(await snapshot(thing), before);
+  const result = await record(prepared);
+  assert.equal(result.status, 'done', JSON.stringify(result));
+  assert.equal(result.sequence, 4);
+  await recorded('candidate', thing, result);
+});
+
+test('candidate reads the selected empty ref sequence independently of another ref', async () => {
+  const thing = 'fixture:keeper:selected-empty-ref';
+  await seed(thing);
+  const main = await holdAndRelease(thing);
+  const ref = 'try/held-before-first-record';
+  const released = await holdAndRelease(thing, ref);
+  assert.equal(main.sequence, 3);
+  assert.equal(released.sequence, 2);
+  const before = await snapshot(thing);
+  const prepared = await keep('candidate', thing, { facts: { version_ref: ref, on_selected_ref: true } });
+  assert.equal(prepared.one[0].ref, ref);
+  assert.equal(prepared.one[0].parent, null);
+  assert.equal(prepared.one[0].expected, released.sequence);
+  assert.deepEqual(await snapshot(thing), before);
+  const result = await record(prepared);
+  assert.equal(result.status, 'done', JSON.stringify(result));
+  assert.equal(result.sequence, 3);
+  const afterRecord = await snapshot(thing);
+  assert.deepEqual(afterRecord.projection, before.projection, 'a branch does not replace the main projection');
+  assert.deepEqual(afterRecord.heads.find(head => head.ref === 'main'), before.heads.find(head => head.ref === 'main'));
+  assert.equal(afterRecord.links.length, 0);
+  await recorded('candidate', thing, result);
+});
+
+test('candidate refuses an empty-head sequence race without writes and a fresh read can continue', async () => {
+  const thing = 'fixture:keeper:empty-head-sequence-race';
+  await holdAndRelease(thing);
+  const prepared = await keep('candidate', thing, { facts: { drafted_before_other_work: true } });
+  assert.equal(prepared.one[0].parent, null);
+  assert.equal(prepared.one[0].expected, 2);
+  const other = await holdAndRelease(thing);
+  assert.equal(other.sequence, 4);
+  const before = await snapshot(thing);
+  assert.equal(before.heads.length, 0);
+  const stale = await record(prepared);
+  assert.equal(stale.status, 'stale');
+  assert.deepEqual(stale.stale, { expected: 2, found: 4, found_head: null });
+  assert.deepEqual(stale.wrote, { versions: 0, statements: 0, rows: 0 });
+  assert.deepEqual(await snapshot(thing), before);
+  await expectRecordedRefusal(thing, stale);
+  const fresh = await keep('candidate', thing, { facts: { read_after_other_work: true } });
+  assert.equal(fresh.one[0].expected, 4);
+  const continued = await record(fresh);
+  assert.equal(continued.status, 'done', JSON.stringify(continued));
+  assert.equal(continued.sequence, 5);
+  await recorded('candidate', thing, continued);
+});
+
 test('candidate derives metadata from canonical version instead of drifted things projection', async () => {
   const thing = 'fixture:keeper:projection-drift';
   const first = await seed(thing);

@@ -1,7 +1,7 @@
 {
   "recipe": "workflow:keep-a-thing",
   "source_key": "keep_projects_only_recorded_versions",
-  "why": "A versioned keep updated its things row before recording its version, then kept failed record results in facts.version_pending. A stale or refused save could therefore replace the writable projection without a new version. Versioned keeps now assemble content from the ref's actual version, pin that read, and let the existing merge transaction alone write version, ref and things. A failed record fails the keep without a fallback row write. Nonversioned and delegated writers keep their existing paths. Requested links are kept after the saved version is verified.",
+  "why": "A versioned keep updated its things row before recording its version, then kept failed record results in facts.version_pending. A stale or refused save could therefore replace the writable projection without a new version. Versioned keeps now assemble content from the ref's actual version, pin that read, and let the existing merge transaction alone write version, ref and things. A failed record fails the keep without a fallback row write. Nonversioned and delegated writers keep their existing paths. Requested links are kept after the saved version is verified. The expected sequence comes from all statements for the selected ref, including holds, releases and retracted first records that leave no current head.",
   "observed_definition_md5": "0eab5f17ddd19b6b56c37926accb1afd",
   "observed_kept_at": "2026-12-09 21:20:26.129913+00",
   "steps": [
@@ -18,7 +18,7 @@
             "sql"
           ],
           "text_before": ", d0 as (select r.n,",
-          "text_after": ", origin as (select h.head, h.last_told, v.content from ref_heads h join versions v on v.id = h.head where h.thing = $8::text and h.ref = coalesce(nullif($3::text, 'null')::jsonb->>'version_ref', 'main')), d0 as (select r.n,"
+          "text_after": ", origin as (select h.head, v.content from ref_heads h join versions v on v.id = h.head where h.thing = $8::text and h.ref = coalesce(nullif($3::text, 'null')::jsonb->>'version_ref', 'main')), d0 as (select r.n,"
         },
         {
           "path": [
@@ -117,10 +117,10 @@
             "sql"
           ],
           "text_before": "case when c.x->'facts' ? 'version_expected' then jsonb_build_object('expected', c.x->'facts'->'version_expected') else '{}'::jsonb end",
-          "text_after": "case when c.x->'facts' ? 'version_expected' then jsonb_build_object('expected', c.x->'facts'->'version_expected') else jsonb_build_object('expected', coalesce((select last_told from origin), 0)) end"
+          "text_after": "case when c.x->'facts' ? 'version_expected' then jsonb_build_object('expected', c.x->'facts'->'version_expected') else jsonb_build_object('expected', coalesce((select max(s.told)::numeric from public.statements s where s.source = 'ref:' || $8::text || '#' || coalesce(nullif($3::text, 'null')::jsonb->>'version_ref', 'main')), 0)) end"
         }
       ],
-      "corrected_step_sha256": "539f55a6350c89580bcb0f2a1995b6ebeeb865819be769cc2730e07deb40078d"
+      "corrected_step_sha256": "80d4345b9be62f5f1d71c4b6c02c33e67721576f6ce60d517b332e595472a158"
     },
     {
       "step": "recorded",

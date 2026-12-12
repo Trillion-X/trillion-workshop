@@ -1,0 +1,55 @@
+{
+  "recipe": "workflow:make-one-piece-edit",
+  "source_key": "edit_prior_cut_uses_recorded_head_and_refuses_broken_history",
+  "why": "The prior reader used things.head, so a missing/stale projection hid the actual main ref, and a recorded head without its edit silently fell through toward a fresh build. Read the ref record and its immutable version. Refuse an unusable recorded origin or history with no main head before considering supplied prior inputs, predecessor runs or a fresh build. Preserve first builds for a timeline with no recorded history. This correction does not relink a piece or rewrite any timeline.",
+  "observed_definition_md5": "ffa29ee15f8cd862ac929dfb7828173b",
+  "observed_kept_at": "2026-12-12 08:01:12.938093+00",
+  "steps": [
+    {
+      "step": "edit#prior-cut",
+      "original_step_sha256": "373c5bfe3fed84a8284d1dc622993bcafb1825983bfb83cd7dd54dc857c348c8",
+      "corrected_step_sha256": "2a66bb61d5eb4d535ba6e019da02b02aad66204369ac8424cb034b83304c17f1",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "select p.facts, p.facts->>'timeline', t.head, v.content->'files'->>'src/rebuild/timeline/edit.json' from public.things p left join public.things t on t.id = p.facts->>'timeline' left join public.versions v on v.thing = t.id and v.id = t.head where p.id = %s",
+          "text_after": "select p.facts, p.facts->>'timeline', h.head, v.content->'files'->>'src/rebuild/timeline/edit.json', exists (select 1 from public.versions saved where saved.thing = p.facts->>'timeline') as has_history from public.things p left join public.ref_heads h on h.thing = p.facts->>'timeline' and h.ref = 'main' left join public.versions v on v.thing = h.thing and v.id = h.head where p.id = %s"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "# The piece's one timeline: the thing its piece row names in facts.timeline, and the head of that thing's main ref (things.head, moved only by a record that names its parent).",
+          "text_after": "# The piece's one timeline: the thing its piece row names in facts.timeline, and the recorded main ref head. The things row is a projection, never the authority for whether history exists."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "if found and found[1] and found[3]:\n    done({\"cut_identity\": None, \"edl\": None, \"edl_identity\": found[3], \"piece\": piece_id, \"kind\": \"Video\", \"head\": found[2], \"timeline\": found[1], \"from_step\": \"the piece timeline head\"}, \"timeline head\")",
+          "text_after": "if found and found[1] and found[2]:\n    if not isinstance(found[3], str) or not re.fullmatch(r\"1f:[0-9a-f]{64}\", found[3]):\n        sys.exit(f\"piece {piece_id} in {database} has timeline {found[1]} at recorded head {found[2]}, but that version names no saved edit identity at src/rebuild/timeline/edit.json; restore or continue that exact history before editing; nothing was rebuilt\")\n    done({\"cut_identity\": None, \"edl\": None, \"edl_identity\": found[3], \"piece\": piece_id, \"kind\": \"Video\", \"head\": found[2], \"timeline\": found[1], \"from_step\": \"the piece timeline head\"}, \"timeline head\")\nif found and found[1] and found[4]:\n    sys.exit(f\"piece {piece_id} in {database} has timeline {found[1]} with recorded history but no main head; restore or land that history through its existing owner before editing; no new timeline was made\")"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "the head of the piece's timeline (things.head of the thing the piece row names in facts.timeline, its saved edit by identity; the timeline id is that fact, never built from the piece id) when the piece has one",
+          "text_after": "the recorded main ref head of the timeline the piece row names in facts.timeline, with that version's saved edit by identity; a missing or stale things projection never chooses the origin. A recorded head without a saved edit, or recorded history without a main head, refuses before any fresh-build fallback; continue or restore that existing history through its owner. The timeline id is the piece's fact, never built from the piece id"
+        }
+      ]
+    }
+  ]
+}

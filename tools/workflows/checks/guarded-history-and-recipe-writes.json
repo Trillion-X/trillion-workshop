@@ -39,13 +39,18 @@
         "--no-warnings",
         "--test",
         "--test-concurrency=1",
+        "--test-reporter-destination={out}/guarded-history.tap",
+        "--test-reporter=tap",
         "tools/merge-changes-from-branches/test/record-origin-guard.test.ts",
         "tools/merge-changes-from-branches/test/operations.test.ts",
         "tools/workflows/test/keep-projects-only-recorded-versions.test.mjs",
         "tools/workflows/test/correct-input-schema.test.mjs",
         "tools/workflows/test/correct-original-read-token.test.mjs",
         "tools/workflows/test/turn-a-fix-reads-before-drafting.test.mjs",
-        "tools/workflows/test/recipe-writers-respect-read-guard.test.mjs"
+        "tools/workflows/test/recipe-writers-respect-read-guard.test.mjs",
+        "tools/merge-changes-from-branches/test/database-transport.test.ts",
+        "tools/workflows/test/edit-prior-cut-recorded-head.test.mjs",
+        "tools/workflows/test/provision-piece-gate-preserves-simultaneous-verdicts.test.mjs"
       ],
       "seconds": 600
     }

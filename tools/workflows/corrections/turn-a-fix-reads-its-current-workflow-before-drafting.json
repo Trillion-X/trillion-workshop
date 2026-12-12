@@ -200,7 +200,7 @@
     {
       "step": "write-the-workflow",
       "original_step_sha256": "d07c8a1b7b8b7dce631016a9771ac5629cd30b6f11ac1e255add95bae1f2e5a2",
-      "corrected_step_sha256": "808ad70998afb5c1927e31ebf8df870431cd31509d671f6b8ea803e9ef8db93a",
+      "corrected_step_sha256": "29d18d85301a6049f907817556626fd8d9c26d295feee41e46a543512c4cbd26",
       "changes": [
         {
           "path": [
@@ -279,7 +279,7 @@
             "name": "tool:run-sql-in-my-database"
           },
           "value_after": {
-            "_why": "Write only the identity selected before the full target read and drafted from that original snapshot. Refuse a changed identity, malformed workflow shape or a stale token. The same original kept_at is supplied to the native guard and compare-and-set predicate. No refreshed token can authorize an old payload.",
+            "_why": "Write only the identity selected before the complete original target read. A valid empty original read may insert once; a valid existing original read may only update that same row at its exact original kept_at. Deletion, a stale row, concurrent insertion, a missing or malformed original read, retargeting and malformed workflow shape refuse without recreating or overwriting a row. Never refresh a token on an old payload.",
             "input": {
               "credential_name": {
                 "$kind": "binding",
@@ -352,9 +352,25 @@
                     "key": "draft-the-workflow",
                     "path": "output.recipe"
                   }
+                },
+                {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "read-the-target",
+                    "path": "output.rows"
+                  },
+                  "transform": [
+                    {
+                      "op": "op:core.stringify",
+                      "args": {
+                        "format": "json"
+                      }
+                    }
+                  ]
                 }
               ],
-              "sql": "WITH up AS (INSERT INTO public.workflow_recipes (recipe, title, job, produces, input_schema, definition, fires_when, flags) SELECT $1, $2, $3, $4, $5::jsonb, $6::jsonb, NULL, '[]'::jsonb WHERE $1::text = $8::text AND $1::text ~ '^workflow:[^[:space:]]+$' AND jsonb_typeof($6::jsonb->'steps') = 'array' AND jsonb_typeof($6::jsonb->'edges') = 'array' AND coalesce($6::jsonb->>'id', $1::text) = $1::text ON CONFLICT (recipe) DO UPDATE SET title = EXCLUDED.title, job = EXCLUDED.job, produces = EXCLUDED.produces, input_schema = EXCLUDED.input_schema, definition = EXCLUDED.definition, kept_at = set_config('recipes.read_kept_at', $7::timestamptz::text, true)::timestamptz WHERE workflow_recipes.kept_at = $7::timestamptz RETURNING recipe) SELECT count(*) > 0 AS written FROM up"
+              "sql": "WITH original_read AS MATERIALIZED (\n  SELECT $9::jsonb AS rows_seen WHERE jsonb_typeof($9::jsonb) = 'array'\n), valid AS MATERIALIZED (\n  SELECT CASE\n    WHEN jsonb_array_length(rows_seen) = 0 AND $7::text IS NULL THEN 'absent'\n    WHEN jsonb_array_length(rows_seen) = 1 AND $7::text IS NOT NULL\n      AND rows_seen->0->>'recipe' = $1::text\n      AND (rows_seen->0->>'kept_at')::timestamptz = $7::timestamptz THEN 'existing'\n  END AS original_state\n  FROM original_read\n  WHERE $1::text = $8::text AND $1::text ~ '^workflow:[^[:space:]]+$'\n    AND jsonb_typeof($6::jsonb->'steps') = 'array'\n    AND jsonb_typeof($6::jsonb->'edges') = 'array'\n    AND coalesce($6::jsonb->>'id', $1::text) = $1::text\n), inserted AS (\n  INSERT INTO public.workflow_recipes (recipe, title, job, produces, input_schema, definition, fires_when, flags)\n  SELECT $1, $2, $3, $4, $5::jsonb, $6::jsonb, NULL, '[]'::jsonb FROM valid\n  WHERE original_state = 'absent'\n  ON CONFLICT (recipe) DO NOTHING RETURNING recipe\n), updated AS (\n  UPDATE public.workflow_recipes AS current_row\n  SET title = $2, job = $3, produces = $4, input_schema = $5::jsonb, definition = $6::jsonb,\n      kept_at = set_config('recipes.read_kept_at', $7::timestamptz::text, true)::timestamptz\n  FROM valid\n  WHERE valid.original_state = 'existing' AND current_row.recipe = $1::text\n    AND current_row.kept_at = $7::timestamptz\n  RETURNING current_row.recipe\n)\nSELECT EXISTS(SELECT 1 FROM inserted) OR EXISTS(SELECT 1 FROM updated) AS written"
             },
             "name": "tool:run-sql-in-my-database"
           }

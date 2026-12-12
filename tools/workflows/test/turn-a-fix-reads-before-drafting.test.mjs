@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {PGlite} from '@electric-sql/pglite';
 import {correctedDefinition,hash} from '../do-work/correct-checks-read-bindings.mjs';
 const before=JSON.parse(readFileSync(new URL('./fixtures/turn-a-fix-before-read-order.json',import.meta.url),'utf8'));
 const rule=JSON.parse(readFileSync(new URL('../corrections/turn-a-fix-reads-its-current-workflow-before-drafting.json',import.meta.url),'utf8'));
@@ -17,7 +18,7 @@ function pathsTo(target){
 }
 test('the existing correction owner applies the exact draft repair once',()=>{
   const first=correctedDefinition(before,rule),second=correctedDefinition(first.definition,rule);
-  assert.equal(first.changed,true);assert.equal(second.changed,false);assert.equal(hash(first.definition),'9adacebfa6d76a07dc7d5e3cd86e4b1bbea9c393d030587cbde255f24fe0421b');
+  assert.equal(first.changed,true);assert.equal(second.changed,false);assert.equal(hash(first.definition),'019c3bdaa13a61b67a69225b87226594547a217cc54d60a51b58869ca8bc27e7');
 });
 test('every path to a write selects identity then reads the complete target then drafts',()=>{
   const paths=pathsTo('write-the-workflow');assert.ok(paths.length);
@@ -29,6 +30,8 @@ test('reader and writer bind the selected identity while the write retains the o
   assert.equal(write.params[0].select.key,'choose-the-target');
   assert.equal(write.params[6].select.key,'read-the-target');assert.equal(write.params[6].select.path,'output.rows.0.kept_at');
   assert.equal(write.params[7].select.key,'draft-the-workflow');assert.equal(write.params[7].select.path,'output.recipe');
+  assert.equal(write.params[8].select.key,'read-the-target');assert.equal(write.params[8].select.path,'output.rows');
+  assert.deepEqual(write.params[8].transform,[{op:'op:core.stringify',args:{format:'json'}}]);
   assert.match(read.sql,/definition.*fires_when.*wakes.*source.*flags.*kept_at::text AS kept_at/);
 });
 test('final authoring receives current row and all the previously read fix evidence',()=>{
@@ -55,3 +58,66 @@ test('a changed edge cannot silently be replaced by an old graph',()=>{
   const current=structuredClone(before);current.edges.find(e=>e.from==='read-the-target').to='stop-cas-refused';
   assert.throws(()=>correctedDefinition(current,rule),/edge_changed/);
 });
+
+test('the exact writer separates original absence from existing, deleted and invalid original reads',async()=>{
+  const db=new PGlite();
+  try {
+    await db.exec(`CREATE TABLE public.workflow_recipes (
+      recipe text PRIMARY KEY,title text,job text,produces text,input_schema jsonb,definition jsonb,
+      fires_when jsonb,wakes jsonb,source jsonb,made_from jsonb,flags jsonb,
+      kept_at timestamptz NOT NULL DEFAULT clock_timestamp()
+    )`);
+    const id='workflow:original-state-fixture',at='2001-01-01 00:00:00.123456+00';
+    const originalDefinition={id,steps:[{id:'required-check',kind:'return',config:{value:'before'}}],edges:[]};
+    const nextDefinition=structuredClone(originalDefinition);nextDefinition.steps[0].config.value='after';
+    const originalRead=[{recipe:id,kept_at:at}];
+    const baseParams=[id,'New title','New job','New output','{}',JSON.stringify(nextDefinition),at,id,JSON.stringify(originalRead)];
+    const setup=async(current=true,currentAt=at)=>{
+      await db.exec('TRUNCATE public.workflow_recipes');
+      if(current)await db.query(`INSERT INTO public.workflow_recipes(recipe,title,definition,fires_when,wakes,source,made_from,flags,kept_at)
+        VALUES($1,'Original title',$2::jsonb,'{"schedule":"keep"}','[{"id":"original-wake"}]','{"source":"keep"}','["original-owner"]','{"approval":"keep"}',$3::timestamptz)`,[id,JSON.stringify(originalDefinition),currentAt]);
+    };
+    const rows=async()=> (await db.query('SELECT to_jsonb(r) AS row FROM public.workflow_recipes r ORDER BY recipe')).rows.map(r=>r.row);
+    const cases=[
+      {name:'existing original updates only its row',written:true},
+      {name:'original absence creates once',current:false,token:null,read:[],written:true},
+      {name:'deleted after original read refuses resurrection',current:false},
+      {name:'changed after original read refuses',currentAt:'2001-01-01 00:00:00.123457+00'},
+      {name:'original absence cannot overwrite a concurrent insert',token:null,read:[]},
+      {name:'missing original result cannot create',current:false,token:null,read:null},
+      {name:'object original result cannot create',current:false,token:null,read:{}},
+      {name:'scalar original result cannot create',current:false,token:null,read:'missing'},
+      {name:'multiple original rows refuse',read:[...originalRead,...originalRead]},
+      {name:'wrong original identity refuses',read:[{recipe:'workflow:other',kept_at:at}]},
+      {name:'missing original timestamp refuses',read:[{recipe:id}]},
+      {name:'original existence with no token cannot create',current:false,token:null},
+      {name:'original absence with a token cannot create',current:false,read:[]},
+      {name:'token different from the original read refuses',token:'2001-01-01 00:00:00.123455+00'},
+      {name:'draft retargeting refuses',draftId:'workflow:other'},
+      {name:'definition retargeting refuses',definition:{...nextDefinition,id:'workflow:other'}},
+      {name:'malformed steps refuse',definition:{...nextDefinition,steps:{}}},
+      {name:'missing edges refuse',definition:{id,steps:nextDefinition.steps}},
+    ];
+    for(const c of cases){
+      await setup(c.current!==false,c.currentAt??at);
+      const beforeRows=await rows(),params=[...baseParams];
+      if(Object.hasOwn(c,'token'))params[6]=c.token;
+      if(Object.hasOwn(c,'read'))params[8]=JSON.stringify(c.read);
+      if(c.draftId)params[7]=c.draftId;
+      if(c.definition)params[5]=JSON.stringify(c.definition);
+      const result=await db.query(step('write-the-workflow').config.input.sql,params),afterRows=await rows();
+      assert.equal(result.rows[0].written,Boolean(c.written),c.name);
+      if(!c.written)assert.deepEqual(afterRows,beforeRows,c.name+' preserves current state');
+      else {
+        assert.equal(afterRows.length,1,c.name);assert.deepEqual(afterRows[0].definition,nextDefinition,c.name);
+        if(beforeRows.length)for(const field of ['fires_when','wakes','source','made_from','flags'])assert.deepEqual(afterRows[0][field],beforeRows[0][field],c.name+' preserves '+field);
+        else {
+          const retry=await db.query(step('write-the-workflow').config.input.sql,params);
+          assert.equal(retry.rows[0].written,false,'an absence replay cannot replace the created row');
+          assert.deepEqual(await rows(),afterRows,'an absence replay preserves the created row');
+        }
+      }
+    }
+  } finally {await db.close();}
+});
+
