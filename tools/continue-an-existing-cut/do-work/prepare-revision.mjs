@@ -6,7 +6,7 @@
 // Every file it pins or records is named by its Files identity (1f: and the BLAKE3 of its bytes, the declared identity
 // owner tools/content-identity). A pin an owner committed before Dec 8 2026 may still name `sha256`; it is checked as written.
 import { createHash, randomUUID } from 'node:crypto';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { closeSync, constants as fsConstants, cpSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -16,7 +16,7 @@ import { declaredFramesPerSecond } from '../../media-composition/do-work/edit-cu
 import { previewEncode } from '../../media-composition/do-work/render-an-edit.mjs';
 import { dryRunDiff, namedFiles, pathResolver } from '../../play-an-edit-from-its-recipe/do-work/recipe.mjs';
 import { readMadeFrom } from '../../content-identity/read-data/made-from.mjs';
-import { accountCommandHere } from '../../live-namespace/do-work/kept-bytes-on-this-computer.mjs';
+import { accountCommandHere, keptBytesHere } from '../../live-namespace/do-work/kept-bytes-on-this-computer.mjs';
 
 /** The folder this tool's relative paths are read from: the run's recorded work place, the folder wf hands every tool in WF_WORK_PLACE; the start folder only outside a run. */
 export const workPlace = () => resolve(process.env.WF_WORK_PLACE ?? '.');
@@ -1548,6 +1548,143 @@ export function continueByOperations({ operationsFile, out, measureContact: meas
   };
   writeFileSync(receiptPath, `${JSON.stringify(receipt, null, 2)}\n`, { flag: 'wx' });
   return { ...receipt, receipt: receiptPath };
+}
+
+// make-a-version: the piece's next version from its head and the operations files its corrections were written as, in one call.
+// It is the mechanical tail of workflow:make-one-piece-edit's edit#continue that an AI ran by hand, call by call (Dec 11 2026:
+// 110 tool calls and 42 of 179 active minutes across five Dec 4 shorts, measured in run 1797043831-40339320676000). It decides
+// nothing: every operation, cite and said row comes from the operations files, judged by continueByOperations as when it runs alone.
+// Each correction goes on its own try/<name> ref (branch from the head, apply with no render, keep the edit and the applied
+// operations in Files, record), all at the same time (lesson L232); then one merge of every try ref into main. Nothing is rendered:
+// the version is played and measured from its preview by the player and the checks.
+const KEPT_ASSETS = 'assets/kept';
+const EDIT_UNIT = 'src/rebuild/timeline/edit.json';
+const fileKey = path => `files["${path}"]`;
+const secondsSince = since => Math.round((Date.now() - since) / 100) / 10;
+
+/** The identity each artifact path of an operations file names, from every op that brings a file in. */
+export function identitiesOfOperations(operations) {
+  const named = new Map();
+  for (const op of operations.ops ?? []) {
+    if (typeof op.artifact === 'string' && typeof op.artifact_identity === 'string') named.set(op.artifact, op.artifact_identity);
+  }
+  return named;
+}
+
+/**
+ * The edit as a version records it: every narration artifact and overlay source_path given as an absolute path is named
+ * assets/kept/<its file name>. Answers { edit, assets: [{ path, name, identity | null }] }; one name for two files is refused.
+ */
+export function recordedEdit(edit, identities) {
+  const out = structuredClone(edit);
+  const assets = new Map();
+  const rename = (path, identity) => {
+    const name = `${KEPT_ASSETS}/${basename(path)}`;
+    const held = assets.get(name);
+    if (held && held.path !== path) refuse(`Two files would be recorded as ${name}: ${held.path} and ${path}.`);
+    assets.set(name, { path, name, identity: identity ?? identities.get(path) ?? null });
+    return name;
+  };
+  for (const row of out.audio_graph?.narration ?? []) {
+    if (typeof row.artifact === 'string' && isAbsolute(row.artifact)) row.artifact = rename(row.artifact, row.artifact_identity);
+  }
+  for (const overlay of out.video_overlays ?? []) {
+    if (typeof overlay.source_path === 'string' && isAbsolute(overlay.source_path)) overlay.source_path = rename(overlay.source_path, null);
+  }
+  return { edit: out, assets: [...assets.values()] };
+}
+
+/** The request with its thing filled in; refused when it names no head, run, rule database or correction. */
+export function versionRequest(request) {
+  for (const field of ['database', 'piece', 'head', 'run', 'by']) if (typeof request[field] !== 'string' || !request[field]) refuse(`make-a-version needs ${field}.`);
+  if (!Array.isArray(request.rules_from) || !request.rules_from.length) refuse('make-a-version needs rules_from: the databases whose merge_rule rows the merge reads.');
+  if (!Array.isArray(request.corrections) || !request.corrections.length) refuse('make-a-version needs at least one correction {name, operations}.');
+  const names = new Set();
+  for (const correction of request.corrections) {
+    if (!/^[a-z0-9][a-z0-9-]*$/.test(correction.name ?? '')) refuse(`A correction's name is lowercase words joined by -, not ${JSON.stringify(correction.name)}.`);
+    if (names.has(correction.name)) refuse(`Two corrections are named ${correction.name}.`);
+    names.add(correction.name);
+    absoluteFile(correction.operations ?? '', `correction ${correction.name}'s operations file`);
+  }
+  return { ...request, thing: request.thing ?? `project_folder:${request.piece.split(':').pop()}` };
+}
+
+/** One merge-changes-from-branches operation, run directly; its first JSON line is its answer, and anything but done refuses. */
+function mergeOperation(request, toolCall) {
+  const program = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'merge-changes-from-branches', 'do-work', 'merge.ts');
+  return new Promise((resolveAnswer, reject) => {
+    const child = spawn(process.execPath, [program], { stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, TOOL_CALL_COMMAND: JSON.stringify(toolCall) } });
+    let stdout = '', stderr = '';
+    child.stdout.on('data', chunk => { stdout += chunk; });
+    child.stderr.on('data', chunk => { stderr += chunk; });
+    child.on('error', reject);
+    child.on('close', () => {
+      const line = stdout.split('\n').find(text => text.trim().startsWith('{'));
+      let answer = null;
+      try { answer = line ? JSON.parse(line) : null; } catch { answer = null; }
+      if (answer?.status === 'done') resolveAnswer(answer);
+      else reject(new Refused(`merge-changes-from-branches ${request.op} answered ${(line ?? stderr).trim().slice(0, 1500)}`));
+    });
+    child.stdin.on('error', () => {});
+    child.stdin.end(JSON.stringify(request));
+  });
+}
+
+/** One correction on its own try ref: branch from the head, apply with no render, keep, record. */
+async function versionOfCorrection(request, correction, out, { keeper, toolCall, merge, heldInFiles }) {
+  const ref = `try/${correction.name}`;
+  const folder = join(out, correction.name);
+  mkdirSync(folder, { recursive: true });
+  const who = { database: request.database, thing: request.thing, by: request.by, run: request.run };
+  const why = correction.why ?? request.why ?? `correction ${correction.name}`;
+  await merge({ ...who, op: 'branch', from: request.head, names: [ref], why }, toolCall);
+  const { render, ...operations } = JSON.parse(readFileSync(correction.operations, 'utf8'));
+  const job = join(folder, 'operations.json');
+  writeFileSync(job, `${JSON.stringify(operations, null, 2)}\n`);
+  const applying = Date.now();
+  continueByOperations({ operationsFile: job, out: join(folder, 'applied'), heldInFiles });
+  const applySeconds = secondsSince(applying);
+  const recording = Date.now();
+  const { edit, assets } = recordedEdit(JSON.parse(readFileSync(join(folder, 'applied', 'edit.json'), 'utf8')), identitiesOfOperations(operations));
+  const editFile = join(folder, 'edit.json'), planFile = join(folder, 'operations-applied.json');
+  writeFileSync(editFile, `${JSON.stringify(edit, null, 2)}\n`);
+  cpSync(join(folder, 'applied', 'operations-applied.json'), planFile);
+  const [editIdentity, planIdentity, ...assetIdentities] = await Promise.all([
+    keeper.keepBytes(new Uint8Array(readFileSync(editFile))),
+    keeper.keepBytes(new Uint8Array(readFileSync(planFile))),
+    ...assets.map(asset => asset.identity ?? keeper.keepBytes(new Uint8Array(readFileSync(asset.path)))),
+  ]);
+  const set = { [fileKey(EDIT_UNIT)]: editIdentity, [fileKey(`src/rebuild/timeline/plans/${ref}.json`)]: planIdentity };
+  assets.forEach((asset, index) => { set[fileKey(asset.name)] = assetIdentities[index]; });
+  const note = { step: 'edit#continue', piece_id: request.piece, operations: correction.note ?? (operations.ops ?? []).map(op => op.op) };
+  const recorded = await merge({ ...who, op: 'record', ref, parent: request.head, set, note, why }, toolCall);
+  return { name: correction.name, ref, version: recorded.version, edit: editFile, plan_file: planFile,
+    timeline: join(folder, 'applied', 'timeline.json'), apply_seconds: applySeconds, record_seconds: secondsSince(recording) };
+}
+
+/**
+ * make-a-version: request {database, piece, thing?, head, run, by, rules_from, why?, corrections: [{name, operations, note?, why?}]};
+ * out is a new folder of the run's own. Answers {version, ref: main, fast_forward, corrections, merge_seconds, seconds, edit,
+ * receipt, plan_file, timeline} (the last four only for a single correction, whose edit is the merged one).
+ */
+export async function makeVersionFromHead({ request: given, out }, {
+  keeper = keptBytesHere(), toolCall = [accountCommandHere(), 'run-a-tool'], merge = mergeOperation, heldInFiles = filesHoldsHere,
+} = {}) {
+  const request = versionRequest(given);
+  absoluteFile(out, 'the output folder');
+  if (existsSync(out) && readdirSync(out).length) refuse('The output folder is not empty; give a new folder.');
+  const started = Date.now();
+  const made = await Promise.all(request.corrections.map(correction => versionOfCorrection(request, correction, out, { keeper, toolCall, merge, heldInFiles })));
+  const merging = Date.now();
+  const refs = made.map(correction => correction.ref);
+  const merged = await merge({ database: request.database, thing: request.thing, by: request.by, run: request.run, op: 'merge', from: refs,
+    into: 'main', required: refs, rules_from: request.rules_from, why: request.why ?? `corrections ${refs.join(', ')} onto main` }, toolCall);
+  const only = made.length === 1 ? made[0] : null;
+  return {
+    ok: true, status: 'version_made', version: merged.version, ref: 'main', fast_forward: merged.fast_forward ?? null,
+    corrections: made.map(({ timeline, ...rest }) => rest), merge_seconds: secondsSince(merging), seconds: secondsSince(started),
+    edit: only?.edit ?? null, receipt: only?.plan_file ?? null, plan_file: only?.plan_file ?? null, timeline: only?.timeline ?? null,
+  };
 }
 
 const secondsNow = () => Math.round(Date.now()) / 1000;
