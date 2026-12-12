@@ -94,7 +94,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync,
   symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { homedir, loadavg } from 'node:os';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { makeHashCodeHexFromChunks } from '../../content-identity/read-data/identity.mjs';
@@ -683,9 +683,15 @@ function switchesAfter(options, { standing }) {
  * only names the program is not a mover. Answers [{ pid, target }], or throws when the process list cannot be read.
  */
 export function moversRunning(pin, listed = readProcessSnapshotSync()) {
-  const uncertain=()=>{throw refused('A complete process snapshot is unavailable, so another mover of this place cannot be ruled out.');};
+  // Every refusal says what made the list unavailable: the reader's reason and detail, how long it ran, the load on this
+  // computer, or the one program whose command could not be read (Dec 11 2026: the same bare sentence refused the Mac's moves
+  // for an hour and nothing said whether the reader timed out, failed, or met one program it could not describe).
+  const uncertain=(why)=>{throw refused(`A complete process snapshot is unavailable (${why}; read took ${listed?.elapsed_ms??'an unknown number of'} ms; `
+    +`load averages ${loadavg().map(x=>x.toFixed(1)).join('/')}), so another mover of this place cannot be ruled out.`);};
   listed=checkedSnapshot(listed);
-  if(listed?.list_complete!==true||!Array.isArray(listed.programs))uncertain();
+  if(listed?.list_complete!==true||!Array.isArray(listed.programs))
+    uncertain(`${listed?.reason??'the list was not complete'}${listed?.detail===undefined?'':` ${JSON.stringify(listed.detail)}`}`);
+  const named=program=>`pid ${program.pid} ${JSON.stringify({name:program.name,executable:program.executable,exec_name:program.exec_name??null,existence:program.existence??null,existence_errno:program.existence_errno??null,command_complete:program.command_complete})}`;
   const node=program=>/^node(\.exe)?$/.test(String(program??'').replace(/ \(deleted\)$/,'').split('/').pop());
   const movers=[];
   for(const program of listed.programs) {
@@ -699,17 +705,17 @@ export function moversRunning(pin, listed = readProcessSnapshotSync()) {
       const executed=typeof program.executable==='string'&&program.executable?program.executable
         :typeof program.exec_name==='string'&&program.exec_name&&!'move-a-workshop-place.mjs'.startsWith(program.exec_name)
           ?program.exec_name:null;
-      if(!executed||node(executed)||node(program.name))uncertain();
+      if(!executed||node(executed)||node(program.name))uncertain(`${named(program)} could not be ruled out as a Node program`);
       continue;
     }
     const [binary,file,...rest]=program.argv;
     if(!node(program.executable)&&!node(binary)&&!node(program.name))continue;
     if(file?.split('/').pop()!=='move-a-workshop-place.mjs') {
       // Unknown Node flag/loader forms that mention a mover are not proof of absence.
-      if(rest.some(word=>word.split('/').pop()==='move-a-workshop-place.mjs'))uncertain();
+      if(rest.some(word=>word.split('/').pop()==='move-a-workshop-place.mjs'))uncertain(`${named(program)} names a mover through a form this guard does not read`);
       continue;
     }
-    if(!rest.includes('--pin')||rest.some((word,index)=>word==='--pin'&&(typeof rest[index+1]!=='string'||rest[index+1].startsWith('--'))))uncertain();
+    if(!rest.includes('--pin')||rest.some((word,index)=>word==='--pin'&&(typeof rest[index+1]!=='string'||rest[index+1].startsWith('--'))))uncertain(`${named(program)} is a mover with no readable --pin`);
     if(rest.some((word,index)=>word==='--pin'&&rest[index+1]===pin))
       movers.push({pid:program.pid,target:rest[rest.indexOf('--commit')+1]??null});
   }

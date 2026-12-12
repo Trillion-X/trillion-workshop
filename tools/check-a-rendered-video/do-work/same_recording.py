@@ -99,15 +99,40 @@ def by_recording(clips):
     return groups
 
 
-def framing(c, geometry, framing_json=None, edit=None):
-    """(count of recordings shown at more than one framing, detail)"""
+def reasons_of(edit, reasons, plan=None):
+    """{span id: why} the plan or the edit gives for a span's framing: the request's framing_reasons [{segments, why}] and each spine segment's
+    framing.why, and each segment of the version's plan (plan.json, {segments: [{id, composition}]}) by its composition: the plan says how the
+    shot is framed and why (\"whole court for the two outcomes\"); a reason is words (at least 10 characters), never a flag"""
+    given = {}
+    for seg in (_loaded(plan, 'plan') or {}).get('segments') or []:
+        why = str(seg.get('composition') or '').strip()
+        if len(why) >= 10:
+            given[str(seg.get('id'))] = 'plan: ' + why
+    for r in reasons or []:
+        why = str(r.get('why') or '').strip()
+        for sid in r.get('segments') or []:
+            if len(why) >= 10:
+                given[str(sid)] = why
+    for s in ((_loaded(edit, 'edit') or {}).get('spine') or {}).get('segments') or []:
+        why = str((s.get('framing') or {}).get('why') or '').strip() if isinstance(s.get('framing'), dict) else ''
+        if len(why) >= 10:
+            given[str(s.get('id'))] = why
+    return given
+
+
+def framing(c, geometry, framing_json=None, edit=None, reasons=None, plan=None):
+    """(count of recordings shown at more than one framing without a reason, detail). A recording whose differing clips each carry a reason
+    (reasons_of) is shown at its framings on purpose: reported as reasoned, not counted."""
     tol = float(c.get('tolerance', 0.02))
     clips, frame = placed_clips(geometry, framing_json, edit)
+    why = reasons_of(edit, reasons, plan)
     recordings = []
     for rec, group in by_recording(clips).items():
         shares = [x['share'] for x in group]
         differ = len(group) > 1 and max(shares) - min(shares) > tol + 1e-9
-        recordings.append({'recording': rec, 'differ': differ, 'spread': round(max(shares) - min(shares), 4),
+        reasoned = differ and all(x['id'] in why for x in group)
+        recordings.append({'recording': rec, 'differ': differ and not reasoned, 'spread': round(max(shares) - min(shares), 4),
+                           **({'reasoned': {x['id']: why[x['id']] for x in group}} if reasoned else {}),
                            'clips': [{k: x[k] for k in ('id', 'at', 'end', 'share', 'layout', 'zoom', 'upscaled', 'still')} for x in group]})
     return sum(1 for r in recordings if r['differ']), {'recordings': recordings, 'tolerance': tol, 'frame': list(frame),
                                                        'by': 'geometry.json output box share of the frame, framing.json recording'}

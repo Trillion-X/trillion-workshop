@@ -1,0 +1,39 @@
+{
+  "recipe": "workflow:make-one-piece-checks",
+  "source_key": "checks_measure_sound_and_picture_from_kept_assets",
+  "why": "Jibran, Dec 11 2026 about 10:18 AM CST, his own words: \"there was no otehrs tuf ... which is transiations overlays graphics moetion graphics that is music sound effects/. even though i have pointed ou thtis aspects so many times, how i now have a massive assets lirbay of al this stuf ... its not jsut about music its that u giusy ddnt do all this otehr stuff\". workflow:make-one-piece-edit named sound, music and motion only in the do words of edit, edit#again, edit#assets and edit#continue: no submit shape asked for them and no check measured them, so a cut could reach the person with none of the kept library (1873 sound_effect, 74 music_track, 9 motion_template, 1856 graphic things rows in trillion_x_pursuits_for_who_runs_it). The edit and its retry now answer sound_and_picture, one entry per script beat with music (chosen by the kind of video named in the kept track's purpose), sound effects, transitions and overlays or motion graphics, each used with its kept things ids or declined with why; the engine refuses an empty entry, a beat with no entry, a named id that is not a kept asset the step read, a sound effect or picture that was not laid, and a music bed whose fits words are not its kept purpose. A continued cut keeps approved parts exactly unless the person's words ask, and gives changed parts the full layer. The checks step measures it on the rendered cut as the required Video check sound-and-picture-from-kept-assets (task record:calendar-task:plan-one-piece-one-history:finding-edit-never-uses-sound-music-motion).",
+  "steps": [
+    {
+      "step": "checks",
+      "original_step_sha256": "84cacfa63c24c0df70f522b49ff461fdbe41072d661067b37fb5246284319f7a",
+      "corrected_step_sha256": "e70351c48f7d5ffa8d4f13afc4739f52d4e59385cdf876dba2bd2d08e4e3aefd",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "Each result's evidence says what was run or read and what it showed.",
+          "text_after": "Each result's evidence says what was run or read and what it showed.\n- sound-and-picture-from-kept-assets (Jibran, Dec 11 2026: music, sound effects, transitions, overlays and motion graphics from the kept library are a required part of every edit): read the sound_and_picture answer of the edit step that made this version (the version's made_by_run; its edit, edit#again or edit#continue answer) and the lay run it names (laid_run). failed, naming the beat and the layer, when a script beat has no entry; when a layer is neither used with its items nor declined with why; when a named thing id is not a kept row of its kind in the database the edit's assets were read from (SELECT id FROM things WHERE id = ANY($1) AND state = 'kept'); when a sound effect the plan names is not heard in the cut (tool:check-a-rendered-video sfx events of the laid timeline's sounds, each within 0.1 s of its at_s) or a picture it names is not laid at its times in the lay run's timeline; when a join it names has no join in the cut's edit within 0.1 s; or when the music bed's fits words are not words of that track's kept purpose. passed when every beat holds and every named asset is in the cut as rendered (by tool:check-a-rendered-video for what it measures, else the reviewing actor). A version made before this check's since has no such answer and is not held to it."
+        }
+      ]
+    },
+    {
+      "step": "checks#again",
+      "original_step_sha256": "d13213b6ad09d8768142b322f1a6aa6c9040d399b75950cc3c53286153ed1d2a",
+      "corrected_step_sha256": "24d4aa28b866fb2e310b8d7147fdffe11714d9abd271f6f8edae76a4253f822d",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "Each result's evidence says what was run or read and what it showed.",
+          "text_after": "Each result's evidence says what was run or read and what it showed.\n- sound-and-picture-from-kept-assets (Jibran, Dec 11 2026: music, sound effects, transitions, overlays and motion graphics from the kept library are a required part of every edit): read the sound_and_picture answer of the edit step that made this version (the version's made_by_run; its edit, edit#again or edit#continue answer) and the lay run it names (laid_run). failed, naming the beat and the layer, when a script beat has no entry; when a layer is neither used with its items nor declined with why; when a named thing id is not a kept row of its kind in the database the edit's assets were read from (SELECT id FROM things WHERE id = ANY($1) AND state = 'kept'); when a sound effect the plan names is not heard in the cut (tool:check-a-rendered-video sfx events of the laid timeline's sounds, each within 0.1 s of its at_s) or a picture it names is not laid at its times in the lay run's timeline; when a join it names has no join in the cut's edit within 0.1 s; or when the music bed's fits words are not words of that track's kept purpose. passed when every beat holds and every named asset is in the cut as rendered (by tool:check-a-rendered-video for what it measures, else the reviewing actor). A version made before this check's since has no such answer and is not held to it."
+        }
+      ]
+    }
+  ]
+}

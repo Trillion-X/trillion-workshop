@@ -429,3 +429,107 @@ name a removed step is refused (`edge_names_a_removed_step`), so the same record
 - `results-read-the-post-from-a-routed-row-change.json` (workflow:record-a-published-piece-and-its-verdict): `read-the-post`
   reads the post id from `fact.after` (the routed post_numbers row) and falls back to `fact.key`.
 
+
+`buyer-words-take-the-audience-from-the-piece-row-*.json` (Dec 10 2026, three records, applied in this order by the same
+`do-work/correct-checks-read-bindings.mjs`; grade_rule:an-edit-reads-what-it-needs-from-the-piece-row): a piece row names who
+it is for in `facts.audience`, but `workflow:read-the-buyers-words-by-slot` took the audience only from its input, a site or the one
+audience its store holds, so `workflow:make-one-piece-checks` stopped at `checks#buyer-words` (run 1796967029-26566564901000)
+although the piece row named `tennis-player`.
+- `...-read-the-buyers-words-by-slot.json`: its `read` step takes an optional `piece` (the input schema gains it) and chooses the
+  audience from the input, then that piece row's `facts.audience`, then the site, then the one audience the store holds.
+- `...-make-one-piece-checks.json` and `...-make-one-piece-edit.json`: `checks#buyer-words` and `edit#buyer-words` pass the
+  start input's `piece` (the edit's `piece_id`) when there is one.
+Proof: `make-one-piece-checks` started on head 1f:901f9ee9... with no `audience` read `tennis-player`, complete, 194 usable
+phrases (run 1796967496-31793931576000); it then stops at `checks#gather` only because that version has no rendered preview in Files.
+
+A cut handed in as a version is measured from its own preview (Dec 10 2026). `checks-measure-the-version-given-as-cut.json`
+(workflow:make-one-piece-checks): a cut is a version of the piece's timeline, never an exported file, so checks#gather had no picture
+to measure and refused a version ("no kept cut for None"). The new step `checks#version-preview` (after `checks#buyer-words`, before
+`checks#gather`) makes the version's one 540p preview with the existing player program
+(`play-an-edit-from-its-recipe` `play-an-edit.mjs --serve false`) in the work place's preview cache for the piece
+(`<work place>/.git/scratch/<piece>/preview-cache`), rendering only the segments whose recipe changed; the program writes the
+preview's made-from record, which names the version. `checks#gather` takes the cut from the edit step's file when it handed one,
+else from the preview, reads the file completely (its BLAKE3 identity is the cut) and refuses it unless the record beside it names
+that version and those bytes. The version is the edit step's `cuts.0.version`, else the run's input `cut`; the database is the run's
+input `database` when no earlier step read one. Apply with `do-work/correct-checks-read-bindings.mjs --correction NAME --database D --by ACTOR`.
+`checks-verdicts-key-the-version-given-as-cut.json` (same recipe, `checks#verdicts`, Dec 11 2026): piece_gate decides by version, so a
+check that measures a version writes its verdict rows for that version id. With no `made` list from the edit step, the step makes one
+for the piece whose timeline is the run's `piece` (kind: its latest gate decision's, else Video, ref main); a made version's verdicts
+are keyed by the version id whatever identity or path a result cites for the preview it measured.
+`checks-measure-a-versions-preview-at-the-preview-stage.json` (same recipe, `checks#gather`, Dec 11 2026): the preview of a version is
+540p by design, so the request asks `measure-a-cut-against-its-limits` for `stage: preview` and the checks the format's
+`limits.stages` names for the final stage (render-width, render-height) are left for the final, not failed on a 540p picture.
+`checks-made-cut-is-the-one-gather-verified.json` (same recipe, the checks and their held claims, Dec 11 2026): "Only cuts made in this run are checked"
+and "Only checked cuts are ready" compared results with the edit step's cut files, which a version-handed or standalone cut never has; they now compare with
+the one cut checks#gather verified as this run's (the edit step's file when it handed one, else the version's preview).
+`checks-copy-consistency-rereads-a-version-preview.json` (same recipe, `checks#copy-consistency`, Dec 11 2026): the reread after the consumers refused any
+gather proof not of kind current-producer-local-copy; it accepts a version-preview proof too (the same complete-bytes, SHA256, length and fingerprint reread).
+`checks-verdicts-made-list-is-optional.json` (same recipe, `checks#verdicts`, Dec 11 2026): the made list is read from the edit step with omit_if_missing, so a check run with no
+edit step failed binding-missing instead of making the list from the given version.
+`checks-gather-hands-the-versions-own-parts.json` (same recipe, `checks#version-preview` and `checks#gather`, Dec 11 2026): the player program writes the version's saved edit and
+the cutter's timeline of it beside the preview (`<preview>.edit.json`, `<preview>.timeline.json`); gather hands them as `edit` and `timeline`, and takes the script from the
+piece's script row `thing:ethos:script:<piece>`. Not handed: words and geometry, which the version does not hold for its current edit (its checks/ files are the v23 final's).
+`checks-gather-hands-the-versions-geometry-words-and-caption-layer.json` (same recipe, `checks#version-preview` and `checks#gather`, Dec 11 2026): a version is a recipe, so its parts are made from it
+beside its preview (version-parts.mjs): the geometry of every clip (clip_geometry.py), the cut's timed words (each spoken placement timed by the word timer, in the cut's seconds) and the
+caption layer the edit names (overlay, its timeline, the spec of the request that drew it). Gather hands geometry, words and spec, answers `version_parts` for the render check and reads
+the selected content format from the piece row (`facts.chosen_format`).
+`checks-measure-the-version-with-its-layers-burned-in.json` (same recipe, `checks#version-preview`, Dec 11 2026): the checks measured the version's flat
+preview, which holds picture and sound only (the page lays captions and graphics over it at play time), so no check could see a caption or a graphic. The step
+passes `--checks-out <work place>/.git/scratch/<piece>/checks/<run>` to the player program, which answers the composite (the flat with every layer burned in,
+made once there under its recipe's identity, never written over, its made-from record naming the version) as the cut, and names the flat beside it.
+`checks-gather-resolves-the-pieces-chosen-format-as-a-library-id.json` (same recipe, `checks#gather`, Dec 11 2026): a piece row's `facts.chosen_format` is a bare format id (`format:...`), a row of the piece's own database's format_references; gather names it `<database>.format_references:<id>` so the selected-format pacing rows can be read.
+`checks-a-version-given-as-cut-is-measured-and-not-fixed-by-this-run.json` (same recipe, `checks#failed` and its two edges, Dec 11 2026): a run given a version as `cut` measures it and ends after its verdicts; the fix loop belongs to the edit workflow (it reads read-records#rows). `checks#failed` answers `fix`; the edges to the fix loop and to done read it.
+
+Sound and picture from the kept library, per beat (Dec 11 2026). Jibran: "its not jsut about music its that u giusy ddnt
+do all this otehr stuff" (music, sound effects, transitions, overlays, motion graphics). Two records of the `changes` form:
+- `edit-lays-kept-sound-and-picture-per-beat.json` (workflow:make-one-piece-edit: `edit`, `edit#again`, their compiled
+  `#checks` and `#wrong`, and `edit#continue`): the edit answers a required `sound_and_picture`, one entry per script beat
+  with `music` (a kept music_track chosen by the kind of video its kept purpose names: `video_kind` and the purpose words
+  `fits`), `sound_effects` (kept sound_effect cues at their seconds), `transitions` (each join) and `overlays` (kept graphic
+  or motion_template pictures), each `used` with its items or `declined` with `why`. The shape refuses an empty layer; the
+  added rules (compiled by `read-data/check-bindings.mjs checkSteps`, which reproduces the live compiled checks before the
+  rules are added) refuse a beat with no entry, a named id that is not a kept asset `edit#assets` read, a sound effect or
+  picture missing from `assets_used` (what workflow:lay-kept-sound-and-motion-over-a-cut laid), and a music `fits` that is
+  not words of a kept purpose. `edit#continue` keeps an approved part's layer unless the person's words ask, and gives a
+  changed part the full layer. Tested by `test/edit-lays-kept-sound-and-picture.test.mjs`.
+- `checks-measure-sound-and-picture-from-kept-assets.json` (workflow:make-one-piece-checks: `checks`, `checks#again`):
+  a result for the required Video check `sound-and-picture-from-kept-assets`, measured on the rendered cut.
+- `edit-continue-lays-music-and-effects-with-add-placement.json` (workflow:make-one-piece-edit: `edit#continue`): the step
+  said tool:continue-an-existing-cut had no operation that adds a music or effect placement; its `add-placement` operation
+  does (role music or effect, the kept row's Files identity, start, in, out, volume). The sentence now names it.
+
+Each part's clock, and every element in its order (Dec 11 2026). Jibran: "if it is lmore a really cniemtatic or steoyr
+telling based and shtuff hte music might go first ... but a video liek this tennis one in education teh music palcement
+doesnt really matter to hapen first". `edit-chooses-each-part-clock-and-every-element-in-order.json` adds `edit#clock`
+(per part: music, voice or action), `edit#layer-order` (the order for the video type, read from the kept row
+thing:trillion_x_pursuits:edit_layer_order:by-video-type, made from the research
+research:trillion_x_pursuits-2026-12-11-editing-element-order-by-video-type), `edit#layers` (a loop that decides one layer
+at a time in that order, its body `workflow:make-one-piece-edit:decide-one-layer`, added with the corrector's new
+`added_use`) and `edit#route` (the fresh path to `edit`, a prior cut to `edit#continue`). The per-beat `sound_and_picture`
+answers all 17 element groups and names every thing with its step (kept, held, generated, made), things id, Files identity
+and database; the new `thing` catalog of recipe-check-kinds.json reads each id in its owner's own database.
+`checks-measure-every-element-by-its-clock.json` makes the required check run check-a-rendered-video's layer modules.
+
+`sound-effects-are-a-ceiling-not-a-quota.json` and `edit-lays-sound-effects-on-payoffs-up-to-four.json` (team-lead, Dec 11 2026 3:4x PM CST) fix the count those two records set.
+- The research's "two to four sound effects on payoffs" (Q26, Q32) is a ceiling and a target, never a quota, and it is not Jibran's rule.
+- The required check `checks` and `checks#again`:
+  - fails more than four effects;
+  - fails an effect that is not on a measured payoff;
+  - fails a beat that neither uses effects on such a payoff nor declines with a measured reason;
+  - passes a cut with no payoff and no effect.
+- The edit's layer step (`decide` in `workflow:make-one-piece-edit:decide-one-layer`, changed through `inside`) lays at most four, on payoffs only. A beat with no payoff declines with what was measured.
+- Calibration:
+  - arm-start 1f:d79670bd and inside-out 1f:867e8b66 have no effect, declined because no ball is hit. Both pass.
+  - Ethos Part 3 1f:563c0b8b has two effects on contacts measured at 30.087 s and 39.700 s. It passes.
+
+One Draft workflow per recorded path (Dec 11 2026). `the-recorded-path-drafter-keeps-one-draft-per-path.json`
+(workflow:turn-a-recorded-path-into-a-workflow, `match` and `draft`): the draft step wrote one Draft `workflow_recipes` row per
+recorded AI tool call, 21,082 rows from 435 recorded paths in three days, and `wf find` and `wf kinds` read every row with a
+definition, so with 18 sessions reading together they timed out after 120 s. `draft` now keeps one Draft row per recorded path,
+`workflow:<path_id>`, holding the path's steps as `do-N` (with `notify-N`, `approve-N` and `not-approved-N` for a step that
+sends to the lead) chained by `always` edges, and leaves out a step the recorder labelled `read with ...` (it changed nothing).
+A path with nothing to draft keeps no row. Recording a path again updates its Draft while the Draft keeps every step it had;
+a Draft that was promoted is never overwritten. `match` counts the steps to draft without the read steps. Apply with
+`do-work/correct-checks-read-bindings.mjs --correction the-recorded-path-drafter-keeps-one-draft-per-path --database D --by ACTOR`.
+
+`checks-gather-hands-the-versions-plan.json` (2026-12-12) adds the version's plan to the request `checks#gather` builds: the player writes the version's `plan.json` (`src/rebuild/timeline/plan.json` in its file map) beside its preview as the part `plan`, and gather hands it to tool:measure-a-cut-against-its-limits as `version_plan`, where `same_recording_framing` reads each segment's `composition` as the reason its recording is framed as it is. Applied by `do-work/correct-checks-read-bindings.mjs`; the corrected step hash is proved with `correctedDefinition` (changes once, nothing on a second apply).

@@ -1316,7 +1316,9 @@ def build(req, plan_file, make=True):
     if not make:
         (work / 'edit.json').write_text(json.dumps(edit, indent=1))
         return result
-    od = renderer.render(work / 'gfx', spec['for_render'], oid)
+    # each caption box is placed by the framing of the shot under it (render-a-motion-graphics-overlay boxed_words): centred on the
+    # frame, and in a bar on a shot fitted with bars (Jibran, Dec 11 2026), read from the clip geometry just written beside the edit
+    od = renderer.render(work / 'gfx', {**spec['for_render'], 'geometry': geometry, 'geometry_at_s': 0}, oid)
     took('overlay_render')
     # the cut is kept; the overlay is made from the plan and the recordings, so it is recorded as made-from, never uploaded
     keeper = scratch.Keeper(req, p.slug) if is_final else None

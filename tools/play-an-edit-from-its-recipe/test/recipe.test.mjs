@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -118,13 +118,21 @@ test('a second preview reuses every segment, and a changed segment renders alone
   const cache = join(work, 'cache');
   const first = await previewSegments({ editFile: file, cache, out: null, root: work });
   assert.deepEqual([first.segments_rendered, first.segments_reused], [3, 0]);
+  const kept = statSync(first.out);
   const again = await previewSegments({ editFile: file, cache, out: null, root: work });
   assert.deepEqual([again.segments_rendered, again.segments_reused, again.flat_reused], [0, 3, true]);
+  const later = statSync(again.out);
+  assert.deepEqual([later.ino, later.mtimeMs, later.size], [kept.ino, kept.mtimeMs, kept.size], 'a kept flat preview is never written over');
+  assert.equal(existsSync(`${again.out}.part.mp4`), false, 'the flat\'s part file is moved into place, never left behind');
   write(0.5);
   const changed = await previewSegments({ editFile: file, cache, out: null, root: work });
   assert.deepEqual(changed.rendered.map(item => item.id), ['r']);
   assert.equal(changed.segments_reused, 2);
   assert.ok(Math.abs(changed.seconds - 3) < 0.05, `seconds ${changed.seconds}`);
+  // a kept flat preview that does not read as a video is refused by name, never made again over itself
+  writeFileSync(changed.out, 'not a video');
+  await assert.rejects(previewSegments({ editFile: file, cache, out: null, root: work }), /does not read as a video; it is not written over/);
+  assert.equal(readFileSync(changed.out, 'utf8'), 'not a video');
 });
 
 test('diffEdits does not call a segment moved when it only shifted because segments before it were added or removed', () => {

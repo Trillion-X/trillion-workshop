@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "recipe": "workflow:keep-new-videos-from-a-public-feed",
+  "source_key": "keep_description_links_into_outside_resources",
+  "why": "Jibran, Dec 11 2026 about 11:15 AM CST: all this stuff definitely exists in the world, overlays and the rest; are you sure we have no assets pulled from the 200+ YouTube videos. keep-new-items kept left(description,4000) in public.inspiration_videos and no step took the URLs out, so the resource packs a creator links stayed description text until a hand pass on Dec 7 kept 388 of them. keep-description-links now keeps every non-social URL of the channel newest 30 videos descriptions as a public.outside_resources row (the existing owner of linked resources), once per URL, with the source video in library_links, read_state partial and licence unknown, so a later step reads what each leads to and keeps a free ungated asset through workflow:keep-a-thing as its kind.",
+  "steps": [
+    {
+      "step": "keep-description-links",
+      "added_step": {
+        "id": "keep-description-links",
+        "kind": "ask",
+        "config": {
+          "name": "tool:run-sql-in-my-database",
+          "input": {
+            "then": "commit",
+            "database": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "database"
+              }
+            },
+            "statements": [
+              {
+                "sql": "SET LOCAL lock_timeout='1500ms'"
+              },
+              {
+                "sql": "SET LOCAL statement_timeout='8s'"
+              },
+              {
+                "sql": "with channel as (select channel from public.video_channels where id=$1 and platform='youtube'), recent as (select iv.video_id, iv.title, iv.description, iv.published from channel c join public.inspiration_videos iv on left(iv.source, length(c.channel))=c.channel and iv.video_id ~ '^[A-Za-z0-9_-]{11}$' and iv.description ~ 'https?://' order by iv.published desc limit 30), found as (select distinct on (u.url) u.url, r.video_id, r.title, (select channel from channel) as channel from recent r cross join lateral (select regexp_replace(m[1], '[.,;:!?]+$', '') as url from regexp_matches(r.description, 'https?://[^[:space:]<>\"()\\[\\]]+', 'g') m) u where u.url !~* '^https?://([a-z0-9.-]+[.])?(youtube[.]com|youtu[.]be|instagram[.]com|facebook[.]com|x[.]com|twitter[.]com|tiktok[.]com|linkedin[.]com|amzn[.]to|amazon[.][a-z.]+|discord[.](gg|com)|t[.]co)(/|$)' and length(u.url) <= 2000 and u.url !~ '[.][.][.]$' order by u.url, r.published), added as (insert into public.outside_resources(id, url, site, creator, kind, topics, branch, licence, read_state, unavailable, summary, came_from, found_via, pulled_by, library_links, canonical_url) select 'record:outside-resource:desc-' || md5(f.url), f.url, split_part(f.url, '/', 3), f.channel, 'link', '[\"video-description-link\"]'::jsonb, 'unsorted', 'unknown', 'partial', '[\"Linked in a video description; what it leads to, whether it is free, gated or paid, and its licence are not yet read.\"]'::jsonb, 'Linked in the description of: ' || f.title, 'YouTube public video description', 'keep-description-links', 'workflow:keep-new-videos-from-a-public-feed', jsonb_build_array('record:inspiration-videos:yt-' || f.video_id), f.url from found f on conflict (url) do nothing returning id) select count(*) as links_kept, coalesce(jsonb_agg(id), '[]'::jsonb) as ids from added",
+                "params": [
+                  {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "input",
+                      "path": "channel_row"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "context": {
+            "step_id": "keep-description-links"
+          }
+        }
+      },
+      "corrected_step_sha256": "112f6fc1fef103cf9fb0161cc96cf1d120f33d73312212c1895be4f00b4ee288"
+    },
+    {
+      "edges_changed": [
+        {
+          "before": {
+            "from": "keep-new-items",
+            "kind": "always",
+            "to": "recount-cataloged-channel"
+          },
+          "after": {
+            "from": "keep-new-items",
+            "kind": "always",
+            "to": "keep-description-links"
+          }
+        },
+        {
+          "after": {
+            "from": "keep-description-links",
+            "kind": "always",
+            "to": "recount-cataloged-channel"
+          }
+        }
+      ]
+    }
+  ]
+}

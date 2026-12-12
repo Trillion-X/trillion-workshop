@@ -101,3 +101,17 @@ test('invalid ranges and unsupported sequence rates fail instead of inventing an
  const edl=base([clip('/tmp/a.mp4',0,1)]);edl.encode.fps=27.5;assert.throws(()=>exportXmeml({title:'Invalid',edl}),/fractional/);
  assert.throws(()=>exportXmeml({title:'Invalid',edl:base([clip('/tmp/a.mp4',0,2)]),sourceMetadata:{'/tmp/a.mp4':{fps:30,duration:1}}}),/source duration/);
 });
+
+test('a crop becomes Premiere Basic Motion and Crop when the source size is known, and is reported when it is not',()=>{
+ const crop={w:2660,h:1496,x:0,y:228};
+ const edl=base([clip('/tmp/wide.mp4',0,2,{crop}),clip('/tmp/unknown.mp4',0,1,{crop})]);edl.encode={width:1080,height:1920,fps:30};
+ const result=exportXmeml({title:'Crop',edl,sourceMetadata:{'/tmp/wide.mp4':{fps:30,duration:5,width:3840,height:2160,has_audio:false}}});
+ const value=parse(result.xml);const effects=value.video[0][0].effects;
+ assert.deepEqual(effects.map(e=>[e.name,e.id]),[['Basic Motion','basic'],['Crop','crop']]);
+ assert.equal(effects[0].parameter,'scale');assert.equal(Number(effects[0].value),40.6015);
+ assert.equal(effects[1].parameter,'left');assert.equal(Number(effects[1].value),0);
+ assert.equal(value.video[0][1].effects.length,0);
+ assert.ok(result.support.retained.includes('crop-motion'));
+ assert.ok(result.support.limitations.some(l=>l.code==='crop-not-placed'));
+ assert.ok(!result.support.limitations.some(l=>l.code==='clip-transforms-not-translated'&&l.fields.includes('crop')&&l.clip_id===0));
+});

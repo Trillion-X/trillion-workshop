@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { fill, systemdWord } from '../do-work/fill-fields.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const TEMPLATES = ['run-a-script.service', 'run-a-script-with-its-credentials.service', 'serve-a-built-program.service'];
+const TEMPLATES = ['run-a-script.service', 'run-a-script-with-its-credentials.service', 'serve-a-built-program.service', 'serve-a-workshop-program.service'];
 const ESCAPES = { a: '\x07', b: '\b', f: '\f', n: '\n', r: '\r', t: '\t', v: '\v', s: ' ', '\\': '\\', '"': '"', "'": "'" };
 
 /** systemd's extract_first_word(EXTRACT_UNQUOTE | EXTRACT_CUNESCAPE) over a whole value: its words, unquoted. */
@@ -97,4 +97,15 @@ test('systemd-analyze verify accepts the rendered unit, where it is installed', 
   writeFileSync(unit, `[Service]\nType=oneshot\nExecStart=/bin/true\n${fill('Environment={environment|systemd}', { environment }, 'u')}\n`);
   const verified = spawnSync('systemd-analyze', ['verify', unit], { encoding: 'utf8' });
   assert.doesNotMatch(verified.stderr, /Invalid environment assignment/);
+});
+
+test('serve-a-workshop-program renders a pinned Workshop copy, npm ci in each named folder, and the program with its arguments', () => {
+  const template = readFileSync(join(here, '../read-data/unit-templates/serve-a-workshop-program.service'), 'utf8');
+  const rendered = fill(template, { description: 'Example player', credential_lines: 'LoadCredentialEncrypted=a:/etc/credstore.encrypted/a', state: '/var/lib/p',
+    node_bin: '/opt/node/bin', workshop: '/opt/p-workshop', environment: ['A=1'], user: 'p', repository: 'https://example.test/w.git',
+    workshop_commit: 'a'.repeat(40), npm_folders: 'tools/one tools/two', program: 'tools/x/do-work/x.mjs', arguments: '--port 1 --name a', writable: '/var/lib/p /opt/p-workshop' }, 'u');
+  assert.doesNotMatch(rendered, /\{[a-z_|]+\}/, 'every field is filled');
+  assert.match(rendered, /^ExecStart=\/bin\/sh -c 'cd \/opt\/p-workshop && exec node \/opt\/p-workshop\/tools\/x\/do-work\/x\.mjs --port 1 --name a'$/m);
+  assert.match(rendered, /for folder in tools\/one tools\/two; do/);
+  assert.match(rendered, /checkout -q --detach a{40}/);
 });

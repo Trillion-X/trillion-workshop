@@ -56,6 +56,36 @@ class Framing(unittest.TestCase):
         self.assertEqual(sorted({x['share'] for x in bad['clips']}), [0.3164, 0.6187, 1.0])
         self.assertTrue(same_recording.places('same_recording_framing', d))
 
+    def test_a_recording_shown_wide_then_close_on_purpose_is_reasoned_not_counted(self):
+        """the accepted Part 3 head: one recording, a wide fitted with bars between two close fills, a deliberate beat"""
+        g, f = v21_like()
+        ids = [x['id'] for x in g['clips'] if x['source'] == REC or x['id'] in ('01', '02p')]
+        why = [{'segments': ids, 'why': 'wide, then close: the swing seen whole before the racket face is explained'}]
+        n, d = same_recording.framing({}, g, f, None, why)
+        self.assertEqual(n, 0)
+        self.assertEqual(set(next(r for r in d['recordings'] if r['recording'] == REC)['reasoned']), {'00b', '00c', '01', '02p', '03'})
+        # one differing clip with no reason leaves the recording counted, and a reason shorter than ten characters is no reason
+        n, _ = same_recording.framing({}, g, f, None, [{'segments': ids[:-1], 'why': 'a beat, wide to close'}])
+        self.assertEqual(n, 1)
+        n, _ = same_recording.framing({}, g, f, None, [{'segments': ids, 'why': 'too short'}])
+        self.assertEqual(n, 1)
+
+    def test_a_segment_names_its_own_framing_reason(self):
+        g, f = v21_like()
+        segments = [{'id': x['id'], 'framing': {'why': 'a wide then a close, the beat the part is about'}} for x in g['clips'] if x['source'] == REC or x['id'] in ('01', '02p')]
+        n, _ = same_recording.framing({}, g, f, {'spine': {'segments': segments}})
+        self.assertEqual(n, 0)
+
+    def test_the_plans_composition_per_segment_is_the_reason(self):
+        """the accepted Part 3 head's plan.json: racket-face-explanation 'single portrait crop', two-misses-wide 'whole court for the two outcomes'"""
+        g, f = v21_like()
+        ids = [x['id'] for x in g['clips'] if x['source'] == REC or x['id'] in ('01', '02p')]
+        plan = {'segments': [{'id': i, 'composition': 'whole court for the two outcomes'} for i in ids]}
+        self.assertEqual(same_recording.framing({}, g, f, None, None, plan)[0], 0)
+        plan['segments'][0]['composition'] = 'crop'
+        self.assertEqual(same_recording.framing({}, g, f, None, None, plan)[0], 1)
+        self.assertEqual(same_recording.framing({}, g, f, None, None, {'segments': []})[0], 1)
+
     def test_a_clean_cut_passes(self):
         g, f = clean()
         self.assertEqual(same_recording.framing({}, g, f)[0], 0)
