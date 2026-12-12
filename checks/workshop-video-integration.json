@@ -39,13 +39,13 @@
     {
       "id": "test",
       "run": [
-        "node",
-        "checks/capture-existing-check.mjs",
-        "tools/audio-transcription/checks/staged-input.json",
-        "test",
-        "{out}/test"
+        "sh",
+        "-c",
+        "set -eu\nif /usr/bin/python3 -I -S -B \"$HOME/dev/ai-command-center/.claude/hooks/native-heavy-work.py\" --timeout-seconds 1800 --admission-timeout-seconds 900 -- node checks/capture-existing-check.mjs tools/audio-transcription/checks/staged-input.json test \"$1/test\" > \"$1/test-native-admission.log\" 2>&1; then\n  cat \"$1/test-native-admission.log\"\nelse\n  video_check_status=$?\n  cat \"$1/test-native-admission.log\"\n  exit \"$video_check_status\"\nfi",
+        "video-integration-native-test",
+        "{out}"
       ],
-      "seconds": 1800
+      "seconds": 2820
     },
     {
       "id": "kit-gate",
