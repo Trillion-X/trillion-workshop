@@ -2293,12 +2293,33 @@ function pictureSeconds(file) {
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
+/** Whether `file` holds a sound stream. */
+function holdsSound(file) {
+  return execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'a', '-show_entries', 'stream=index', '-of', 'csv=p=0', file], { encoding: 'utf8' }).trim() !== '';
+}
+
+/**
+ * A placement whose file holds no sound stream (a picture placed with its sound off, such as an original shown beside the cut) is
+ * silence for its stretch: its chain starts from anullsrc, so every mix (plain, ducked, sound-only) is made, and its level is not
+ * measured (there is nothing to measure). Why (Dec 12 2026): `[k:a]` matched no streams and the whole mix failed, in the preview's
+ * stems and its ducked full mix alike.
+ * A placement that starts inside its file is opened a second before its `in` (`-ss` before `-i`) and cut after decoding, so the
+ * file is read from about the span it plays, never from its start (a streamed recording is read in byte ranges by its index), and
+ * its samples are the same, bit for bit: the second before lets a compressed sound decode its first frame with the one before it.
+ * Why (Dec 12 2026): Ethos Part 1's 34 short pieces of one camera recording's sound (`in` up to 188 s) each read it from 0 to
+ * their `in`, 459 MB from Files to make 45 stems.
+ */
+const OPEN_BEFORE_SECONDS = 1;
 function narrationGraph(nar, narFiles, spineSeconds = null) {
-  const narInputs = narFiles.flatMap((f) => ['-i', f]);
+  // only a trimmed stretch (`out` after `in`) is opened early; a placement with no `out` plays its file as it always has
+  const startOf = (n) => (Number.isFinite(n.in) && n.in > OPEN_BEFORE_SECONDS && Number.isFinite(n.out) && n.out > n.in ? round3(n.in - OPEN_BEFORE_SECONDS) : 0);
+  const narInputs = narFiles.flatMap((f, k) => (startOf(nar[k]) > 0 ? ['-ss', String(startOf(nar[k])), '-i', f] : ['-i', f]));
   const chains = nar.map((n, k) => {
     const inS = Number.isFinite(n.in) ? n.in : 0;
     const outS = Number.isFinite(n.out) && n.out > inS ? n.out : undefined;
-    const trim = outS !== undefined ? `atrim=${round3(inS)}:${round3(outS)},` : '';
+    const sounding = holdsSound(narFiles[k]);
+    // the input is opened at startOf(n), so the stretch is cut at the same times less that
+    const trim = outS !== undefined ? `atrim=${round3(round3(inS) - startOf(n))}:${round3(round3(outS) - startOf(n))},` : '';
     const delayMs = Math.max(0, Math.round((Number(n.start) || 0) * 1000));
     const vol = Number.isFinite(n.volume) ? n.volume : 1;
     // Edge fades (DATA `fade_in` / `fade_out` seconds) on the placed stretch, before it is delayed into place; the
@@ -2310,10 +2331,11 @@ function narrationGraph(nar, narFiles, spineSeconds = null) {
     // `level: {lufs, gain_db: [lowest, highest]}` brings the placed stretch to `lufs` integrated loudness, measured on
     // that stretch as heard (stereo), the gain held between the two dB bounds. `audio_filters` is an opaque ffmpeg
     // audio chain (a limiter, an EQ) run after the level and before the fades.
-    const level = narrationLevel(n, narFiles[k], inS, length, k);
+    const level = sounding ? narrationLevel(n, narFiles[k], inS, length, k) : '';
     const filters = typeof n.audio_filters === 'string' && n.audio_filters.trim() ? `${n.audio_filters.trim()},` : '';
     // input 0 is `mixed`, so narration input k is at ffmpeg index k+1
-    return `[${k + 1}:a]${trim}asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,${level}${filters}${fadeIn}${fadeOut}adelay=${delayMs}|${delayMs},volume=${round3(vol)}[n${k}]`;
+    const head = sounding ? `[${k + 1}:a]${trim}` : `anullsrc=r=48000:cl=stereo,atrim=0:${round3(Math.max(length, 0.001))},`;
+    return `${head}asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,${level}${filters}${fadeIn}${fadeOut}adelay=${delayMs}|${delayMs},volume=${round3(vol)}[n${k}]`;
   });
   // Ducking (DATA `duck` on a placement, `true` or {threshold, ratio, attack, release}): a ducked placement is
   // sidechain-compressed, KEYED by everything heard that does not duck (the program so far and every other
