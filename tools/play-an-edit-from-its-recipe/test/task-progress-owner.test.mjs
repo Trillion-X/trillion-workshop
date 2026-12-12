@@ -69,9 +69,10 @@ test('the actual task state, claimant, evidence and recorded history survive a p
     assert.deepEqual(task.assignees, [claimant]);
     assert.equal(data.tasks.find(t => t.id === audienceTask).evidence, evidence);
     assert.equal(data.tasks.some(t => t.id === `stage:${run}:titles-and-hooks`), false, 'there is no second synthetic Waiting row for the same task');
-    assert.deepEqual(data.changes.filter(c => c.task === titleTask).map(c => [c.at,c.kind,c.status]), [
-      ['2026-12-12T17:30:37.479000Z','made','To do'], ['2026-12-12T20:28:47.227000Z','take','In progress']]);
-    assert.equal(data.changes.some(c => c.task === titleTask && c.at.startsWith('2026-12-12T17:31:14')), false, 'a run update is not invented as this task transition');
+    const taskChanges = data.changes.filter(c => c.task === titleTask);
+    assert.deepEqual(taskChanges.map(c => [new Date(c.at).toISOString(),c.kind,c.status]), [
+      ['2026-12-12T17:30:37.479Z','made','To do'], ['2026-12-12T20:28:47.227Z','take','In progress']]);
+    assert.equal(taskChanges.some(c => Date.parse(c.at) === Date.parse(observedRun.updated_at)), false, 'a run update is not invented as this task transition');
     assert.equal(data.shows[0].task, audienceTask); assert.equal(data.facts[0].task, titleTask);
     assert.equal(data.fact_kinds[0].name, 'next');
     assert.equal(data.tasks.find(t => t.id === `stage:${run}:script`).status, 'Not started', 'unmaterialized stages remain visible');

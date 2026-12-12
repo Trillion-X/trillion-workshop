@@ -30,6 +30,10 @@
       "run": [
         "node",
         "--test",
+        "--test-reporter=spec",
+        "--test-reporter-destination=stdout",
+        "--test-reporter=tap",
+        "--test-reporter-destination={out}/player-client-version-feedback-and-task-boundaries.tap",
         "tools/play-an-edit-from-its-recipe/test/comment-target-retry.test.mjs",
         "tools/play-an-edit-from-its-recipe/test/comment-progress-refresh.test.mjs",
         "tools/play-an-edit-from-its-recipe/test/feedback-retry-sql.test.mjs",
@@ -48,6 +52,10 @@
       "run": [
         "node",
         "--test",
+        "--test-reporter=spec",
+        "--test-reporter-destination=stdout",
+        "--test-reporter=tap",
+        "--test-reporter-destination={out}/existing-player-http-and-progress.tap",
         "--test-name-pattern",
         "comment|behind a door|page script|player verdict tie|page lists every line|piece whose final|where a version|making as|stage|runs database",
         "tools/play-an-edit-from-its-recipe/test/head.test.mjs"
@@ -59,6 +67,10 @@
       "run": [
         "node",
         "--test",
+        "--test-reporter=spec",
+        "--test-reporter-destination=stdout",
+        "--test-reporter=tap",
+        "--test-reporter-destination={out}/sign-in-policy-page-rendering.tap",
         "--test-skip-pattern",
         "pages/assets/sign-in.js is the build|the bundle holds one React",
         "tools/better-auth-official/test/pages.test.mjs",

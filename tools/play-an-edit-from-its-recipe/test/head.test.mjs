@@ -920,7 +920,11 @@ test('a piece\'s making as task-page data: the content run with its stages, the 
   assert.ok(data.tasks.every(task => task.parent === null || byId.has(task.parent)), 'every parent is in the tree');
   assert.deepEqual(data.changes.map(change => change.at), [...data.changes.map(change => change.at)].sort());
   assert.deepEqual(asked, ['ethos', 'ethos', 'ethos', 'runs', 'runs', 'runs'], 'each database is read in its own turn; scoped tasks are read after the permitted runs');
-  assert.deepEqual((await stagesOf({ database: 'ethos', piece: 'p', version: hex('b') }, ask)).tasks, [], 'with no runs database there is nothing to draw');
+  const readCount = asked.length;
+  const unavailable = await stagesOf({ database: 'ethos', piece: 'p', version: hex('b') }, ask);
+  assert.deepEqual(unavailable.tasks, []);
+  assert.match(unavailable.unread[0].error, /workflow progress source has not been configured/);
+  assert.equal(asked.length, readCount, 'a missing runs owner is reported without guessing or reading another database');
 });
 
 test('a runs database whose wf_runs keeps no piece yet is read by the runs\' requests alone, learnt once', async () => {
