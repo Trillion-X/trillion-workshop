@@ -61638,6 +61638,15 @@
    "at": "/opt/node_modules/@noble/hashes"
   }
  ],
+ "tool:resume-an-original-workflow-after-repair": [
+  {
+   "package": "read-an-original-workflow-context",
+   "paths": [
+    "do-work"
+   ],
+   "at": "/opt/read-an-original-workflow-context"
+  }
+ ],
  "tool:resume-importing-my-conversations": [
   {
    "package": "conversations",

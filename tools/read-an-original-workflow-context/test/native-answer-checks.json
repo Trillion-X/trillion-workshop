@@ -2,8 +2,25 @@
   "steps": [
     {
       "id": "locked-node-dependencies",
-      "run": ["npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"],
+      "run": [
+        "npm",
+        "ci",
+        "--ignore-scripts",
+        "--no-audit",
+        "--no-fund"
+      ],
       "seconds": 600
+    },
+    {
+      "id": "configured-isolated-python",
+      "run": [
+        "node",
+        "--test",
+        "--test-reporter=tap",
+        "--test-reporter-destination={out}/configured-python.tap",
+        "tools/read-an-original-workflow-context/test/configured-native-runtime-live.test.mjs"
+      ],
+      "seconds": 120
     },
     {
       "id": "published-answer-layout",
@@ -21,7 +38,9 @@
       "run": [
         "node",
         "--test",
-        "tools/read-an-original-workflow-context/test/answer-step.test.mjs"
+        "tools/read-an-original-workflow-context/test/answer-step.test.mjs",
+        "tools/read-an-original-workflow-context/test/configured-native-runtime.test.mjs",
+        "tools/read-an-original-workflow-context/test/resume-run.test.mjs"
       ],
       "seconds": 120
     },
