@@ -33,6 +33,64 @@ const freePort = async () => {
 };
 const openssl = args => execFileSync('openssl', args, { stdio: 'ignore' });
 
+// Run the unchanged MCP entry point with the same FD3 mount shape used by the engine and wf.
+const sessionWithHeldConnection = held => {
+  const child = spawn(process.execPath, [fileURLToPath(new URL('../do-work/serve-sql-calls.mjs', import.meta.url))],
+    { stdio: ['pipe', 'pipe', 'pipe', 'pipe'] });
+  const ended = new Promise(done => child.on('exit', done));
+  child.stdio[3].end(held);
+  const waiting = new Map();
+  let next = 0, errors = '';
+  child.stderr.on('data', bytes => { errors += bytes.toString(); });
+  createInterface({ input: child.stdout }).on('line', line => {
+    const reply = JSON.parse(line);
+    waiting.get(reply.id)?.(reply);
+    waiting.delete(reply.id);
+  });
+  return {
+    ask: (method, params) => new Promise(done => {
+      const id = next++;
+      waiting.set(id, done);
+      child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`);
+    }),
+    stop: async () => { child.stdin.end(); assert.equal(await ended, 0, errors); },
+  };
+};
+
+// A transparent loopback bridge records only the first eight protocol bytes of each connection, never credentials.
+// It forwards the original bytes to the real TLS PostgreSQL fixture; no driver or connection decision is replaced.
+const watchFixtureConnections = async () => {
+  const protocols = [], sockets = new Set();
+  const listener = net.createServer(client => {
+    const index = protocols.push(null) - 1;
+    let prefix = Buffer.alloc(0);
+    const upstream = net.connect(port, '127.0.0.1');
+    for (const socket of [client, upstream]) {
+      sockets.add(socket);
+      socket.on('error', () => { client.destroy(); upstream.destroy(); });
+      socket.on('close', () => sockets.delete(socket));
+    }
+    client.on('data', bytes => {
+      if (prefix.length >= 8) return;
+      prefix = Buffer.concat([prefix, bytes.subarray(0, 8 - prefix.length)]);
+      if (prefix.length === 8) protocols[index] = prefix.readInt32BE(4);
+    });
+    client.on('close', () => upstream.destroy());
+    upstream.on('close', () => client.destroy());
+    client.pipe(upstream).pipe(client);
+  });
+  await new Promise(done => listener.listen(0, '127.0.0.1', done));
+  const url = new URL(connection);
+  url.port = String(listener.address().port);
+  return {
+    url, protocols,
+    close: async () => {
+      for (const socket of sockets) socket.destroy();
+      await new Promise(done => listener.close(done));
+    },
+  };
+};
+
 before(async () => {
   // This file owns only its synthetic loopback fixture. Other test files run in their own processes.
   delete process.env.HTTPS_PROXY;
@@ -171,6 +229,49 @@ test('the actual MCP session honors the TLS option on its handed connection', as
     assert.equal(answer.result.isError, false, answer.result.content?.[0]?.text);
     assert.equal(answer.result.structuredContent.rows[0].ssl, true);
   } finally { child.stdin.end(); assert.equal(await ended, 0, errors); }
+});
+
+test('an FD3 session opens nothing before its first policy and reuses strict and default connections separately', async () => {
+  const wire = await watchFixtureConnections();
+  const session = sessionWithHeldConnection(wire.url.href);
+  const run = tls => session.ask('tools/call', { name: 'run-sql', arguments: input(tls) });
+  try {
+    await session.ask('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'fd3-tls-fixture', version: '1' } });
+    await session.ask('tools/list');
+    const invalid = await run('disable');
+    assert.equal(invalid.result.isError, true);
+    assert.match(invalid.result.content[0].text, /tls must be verify-full/);
+    assert.deepEqual(wire.protocols, [], 'initialization, discovery and a refused policy opened no connection');
+    const strictReply = await run('verify-full');
+    assert.equal(strictReply.result.isError, false, strictReply.result.content?.[0]?.text);
+    const strict = strictReply.result.structuredContent.rows[0];
+    assert.equal(strict.ssl, true);
+    assert.deepEqual(wire.protocols, [80877103], 'the first and only opening was an SSLRequest, never a plaintext startup');
+    const legacyReply = await run();
+    assert.equal(legacyReply.result.isError, false, legacyReply.result.content?.[0]?.text);
+    const legacy = legacyReply.result.structuredContent.rows[0];
+    assert.equal(legacy.ssl, false, 'an explicit later default-mode call retains the held transport behavior');
+    assert.notEqual(strict.pid, legacy.pid);
+    assert.deepEqual((await run('verify-full')).result.structuredContent.rows[0], strict);
+    assert.deepEqual((await run()).result.structuredContent.rows[0], legacy);
+    assert.deepEqual(wire.protocols, [80877103, 196608], 'only the requested strict and default pools opened');
+  } finally { await session.stop(); await wire.close(); }
+});
+
+test('an FD3 no-verify connection cannot authenticate before its first strict request rejects the hostname', async () => {
+  const wire = await watchFixtureConnections();
+  wire.url.hostname = '127.0.0.1';
+  wire.url.searchParams.set('sslmode', 'no-verify');
+  const session = sessionWithHeldConnection(wire.url.href);
+  try {
+    await session.ask('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'fd3-tls-fixture', version: '1' } });
+    assert.deepEqual(wire.protocols, [], 'the held weaker mode was not opened at startup');
+    const reply = await session.ask('tools/call', { name: 'run-sql', arguments: input('verify-full') });
+    assert.equal(reply.result.isError, true);
+    assert.match(reply.result.content[0].text, /IP.*not in.*cert|altname|certificate.*name/i);
+    assert.ok(!reply.result.content[0].text.includes(password));
+    assert.deepEqual(wire.protocols, [80877103], 'only the identity-checked handshake was attempted');
+  } finally { await session.stop(); await wire.close(); }
 });
 
 test('cancellation uses the same verified TLS policy as the running statement', async () => {
