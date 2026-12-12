@@ -1,0 +1,43 @@
+{
+  "draft": true,
+  "start_here": "Say to your AI: \"Claim the exact existing calendar task under my actual registered actor and retain its original evidence.\" Use the real task and actor; this synthetic example must not be submitted as-is.",
+  "lists": [],
+  "no_lists_because": "This adapter uses the existing canonical calendar task and task change history rather than defining a new list.",
+  "workflows": [],
+  "tools": [
+    "tool:take-a-stored-task"
+  ],
+  "instructions": [
+    "1. Read the canonical database task, its current assignment and availability, and the actual registered actor. Do not create a replacement task or acting-for alias.",
+    "2. Replace the synthetic example values with that exact existing database, task identity, actor and stable claim key; invoke on the authorized computer.",
+    "3. If the response is unknown, reuse the exact claim key and request; do not claim again with a different key. A positive claim requires the owner readback.",
+    "4. Use the original retained task evidence and claim for subsequent authorized work; claiming does not finish, answer, or approve the task."
+  ],
+  "worked_examples": [
+    {
+      "title": "Synthetic input contract; not a live claim",
+      "ask": "Claim the exact existing calendar task under my actual registered actor and retain its original evidence.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:take-a-stored-task",
+            "input": {
+              "database": "example_for_who_runs_it",
+              "as": "ai:example-claimant",
+              "id": "record:calendar-task:example-task",
+              "claim_key": "example-stable-claim",
+              "computer": {
+                "use-this-computer-as-you": {}
+              }
+            }
+          },
+          "request_key": "replace-with-stable-actual-request-key"
+        }
+      },
+      "hands_back": "Unexecuted illustrative input. The canonical owner must establish the actual current claim and its readback. No observed claim is asserted."
+    }
+  ]
+}
