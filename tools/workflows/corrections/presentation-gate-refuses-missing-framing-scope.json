@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "recipe": "workflow:make-one-piece-of-content-from-audience-to-publish",
+  "source_key": "presentation_gate_refuses_missing_framing_scope",
+  "why": "PostgreSQL NULL propagates through the former <> comparison, so the NOT EXISTS guard ignores a missing or JSON-null framing scope. Use IS DISTINCT FROM for both window and not-applicable scope. Tested exact original and candidate gate against seven synthetic full-gate cases in rollback-only SQL. This only fixes scope; it does not establish actual evidence existence, authenticated reviewer identity, complete render binding, or full master delivery. Keep existing owner release hold until those are addressed.",
+  "steps": [
+    {
+      "step": "checks#presentation-gate",
+      "original_step_sha256": "55e054fb7e023f4f04ca63de6c12b8b6b84460996b94328dbdb82a3cd6bad5fc",
+      "corrected_step_sha256": "586dc16b2b5ecc2f4ff6fd6c95bc395025d913e24b21bf84790e434f0b86ac00",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "sql"
+          ],
+          "text_before": "c->'framing'->>'scope'<>'window'",
+          "text_after": "c->'framing'->>'scope' IS DISTINCT FROM 'window'"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "sql"
+          ],
+          "text_before": "c->'framing'->>'scope'<>'not-applicable'",
+          "text_after": "c->'framing'->>'scope' IS DISTINCT FROM 'not-applicable'"
+        }
+      ]
+    }
+  ]
+}
