@@ -422,6 +422,9 @@ function enableVersionChoices({ main, piece, ref, version, read, beforeNavigate 
 async function home() {
   $('home').hidden = false;
   const stages = $('stages'), tile = $('tile');
+  const retry = $('retry-player');
+  retry.setAttribute('aria-label', 'The videos could not be read. Retry.');
+  $('home').prepend(retry);
   const ORDER = ['done', 'working', 'checking'];
   const SPOKEN = { done: 'Done', working: 'In progress', checking: 'Being checked' };
   const shown = new Map();
@@ -468,9 +471,18 @@ async function home() {
       return list;
     }).filter(Boolean));
   };
+  // Initial reads and later owner events share one pending read/retry. Keep shown tiles on failure, and coalesce events
+  // while waiting so one click cannot start competing reads or leave a second retry listening on the same control.
+  let drawing = null, queued = false;
+  const refresh = () => {
+    queued = true;
+    return drawing ??= (async () => {
+      do { await readForView(async () => { queued = false; await draw(); }, retry); } while (queued);
+    })().finally(() => { drawing = null; });
+  };
   // A ref of any piece moved: the server says so once, and the tiles are drawn again from its one kept answer.
-  new EventSource('home-events').addEventListener('pieces', () => draw().catch(() => {}));
-  await draw();
+  new EventSource('home-events').addEventListener('pieces', refresh);
+  await refresh();
   window.__home = { get tiles() { return [...shown.values()]; } };
 }
 
@@ -489,6 +501,15 @@ async function full() {
     if (!Array.isArray(answer.refs) || !Array.isArray(answer.versions)) throw new Error('The version list was incomplete.');
     return answer;
   };
+  const readPlan = async () => {
+    const response = await fetch(at('plan.json'));
+    if (!response.ok) throw new Error(`The video could not be read (${response.status}).`);
+    const answer = await response.json();
+    if (!answer || typeof answer.piece !== 'string' || !answer.piece || !/^1f:[0-9a-f]{64}$/.test(answer.head ?? '')
+      || !Number.isFinite(answer.width) || answer.width <= 0 || !Number.isFinite(answer.height) || answer.height <= 0
+      || !Array.isArray(answer.overlays) || !Array.isArray(answer.images)) throw new Error('The video metadata was incomplete.');
+    return answer;
+  };
   title.textContent = named.piece ?? 'Videos';
   const all = await readForView(homeList);
   // A done piece with a kept final plays that final (its captions are in its picture), read from Files by range; nothing is
@@ -499,7 +520,7 @@ async function full() {
   if (finalVideo) await readMediaForView(finalVideo);
   let plan = chosen
     ? { piece: `project_folder:${chosen.piece}`, head: chosen.head, width: finalVideo.videoWidth, height: finalVideo.videoHeight, overlays: [], images: [] }
-    : await (await fetch(at('plan.json'))).json();
+    : await readForView(readPlan);
   const piece = plan.piece.replace('project_folder:', '');
   stage.style.width = `${plan.width}px`; stage.style.height = `${plan.height}px`;
 

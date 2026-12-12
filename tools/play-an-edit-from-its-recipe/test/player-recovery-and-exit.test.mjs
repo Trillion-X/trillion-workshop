@@ -34,6 +34,7 @@ class Control {
   setAttribute(name, value) { this.attributes.set(name, value); }
   getAttribute(name) { return this.attributes.get(name); }
   append(...children) { this.children.push(...children); }
+  prepend(...children) { this.children.unshift(...children); }
   replaceChildren(...children) { this.children = children; }
   querySelector(selector) { return this.parts?.[selector]; }
   cloneNode() { return this; }
@@ -53,37 +54,44 @@ class Media extends Control {
   async metadata() { this.readyState = 1; this.error = null; await this.fire('loadedmetadata'); }
 }
 
-async function page({ final = false, readyState = 1, feedback = true, post = acknowledgment } = {}) {
+async function page({ final = false, readyState = 1, feedback = true, post = acknowledgment,
+  screen = 'full', search = '?piece=forehand', homeRead = null, planRead = null } = {}) {
   const controls = Object.fromEntries([...html.matchAll(/id="([^"]+)"/g)].map(([, id]) => [id, new Control()]));
   const form = new Control(), send = new Control(), top = new Control(), bar = new Control();
   controls.say.parts = { form }; form.parts = { 'button[type="submit"]': send };
   controls.full.parts = { '.top': top, '.bar': bar };
   const exportAction = new Control(); exportAction.parts = { button: new Control(), a: new Control() };
   controls.export.content = { firstElementChild: exportAction };
+  controls.tile.content = { firstElementChild: { cloneNode() {
+    const tile = new Control(); tile.parts = { '.tile': new Control(), video: new Media(1) }; return tile;
+  } } };
   // The old page lacks this id. Keep the actual header anchor available to exercise its missing listener in the baseline.
   const homeId = /<a\b[^>]*\bid="([^"]+)"[^>]*aria-label="All videos"/.exec(html)?.[1];
   const home = homeId ? controls[homeId] : new Control(); home.tagName = 'A';
-  const root = new Control(), timers = new Map(), media = [], reads = [], posts = [];
-  let timerId = 0, uuid = 0;
-  const h = { ...controls, home, root, form, send, media, reads, posts, timers };
+  const root = new Control(), timers = new Map(), media = [], reads = [], posts = [], events = [];
+  let timerId = 0, uuid = 0, homeCount = 0, planCount = 0;
+  const h = { ...controls, homeScreen: controls.home, home, root, form, send, media, reads, posts, timers, events };
+  const pieces = [{ piece: 'forehand', name: 'Forehand', head: identity('a'), stage: final ? 'done' : 'working',
+    ...(final ? { final: identity('f') } : {}) }];
+  const plan = { piece: 'project_folder:forehand', head: identity('a'), width: 1920, height: 1080, overlays: [], images: [] };
   const context = {
     document: { getElementById: id => controls[id], createElement: tag => {
       const element = tag === 'video' ? new Media(readyState) : new Control();
       element.tagName = tag.toUpperCase(); if (tag === 'video') media.push(element); return element;
     } },
-    location: { search: '?piece=forehand', href: '?piece=forehand' }, URLSearchParams,
+    location: { search: screen === 'home' ? '' : search, href: screen === 'home' ? './' : search }, URLSearchParams,
     window: {}, innerHeight: 900, crypto: { randomUUID: () => 'comment-' + (++uuid) },
     addEventListener: root.addEventListener.bind(root),
-    EventSource: class extends Control {},
+    EventSource: class extends Control { constructor() { super(); events.push(this); } },
+    IntersectionObserver: class { observe() {} unobserve() {} },
     requestAnimationFrame: () => 1, cancelAnimationFrame() {},
     setTimeout: (callback, delay) => { const id = ++timerId; timers.set(id, { callback, delay }); return id; },
     clearTimeout: id => timers.delete(id),
     fetch: async (url, options) => {
       reads.push(url);
-      if (url === 'home.json') return { ok: true, json: async () => ({ pieces: [{ piece: 'forehand', name: 'Forehand',
-        head: identity('a'), stage: final ? 'done' : 'working', ...(final ? { final: identity('f') } : {}) }] }) };
-      if (url.startsWith('plan.json?')) return { ok: true, json: async () => ({ piece: 'project_folder:forehand',
-        head: identity('a'), width: 1920, height: 1080, overlays: [], images: [] }) };
+      if (url === 'home.json') return homeRead ? homeRead(++homeCount, pieces) : { ok: true, json: async () => ({ pieces }) };
+      if (url.startsWith('plan.json?')) return planRead ? planRead(++planCount, plan) : { ok: true, json: async () => plan };
+      if (url.startsWith('versions.json?')) return { ok: true, json: async () => ({ refs: [], versions: [] }) };
       if (url === 'feedback.json') return { ok: true, json: async () => ({ on: feedback }) };
       if (url === 'feedback') { const body = JSON.parse(options.body); posts.push(options.body); return post(body, posts.length); }
       if (url.startsWith('progress.json?')) return { ok: true, json: async () => ({ feedback: [] }) };
@@ -91,7 +99,8 @@ async function page({ final = false, readyState = 1, feedback = true, post = ack
     },
   };
   vm.runInNewContext(script, context, { filename: 'actual-full-player-module.js' });
-  h.context = context; h.ready = context.full();
+  h.context = context; h.ready = screen === 'home' ? context.home() : context.full();
+  h.ready.catch(error => { h.failure = error; });
   await settle();
   h.key = (key, target = new Control()) => root.fire('keydown', { key, target });
   h.tick = async () => {
@@ -228,4 +237,57 @@ test('preview metadata uses the same explicit retry and never requests a newer h
   await main.metadata(); await h.ready;
   assert.equal(h.reads.filter(url => url.startsWith('plan.json?')).length, 1);
   assert.equal(h.context.window.__player.plan.head, identity('a'));
+});
+
+for (const [name, failed] of [
+  ['HTTP refusal', () => ({ ok: false, status: 503, json: async () => ({ error: 'temporarily unavailable' }) })],
+  ['network rejection', () => { throw new Error('connection lost'); }],
+  ['incomplete metadata', () => ({ ok: true, json: async () => ({ piece: 'project_folder:forehand', head: identity('a') }) })],
+]) {
+  test(`an initial plan ${name} can be retried on the exact piece and ref before any media request`, async () => {
+    const search = `?piece=forehand&ref=${encodeURIComponent(identity('a'))}`;
+    const h = await page({ search, planRead: (count, plan) => count === 1 ? failed() : { ok: true, json: async () => plan } });
+    assert.equal(h['retry-player'].hidden, false);
+    assert.equal(h['retry-player'].focused, true);
+    assert.equal(h.media.length, 0, 'unknown plan metadata must not start a media request');
+    assert.equal(h.failure, undefined, 'a read failure stays recoverable inside the mounted page');
+    await h['retry-player'].fire('click'); await h.ready;
+    assert.deepEqual(h.reads.filter(url => url.startsWith('plan.json?')), ['plan.json' + search, 'plan.json' + search]);
+    assert.equal(h.context.window.__player.plan.head, identity('a'));
+    assert.equal(h['retry-player'].hidden, true);
+  });
+}
+
+test('an initial home-list failure exposes the existing retry control in the visible home view', async () => {
+  const h = await page({ screen: 'home', homeRead: (count, pieces) => count === 1
+    ? { ok: false, status: 503, json: async () => ({ error: 'unavailable' }) }
+    : { ok: true, json: async () => ({ pieces }) } });
+  assert.equal(h['retry-player'].hidden, false);
+  assert.equal(h.homeScreen.children.includes(h['retry-player']), true, 'the retry control must be in the visible home view');
+  assert.equal(h['retry-player'].focused, true);
+  assert.equal(h.failure, undefined);
+  assert.equal(h.stages.children.length, 0);
+  await h['retry-player'].fire('click'); await h.ready;
+  assert.equal(h.context.window.__home.tiles.length, 1);
+  assert.equal(h.stages.children.length, 1);
+  assert.equal(h['retry-player'].hidden, true);
+  assert.equal(h.reads.filter(url => url === 'home.json').length, 2);
+});
+
+test('a failed home refresh keeps its visible tiles and overlapping events share one explicit retry', async () => {
+  const h = await page({ screen: 'home', homeRead: (count, pieces) => {
+    if (count === 2) throw new Error('refresh unavailable');
+    return { ok: true, json: async () => ({ pieces: count === 1 ? pieces : [] }) };
+  } });
+  await h.ready;
+  const shown = h.stages.children[0];
+  const first = h.events[0].fire('pieces'); await settle();
+  assert.equal(h['retry-player'].hidden, false);
+  assert.equal(h.stages.children[0], shown, 'a failed read cannot replace the already shown tiles');
+  const second = h.events[0].fire('pieces'); await settle();
+  assert.equal(h.reads.filter(url => url === 'home.json').length, 2, 'overlapping events must not create another pending retry');
+  await h['retry-player'].fire('click'); await Promise.all([first, second]);
+  assert.equal(h.reads.filter(url => url === 'home.json').length, 3);
+  assert.equal(h.stages.children.length, 0, 'the successful owner read is allowed to return an empty list');
+  assert.equal(h['retry-player'].hidden, true);
 });
