@@ -1,17 +1,13 @@
-// Derive this landing through the existing package-files owner from the published base.
-// Run as a real module: the owner's imported CLI guards resolve process.argv[1].
-import { packageFilesAfter } from '../../../test-helpers/write-package-files.mjs';
-import { execFileSync } from 'node:child_process';
+// Check this entry through the existing current package-files owner. Later tools are independent
+// and may add their own rows without invalidating this release gate. The original one-row landing
+// preservation proof is retained with its native validation receipt, not imposed on future trees.
+import assert from 'node:assert/strict';
+import { packageFilesByRow } from '../../../test-helpers/tool-row-imports.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 
-const base = 'ea7576214da5d2c8a8c4e53516f91d394152f1fb';
 const id = 'tool:release-a-mac-app-from-published-source';
-const made = packageFilesAfter({ repo: process.cwd(), base, ref: 'HEAD' });
-const from = JSON.parse(execFileSync('git', ['show', base + ':package-files.json'], { maxBuffer: 4 * 1024 * 1024 }));
-const to = JSON.parse(made);
-const changed = [...new Set([...Object.keys(from), ...Object.keys(to)])]
-  .filter(key => JSON.stringify(from[key]) !== JSON.stringify(to[key]));
-if (changed.length !== 1 || changed[0] !== id) throw new Error('Unexpected package delta: ' + JSON.stringify(changed));
-if (readFileSync('package-files.json', 'utf8') !== made) throw new Error('The committed package file differs from the current owner output.');
-writeFileSync(process.argv[2], made);
-writeFileSync(process.argv[3], JSON.stringify({ base, changed, closure: to[id] }, null, 2) + String.fromCharCode(10));
+const closure = packageFilesByRow({ repo: process.cwd(), ref: 'HEAD' })[id];
+const kept = JSON.parse(readFileSync('package-files.json', 'utf8'));
+assert.ok(Array.isArray(closure) && closure.length, 'The current owner must derive the release entry.');
+assert.deepEqual(kept[id], closure, 'The committed release entry must equal its current authoritative closure.');
+writeFileSync(process.argv[2], JSON.stringify({ tool: id, closure, verified: true, scope: 'current-release-entry' }, null, 2) + String.fromCharCode(10));
