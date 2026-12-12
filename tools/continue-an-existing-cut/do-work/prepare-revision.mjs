@@ -6,7 +6,7 @@
 // Every file it pins or records is named by its Files identity (1f: and the BLAKE3 of its bytes, the declared identity
 // owner tools/content-identity). A pin an owner committed before Dec 8 2026 may still name `sha256`; it is checked as written.
 import { createHash, randomUUID } from 'node:crypto';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { closeSync, constants as fsConstants, cpSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -16,7 +16,7 @@ import { declaredFramesPerSecond } from '../../media-composition/do-work/edit-cu
 import { previewEncode } from '../../media-composition/do-work/render-an-edit.mjs';
 import { dryRunDiff, namedFiles, pathResolver } from '../../play-an-edit-from-its-recipe/do-work/recipe.mjs';
 import { readMadeFrom } from '../../content-identity/read-data/made-from.mjs';
-import { accountCommandHere } from '../../live-namespace/do-work/kept-bytes-on-this-computer.mjs';
+import { accountCommandHere, keptBytesHere } from '../../live-namespace/do-work/kept-bytes-on-this-computer.mjs';
 
 /** The folder this tool's relative paths are read from: the run's recorded work place, the folder wf hands every tool in WF_WORK_PLACE; the start folder only outside a run. */
 export const workPlace = () => resolve(process.env.WF_WORK_PLACE ?? '.');
@@ -362,9 +362,11 @@ function overlayAt(rows, name, index) {
 
 /**
  * Draw the captions again with the installed overlay renderer (render-a-motion-graphics-overlay) from a pinned request:
- * {assets, root, settings, spec}. The renderer, the look and the caption style are the project's own; this adds only the edit's
- * safe_zone, as spec.safe_zone, so every caption box is placed inside it. Before drawing, every boxed_words caption must be centred
- * on the canvas, say as many words as it times, and end inside the cut.
+ * {assets, root, settings, spec}. The renderer, the look and the caption style are the project's own; this adds the edit's
+ * safe_zone, as spec.safe_zone, so every caption box is placed inside it, and the edit's clip geometry as it stands at this operation,
+ * as spec.geometry (with geometry_at_s, where the layer starts on the cut), so each box is placed by the framing of the shot under it:
+ * centred on the canvas always, and in a bar on a shot fitted with bars. Before drawing, every boxed_words caption must say as many
+ * words as it times and end inside the cut.
  */
 /** A span's length in seconds: its frames at the edit's rate, else its duration, else out minus in. */
 function lengthOfSpan(segment, rate) {
@@ -381,13 +383,11 @@ function drawCaptions(edl, captions, index, context, part = null) {
   const request = pinnedFile(captions.request, captions.request_identity, `${label}.request`);
   const asked = JSON.parse(readFileSync(request.path, 'utf8'));
   if (!object(asked) || !object(asked.spec) || !Array.isArray(asked.spec.events)) refuse(`${label}.request must be an overlay request with spec.events.`);
-  const width = edl.encode?.width, length = timelineOfEdit(edl).length_s, rate = declaredFramesPerSecond(edl.encode) ?? 30;
-  if (!finite(width) || width <= 0) refuse(`${label}: the edit has no encode.width to measure the centring against.`);
+  const length = timelineOfEdit(edl).length_s, rate = declaredFramesPerSecond(edl.encode) ?? 30;
   const lines = asked.spec.events.filter(event => event?.type === 'boxed_words');
   if (!lines.length) refuse(`${label}.request.spec has no boxed_words caption.`);
   for (const line of lines) {
     const words = typeof line.text === 'string' ? line.text.trim().split(/\s+/).length : -1;
-    if (line.center_x !== width / 2) refuse(`${label}: caption ${line.id ?? '?'} is centred at ${line.center_x}, not the canvas centre ${width / 2}.`);
     if (!Array.isArray(line.times) || !Array.isArray(line.ends) || line.times.length !== words || line.ends.length !== words) refuse(`${label}: caption ${line.id ?? '?'} must time each of its words (times and ends).`);
     // A partial overlay (add-overlay) plays from part.start, so its captions end inside what is left of the cut after it.
     const room = length - (part?.start ?? 0);
@@ -406,7 +406,8 @@ function drawCaptions(edl, captions, index, context, part = null) {
   if (context.dryRun) return { overlay: { path: `(drawn by ops[${index}].captions)`, identity: null }, receipt: { request: { file: request.path, identity: request.identity }, renderer: { file: renderer, identity: identityOfFile(renderer) }, drawn: null } };
   const folder = join(context.out, `overlay-${index}`);
   mkdirSync(folder, { recursive: true });
-  const sent = { ...asked, spec, out: join(folder, 'drawn') };
+  const geometry = (context.geometryOf ?? clipGeometryOf(context.resolveFile, label))(edl, join(folder, 'geometry.json'));
+  const sent = { ...asked, spec: { ...spec, geometry, geometry_at_s: part?.start ?? 0 }, out: join(folder, 'drawn') };
   // A request drawn already in this batch's other order (context.drawings: the replay of plans applies them in both orders) is not
   // drawn again: its folder is copied (cloned where the disk can) and the paths in what the renderer answered name the new folder.
   // The renderer is named by its identity beside the request, so another renderer or another request draws afresh.
@@ -433,6 +434,23 @@ function drawCaptions(edl, captions, index, context, part = null) {
   return { overlay, receipt: { request: { file: request.path, identity: request.identity }, renderer: { file: renderer, identity: identityOfFile(renderer) }, result: answer.result, drawn: overlay } };
 }
 
+const CLIP_GEOMETRY = fileURLToPath(new URL('../../assemble-a-plan-into-a-cut/do-work/clip_geometry.py', import.meta.url));
+/**
+ * The reader of an edit's clip geometry (clip_geometry.py, the cutter's one reading of where each clip's picture lands in the frame), its
+ * sources read where `resolveFile` finds them; it writes the geometry to `out` and answers it.
+ */
+function clipGeometryOf(resolveFile, label) {
+  return (edl, out) => {
+    if (!resolveFile) refuse(`${label}: the captions are placed by the edit's clip geometry, and no reader of the edit's files was given.`);
+    const addressed = `${out}.edit.json`;
+    writeFileSync(addressed, JSON.stringify(withAddresses(edl, resolveFile)));
+    const ran = spawnSync('python3', ['-I', CLIP_GEOMETRY, addressed], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+    if (ran.status !== 0) refuse(`${label}: the edit's clip geometry could not be read: ${(ran.stderr ?? '').trim().split('\n').at(-1)}`);
+    writeFileSync(out, ran.stdout);
+    return JSON.parse(ran.stdout);
+  };
+}
+
 const SWING_CONTACT = fileURLToPath(new URL('../../track-and-compare-movement/do-work/swing_contact.py', import.meta.url));
 /** A stack's alignment: the phase (contact), the stretch [from, to] of the clip's source that holds its movement, and the pose reader's settings. */
 function alignOf(align, index) {
@@ -455,9 +473,7 @@ function measureContact({ video, from, to, crop, pose }, label) {
   let answer = null;
   try { answer = JSON.parse((ran.stdout ?? '').trim().split('\n').pop()); } catch { /* refused below */ }
   if (ran.status !== 0 || !answer?.result) refuse(`${label}: its contact could not be measured (exit ${ran.status}): ${answer?.error ?? (ran.stderr ?? '').slice(-300)}`);
-  const probe = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', video], { encoding: 'utf8' });
-  const length = Number.parseFloat(probe.stdout);
-  return { contact_s: answer.result.contact_s, fps: answer.result.fps, length_s: Number.isFinite(length) ? length : null,
+  return { contact_s: answer.result.contact_s, fps: answer.result.fps, length_s: secondsOfFile(video),
     by: { program: SWING_CONTACT, identity: identityOfFile(SWING_CONTACT), engine: answer.result.engine } };
 }
 
@@ -471,10 +487,76 @@ function placementRole(role, index) {
   return role;
 }
 
+// ---- Narration is cut only between words -------------------------------------------------------------------------------
+// Brian, Dec 9 2026, 9:12 PM CST: the v30 forehand cut ended a row at 16.47 s of its recording, inside "drags," (16.08-16.58 s), so
+// it said "drag"; cutting a word must be impossible, not caught after. Every narration boundary an operation sets (a row's in and out,
+// a removed range's from and to) is read against the saved words of the recording the row plays (the cutter's reader,
+// assemble-a-plan-into-a-cut read-data/spans.py recording_words, over operations.words_folder): one inside a word is refused, naming
+// the word, and a row whose words are not saved takes no boundary at all. A boundary can instead be given by the words themselves
+// ({first, last, text}: the row's words from index first through last, which must say text), and the tool places it in the pause
+// between words.
+const WORD_EDGE_S = 0.01;
+const SPANS_READER = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'assemble-a-plan-into-a-cut', 'read-data', 'spans.py');
+const sayable = text => String(text).toLowerCase().replace(/’/g, "'").replace(/[^a-z0-9' ]+/g, ' ').split(/\s+/).filter(Boolean).join(' ');
+
+/** A media file's length in seconds (ffprobe's container duration), or null when it cannot be read. */
+function secondsOfFile(path) {
+  const probe = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', path], { encoding: 'utf8' });
+  const length = Number.parseFloat(probe.stdout);
+  return Number.isFinite(length) ? length : null;
+}
+
+/** {recording identity: [{text, start, end}]} of every <clip>.words.json in wordsFolder, read by the cutter's own reader; {} for none. */
+export function savedWords(wordsFolder) {
+  if (!wordsFolder) return {};
+  const ran = spawnSync('python3', ['-I', SPANS_READER, 'recording-words'], { input: JSON.stringify({ words_folder: wordsFolder }), encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+  if (ran.status !== 0) refuse(`The saved words in ${wordsFolder} could not be read by ${SPANS_READER}: ${(ran.stderr || ran.stdout || '').trim().slice(-400)}`);
+  return JSON.parse(ran.stdout);
+}
+
+/** Where a narration row's words are: the recording it plays ({identity, offset}: recording second = file second + offset), from the
+ * row's recording ({identity, in}: the recording second its own in plays), else its file's own words; null when neither is saved. */
+function wordsOfRow(row, words) {
+  if (object(row.recording) && typeof row.recording.identity === 'string' && finite(row.recording.in)) {
+    const list = words[row.recording.identity];
+    return list ? { identity: row.recording.identity, offset: row.recording.in - (finite(row.in) ? row.in : 0), list } : null;
+  }
+  const list = typeof row.artifact_identity === 'string' ? words[row.artifact_identity] : undefined;
+  return list ? { identity: row.artifact_identity, offset: 0, list } : null;
+}
+
+/** Refuse a boundary (a second of the row's file) that falls inside a saved word, naming the word. */
+function refuseInsideAWord(said, fileSecond, label, index) {
+  if (!said) refuse(`ops[${index}].${label}: operations.words_folder holds no <clip>.words.json naming it (the recording the row plays) as its source, so where its words start and end is not known; save its words there.`);
+  const at = fileSecond + said.offset, word = said.list.find(w => w.start + WORD_EDGE_S < at && at < w.end - WORD_EDGE_S);
+  if (word) refuse(`ops[${index}].${label} cuts the word "${String(word.text).trim()}" (${word.start}-${word.end} s of its recording, the cut at ${Math.round(at * 1000) / 1000} s): a cut lands between words. Address the words ({first, last, text}) or move ${label} into a pause.`);
+}
+
+/** The file seconds that hold the row's words first..last (indexes into the words it plays from fileIn to fileOut), cut in the pauses
+ * around them: the middle of the pause before first (the row's own in for its first word) and after last (its own out for its last). */
+function wordsBoundaries(said, address, fileIn, fileOut, index) {
+  if (!said) refuse(`ops[${index}].words: operations.words_folder holds no <clip>.words.json naming it (the recording the row plays) as its source; save its words there.`);
+  fields(address, ['first', 'last', 'text'], `ops[${index}].words`);
+  const a = fileIn + said.offset, b = (finite(fileOut) ? fileOut : Infinity) + said.offset;
+  const played = said.list.filter(w => w.start >= a - WORD_EDGE_S && w.end <= b + WORD_EDGE_S);
+  const { first, last, text } = address;
+  if (!Number.isSafeInteger(first) || !Number.isSafeInteger(last) || first < 0 || last < first || last >= played.length) {
+    refuse(`ops[${index}].words first and last must index the ${played.length} words the row plays (0 to ${played.length - 1}), first <= last.`);
+  }
+  const named = played.slice(first, last + 1).map(w => String(w.text).trim()).join(' ');
+  if (typeof text !== 'string' || sayable(text) !== sayable(named)) refuse(`ops[${index}].words ${first}-${last} say "${named}", not "${text}".`);
+  const before = played[first - 1], after = played[last + 1];
+  return {
+    from: before ? (before.end + played[first].start) / 2 - said.offset : fileIn,
+    to: after ? (played[last].end + after.start) / 2 - said.offset : fileOut,
+    words: named,
+  };
+}
+
 const EDIT_OPERATIONS = {
   /** Replace a narration row's audio and the words it says. */
   'replace-narration': {
-    fields: ['op', 'why', 'row', 'artifact', 'artifact_identity', 'text', 'start', 'in', 'out', 'role'],
+    fields: ['op', 'why', 'row', 'artifact', 'artifact_identity', 'text', 'start', 'in', 'out', 'role', 'recording', 'words'],
     apply(edl, op, index, context) {
       const rows = edl.audio_graph?.narration;
       if (!Array.isArray(rows) || !Number.isSafeInteger(op.row) || op.row < 0 || op.row >= rows.length) refuse(`ops[${index}].row must be the index of an existing narration row.`);
@@ -483,11 +565,37 @@ const EDIT_OPERATIONS = {
       const media = pinnedMedia(op.artifact, op.artifact_identity, `ops[${index}].artifact`);
       seconds(op, ['start', 'in', 'out'], index);
       if (finite(op.in) && finite(op.out) && op.out <= op.in) refuse(`ops[${index}].out must come after in.`);
+      if (op.words !== undefined && (op.in !== undefined || op.out !== undefined)) refuse(`ops[${index}] gives words or in/out, not both: words place in and out between words.`);
       const before = rows[op.row], after = clone(before);
+      // The new file's place in its recording: the op's recording ({identity, in}: the recording second its in plays, the file's start
+      // when the op gives words), else the prior
+      // row's when the file is the same bytes, else the file's own saved words.
+      if (op.recording !== undefined) {
+        fields(op.recording, ['identity', 'in'], `ops[${index}].recording`);
+        if (!IDENTITY.test(op.recording.identity ?? '') || !finite(op.recording.in)) refuse(`ops[${index}].recording must be {identity: the recording's Files identity, in: the recording second the op's in plays}.`);
+      }
+      const priorFile = !before.artifact_identity && context.resolveFile ? context.resolveFile(before.artifact) : null;
+      const sameFile = media.identity === before.artifact_identity || (priorFile !== null && identityOfFile(priorFile) === media.identity);
+      const placed = op.recording !== undefined ? { recording: op.recording, in: op.in ?? 0 }
+        : sameFile && object(before.recording) ? { recording: { identity: before.recording.identity, in: before.recording.in - (finite(before.in) ? before.in : 0) }, in: 0 }
+          : { artifact_identity: media.identity };
+      const said = wordsOfRow(placed, context.words ?? {});
       Object.assign(after, { artifact: media.path, artifact_identity: media.identity, name: op.text, ...(op.role !== undefined ? { role: op.role } : {}) });
-      // The pictures-under and trims of the old audio described the old words; they go with it unless given again.
-      for (const key of ['picture_over', 'in', 'out']) delete after[key];
-      for (const key of ['start', 'in', 'out']) if (op[key] !== undefined) after[key] = op[key];
+      // The pictures-under, trims and recording place of the old audio described the old words; they go with it unless given again.
+      for (const key of ['picture_over', 'in', 'out', 'recording']) delete after[key];
+      if (op.words !== undefined) {
+        const cut = wordsBoundaries(said, op.words, 0, secondsOfFile(media.path) ?? undefined, index);
+        after.in = Math.round(cut.from * 1e6) / 1e6;
+        if (finite(cut.to)) after.out = Math.round(cut.to * 1e6) / 1e6;
+      } else {
+        for (const key of ['in', 'out']) if (op[key] !== undefined) refuseInsideAWord(said, op[key], key, index);
+        for (const key of ['in', 'out']) if (op[key] !== undefined) after[key] = op[key];
+      }
+      if (op.start !== undefined) after.start = op.start;
+      if (placed.recording) {
+        const offset = placed.recording.in - placed.in;
+        after.recording = { identity: placed.recording.identity, in: Math.round((offset + (finite(after.in) ? after.in : 0)) * 1e6) / 1e6 };
+      }
       rows[op.row] = after;
       // The target is the row's index in the prior edit, so a row an earlier remove moved up is still named as itself.
       return { target: { narration: context?.origin ? context.origin[op.row] : op.row }, before, after };
@@ -666,6 +774,32 @@ const EDIT_OPERATIONS = {
       return { target: { span: before.id }, before, after };
     },
   },
+  /**
+   * Change how a span is graded: its `grade`, the ffmpeg filter chain the compositor runs on its picture after its recording's
+   * colour facts are read; with `cell`, the grade of that cell of a split. `grade` is the whole chain the span is to have, so the
+   * cut's own LUTs stay named in it and an adjustment is laid after them; null removes it. Every other field stays the same bytes.
+   * Why (Dec 11 2026): two opening spans of the Ethos forehand short measured skin hue 42.46 and 42.18 against the format's
+   * 45.7-65.7 (required check picture-exposure-and-colour), and no operation could set a span's grade (change-framing refused it).
+   */
+  'change-grade': {
+    fields: ['op', 'why', 'span', 'cell', 'grade'],
+    apply(edl, op, index) {
+      const segments = edl.spine.segments, at = spanAt(segments, op.span, index), before = segments[at], after = clone(before);
+      if (op.grade !== null && !(typeof op.grade === 'string' && op.grade.trim())) refuse(`ops[${index}].grade must be the filter chain the span is to have, or null to remove it.`);
+      let graded = after;
+      if (op.cell !== undefined) {
+        if (before.kind !== 'split' || !Array.isArray(before.sources)) refuse(`ops[${index}].cell names a cell of a split; span ${op.span} is ${before.kind}.`);
+        if (!Number.isSafeInteger(op.cell) || op.cell < 0 || op.cell >= before.sources.length) refuse(`ops[${index}].cell must be a cell of span ${op.span} (0 to ${before.sources.length - 1}).`);
+        if (typeof after.sources[op.cell] === 'string') after.sources[op.cell] = { source: after.sources[op.cell] };
+        graded = after.sources[op.cell];
+      } else if (before.kind === 'split') refuse(`ops[${index}]: span ${op.span} is a split; name the cell whose grade changes.`);
+      const grade = op.grade === null ? undefined : op.grade.trim();
+      if (graded.grade === grade) refuse(`ops[${index}] changes nothing in the grade of span ${op.span}.`);
+      if (grade === undefined) delete graded.grade; else graded.grade = grade;
+      segments[at] = after;
+      return { target: { span: before.id }, before, after };
+    },
+  },
   /** Replace one overlay entry's file: a given file by its identity, or a caption overlay drawn again by the installed overlay renderer. */
   /**
    * Remove a span, or a range inside it, from the cut. Narration rows that start in the removed time go with it when the op
@@ -770,20 +904,29 @@ const EDIT_OPERATIONS = {
    * A breath or a sound between two words goes this way; the picture and every other row stay.
    */
   'remove-narration-range': {
-    fields: ['op', 'why', 'row', 'from', 'to'],
+    fields: ['op', 'why', 'row', 'from', 'to', 'words'],
     apply(edl, op, index, context) {
       const rows = edl.audio_graph?.narration;
       if (!Array.isArray(rows) || !Number.isSafeInteger(op.row) || op.row < 0 || op.row >= rows.length) refuse(`ops[${index}].row must be the index of an existing narration row.`);
       seconds(op, ['from', 'to'], index);
       const before = rows[op.row], start = finite(before.start) ? before.start : 0, inAt = finite(before.in) ? before.in : 0;
       if (!finite(before.out)) refuse(`ops[${index}]: narration row ${op.row} names no out, so the time it plays is not known; give it one with replace-narration first.`);
-      const end = start + before.out - inAt;
+      const end = start + before.out - inAt, said = wordsOfRow(before, context.words ?? {});
+      if (op.words !== undefined) {
+        if (op.from !== undefined || op.to !== undefined) refuse(`ops[${index}] gives words or from/to, not both: words place the range between words.`);
+        const cut = wordsBoundaries(said, op.words, inAt, before.out, index);
+        op = { ...op, from: start + cut.from - inAt, to: start + cut.to - inAt };
+      } else {
+        for (const key of ['from', 'to']) if (finite(op[key])) refuseInsideAWord(said, inAt + (op[key] - start), key, index);
+      }
       if (!finite(op.from) || !finite(op.to) || op.from < start - 1e-9 || op.to > end + 1e-9 || op.to <= op.from) refuse(`ops[${index}] from/to must be a range inside the ${start}-${end} s narration row ${op.row} plays.`);
       if (op.from <= start + 1e-9 && op.to >= end - 1e-9) refuse(`ops[${index}] covers all of narration row ${op.row}; remove it with remove-narration.`);
       const head = clone(before), tail = clone(before);
       const micro = s => Math.round(s * 1e6) / 1e6;
       head.out = micro(inAt + (op.from - start));
       Object.assign(tail, { start: op.to, in: micro(inAt + (op.to - start)) });
+      // the recording second a row's own in plays moves with that in
+      if (object(tail.recording) && finite(tail.recording.in)) tail.recording.in = micro(tail.recording.in + (tail.in - inAt));
       const kept = op.from <= start + 1e-9 ? [tail] : op.to >= end - 1e-9 ? [head] : [head, tail];
       rows.splice(op.row, 1, ...kept);
       if (kept.length === 2) context.origin.splice(op.row + 1, 0, null);
@@ -928,51 +1071,93 @@ export function partOfChange({ target }) {
 const plainWords = text => text.normalize('NFKC').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, ' ').trim().toLowerCase();
 
 /**
- * Refuse every operation the person's own words did not ask for. `said` is {person, rows: [{id, by, words, parts?}]}: the rows of
- * the person's own words the operations cite (their correction or review rows, as the step read them from the person's store),
- * `person` naming who the piece answers to. Each op carries `cites`: [{row, words}], `words` quoted exactly from that row. An op is
- * refused when it cites nothing; when a cited row is not in `said`, or is by anyone but the person (a builder's brief or a lead's
- * message is not the person's words); when its quoted words are not in the row; and when no cited row records the part the op
- * changes in its `parts` (the part a correction asks for is decided once, when its row is kept, by the grade rule's judge, and
- * recorded there; quoted words alone never name a part). Answers [{index, part, rows}] for the receipt ([] for a revision with no
+ * Refuse every operation nothing allows. The lock covers the approved parts of the cut only. `approved` is {parts: ["span 03", ...]}:
+ * the parts an approval record covers (the step reads them from the piece's approvals: piece_gate_decisions, the accepted version's
+ * release ref); a part not listed was never approved. A run that gives no `approved` locks every part, so a caller that did not read
+ * the approvals can never unlock one. `said` is {person, rows: [{id, by, words, parts?}]}: the rows of the person's own words the
+ * operations cite, `person` naming who the piece answers to. `checks` is [{id, verdict, parts}]: the verdicts of the piece's required
+ * checks, as the step read them (piece_check_verdicts). Each op carries `cites`, each cite either {row, words} (`words` quoted exactly
+ * from that row of the person's words) or {check} (a check row whose verdict is FAIL and whose `parts` name the part). An op is refused
+ * when it cites nothing; when a cited row is not in `said`, or is by anyone but the person (a builder's brief or a lead's message is
+ * not the person's words); when its quoted words are not in the row; when no cited row records the part the op changes in its `parts`
+ * (the part a correction asks for is decided once, when its row is kept, by the grade rule's judge; quoted words alone never name a
+ * part); when a cited check did not fail or does not name the part; and when it cites a failed check for an approved part (only the
+ * person's words change an approved part). Answers [{index, part, rows, checks?}] for the receipt ([] for a revision with no
  * operation, which only lays the room again by the room rule).
  */
-export function refuseWhatThePersonDidNotAsk(said, ops, changes) {
+export function refuseWhatThePersonDidNotAsk(said, ops, changes, { approved, checks } = {}) {
   if (!changes.length) return [];
+  if (approved !== undefined && !(object(approved) && Array.isArray(approved.parts) && approved.parts.every(part => typeof part === 'string' && part.trim()))) {
+    refuse('operations.approved must be {parts: [...]}: the parts of the cut an approval record covers ("span 03").');
+  }
+  const approvedParts = approved ? new Set(approved.parts) : null;
+  const isApproved = part => approvedParts === null || approvedParts.has(part);
+  const restoreOnly = change => ops[change.index].op === 'restore' && !ops[change.index].cites?.length;
   // a batch of restores only cites no one, so it needs no said
-  if (changes.every(change => ops[change.index].op === 'restore' && !ops[change.index].cites?.length)) {
+  if (changes.every(restoreOnly)) {
     return changes.map(change => ({ index: change.index, part: partOfChange(change), rows: [], restores: change.restored_from }));
   }
-  if (!object(said) || typeof said.person !== 'string' || !said.person.trim() || !Array.isArray(said.rows)) {
-    refuse('operations.said must be {person, rows}: who the piece answers to, and the rows of their own words the operations cite.');
-  }
-  const rows = new Map();
-  said.rows.forEach((row, at) => {
-    fields(row, ['id', 'by', 'at', 'words', 'parts'], `operations.said.rows[${at}]`);
-    if (typeof row.id !== 'string' || !row.id || rows.has(row.id)) refuse(`operations.said.rows[${at}].id must name one row of the person's store, once.`);
-    if (typeof row.by !== 'string' || !row.by.trim() || typeof row.words !== 'string' || !row.words.trim()) refuse(`operations.said.rows[${at}] needs by (who said it) and words (what they said, as the row holds them).`);
-    if (row.parts !== undefined && !(Array.isArray(row.parts) && row.parts.every(part => typeof part === 'string' && part.trim()))) refuse(`operations.said.rows[${at}].parts must list the parts of the cut the row asks to change ("span 03").`);
-    rows.set(row.id, row);
+  const verdicts = new Map();
+  (checks ?? []).forEach((check, at) => {
+    fields(check, ['id', 'verdict', 'parts'], `operations.checks[${at}]`);
+    if (typeof check.id !== 'string' || !check.id || verdicts.has(check.id)) refuse(`operations.checks[${at}].id must name one verdict of the piece's required checks, once.`);
+    if (typeof check.verdict !== 'string' || !Array.isArray(check.parts) || !check.parts.every(part => typeof part === 'string' && part.trim())) refuse(`operations.checks[${at}] needs verdict and parts: the parts of the cut the check judged ("span 03").`);
+    verdicts.set(check.id, check);
   });
+  // the person's own words are needed when an op cites a row, or changes an approved part (which only they can ask for)
+  const needsSaid = changes.some(change => {
+    const op = ops[change.index];
+    if (restoreOnly(change)) return false;
+    return op.cites?.length ? op.cites.some(cite => object(cite) && cite.row !== undefined) : isApproved(partOfChange(change));
+  });
+  const rows = new Map();
+  if (needsSaid || said !== undefined) {
+    if (!object(said) || typeof said.person !== 'string' || !said.person.trim() || !Array.isArray(said.rows)) {
+      refuse('operations.said must be {person, rows}: who the piece answers to, and the rows of their own words the operations cite.');
+    }
+    said.rows.forEach((row, at) => {
+      fields(row, ['id', 'by', 'at', 'words', 'parts'], `operations.said.rows[${at}]`);
+      if (typeof row.id !== 'string' || !row.id || rows.has(row.id)) refuse(`operations.said.rows[${at}].id must name one row of the person's store, once.`);
+      if (typeof row.by !== 'string' || !row.by.trim() || typeof row.words !== 'string' || !row.words.trim()) refuse(`operations.said.rows[${at}] needs by (who said it) and words (what they said, as the row holds them).`);
+      if (row.parts !== undefined && !(Array.isArray(row.parts) && row.parts.every(part => typeof part === 'string' && part.trim()))) refuse(`operations.said.rows[${at}].parts must list the parts of the cut the row asks to change ("span 03").`);
+      rows.set(row.id, row);
+    });
+  }
   return changes.map(change => {
     const { index } = change, op = ops[index], part = partOfChange(change);
-    const label = `ops[${index}] (${op.op} on ${part})`;
+    const label = `ops[${index}] (${op.op} on ${part})`, locked = isApproved(part);
     // a restore lays a part back exactly as an approved version holds it: it undoes an unasked change, so no words need ask for it
-    if (op.op === 'restore' && !op.cites?.length) return { index, part, rows: [], restores: change.restored_from };
-    if (!Array.isArray(op.cites) || !op.cites.length) refuse(`${label} cites nothing: every operation cites the person's own words that ask for it (a correction or review row, by id, with the words quoted).`);
-    const asking = op.cites.map((cite, at) => {
+    if (restoreOnly(change)) return { index, part, rows: [], restores: change.restored_from };
+    if (!Array.isArray(op.cites) || !op.cites.length) {
+      refuse(locked
+        ? `${label} cites nothing: every operation cites the person's own words that ask for it (a correction or review row, by id, with the words quoted).`
+        : `${label} cites nothing: a part no approval covers changes for a reason, so cite the person's words ({row, words}) or a failed required check ({check}).`);
+    }
+    const asking = [], failing = [];
+    op.cites.forEach((cite, at) => {
+      if (!object(cite)) refuse(`ops[${index}].cites[${at}] must be {row, words} or {check}.`);
+      if (cite.check !== undefined) {
+        fields(cite, ['check'], `ops[${index}].cites[${at}]`);
+        if (locked) refuse(`${label} cites the check ${cite.check} for an approved part: a failed check does not unlock an approved part, and an approved part changes only when the person's own words ask for that part.`);
+        const check = verdicts.get(cite.check);
+        if (!check) refuse(`${label} cites ${cite.check ?? 'no check'}, which is not among the verdicts of the piece's required checks (operations.checks).`);
+        if (String(check.verdict).toUpperCase() !== 'FAIL') refuse(`${label} cites ${check.id}, whose verdict is ${check.verdict}: only a failed check is a reason to change a part no approval covers.`);
+        if (!check.parts.includes(part)) refuse(`${label}: the check ${check.id} judged ${check.parts.join(', ') || 'no part'}, not ${part}.`);
+        failing.push(check);
+        return;
+      }
       fields(cite, ['row', 'words'], `ops[${index}].cites[${at}]`);
       const row = rows.get(cite.row);
       if (!row) refuse(`${label} cites ${cite.row ?? 'no row'}, which is not among the rows of the person's words (operations.said.rows).`);
       if (row.by !== said.person) refuse(`${label} cites ${row.id}, words of ${row.by}, not of ${said.person}: a brief or a lead's message is not the person's own words, and an approved part changes only when the person's own words ask for it.`);
       if (typeof cite.words !== 'string' || plainWords(cite.words).length < 3 || !plainWords(row.words).includes(plainWords(cite.words))) refuse(`${label} quotes words that are not in ${row.id}: quote the person's words exactly as the row holds them.`);
-      return row;
+      asking.push(row);
     });
-    if (!asking.some(row => row.parts?.includes(part))) {
+    if (!failing.length && !asking.some(row => row.parts?.includes(part))) {
       const recorded = [...new Set(asking.flatMap(row => row.parts ?? []))];
       refuse(`${label}: the person's cited words do not ask for ${part}${recorded.length ? `; they ask for ${recorded.join(', ')}` : ', and no cited row records the part it asks for (its parts, decided once by the grade rule\'s judge when the row is kept)'}. An approved part changes only when the person's own words ask for that part.`);
     }
-    return { index, part, rows: asking.map(row => row.id) };
+    return { index, part, rows: asking.map(row => row.id), ...(failing.length ? { checks: failing.map(check => check.id) } : {}) };
   });
 }
 
@@ -985,23 +1170,16 @@ export function refuseWhatThePersonDidNotAsk(said, ops, changes) {
 // its parts as `word <text> at <seconds> s of <recording identity>`. Silence, breaths and room between words are never words, so
 // closing a gap the person asked to close passes.
 
-/** {recording identity: [{text, start, end}]} in the recording's own seconds, from each <clip>.words.json of the folder that names
- * its recording (`source`): the cutter's saved words, the format assemble-a-plan-into-a-cut read-data/spans.py reads and room_fill.py
- * judges room against. A words file that names no recording (a made voice's) is no recording's words. */
+/** {recording identity: [{text, start, end}]} in the recording's own seconds, read by the cutter's one reader (savedWords:
+ * assemble-a-plan-into-a-cut read-data/spans.py recording_words), as a Map. A words file that names no recording (a made voice's) is
+ * no recording's words. */
 function savedWordsOfFolder(folder) {
-  const out = new Map();
-  if (typeof folder !== 'string' || !isAbsolute(folder) || !existsSync(folder) || !lstatSync(folder).isDirectory()) return out;
-  for (const name of readdirSync(folder).filter(name => name.endsWith('.words.json')).sort()) {
-    const saved = JSON.parse(readFileSync(join(folder, name), 'utf8'));
-    if (typeof saved?.source !== 'string' || !Array.isArray(saved.words)) continue;
-    const list = out.get(saved.source) ?? [];
-    for (const word of saved.words) if (typeof word.text === 'string' && finite(word.start) && finite(word.end)) list.push({ text: word.text.trim(), start: word.start, end: word.end });
-    out.set(saved.source, list);
-  }
-  return out;
+  if (typeof folder !== 'string' || !isAbsolute(folder) || !existsSync(folder) || !lstatSync(folder).isDirectory()) return new Map();
+  return new Map(Object.entries(savedWords(folder)).map(([identity, words]) => [identity, words.map(word => ({ ...word, text: String(word.text).trim() }))]));
 }
 
-/** Each heard word, by recording and start, that a narration row of `edl` plays. lengthOf(row) answers a row's file length. */
+/** Each heard word, by recording and start, that a narration row of `edl` plays. lengthOf(row) answers a row's file length. A row's
+ * recording.in is the recording second its own in plays (assemble-a-plan-into-a-cut converted_original.recording). */
 function wordsPlayed(edl, heard, lengthOf) {
   const played = new Map();
   (edl.audio_graph?.narration ?? []).forEach((row, index) => {
@@ -1009,8 +1187,8 @@ function wordsPlayed(edl, heard, lengthOf) {
     if (!object(recording) || typeof recording.identity !== 'string') return;
     const words = heard.get(recording.identity);
     if (!words) refuse(`narration row ${index} plays recording ${recording.identity}, and operations.words_folder holds no <clip>.words.json naming it as its source, so the words it plays are not known.`);
-    const from = (finite(recording.in) ? recording.in : 0) + (finite(row.in) ? row.in : 0);
-    const to = (finite(recording.in) ? recording.in : 0) + (finite(row.out) ? row.out : lengthOf(row, index));
+    const rowIn = finite(row.in) ? row.in : 0, from = finite(recording.in) ? recording.in : 0;
+    const to = from + (finite(row.out) ? row.out : lengthOf(row, index)) - rowIn;
     for (const word of words) {
       const middle = (word.start + word.end) / 2;
       if (middle >= from && middle <= to) played.set(`${recording.identity} ${word.start}`, { ...word, recording: recording.identity, row: index });
@@ -1194,6 +1372,28 @@ function refuseBriefShowing({ edlPath, workshop, limits }) {
 }
 
 /**
+ * Hear the rendered cut against the piece's accepted script with the render check's final-words-match-the-outline (the words heard in
+ * its final mix diffed word by word against the script; Brian, Dec 9 2026: a cut said "drag" for "drags" and passed a review that read
+ * the words). Any difference refuses the revision before its receipt is written, naming each word, its time and its script line; a
+ * check that could not run refuses too, so a cut with a known script is never kept unheard. Answers {verdict, findings, file}.
+ */
+function refuseWordsNotInTheScript({ video, workshop, limits, script, out }) {
+  const checker = join(workshop, 'tools', 'check-a-rendered-video', 'do-work', 'check_a_rendered_video.py');
+  if (!existsSync(checker)) refuse(`The Workshop named to render has no render check to hear the cut with: ${checker}`);
+  const file = join(out, 'final-words.json');
+  const ran = spawnSync('python3', ['-I', checker, 'check', video, '--limits', limits, '--only', 'final-words-match-the-outline', '--script', script, '--json', file],
+    { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+  let findings = null;
+  try { findings = JSON.parse(readFileSync(file, 'utf8'))[video]?.['final-words-match-the-outline'] ?? null; } catch { findings = null; }
+  if (!Array.isArray(findings) || !findings.length) refuse(`The words of ${video} were not heard against ${script} (exit ${ran.status}): ${(ran.stdout || ran.stderr || '').trim().slice(-500)}`);
+  if (findings.some(f => f.status === 'FAIL')) {
+    const words = findings.filter(f => f.status === 'FAIL' && f.data?.kind).map(f => `${f.message} at ${f.t} s`);
+    refuse(`The cut does not say its script: ${words.join('; ') || findings.map(f => f.message).join('; ')}. Nothing was kept; change the operations so every word of the script is said.`);
+  }
+  return { verdict: 'PASS', findings, file };
+}
+
+/**
  * Lay the edit's room again, after its operations, by the cutter's one room rule (assemble-a-plan-into-a-cut room_fill.py relay, the
  * one owner): across all the edit's room rows (an ffmpeg aloop of a short room sample, a row marked role "room", or a row laid from a
  * recording's room, ambient_from) no recorded second of room plays twice and none plays past the cut's end. `wordsFolder` (a folder of
@@ -1257,22 +1457,26 @@ export function refuseUnrecordedSources(baseEdl, edl, resolveFile, held = filesH
 /**
  * Apply an operations file into a new folder: the new edit, its timeline, the render when asked, and a receipt naming
  * every identity. The file: {version: 1, piece, kind, base: {edl, edl_identity, cut_identity?}, ops: [...],
- * render?: {workshop, limits, final?}, words_folder?}; render names the Workshop whose media-composition render-an-edit.mjs renders the new
+ * render?: {workshop, limits, final?}, words_folder?, script?}; render names the Workshop whose media-composition render-an-edit.mjs renders the new
  * edit, and the person's render-check limits (a file, or their list:settings row) whose seen minimums the edit must meet first;
- * words_folder is the folder of <clip>.words.json the edit's room is judged against (relayRoom).
+ * words_folder is the folder of <clip>.words.json the edit's room is judged against (relayRoom) and every narration boundary is held
+ * to (no operation cuts inside a saved word); script, the piece's accepted script lines, is heard against the render
+ * (refuseWordsNotInTheScript) before the receipt is written.
  *
  * The batch is atomic: every operation is applied to a copy in memory first, and a refusal by any of them leaves nothing in `out`
  * (a caption an earlier operation drew goes with it). With `dryRun` nothing is written at all and the answer is what the batch
  * would do: its changes and the diff from the prior edit (dryRunDiff: each operation's time range, the fields that differ, and
  * which preview segments would render again). A batch that changes nothing answers an empty diff.
  */
-export function continueByOperations({ operationsFile, out, measureContact: measured, dryRun = false, heldInFiles = filesHoldsHere }) {
+export function continueByOperations({ operationsFile, out, measureContact: measured, geometryOf, dryRun = false, heldInFiles = filesHoldsHere }) {
   absoluteFile(operationsFile, 'the operations file');
   absoluteFile(out, 'the output folder');
   const receiptPath = join(out, 'operations-applied.json');
   if (!dryRun && existsSync(receiptPath)) refuse('This folder already holds an operations receipt; give a new folder.');
   const raw = readFileSync(operationsFile), operations = JSON.parse(raw.toString('utf8'));
-  fields(operations, ['version', 'piece', 'kind', 'base', 'said', 'ops', 'render', 'words_folder'], 'operations');
+  fields(operations, ['version', 'piece', 'kind', 'base', 'said', 'approved', 'checks', 'ops', 'render', 'words_folder', 'script'], 'operations');
+  if (operations.script !== undefined) absoluteFile(operations.script, 'operations.script (the piece\'s accepted script lines, read from its script row)');
+  if (operations.script !== undefined && operations.render === undefined) refuse('operations.script is heard against a render: give render too, or leave script out.');
   if (operations.version !== 1) refuse('operations.version must be 1.');
   if (operations.words_folder !== undefined && !lstatSync(absoluteFile(operations.words_folder, 'operations.words_folder (the folder of <clip>.words.json its room is judged against)'), { throwIfNoEntry: false })?.isDirectory()) {
     refuse(`operations.words_folder ${operations.words_folder} is not a folder.`);
@@ -1298,8 +1502,8 @@ export function continueByOperations({ operationsFile, out, measureContact: meas
   const baseEdl = JSON.parse(baseBytes.toString('utf8')), outExisted = existsSync(out);
   let applied, room_relaid, asked, speech_removed;
   try {
-    applied = applyEditOperations(baseEdl, operations.ops, { out, ...(dryRun ? { dryRun: true } : {}), ...(measured ? { measureContact: measured } : {}) });
-    asked = refuseWhatThePersonDidNotAsk(operations.said, operations.ops, applied.changes);
+    applied = applyEditOperations(baseEdl, operations.ops, { out, words: savedWords(operations.words_folder), resolveFile: pathResolver(operations.base.edl, process.cwd()),...(dryRun ? { dryRun: true } : {}), ...(measured ? { measureContact: measured } : {}), ...(geometryOf ? { geometryOf } : {}) });
+    asked = refuseWhatThePersonDidNotAsk(operations.said, operations.ops, applied.changes, { approved: operations.approved, checks: operations.checks });
     // after the operations, the room is laid so none repeats or runs past the end (room_relaid names each row changed, as the operations left it)
     room_relaid = relayRoom(applied.edl, { wordsFolder: operations.words_folder });
     // every word the person said that the batch would take out is named by their own cited words, or the batch is refused
@@ -1331,6 +1535,7 @@ export function continueByOperations({ operationsFile, out, measureContact: meas
   const final = operations.render?.final === true;
   const seen = renderer ? refuseBriefShowing({ edlPath, workshop: operations.render.workshop, limits: operations.render.limits }) : null;
   const rendered = renderer ? renderEdit({ edl, renderer, out, final }) : null;
+  const final_words = rendered && operations.script ? refuseWordsNotInTheScript({ video: rendered.file, workshop: operations.render.workshop, limits: operations.render.limits, script: operations.script, out }) : null;
   const made = final && rendered ? [{ file_identity: rendered.identity, kind: operations.kind, piece: operations.piece }] : [];
   const helper = fileURLToPath(import.meta.url);
   const receipt = {
@@ -1339,10 +1544,155 @@ export function continueByOperations({ operationsFile, out, measureContact: meas
     base: { edl: operations.base.edl, edl_identity: baseIdentity, cut_identity: operations.base.cut_identity ?? null },
     edl: { file: edlPath, identity: makeHashCodeHexFromBytes(edlBytes) }, timeline_file: join(out, 'timeline.json'),
     helper: { file: helper, identity: identityOfFile(helper) }, changes, asked, speech_removed, carried_over, room_relaid, timeline, render_workshop: operations.render?.workshop ?? null,
-    render_limits: seen?.limits ?? null, shown: seen?.shown ?? null, rendered, made, approved: false,
+    render_limits: seen?.limits ?? null, shown: seen?.shown ?? null, rendered, final_words, made, approved: false,
   };
   writeFileSync(receiptPath, `${JSON.stringify(receipt, null, 2)}\n`, { flag: 'wx' });
   return { ...receipt, receipt: receiptPath };
+}
+
+// make-a-version: the piece's next version from its head and the operations files its corrections were written as, in one call.
+// It is the mechanical tail of workflow:make-one-piece-edit's edit#continue that an AI ran by hand, call by call (Dec 11 2026:
+// 110 tool calls and 42 of 179 active minutes across five Dec 4 shorts, measured in run 1797043831-40339320676000). It decides
+// nothing: every operation, cite and said row comes from the operations files, judged by continueByOperations as when it runs alone.
+// Each correction goes on its own try/<name> ref (branch from the head, apply with no render, keep the edit and the applied
+// operations in Files, record), all at the same time (lesson L232); then one merge of every try ref into main. Nothing is rendered:
+// the version is played and measured from its preview by the player and the checks.
+const KEPT_ASSETS = 'assets/kept';
+const EDIT_UNIT = 'src/rebuild/timeline/edit.json';
+const fileKey = path => `files["${path}"]`;
+const secondsSince = since => Math.round((Date.now() - since) / 100) / 10;
+
+/** The identity each artifact path of an operations file names, from every op that brings a file in. */
+export function identitiesOfOperations(operations) {
+  const named = new Map();
+  for (const op of operations.ops ?? []) {
+    if (typeof op.artifact === 'string' && typeof op.artifact_identity === 'string') named.set(op.artifact, op.artifact_identity);
+  }
+  return named;
+}
+
+/**
+ * The edit as a version records it: every narration artifact and overlay source_path given as an absolute path is named
+ * assets/kept/<its file name>. Answers { edit, assets: [{ path, name, identity | null }] }; one name for two files is refused.
+ */
+export function recordedEdit(edit, identities) {
+  const out = structuredClone(edit);
+  const assets = new Map();
+  const rename = (path, identity) => {
+    const name = `${KEPT_ASSETS}/${basename(path)}`;
+    const held = assets.get(name);
+    if (held && held.path !== path) refuse(`Two files would be recorded as ${name}: ${held.path} and ${path}.`);
+    assets.set(name, { path, name, identity: identity ?? identities.get(path) ?? null });
+    return name;
+  };
+  for (const row of out.audio_graph?.narration ?? []) {
+    if (typeof row.artifact === 'string' && isAbsolute(row.artifact)) row.artifact = rename(row.artifact, row.artifact_identity);
+  }
+  for (const overlay of out.video_overlays ?? []) {
+    if (typeof overlay.source_path === 'string' && isAbsolute(overlay.source_path)) overlay.source_path = rename(overlay.source_path, null);
+  }
+  return { edit: out, assets: [...assets.values()] };
+}
+
+/** The request with its thing filled in; refused when it names no head, run, rule database or correction. */
+export function versionRequest(request) {
+  for (const field of ['database', 'piece', 'head', 'run', 'by']) if (typeof request[field] !== 'string' || !request[field]) refuse(`make-a-version needs ${field}.`);
+  if (!Array.isArray(request.rules_from) || !request.rules_from.length) refuse('make-a-version needs rules_from: the databases whose merge_rule rows the merge reads.');
+  if (!Array.isArray(request.corrections) || !request.corrections.length) refuse('make-a-version needs at least one correction {name, operations}.');
+  const names = new Set();
+  for (const correction of request.corrections) {
+    if (!/^[a-z0-9][a-z0-9-]*$/.test(correction.name ?? '')) refuse(`A correction's name is lowercase words joined by -, not ${JSON.stringify(correction.name)}.`);
+    if (names.has(correction.name)) refuse(`Two corrections are named ${correction.name}.`);
+    names.add(correction.name);
+    absoluteFile(correction.operations ?? '', `correction ${correction.name}'s operations file`);
+  }
+  return { ...request, thing: request.thing ?? `project_folder:${request.piece.split(':').pop()}` };
+}
+
+/** One merge-changes-from-branches operation, run directly; its first JSON line is its answer, and anything but done refuses. */
+function mergeOperation(request, toolCall) {
+  const program = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'merge-changes-from-branches', 'do-work', 'merge.ts');
+  return new Promise((resolveAnswer, reject) => {
+    const child = spawn(process.execPath, [program], { stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, TOOL_CALL_COMMAND: JSON.stringify(toolCall) } });
+    let stdout = '', stderr = '';
+    child.stdout.on('data', chunk => { stdout += chunk; });
+    child.stderr.on('data', chunk => { stderr += chunk; });
+    child.on('error', reject);
+    child.on('close', () => {
+      const line = stdout.split('\n').find(text => text.trim().startsWith('{'));
+      let answer = null;
+      try { answer = line ? JSON.parse(line) : null; } catch { answer = null; }
+      if (answer?.status === 'done') resolveAnswer(answer);
+      else reject(new Refused(`merge-changes-from-branches ${request.op} answered ${(line ?? stderr).trim().slice(0, 1500)}`));
+    });
+    child.stdin.on('error', () => {});
+    child.stdin.end(JSON.stringify(request));
+  });
+}
+
+/** One correction on its own try ref: branch from the head, apply with no render, keep, record. */
+async function versionOfCorrection(request, correction, out, { keeper, toolCall, merge, heldInFiles }) {
+  const ref = `try/${correction.name}`;
+  const folder = join(out, correction.name);
+  mkdirSync(folder, { recursive: true });
+  const who = { database: request.database, thing: request.thing, by: request.by, run: request.run };
+  const why = correction.why ?? request.why ?? `correction ${correction.name}`;
+  await merge({ ...who, op: 'branch', from: request.head, names: [ref], why }, toolCall);
+  const { render, ...operations } = JSON.parse(readFileSync(correction.operations, 'utf8'));
+  const job = join(folder, 'operations.json');
+  writeFileSync(job, `${JSON.stringify(operations, null, 2)}\n`);
+  const applying = Date.now();
+  continueByOperations({ operationsFile: job, out: join(folder, 'applied'), heldInFiles });
+  const applySeconds = secondsSince(applying);
+  const recording = Date.now();
+  const { edit, assets } = recordedEdit(JSON.parse(readFileSync(join(folder, 'applied', 'edit.json'), 'utf8')), identitiesOfOperations(operations));
+  const editFile = join(folder, 'edit.json'), planFile = join(folder, 'operations-applied.json');
+  writeFileSync(editFile, `${JSON.stringify(edit, null, 2)}\n`);
+  cpSync(join(folder, 'applied', 'operations-applied.json'), planFile);
+  const [editIdentity, planIdentity, ...assetIdentities] = await Promise.all([
+    keeper.keepBytes(new Uint8Array(readFileSync(editFile))),
+    keeper.keepBytes(new Uint8Array(readFileSync(planFile))),
+    ...assets.map(asset => asset.identity ?? keeper.keepBytes(new Uint8Array(readFileSync(asset.path)))),
+  ]);
+  const set = { [fileKey(EDIT_UNIT)]: editIdentity, [fileKey(`src/rebuild/timeline/plans/${ref}.json`)]: planIdentity };
+  assets.forEach((asset, index) => { set[fileKey(asset.name)] = assetIdentities[index]; });
+  const note = { step: 'edit#continue', piece_id: request.piece, operations: correction.note ?? (operations.ops ?? []).map(op => op.op) };
+  const recorded = await merge({ ...who, op: 'record', ref, parent: request.head, set, note, why }, toolCall);
+  return { name: correction.name, ref, version: recorded.version, edit: editFile, plan_file: planFile,
+    timeline: join(folder, 'applied', 'timeline.json'), apply_seconds: applySeconds, record_seconds: secondsSince(recording) };
+}
+
+/**
+ * make-a-version: request {database, piece, thing?, head, run, by, rules_from, why?, corrections: [{name, operations, note?, why?}]};
+ * out is a new folder of the run's own. Answers {version, ref: main, fast_forward, corrections, merge_seconds, seconds, edit,
+ * receipt, plan_file, timeline} (the last four only for a single correction, whose edit is the merged one).
+ */
+export async function makeVersionFromHead({ request: given, out }, {
+  keeper = keptBytesHere(), toolCall = [accountCommandHere(), 'run-a-tool'], merge = mergeOperation, heldInFiles = filesHoldsHere,
+} = {}) {
+  const request = versionRequest(given);
+  absoluteFile(out, 'the output folder');
+  if (existsSync(out) && readdirSync(out).length) refuse('The output folder is not empty; give a new folder.');
+  const started = Date.now();
+  const made = await Promise.all(request.corrections.map(correction => versionOfCorrection(request, correction, out, { keeper, toolCall, merge, heldInFiles })));
+  const only = made.length === 1 ? made[0] : null;
+  const refs = made.map(correction => correction.ref);
+  // An experiment stays on its try ref and main does not move (merge: false): one correction answers its own version on it.
+  if (request.merge === false) {
+    return {
+      ok: true, status: 'versions_made_on_try_refs', version: only?.version ?? null, ref: only?.ref ?? null, fast_forward: null,
+      corrections: made.map(({ timeline, ...rest }) => rest), merge_seconds: 0, seconds: secondsSince(started),
+      edit: only?.edit ?? null, receipt: only?.plan_file ?? null, plan_file: only?.plan_file ?? null, timeline: only?.timeline ?? null,
+    };
+  }
+  const merging = Date.now();
+  const merged = await merge({ database: request.database, thing: request.thing, by: request.by, run: request.run, op: 'merge', from: refs,
+    into: 'main', required: refs, rules_from: request.rules_from, why: request.why ?? `corrections ${refs.join(', ')} onto main` }, toolCall);
+  return {
+    ok: true, status: 'version_made', version: merged.version, ref: 'main', fast_forward: merged.fast_forward ?? null,
+    corrections: made.map(({ timeline, ...rest }) => rest), merge_seconds: secondsSince(merging), seconds: secondsSince(started),
+    edit: only?.edit ?? null, receipt: only?.plan_file ?? null, plan_file: only?.plan_file ?? null, timeline: only?.timeline ?? null,
+  };
 }
 
 const secondsNow = () => Math.round(Date.now()) / 1000;

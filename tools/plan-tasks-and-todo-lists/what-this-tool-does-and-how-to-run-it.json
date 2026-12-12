@@ -2548,6 +2548,240 @@
         ],
         "result_selector": "$.result"
       }
+    },
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "id": "tool:move-a-stored-task",
+        "status": "active",
+        "licence_class": "licence:maker-own",
+        "maker": "maker:plan-tasks-and-todo-lists",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "needs": {
+          "expected_seconds": 10,
+          "network_egress": true
+        },
+        "label": "Move one existing task by its stored identity",
+        "job": "Take, release, hand on, finish or otherwise move one existing task without resending its full original evidence through HTTP",
+        "description": "Reads the complete original calendar task and actual actor through this computer's configured SQL owner, then applies one move of task-moves.json in process: action take (the default when action is absent) calls the existing take-a-task rule; every other action (release, hand-on, withdraw, finish, ...) calls the existing change-a-task rule with the move fields because, result, summary, check, assignees, taken_at, continuation and words. The whole-record conditional write and the existing task_changes history (kind = the action) are saved together. A readback must verify the same task before moved or claimed is true. The move rules decide who may do it: for example anyone may release a task held 120 minutes or more, and a refused move writes nothing. Reuse claim_key unchanged after an uncertain reply. This performs no task answer, status override, assignment change or acting-for alias. It requires the person's full computer reach because the existing private SQL reader runs in their OS account. The caller supplies no SQL, connection, reader program, settings path or record bytes.",
+        "uses_tools": [
+          "trillion-workshop/run-sql-in-my-database",
+          "trillion-workshop/plan-tasks-and-todo-lists"
+        ],
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "database",
+            "as",
+            "id",
+            "claim_key"
+          ],
+          "properties": {
+            "computer": {
+              "type": "object",
+              "required": [
+                "use-this-computer-as-you"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "use-this-computer-as-you": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": false,
+                  "required": [],
+                  "description": "Run this fixed existing-task claim with the person's normal configured SQL owner; no held key is returned."
+                }
+              }
+            },
+            "database": {
+              "type": "string",
+              "pattern": "^[a-z_][a-z0-9_]{0,62}$",
+              "description": "Existing database holding this calendar task and the actual registered actor."
+            },
+            "as": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The actual registered actor making this move."
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The exact existing record:calendar-task identity."
+            },
+            "claim_key": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{1,200}$",
+              "description": "Stable logical request key of this move. Reuse unchanged when recovering an uncertain result."
+            },
+            "action": {
+              "type": "string",
+              "pattern": "^[a-z][a-z-]{0,40}$",
+              "description": "Any action of task-moves.json (take, release, hand-on, withdraw, finish, ...). Absent means take."
+            },
+            "because": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000,
+              "description": "A move field read by the action's row in task-moves.json (one line)."
+            },
+            "result": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000,
+              "description": "A move field read by the action's row in task-moves.json (one line)."
+            },
+            "summary": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000,
+              "description": "A move field read by the action's row in task-moves.json (one line)."
+            },
+            "words": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000,
+              "description": "A move field read by the action's row in task-moves.json (one line)."
+            },
+            "taken_at": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000,
+              "description": "A move field read by the action's row in task-moves.json (one line)."
+            },
+            "check": {
+              "type": "object",
+              "description": "A move field read by the action's row in task-moves.json (at most 8 KiB)."
+            },
+            "continuation": {
+              "type": "object",
+              "description": "A move field read by the action's row in task-moves.json (at most 8 KiB)."
+            },
+            "assignees": {
+              "type": "array",
+              "description": "The assignees a hand-on sets (at most 8 KiB)."
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "protocol",
+            "database",
+            "task_id",
+            "actor",
+            "claim_key",
+            "kept"
+          ],
+          "properties": {
+            "protocol": {
+              "enum": [
+                "stored-task-take/1",
+                "stored-task-move/1"
+              ]
+            },
+            "database": {
+              "type": "string"
+            },
+            "task_id": {
+              "type": "string"
+            },
+            "actor": {
+              "type": "string"
+            },
+            "claim_key": {
+              "type": "string"
+            },
+            "kept": {
+              "type": "boolean"
+            },
+            "claimed": {
+              "type": "boolean"
+            },
+            "reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "written_record_verified": {
+              "type": "boolean"
+            },
+            "original_asks_preserved": {
+              "type": "boolean"
+            },
+            "action": {
+              "type": "string"
+            },
+            "moved": {
+              "type": "boolean"
+            },
+            "from": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "to": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "status": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "before_sha256": {
+              "type": "string"
+            },
+            "after_sha256": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "result_selector": "$",
+        "invoke": {
+          "kind": "computer",
+          "capabilities": [
+            "use-this-computer-as-you"
+          ],
+          "stdout": "json",
+          "max_run_ms": 120000,
+          "source_tree": {
+            "env": "WORKSHOP_SOURCE"
+          },
+          "run": [
+            "node",
+            "/opt/plan-tasks-and-todo-lists/do-work/move-a-stored-task.mjs"
+          ],
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "files": {
+            "package_files": [
+              {
+                "package": "plan-tasks-and-todo-lists",
+                "paths": [
+                  "do-work/move-a-stored-task.mjs"
+                ],
+                "at": "/opt/plan-tasks-and-todo-lists"
+              }
+            ]
+          }
+        }
+      }
     }
   ]
 }

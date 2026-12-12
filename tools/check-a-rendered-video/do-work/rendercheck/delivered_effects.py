@@ -8,11 +8,14 @@ import numpy as np
 
 from . import media
 from .sfx import EPS, SR, samples
+import sys
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[3] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 
 def audio_range(path, ss, t):
     """Mono audio at SR of path from ss for t seconds."""
-    raw = media._raw(['ffmpeg', '-nostdin', '-v', 'error', '-ss', f'{max(ss, 0):.4f}', '-t', f'{t:.4f}', '-i', path, '-vn', '-ac', '1', '-ar', str(SR), '-f', 's16le', '-'])
+    raw = media._raw([FFMPEG, '-nostdin', '-v', 'error', '-ss', f'{max(ss, 0):.4f}', '-t', f'{t:.4f}', '-i', path, '-vn', '-ac', '1', '-ar', str(SR), '-f', 's16le', '-'])
     return np.frombuffer(raw, np.int16).astype(np.float32) / 32768
 
 

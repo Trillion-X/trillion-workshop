@@ -26,6 +26,8 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[5] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 
 def now() -> str:
@@ -102,7 +104,7 @@ def main() -> int:
     audio_path.parent.mkdir(parents=True, exist_ok=True)
     try:
         subprocess.run(
-            ["ffmpeg", "-y", "-i", str(source_path), *ffmpeg_args, str(audio_path)],
+            [FFMPEG, "-y", "-i", str(source_path), *ffmpeg_args, str(audio_path)],
             check=True, capture_output=True, timeout=240,
         )
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired, FileNotFoundError) as exc:

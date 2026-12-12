@@ -36,6 +36,8 @@ import sys
 import numpy as np
 import onnxruntime as ort
 from PIL import Image, ImageFilter
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 ort.set_default_logger_severity(3)
 
@@ -297,8 +299,8 @@ def main():
 
     width, height, fps, seconds = probe(asked['video'])
     size = width * height * 3
-    reader = subprocess.Popen(['ffmpeg', '-v', 'error', '-i', asked['video'], '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE)
-    writer = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{width}x{height}', '-r', f'{fps}', '-i', '-',
+    reader = subprocess.Popen([FFMPEG, '-v', 'error', '-i', asked['video'], '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE)
+    writer = subprocess.Popen([FFMPEG, '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{width}x{height}', '-r', f'{fps}', '-i', '-',
                                '-i', asked['video'], '-map', '0:v', '-map', '1:a?', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20',
                                '-pix_fmt', 'yuv420p', *sound, '-movflags', '+faststart', out], stdin=subprocess.PIPE)
 

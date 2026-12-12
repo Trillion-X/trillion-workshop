@@ -41,6 +41,7 @@ import { checkHeardSegments } from './check-heard-segments.mjs';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { refuseAProgramInTheInput, sqlReader, throughTheReader } from '../../run-sql-in-my-database/do-work/sql-reader.mjs';
+import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 
 const run = promisify(execFile);
 const HERE = fileURLToPath(new URL('.', import.meta.url));
@@ -281,6 +282,10 @@ export async function transcribeRecordings(input, deps = {}) {
   }
   const source = `the hearing road (tools/audio-transcription hearing/, model ${model}) over the recording's sound read through the Files stream's sound-only file (transcribe-an-owners-recordings)`;
   const counts = { done: 0, failed: 0, skipped: 0, damaged: 0, read_bytes: 0, sounds_kept: 0, sounds_not_smaller: 0, sounds_not_kept: 0 };
+  const settleWithoutSound = job => {
+    appendFileSync(doneFile, JSON.stringify({ ...job, outcome: 'no_sound_track', segments: 0, at: new Date().toISOString() }) + '\n');
+    counts.skipped += 1;
+  };
   // A sound made here is kept once, one keep at a time: its compact file by the direct send road, then its things row in the
   // owner's database.
   const keepFile = deps.keepFile ?? (async (path, job, ending) => {
@@ -308,7 +313,7 @@ export async function transcribeRecordings(input, deps = {}) {
     } finally { rmSync(folder, { recursive: true, force: true }); }
   });
   let keeping = Promise.resolve();
-  const compact = deps.compact ?? (async (wav, out, rate) => { await run('ffmpeg', compactArgs(wav, out, rate)); return statSync(out).size; });
+  const compact = deps.compact ?? (async (wav, out, rate) => { await run(FFMPEG, compactArgs(wav, out, rate)); return statSync(out).size; });
   const keepOnce = (wav, job, sound) => (keeping = keeping.then(async () => {
     const owner = job.owner ?? job.owner_db.replace(/_for_who_runs_it$/, '');
     const flac = `${wav}.flac`;
@@ -332,7 +337,10 @@ export async function transcribeRecordings(input, deps = {}) {
       const wav = `${state}/${job.identity.slice(3, 19)}.wav`, out = `${state}/${job.identity.slice(3, 19)}.json`;
       let keptSound = null;
       try {
-        if (resultValue(await read.call('read_file_results', { identity: job.identity, kind: 'sound-track' }).catch(() => null))?.present === false) { counts.skipped += 1; continue; }
+        if (resultValue(await read.call('read_file_results', { identity: job.identity, kind: 'sound-track' }).catch(() => null))?.present === false) {
+          settleWithoutSound(job);
+          continue;
+        }
         const shape = keep[job.owner_db];
         if (!shape) throw new Error(`keep names no shape for ${job.owner_db}`);
         // One lookup: the owner's kept sound of this recording, and whether the owner marked the recording damaged (facts.damaged
@@ -380,9 +388,13 @@ export async function transcribeRecordings(input, deps = {}) {
             if (keepSound) keptSound = keepOnce(wav, job, sound);
           }
           catch (error) {
-            if (/no sound track/i.test(String(error.stderr ?? error.message))) {
-              await read.call('record_file_results', { results: [{ identity: job.identity, kind: 'sound-track', value: { present: false, found_by: 'aligned-sound-of-a-video.mjs' }, produced_by: 'tool:transcribe-an-owners-recordings' }] }).catch(() => {});
-              counts.skipped += 1; continue;
+            if (!spent.refusals.has(job.identity) && /no sound track/i.test(String(error.stderr ?? error.message))) {
+              const result = await read.call('record_file_results', { results: [{ identity: job.identity, kind: 'sound-track', value: { present: false, found_by: 'aligned-sound-of-a-video.mjs' }, produced_by: 'tool:transcribe-an-owners-recordings' }] });
+              if (result?.recorded !== 1 && result?.unchanged !== 1) {
+                throw new Error('Files refused the sound-track result: ' + (result?.refused?.[0]?.reason ?? 'no result confirmation'));
+              }
+              settleWithoutSound(job);
+              continue;
             }
             throw error;
           }

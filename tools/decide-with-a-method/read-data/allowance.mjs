@@ -18,7 +18,7 @@
 //   2. A period is named by its calendar key (UTC), and the day a new one starts is computed, never typed.
 import words from './screen-words.json' with { type: 'json' };
 
-const fill = (template, parts) => template.replace(/\{(\w+)\}/g, (_, name) => String(parts[name] ?? ''));
+const fill = (template, parts = {}) =>template.replace(/\{(\w+)\}/g, (_, name) => String(parts[name] ?? ''));
 const long = date => date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 const periodWord = per => words.allowance.per_words[per] ?? per;
 

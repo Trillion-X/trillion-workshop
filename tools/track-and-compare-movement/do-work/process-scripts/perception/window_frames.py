@@ -21,6 +21,9 @@ from fractions import Fraction
 from urllib.parse import urlsplit
 
 import numpy as np
+import sys
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[4] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 
 @lru_cache(maxsize=8)
@@ -127,7 +130,7 @@ def _shape(video: str) -> tuple[int, int]:
     return width, height
 
 
-def read_frames(video, frame_numbers, *, fps=None, ffmpeg="ffmpeg", strict=False) -> list:
+def read_frames(video, frame_numbers, *, fps=None, ffmpeg=FFMPEG, strict=False) -> list:
     """The BGR frame (H, W, 3 uint8) for each frame number, in the order asked; None where the clip has no such frame."""
     video = str(video)
     if fps is None:
@@ -187,7 +190,7 @@ class WindowsAhead:
     keyframe decoding starts from, so the pictures are the ones a reader of its own gets. A read failure is raised in
     the reader that asks for that window, as before. Used as a context manager; one at a time per process."""
 
-    def __init__(self, video, windows, sample_counts, clip_properties, ffmpeg="ffmpeg", depth=2):
+    def __init__(self, video, windows, sample_counts, clip_properties, ffmpeg=FFMPEG, depth=2):
         import threading
         self.video, self.fps = str(video), clip_properties[0]
         self.plan = [sorted({n for count in sample_counts for n in window_numbers(t0, t1, count, clip_properties)})

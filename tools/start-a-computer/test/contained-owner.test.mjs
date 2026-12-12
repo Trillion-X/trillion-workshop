@@ -191,7 +191,7 @@ test('canonical apply and hold bytes remain identical to their reviewed source o
   // Reviewed Dec 9 2026 (dec8-e1b): b6cdbe6cd and 072a19fbe changed only the program's own command-line run (the Workshop
   // folder from the program's path, ancestry and archives from kept bare copies under the repository cache) and added the
   // exports workshopRootOf, keptWorkshopRepository and archiveOfCommit; applyARow and every seam the contained owner calls are
-  // unchanged.
-  assert.equal(blob('../do-work/apply-a-computer-row.mjs'), 'fec8e3944196ab9ffb7f19735777765ce98763d5');
+  // unchanged. Ancestry now fetches just the missing commit objects without changing tracking refs or FETCH_HEAD.
+  assert.equal(blob('../do-work/apply-a-computer-row.mjs'), '90b9f313756a5f5f1df70ae619a73021e5199a7f');
   assert.equal(blob('../do-work/hold-a-computer-row.mjs'), '365a8ed86fb2c9bd492dc052aa50080522ca5464');
 });

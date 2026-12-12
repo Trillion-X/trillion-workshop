@@ -71,14 +71,29 @@ class CutPlacement(unittest.TestCase):
         self.addCleanup(self._t.cleanup)
         self.cfg = config.load(LIMITS)
 
-    def run_on(self, frames, clips=None):
+    def run_on(self, frames, clips=None, composition=None):
         video = os.path.join(self._t.name, 'cut.mp4')
         write(video, frames)
         if clips is not None:
             with open(os.path.join(self._t.name, 'cut.edit.json'), 'w') as f:
                 json.dump({'spine': {'segments': clips}}, f)
-        found = cut_placement.run(Context(video, {}, self.cfg))
+        found = cut_placement.run(Context(video, {}, self.cfg, composition=composition))
         return found, [x for x in found if x.status == 'FAIL']
+
+    def test_explicit_edit_takes_precedence_and_a_missing_edit_does_not_fall_back(self):
+        requested = os.path.join(self._t.name, 'requested.json')
+        with open(requested, 'w') as f:
+            json.dump({'spine': {'segments': [clip('explicit', 12), clip('rest', 48)]}}, f)
+        frames = shot(1, 60)
+        neighbor = [clip('neighbor', 60)]
+        _, failed = self.run_on(frames, neighbor, composition=requested)
+        self.assertEqual([(x.data['clip'], x.data['edit']) for x in failed if x.data.get('by') == 'edit'],
+                         [('explicit', requested)])
+
+        os.unlink(requested)
+        found, failed = self.run_on(frames, neighbor, composition=requested)
+        self.assertFalse(any(x.data.get('by') == 'edit' for x in failed))
+        self.assertTrue(any(x.status == 'WARN' and requested in x.message for x in found))
 
     def test_the_four_breath_clips_of_version_20b_fail_by_their_frames(self):
         frames, at = [], 0
@@ -137,6 +152,18 @@ class CutPlacement(unittest.TestCase):
         held = {**clip('held', 40, REC, None), 'still': {'at': 10.0}}
         found, failed = self.run_on(shot(7, 80), [held, clip('b', 40, REC, 10.0)])
         self.assertEqual([x for x in failed if x.data.get('case') == 'a replay'], [])
+
+    def test_replay_uses_the_file_clock_for_two_trims_of_the_same_source(self):
+        first = {**clip('first', 13, REC, 19.3), 'in': 0.3}
+        second = {**clip('second', 170, REC, 19.3), 'in': 2.2333333333}
+
+        def replays(after):
+            clips = cut_placement.edit_clips({'spine': {'segments': [first, after]}}, FPS)
+            return [x for x in cut_placement.by_edit(clips, self.cfg['seen'], FPS, 'edit.json') if x.data['case'] == 'a replay']
+
+        self.assertEqual(replays(second), [])
+        self.assertEqual(len(replays({**second, 'in': 0.5})), 1)
+        self.assertEqual(len(replays({**second, 'source': 'another-crop.mp4'})), 1)
 
     def test_a_cut_mid_movement_within_one_recording_fails_and_after_the_movement_passes(self):
         base = shot(8, 80)

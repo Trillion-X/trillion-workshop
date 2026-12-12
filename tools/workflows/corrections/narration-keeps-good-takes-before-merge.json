@@ -1,0 +1,951 @@
+{
+  "version": 1,
+  "recipe": "workflow:say-a-script-in-his-own-voice",
+  "why": "A permanently failed take could stop the full-script merge or join before any good sibling was in Files. After each read-back loop, check the individually passing WAV, length and word timing against its exact identity and save good takes through the existing Files sender and thing keeper before proceeding. The final join, voice rule and speaker similarity checks still decide the whole script.",
+  "source_key": "narration_keeps_good_takes_before_merge",
+  "steps": [
+    {
+      "step": "say-all",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "name"
+          ],
+          "value_after": "sh",
+          "value_before": "node"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "0"
+          ],
+          "text_before": "/Users/",
+          "text_after": "say-lines.mjs",
+          "text_through": "say-lines.mjs"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "argv"
+          ],
+          "value_after": [
+            "-c",
+            "exec node \"$WF_WORKSHOP_PLACE/tools/generate-speech/do-work/say-lines.mjs\""
+          ],
+          "value_before": [
+            "say-lines.mjs"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "stdin",
+            "transform",
+            "0",
+            "args",
+            "values",
+            "0",
+            "report_refused"
+          ],
+          "value_after": true
+        }
+      ],
+      "original_step_sha256": "aed911c322eb2453ff865ebf06fa79830ca7ad45543cd743142dd24ac678a393",
+      "corrected_step_sha256": "79beea9fed493e283a53b179824f634e5f4840d68ffb03a3a7e7e5bdb5dda0b9"
+    },
+    {
+      "step": "say-all2",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "stdin",
+            "transform",
+            "0",
+            "args",
+            "values",
+            "0",
+            "config",
+            "report_refused"
+          ],
+          "value_after": true
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "import json, subprocess, sys",
+          "text_after": "import json, os, subprocess, sys"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "p = subprocess.run(['node', ",
+          "text_after": "p = subprocess.run(['node', os.path.join(os.environ['WF_WORKSHOP_PLACE'], 'tools/generate-speech/do-work/say-lines.mjs')]",
+          "text_through": "say-lines.mjs']"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "{'said': []}",
+          "text_after": "{'said': [], 'refused': []}"
+        }
+      ],
+      "original_step_sha256": "02a52e1107205441b892661798196ca39bf1cd97979ab3c5876d87c2d32f26a8",
+      "corrected_step_sha256": "460f39f7fa65b3e56fc6ba2f87ca149df08a847f65faa08408e45912574728d6"
+    },
+    {
+      "step": "again",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "p = subprocess.run(['node', ",
+          "text_after": "p = subprocess.run(['node', os.path.join(os.environ['WF_WORKSHOP_PLACE'], 'tools/generate-speech/do-work/say-lines.mjs')]",
+          "text_through": "say-lines.mjs']"
+        }
+      ],
+      "inside": "workflow:say-a-script-in-his-own-voice:say-one",
+      "original_step_sha256": "64ffb89ecda31c7c9774bb6a2d5384481efe5d7607d25e285714ef2c42f95846",
+      "corrected_step_sha256": "e4aa8acb74983e921a636b53e35c701cfa64ef3fcc4f08387123c2396377838a"
+    },
+    {
+      "step": "again2",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "p = subprocess.run(['node', ",
+          "text_after": "p = subprocess.run(['node', os.path.join(os.environ['WF_WORKSHOP_PLACE'], 'tools/generate-speech/do-work/say-lines.mjs')]",
+          "text_through": "say-lines.mjs']"
+        }
+      ],
+      "inside": "workflow:say-a-script-in-his-own-voice:say-one",
+      "original_step_sha256": "adb1f4741c24d1874e746cae890cf30a034a69d004ef7d8ddd8011dbb27474dd",
+      "corrected_step_sha256": "662888c70505fddb3fd131362ad7cf6fb5c8428c450903156b092c719c6dde88"
+    },
+    {
+      "step": "repace",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "stdin",
+            "transform",
+            "0",
+            "args",
+            "values",
+            "0",
+            "refused"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "steps",
+              "key": "say-all",
+              "path": "output.result.refused"
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "said = g['said']; keep, redo, moved = [], [], []",
+          "text_after": "said = sorted([*g['said'], *g['refused']], key=lambda s: s['line']); keep, redo, moved = [], [], []"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "if len(parts) == 1:  #",
+          "text_after": "if len(parts) == 1 and n(s['text']) > 1:  #"
+        }
+      ],
+      "original_step_sha256": "254126857745949f460af19c7448d3bfd393a2c6fb1515d52f5f8da15d660cfe",
+      "corrected_step_sha256": "0633cdad9a40c00940c1a5c6699125d308082f288c04bdeb3486c106613e3b90"
+    },
+    {
+      "step": "merge",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "stdin",
+            "transform",
+            "0",
+            "args",
+            "values",
+            "0",
+            "refused"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "steps",
+              "key": "say-all2",
+              "path": "output.result.refused"
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "*(g.get('again') or [])]",
+          "text_after": "*(g.get('again') or []), *g['refused']]"
+        }
+      ],
+      "original_step_sha256": "5c5face3157ab6c782c64f76e0c014e202dd94f20ce9693802d6d9403afe9eb5",
+      "corrected_step_sha256": "b96381de6a236d30a0636804d91a13bb5de3b8072f191d37de5ee2bc5dcd3f61"
+    },
+    {
+      "step": "line-kept",
+      "inside": "workflow:say-a-script-in-his-own-voice:say-one",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "words_file"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "loop",
+              "path": "line.words_file"
+            }
+          }
+        }
+      ],
+      "original_step_sha256": "b7bfe02af92692ad6d8b5e50707f31dbeb06b2eb3fd15a30bb464ef1d78881df",
+      "corrected_step_sha256": "24a3fdc30d83902ed599c33edb03a2f9b9a192f901fadcdc3b17cba52d5c0b0f"
+    },
+    {
+      "step": "line-kept-again",
+      "inside": "workflow:say-a-script-in-his-own-voice:say-one",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "words_file"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "steps",
+              "key": "again",
+              "path": "output.result.said.0.words_file"
+            }
+          }
+        }
+      ],
+      "original_step_sha256": "6c0748db8ed8bcea3c75e7b6c86da54380aa7d2bc458d3d6f34c52d193a2994a",
+      "corrected_step_sha256": "c6aba4492eaf1a47b74b90fe960d7cdc4751ce7a3421eb3b55a97b0efbec178f"
+    },
+    {
+      "step": "line-kept-again2",
+      "inside": "workflow:say-a-script-in-his-own-voice:say-one",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "words_file"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "steps",
+              "key": "again2",
+              "path": "output.result.said.0.words_file"
+            }
+          }
+        }
+      ],
+      "original_step_sha256": "d09fc44278f24517efd05a52ad5c4e5bd3d93583b8459f4c0f1653e815887036",
+      "corrected_step_sha256": "997a4e149b9a3fc2685c89323aa4ed2b486eb6fc5f68b2a7f9950a25253fad23"
+    },
+    {
+      "step": "check-takes-to-keep",
+      "added_step": {
+        "id": "check-takes-to-keep",
+        "kind": "ask",
+        "config": {
+          "name": "sh",
+          "input": {
+            "argv": [
+              "-c",
+              "exec node \"$WF_WORKSHOP_PLACE/tools/generate-speech/do-work/check-narration-takes.mjs\" \"$WF_WORKSHOP_PLACE/tools/compare-voice-and-music-models/do-work/read_back_check.py\""
+            ],
+            "stdin": {
+              "takes": {
+                "$kind": "binding",
+                "select": {
+                  "from": "steps",
+                  "key": "say-each",
+                  "path": "output"
+                }
+              }
+            }
+          },
+          "context": {
+            "step_id": "check-takes-to-keep",
+            "title": "Check the sound and word times of each passing take"
+          }
+        }
+      },
+      "corrected_step_sha256": "e44482faef8c22846818bc0ed46f0760ce21521c8415b9fc40c55082ef234b96"
+    },
+    {
+      "step": "keep-passing-takes",
+      "added_step": {
+        "id": "keep-passing-takes",
+        "kind": "ask",
+        "config": {
+          "name": "anyone",
+          "input": {
+            "do": "Keep the checked takes now through the same Files sender and workflow:keep-a-thing used by keep-clips. Each item is an independent private voice_line. Read back every WAV byte by its identity and compare it to the WAV this workflow checked. Keep facts.voice_model, facts.read_back, facts.pace_wpm and facts.word_timing from the item, including timing.source and timing.words. Preserve the original keeper receipt if the same take is already held, and keep the row and its timing by the exact Files identity. Give one actual Files receipt and owner row ID per item. The assembled script will still be checked later.",
+            "items": {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "check-takes-to-keep",
+                "path": "output.items"
+              }
+            },
+            "submit": {
+              "type": "object",
+              "required": [
+                "kept",
+                "speech"
+              ],
+              "properties": {
+                "kept": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "line",
+                      "file",
+                      "name",
+                      "held",
+                      "bytes",
+                      "read_back",
+                      "kept_by",
+                      "keep_request",
+                      "thing"
+                    ],
+                    "properties": {
+                      "file": {
+                        "type": "string",
+                        "pattern": "^1f:[0-9a-f]{64}$"
+                      },
+                      "held": {
+                        "const": true
+                      },
+                      "line": {
+                        "type": "integer"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "bytes": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "kept_by": {
+                        "const": "workshop/tool:your-files"
+                      },
+                      "version": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "read_back": {
+                        "type": "object",
+                        "required": [
+                          "all_bytes_equal_to_generated",
+                          "reads"
+                        ],
+                        "properties": {
+                          "reads": {
+                            "type": "array",
+                            "minItems": 1
+                          },
+                          "all_bytes_equal_to_generated": {
+                            "const": true
+                          }
+                        }
+                      },
+                      "keep_request": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "thing": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  },
+                  "minItems": 1
+                },
+                "speech": {
+                  "type": "object",
+                  "required": [
+                    "database",
+                    "files"
+                  ],
+                  "properties": {
+                    "files": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^1f:[0-9a-f]{64}$"
+                      },
+                      "minItems": 1
+                    },
+                    "database": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "description": "The speech this step made or kept, as its owner's rows: the database the rows are in and each take's Files identity",
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "context": {
+            "step_id": "keep-passing-takes",
+            "title": "Save the passing takes and their timed words",
+            "submit": {
+              "type": "object",
+              "required": [
+                "kept",
+                "speech"
+              ],
+              "properties": {
+                "kept": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "line",
+                      "file",
+                      "name",
+                      "held",
+                      "bytes",
+                      "read_back",
+                      "kept_by",
+                      "keep_request",
+                      "thing"
+                    ],
+                    "properties": {
+                      "file": {
+                        "type": "string",
+                        "pattern": "^1f:[0-9a-f]{64}$"
+                      },
+                      "held": {
+                        "const": true
+                      },
+                      "line": {
+                        "type": "integer"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "bytes": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "kept_by": {
+                        "const": "workshop/tool:your-files"
+                      },
+                      "version": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "read_back": {
+                        "type": "object",
+                        "required": [
+                          "all_bytes_equal_to_generated",
+                          "reads"
+                        ],
+                        "properties": {
+                          "reads": {
+                            "type": "array",
+                            "minItems": 1
+                          },
+                          "all_bytes_equal_to_generated": {
+                            "const": true
+                          }
+                        }
+                      },
+                      "keep_request": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "thing": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  },
+                  "minItems": 1
+                },
+                "speech": {
+                  "type": "object",
+                  "required": [
+                    "database",
+                    "files"
+                  ],
+                  "properties": {
+                    "files": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^1f:[0-9a-f]{64}$"
+                      },
+                      "minItems": 1
+                    },
+                    "database": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "description": "The speech this step made or kept, as its owner's rows: the database the rows are in and each take's Files identity",
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "corrected_step_sha256": "5ed56e5ba9a9b63a1d8a4ea772bfbf7b1f5793ae3b5e58fed5e9d48998856a03"
+    },
+    {
+      "step": "check-takes-to-keep2",
+      "added_step": {
+        "id": "check-takes-to-keep2",
+        "kind": "ask",
+        "config": {
+          "name": "sh",
+          "input": {
+            "argv": [
+              "-c",
+              "exec node \"$WF_WORKSHOP_PLACE/tools/generate-speech/do-work/check-narration-takes.mjs\" \"$WF_WORKSHOP_PLACE/tools/compare-voice-and-music-models/do-work/read_back_check.py\""
+            ],
+            "stdin": {
+              "takes": {
+                "$kind": "binding",
+                "select": {
+                  "from": "steps",
+                  "key": "say-each2",
+                  "path": "output"
+                }
+              }
+            }
+          },
+          "context": {
+            "step_id": "check-takes-to-keep2",
+            "title": "Check the sound and word times of each passing take"
+          }
+        }
+      },
+      "corrected_step_sha256": "ff59516320d944e16c21df4f6e784ef376d419742d9025b985d57ae27dad2496"
+    },
+    {
+      "step": "keep-passing-takes2",
+      "added_step": {
+        "id": "keep-passing-takes2",
+        "kind": "ask",
+        "config": {
+          "name": "anyone",
+          "input": {
+            "do": "Keep the checked takes now through the same Files sender and workflow:keep-a-thing used by keep-clips. Each item is an independent private voice_line. Read back every WAV byte by its identity and compare it to the WAV this workflow checked. Keep facts.voice_model, facts.read_back, facts.pace_wpm and facts.word_timing from the item, including timing.source and timing.words. Preserve the original keeper receipt if the same take is already held, and keep the row and its timing by the exact Files identity. Give one actual Files receipt and owner row ID per item. The assembled script will still be checked later.",
+            "items": {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "check-takes-to-keep2",
+                "path": "output.items"
+              }
+            },
+            "submit": {
+              "type": "object",
+              "required": [
+                "kept",
+                "speech"
+              ],
+              "properties": {
+                "kept": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "line",
+                      "file",
+                      "name",
+                      "held",
+                      "bytes",
+                      "read_back",
+                      "kept_by",
+                      "keep_request",
+                      "thing"
+                    ],
+                    "properties": {
+                      "file": {
+                        "type": "string",
+                        "pattern": "^1f:[0-9a-f]{64}$"
+                      },
+                      "held": {
+                        "const": true
+                      },
+                      "line": {
+                        "type": "integer"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "bytes": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "kept_by": {
+                        "const": "workshop/tool:your-files"
+                      },
+                      "version": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "read_back": {
+                        "type": "object",
+                        "required": [
+                          "all_bytes_equal_to_generated",
+                          "reads"
+                        ],
+                        "properties": {
+                          "reads": {
+                            "type": "array",
+                            "minItems": 1
+                          },
+                          "all_bytes_equal_to_generated": {
+                            "const": true
+                          }
+                        }
+                      },
+                      "keep_request": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "thing": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  },
+                  "minItems": 1
+                },
+                "speech": {
+                  "type": "object",
+                  "required": [
+                    "database",
+                    "files"
+                  ],
+                  "properties": {
+                    "files": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^1f:[0-9a-f]{64}$"
+                      },
+                      "minItems": 1
+                    },
+                    "database": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "description": "The speech this step made or kept, as its owner's rows: the database the rows are in and each take's Files identity",
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "context": {
+            "step_id": "keep-passing-takes2",
+            "title": "Save the passing takes and their timed words",
+            "submit": {
+              "type": "object",
+              "required": [
+                "kept",
+                "speech"
+              ],
+              "properties": {
+                "kept": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "line",
+                      "file",
+                      "name",
+                      "held",
+                      "bytes",
+                      "read_back",
+                      "kept_by",
+                      "keep_request",
+                      "thing"
+                    ],
+                    "properties": {
+                      "file": {
+                        "type": "string",
+                        "pattern": "^1f:[0-9a-f]{64}$"
+                      },
+                      "held": {
+                        "const": true
+                      },
+                      "line": {
+                        "type": "integer"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "bytes": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "kept_by": {
+                        "const": "workshop/tool:your-files"
+                      },
+                      "version": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "read_back": {
+                        "type": "object",
+                        "required": [
+                          "all_bytes_equal_to_generated",
+                          "reads"
+                        ],
+                        "properties": {
+                          "reads": {
+                            "type": "array",
+                            "minItems": 1
+                          },
+                          "all_bytes_equal_to_generated": {
+                            "const": true
+                          }
+                        }
+                      },
+                      "keep_request": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "thing": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  },
+                  "minItems": 1
+                },
+                "speech": {
+                  "type": "object",
+                  "required": [
+                    "database",
+                    "files"
+                  ],
+                  "properties": {
+                    "files": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^1f:[0-9a-f]{64}$"
+                      },
+                      "minItems": 1
+                    },
+                    "database": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "description": "The speech this step made or kept, as its owner's rows: the database the rows are in and each take's Files identity",
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "corrected_step_sha256": "8eb2d5c3cb90a2900a7835060fbc4d1e4b3020cb99df2bf25de8470f76d60d9f"
+    },
+    {
+      "edges_changed": [
+        {
+          "before": {
+            "to": "repace",
+            "from": "say-each",
+            "kind": "always"
+          },
+          "after": {
+            "from": "say-each",
+            "to": "check-takes-to-keep",
+            "kind": "always"
+          }
+        },
+        {
+          "after": {
+            "from": "check-takes-to-keep",
+            "to": "keep-passing-takes",
+            "kind": "on_result",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.has_items"
+              },
+              "transform": [
+                {
+                  "op": "op:core.equals",
+                  "args": {
+                    "value": true
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "after": {
+            "from": "check-takes-to-keep",
+            "to": "repace",
+            "kind": "on_result",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.has_items"
+              },
+              "transform": [
+                {
+                  "op": "op:core.equals",
+                  "args": {
+                    "value": false
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "after": {
+            "from": "keep-passing-takes",
+            "to": "repace",
+            "kind": "always"
+          }
+        },
+        {
+          "before": {
+            "to": "merge",
+            "from": "say-each2",
+            "kind": "always"
+          },
+          "after": {
+            "from": "say-each2",
+            "to": "check-takes-to-keep2",
+            "kind": "always"
+          }
+        },
+        {
+          "after": {
+            "from": "check-takes-to-keep2",
+            "to": "keep-passing-takes2",
+            "kind": "on_result",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.has_items"
+              },
+              "transform": [
+                {
+                  "op": "op:core.equals",
+                  "args": {
+                    "value": true
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "after": {
+            "from": "check-takes-to-keep2",
+            "to": "merge",
+            "kind": "on_result",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.has_items"
+              },
+              "transform": [
+                {
+                  "op": "op:core.equals",
+                  "args": {
+                    "value": false
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "after": {
+            "from": "keep-passing-takes2",
+            "to": "merge",
+            "kind": "always"
+          }
+        }
+      ]
+    }
+  ]
+}

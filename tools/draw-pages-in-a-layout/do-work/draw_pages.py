@@ -24,6 +24,8 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 DEFAULT_WIDTH, DEFAULT_HEIGHT = 1080, 1350
 OVERFLOW_ROOM = 1500  # px rendered below a page, to find where its words end
@@ -198,7 +200,7 @@ def to_jpeg(png, jpg):
     if sys.platform == "darwin" and shutil.which("sips"):
         command = ["sips", "-s", "format", "jpeg", "-s", "formatOptions", "92", str(png), "--out", str(jpg)]
     elif shutil.which("ffmpeg"):
-        command = ["ffmpeg", "-v", "error", "-y", "-i", str(png), "-q:v", "2", str(jpg)]
+        command = [FFMPEG, "-v", "error", "-y", "-i", str(png), "-q:v", "2", str(jpg)]
     else:
         raise Refusal("no JPEG converter: this needs sips (macOS) or ffmpeg on the computer")
     subprocess.run(command, check=True, capture_output=True, timeout=120)

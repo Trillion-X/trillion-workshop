@@ -20,6 +20,8 @@ import json
 import os
 import subprocess
 import sys
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'do-work'))
@@ -35,7 +37,7 @@ RATE = 16000
 def levels(audio, window_s=LEVEL_WINDOW_S):
     """dBFS of each window of the audio decoded to 16 kHz mono, and the window's length in seconds"""
     import numpy as np
-    raw = subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-i', str(audio), '-ac', '1', '-ar', str(RATE), '-f', 's16le', '-'],
+    raw = subprocess.run([FFMPEG, '-nostdin', '-v', 'error', '-i', str(audio), '-ac', '1', '-ar', str(RATE), '-f', 's16le', '-'],
                          capture_output=True, check=True).stdout
     x = np.frombuffer(raw, '<i2').astype(np.float64)
     n = max(1, round(RATE * window_s))

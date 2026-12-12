@@ -15,6 +15,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
+import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 
 const run = promisify(execFile);
 const seconds = ms => (Number.isFinite(ms) ? ms / 1000 : 0);
@@ -35,7 +36,7 @@ export function wordRows(heard) {
  * { text, segments: [{ start, end, text }], language, produced_by } for one recording, heard by `whisperCli` with `modelPath`
  * after `ffmpeg` makes its WAV. `env` is the environment the programs run in (default: this process's).
  */
-export async function hearWithPrograms(file, { modelPath, whisperCli, ffmpeg = 'ffmpeg', env = process.env, produced_by = 'whisper-cli on this computer' }) {
+export async function hearWithPrograms(file, { modelPath, whisperCli, ffmpeg = FFMPEG, env = process.env, produced_by = 'whisper-cli on this computer' }) {
   if (!String(modelPath ?? '').trim()) throw new Error('Give the Whisper model file.');
   if (!String(whisperCli ?? '').trim()) throw new Error('Give the whisper-cli program.');
   const work = mkdtempSync(path.join(os.tmpdir(), 'hear-with-programs-'));

@@ -232,10 +232,66 @@ class PullWindow(unittest.TestCase):
 
 
 class Pure(unittest.TestCase):
+    def test_success_marker_cannot_reuse_an_earlier_range_or_failed_attempt(self):
+        req = {'store': 'made-up', 'account': 'acct', 'identity': '12:made-up',
+               'reader': {'argv': ['reader', '{out}', '{offset}', '{length}'],
+                          'retries': 2, 'retry_seconds': 0}}
+        for failed_attempt_writes in (False, True):
+            with self.subTest(failed_attempt_writes=failed_attempt_writes), tempfile.TemporaryDirectory() as tmp:
+                reader = pw.Reader(req)
+                calls = []
+
+                def fake_run(argv, **kwargs):
+                    target = Path(argv[1])
+                    self.assertFalse(target.exists(), 'each attempt starts without stale bytes')
+                    calls.append(argv)
+                    if len(calls) == 1:
+                        target.write_bytes(b'old!')
+                    elif len(calls) == 2 and failed_attempt_writes:
+                        target.write_bytes(b'bad!')
+                        return subprocess.CompletedProcess(argv, 1, '', 'retry')
+                    return subprocess.CompletedProcess(argv, 0, 'ok-range', '')
+
+                with mock.patch.object(pw.subprocess, 'run', side_effect=fake_run):
+                    self.assertEqual(reader.read('12:made-up', 0, 4, tmp), b'old!')
+                    with self.assertRaisesRegex(pw.Refusal, 'without writing a fresh range'):
+                        reader.read('12:made-up', 4, 4, tmp)
+                self.assertEqual(reader.reads, 1)
+                self.assertEqual(reader.bytes_fetched, 4)
+                self.assertEqual(reader.bytes_requested, 12 if failed_attempt_writes else 8)
+
     def test_join_ranges_joins_only_within_the_gap(self):
         self.assertEqual(pw.join_ranges([(100, 10), (115, 10), (1000, 10)], 10), [[100, 25], [1000, 10]])
         self.assertEqual(pw.join_ranges([(100, 10), (115, 10)], 0), [[100, 10], [115, 10]])
         self.assertEqual(pw.join_ranges([], 5), [])
+
+    def test_join_ranges_never_shrinks_a_containing_range(self):
+        self.assertEqual(pw.join_ranges([(100, 50), (110, 5), (145, 10)], 0), [[100, 55]])
+
+    def test_video_packet_ranges_refuse_overlaps_and_preserve_gaps(self):
+        boxes = [('mdat', 100, 1000)]
+        self.assertEqual(pw.video_packet_ranges([(130, 10), (100, 10), (110, 10)], boxes),
+                         [[100, 20], [130, 10]])
+        for spans in ([(100, 50), (110, 5)], [(100, 10), (100, 10)]):
+            with self.subTest(spans=spans), self.assertRaisesRegex(pw.Refusal, 'overlap'):
+                pw.video_packet_ranges(spans, boxes)
+        for spans in ([(99, 10)], [(1095, 10)], [(100, 0)]):
+            with self.subTest(spans=spans), self.assertRaisesRegex(pw.Refusal, 'outside'):
+                pw.video_packet_ranges(spans, boxes)
+
+    def test_copied_packet_evidence_requires_finite_times_and_exact_bytes(self):
+        data = b'picture'
+        packet = {'pts_time': '1.04', 'dts_time': '1.00', 'size': str(len(data)),
+                  'data_hash': 'SHA256:' + pw.hashlib.sha256(data).hexdigest()}
+        pw.verify_copied_packet(packet, data, len(data), 1.04, 1.00)
+        for field, value in (('pts_time', 'nan'), ('dts_time', 'nan'), ('pts_time', 'inf'),
+                             ('dts_time', '-inf'), ('pts_time', '1.08'), ('dts_time', 'N/A'),
+                             ('size', '99'), ('size', None), ('data_hash', None),
+                             ('data_hash', 'sha256:' + '0'*64)):
+            with self.subTest(field=field, value=value), self.assertRaises(pw.Refusal):
+                pw.verify_copied_packet(dict(packet, **{field: value}), data, len(data), 1.04, 1.00)
+        with self.assertRaises(pw.Refusal):
+            pw.verify_copied_packet(packet, data[:-1], len(data), 1.04, 1.00)
 
     def test_a_file_with_a_box_running_to_the_end_is_refused(self):
         class Fake:

@@ -34,6 +34,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, s
 import { basename, dirname, join, resolve as absolute } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { bestPosterTime } from './pick-poster-frame.mjs';
+import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 
 const MAX_COUNT = 12;
 const MAX_DEPTH = 4;
@@ -109,7 +110,7 @@ export function runProgram(program, args, { cwd, timeoutMs }) {
 }
 
 export function grabFrame(video, seconds, output) {
-  execFileSync('ffmpeg', ['-v', 'error', '-y', '-ss', String(seconds), '-i', video, '-frames:v', '1', '-q:v', '2', output]);
+  execFileSync(FFMPEG, ['-v', 'error', '-y', '-ss', String(seconds), '-i', video, '-frames:v', '1', '-q:v', '2', output]);
 }
 
 const defaults = {
@@ -228,7 +229,7 @@ export async function makeStyle({ rows, styleId, input, outDir: out, workDir: wo
         // Named for what it is: a service that answered in another format is converted to the one this style makes.
         const typed = `${partial}${EXTENSIONS[said] ?? ''}`;
         renameSync(partial, typed);
-        execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', typed, file]);
+        execFileSync(FFMPEG, ['-v', 'error', '-y', '-i', typed, file]);
         rmSync(typed, { force: true });
       } else renameSync(partial, file);
       return { file, media_type: style.media_type, bytes: statSync(file).size };

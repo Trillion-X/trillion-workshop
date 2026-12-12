@@ -25,6 +25,9 @@ import subprocess
 import threading
 
 import numpy as np
+import sys
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[3] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 W, H = 398, 224  # 16:9 at the model's short side
 BATCH = 64
@@ -36,7 +39,7 @@ def frames(path, every, lut=None):
     if lut:
         vf += f",lut3d='{lut}'"
     vf += ",showinfo"
-    p = subprocess.Popen(["ffmpeg", "-nostdin", "-hide_banner", "-threads", "2", "-skip_frame", "nokey", "-i", path,
+    p = subprocess.Popen([FFMPEG, "-nostdin", "-hide_banner", "-threads", "2", "-skip_frame", "nokey", "-i", path,
                           "-an", "-vf", vf, "-fps_mode", "vfr", "-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1"],
                          stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     times, err = [], []

@@ -1,0 +1,40 @@
+{
+ "version": 1,
+ "recipe": "workflow:make-one-piece-checks",
+ "source_key": "checks_name_the_eight_required_checks_no_step_measured",
+ "why": "Eight required Video checks (every-element-cites-why-it-is-there, graphics-never-cover-the-person, no-effect-without-a-reason, pose-overlay-is-a-switch-per-part, script-before-the-cut, lines-join-with-a-bridge, a-cta-closes-every-piece, every-source-shows-what-the-piece-is-about) had no verdict from any run: on forehand v36 (1f:2a0bea33) checks#verdicts reported all eight as no_result because the checks step never asked for them, so piece_gate could not pass a piece (task record:calendar-task:plan-one-piece-one-history:finding-required-checks-with-no-measurer, Dec 11 2026). The checks step and its retry now name each of the eight, the existing tool or reading that gives it (check-a-rendered-video bridge and face, measure-graphics-on-the-person, the overlay spec, the edit, the piece row) and what passed and failed mean. A blurred fill behind a narrower picture is layout, not an effect.",
+ "steps": [
+  {
+   "step": "checks",
+   "original_step_sha256": "f56aaf1062a2eb30a71433575093d505daf2a3cf2572f61edbbb3ab862ad06ae",
+   "corrected_step_sha256": "84cacfa63c24c0df70f522b49ff461fdbe41072d661067b37fb5246284319f7a",
+   "changes": [
+    {
+     "path": [
+      "config",
+      "input",
+      "do"
+     ],
+     "text_before": "the fix is to remove the joined footage and tighten the words, never to pad or stretch footage.",
+     "text_after": "the fix is to remove the joined footage and tighten the words, never to pad or stretch footage.\n\nEIGHT REQUIRED CHECKS NO MEASURING STEP GIVES (Dec 11 2026, task finding-required-checks-with-no-measurer). checks#verdicts wrote no verdict for these eight because nothing in this step asked for them, and piece_gate refuses a piece while a required check has none. Give one result in results for each, on the cut handed in (the same cut as every other result), with by naming the tool that measured it or the actor id that judged it, never the actor that made or edited the cut:\n- lines-join-with-a-bridge: run tool:check-a-rendered-video with only the check bridge on the version preview and its word timings. passed when it passes, failed when it fails (by tool:check-a-rendered-video).\n- graphics-never-cover-the-person: run tool:check-a-rendered-video with only the check face, and tool:measure-graphics-on-the-person on the version preview as the clean picture with the graphics layer (cards, labels, marks) and the captions layer. passed only when both pass; failed when either fails (name the worst share and its second); not-run, with the reason, when either could not run.\n- pose-overlay-is-a-switch-per-part: read the overlay spec and the cut's edit. failed when a pose layer is drawn with no switch naming its body parts and the times, or any mark lies on a face; passed when none is drawn or every one is switched.\n- every-source-shows-what-the-piece-is-about: a reviewer other than the maker reads the subject from the piece's own row, looks at frames from every source in the cut, and says what each shows. failed when any source shows another subject than the piece names.\n- a-cta-closes-every-piece: a reviewer reads the last spoken line and the series row cta (or the creator template it names). passed when the cut ends on that action; failed when it does not.\n- script-before-the-cut: compare when the piece's script row was made with when the cut was made. passed when the script came first; failed when it did not.\n- no-effect-without-a-reason: list every effect in the cut's edit (a slow-down, a freeze, a blur, a zoom, a grade). A blurred copy filling the space behind a narrower picture (reframe fill_mode blur) is layout and not an effect. failed when an effect has no reason recorded for it in the part's answer (serves or instructions_checked) or a blur hides anyone but a person who did not consent; passed otherwise.\n- every-element-cites-why-it-is-there: list every element (each overlay, mark, caption layer and spine segment). passed when each has a why that cites a row id, a template id or the person's dated words; failed, naming the elements, when any has none.\nEach result's evidence says what was run or read and what it showed.\n"
+    }
+   ]
+  },
+  {
+   "step": "checks#again",
+   "original_step_sha256": "656327665c40e2d61c620ca4709e4d3af5eb071be75b5a7ad7fa0582041e5987",
+   "corrected_step_sha256": "d13213b6ad09d8768142b322f1a6aa6c9040d399b75950cc3c53286153ed1d2a",
+   "changes": [
+    {
+     "path": [
+      "config",
+      "input",
+      "do"
+     ],
+     "text_before": "the fix is to remove the joined footage and tighten the words, never to pad or stretch footage.",
+     "text_after": "the fix is to remove the joined footage and tighten the words, never to pad or stretch footage.\n\nEIGHT REQUIRED CHECKS NO MEASURING STEP GIVES (Dec 11 2026, task finding-required-checks-with-no-measurer). checks#verdicts wrote no verdict for these eight because nothing in this step asked for them, and piece_gate refuses a piece while a required check has none. Give one result in results for each, on the cut handed in (the same cut as every other result), with by naming the tool that measured it or the actor id that judged it, never the actor that made or edited the cut:\n- lines-join-with-a-bridge: run tool:check-a-rendered-video with only the check bridge on the version preview and its word timings. passed when it passes, failed when it fails (by tool:check-a-rendered-video).\n- graphics-never-cover-the-person: run tool:check-a-rendered-video with only the check face, and tool:measure-graphics-on-the-person on the version preview as the clean picture with the graphics layer (cards, labels, marks) and the captions layer. passed only when both pass; failed when either fails (name the worst share and its second); not-run, with the reason, when either could not run.\n- pose-overlay-is-a-switch-per-part: read the overlay spec and the cut's edit. failed when a pose layer is drawn with no switch naming its body parts and the times, or any mark lies on a face; passed when none is drawn or every one is switched.\n- every-source-shows-what-the-piece-is-about: a reviewer other than the maker reads the subject from the piece's own row, looks at frames from every source in the cut, and says what each shows. failed when any source shows another subject than the piece names.\n- a-cta-closes-every-piece: a reviewer reads the last spoken line and the series row cta (or the creator template it names). passed when the cut ends on that action; failed when it does not.\n- script-before-the-cut: compare when the piece's script row was made with when the cut was made. passed when the script came first; failed when it did not.\n- no-effect-without-a-reason: list every effect in the cut's edit (a slow-down, a freeze, a blur, a zoom, a grade). A blurred copy filling the space behind a narrower picture (reframe fill_mode blur) is layout and not an effect. failed when an effect has no reason recorded for it in the part's answer (serves or instructions_checked) or a blur hides anyone but a person who did not consent; passed otherwise.\n- every-element-cites-why-it-is-there: list every element (each overlay, mark, caption layer and spine segment). passed when each has a why that cites a row id, a template id or the person's dated words; failed, naming the elements, when any has none.\nEach result's evidence says what was run or read and what it showed.\n"
+    }
+   ]
+  }
+ ]
+}

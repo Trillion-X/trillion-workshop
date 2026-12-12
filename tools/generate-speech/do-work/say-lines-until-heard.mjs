@@ -69,7 +69,10 @@ export async function sayUntilHeard(input, { say = sayLines, hear = hearTake } =
       if (heard.heard_as_written) {
         const keep = path.join(input.out_folder, `${line.line}.wav`);
         copyFileSync(made.out, keep);
-        kept.push({ ...made, out: keep, take: n, takes: line.tries.length, heard: heard.heard });
+        // the take's saved words (sayLines keeps them beside every line it makes) go with it
+        const words = made.words_file ? path.join(input.out_folder, path.basename(made.words_file)) : undefined;
+        if (words) copyFileSync(made.words_file, words);
+        kept.push({ ...made, out: keep, ...(words ? { words_file: words } : {}), take: n, takes: line.tries.length, heard: heard.heard });
       } else still.push(line);
     }
     waiting = still;

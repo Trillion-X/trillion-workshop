@@ -43,6 +43,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 
 const argv = process.argv.slice(2);
 const args = new Map();
@@ -54,9 +55,10 @@ if (!VIDEO) {
   process.exit(2);
 }
 
-// ffmpeg / ffprobe: prefer an explicit env, then the homebrew install, then PATH.
-const FFMPEG = process.env.FFMPEG_BIN
-  ?? (existsSync('/opt/homebrew/bin/ffmpeg') ? '/opt/homebrew/bin/ffmpeg' : 'ffmpeg');
+// ffmpeg / ffprobe: prefer an explicit env, then the homebrew install, then PATH. ffmpeg runs through content-identity's
+// made-from runner (FFMPEG), which runs that build (FFMPEG_PROGRAM) and records what the poster was made from.
+if (process.env.FFMPEG_BIN) process.env.FFMPEG_PROGRAM ??= process.env.FFMPEG_BIN;
+else if (existsSync('/opt/homebrew/bin/ffmpeg')) process.env.FFMPEG_PROGRAM ??= '/opt/homebrew/bin/ffmpeg';
 const FFPROBE = process.env.FFPROBE_BIN
   ?? (existsSync('/opt/homebrew/bin/ffprobe') ? '/opt/homebrew/bin/ffprobe' : 'ffprobe');
 

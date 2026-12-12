@@ -12,6 +12,8 @@ import json
 import os
 import subprocess
 import sys
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "read-data"))
@@ -48,7 +50,7 @@ if __name__ == "__main__":
         for run in windows(rec["words"], a.window):
             start, end = run[0]["start"], run[-1]["end"]
             wav = os.path.join(a.out, f"{rec['clip']}_{start:.2f}.wav")
-            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", str(start), "-t", str(end - start), "-i", rec["source"],
+            subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-ss", str(start), "-t", str(end - start), "-i", rec["source"],
                             "-vn", "-ac", "1", "-ar", "48000", "-c:a", "pcm_s24le", wav], check=True)
             ws = [{"text": w["text"], "start": w["start"] - start, "end": w["end"] - start} for w in run]
             m = measure.measure(wav, ws)

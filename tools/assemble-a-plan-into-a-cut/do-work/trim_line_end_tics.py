@@ -49,6 +49,8 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / 'read-data'))
@@ -88,7 +90,7 @@ def levels(path, starts_at, a, b, step):
     if not rate:
         raise Refused(f'{path} has no sound to read')
     n = max(1, round(int(rate) * step))
-    r = subprocess.run(['ffmpeg', '-nostdin', '-hide_banner', '-nostats', '-ss', f'{max(0.0, a - starts_at):.3f}', '-t', f'{b - a:.3f}',
+    r = subprocess.run([FFMPEG, '-nostdin', '-hide_banner', '-nostats', '-ss', f'{max(0.0, a - starts_at):.3f}', '-t', f'{b - a:.3f}',
                         '-i', str(path), '-af', f'aformat=channel_layouts=mono,asetnsamples=n={n}:p=0,astats=metadata=1:reset=1,'
                         'ametadata=print:key=lavfi.astats.Overall.RMS_level', '-f', 'null', '-'], capture_output=True, text=True)
     times = [float(x) for x in re.findall(r'pts_time:([\d.]+)', r.stderr)]
@@ -235,7 +237,7 @@ def dip(lv, a, b, near, o):
 
 
 def cut_graded(src, row, a, b, out):
-    subprocess.run(['ffmpeg', '-nostdin', '-y', '-loglevel', 'error', '-ss', f'{a - row["audio_from"]:.3f}', '-t', f'{b - a:.3f}', '-i', str(src),
+    subprocess.run([FFMPEG, '-nostdin', '-y', '-loglevel', 'error', '-ss', f'{a - row["audio_from"]:.3f}', '-t', f'{b - a:.3f}', '-i', str(src),
                     '-c:a', 'pcm_s24le', str(out)], check=True)
 
 

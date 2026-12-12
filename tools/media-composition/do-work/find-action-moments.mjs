@@ -30,6 +30,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { frameEnergyFlux } from './beat-onset-picker.mjs';
 import { pathToFileURL } from 'node:url';
 import { realpathSync } from 'node:fs';
+import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 
 export const SAMPLE_RATE = 22050;
 export const HOP = 256;
@@ -48,7 +49,7 @@ export function probe(video, { args = [], timeout } = {}) {
 
 /** The audio of [from, from+length) as mono float samples. */
 export function audioSamples(video, from, length, { args = [], timeout } = {}) {
-  const raw = execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', ...args, '-ss', String(from), '-t', String(length), '-i', video,
+  const raw = execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', ...args, '-ss', String(from), '-t', String(length), '-i', video,
     '-map', 'a:0', '-ac', '1', '-ar', String(SAMPLE_RATE), '-f', 'f32le', '-'], { maxBuffer: 1 << 30, timeout });
   const aligned = new Uint8Array(raw.length - (raw.length % 4));
   aligned.set(raw.subarray(0, aligned.length));
@@ -57,7 +58,7 @@ export function audioSamples(video, from, length, { args = [], timeout } = {}) {
 
 /** Per-frame picture change over [from, from+length): [{ t (source seconds), value }]. */
 export function motionSeries(video, from, length, { args = [], timeout } = {}) {
-  const ran = spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', ...args, '-ss', String(from), '-t', String(length), '-i', video, '-an',
+  const ran = spawnSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', ...args, '-ss', String(from), '-t', String(length), '-i', video, '-an',
     '-vf', `fps=${MOTION_FPS},scale=160:-2,format=gray,tblend=all_mode=difference,signalstats,metadata=print:file=-`, '-f', 'null', '-'],
   { encoding: 'utf8', maxBuffer: 1 << 28, timeout });
   if (ran.status !== 0) throw new Error(`ffmpeg could not read the picture: ${String(ran.stderr).slice(-300)}`);

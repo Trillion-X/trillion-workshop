@@ -21,6 +21,9 @@
 from __future__ import annotations
 import argparse, json, math, os, shutil, statistics, subprocess, sys
 from pathlib import Path
+import sys
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[4] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "match"))  # shared canonical pose schema (SSOT)
 from pose_schema import COCO, JI, DEFAULT_EFFECTOR, canonicalize_pose_track  # SSOT (iter67 COCO/JI; iter92 DEFAULT_EFFECTOR); #198.5 keypoint canonicalizer
@@ -57,11 +60,11 @@ def _dump_and_reindex(video, t0, t1, fps, want_times, work, tag, interp=1):
         # interpolated-fps of motion estimation) before the trim discards it — catastrophic for late-in-clip
         # windows. Input seek is accurate (decodes from the prior keyframe to t0) so output frame 1 ≈ t0, keeping
         # idx(t)=round((t-t0)*g) valid. Used ONLY for interp>1 so the interp=1 default stays byte-identical.
-        cmd = ["ffmpeg", "-nostdin", "-y", "-ss", f"{t0:.3f}", "-i", str(video), "-t", f"{span:.3f}",
+        cmd = [FFMPEG, "-nostdin", "-y", "-ss", f"{t0:.3f}", "-i", str(video), "-t", f"{span:.3f}",
                "-vf", f"minterpolate=fps={g:g}:mi_mode=mci:mc_mode=obmc:me_mode=bidir",
                "-vsync", "0", "-an", str(src / f"{tag}_%05d.png"), "-loglevel", "error"]
     else:
-        cmd = ["ffmpeg", "-nostdin", "-y", "-i", str(video), "-ss", f"{t0:.3f}", "-t", f"{span:.3f}",
+        cmd = [FFMPEG, "-nostdin", "-y", "-i", str(video), "-ss", f"{t0:.3f}", "-t", f"{span:.3f}",
                "-vf", f"fps={g:g}", "-vsync", "0", "-an", str(src / f"{tag}_%05d.png"), "-loglevel", "error"]
     _run(cmd)
     pngs = sorted(src.glob(f"{tag}_*.png"))
@@ -486,7 +489,7 @@ def main()->int:
         fb,cb,_=cell_filter(1,kb,flip_b,CW,CH,window=bw,body_frac=body_frac,effector=effector)
         ssa=max(0.0,round(ca-a.preroll,3)); ssb=max(0.0,round(cb-a.preroll,3))
         fc=f"{fa};{fb};{lbl('c0',a.label_a)};{lbl('c1',a.label_b)};[c0o][c1o]hstack=2[v]".replace("{DUR}",f"{OUT}")
-        cmd=["ffmpeg","-nostdin","-y","-ss",str(ssa),"-t",str(OUT),"-i",a.a_video,
+        cmd=[FFMPEG,"-nostdin","-y","-ss",str(ssa),"-t",str(OUT),"-i",a.a_video,
              "-ss",str(ssb),"-t",str(OUT),"-i",a.b_video,
              "-filter_complex",fc,"-map","[v]","-t",str(OUT),"-r","30",
              "-c:v","libx264","-crf","18","-preset","veryfast","-pix_fmt","yuv420p",a.out,"-loglevel","error"]
@@ -515,7 +518,7 @@ def main()->int:
         fa,_,_=cell_filter(0,ka,flip_a,CW,CH,window=aw,src="w0",body_frac=body_frac,effector=effector)
         fb,_,_=cell_filter(1,kb,flip_b,CW,CH,window=bw,src="w1",body_frac=body_frac,effector=effector)
         fc=f"{wa};{wb};{fa};{fb};{lbl('c0',a.label_a)};{lbl('c1',a.label_b)};[c0o][c1o]hstack=2[v]".replace("{DUR}",f"{OUT}")
-        cmd=["ffmpeg","-nostdin","-y","-i",a.a_video,"-i",a.b_video,
+        cmd=[FFMPEG,"-nostdin","-y","-i",a.a_video,"-i",a.b_video,
              "-filter_complex",fc,"-map","[v]","-t",str(OUT),"-r","30",
              "-c:v","libx264","-crf","18","-preset","veryfast","-pix_fmt","yuv420p",a.out,"-loglevel","error"]
         log(f"PHASE-WARP a keyframes(tb,c,fe)={ka_key} b={kb_key} contact@{PC:.2f} | parity={a.parity} flip_b={flip_b}")
@@ -557,7 +560,7 @@ def main()->int:
         fa,_,_=cell_filter(0,ka,flip_a,CW,CH,window=aw,src="0:v",body_frac=body_frac,effector=effector)
         fb,_,_=cell_filter(1,kb,flip_b,CW,CH,window=bw,src="1:v",body_frac=body_frac,effector=effector)
         fc=f"{fa};{fb};{lbl('c0',a.label_a)};{lbl('c1',a.label_b)};[c0o][c1o]hstack=2[v]"
-        cmd=["ffmpeg","-nostdin","-y","-framerate",str(OUT_FPS),"-i",pat_a,"-framerate",str(OUT_FPS),"-i",pat_b,
+        cmd=[FFMPEG,"-nostdin","-y","-framerate",str(OUT_FPS),"-i",pat_a,"-framerate",str(OUT_FPS),"-i",pat_b,
              "-filter_complex",fc,"-map","[v]","-t",str(OUT),"-r",str(OUT_FPS),
              "-c:v","libx264","-crf","18","-preset","veryfast","-pix_fmt","yuv420p",a.out,"-loglevel","error"]
         log(f"DTW-SYNC N={N} a[{t0a:.2f},{t1a:.2f}]@{fps_a:.0f}fps b[{t0b:.2f},{t1b:.2f}]@{fps_b:.0f}fps | parity={a.parity} flip_b={flip_b}")

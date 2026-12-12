@@ -28,6 +28,8 @@ import statistics
 import subprocess
 import sys
 import tempfile
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "process-scripts", "perception")]
@@ -95,7 +97,7 @@ def contact_of_track(track, min_speed=0.33, min_arc=0.65, rules=None):
 
 def stretch_clip(video, start, end, crop, out):
     """The stretch [start, end) of the video, cropped, as a lossless-enough clip at the video's own frame rate."""
-    argv = ["ffmpeg", "-nostdin", "-v", "error", "-y", "-ss", f"{start:.6f}", "-i", video]
+    argv = [FFMPEG, "-nostdin", "-v", "error", "-y", "-ss", f"{start:.6f}", "-i", video]
     if end is not None:
         argv += ["-t", f"{end - start:.6f}"]
     if crop:

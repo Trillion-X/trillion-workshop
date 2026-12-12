@@ -30,6 +30,8 @@ import { makeHashCodeHexFromBytes, makeHashCodeHexFromJson } from '../../content
 import { PREVIEW_MAX_MBPS, previewEncode } from '../../media-composition/do-work/render-an-edit.mjs';
 import { framesPerSecond, secondsOf } from '../../media-composition/do-work/edit-cuts.mjs';
 import { cacheFileOf, diffEdits, dryRunDiff, namedFileFingerprints, pathResolver, previewEdit, segmentKeys, withStreamAddresses } from './recipe.mjs';
+import { soundAddress, streamState } from './files-road.mjs';
+import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 
 const COMPOSE = join(dirname(fileURLToPath(import.meta.url)), '../../media-composition/do-work/video-compose.mjs');
 const SEGMENTS_AT_ONCE = 4;
@@ -63,31 +65,49 @@ async function probeAll(files) {
   }));
 }
 
+/** Whether `file` holds a picture stream (a render whose picture reads were refused can hold sound alone). */
+function holdsPicture(file) {
+  try {
+    return execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v', '-show_entries', 'stream=index', '-of', 'csv=p=0', file], { encoding: 'utf8' }).trim() !== '';
+  } catch { return false; }
+}
+
 /**
  * Render the picture of `segments` (one segment, or the whole spine for a parity check) into `file`; the pieces video-compose
- * makes are in a folder removed after.
+ * makes are in a folder removed after. A render is kept only when the Files stream refused no read while it was made and it
+ * holds a picture; otherwise its part is removed and the segment fails by name with the stream's refusal, before any picture
+ * is taken from it. A caller whose budget is already spent is refused before anything is rendered.
+ * Why (Dec 11 2026): Ethos Part 4's segments were rendered after its label's 200 MB were spent; video-compose took the refused
+ * reads for the end of the recordings and wrote a sound-only part, and the player died on an ffmpeg "Stream map '' matches no
+ * streams" that named neither the refusal nor the label.
  */
-export function renderSpine(edl, segments, file, root, resolveFile) {
+export async function renderSpine(edl, segments, file, root, resolveFile) {
+  const label = segments.length === 1 ? `Segment ${segments[0].id}` : 'The whole spine';
+  const stream = streamOf(resolveFile);
+  const before = stream ? await streamState(stream) : null;
+  if (before?.capped.length) refuse(`${label} was not rendered: Files refused the reads of ${before.capped.join(', ')} (read_cap_reached) before it began`);
   const work = `${file}.work`;
   mkdirSync(work, { recursive: true });
   const one = { encode: edl.encode, spine: { segments: segments.map(segment => withStreamAddresses(segment, resolveFile)) } };
-  const label = segments.length === 1 ? `Segment ${segments[0].id}` : 'The whole spine';
   const started = Date.now();
-  return new Promise((done, fail) => {
-    const child = spawn(process.execPath, [COMPOSE, '--edl', JSON.stringify(one), '--out', `${file}.part.mp4`, '--workdir', work], { cwd: root, stdio: ['ignore', 'ignore', 'pipe'] });
-    let said = '';
-    child.stderr.on('data', chunk => { said = (said + chunk).slice(-1500); });
-    child.on('close', code => {
-      rmSync(work, { recursive: true, force: true });
-      if (code !== 0) return fail(new Error(`${label} could not be rendered: ${said.trim().split('\n').slice(-2).join(' ')}`));
-      // The picture alone: a segment's audio is a little longer than its frames (AAC padding), and the join would carry
-      // that surplus into every later segment's time. The narration is laid on after the join.
-      execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', `${file}.part.mp4`, '-map', '0:v', '-c:v', 'copy', '-an', file]);
-      rmSync(`${file}.part.mp4`, { force: true });
-      for (const sidecar of ['made-from.json', 'result.json']) rmSync(`${file}.part.mp4.${sidecar}`, { force: true });
-      done((Date.now() - started) / 1000);
-    });
+  const part = `${file}.part.mp4`;
+  const dropPart = () => { for (const made of [part, `${part}.made-from.json`, `${part}.result.json`]) rmSync(made, { force: true }); };
+  const { code, said } = await new Promise(done => {
+    const child = spawn(process.execPath, [COMPOSE, '--edl', JSON.stringify(one), '--out', part, '--workdir', work], { cwd: root, stdio: ['ignore', 'ignore', 'pipe'] });
+    let heard = '';
+    child.stderr.on('data', chunk => { heard = (heard + chunk).slice(-1500); });
+    child.on('close', exit => done({ code: exit, said: heard }));
   });
+  rmSync(work, { recursive: true, force: true });
+  const refused = refusedWhileMade(before, stream ? await streamState(stream) : null);
+  if (refused) { dropPart(); refuse(`${label} was not kept: ${refused}`); }
+  if (code !== 0) { dropPart(); refuse(`${label} could not be rendered: ${said.trim().split('\n').slice(-2).join(' ')}`); }
+  if (!holdsPicture(part)) { dropPart(); refuse(`${label} was not kept: its render holds no picture`); }
+  // The picture alone: a segment's audio is a little longer than its frames (AAC padding), and the join would carry
+  // that surplus into every later segment's time. The narration is laid on after the join.
+  execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-i', part, '-map', '0:v', '-c:v', 'copy', '-an', file]);
+  dropPart();
+  return (Date.now() - started) / 1000;
 }
 
 /** Run `jobs` (functions returning promises) `limit` at a time, keeping the results in order. */
@@ -113,12 +133,112 @@ async function inParallel(jobs, limit) {
 // of a segment by a few frames then keeps the same sound, which is the slowest part of a head (measured Dec 9 2026: 41.9 of 49.8 s
 // for a one-segment change); the narration is placed by its own start times, so trailing silence changes nothing before it.
 export const SOUND_STEP_SECONDS = 5;
+
+/**
+ * The audio graph with each name the Files road serves replaced by where a reader of sound reads it: the recording's sound-only
+ * address when the stream has one (files-road.mjs soundAddress), else its stream address. A renderer that makes sound then reads
+ * a camera recording's sound and none of its picture.
+ */
+export async function withSoundAddresses(graph, resolveFile, soundOf = soundAddress) {
+  const streamed = new Set([...(resolveFile.remote?.values() ?? [])].map(entry => entry.url).filter(Boolean));
+  const walk = async item => {
+    if (typeof item === 'string') return streamed.has(item) ? soundOf(item) : item;
+    if (Array.isArray(item)) return Promise.all(item.map(walk));
+    if (item && typeof item === 'object') return Object.fromEntries(await Promise.all(Object.entries(item).map(async ([key, inner]) => [key, await walk(inner)])));
+    return item;
+  };
+  return walk(withStreamAddresses(graph, resolveFile));
+}
+
+/** The stream address of the first name the Files road serves to this edit, where the stream's state is asked; null with none. */
+const streamOf = resolveFile => [...(resolveFile.remote?.values() ?? [])].find(entry => entry.url)?.url ?? null;
+
+/**
+ * Why a sound file made between `before` and `after` (files-road.mjs streamState) can not be the sound it was meant to hold, or
+ * null when it can: a caller's read budget was spent, or a recording failed, while it was made. A renderer reading through the
+ * stream does not fail when a read is refused part way; it takes the refusal for the end of the file and lays silence after it.
+ * Why (Dec 11 2026): the voice stem of Ethos Part 3 was made while the label's 1.5 GB budget ran out, came out 19,686 bytes of
+ * digital silence, was kept, and the next preview played the music and two effects with no voice.
+ */
+export function refusedWhileMade(before, after) {
+  if (!before || !after) return null;
+  if (after.capped.length) return `Files refused the reads of ${after.capped.join(', ')} (read_cap_reached) while it was made`;
+  if (after.failed > before.failed) return `the Files stream failed ${after.failed - before.failed} recording(s) while it was made`;
+  return null;
+}
+
+/** The loudest sample of `file` between `from` and `to` seconds (to its end when `to` is null), in dB (-Infinity for digital silence). */
+export function peakDbOf(file, from, to) {
+  const span = to === null ? `atrim=start=${from}` : `atrim=${from}:${to}`;
+  const heard = spawnSync(FFMPEG, ['-hide_banner', '-nostats', '-i', file, '-af', `${span},astats=metadata=0:reset=0`, '-f', 'null', '-'], { encoding: 'utf8' }).stderr;
+  const peak = [...heard.matchAll(/Peak level dB:\s*(-?inf|-?[\d.]+)/g)].at(-1)?.[1];
+  if (peak === undefined) throw new Error(`The sound of ${basename(file)} could not be measured.`);
+  return /inf/.test(peak) ? -Infinity : Number(peak);
+}
+
+/** The seconds of a stem in which its one placement plays: from its start to where its file ends (or the stem's end). */
+export function playedSpan(row, seconds) {
+  const from = Math.max(0, Number(row.start) || 0);
+  const inS = Number.isFinite(row.in) ? row.in : 0;
+  const length = Number.isFinite(row.out) && row.out > inS ? row.out - inS : null;
+  return { from, to: Math.min(seconds, length === null ? seconds : from + length) };
+}
+
+/** The address a placement's sound is read from: the stream's address as video-compose was given it, else the local file's path. */
+export const sourceAddress = (artifact, resolveFile) => (typeof artifact !== 'string' ? null : /^https?:\/\//.test(artifact) ? artifact : resolveFile(artifact));
+
+/** Whether `source` holds a sound stream: true or false, or null when it can not be read (or none is named). */
+export function holdsSound(source) {
+  if (!source) return null;
+  try {
+    return execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'a', '-show_entries', 'stream=index', '-of', 'csv=p=0', source], { encoding: 'utf8' }).trim() !== '';
+  } catch { return null; }
+}
+
+/**
+ * Why the source a placement plays is silent of itself, or null when it sounds or can not be told: it has no sound stream
+ * (`source-has-no-sound`), or its sound is digital silence over the span the placement takes from it (`source-is-silent`).
+ * `source` is the address the stem was made from (a stream's sound-only address, or a local path). A source that can not be read
+ * is never called silent: its stem stays refused, as a read that never arrived.
+ */
+export function sourceSilence(source, row) {
+  const holds = holdsSound(source);
+  if (holds === null) return null;
+  if (!holds) return 'source-has-no-sound';
+  try {
+    const inS = Number.isFinite(row.in) ? row.in : 0;
+    const outS = Number.isFinite(row.out) && row.out > inS ? row.out : null;
+    return peakDbOf(source, inS, outS) === -Infinity ? 'source-is-silent' : null;
+  } catch { return null; }
+}
+
+/**
+ * Whether a kept stem holds sound where its placement plays, measured once and kept beside it (`<stem>.heard.json`). A placement
+ * silent on purpose is heard as it is meant: muted, at volume 0, playing for no time, or taking its sound from a source that is
+ * silent of itself (sourceSilence of `source`, the address the stem was made from; asked only when the stem is silent). Any other
+ * stem that is digital silence over all of that span was made from a read that never arrived, and is made again. Every later
+ * head reads the kept answer.
+ * Why (Dec 12 2026): Ethos Part 1's approved head shows a muted original beside the cut (original-comparison.mp4); its stem is
+ * silent because the original holds no sound, and the player refused the whole head as a read that never arrived.
+ */
+export function stemIsHeard(file, row, seconds, source = null) {
+  const record = `${file}.heard.json`;
+  if (existsSync(record)) return JSON.parse(readFileSync(record, 'utf8')).heard === true;
+  const { from, to } = playedSpan(row, seconds);
+  const meant = row.muted === true ? 'muted' : row.volume === 0 ? 'volume-0' : !(to > from) ? 'plays-for-no-time' : null;
+  const peak = meant ? null : peakDbOf(file, from, to);
+  const silentOnPurpose = meant ?? (peak === -Infinity ? sourceSilence(source, row) : null);
+  const heard = silentOnPurpose !== null || peak > -Infinity;
+  if (heard) writeFileSync(record, `${JSON.stringify({ heard, peak_db: peak, from_s: from, to_s: to, ...(silentOnPurpose ? { silent_on_purpose: silentOnPurpose } : {}) })}\n`);
+  return heard;
+}
+
 /** One run of video-compose over a tiny black picture of `seconds`: the sound it makes from `graph` and `master` is kept at `out`. */
 async function composeSound({ edl, graph, master, seconds, resolveFile, root, cache, work, out, audioArguments }) {
   const fps = framesPerSecond(edl.encode);
   const tiny = join(cache, `black-${fps}-${seconds}.mp4`);
   if (!existsSync(tiny)) {
-    execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', `color=black:s=64x112:r=${fps}`, '-t', String(seconds), '-c:v', 'libx264', '-crf', '40', '-pix_fmt', 'yuv420p', `${tiny}.part.mp4`]);
+    execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', `color=black:s=64x112:r=${fps}`, '-t', String(seconds), '-c:v', 'libx264', '-crf', '40', '-pix_fmt', 'yuv420p', `${tiny}.part.mp4`]);
     renameSync(`${tiny}.part.mp4`, tiny);
   }
   mkdirSync(join(work, 'pieces'), { recursive: true });
@@ -127,16 +247,51 @@ async function composeSound({ edl, graph, master, seconds, resolveFile, root, ca
     ...master,
     encode: { width: 64, height: 112, fps: edl.encode.fps ?? fps, crf: 40, preset: 'ultrafast', audio_bitrate: '96k' },
     spine: { segments: [{ id: 'sound', kind: 'clip', source: tiny, in: 0, out: frames / fps, frames, muted: true }] },
-    audio_graph: withStreamAddresses(graph, resolveFile),
+    audio_graph: await withSoundAddresses(graph, resolveFile),
   };
+  const stream = streamOf(resolveFile);
+  const before = stream ? await streamState(stream) : null;
   await new Promise((done, fail) => {
     const child = spawn(process.execPath, [COMPOSE, '--edl', JSON.stringify(one), '--out', join(work, 'sound.mp4'), '--workdir', join(work, 'pieces')], { cwd: root, stdio: ['ignore', 'ignore', 'pipe'] });
     let said = '';
     child.stderr.on('data', chunk => { said = (said + chunk).slice(-1500); });
     child.on('close', code => (code === 0 ? done() : fail(new Error(`The sound could not be made: ${said.trim().split('\n').slice(-2).join(' ')}`))));
   });
-  execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', join(work, 'sound.mp4'), '-vn', ...audioArguments, `${out}.part${extname(out)}`]);
+  const refused = refusedWhileMade(before, stream ? await streamState(stream) : null);
+  if (refused) refuse(`The edit's sound was not kept: ${refused}, so it may hold silence where the recordings play.`);
+  execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-i', join(work, 'sound.mp4'), '-vn', ...audioArguments, `${out}.part${extname(out)}`]);
   renameSync(`${out}.part${extname(out)}`, out);
+}
+
+/**
+ * One placement's unmastered sound, lossless, `seconds` long: video-compose's own narration chain with no picture (sound_only).
+ * It is kept only when no read was refused while it was made and it holds sound where its placement plays; otherwise it is
+ * refused by name and nothing is kept. A placement whose source holds no sound stream is mixed as silence by video-compose and
+ * kept as silent on purpose (stemIsHeard, `source-has-no-sound`).
+ */
+async function composeStem({ edl, graph, seconds, resolveFile, root, work, out }) {
+  mkdirSync(join(work, 'pieces'), { recursive: true });
+  const one = { encode: { width: 64, height: 112, fps: edl.encode.fps ?? framesPerSecond(edl.encode) }, sound_only: true, sound_seconds: seconds, spine: { segments: [] }, audio_graph: await withSoundAddresses(graph, resolveFile) };
+  const source = sourceAddress(one.audio_graph.narration[0].artifact, resolveFile);
+  const part = `${out}.part.flac`;
+  const stream = streamOf(resolveFile);
+  const before = stream ? await streamState(stream) : null;
+  await new Promise((done, fail) => {
+    const child = spawn(process.execPath, [COMPOSE, '--edl', JSON.stringify(one), '--out', part, '--workdir', join(work, 'pieces')], { cwd: root, stdio: ['ignore', 'ignore', 'pipe'] });
+    let said = '';
+    child.stderr.on('data', chunk => { said = (said + chunk).slice(-1500); });
+    child.on('close', code => (code === 0 ? done() : fail(new Error(`The sound could not be made: ${said.trim().split('\n').slice(-2).join(' ')}`))));
+  });
+  const [row] = graph.narration;
+  const refused = refusedWhileMade(before, stream ? await streamState(stream) : null);
+  const heard = !refused && stemIsHeard(part, row, seconds, source);
+  if (refused || !heard) {
+    rmSync(part, { force: true });
+    rmSync(`${part}.heard.json`, { force: true });
+    refuse(`The sound of placement ${row.name ?? row.text ?? row.artifact ?? ''} was not kept: ${refused ?? 'it is digital silence everywhere it plays, so its recording was never read'}.`);
+  }
+  renameSync(part, out);
+  renameSync(`${part}.heard.json`, `${out}.heard.json`);
 }
 
 /**
@@ -154,15 +309,23 @@ async function soundFromStems({ edl, graph, master, seconds, resolveFile, root, 
     return { row, key, file: join(cache, `stem-${key.replace(':', '-')}.flac`) };
   });
   let made = 0;
+  const began = Date.now();
+  // Which stems are already kept: probed together and remembered (42 one-by-one ffprobe calls were 24 s of a head), and holding
+  // sound where they play (stemIsHeard: measured once per stem; a silent one kept before this check is made again).
+  const present = stems.filter(stem => existsSync(stem.file));
+  const checked = await probeAll(present.map(stem => stem.file));
+  const sources = await Promise.all(present.map(async stem => sourceAddress((await withSoundAddresses({ narration: [stem.row] }, resolveFile)).narration[0].artifact, resolveFile)));
+  const valid = new Set(present.filter((stem, at) => checked[at] && stemIsHeard(stem.file, stem.row, seconds, sources[at])).map(stem => stem.file));
   await inParallel(stems.map((stem, at) => async () => {
-    try { if (existsSync(stem.file) && probe(stem.file) > 0) return; } catch { /* made again below */ }
+    if (valid.has(stem.file)) return;
     const folder = join(work, `stem-${at}`);
     mkdirSync(folder, { recursive: true });
-    await composeSound({ edl, graph: { narration: [stem.row] }, master: {}, seconds, resolveFile, root, cache, work: folder, out: stem.file, audioArguments: ['-c:a', 'flac'] });
+    await composeStem({ edl, graph: { narration: [stem.row] }, seconds, resolveFile, root, work: folder, out: stem.file });
     made += 1;
   }), SEGMENTS_AT_ONCE);
+  const stemmed = Date.now();
   const summed = join(work, 'sum.flac');
-  execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...stems.flatMap(stem => ['-i', stem.file]), '-filter_complex', `amix=inputs=${stems.length}:duration=first:normalize=0`, '-c:a', 'flac', summed]);
+  execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', ...stems.flatMap(stem => ['-i', stem.file]), '-filter_complex', `amix=inputs=${stems.length}:duration=first:normalize=0`, '-c:a', 'flac', summed]);
   // The preview's master is one gain to the edit's loudness (measured once on the sum with ebur128) and a limiter at its true-peak
   // ceiling, then the one lossy encode. The final's own master (video-compose masterLinear: measure-and-correct passes, 19 s of
   // this head) stays the final's. Measured on the Ethos forehands piece the preview lands within a few tenths of a LU of the whole
@@ -171,12 +334,13 @@ async function soundFromStems({ edl, graph, master, seconds, resolveFile, root, 
   const ceiling = typeof master.master_true_peak_dbfs === 'number' ? master.master_true_peak_dbfs : -1.5;
   let filter = 'anull';
   if (target !== null) {
-    const heard = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-i', summed, '-af', 'ebur128', '-f', 'null', '-'], { encoding: 'utf8' }).stderr;
+    const heard = spawnSync(FFMPEG, ['-hide_banner', '-nostats', '-i', summed, '-af', 'ebur128', '-f', 'null', '-'], { encoding: 'utf8' }).stderr;
     const loudness = Number([...heard.matchAll(/^\s+I:\s+(-?[\d.]+) LUFS/gm)].at(-1)?.[1]);
     if (Number.isFinite(loudness)) filter = `volume=${(target - loudness).toFixed(2)}dB,alimiter=limit=${(10 ** (ceiling / 20)).toFixed(4)}:level=false`;
   }
-  execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', summed, '-af', filter, '-ar', '48000', '-ac', '2', '-c:a', 'aac', '-b:a', '96k', `${out}.part.m4a`]);
+  execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-i', summed, '-af', filter, '-ar', '48000', '-ac', '2', '-c:a', 'aac', '-b:a', '96k', `${out}.part.m4a`]);
   renameSync(`${out}.part.m4a`, out);
+  process.stderr.write(`sound from stems: ${made} of ${stems.length} made in ${stemmed - began} ms, sum and master ${Date.now() - stemmed} ms\n`);
   return made;
 }
 
@@ -243,14 +407,21 @@ export async function previewSegments({ editFile, cache, out, root, parentFile, 
   const soundDone = Date.now();
   const flat = makeHashCodeHexFromJson({ segments: state.map(item => item.key), sound: sound.key });
   const target = out ?? join(cache, `flat-${flat.replace(':', '-')}.mp4`);
-  let flatReused = false;
-  try { flatReused = !out && existsSync(target) && probe(target) > 0; } catch { flatReused = false; }
+  // A flat preview named by its recipe key is made once and never written over: a check that verified it (checks#gather reads it by
+  // its identity) must find the same bytes later (Dec 11 2026: the player rewrote Part 3's flat at 15:53:28, after its checks had kept
+  // records of it at 15:33:06, and checks#gather refused it as producer-copy-file-changed). It is made under a .part name and moved into
+  // place whole, so no reader ever sees a half-written file; one already there that does not read as a video is refused by name.
+  const flatReused = !out && existsSync(target);
+  let keptLength = 0;
+  if (flatReused) { try { keptLength = probe(target); } catch { keptLength = 0; } }
+  if (flatReused && !(keptLength > 0)) refuse(`The kept preview ${target} does not read as a video; it is not written over. Move it aside to make it again.`);
   if (!flatReused) {
     const list = join(cache, `join-${basename(target)}.txt`);
     writeFileSync(list, `${state.map(item => `file '${item.file}'`).join('\n')}\n`);
-    const joined = `${target}.joined.mp4`;
-    execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', joined]);
-    execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', joined, ...(sound.file ? ['-i', sound.file, '-map', '1:a', '-c:a', 'copy'] : ['-an']), '-map', '0:v', '-c:v', 'copy', '-t', String(seconds), target]);
+    const joined = `${target}.joined.mp4`, part = `${target}.part.mp4`;
+    execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', joined]);
+    execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-i', joined, ...(sound.file ? ['-i', sound.file, '-map', '1:a', '-c:a', 'copy'] : ['-an']), '-map', '0:v', '-c:v', 'copy', '-t', String(seconds), part]);
+    renameSync(part, target);
     rmSync(joined, { force: true });
     rmSync(list, { force: true });
   }

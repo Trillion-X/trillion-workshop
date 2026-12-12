@@ -40,6 +40,7 @@ import leaves from './leaves.json' with { type: 'json' };
 import hearAFile from './hear-a-file.json' with { type: 'json' };
 import { mayTranscribe, roleHolder } from './what-was-said.mjs';
 import { beforePause, leavesOf } from './listening-pure-functions-core.mjs';
+import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 export { beforePause, leavesOf };
 
 const run = promisify(execFile);
@@ -103,7 +104,7 @@ export function heardRows(turns, { listening, device, startMs }) {
 }
 
 /** Records the microphone until the end time; yields each finished piece as it finishes. */
-export async function* recordPieces({ device, seconds, folder, end, now = () => Date.now(), start = spawn, program = 'ffmpeg' }) {
+export async function* recordPieces({ device, seconds, folder, end, now = () => Date.now(), start = spawn, program = FFMPEG }) {
   mkdirSync(folder, { recursive: true, mode: 0o700 });
   const began = now();
   const child = start(program, recorderArgv({ device, seconds, folder, total: secondsLeft(end, began) }), { stdio: ['ignore', 'pipe', 'pipe'] });
@@ -170,7 +171,7 @@ export async function listenForAWhile(input, _context = {}, steps = {}) {
   const device = String(input.device ?? 'this-device');
   const seconds = pieceSeconds(input.piece_seconds);
   const folder = input.folder ?? join(process.env.TMPDIR ?? '.', `listening-${listening}`);
-  const record = steps.record ?? (() => recordPieces({ device: input.device_index ?? 'default', seconds, folder, end, now, program: input.ffmpeg ?? 'ffmpeg' }));
+  const record = steps.record ?? (() => recordPieces({ device: input.device_index ?? 'default', seconds, folder, end, now, program: input.ffmpeg ?? FFMPEG }));
   return hearPieces(input, steps, { listening, device, pieces: record({ end }) });
 }
 

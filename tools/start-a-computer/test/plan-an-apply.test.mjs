@@ -79,6 +79,22 @@ test('plannedFrom reads the files, units and removals from held-back commands', 
   ]), { written: ['/etc/x/a.conf'], restarted: ['a.service', 'b.service'], removed: ['/etc/old'] });
 });
 
+test('readsOnly treats a Compose override path as a literal and still withholds chained writes', async () => {
+  const path = '/opt/app/example/docker-compose.override.yml';
+  const read = "if [ -f '" + path + "' ]; then cat '" + path + "'; else exit 3; fi";
+  const { run, sent } = computer({ [path]: 'services: {}\n' });
+  const reads = readsOnly(run);
+  assert.equal(await reads.run(null, read), 'services: {}\n');
+  const writes = [
+    read + ' && docker compose up -d',
+    read.replace('else exit 3;', "else docker rm -f 'example';"),
+    read.replace('/opt/app/example/docker-compose.override.yml', "/tmp/x' ]; then rm -f '/tmp/x"),
+  ];
+  for (const command of writes) assert.equal(await reads.run(null, command), '');
+  assert.deepEqual(sent, [read]);
+  assert.deepEqual(reads.notRun, writes);
+});
+
 test('a unit that names folder_mode has its state folder and folders at that mode: another mode is set up again with it, and a bad mode is refused', async () => {
   const withMode = mode => ({ ...runs, units: [{ ...runs.units[0], folder_mode: mode, folders: ['/etc/example-place/tls'] }, runs.units[1]] });
   const live = Object.fromEntries(renderWhatItRuns(runs).map(({ path, text }) => [path, text]));

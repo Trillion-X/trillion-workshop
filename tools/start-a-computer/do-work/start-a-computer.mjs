@@ -15,7 +15,7 @@
 // environment or the answer.
 //
 // usage: start-a-computer.mjs price REQUEST_FILE | rent REQUEST_FILE | start REQUEST_FILE | apply REQUEST_FILE | differences REQUEST_FILE | plan REQUEST_FILE | status LEASE_FILE | unit LEASE_FILE REQUEST_FILE | remove LEASE_FILE
-import { differences, isAsRendered, renderWhatItRuns, dropInName, withPrepared, withSlots, publishedFile } from './render-what-a-computer-runs.mjs';
+import { differences, engineBuildFile, isAsRendered, renderWhatItRuns, dropInName, withPrepared, withSlots, publishedFile } from './render-what-a-computer-runs.mjs';
 import { addressesOfName, declaredSetsOf, dnsClient, keepHealthyRecords, keepRecordSets, recordSetsOf } from '../../move-the-public-door/do-work/portable-dns-cutover.mjs';
 import { fill } from './fill-fields.mjs';
 import { keyState, keyDifferences, sealTheKeys, removeThePlainKeys } from './keep-the-key-sealed.mjs';
@@ -668,12 +668,33 @@ export async function applyWhatItRuns(machine, given, run = onMachine, held = {}
   catch (error) { throw Object.assign(error, { machine_touched: mark.touched }); }
 }
 
+// A restored Compose file builds the old pins. Its rollback must verify the bytes
+// that actually ran before this apply, not the new candidate's verification text.
+// Capture these declared binary identities before any write; an unreadable prior
+// identity cannot establish a rollback and refuses before touching the machine.
+export async function engineRollbackWrites(machine, runs, writes, live, run = onMachine) {
+  if (!runs.engine_build) return writes;
+  const file = engineBuildFile(runs.engine_build);
+  if (!writes.some(write => write.path === file.path) || live[file.path] === undefined) return writes;
+  const checks = runs.engine_build.verify_in_container ?? [];
+  if (!checks.length) return writes;
+  const observed = [];
+  for (const { argv } of checks) {
+    if (!Array.isArray(argv) || argv.length !== 2 || argv[0] !== 'sha256sum' || typeof argv[1] !== 'string' || !/^\/[A-Za-z0-9._/-]+$/.test(argv[1]) || argv[1].split('/').includes('..')) throw refused('an existing engine build needs declared sha256sum binary checks to prove its rollback before changing it');
+    const value = (await run(machine, `docker exec ${q(runs.engine_build.container)} 'sha256sum' ${q(argv[1])}`)).trim().split(/\s+/)[0];
+    if (!/^[0-9a-f]{64}$/.test(value)) throw refused('the prior engine binary check did not return its SHA256; no changes were made');
+    observed.push(value);
+  }
+  const rollbackThen = engineBuildFile(runs.engine_build, { verificationValues: observed }).then;
+  return writes.map(write => write.path === file.path ? { ...write, rollback_then: rollbackThen } : write);
+}
+
 async function applyMarked(machine, given, run, held, deps, mark) {
   const applyStarted = Date.now();
   const { runs, rendered, live, modesOff, present, strays, remembered, usersPresent, containersPresent, journalUncapped, portsClosed, builds, stale, switches, keys, surplus, linksOff } = await runsState(machine, given, run, deps);
   // A sealed key the computer lacks is made, and a plain key it still holds is removed once its unit runs from the sealed one: that unit restarts.
   const keysOwed = keys.filter(({ sealed, plain }) => !sealed || plain).map(({ unit }) => unit.unit);
-  const writes = rendered.filter(file => !isAsRendered(file, live[file.path]) || modesOff.has(file.path));
+  const writes = await engineRollbackWrites(machine, runs, rendered.filter(file => !isAsRendered(file, live[file.path]) || modesOff.has(file.path)), live, run);
   // A file a unit reads (its settings, access file or script) changes that unit, and each unit that names it; a unit file or
   // drop-in changes its own unit. A file that names `then` is applied by those commands instead (a site file a reload reads,
   // a page nothing needs to read again), so it restarts nothing.
@@ -979,7 +1000,7 @@ export async function putBackTheFiles(machine, run, backups, { unitsOf, slotted,
   const restart = [...new Set([...restored, ...removed].flatMap(unitsOf).filter(unit => unit && !slotted.has(unit) && !stopped.includes(unit)))];
   // A file the apply made new and a failed apply removed runs its `then` too: what it ran (a build from the file) is run again
   // without the file, so the program is what the checkout alone makes, not what the failed apply built.
-  const thens = [...new Map(writes.filter(({ path }) => restored.includes(path) || removed.includes(path)).flatMap(({ then }) => then ?? []).map(argv => [JSON.stringify(argv), argv])).values()];
+  const thens = [...new Map(writes.filter(({ path }) => restored.includes(path) || removed.includes(path)).flatMap(({ path, then, rollback_then }) => restored.includes(path) ? (rollback_then ?? then ?? []) : (then ?? [])).map(argv => [JSON.stringify(argv), argv])).values()];
   const attempt = async (command, ...input) => { try { await run(machine, command, ...input); return true; } catch (error) { failed.push({ command, reason: error.message }); return false; } };
   if ([...restored, ...removed].some(path => path.startsWith('/etc/systemd/system/'))) await attempt('systemctl daemon-reload');
   // A job unit (Type=oneshot that does not stay active) does its work when it runs, to the machine or to a database, from the
@@ -1549,6 +1570,13 @@ const PLAN_WRITES = /\brm\b|\bmv\b|\binstall\b|\btee\b|\bchmod\b|\bchown\b|\bln\
 export function readsOnly(run = onMachine) {
   const notRun = [];
   const guarded = async (machine, command, input) => {
+    // readOne emits this exact command for text files. A literal filename such
+    // as docker-compose.override.yml cannot turn this command into a write.
+    if (/^if \[ -f '(\/[A-Za-z0-9_./-]+)' \]; then cat '\1'; else exit 3; fi$/.test(command)) {
+      return run(machine, command, input);
+    }
+    const binaryRead = command.match(/^docker exec '[A-Za-z0-9][A-Za-z0-9_.-]{0,127}' 'sha256sum' '(\/[A-Za-z0-9._/-]+)'$/);
+    if (binaryRead && !binaryRead[1].split('/').includes('..')) return run(machine, command, input);
     if (PLAN_READS.test(command) && !PLAN_WRITES.test(command) && !/\b(curl|wget)\s+(-|https?:)/.test(command.replace(/^v=\$\([^)]*agent\.sock[^)]*\)/, ''))) return run(machine, command, input);
     notRun.push(command);
     return '';

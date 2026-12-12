@@ -30,11 +30,11 @@
 //      recording is said with it, whatever engine its row recorded when it was made (engineFor). Words holding a sound
 //      tag ([Laughter]) or a request with delivery controls are said only by an engine with a delivery contract; any
 //      other engine passes the voice over with why, so a tag is never read out as words.
-import { execFile, spawn } from 'node:child_process';
-import { constants, copyFileSync, createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { execFile, execFileSync, spawn } from 'node:child_process';
+import { constants, copyFileSync, createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { makeHashCodeHasher } from '../../content-identity/read-data/identity.mjs';
+import { makeHashCodeHasher, makeHashCodeHexFromJson } from '../../content-identity/read-data/identity.mjs';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(new URL(import.meta.url)));
@@ -143,13 +143,20 @@ export function speakerEnvironment(row, models) {
   return { ...(row.env ?? process.env), HF_HUB_CACHE: hubOf(models), HF_HUB_OFFLINE: '1', TRANSFORMERS_OFFLINE: '1' };
 }
 
+function speakerCommand(settings, python) {
+  const row = settings.programs[0];
+  if (!row) throw said(settings.words.no_program);
+  const found = python ?? (row.search_path ?? []).map(folder => path.join(expand(folder), row.check[0]))
+    .find(file => existsSync(file)) ?? row.check[0];
+  const [first, ...args] = row.run.map(part => fill(part, { here: HERE }));
+  return { command: first === row.check[0] ? found : first, args, row };
+}
+
 /** The speech program's answer to one request: the program run once with the request on its standard input. */
 export function askSpeaker(request, { settings = speakSettings(), python = null, models = null } = {}) {
-  const row = settings.programs[0];
-  if (!row) return Promise.reject(said(settings.words.no_program));
-  const found = python ?? (row.search_path ?? []).map(folder => path.join(expand(folder), row.check[0])).find(file => existsSync(file)) ?? row.check[0];
-  const [first, ...args] = row.run.map(part => fill(part, { here: HERE }));
-  const command = first === row.check[0] ? found : first;
+  let choice;
+  try { choice = speakerCommand(settings, python); } catch (error) { return Promise.reject(error); }
+  const { command, args, row } = choice;
   return new Promise((resolve, reject) => {
     const child = execFile(command, args, { env: speakerEnvironment(row, models), maxBuffer: 64 * 1024 * 1024, timeout: settings.most_seconds * 1000 }, (error, stdout, stderr) => {
       if (error?.code === 'ENOENT') return reject(said(settings.words.no_program));
@@ -197,7 +204,7 @@ export async function sayHere({ text, voice = null, place = null, out, clone_mod
         reference, reference_text: row.reference_text ?? null, out, loudness: settings.loudness,
         most_chars: engine.most_chars ?? null, sentences_per_call: engine.sentences_per_call ?? null, pause_seconds: engine.pause_seconds ?? 0,
         ...(contract ? { delivery_contract: contract, delivery: delivery ?? {} } : {}),
-      } }, { settings });
+      } }, { settings, voice: row.id });
       if (!answer?.ok) throw new Error(answer?.error ?? 'the speech model made no sound');
       return { out, seconds: answer.seconds, sample_rate: answer.sample_rate, took_seconds: answer.took_seconds, voice: { id: row.id, label: row.label }, engine: engine.id, voice_model: model, produced_by: engine.produced_by, passed_over: passed, speed: person.speed, ...(answer.delivery ? { delivery: answer.delivery } : {}) };
     } catch (error) {
@@ -281,11 +288,7 @@ export async function voices(input = {}, _context, { settings = speakSettings(),
  * program when the run is done (invariant 6: nothing outlives the run). Requests to one program are answered in order.
  */
 export function warmSpeaker({ settings = speakSettings(), python = null, models = null, spawnProgram = null } = {}) {
-  const row = settings.programs[0];
-  if (!row) throw said(settings.words.no_program);
-  const found = python ?? (row.search_path ?? []).map(folder => path.join(expand(folder), row.check[0])).find(file => existsSync(file)) ?? row.check[0];
-  const [first, ...args] = row.run.map(part => fill(part, { here: HERE }));
-  const command = first === row.check[0] ? found : first;
+  const { command, args, row } = speakerCommand(settings, python);
   const child = (spawnProgram ?? spawn)(command, [...args.slice(0, -1), settings.warm.road], { env: speakerEnvironment(row, models), stdio: ['pipe', 'pipe', 'ignore'] });
   const waiting = [];
   let buffered = '';
@@ -311,15 +314,147 @@ export function warmSpeaker({ settings = speakSettings(), python = null, models 
   return { ask, close: () => { if (!ended) child.stdin.end(); } };
 }
 
+export function usableWordTimes(words) {
+  return Array.isArray(words) && words.length > 0 && words.every((word, index) =>
+    typeof word?.text === 'string' && word.text.trim() &&
+    Number.isFinite(word.start) && Number.isFinite(word.end) &&
+    word.start >= 0 && word.end > word.start &&
+    (index === 0 || word.start >= words[index - 1].start));
+}
+
+const isIdentity = value => typeof value === 'string' && /^1f:[a-f0-9]{64}$/.test(value);
+
+/**
+ * Key the take by what the speech program and its checks receive. The local
+ * output and reference paths have no effect on the sound. The reference bytes,
+ * pinned model, runtime and check identities do. No key means no safe reuse.
+ */
+function checkedTakeKey({ say, reference, model, runtime, checks, owner, voice, speed, context = null }) {
+  if (!say.text || typeof owner !== 'string' || !owner.trim() ||
+      typeof voice !== 'string' || !voice.trim() || !Number.isFinite(speed) || speed <= 0 ||
+      ![model, runtime, checks].every(isIdentity) || (say.reference && !isIdentity(reference)) ||
+      (context !== null && !isIdentity(context))) return null;
+  const { out: _out, reference: _path, ...request } = say;
+  return makeHashCodeHexFromJson({
+    kind: 'checked-narration-take', request, reference: say.reference ? reference : null,
+    model, runtime, checks, owner, voice, speed, context,
+  });
+}
+
+function matchingKeptTake(candidate, { key, owner, model }) {
+  if (candidate?.take_key !== key || candidate.owner !== owner || candidate.voice_model !== model ||
+      candidate.read_back?.ok !== true || candidate.pace_ok !== true ||
+      !Number.isFinite(candidate.seconds) || candidate.seconds <= 0 ||
+      !(candidate.audio instanceof Uint8Array) || !candidate.audio.length || candidate.audio.length !== candidate.bytes ||
+      candidate.timing?.source !== candidate.file || !usableWordTimes(candidate.timing?.words)) return false;
+  const hash = makeHashCodeHasher();
+  hash.update(candidate.audio);
+  return hash.identity() === candidate.file;
+}
+
+async function identityOfFile(file) {
+  const hash = makeHashCodeHasher();
+  for await (const piece of createReadStream(file)) hash.update(piece);
+  return hash.identity();
+}
+
+async function identityOfCheckFile(file) {
+  // The hearing model can be more than a gigabyte. Use the local native
+  // BLAKE3 reader when it is installed, with the same identity on either path.
+  let hex;
+  try {
+    hex = execFileSync('b3sum', ['--no-names', '--', file], { encoding: 'utf8', timeout: 30_000 }).trim();
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    return identityOfFile(file);
+  }
+  const identity = `1f:${hex}`;
+  if (!isIdentity(identity)) throw new Error('The check file identity is invalid.');
+  return identity;
+}
+
+// Bind reuse to the installed speech programs and the exact local model revision.
+export async function takeScope(input, { settings = speakSettings(), checkFiles, pace }) {
+  const owner = input?.take_owner?.database;
+  if (!owner) return null;
+  const python = grants(input)[0]?.program ?? input?.speech_python ?? null;
+  const { command, args, row } = speakerCommand(settings, python);
+  const models = input?.models ?? grants(input).map(grant => grant?.models);
+  const cache = process.env.HF_HUB_CACHE ?? process.env.HUGGINGFACE_HUB_CACHE
+    ?? path.join(process.env.HF_HOME ?? path.join(os.homedir(), '.cache', 'huggingface'), 'hub');
+  const heldModels = folders(models).length ? models : [cache];
+  const resolvedModels = {};
+  const modelKeys = {};
+  for (const name of new Set([input?.clone_model, ...settings.engines.map(engine => engine.model)].filter(Boolean))) {
+    const resolved = localModel(name, heldModels);
+    if (!resolved) continue;
+    const revision = path.basename(resolved);
+    if (!/^[a-f0-9]{40}$/.test(revision)) continue;
+    resolvedModels[name] = realpathSync(resolved);
+    modelKeys[name] = makeHashCodeHexFromJson({ name, revision });
+  }
+  if (!Object.keys(modelKeys).length) return null;
+  const metadata = execFileSync(command, ['-I', '-c',
+    'import importlib.metadata as m, json, sys; print(json.dumps([sys.version, *(m.version(p) for p in sys.argv[1:])]))',
+    'mlx', 'mlx-audio', 'numpy', 'soundfile',
+  ], { encoding: 'utf8', timeout: 10_000 });
+  const runtime = makeHashCodeHexFromJson({
+    producer: await identityOfFile(fileURLToPath(import.meta.url)),
+    programs: await Promise.all(args.slice(0, -1).map(identityOfFile)),
+    versions: JSON.parse(metadata),
+    environment: row.env ?? null,
+  });
+  const checks = makeHashCodeHexFromJson({
+    programs: await Promise.all(checkFiles.map(identityOfCheckFile)),
+    timing: settings.word_times,
+    timer: await identityOfFile(path.resolve(HERE, settings.word_times.timer)),
+    pace,
+  });
+  return { owner, models: modelKeys, resolvedModels, runtime, checks };
+}
+
+/**
+ * Times the words of one said line and keeps them beside it (settings.word_times): runs tool:time-words-in-a-recording
+ * (audio-transcription wordtime.py) on `out` and writes {source: identity, words: [{text, start, end}]} to the words file. Answers
+ * {words_file, words}; a line whose words cannot be timed refuses, naming the line.
+ */
+export function keepWordsOfLine({ line, out, identity, outFolder }, { settings = speakSettings(), run = execFileSync } = {}) {
+  const times = settings.word_times, timer = path.resolve(HERE, times.timer), python = expand(times.environment);
+  const wordsFile = path.join(outFolder, fill(times.file, { line }));
+  const scratch = mkdtempSync(path.join(path.dirname(wordsFile), '.word-times-'));
+  const raw = path.join(scratch, 'heard.json');
+  try {
+    const models = [...new Set([times.model, ...(times.fallback_models ?? [])])];
+    for (const model of models) {
+      rmSync(raw, { force: true });
+      run(existsSync(python) ? python : 'python3', ['-I', timer], { input: JSON.stringify({ source: out, out: raw, model }), encoding: 'utf8', maxBuffer: 1 << 26 });
+      const timed = JSON.parse(readFileSync(raw, 'utf8'));
+      if (!Array.isArray(timed.words)) throw new Error('The word timer gave no words array.');
+      const words = timed.words.filter(word => String(word.text ?? '').trim()).map(word => ({ text: String(word.text).trim(), start: word.start, end: word.end }));
+      if (!usableWordTimes(words)) continue;
+      const checked = path.join(scratch, 'words.json');
+      writeFileSync(checked, `${JSON.stringify({ source: identity, words })}\n`);
+      renameSync(checked, wordsFile);
+      return { words_file: wordsFile, words: words.length };
+    }
+    throw new Error('The word timer returned no usable word times.');
+  } catch (error) {
+    throw said(`The words of line {line} (${out}) could not be timed by ${timer}: {why}`, { line, why: String(error?.stderr || error?.message || error).trim().slice(-400) }, 500);
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
 /**
  * Says many lines in one run: { lines: [{ line, text }], voice?, place?, voices?, places?, out_folder,
  * speech_python?, models? } -> { said: [{ ...the line's other fields, line, text, out, file, seconds, took_seconds, voice, engine, voice_model, produced_by, speed }] }.
  * `clone_model` (when given) is the model a voice that takes a reference recording is cloned with, in place of the engine's own.
  * One warm program says the lines in order, loading the model once (two programs would be two copies of an 18 GB model); a line's sound
- * is written to out_folder/<line>.wav and answered with its BLAKE3 identity, byte length, the day made and its Files name. Any line that cannot be said fails the
- * whole call with its words (the caller keeps the lines and asks again).
+ * is written to out_folder/<line>.wav and answered with its BLAKE3 identity, byte length, the day made and its Files name.
+ * A failed line usually fails the call. The narration workflow asks for report_refused so it can keep the good siblings, then
+ * retry or fail with each refused line still accounted for.
  */
-export async function sayLines(input, { settings = speakSettings(), spawnProgram = null } = {}) {
+export async function sayLines(input, { settings = speakSettings(), spawnProgram = null, timeWords = null, readKeptTake = null } = {}) {
   const lines = Array.isArray(input?.lines) ? input.lines : [];
   if (!lines.length) throw said(settings.words.needs_text, {}, 400);
   if (!input?.out_folder) throw said(settings.words.needs_out_folder, {}, 400);
@@ -328,25 +463,81 @@ export async function sayLines(input, { settings = speakSettings(), spawnProgram
   const person = personFromRows({ voices: input?.voices, places: input?.places }, settings, { place: input?.place ?? null });
   const python = grants(input)[0]?.program ?? input?.speech_python ?? null;
   const models = input?.models ?? grants(input).map(grant => grant?.models);
-  const speaker = warmSpeaker({ settings, python, models, spawnProgram });
-  const said_ = new Array(lines.length);
+  let speaker;
+  const generated = [];
+  const refused = [];
+  const references = new Map();
+  const keyScope = input?.take_key_scope;
+  const refuseLine = ({ line, text, verdict_id }, error) => {
+    if (input?.report_refused !== true) throw error;
+    refused.push({ line, text, verdict_id, failed: true, why: String(error?.message ?? error) });
+  };
   try {
-    for (const [at, request] of lines.entries()) {
+    for (const request of lines) {
       // A line's own other fields (its verdict, its place in a script) come back with it, so the caller can match each
       // said line to what it asked for without a second lookup.
-      const { line, text, ...asked } = request;
-      const out = path.join(outFolder, `${line}.wav`);
-      const made = await sayHere({ text, voice: input?.voice ?? null, place: input?.place ?? null, out, clone_model: input?.clone_model ?? null, backend: input?.backend ?? null, delivery: input?.delivery ?? null }, { settings, ask: speaker.ask, person, allowFallback: input?.allow_fallback === true });
-      const hash = makeHashCodeHasher();
-      let bytes = 0;
-      for await (const piece of createReadStream(out)) { hash.update(piece); bytes += piece.length; }
-      const file = hash.identity();
-      // The day it was made (this computer's own day) and its Files name: /{YYYY-MM-DD}/{original name}, the original
-      // name carrying the first 8 hex of the identity so lines said the same day never clash.
-      const day = new Date().toLocaleDateString('en-CA');
-      said_[at] = { ...asked, line, text: String(text).trim(), ...made, file, bytes, made_on: day,
-        name: `/${day}/${fill(settings.warm.name, { line, id8: file.slice(3, 11) })}` };
+      const { line, text, take_key: _suppliedKey, ...asked } = request;
+      try {
+        const out = path.join(outFolder, `${line}.wav`);
+        let takeKey;
+        let reused;
+        const ask = async (modelRequest, { voice }) => {
+          reused = undefined;
+          if (keyScope) {
+            const { say } = modelRequest;
+            if (say.reference && !references.has(say.reference)) {
+              references.set(say.reference, await identityOfFile(say.reference));
+            }
+            takeKey = checkedTakeKey({
+              say, reference: references.get(say.reference), model: keyScope.models?.[say.model],
+              runtime: keyScope.runtime, checks: keyScope.checks, owner: keyScope.owner,
+              voice, speed: person.speed, context: request.context_identity,
+            });
+          }
+          if (takeKey && readKeptTake) {
+            const candidate = await readKeptTake({ key: takeKey, owner: keyScope.owner });
+            if (matchingKeptTake(candidate, { key: takeKey, owner: keyScope.owner, model: modelRequest.say.model })) {
+              writeFileSync(out, candidate.audio, { flag: 'wx' });
+              reused = candidate;
+              return { ok: true, seconds: candidate.seconds, sample_rate: candidate.sample_rate };
+            }
+          }
+          speaker ??= warmSpeaker({ settings, python, models, spawnProgram });
+          const snapshot = keyScope?.resolvedModels?.[modelRequest.say.model];
+          return speaker.ask(snapshot ? { say: { ...modelRequest.say, model: snapshot } } : modelRequest);
+        };
+        const made = await sayHere({ text, voice: input?.voice ?? null, place: input?.place ?? null, out, clone_model: input?.clone_model ?? null, backend: input?.backend ?? null, delivery: input?.delivery ?? null }, { settings, ask, person, allowFallback: input?.allow_fallback === true });
+        const hash = makeHashCodeHasher();
+        let bytes = 0;
+        for await (const piece of createReadStream(out)) { hash.update(piece); bytes += piece.length; }
+        const file = hash.identity();
+        // The day it was made (this computer's own day) and its Files name: /{YYYY-MM-DD}/{original name}, the original
+        // name carrying the first 8 hex of the identity so lines said the same day never clash.
+        const day = reused?.made_on ?? new Date().toLocaleDateString('en-CA');
+        const name = reused?.name ?? `/${day}/${fill(settings.warm.name, { line, id8: file.slice(3, 11) })}`;
+        generated.push({ ...asked, line, text: String(text).trim(), ...made, file, bytes, made_on: day,
+          ...(takeKey ? { take_key: takeKey } : {}), name, reused: reused?.timing });
+      } catch (error) {
+        refuseLine(request, error);
+      }
     }
-  } finally { speaker.close(); }
-  return { said: said_ };
+  } finally { speaker?.close(); }
+  // every line keeps its words when it is made (settings.word_times), timed after the speech model is closed so the two never share memory
+  const said_ = [];
+  for (const { reused, ...entry } of generated) {
+    try {
+      let timing;
+      if (reused) {
+        const wordsFile = path.join(outFolder, fill(settings.word_times.file, { line: entry.line }));
+        writeFileSync(wordsFile, `${JSON.stringify(reused)}\n`, { flag: 'wx' });
+        timing = { words_file: wordsFile, words: reused.words.length, reused: true };
+      } else {
+        timing = (timeWords ?? keepWordsOfLine)({ line: entry.line, out: entry.out, identity: entry.file, outFolder }, { settings });
+      }
+      said_.push({ ...entry, ...timing });
+    } catch (error) {
+      refuseLine(entry, error);
+    }
+  }
+  return input?.report_refused === true ? { said: said_, refused } : { said: said_ };
 }

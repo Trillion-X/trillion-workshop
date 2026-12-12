@@ -15,13 +15,14 @@
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { realpathSync } from 'node:fs';
+import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 
 const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
 const round3 = (n) => Math.round(n * 1000) / 1000;
 
 /** Average all `lavfi.signalstats.YAVG=` values ffmpeg prints for the given -vf chain over sampled frames. */
 function meanYavg(file, vf, fps) {
-  const r = spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-i', file,
+  const r = spawnSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-i', file,
     '-vf', `fps=${fps},${vf},signalstats,metadata=print:file=-`, '-f', 'null', '-'], { encoding: 'utf8', maxBuffer: 1 << 26 });
   const text = `${r.stdout || ''}${r.stderr || ''}`;
   let sum = 0, n = 0;

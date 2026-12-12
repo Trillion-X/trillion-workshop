@@ -39,6 +39,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "read-data"))
 import transcript_reports as reports  # noqa: E402
 import whisper_loops as loops  # noqa: E402
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 PACKAGE_SCRIPT = os.path.join(HERE, "process-scripts", "transcribe-audio.py")
 
@@ -161,7 +163,8 @@ def hear_again(args, package, w0, w1):
         whisper = package["find_executable"]("BITFIELD_WHISPER_CLI_PATH", package["WHISPER_CLI_CANDIDATES"])[0]
         if not (ffmpeg and whisper):
             sys.exit("ffmpeg and whisper-cli are both needed and one was not found; give --ffmpeg and --whisper-cli.")
-        subprocess.run([ffmpeg, "-hide_banner", "-nostdin", "-y", "-v", "error",
+        os.environ["FFMPEG_PROGRAM"] = ffmpeg  # the made-from runner runs this build and records the window it writes
+        subprocess.run([FFMPEG, "-hide_banner", "-nostdin", "-y", "-v", "error",
                         "-ss", str(w0), "-t", str(w1 - w0), "-i", args.audio, "-vn", "-ac", "1", "-ar", "16000", wav], check=True)
         base = os.path.join(work, "window")
         subprocess.run([whisper, "-m", args.model_path, "-f", wav, "-oj", "-ojf", "-of", base, "-np", "-mc", "0"], check=True, capture_output=True, text=True)

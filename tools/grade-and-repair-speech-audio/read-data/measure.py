@@ -13,6 +13,9 @@ import subprocess
 import numpy as np
 import soundfile as sf
 from scipy.signal import welch
+import sys
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 FRAME = 0.02
 HOP = 0.01
@@ -26,7 +29,7 @@ def read_mono(path):
 
 def loudness(path):
     p = subprocess.run(
-        ["ffmpeg", "-nostats", "-i", path, "-af", "loudnorm=print_format=json", "-f", "null", "-"],
+        [FFMPEG, "-nostats", "-i", path, "-af", "loudnorm=print_format=json", "-f", "null", "-"],
         capture_output=True, text=True,
     )
     m = re.search(r"\{[^{}]*input_i[^{}]*\}", p.stderr, re.S)

@@ -24,6 +24,9 @@ the same way), so both hold the same floor from the same row.
 import subprocess
 
 import numpy as np
+import sys
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 BAND_LOW = 0.05
 
@@ -130,7 +133,7 @@ def frames(source, times, chain, width, height, colour=False):
     ffmpeg chain, which must end at width x height"""
     out, n = [], width * height * (3 if colour else 1)
     for t in times:
-        raw = subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-ss', f'{t:.3f}', '-i', str(source), '-frames:v', '1', '-an', '-vf',
+        raw = subprocess.run([FFMPEG, '-nostdin', '-v', 'error', '-ss', f'{t:.3f}', '-i', str(source), '-frames:v', '1', '-an', '-vf',
                               f"{chain},format={'rgb24' if colour else 'gray'}", '-f', 'rawvideo', '-'], capture_output=True, check=True).stdout
         if len(raw) < n:
             raise RuntimeError(f'no picture of {source} at {t:.3f} s')

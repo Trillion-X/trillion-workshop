@@ -4,8 +4,10 @@
 // the workspace builder; this file only adds screens to its `screens` map.
 //
 // PURPOSE
-//   The guide screens in the signed-in workspace. Each one reads its description from the Worker
-//   (GET /work/api/screens/<name>, built in src/account-screens.mjs from this person's real facts) and draws it with the
+//   The guide screens in the signed-in workspace. Each one reads its description through tools:run as the signed-in
+//   person (decision dec8-d6-screen-reads-20261210): the one describing tool guide-page.json names
+//   (tool:describe-a-screen-from-its-reads) finds the screen by its name in its owner's catalogue and runs that screen's
+//   reads over this person's real facts. It draws the description with the
 //   shared guide (tools/ui/show/coss/guide.tsx). Pressing an action does what its DATA says: open another screen in
 //   the workspace, open a page (copying words is the guide's own copy button), hand a job to the person's own AIs (src/workspace/queue-job.ts), or send a
 //   request whose answer says what happened next.
@@ -35,7 +37,8 @@ import { loadScreen } from '../../../../ui/show/screen-state';
 import { notify } from '../../../../ui/show/coss/notifications';
 import { PLACEABLE_SURFACE_MIME } from '../../../../ui/show/placeable-surface-intent/placeable-surface-intent';
 import surfaces from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
-import { postJson, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { postJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import guidePage from './guide-page.json';
 import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { AI_WORK, onStoreChange } from '../../../../records-door/show/store-changes';
 import { queuedJobDone, sendQueuedJob } from '../../../../turn-a-button-press-like-ask-my-ai/show/workspace/queue-job';
@@ -78,7 +81,7 @@ function announce(said: GuideDescription['announce']) {
 
 /** One guide screen; which one is its surface row's DATA (`surface_input.screen` in src/workspace/surfaces.json), so a
  *  new guide screen is one row there and one description in src/account-screens.mjs. Any other text in the input
- *  (a decision's `id`) is passed to the Worker as the description's query. */
+ *  (a decision's `id`) is passed to the describing tool as the description's query. */
 export function mountGuideScreen(element: HTMLElement, props: { surfaceInput?: Record<string, unknown> }): () => void {
   const { screen, ...given } = surfaceInputWithoutPlacement(props.surfaceInput);
   const name = typeof screen === 'string' ? screen : '';
@@ -87,7 +90,6 @@ export function mountGuideScreen(element: HTMLElement, props: { surfaceInput?: R
   // is read at one address wherever it opens, which the page can read ahead and keep (first-answers.json screens).
   const asked = new Map(Object.entries(given).filter((entry): entry is [string, string] => typeof entry[1] === 'string'));
   const configurations = {source: recordConfigurationSource({accessCode: asked.get('access_code')}), initialId: asked.get('configuration'), sharedCode: asked.get('shared_configuration'), sharedOffer: asked.get('shared_offer')};
-  const query = () => (asked.size ? `?${new URLSearchParams([...asked])}` : '');
   // A narrowed screen's Show all: the same screen, read again in place without what narrowed it (`show_*`).
   const widen = () => { for (const field of [...asked.keys()]) if (field.startsWith('show_')) asked.delete(field); void loaded.reload(); };
   let guide: ReturnType<typeof mountGuide> | null = null;
@@ -106,11 +108,15 @@ export function mountGuideScreen(element: HTMLElement, props: { surfaceInput?: R
   // A failure with nothing kept still fails.
   let kept: (GuideDescription & { refresh_at?: number }) | null = null;
   const holdsLastGood = own?.keeps_last_good_answer === true;
+  // The browser facts a screen's reads bind (the address it is opened at, the asking browser), named in guide-page.json.
+  const browserFacts: Record<string, string> = { origin: location.origin, user_agent: navigator.userAgent };
+  const browser = Object.fromEntries(Object.entries(guidePage.browser).map(([field, fact]) => [field, browserFacts[fact] ?? '']));
+  const describe = async () => (await runWorkshopTool<GuideDescription & { refresh_at?: number }>(guidePage.describe_with,
+    { screen: name, query: Object.fromEntries(asked), browser })).result as GuideDescription & { refresh_at?: number };
   const readScreen = async (): Promise<GuideDescription & { refresh_at?: number }> => {
-    const url = `/work/api/screens/${encodeURIComponent(name)}${query()}`;
-    if (!holdsLastGood) return readJson<GuideDescription & { refresh_at?: number }>(url);
+    if (!holdsLastGood) return describe();
     let next: (GuideDescription & { refresh_at?: number }) | null;
-    try { next = await readJson<GuideDescription & { refresh_at?: number }>(url); } catch (error) { if (kept) return kept; throw error; }
+    try { next = await describe(); } catch (error) { if (kept) return kept; throw error; }
     const shown = heldGetStarted(kept, next);
     if (!shown) throw new Error(`${name} answered nothing`);
     kept = shown;

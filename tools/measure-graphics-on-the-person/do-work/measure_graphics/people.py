@@ -11,13 +11,16 @@ import subprocess
 
 import cv2
 import numpy as np
+import sys
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[3] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 FACE_KEYPOINTS = (0, 1, 2, 3, 4)  # COCO: nose, left eye, right eye, left ear, right ear
 MASKS_DIR = 'masks'
 
 
 def _frames(clean, width, height):
-    proc = subprocess.Popen(['ffmpeg', '-v', 'error', '-i', clean, '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-'],
+    proc = subprocess.Popen([FFMPEG, '-v', 'error', '-i', clean, '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-'],
                             stdout=subprocess.PIPE)
     size = width * height * 3
     index = 0

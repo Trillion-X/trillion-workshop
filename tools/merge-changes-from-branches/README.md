@@ -48,12 +48,23 @@ The algebra is pure: rows, bytes and tools are reached only through the hooks th
 offer-changes keeps its own held-equal tests (`test/classify.test.ts`, `test/golden.test.ts`) through its two re-export files
 `read-data/classify.ts` and `read-data/merge-text.ts`, which hold no logic.
 
+## The lineage every recorded version carries
+
+A version made by `record` has `note.piece_id` (the row of the kind and fact in `read-data/names.json` `lineage.piece`, a `piece`
+row whose `timeline` fact names the thing; null when none does), `note.continued_from` (its parent, null for a thing's first) and
+`note.operations_identity` (the identity its file map holds at `<folder>/plans/<ref>.json` for the ref it was recorded on; null when
+the map holds none; refused when two folders hold one). The tool writes them, so a writer that passes no note (the forehand short's
+v33 and v34 on Dec 10 2026 were kept with `{}`) still has them; a fact the tool cannot know (null) leaves the caller's own.
+`grade_rule:a-later-cut-of-a-piece-names-its-parent-and-operations` reads `note.operations_identity`.
+
 ## Accepted releases, delivery variants and experiments
 
 A thing that is delivered keeps three kinds of refs beside `main`, all governed by `ref_rule` rows of its owner (One History plan V5,
 Dec 9 2026). `release/accepted/<the 8 hex after 1f: of the version>` is made once by `branch` from the accepted version and is
 frozen by `ref_rule:*:release-accepted-is-frozen` (`movers: []`, `undo: revert`): a record, move, merge or undo of it is refused
-and writes nothing. `variant/<shape>` (another aspect or length) is a long-lived line: `ref_rule:*:main-never-takes-a-variant`
+and writes nothing. On creation, `branch` applies the matching owner rows' `checks` for each destination ref. SQL checks use the
+same statement that creates the refs. A failed check creates none of the requested refs. Branch checks can also use `$run` to
+name the run that requested the branch. `variant/<shape>` (another aspect or length) is a long-lived line: `ref_rule:*:main-never-takes-a-variant`
 refuses a move of main to a variant's head (a fast-forward) or to a merge whose `note.from` names a variant. `try/<name>` is an
 experiment: merged into main when it wins, otherwise left unmerged. `test/operations.test.ts` proves the two rows' exact facts.
 

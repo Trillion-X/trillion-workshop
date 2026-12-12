@@ -18,7 +18,10 @@
 //      pg_advisory_xact_lock of the source (up to names.json lost_race_attempts); with `expected` given it answers `stale`
 //      with what was expected and what was found.
 //   3. Every write names what it read: the statement's detail holds `expected` (the told number read), the actor, the run, the
-//      why and the checks that guarded it; a version's note holds the rule rows that merged it.
+//      why and the checks that guarded it; a version's note holds the rule rows that merged it. A recorded version's note also
+//      holds its lineage, made by this tool and never left to the caller: piece_id (the row that names the thing as its timeline,
+//      read-data/names.json lineage.piece), continued_from (its parent) and operations_identity (the identity of the operations
+//      file its file map keeps for the ref it was recorded on, at <folder>/<lineage.plans_folder>/<ref>.json), null where none.
 //   4. A merge never spans databases and never lands a conflict: content still holding a `$conflict` (versions.open_conflicts,
 //      also for markers a merge carried over) is kept on `conflict/<into>/<id8>` and the into ref does not move. A resolved
 //      version whose parents are the same heads is landed by the next merge of those heads.
@@ -153,10 +156,11 @@ function refStateOf(row: Row): RefState {
 }
 
 /**
- * What a record needs from the owner database, in one round trip: the ref's state, its head version, the thing's kind
- * and the owner's rule rows. Each round trip through the engine's door costs seconds, so a record reads once.
+ * What a record needs from the owner database, in one round trip: the ref's state, its head version, the thing's kind, the
+ * piece that names the thing as its timeline and the owner's rule rows. Each round trip through the engine's door costs seconds,
+ * so a record reads once.
  */
-async function readForRecord(io: Io, database: string, thing: string, ref: string): Promise<{ state: RefState; head: (Version & Row) | undefined; thingKind: string | null; ownerRules: Row[] }> {
+async function readForRecord(io: Io, database: string, thing: string, ref: string): Promise<{ state: RefState; head: (Version & Row) | undefined; thingKind: string | null; pieceId: string | null; ownerRules: Row[] }> {
   const row = (await read(io, database, `with st as (${REF_STATE_SQL}
     from (select $1::text as src, $2::text as ref) as s
     left join public.ref_heads h on h.source = s.src
@@ -165,11 +169,12 @@ async function readForRecord(io: Io, database: string, thing: string, ref: strin
       (select row_to_json(v) from (select id, thing, kind, content, parents, generation, made_by, made_by_run, note, open_conflicts
         from public.versions where id = (select head from st)) as v) as head,
       (select kind from public.things where id = $3) as thing_kind,
+      (select id from public.things where kind = $5 and facts ->> $6 = $3 order by id limit 1) as piece_id,
       coalesce((select json_agg(r order by r.id) from (select id, kind, head, facts from public.things
         where kind = any($4::text[]) and state <> 'retired') as r), '[]') as rules
-    from st`, [sourceOf(thing, ref), ref, isThingsRow(thing) ? thing : null, [NAMES.rule_kinds.merge, NAMES.rule_kinds.ref]]))[0] ?? {};
+    from st`, [sourceOf(thing, ref), ref, isThingsRow(thing) ? thing : null, [NAMES.rule_kinds.merge, NAMES.rule_kinds.ref], NAMES.lineage.piece.kind, NAMES.lineage.piece.fact]))[0] ?? {};
   return { state: refStateOf(row.state ?? { ref, source: sourceOf(thing, ref), last_told: '0' }), head: row.head ?? undefined,
-    thingKind: row.thing_kind ?? null, ownerRules: row.rules ?? [] };
+    thingKind: row.thing_kind ?? null, pieceId: row.piece_id ?? null, ownerRules: row.rules ?? [] };
 }
 
 /** The graph of every version the heads descend from (ids, parents, generation, kind). */
@@ -483,6 +488,32 @@ async function tellOnly(io: Io, database: string, thing: string, ref: string, ch
 
 type Ask = Row & { op: string; database: string; thing: string; by: string };
 
+/**
+ * The three facts every recorded version carries (grade_rule:a-later-cut-of-a-piece-names-its-parent-and-operations, T20-06), made
+ * here in the one place that records a version so no workflow has to remember them: the piece that names the thing as its
+ * timeline (null when none does), the version this one continues (null for a thing's first), and the identity of the operations
+ * file the version's file map keeps for the ref it is recorded on, at <folder>/<plans_folder>/<ref>.json (null when the map
+ * holds none; a map holding the same ref's file in two folders cannot say which operations made this version, so it is refused).
+ */
+function lineageOf(thing: string, ref: string, parents: string[], content: Json, pieceId: string | null): Row {
+  const files = (content as Row | null)?.files;
+  const suffix = `${NAMES.lineage.plans_folder}/${ref}.json`;
+  const named = files && !Array.isArray(files) && typeof files === 'object'
+    ? Object.keys(files).filter(key => key === suffix || key.endsWith(`/${suffix}`)) : [];
+  if (named.length > 1) {
+    throw new Error(`${thing}'s files hold the operations of ${ref} in ${named.length} places (${named.join(', ')}); a version names one operations file.`);
+  }
+  const identity = named.length === 1 ? (files as Row)[named[0]] : null;
+  return { piece_id: pieceId, continued_from: parents[0] ?? null, operations_identity: typeof identity === 'string' ? identity : null };
+}
+
+/** A caller's note with the lineage: a fact the tool knows replaces the caller's; one it does not know leaves the caller's. */
+function noteWithLineage(given: Json | undefined, lineage: Row): Row {
+  const note: Row = given === undefined || given === null ? {} : typeof given === 'object' && !Array.isArray(given) ? { ...given } : { why: given };
+  for (const [key, value] of Object.entries(lineage)) if (value !== null || !(key in note)) note[key] = value;
+  return note;
+}
+
 async function opRecord(ask: Ask, io: Io): Promise<Answer> {
   const ref = ask.ref ?? NAMES.default_ref;
   const known = await readForRecord(io, ask.database, ask.thing, ref);
@@ -545,7 +576,8 @@ async function opRecord(ask: Ask, io: Io): Promise<Answer> {
     return { status: 'stale', thing: ask.thing, ref, stale: { expected: state.sequence, found: state.sequence, found_head: state.head, parent: ask.parent }, wrote: { versions: 0, statements: 0, rows: 0 } };
   }
   const parents = state.head ? [state.head] : [];
-  const version: Version = { id: versionId(ask.thing, kind, content, parents), thing: ask.thing, kind, content, parents, note: ask.note ?? {} };
+  const version: Version = { id: versionId(ask.thing, kind, content, parents), thing: ask.thing, kind, content, parents,
+    note: noteWithLineage(ask.note, lineageOf(ask.thing, ref, parents, content, known.pieceId)) };
   if (state.head && head && versionId(ask.thing, kind, content, head.parents) === state.head) {
     if (review !== undefined && !isDeepStrictEqual(review, (head.note as Row | undefined)?.review)) {
       return { status: 'refused', thing: ask.thing, ref, refused: { why: 'That saved version has a different review note.' } };
@@ -571,37 +603,74 @@ async function headOf(io: Io, database: string, thing: string, name: string): Pr
  * transaction (a statement per name passed run-sql's limit of 200 statements at 200 names); a name another actor made
  * meanwhile is not made here, and the answer counts only the refs this statement made.
  */
-function branchStatement(ask: Ask, names: string[], from: string): { sql: string; params: Json[] } {
-  const detail = { by: ask.by, run: ask.run ?? null, expected: 0, from: ask.from };
+function branchStatement(ask: Ask, names: string[], from: string, guards: { checks: Check[]; values: Row }[]): { sql: string; params: Json[]; sqlChecks: Check[] } {
+  const gates = [...new Set(guards.flatMap(guard => guard.checks.map(check => check.check)))];
+  const detail = { by: ask.by, run: ask.run ?? null, expected: 0, from: ask.from, ...(gates.length ? { gates } : {}) };
   const mentions = [{ role: 'thing', scheme: 'thing', value: ask.thing }, { role: 'actor', scheme: 'actor', value: ask.by },
     { role: 'version', scheme: 'version', value: from }];
+  const params: Json[] = [names.map(name => sourceOf(ask.thing, name)), names, toldOf(1), JSON.stringify(from), JSON.stringify(detail),
+    NAMES.meanings.made ?? null, from, JSON.stringify(mentions), ask.thing];
+  const failures: string[] = [];
+  const sqlChecks: Check[] = [];
+  for (const { checks, values } of guards) {
+    for (const check of checks) {
+      if (check.runner !== 'sql') continue;
+      const bound = bindNamed(check.spec, values, params.length);
+      params.push(...bound.params);
+      failures.push(`select ${sqlChecks.length} as check_index, to_jsonb(f) as evidence from (${bound.sql}) f`);
+      sqlChecks.push(check);
+    }
+  }
+  const failedChecks = failures.length ? `failed_checks as materialized (${failures.join(' union all ')}),` : '';
   return {
-    sql: `with made as (
+    sql: `with ${failedChecks} made as (
         insert into public.statements (source, told, place, change, at, key, before, after, detail, meaning)
         select s.src, $3, '${NAMES.place}', 'made', now(), s.ref, null, $4::jsonb, $5::jsonb, $6
         from unnest($1::text[], $2::text[]) as s(src, ref)
-        where exists (select 1 from public.versions where id = $7)
+        where exists (select 1 from public.versions where id = $7 and thing = $9)
+          ${failures.length ? 'and not exists (select 1 from failed_checks)' : ''}
         on conflict (source, told) do nothing
         returning id),
       mentioned as (
         insert into public.mentions (statement, role, scheme, value)
         select made.id, m.role, m.scheme, m.value from made, jsonb_to_recordset($8::jsonb) as m(role text, scheme text, value text)
         on conflict do nothing returning 1)
-      select (select count(*) from made) as made, (select count(*) from mentioned) as mentions`,
-    params: [names.map(name => sourceOf(ask.thing, name)), names, toldOf(1), JSON.stringify(from), JSON.stringify(detail),
-      NAMES.meanings.made ?? null, from, JSON.stringify(mentions)],
+      select (select count(*) from made) as made, (select count(*) from mentioned) as mentions
+      ${failures.length ? ', (select jsonb_agg(evidence) from failed_checks where check_index = (select min(check_index) from failed_checks)) as failing, (select min(check_index) from failed_checks) as check_index' : ''}`,
+    params,
+    sqlChecks,
   };
 }
 
 async function opBranch(ask: Ask, io: Io): Promise<Answer> {
-  const from = await headOf(io, ask.database, ask.thing, ask.from);
-  if (!from) return { status: 'refused', thing: ask.thing, refused: { why: `${ask.from} names no version of ${ask.thing}.` } };
+  const exact = /^1f:[0-9a-f]{64}$/.test(ask.from);
+  const from = exact ? ask.from : (await readRefs(io, ask.database, ask.thing, [ask.from])).get(ask.from)?.head;
+  const version = from && (await read(io, ask.database, 'select kind from public.versions where id = $1 and thing = $2', [from, ask.thing]))[0];
+  if (!version) return { status: 'refused', thing: ask.thing, refused: { why: `${ask.from} names no version of ${ask.thing}.` } };
   const names: string[] = ask.names ?? [];
-  const states = await readRefs(io, ask.database, ask.thing, names);
+  const [states, rules] = await Promise.all([
+    readRefs(io, ask.database, ask.thing, names),
+    readRules(io, ask.database, ask.rules_from),
+  ]);
   const taken = names.filter(name => states.get(name)!.sequence > 0);
   if (taken.length > 0) return { status: 'refused', thing: ask.thing, refused: { why: `These refs already exist: ${taken.join(', ')}. Move them instead.` } };
-  const [answer] = await transaction(io, ask.database, [branchStatement(ask, names, from)]);
-  const made = Number(answer.rows[0]?.made ?? 0);
+  const guarded = names.map(ref => ({ ref, checks: checksOf(rules.ref(version.kind, ref)) })).filter(({ checks }) => checks.length);
+  const content = guarded.length ? (await readVersions(io, ask.database, [from])).get(from)?.content : undefined;
+  const guards = guarded.map(({ ref, checks }) => ({
+    checks, values: { merged: from, merged_content: JSON.stringify(content), thing: ask.thing, ref, by: ask.by, run: ask.run ?? null },
+  }));
+  for (const { checks, values } of guards) {
+    const refused = await outsideChecks(io, checks, values);
+    if (refused) return { status: 'refused', thing: ask.thing, refused };
+  }
+  const { sqlChecks, ...statement } = branchStatement(ask, names, from, guards);
+  const [answer] = await transaction(io, ask.database, [statement]);
+  const result = answer.rows[0];
+  if (result?.check_index != null) {
+    const check = sqlChecks[result.check_index];
+    return { status: 'refused', thing: ask.thing, refused: { why: check.why, rule: check.rule, check: check.check, failing: result.failing } };
+  }
+  const made = Number(result?.made ?? 0);
   return {
     status: made === names.length ? 'done' : 'stale', thing: ask.thing, version: from, refs: names, sequence: 1,
     wrote: { versions: 0, statements: made, rows: 0 },

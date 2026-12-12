@@ -95,7 +95,10 @@ writeFileSync(join(folder,name+'.js'),'export function initSync() { return '+JSO
     child.stdout.on('data', bytes => { output += bytes; });
     child.stderr.on('data', bytes => { output += bytes; });
     const ended = new Promise(resolve => child.on('close', (code, signal) => resolve({ code, signal, output })));
-    const timer = setTimeout(() => child.kill('SIGTERM'), 30000);
+    // A guard against a build that never ends, not a speed budget: one build starts about thirty stand-in programs
+    // (cargo, wasm-bindgen, git), and on this Mac each start of a new script in a temp folder took 1 to 3 s while the system
+    // checked it (106 s for one build at a load of 15, Dec 10 2026), so 30 s stopped builds that were working.
+    const timer = setTimeout(() => child.kill('SIGTERM'), 600000);
     ended.finally(() => clearTimeout(timer));
     children.push({ child, ended });
     return { child, ended };

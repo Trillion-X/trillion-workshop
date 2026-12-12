@@ -24,6 +24,7 @@ import { stopReading } from './head.mjs';
 import { loadHead } from './play-an-edit.mjs';
 import { renderSpine } from './preview-segments.mjs';
 import { previewEdit } from './recipe.mjs';
+import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 
 export const SSIM_THRESHOLD = 0.97;
 const refuse = message => { throw new Error(message); };
@@ -33,7 +34,7 @@ export function spanSimilarity(preview, render, start, seconds, run = spawnSync)
   const end = start + seconds;
   const trim = input => `[${input}:v]trim=start=${start}:end=${end},setpts=PTS-STARTPTS[v${input}]`;
   // ffmpeg prints the SSIM summary on standard error.
-  const done = run('ffmpeg', ['-hide_banner', '-nostats', '-i', preview, '-i', render, '-lavfi', `${trim(0)};${trim(1)};[v0][v1]ssim`, '-f', 'null', '-'], { encoding: 'utf8', maxBuffer: 1 << 24 });
+  const done = run(FFMPEG, ['-hide_banner', '-nostats', '-i', preview, '-i', render, '-lavfi', `${trim(0)};${trim(1)};[v0][v1]ssim`, '-f', 'null', '-'], { encoding: 'utf8', maxBuffer: 1 << 24 });
   return parseSsim(String(done.stderr ?? ''));
 }
 

@@ -9,6 +9,9 @@ import subprocess
 from . import jsonio
 from .ctx import Context
 from .checks.bridge import sentences
+import sys
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[3] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 TILES = 16
 
@@ -27,7 +30,7 @@ def pack_one(preview, cfg, out_dir, rules, cache_dir=None):
     for old in glob.glob(os.path.join(out_dir, 'sheet-*.jpg')):
         os.unlink(old)
     vf = ("fps=1,scale=480:-1,drawtext=text='%{pts\\:hms}':x=6:y=6:fontsize=22:fontcolor=white:box=1:boxcolor=black@0.6,tile=4x4")
-    subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-i', preview, '-vf', vf, '-q:v', '4', os.path.join(out_dir, 'sheet-%02d.jpg')], check=True)
+    subprocess.run([FFMPEG, '-nostdin', '-v', 'error', '-i', preview, '-vf', vf, '-q:v', '4', os.path.join(out_dir, 'sheet-%02d.jpg')], check=True)
     ctx = Context(preview, {}, cfg, cache_dir=cache_dir)
     with open(os.path.join(out_dir, 'transcript.txt'), 'w') as f:
         f.write(transcript(ctx.preview_words()) + '\n')

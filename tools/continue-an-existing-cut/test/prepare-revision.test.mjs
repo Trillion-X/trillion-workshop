@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { applyEditOperations, carriedOver, continueByOperations, deriveRevision, identityOfEntry, identityOfFile, planCompanions, prepareRevision, refuseWhatThePersonDidNotAsk, renderFinalOfRevision, renderFinalOfVersion, revisionCompanions, timelineOfEdit } from '../do-work/prepare-revision.mjs';
+import { applyEditOperations, carriedOver, continueByOperations, deriveRevision, identityOfEntry, identityOfFile, makeVersionFromHead, planCompanions, prepareRevision, refuseWhatThePersonDidNotAsk, renderFinalOfRevision, renderFinalOfVersion, revisionCompanions, timelineOfEdit } from '../do-work/prepare-revision.mjs';
 import { jsonDigest, prepare } from '../do-work/continue-cut.mjs';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { readMadeFrom, recordMadeFrom } from '../../content-identity/read-data/made-from.mjs';
@@ -279,6 +279,7 @@ function savedEdit(at) {
   };
 }
 const textOf = value => JSON.stringify(value);
+const TAKE = '1f:' + 'c'.repeat(64);
 
 test('an operation list that changes only span 3 leaves every other span, narration row and field the same bytes', t => {
   const at = opsFolder(t), base = savedEdit(at), baseFile = join(at, 'prior-edit.json'), ops = join(at, 'ops.json');
@@ -511,27 +512,75 @@ test('add-placement lays music or an effect as a placement of its own with its r
 
 test('remove-narration-range takes a breath out of the middle of a row as two rows of the same file, or trims a row at either end', t => {
   const at = opsFolder(t), base = savedEdit(at);
-  base.audio_graph.narration[1] = { ...base.audio_graph.narration[1], start: 3, in: 0.5, out: 6.5 };
-  const split = applyEditOperations(base, [{ op: 'remove-narration-range', row: 1, from: 5, to: 5.4, why: 'The breath between so and then.' }]);
+  // the row plays its recording from 10.5 s (its own in, 0.5 s of its file); the recording's saved words leave every range below in a pause
+  base.audio_graph.narration[1] = { ...base.audio_graph.narration[1], start: 3, in: 0.5, out: 6.5, recording: { identity: TAKE, in: 10.5 } };
+  const words = { [TAKE]: [['so', 10.9, 11.4], ['then', 11.8, 12.4], ['part', 13, 13.4], ['one', 13.8, 16]].map(([text, start, end]) => ({ text, start, end })) };
+  const apply = (edit, ops) => applyEditOperations(edit, ops, { words });
+  const split = apply(base, [{ op: 'remove-narration-range', row: 1, from: 5, to: 5.4, why: 'The breath between so and then.' }]);
   const rows = split.edl.audio_graph.narration;
   assert.equal(rows.length, 3);
   assert.deepEqual([rows[1].start, rows[1].in, rows[1].out], [3, 0.5, 2.5]);
   assert.deepEqual([rows[2].start, rows[2].in, rows[2].out], [5.4, 2.9, 6.5]);
   assert.equal(rows[2].name, 'Part 1.');
   assert.deepEqual(rows[0], base.audio_graph.narration[0]);
-  const head = applyEditOperations(base, [{ op: 'remove-narration-range', row: 1, from: 3, to: 3.3, why: 'A sound before the first word.' }]).edl.audio_graph.narration[1];
+  const head = apply(base, [{ op: 'remove-narration-range', row: 1, from: 3, to: 3.3, why: 'A sound before the first word.' }]).edl.audio_graph.narration[1];
   assert.deepEqual([head.start, head.in, head.out], [3.3, 0.8, 6.5]);
-  const tail = applyEditOperations(base, [{ op: 'remove-narration-range', row: 1, from: 8.7, to: 9, why: 'A breath after the last word.' }]).edl.audio_graph.narration;
+  const tail = apply(base, [{ op: 'remove-narration-range', row: 1, from: 8.7, to: 9, why: 'A breath after the last word.' }]).edl.audio_graph.narration;
   assert.equal(tail.length, 2);
   assert.ok(Math.abs(tail[1].out - 6.2) < 1e-9);
-  const refuses = (ops, pattern) => assert.throws(() => applyEditOperations(base, ops), pattern);
+  const refuses = (ops, pattern) => assert.throws(() => apply(base, ops), pattern);
   refuses([{ op: 'remove-narration-range', row: 1, from: 2, to: 4, why: 'w' }], /a range inside/);
   refuses([{ op: 'remove-narration-range', row: 1, from: 3, to: 9, why: 'w' }], /remove it with remove-narration/);
   refuses([{ op: 'remove-narration-range', row: 0, from: 0.1, to: 0.2, why: 'w' }], /names no out/);
   // a second breath in the same words is taken from the row that now plays them (the split's second row)
-  const twice = applyEditOperations(base, [{ op: 'remove-narration-range', row: 1, from: 4, to: 4.2, why: 'a' }, { op: 'remove-narration-range', row: 2, from: 6, to: 6.2, why: 'b' }]).edl.audio_graph.narration;
+  const twice = apply(base, [{ op: 'remove-narration-range', row: 1, from: 4, to: 4.2, why: 'a' }, { op: 'remove-narration-range', row: 2, from: 6, to: 6.2, why: 'b' }]).edl.audio_graph.narration;
   assert.deepEqual(twice.slice(1).map(r => [r.start, r.in, r.out]), [[3, 0.5, 1.5], [4.2, 1.7, 3.5], [6.2, 3.7, 6.5]]);
   refuses([{ op: 'remove-narration-range', row: 1, from: 4, to: 4.2, why: 'a' }, { op: 'remove-narration-range', row: 1, from: 6, to: 6.2, why: 'b' }], /a range inside the 3-4 s/);
+});
+
+// The forehand short's recording C2979, its saved words around the row that says "...the racket tip drags" (Parakeet word times).
+const C2979 = '1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2';
+const C2979_WORDS = [['hips', 12.24, 12.4], ['tug,', 12.4, 12.76], ['the', 13.32, 13.38], ['arm,', 13.38, 13.7], ['the', 13.76, 13.84], ['arm', 13.84, 14.08],
+  ['tugs,', 14.08, 14.46], ['the', 14.6, 14.92], ['racket', 14.92, 15.18], ['tip,', 15.18, 15.46], ['and', 15.56, 15.6], ['the', 15.6, 15.66],
+  ['racket', 15.66, 15.88], ['tip', 15.88, 16.08], ['drags,', 16.08, 16.58], ['and', 16.98, 17.22], ['the', 17.22, 17.32]].map(([text, start, end]) => ({ text, start, end }));
+// A 4.6 s file of that recording from 12.05 s (the cutter's C2979_12.20_16.65.wav, with its handles), laid as the v30 edit laid it, here
+// played to 15.5 s of the recording, the pause after "tip,".
+function draggedRow(t) {
+  const at = opsFolder(t), base = savedEdit(at), wav = join(at, 'C2979_12.20_16.65.wav');
+  execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=mono', '-t', '4.6', wav]);
+  const file = { path: wav, identity: identityOfFile(wav) };
+  base.audio_graph.narration[1] = { artifact: wav, artifact_identity: file.identity, start: 11.8333, in: 0.005, out: 3.45, name: 'hips tug, the arm, the arm tugs, the racket tip,', recording: { identity: C2979, in: 12.055 } };
+  return { base, file, words: { [C2979]: C2979_WORDS } };
+}
+
+test('a narration boundary inside a saved word is refused, naming the word: the v30 row that ended at 16.47 s of its recording said "drag"', t => {
+  const { base, file, words } = draggedRow(t);
+  // v30's own operation (ops-cuts-final.json of run 1796865044): the same file, in 0.005, out 4.42 -> 16.47 s of C2979, inside "drags," (16.08-16.58)
+  const v30 = { op: 'replace-narration', row: 1, artifact: file.path, artifact_identity: file.identity, text: 'hips tug, the arm, the arm tugs, the racket tip, and the racket tip drags', start: 11.8333, in: 0.005, out: 4.42, why: 'Cuts and splice.' };
+  assert.throws(() => applyEditOperations(base, [v30], { words }), /out cuts the word "drags," \(16.08-16.58 s of its recording, the cut at 16.47 s\)/);
+  // a range taken out of the row that starts inside "racket" is refused the same way
+  assert.throws(() => applyEditOperations(base, [{ op: 'remove-narration-range', row: 1, from: 14.77, to: 15, why: 'w' }], { words }), /from cuts the word "racket"/);
+  // a row whose recording's words are not saved takes no boundary at all
+  assert.throws(() => applyEditOperations(base, [v30]), /ops\[0\]\.in: operations.words_folder holds no <clip>.words.json naming it/);
+});
+
+test('narration addressed by its words is cut in the pauses between them: the whole line through "drags," and the repeated "the arm," taken out', t => {
+  const { base, file, words } = draggedRow(t);
+  const line = { op: 'replace-narration', row: 1, artifact: file.path, artifact_identity: file.identity, text: 'hips tug, the arm, the arm tugs, the racket tip, and the racket tip drags', start: 11.8333,
+    words: { first: 0, last: 14, text: 'hips tug, the arm, the arm tugs, the racket tip, and the racket tip drags,' }, why: 'The whole line, its last word whole.' };
+  const row = applyEditOperations(base, [line], { words }).edl.audio_graph.narration[1];
+  // in: the file's start (no word before "hips" in it); out: the middle of the pause after "drags," (16.58 to 16.98), 16.78 s of C2979, 4.73 s of the file
+  assert.equal(row.in, 0);
+  assert.ok(Math.abs(row.out - 4.6) < 1e-6, `the file ends at 4.6 s, before the pause's middle: out ${row.out}`);
+  assert.deepEqual(row.recording, { identity: C2979, in: 12.05 });
+  // the words must say what the op says they say
+  assert.throws(() => applyEditOperations(base, [{ ...line, words: { first: 0, last: 13, text: 'hips tug, the arm, the arm tugs, the racket tip, and the racket tip drags' } }], { words }), /say "hips tug, .* tip", not/);
+  // the first "the arm," out of the row as it stands: from the middle of the pause after "tug," to the middle of the pause before "the arm tugs,"
+  const kept = applyEditOperations(base, [{ op: 'remove-narration-range', row: 1, words: { first: 2, last: 3, text: 'the arm,' }, why: 'The repeated words.' }], { words }).edl.audio_graph.narration;
+  const [head, tail] = [kept[1], kept[2]];
+  assert.ok(Math.abs(head.recording.in + (head.out - head.in) - (12.76 + 13.32) / 2) < 1e-6, 'the head stops in the pause after "tug,"');
+  assert.ok(Math.abs(tail.recording.in - (13.7 + 13.76) / 2) < 1e-6, 'the tail starts in the pause before "the arm tugs,"');
+  assert.ok(Math.abs(tail.start - (11.8333 + (13.7 + 13.76) / 2 - 12.055)) < 1e-6, 'the tail plays where it played');
 });
 
 test('a wrong identity, unknown span or field, missing why, a span named twice or a changed prior edit refuse before anything is written', t => {
@@ -552,6 +601,35 @@ test('a wrong identity, unknown span or field, missing why, a span named twice o
   assert.equal(existsSync(join(out, 'edit.json')), false);
 });
 
+test('change-grade sets the grade chain of a clip span or of one cell of a split, and nothing else', t => {
+  const at = opsFolder(t), base = savedEdit(at);
+  const LUT = 'format=gbrp16le,lut3d=file=grade/look.cube';
+  base.spine.segments[1].grade = LUT;
+  base.spine.segments.splice(0, 1, { id: '01:stacked', kind: 'split', layout: 'v', duration: 2, frames: 60, speed: 0.5,
+    sources: [{ source: join(at, 'top.mp4'), in: 1, out: 2, grade: 'hue=s=0' }, { source: join(at, 'a.mp4'), in: 0, out: 1, grade: LUT }] });
+  // a clip span: the cut's LUT chain stays, the adjustment is laid after it
+  const clip = applyEditOperations(base, [{ op: 'change-grade', span: '02', grade: `${LUT},hue=h=6`, why: 'Skin hue into the format range.' }]);
+  assert.equal(clip.edl.spine.segments[1].grade, `${LUT},hue=h=6`);
+  assert.deepEqual({ ...clip.edl.spine.segments[1], grade: LUT }, base.spine.segments[1], 'only the grade changed');
+  assert.deepEqual(clip.changes.map(change => [change.op, change.target]), [['change-grade', { span: '02' }]]);
+  // one cell of a split: the other cell and the split's timing stay the same bytes
+  const cell = applyEditOperations(base, [{ op: 'change-grade', span: '01:stacked', cell: 1, grade: `${LUT},hue=h=6`, why: 'Skin hue into the format range.' }]).edl.spine.segments[0];
+  assert.equal(cell.sources[1].grade, `${LUT},hue=h=6`);
+  assert.deepEqual(cell.sources[0], base.spine.segments[0].sources[0]);
+  assert.deepEqual({ ...cell, sources: base.spine.segments[0].sources }, base.spine.segments[0]);
+  // null removes it
+  assert.equal(Object.hasOwn(applyEditOperations(base, [{ op: 'change-grade', span: '02', grade: null, why: 'w' }]).edl.spine.segments[1], 'grade'), false);
+  const refuses = (ops, pattern) => assert.throws(() => applyEditOperations(base, ops), pattern);
+  refuses([{ op: 'change-grade', span: '02', grade: LUT, why: 'w' }], /changes nothing in the grade of span 02/);
+  refuses([{ op: 'change-grade', span: '03', grade: null, why: 'w' }], /changes nothing/);
+  refuses([{ op: 'change-grade', span: '02', grade: { hue: 6 }, why: 'w' }], /must be the filter chain/);
+  refuses([{ op: 'change-grade', span: '02', grade: ' ', why: 'w' }], /must be the filter chain/);
+  refuses([{ op: 'change-grade', span: '01:stacked', grade: LUT, why: 'w' }], /is a split; name the cell/);
+  refuses([{ op: 'change-grade', span: '01:stacked', cell: 2, grade: LUT, why: 'w' }], /must be a cell of span 01:stacked \(0 to 1\)/);
+  refuses([{ op: 'change-grade', span: '02', cell: 0, grade: LUT, why: 'w' }], /names a cell of a split; span 02 is clip/);
+  refuses([{ op: 'change-grade', span: '02', grade: 'hue=h=6', crop: { w: 1 }, why: 'w' }], /unsupported fields/);
+});
+
 /** The person's render-check limits as far as a render reads them: the seen minimums and how a slowed stretch is told. */
 function seenLimits(at) {
   const file = join(at, 'limits.json');
@@ -561,13 +639,13 @@ function seenLimits(at) {
 
 /** A 3-span vertical fixture at `size` whose first span the operations stack a clip over, with its operations file. A render is
  * measured against seenLimits unless it names its own limits; image_overlays are laid on the prior edit. */
-function renderFixture(t, { size = [90, 160], render, name = 'out', image_overlays }) {
+function renderFixture(t, { size = [90, 160], render, name = 'out', image_overlays, script, voice: said }) {
   const at = opsFolder(t);
   render = render && { limits: seenLimits(at), ...render };
   const make = (file, args) => { execFileSync('ffmpeg', ['-v', 'error', '-y', ...args, join(at, file)]); return { path: join(at, file), identity: identityOfFile(join(at, file)) }; };
   const clip = color => make(`${color}.mp4`, ['-f', 'lavfi', '-i', `color=c=${color}:s=${size[0]}x${size[1]}:r=30:d=1`, '-pix_fmt', 'yuv420p']);
   const [red, green, blue, top] = ['red', 'green', 'blue', 'white'].map(clip);
-  const voice = make('voice.wav', ['-f', 'lavfi', '-i', 'sine=frequency=440:duration=2.5']);
+  const voice = said ? said(at, make) : make('voice.wav', ['-f', 'lavfi', '-i', 'sine=frequency=440:duration=2.5']);
   const base = { encode: { width: size[0], height: size[1], fps: '30/1', crf: 30, preset: 'ultrafast' },
     spine: { segments: [span('01', red.path, 30), span('02', green.path, 30), span('03', blue.path, 30)] },
     audio_graph: { narration: [{ artifact: voice.path, start: 0, name: 'tone' }] },
@@ -575,7 +653,8 @@ function renderFixture(t, { size = [90, 160], render, name = 'out', image_overla
       safe_zone: { x0: 0, x1: size[0], y0: 0, y1: size[1], frame: { width: size[0], height: size[1] }, rows: ['test-fixture-whole-frame'] } } : {}) };
   const baseFile = join(at, 'prior-edit.json'), ops = join(at, 'ops.json');
   writeFileSync(baseFile, JSON.stringify(base));
-  writeFileSync(ops, JSON.stringify(askedFor({ version: 1, piece: 'fixture-piece', kind: 'Video', render,
+  if (script) writeFileSync(join(at, 'script.json'), JSON.stringify({ lines: script }));
+  writeFileSync(ops, JSON.stringify(askedFor({ version: 1, piece: 'fixture-piece', kind: 'Video', render, ...(script ? { script: join(at, 'script.json') } : {}),
     base: { edl: baseFile, edl_identity: identityOfFile(baseFile) },
     ops: [{ op: 'stack', span: '03', position: 'above', clip: { source: top.path, identity: top.identity }, align: { ...ALIGN, search: [0, 1] }, why: 'Stack a clip over span 3 only.' }] })));
   return { at, result: continueByOperations({ heldInFiles: heldByFiles, operationsFile: ops, out: join(at, name), ...contacts(top.path, 0.5, 0.5) }) };
@@ -591,6 +670,34 @@ test('an edit that shows a picture too briefly to see is refused before anything
   assert.equal(result.render_limits.identity, identityOfFile(join(at, 'limits.json')));
   assert.deepEqual(result.shown.map(x => [x.kind, x.id, x.short]), [['graphic', 'arrow-red-up.png', false]]);
   assert.equal(existsSync(join(at, 'brief', 'preview.mp4')), false);
+});
+
+// The render check's limits with the words check (its sections: analysis, word_clip with the word timer's model, final_words with the
+// person's spoken forms, none here).
+function wordLimits(at) {
+  const file = join(at, 'word-limits.json');
+  writeFileSync(file, JSON.stringify({ seen: { shot: 0.5, insert: 1, freeze: 1, slow: 1, graphic: 1, text: 1.5 }, dwell: { slow_below: 0.95, tolerance_s: 0.15 },
+    analysis: { width: 192, height: 108, overlay_width: 480, overlay_height: 270 }, word_clip: { whisper_model: 'auto', spelling_fixes: {} },
+    final_words: { max_differences: 0, spoken_forms: {} } }));
+  return file;
+}
+const SAY = (() => { try { execFileSync('which', ['say']); return true; } catch { return false; } })();
+
+test('a render with a known script is heard against it after apply: a cut that does not say its words is refused, nothing kept', { timeout: 300000 }, t => {
+  // Brian, Dec 9 2026: the v30 cut said "drag" for "drags"; the continuation now hears every render whose script is known
+  const limits = at => wordLimits(at);
+  assert.throws(() => renderFixture(t, { render: { workshop: WORKSHOP, limits: limits(opsFolder(t)) }, script: ['Part one of three.'] }),
+    /The cut does not say its script: "part" not said/);
+});
+
+test('a render that says its script is kept with the words check in its receipt', { timeout: 300000, skip: SAY ? false : 'no say command on this computer to speak the line' }, t => {
+  const spoken = (at, make) => {
+    execFileSync('say', ['-o', join(at, 'spoken.aiff'), 'Part one of three.']);
+    return make('voice.wav', ['-i', join(at, 'spoken.aiff'), '-ar', '48000']);
+  };
+  const { result } = renderFixture(t, { render: { workshop: WORKSHOP, limits: wordLimits(opsFolder(t)) }, script: ['Part one of three.'], voice: spoken });
+  assert.equal(result.status, 'preview_rendered');
+  assert.equal(result.final_words.verdict, 'PASS');
 });
 
 test('a render that names no limits is refused: what it shows would never be measured', t => {
@@ -683,7 +790,9 @@ const twoOverlays = at => {
   base.video_overlays = [{ source_path: media(at, 'overlay.mov', 'old captions').path, start: 0 }, { source_path: media(at, 'badge.mov', 'badge').path, start: 2 }];
   return base;
 };
-const captionLine = (extra = {}) => ({ id: 'cap', type: 'boxed_words', text: 'Do you swing hard', center_x: 540, times: [0.1, 0.4, 0.8, 1.2], ends: [0.4, 0.8, 1.2, 1.6], out: 2, ...extra });
+/** The clip geometry of a cut that fills the frame, as clip_geometry.py writes it, for an operation that draws captions. */
+const wholeFrame = edl => ({ frame: { width: edl.encode?.width ?? 1080, height: edl.encode?.height ?? 1920 }, clips: [{ id: 'whole', at: 0, secs: 7.5, output: { x: 0, y: 0, w: 1080, h: 1920 } }] });
+const captionLine = (extra = {}) => ({ id: 'cap', type: 'boxed_words', text: 'Do you swing hard', times: [0.1, 0.4, 0.8, 1.2], ends: [0.4, 0.8, 1.2, 1.6], out: 2, ...extra });
 /** A Workshop whose overlay renderer writes one file, records what made it and answers as the real one does. */
 function overlayWorkshop(at, body = 'new captions') {
   const entry = join(at, 'workshop/tools/render-a-motion-graphics-overlay/do-work/render_a_motion_graphics_overlay.py');
@@ -717,7 +826,7 @@ test('replace-overlay with captions draws them with the Workshop overlay rendere
   writeFileSync(baseFile, JSON.stringify(base));
   writeFileSync(ops, JSON.stringify(askedFor({ version: 1, piece: 'ep1', kind: 'Video', base: { edl: baseFile, edl_identity: makeHashCodeHexFromBytes(readFileSync(baseFile)) },
     ops: [{ op: 'replace-overlay', overlay: 0, captions: { workshop, ...captionRequest(at) }, why: 'The hook words changed.' }] })));
-  const result = continueByOperations({ heldInFiles: heldByFiles, operationsFile: ops, out });
+  const result = continueByOperations({ heldInFiles: heldByFiles, operationsFile: ops, out, geometryOf: wholeFrame });
   const written = JSON.parse(readFileSync(result.edl.file, 'utf8'));
   assert.equal(written.video_overlays[0].source_path, join(out, 'overlay-0/drawn/overlay.mov'));
   assert.deepEqual(Object.keys(written.video_overlays[0]), ['source_path', 'start']);
@@ -737,7 +846,7 @@ test('the drawn overlay carries the made-from record its renderer wrote, with no
   writeFileSync(ops, JSON.stringify(askedFor({ version: 1, piece: 'ep1', kind: 'Video', base: { edl: baseFile, edl_identity: makeHashCodeHexFromBytes(readFileSync(baseFile)) },
     ops: [{ op: 'replace-overlay', overlay: 0, captions: { workshop, ...captionRequest(at) }, why: 'The hook words changed.' }] })));
   const asked = [];
-  const result = continueByOperations({ heldInFiles: identity => { asked.push(identity); return false; }, operationsFile: ops, out });
+  const result = continueByOperations({ heldInFiles: identity => { asked.push(identity); return false; }, operationsFile: ops, out, geometryOf: wholeFrame });
   const drawn = JSON.parse(readFileSync(result.edl.file, 'utf8')).video_overlays[0].source_path;
   assert.equal(readMadeFrom(drawn).tool, 'tool:render-a-motion-graphics-overlay');
   assert.deepEqual(asked, [], 'a source a tool made is let in from its record; Files is not asked');
@@ -765,15 +874,13 @@ test('a source brought into an edit with no made-from record and not in Files is
   assert.equal(JSON.parse(readFileSync(original.edl.file, 'utf8')).video_overlays[0].source_path, handMade.path, 'an original Files holds is let in');
 });
 
-test('replace-overlay refuses captions off the canvas centre, words without times, a spec longer than the cut, and a changed request', t => {
+test('replace-overlay refuses captions with words without times, a spec longer than the cut, and a changed request', t => {
   const at = opsFolder(t), base = twoOverlays(at), workshop = overlayWorkshop(at);
-  const draw = (events, spec, request = captionRequest(at, events, spec)) => applyEditOperations(base, [{ op: 'replace-overlay', overlay: 0, captions: { workshop, ...request }, why: 'w' }], { out: join(at, 'drawn') });
-  assert.throws(() => draw([captionLine({ center_x: 476 })]), /not the canvas centre 540/);
-  assert.throws(() => draw([captionLine({ center_x: undefined })]), /not the canvas centre 540/);
+  const draw = (events, spec, request = captionRequest(at, events, spec)) => applyEditOperations(base, [{ op: 'replace-overlay', overlay: 0, captions: { workshop, ...request }, why: 'w' }], { out: join(at, 'drawn'), geometryOf: wholeFrame });
   assert.throws(() => draw([captionLine({ times: [0.1, 0.4] })]), /time each of its words/);
   assert.throws(() => draw([captionLine({ out: 9 })]), /ends after the cut/);
   assert.throws(() => draw([captionLine()], { duration_s: 12 }), /the spec lasts 12 s, the cut 7.5 s/);
-  assert.throws(() => draw([{ id: 'p', type: 'pill', center_x: 476 }]), /no boxed_words caption/);
+  assert.throws(() => draw([{ id: 'p', type: 'pill' }]), /no boxed_words caption/);
   const request = captionRequest(at);
   writeFileSync(join(at, 'overlay-request.json'), '{"changed": true}');
   assert.throws(() => draw(null, null, request), /not the file its identity names/);
@@ -781,18 +888,32 @@ test('replace-overlay refuses captions off the canvas centre, words without time
   assert.equal(existsSync(join(at, 'drawn')), false);
 });
 
+test('captions are drawn with the edit\'s clip geometry as it stands, and from where an added layer starts on the cut', t => {
+  const at = opsFolder(t), base = twoOverlays(at), workshop = overlayWorkshop(at);
+  const seen = [];
+  const geometryOf = (edl, out) => { seen.push(edl.spine.segments.length); return { ...wholeFrame(edl), out }; };
+  applyEditOperations(base, [{ op: 'replace-overlay', overlay: 0, captions: { workshop, ...captionRequest(at) }, why: 'w' }], { out: join(at, 'whole'), geometryOf });
+  const whole = JSON.parse(readFileSync(join(at, 'whole/overlay-0/overlay-request.json'), 'utf8')).spec;
+  assert.deepEqual([whole.geometry.out, whole.geometry_at_s], [join(at, 'whole/overlay-0/geometry.json'), 0]);
+  applyEditOperations(base, [{ op: 'add-overlay', start: 5, captions: { workshop, ...captionRequest(at, [captionLine()], { duration_s: 2.5 }) }, why: 'w' }], { out: join(at, 'part'), geometryOf });
+  assert.equal(JSON.parse(readFileSync(join(at, 'part/overlay-0/overlay-request.json'), 'utf8')).spec.geometry_at_s, 5);
+  assert.deepEqual(seen, [base.spine.segments.length, base.spine.segments.length]);
+  assert.throws(() => applyEditOperations(base, [{ op: 'replace-overlay', overlay: 0, captions: { workshop, ...captionRequest(at) }, why: 'w' }], { out: join(at, 'unread') }),
+    /no reader of the edit's files was given/);
+});
+
 test('replace-overlay hands the renderer the edit\'s safe_zone as spec.safe_zone, and refuses a request that carries a different zone', t => {
   const at = opsFolder(t), workshop = overlayWorkshop(at);
   const zone = { x0: 120, x1: 780, y0: 288, y1: 1130, frame: { width: 1080, height: 1920 }, rows: ['thing:trillion_x_pursuits:safe_zone:all-vertical-platforms'] };
   const base = { ...twoOverlays(at), safe_zone: zone };
-  applyEditOperations(base, [{ op: 'replace-overlay', overlay: 0, captions: { workshop, ...captionRequest(at) }, why: 'w' }], { out: join(at, 'drawn') });
+  applyEditOperations(base, [{ op: 'replace-overlay', overlay: 0, captions: { workshop, ...captionRequest(at) }, why: 'w' }], { out: join(at, 'drawn'), geometryOf: wholeFrame });
   const sent = JSON.parse(readFileSync(join(at, 'drawn/overlay-0/overlay-request.json'), 'utf8'));
   assert.deepEqual(sent.spec.safe_zone, zone, 'the captions are placed in the edit\'s own zone');
-  applyEditOperations(base, [{ op: 'replace-overlay', overlay: 0, captions: { workshop, ...captionRequest(at, [captionLine()], { safe_zone: { ...zone } }) }, why: 'w' }], { out: join(at, 'same') });
-  assert.throws(() => applyEditOperations(base, [{ op: 'replace-overlay', overlay: 0, captions: { workshop, ...captionRequest(at, [captionLine()], { safe_zone: { ...zone, x1: 900 } }) }, why: 'w' }], { out: join(at, 'other') }),
+  applyEditOperations(base, [{ op: 'replace-overlay', overlay: 0, captions: { workshop, ...captionRequest(at, [captionLine()], { safe_zone: { ...zone } }) }, why: 'w' }], { out: join(at, 'same'), geometryOf: wholeFrame });
+  assert.throws(() => applyEditOperations(base, [{ op: 'replace-overlay', overlay: 0, captions: { workshop, ...captionRequest(at, [captionLine()], { safe_zone: { ...zone, x1: 900 } }) }, why: 'w' }], { out: join(at, 'other'), geometryOf: wholeFrame }),
     /spec.safe_zone differs from the edit's safe_zone/);
   const plain = twoOverlays(at);
-  applyEditOperations(plain, [{ op: 'replace-overlay', overlay: 0, captions: { workshop, ...captionRequest(at) }, why: 'w' }], { out: join(at, 'none') });
+  applyEditOperations(plain, [{ op: 'replace-overlay', overlay: 0, captions: { workshop, ...captionRequest(at) }, why: 'w' }], { out: join(at, 'none'), geometryOf: wholeFrame });
   assert.equal(JSON.parse(readFileSync(join(at, 'none/overlay-0/overlay-request.json'), 'utf8')).spec.safe_zone, undefined, 'an edit with no zone adds none');
 });
 
@@ -887,10 +1008,10 @@ test('add-overlay adds one overlay from its start, leaves every other overlay th
   assert.deepEqual(edl.video_overlays[2], { source_path: badge.path, start: 3 });
   assert.deepEqual(carried_over.overlays.map(row => row.overlay), [0, 1]);
   assert.deepEqual(changes[0].overlay_identity, { before: null, after: badge.identity });
-  const drawn = applyEditOperations(base, [{ op: 'add-overlay', start: 5, captions: { workshop, ...captionRequest(at, [captionLine()], { duration_s: 2.5 }) }, why: 'Captions for the new close.' }], { out: join(at, 'drawn') });
+  const drawn = applyEditOperations(base, [{ op: 'add-overlay', start: 5, captions: { workshop, ...captionRequest(at, [captionLine()], { duration_s: 2.5 }) }, why: 'Captions for the new close.' }], { out: join(at, 'drawn'), geometryOf: wholeFrame });
   assert.equal(drawn.edl.video_overlays[2].source_path, join(at, 'drawn/overlay-0/drawn/overlay.mov'));
   assert.equal(drawn.changes[0].overlay_identity.after, identityOfFile(drawn.edl.video_overlays[2].source_path));
-  const refuses = (op, pattern) => assert.throws(() => applyEditOperations(base, [{ op: 'add-overlay', why: 'w', ...op }], { out: join(at, 'drawn2') }), pattern);
+  const refuses = (op, pattern) => assert.throws(() => applyEditOperations(base, [{ op: 'add-overlay', why: 'w', ...op }], { out: join(at, 'drawn2'), geometryOf: wholeFrame }), pattern);
   refuses({ start: 6, captions: { workshop, ...captionRequest(at, [captionLine({ out: 1 })], { duration_s: 2.5 }) } }, /spec lasts 2.5 s from 6 s/);
   refuses({ start: 6, captions: { workshop, ...captionRequest(at, [captionLine()], { duration_s: 1 }) } }, /ends after the cut/);
   refuses({ start: 9, artifact: badge.path, artifact_identity: badge.identity }, /at or after the end of the cut/);
@@ -965,7 +1086,7 @@ test('a caption an earlier operation drew goes when a later operation refuses: t
     { op: 'replace-overlay', overlay: 0, captions: { workshop, ...captionRequest(at) }, why: 'The hook words changed.' },
     { op: 'change-framing', span: '09', crop: { w: 1 }, why: 'A span the edit does not have.' },
   ], base);
-  assert.throws(() => continueByOperations({ heldInFiles: heldByFiles, operationsFile: file, out }), /does not have/);
+  assert.throws(() => continueByOperations({ heldInFiles: heldByFiles, operationsFile: file, out, geometryOf: wholeFrame }), /does not have/);
   assert.equal(existsSync(out), false);
   const drawn = continueByOperations({ heldInFiles: heldByFiles, operationsFile: batch(at, [{ op: 'replace-overlay', overlay: 0, captions: { workshop, ...captionRequest(at) }, why: 'The hook words changed.' }], base).file, out, dryRun: true });
   assert.equal(existsSync(out), false);
@@ -1059,6 +1180,43 @@ test('an operation that cites nothing is refused, as are a row not handed in, a 
   assert.equal(existsSync(out), false);
 });
 
+// ---- The lock covers approved parts only (Dec 11 2026): the six Dec 4 shorts have no typed approval, yet every head part was locked ----
+// `approved` is the parts an approval record covers; `checks` the verdicts of the piece's required checks. An approved part changes only
+// by the person's own words; a part no approval covers also changes on a failed required check ({check}) that judged that part.
+const FAILED_COLOUR = { id: 'verdict:colour:1f-867e8b66', verdict: 'FAIL', parts: ['span 03'] };
+function approvedRun(at, ops, extra) {
+  const file = cited(at, ops), asked = JSON.parse(readFileSync(file, 'utf8'));
+  writeFileSync(file, JSON.stringify({ ...asked, ...extra }));
+  return () => continueByOperations({ heldInFiles: heldByFiles, operationsFile: file, out: join(at, 'out') });
+}
+
+test('an approved part plus words that ask for another part is refused; plus its own words it passes', t => {
+  const at = opsFolder(t);
+  assert.throws(approvedRun(at, [{ ...FEDERER_CUT_AWAY, cites: [SPLICE_CITE] }], { approved: { parts: ['span 02', 'span 03'] } }), /cited words do not ask for span 02; they ask for span 03, span 04c, span 05\. An approved part changes only when/);
+  const result = approvedRun(opsFolder(t), [{ ...SPLICE_REMOVE, cites: [SPLICE_CITE] }], { approved: { parts: ['span 02', 'span 03'] } })();
+  assert.deepEqual(result.asked, [{ index: 0, part: 'span 03', rows: [SPLICE.id] }]);
+});
+
+test('a part no approval covers changes on a failed required check that judged it, and on nothing else', t => {
+  const checks = [FAILED_COLOUR, { id: 'verdict:colour:passed', verdict: 'PASS', parts: ['span 03'] }, { id: 'verdict:colour:other-span', verdict: 'FAIL', parts: ['span 01'] }];
+  const op = check => ({ ...SPLICE_REMOVE, cites: check === undefined ? [] : [{ check }] });
+  const unapproved = { approved: { parts: ['span 01'] }, checks };
+  const result = approvedRun(opsFolder(t), [op(FAILED_COLOUR.id)], unapproved)();
+  assert.deepEqual(result.asked, [{ index: 0, part: 'span 03', rows: [], checks: [FAILED_COLOUR.id] }]);
+  assert.throws(approvedRun(opsFolder(t), [op()], unapproved), /ops\[0\] \(remove on span 03\) cites nothing: a part no approval covers changes for a reason/);
+  assert.throws(approvedRun(opsFolder(t), [op('verdict:colour:passed')], unapproved), /whose verdict is PASS/);
+  assert.throws(approvedRun(opsFolder(t), [op('verdict:colour:other-span')], unapproved), /judged span 01, not span 03/);
+  assert.throws(approvedRun(opsFolder(t), [op('verdict:never-kept')], unapproved), /not among the verdicts of the piece's required checks/);
+});
+
+test('a failed check never unlocks an approved part, and a run that names no approvals locks every part', t => {
+  const checks = [FAILED_COLOUR], op = { ...SPLICE_REMOVE, cites: [{ check: FAILED_COLOUR.id }] };
+  assert.throws(approvedRun(opsFolder(t), [op], { approved: { parts: ['span 03'] }, checks }), /for an approved part: a failed check does not unlock an approved part/);
+  assert.throws(approvedRun(opsFolder(t), [op], { checks }), /for an approved part: a failed check does not unlock an approved part/);
+  assert.throws(approvedRun(opsFolder(t), [{ ...SPLICE_REMOVE, cites: [] }], { approved: { parts: [] } }), /cites nothing: a part no approval covers/);
+  assert.throws(approvedRun(opsFolder(t), [SPLICE_REMOVE], { approved: { parts: 'span 03' } }), /operations.approved must be \{parts: \[\.\.\.\]\}/);
+});
+
 // ---- Every word the person said stays unless the person names it (Brian, Dec 9 2026: "why did you remove the so") ----
 // Known bad: v31 removed the So Brian says before "then", on a reviewer's finding. Here narration row 1 plays a recording's seconds
 // 10 to 14 at cut second 3; its saved words put "so" at 11.0-11.3 s of the recording (cut 4.0-4.3 s).
@@ -1097,7 +1255,8 @@ test('a revision of an edit that plays a recording names the folder of its saved
   const at = opsFolder(t), file = spoken(at, [{ op: 'remove-narration-range', row: 1, from: 4.4, to: 4.9, why: 'w' }]);
   const asked = JSON.parse(readFileSync(file, 'utf8'));
   writeFileSync(file, JSON.stringify({ ...asked, words_folder: undefined }));
-  assert.throws(() => continueByOperations({ operationsFile: file, out: join(at, 'out') }), /operations.words_folder must be the absolute folder/);
+  // with no words folder the range's own boundaries are refused first: where the row's words are is not known
+  assert.throws(() => continueByOperations({ operationsFile: file, out: join(at, 'out') }), /operations.words_folder must be the absolute folder|ops\[0\]\.from: operations.words_folder holds no <clip>.words.json naming it/);
   rmSync(join(at, 'words', 'C2979.words.json'));
   writeFileSync(file, JSON.stringify(asked));
   assert.throws(() => continueByOperations({ operationsFile: file, out: join(at, 'out') }), /holds no <clip>.words.json naming it/);
@@ -1105,24 +1264,32 @@ test('a revision of an edit that plays a recording names the folder of its saved
 
 // The real v30 correction (operations 34 on v25's edit), written before operations cited the person's words.
 const V34 = '/Users/brianakhtar/dev/ai-command-center/.git/scratch/v25-edit-1796769923/v25-operations-34.json';
-test('the v30 correction (operations 34) as it was written cites nothing and is refused; its splice removals citing Brian\'s words dry-run', { skip: !existsSync(V34) }, t => {
+test('the v30 correction (operations 34) as it was written is refused: it cites nothing, and with Brian\'s words cited its row 4 still cuts "drags,"; its splice removals dry-run', { skip: !existsSync(V34) }, t => {
   const at = opsFolder(t), out = join(at, 'out');
-  assert.throws(() => continueByOperations({ heldInFiles: heldByFiles, operationsFile: V34, out, dryRun: true }), /operations.said must be|cites nothing/);
+  assert.throws(() => continueByOperations({ heldInFiles: heldByFiles, operationsFile: V34, out, dryRun: true }), /operations.said must be|cites nothing|holds no <clip>.words.json naming it/);
   const written = JSON.parse(readFileSync(V34, 'utf8')), file = join(at, 'ops.json');
   // the three removals cite Brian's 2:27 PM splice words; the voice, breath, room and caption operations cite a stand-in row of his
   // for his 1:22 PM and 1:47 PM words, recording the narration rows and overlay they ask for
   const others = { id: 'seed:test:v30-voice-breath-and-captions', by: 'Jibran', words: 'the opening lines in Ming, no hh breath sounds, captions follow the cut',
     parts: [0, 1, 4, 5, 6, 8, 9, 10, 11, 12, 13].map(row => `narration ${row}`).concat('overlay 0') };
   const ops = written.ops.map(op => ({ ...op, cites: op.op === 'remove' ? [SPLICE_CITE] : [{ row: others.id, words: 'no hh breath sounds' }] }));
-  // C2979's saved words are not in this scratch; a words file with none says only that the recording is named, so this dry run
-  // measures the cite lock and the segment diff, not the words
-  const folder = join(at, 'words');
-  mkdirSync(folder);
-  writeFileSync(join(folder, 'C2979.words.json'), JSON.stringify({ source: '1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2', words: [] }));
-  writeFileSync(file, JSON.stringify({ ...written, words_folder: folder, said: { person: 'Jibran', rows: [SPLICE, others] }, ops }));
+  // the recording's saved words (C2979.words.json, its Files identity as source): the row-4 operation, out 4.42 s of its file, is 16.47 s
+  // of C2979, inside "drags," (16.08-16.58)
+  const words = join(at, 'words');
+  mkdirSync(words);
+  writeFileSync(join(words, 'C2979.words.json'), JSON.stringify({ source: C2979, words: C2979_WORDS }));
+  writeFileSync(file, JSON.stringify({ ...written, said: { person: 'Jibran', rows: [SPLICE, others] }, ops: ops.filter(op => op.row === 4 || op.op === 'remove'), words_folder: words }));
+  assert.throws(() => continueByOperations({ heldInFiles: heldByFiles, operationsFile: file, out, dryRun: true }), /out cuts the word "drags," \(16\.08-16\.58 s of its recording/);
+  // row 4 addressed by its words, through "drags,", is cut in the pause after it; the generated Ming lines (rows 0 and 1) have no saved
+  // words, so their typed trims are left out here; the rest dry-run as before
+  const line = 'hips tug, the arm, the arm tugs, the racket tip, and the racket tip drags,';
+  const whole = ops.filter(op => !(op.op === 'replace-narration' && op.row < 2))
+    .map(op => op.row === 4 && op.op === 'replace-narration' ? (({ in: _in, out: _out, ...rest }) => ({ ...rest, words: { first: 0, last: 14, text: line } }))(op) : op);
+  writeFileSync(file, JSON.stringify({ ...written, said: { person: 'Jibran', rows: [SPLICE, others] }, ops: whole, words_folder: words }));
   const answer = continueByOperations({ heldInFiles: heldByFiles, operationsFile: file, out, dryRun: true });
   assert.equal(existsSync(out), false);
-  assert.equal(answer.changes.length, 15);
+  assert.equal(answer.changes.length, 13);
+  assert.ok(answer.changes.some(change => change.op === 'replace-narration' && change.target.narration === 4), 'row 4, addressed by its words, is applied');
   assert.deepEqual(answer.asked.filter(row => row.rows[0] === SPLICE.id).map(row => row.part), ['span 03', 'span 04c', 'span 05']);
   assert.deepEqual(answer.diff.operations.filter(operation => operation.op.endsWith('-segment')).map(operation => [operation.op, operation.segment]).sort(),
     [['add-segment', '03:before'], ['add-segment', '05:after'], ['remove-segment', '03'], ['remove-segment', '04c'], ['remove-segment', '05']]);
@@ -1238,4 +1405,56 @@ test('restoring a span puts back the approved segment of the same length; a cite
   assert.throws(() => applyEditOperations(changed, [{ op: 'restore', from, why: 'w' }]), /either rows .* or span/);
   const mixed = [{ op: 'restore', from, span: '03', why: 'back' }, { op: 'change-framing', span: '04', reframe: { aspect_w: 1080, aspect_h: 1920 }, why: 'unasked too' }];
   assert.throws(() => refuseWhatThePersonDidNotAsk(undefined, mixed, applyEditOperations(changed, mixed).changes), /operations.said must be/);
+});
+
+test('make-a-version branches, applies, keeps and records each correction at once, then merges every try ref into main once (Dec 12 2026)', async t => {
+  const at = opsFolder(t), music = media(at, 'bed.mp3', 'bed bytes');
+  const carried = ['one.wav', 'two.wav', 'overlay.mov'].map(name => media(at, name, `${name} bytes`));
+  const one = batch(at, [{ op: 'change-framing', span: '03', framing: { layout: 'crop-to-fill', source_crop_px: [560, 0, 608, 1080] }, why: 'Keep the racket in frame.' }]);
+  const second = join(at, 'ops-bed.json');
+  writeFileSync(second, JSON.stringify(askedFor({ version: 1, piece: 'ep1', kind: 'Video', base: { edl: one.baseFile, edl_identity: one.identity }, render: { workshop: '/nowhere' },
+    ops: [{ op: 'add-placement', role: 'music', start: 0, in: 0, out: 2, volume: 0.12, artifact: music.path, artifact_identity: music.identity, why: 'A quiet bed.' }] })));
+  const calls = [], kept = [];
+  const merge = async request => { calls.push(request); return { status: 'done', version: `1f:${request.op}-${request.ref ?? request.into ?? request.names[0]}`, fast_forward: request.op === 'merge' ? false : undefined }; };
+  const keeper = { keepBytes: async bytes => { const identity = makeHashCodeHexFromBytes(bytes); kept.push(identity); return identity; } };
+  const answer = await makeVersionFromHead({ out: join(at, 'version'), request: { database: 'owner_db', piece: 'thing:owner:piece:ep1', head: '1f:head', run: 'run-1', by: 'tester',
+    rules_from: ['rules_db'], corrections: [{ name: 'framing', operations: one.file }, { name: 'bed', operations: second }] } },
+  { keeper, merge, toolCall: ['account', 'run-a-tool'], heldInFiles: heldByFiles });
+  assert.deepEqual(calls.filter(c => c.op === 'branch').map(c => [c.from, c.names[0], c.thing]).sort(), [['1f:head', 'try/bed', 'project_folder:ep1'], ['1f:head', 'try/framing', 'project_folder:ep1']]);
+  const records = calls.filter(c => c.op === 'record');
+  assert.equal(records.length, 2);
+  const bed = records.find(c => c.ref === 'try/bed');
+  assert.equal(bed.parent, '1f:head');
+  assert.equal(bed.set['files["assets/kept/bed.mp3"]'], music.identity, 'a brought-in file is recorded by the identity its operation gave it');
+  const recordedBed = JSON.parse(readFileSync(join(at, 'version', 'bed', 'edit.json'), 'utf8'));
+  assert.ok(recordedBed.audio_graph.narration.some(row => row.artifact === 'assets/kept/bed.mp3'), 'an absolute path is recorded under assets/kept');
+  assert.equal(bed.set['files["src/rebuild/timeline/edit.json"]'], makeHashCodeHexFromBytes(readFileSync(join(at, 'version', 'bed', 'edit.json'))));
+  assert.ok(bed.set['files["src/rebuild/timeline/plans/try/bed.json"]']);
+  assert.ok(!kept.includes(music.identity), 'a file the operations named by identity is not sent again');
+  for (const file of carried) assert.ok(kept.includes(file.identity), `a carried file named by its absolute path (${file.path}) is kept and recorded by its identity`);
+  assert.equal(bed.set['files["assets/kept/overlay.mov"]'], carried[2].identity);
+  const merges = calls.filter(c => c.op === 'merge');
+  assert.equal(merges.length, 1);
+  assert.deepEqual(merges[0].required.sort(), ['try/bed', 'try/framing']);
+  assert.deepEqual(merges[0].rules_from, ['rules_db']);
+  assert.equal(answer.version, '1f:merge-main');
+  assert.equal(answer.edit, null, 'two corrections hand in the merged version, not one side\'s edit');
+  assert.ok(!JSON.parse(readFileSync(join(at, 'version', 'bed', 'operations.json'), 'utf8')).render, 'nothing is rendered');
+  await assert.rejects(makeVersionFromHead({ out: join(at, 'again'), request: { database: 'owner_db', piece: 'thing:owner:piece:ep1', head: '1f:head', run: 'run-1', by: 'tester', corrections: [] } },
+    { keeper, merge, toolCall: ['account'] }), /rules_from/);
+});
+
+test('make-a-version with merge false leaves main where it is: the correction is its own version on its try ref (Dec 12 2026)', async t => {
+  const at = opsFolder(t);
+  for (const name of ['one.wav', 'two.wav', 'overlay.mov']) media(at, name, `${name} bytes`);
+  const one = batch(at, [{ op: 'change-framing', span: '03', framing: { layout: 'crop-to-fill', source_crop_px: [560, 0, 608, 1080] }, why: 'Keep the racket in frame.' }]);
+  const calls = [];
+  const merge = async request => { calls.push(request); return { status: 'done', version: `1f:${request.op}-${request.ref ?? request.names?.[0]}` }; };
+  const keeper = { keepBytes: async bytes => makeHashCodeHexFromBytes(bytes) };
+  const answer = await makeVersionFromHead({ out: join(at, 'version'), request: { database: 'owner_db', piece: 'thing:owner:piece:ep1', head: '1f:head', run: 'run-1', by: 'tester',
+    rules_from: ['rules_db'], merge: false, corrections: [{ name: 'framing', operations: one.file }] } }, { keeper, merge, toolCall: ['account'], heldInFiles: heldByFiles });
+  assert.deepEqual(calls.map(call => call.op), ['branch', 'record']);
+  assert.equal(answer.ref, 'try/framing');
+  assert.equal(answer.version, '1f:record-try/framing');
+  assert.equal(answer.status, 'versions_made_on_try_refs');
 });

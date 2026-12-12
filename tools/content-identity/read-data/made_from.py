@@ -9,11 +9,16 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 from pathlib import Path
 
-from blake3 import blake3
-
 SIDECAR = ".made-from.json"
+# The one way a tool runs ffmpeg (the `ffmpeg` script beside this file, which starts ffmpeg.mjs): run it where `ffmpeg` would
+# run; it records what each file it writes was made from. The node found now starts it, even for a child given a run path
+# without node.
+FFMPEG = str(Path(__file__).resolve().with_name("ffmpeg"))
+if shutil.which("node"):
+    os.environ.setdefault("MADE_FROM_NODE", shutil.which("node"))
 IDENTITY = re.compile(r"1f:[0-9a-f]{64}")
 
 
@@ -23,11 +28,13 @@ def made_from_of(path) -> Path:
 
 def identity_of_bytes(data: bytes) -> str:
     """The BLAKE3 identity of bytes, `1f:` and 64 hex digits (identity.mjs makeHashCodeHexFromBytes)."""
+    from blake3 import blake3  # read only where a record is hashed here; a tool that only runs FFMPEG needs no blake3
     return "1f:" + blake3(data).hexdigest()
 
 
 def identity_of_file_bytes(path, chunk_bytes: int = 8 * 1024 * 1024) -> str:
     """The BLAKE3 identity of a file's bytes, read in bounded chunks."""
+    from blake3 import blake3
     hasher = blake3()
     with open(path, "rb") as handle:
         while chunk := handle.read(chunk_bytes):

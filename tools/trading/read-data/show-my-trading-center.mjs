@@ -22,6 +22,9 @@ const AGENT_LIMIT = 50;
 export const TRADING_CENTER_SQL = `SELECT agent, at, cycle FROM (SELECT DISTINCT ON (agent) agent, at, cycle FROM trading_agent_cycles ORDER BY agent, at DESC) newest ORDER BY at DESC LIMIT ${AGENT_LIMIT}`;
 
 const plain = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+/** A value's own fields when it is a plain object, else none: a cycle and a holding are open objects the agent keeps.
+ *  @param {unknown} value @returns {Record<string, any>} */
+const fieldsOf = value => (plain(value) ? /** @type {Record<string, any>} */ (value) : {});
 const number = value => (typeof value === 'number' && Number.isFinite(value) ? value
   : typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value)) ? Number(value) : null);
 const whole = value => (number(value) === null ? '—' : String(Math.trunc(number(value))));
@@ -37,8 +40,8 @@ function keptAt(at) {
 /** One kept cycle as the screen's rows: the agent's own row, the signals it weighed and what it holds. */
 export function centerRowsOf({ agent, at, cycle }) {
   const board = accountBoardOf({ cycle });
-  const own = plain(board.account) ? board.account : {};
-  const facts = plain(cycle) ? cycle : {};
+  const own = fieldsOf(board.account);
+  const facts = fieldsOf(cycle);
   const threshold = number(facts.momentum_threshold_pct);
   const signals = (Array.isArray(facts.signals) ? facts.signals : []).filter(plain).map(signal => ({
     agent,
@@ -47,12 +50,15 @@ export function centerRowsOf({ agent, at, cycle }) {
     signal: signal.buy === true ? 'Buy' : 'Hold',
     signal_variant: signal.buy === true ? 'success' : 'neutral',
   }));
-  const positions = board.positions.map(position => ({
-    agent,
-    holding: String(position.payload?.label ?? position.payload?.symbol ?? position.id),
-    quantity: whole(position.payload?.qty),
-    value: formatUsd(number(position.payload?.market_value)),
-  }));
+  const positions = board.positions.map(position => {
+    const holding = fieldsOf(position.payload);
+    return {
+      agent,
+      holding: String(holding.label ?? holding.symbol ?? position.id),
+      quantity: whole(holding.qty),
+      value: formatUsd(number(holding.market_value)),
+    };
+  });
   return {
     agent: {
       agent,

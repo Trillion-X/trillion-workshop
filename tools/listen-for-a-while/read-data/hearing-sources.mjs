@@ -21,6 +21,7 @@ import { hearFile } from '../../audio-transcription/read-data/hear-here.mjs';
 import { hearWithPrograms } from '../../audio-transcription/read-data/hear-with-programs.mjs';
 import { hearingHere } from '../../computer-programs/read-data/program-here.mjs';
 import { bytesToHex } from '@noble/hashes/utils.js';
+import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const expand = (place, home = os.homedir()) => String(place).replace(/^~(?=\/|$)/, home);
@@ -85,7 +86,7 @@ export async function hearSourcesOfACall(input, { hear = hearFile, hearing = {},
  * It answers the words and the session record, and keeps no recording.
  */
 /** The hearer of tool:hear-sources: the picked program's own whisper-cli and ffmpeg, no Python (see hear-with-programs.mjs). */
-const hearWithRow = (recording, { program }) => hearWithPrograms(recording, { modelPath: program.model, whisperCli: program.program, ffmpeg: program.ffmpeg ?? 'ffmpeg' });
+const hearWithRow = (recording, { program }) => hearWithPrograms(recording, { modelPath: program.model, whisperCli: program.program, ffmpeg: program.ffmpeg ?? FFMPEG });
 
 /**
  * The bytes of one source come in with the request (`stored.files`, keyed by the source's path, read by the caller from where the

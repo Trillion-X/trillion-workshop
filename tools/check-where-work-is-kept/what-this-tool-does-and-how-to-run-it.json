@@ -80,6 +80,32 @@
                     }
                   }
                 },
+                "scratch_homes_from": {
+                  "type": "object",
+                  "required": [
+                    "file",
+                    "list",
+                    "path_field",
+                    "scratch_field"
+                  ],
+                  "properties": {
+                    "file": {
+                      "type": "string"
+                    },
+                    "list": {
+                      "type": "string"
+                    },
+                    "path_field": {
+                      "type": "string"
+                    },
+                    "scratch_field": {
+                      "type": "string"
+                    },
+                    "under": {
+                      "type": "string"
+                    }
+                  }
+                },
                 "scratch": {
                   "type": "string"
                 },

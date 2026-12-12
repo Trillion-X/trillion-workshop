@@ -4,6 +4,9 @@ about 37 MB. Files this does not read (H.265 and others have no avcC box) answer
 ffmpeg -ss (about 6-9 MB a 1080p frame)."""
 """Keyframes of an MP4 read by byte ranges only: parse the moov, list sync samples, read one keyframe's bytes, decode it alone."""
 import struct,urllib.request,subprocess,numpy as np,cv2
+import sys
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 def rng(base,ident,a,n):
     import time
     req=urllib.request.Request(base+ident,headers={'Range':f'bytes={a}-{a+n-1}'})
@@ -81,5 +84,5 @@ def decode(info,data,w=3840):
     p=0
     while p<len(data):
         l=int.from_bytes(data[p:p+nl],'big');ann+=sc+data[p+nl:p+nl+l];p+=nl+l
-    r=subprocess.run(['ffmpeg','-v','error','-f','h264','-i','-','-frames:v','1','-vf',f'scale={w}:-2','-f','image2pipe','-vcodec','png','-'],input=ann,capture_output=True,timeout=120)
+    r=subprocess.run([FFMPEG,'-v','error','-f','h264','-i','-','-frames:v','1','-vf',f'scale={w}:-2','-f','image2pipe','-vcodec','png','-'],input=ann,capture_output=True,timeout=120)
     return cv2.imdecode(np.frombuffer(r.stdout,np.uint8),cv2.IMREAD_COLOR) if r.stdout else None

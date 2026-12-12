@@ -1,5 +1,6 @@
-// Now: where the work stands, as a summary and not a list. A few sentences first: how much is done, how the open work
-// divides, what changed since the reader last looked. Then one tree of the goals,
+// Now: where the work stands, as a summary and not a list. The summary first, shown by its bar alone: how much is done,
+// how the open work divides and what changed since the reader last looked are sentences for screen readers only (no
+// labels, counts or secondary text on a screen). Then one tree of the goals, names wrapping, never cut,
 // closed at first: each goal one line (its ring, its name, k of n, and a dot only when something under it is held up);
 // opened in place it shows its sub-goals and its open work, with its done work behind a quiet "Show done". What a
 // status means (open or closed, done, held up, its colour) comes from the task_statuses rows and the rows'
@@ -17,6 +18,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ago, factsOf, goalComplete, muted, plain, showsOf, tally, when, type Data, type Standing, type Status, type Task, type Tree } from '../read-data/task-rows';
 import { Chevron, Detail, Mark, Ring } from './task-marks';
 import { OpenedShows } from './task-shows';
+import { Text } from '../../../ui/show/text/Text';
 
 const INDENT = 22;
 const ROW = 'tl-row min-h-9 py-1.5';
@@ -88,7 +90,7 @@ export function NowView({ data, tree, now, seenBefore }: { data: Data; tree: Tre
         <button type="button" className={ROW} aria-expanded={isOpen} aria-controls={`now-${task.id}`} onClick={() => flip(task.id)}>
           <span className="flex w-[14px] flex-none" />
           <Mark look={look} />
-          <span className="min-w-0 flex-1 truncate text-[14px] leading-6">{plain(task)}</span>
+          <span className="min-w-0 flex-1 break-words text-[14px] leading-6">{plain(task)}</span>
           {word && <span className="flex-none text-[12px]" style={{ color: word.tone! }}>{word.name}</span>}
         </button>
         {isOpen && (
@@ -133,7 +135,7 @@ export function NowView({ data, tree, now, seenBefore }: { data: Data; tree: Tre
         <button type="button" className={ROW} aria-expanded={isOpen} aria-controls={`now-${task.id}`} onClick={() => flip(task.id)}>
           <span className="flex w-[14px] flex-none justify-center"><Chevron open={isOpen} /></span>
           <Ring done={steps.done} total={steps.total} complete={goalComplete(own, steps)} />
-          <span className="min-w-0 flex-1 truncate text-[15px] font-semibold leading-6">{plain(task)}</span>
+          <span className="min-w-0 flex-1 break-words text-[15px] font-semibold leading-6">{plain(task)}</span>
           {attention && dot(lookOf(attention.id)?.tone)}
           {/* A goal whose steps are all done but whose own row is still open says so: its ring cannot. */}
           {own && !own.closed && steps.total > 0 && steps.done === steps.total && <span className="flex-none text-[12px]" style={{ color: own.tone ?? muted }}>{own.name}</span>}
@@ -145,22 +147,19 @@ export function NowView({ data, tree, now, seenBefore }: { data: Data; tree: Tre
     );
   };
 
-  const sentence = 'm-0 text-[15px] leading-7';
+  // The summary is shown by its bar alone; its sentences are for screen readers only, through the shared Text (Jibran, Dec 11
+  // 2026: no labels, counts or secondary text on a screen; grade_rule:screens-show-no-labels-or-secondary-text).
+  const parts = (list: typeof ruledOut) => list.map(p => `${p.n} ${p.status.name.toLowerCase()}`).join(', ');
+  const summary = `${count.done} of ${count.total} work items done${ruledOut.length > 0 ? `, ${parts(ruledOut)}` : ''}.${openByStatus.length > 0 ? ` Open: ${parts(openByStatus)}.` : ''}`;
   return (
     <div className="mx-auto box-border flex w-full max-w-[720px] flex-col gap-6 px-6 pb-16 pt-7">
       <section aria-label="Summary" className="flex flex-col gap-1">
-        <p className={sentence}>
-          <strong className="font-semibold tabular-nums">{count.done} of {count.total}</strong> work items done
-          {ruledOut.length > 0 && <span style={{ color: muted }}>, {ruledOut.map(p => `${p.n} ${p.status.name.toLowerCase()}`).join(', ')}</span>}.
-          {openByStatus.length > 0 && <span style={{ color: muted }}> Open: {openByStatus.map(p => `${p.n} ${p.status.name.toLowerCase()}`).join(', ')}.</span>}
-        </p>
+        <Text as="p" className="sr-only">{summary}</Text>
         <div className="my-2 h-1 w-full overflow-hidden rounded-full" style={{ background: 'color-mix(in srgb, var(--color-foreground) 8%, transparent)' }}>
           <div className="h-full rounded-full" style={{ width: `${(count.done / Math.max(1, count.total)) * 100}%`, background: 'var(--color-success)' }} />
         </div>
         {changedParts.length > 0 && (
-          <p className="m-0 text-[13px] leading-6" style={{ color: muted }}>
-            Since you last looked ({when(seenBefore!)}, {ago(seenBefore!)}): {changedParts.map(p => `${p.n} ${p.status.name.toLowerCase()}`).join(', ')}.
-          </p>
+          <Text as="p" className="sr-only">{`Since you last looked (${when(seenBefore!)}, ${ago(seenBefore!)}): ${parts(changedParts)}.`}</Text>
         )}
       </section>
 

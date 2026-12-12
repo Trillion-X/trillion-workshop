@@ -32,6 +32,8 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 HERE = Path(__file__).resolve().parent
 TOOLS = HERE.parents[1]
@@ -78,7 +80,7 @@ def looked(rgb, look):
         return rgb
     import numpy as np
     h, w = rgb.shape[:2]
-    out = subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{w}x{h}', '-i', '-', '-vf', look,
+    out = subprocess.run([FFMPEG, '-nostdin', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{w}x{h}', '-i', '-', '-vf', look,
                           '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], input=rgb.tobytes(), capture_output=True, check=True).stdout
     return np.frombuffer(out, np.uint8).reshape(h, w, 3)
 
@@ -92,11 +94,11 @@ def draw(net, device, dtype, source, w, settings, frame, out):
     dur = float(w['out']) - float(w['in'])
     n = max(1, int(round(dur * float(w['fps']))))
     want = {min(n - 1, int(round(float(s['t']) * float(w['fps'])))) for s in w.get('samples') or []}
-    dec = subprocess.Popen(['ffmpeg', '-nostdin', '-v', 'error', '-ss', f"{float(w['in']):.4f}", '-t', f'{dur:.4f}', '-i', str(source), '-an',
+    dec = subprocess.Popen([FFMPEG, '-nostdin', '-v', 'error', '-ss', f"{float(w['in']):.4f}", '-t', f'{dur:.4f}', '-i', str(source), '-an',
                             '-vf', f"{w['crop']},fps={w['fps']}", '-frames:v', str(n), '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'],
                            stdout=subprocess.PIPE)
     scaler = settings.get('scaler') or 'lanczos'
-    enc = subprocess.Popen(['ffmpeg', '-nostdin', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{cw * scale}x{ch * scale}',
+    enc = subprocess.Popen([FFMPEG, '-nostdin', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{cw * scale}x{ch * scale}',
                             '-r', str(w['fps']), '-i', '-', '-vf', f"scale={frame['width']}:{frame['height']}:flags={scaler},setsar=1,format=yuv420p",
                             *settings['encode'], str(out)], stdin=subprocess.PIPE)
     kept, k, took = {}, 0, {'read_s': 0.0, 'model_s': 0.0, 'write_s': 0.0}

@@ -33,6 +33,9 @@ filmcraft-cli/ffmpeg command list), overlay? ({request, command?}: render out-ro
 with tool:render-a-motion-graphics-overlay, under this build's render lock), how? ("build", the default, or "composite":
 composite_preview.py). Answer: {"result": {option, project, preview, still?, plan?}} or {"error": ...}."""
 import json, os, shutil, subprocess, sys, tempfile
+import sys
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -124,7 +127,7 @@ def _main(oid=None):
         st = spec['still_at'] - a
     q = str(place.PLACE['still_qscale'])
     if st is not None:
-        run_program(['ffmpeg', '-nostdin', '-v', 'error', '-y', '-ss', f'{st:.3f}', '-i', dst, '-frames:v', '1', '-q:v', q, dst[:-4] + '.jpg'], check=True)
+        run_program([FFMPEG, '-nostdin', '-v', 'error', '-y', '-ss', f'{st:.3f}', '-i', dst, '-frames:v', '1', '-q:v', q, dst[:-4] + '.jpg'], check=True)
     print(f'{oid}: {dst} (pending; publish_preview.py moves it into the previews folder after ffprobe)', file=sys.stderr)
     return {'option': oid, 'project': proj, 'preview': dst, **({'still': dst[:-4] + '.jpg'} if st is not None else {})}
 
@@ -276,12 +279,12 @@ def master_loudness(src, dst):
     """Two-pass EBU R128 loudness on the preview's sound (picture copied), to the settings' loudness {I, TP, LRA}."""
     L = place.PLACE['loudness']
     tgt = f"I={L['I']}:TP={L['TP']}:LRA={L['LRA']}"
-    err = run_program(['ffmpeg', '-nostdin', '-i', src, '-af', f'loudnorm={tgt}:print_format=json', '-vn', '-f', 'null', '-'],
+    err = run_program([FFMPEG, '-nostdin', '-i', src, '-af', f'loudnorm={tgt}:print_format=json', '-vn', '-f', 'null', '-'],
                       capture_output=True, text=True).stderr
     m = MEASURED_IN_A_PLAN if place.planning() else json.loads(err[err.rindex('{'):err.rindex('}') + 1])
     af = (f"loudnorm={tgt}:measured_I={m['input_i']}:measured_TP={m['input_tp']}:measured_LRA={m['input_lra']}"
           f":measured_thresh={m['input_thresh']}:offset={m['target_offset']},aresample=48000")
-    run_program(['ffmpeg', '-nostdin', '-v', 'error', '-y', '-i', src, '-c:v', 'copy', '-af', af, '-c:a', 'aac', '-b:a', '256k',
+    run_program([FFMPEG, '-nostdin', '-v', 'error', '-y', '-i', src, '-c:v', 'copy', '-af', af, '-c:a', 'aac', '-b:a', '256k',
                  '-movflags', '+faststart', dst], check=True)
 
 

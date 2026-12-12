@@ -35,6 +35,8 @@ import sys
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 DEFAULT_LOOK = {"accent": "#ff1d1d", "ink": "#191919", "paper": "#ffffff", "pointer_edge": "#ffffff", "font_file": None}
 
@@ -282,7 +284,7 @@ class Demo:
         total = int(round(length * self.fps))
         video = self.out / "demo.mp4"
         ffmpeg = subprocess.Popen([
-            "ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s:v", f"{ow}x{oh}",
+            FFMPEG, "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s:v", f"{ow}x{oh}",
             "-r", str(self.fps), "-i", "-", "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
             "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(video),
         ], stdin=subprocess.PIPE)
@@ -299,7 +301,7 @@ class Demo:
         if ffmpeg.wait() != 0:
             raise SystemExit("ffmpeg could not encode the video")
         palette = f"fps={self.gif_fps},scale={self.gif_width}:-2:flags=lanczos,split[a][b];[a]palettegen=max_colors=160:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle"
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(video), "-filter_complex", palette, str(self.out / "demo.gif")], check=True)
+        subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-i", str(video), "-filter_complex", palette, str(self.out / "demo.gif")], check=True)
         return total
 
     # Each step's settled picture, marked: the page outside the target dimmed a little, a ring around the target,

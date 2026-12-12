@@ -10,7 +10,7 @@ import { writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileDigest, identityOfDigests } from '../../content-identity/read-data/manifest.mjs';
 import { RECORD_FILE } from '../../add-a-tool-to-a-project/read-data/record.ts';
-import { RefRefused, apply, plan, pushSyncBranch, syncRef } from '../do-work/sync.ts';
+import { RefRefused, apply, plan, pushSyncBranch, syncRef, realIo } from '../do-work/sync.ts';
 import { TEXT, commitUpstream, git, makeUpstream, projectWith, publish, refsOf, remoteOf, toolFiles, writeRegistry, type Upstream, PLACE } from './fixtures.ts';
 import { emptyProject, scratch, withOrigin } from '../../add-a-tool-to-a-project/test/fixtures.ts';
 import { add } from '../../add-a-tool-to-a-project/do-work/add.ts';
@@ -206,4 +206,68 @@ test('a copy that lives apart from the record is compared and brought at its own
   const line = recordAt(at.repo, branch).tools.ui;
   assert.equal(line.at, 'src/components/ui/ui');
   assert.equal(line.copied_at_commit, next);
+});
+
+/** A direct, deliberately partial copy with real receipts, using the existing add tool. */
+async function partialDirect() {
+  const up = makeUpstream({
+    ...toolFiles('greet'),
+    'tools/greet/do-work/extra.mjs': 'export const extra = true;\n',
+    'tools/greet/do-work/hidden.mjs': 'export const hidden = true;\n',
+    'tools/greet/do-work/needs.mjs': "import '../../absent/do-work/run.mjs';\n",
+  });
+  const project = emptyProject();
+  const paths = ['what-this-tool-does-and-how-to-run-it.json', 'do-work/run.mjs'].sort();
+  const added = await add({ project, tool: 'greet', from: { repo: up.work, path: 'tools/greet', commit: up.commit, paths }, record_at: PLACE, prepare: false });
+  assert.deepEqual(added.refused, []);
+  git(project, 'add', '-A');
+  git(project, '-c', 'user.name=Example', '-c', 'user.email=maker@example.com', 'commit', '-q', '-m', 'partial direct copy');
+  const at = remoteOf(project);
+  const io = { ...realIo([up.work]), remoteHead: () => up.commit };
+  return { up, project, paths, at, io };
+}
+
+test('explicitly expand a direct selection through a review branch, keeping the original source and scope', async () => {
+  const { paths, at, io } = await partialDirect();
+  const before = refsOf(at.repo)[MAIN];
+  const original = recordAt(at.repo, MAIN).tools.greet;
+  const ordinary = await plan({ ...at, only: ['greet'] }, io);
+  assert.equal(ordinary.tools.greet.state, 'none-changed');
+  assert.equal(ordinary.tools.greet.files['do-work/extra.mjs'], undefined);
+  const planned = await plan({ ...at, only: ['greet'], expand_paths: ['do-work/extra.mjs'] }, io);
+  assert.deepEqual(planned.expand_paths, ['do-work/extra.mjs']);
+  assert.equal(planned.tools.greet.files['do-work/extra.mjs'], 'upstream-only');
+  const result = await apply({ ...at, plan: planned }, io);
+  assert.deepEqual(result.refused, []);
+  assert.equal(result.waiting.length, 1);
+  const branch = result.waiting[0].branch;
+  assert.equal(refsOf(at.repo)[MAIN], before);
+  assert.equal(show(at.repo, `${branch}:${PLACE}/greet/do-work/extra.mjs`), 'export const extra = true;\n');
+  assert.throws(() => show(at.repo, `${branch}:${PLACE}/greet/do-work/hidden.mjs`));
+  const next = recordAt(at.repo, branch).tools.greet;
+  assert.equal(next.from.repo, original.from.repo);
+  assert.equal(next.from.path, original.from.path);
+  assert.deepEqual(next.from.paths, [...paths, 'do-work/extra.mjs'].sort());
+  assert.equal(next.files['do-work/extra.mjs'], fileDigest(Buffer.from('export const extra = true;\n')));
+  assert.equal((await plan({ ...at, branch, only: ['greet'] }, io)).tools.greet.state, 'none-changed');
+});
+
+test('direct expansion refuses traversal, existing paths, missing dependencies and occupied project paths', async () => {
+  const { at, project, io } = await partialDirect();
+  const before = refsOf(at.repo);
+  await assert.rejects(plan({ ...at, only: ['greet'], expand_paths: ['../other'] }, io));
+  await assert.rejects(plan({ ...at, only: ['greet'], expand_paths: ['do-work/run.mjs'] }, io));
+  const missing = await plan({ ...at, only: ['greet'], expand_paths: ['do-work/needs.mjs'] }, io);
+  assert.equal(missing.tools.greet.state, 'refused');
+  assert.equal((await apply({ ...at, plan: missing }, io)).waiting.length, 0);
+  assert.deepEqual(refsOf(at.repo), before);
+  const stale = await plan({ ...at, only: ['greet'], expand_paths: ['do-work/extra.mjs'] }, io);
+  writeFileSync(join(project, PLACE, 'greet', 'do-work', 'extra.mjs'), 'local work\n');
+  publish(project, 'local work at the new path');
+  const occupied = await plan({ ...at, only: ['greet'], expand_paths: ['do-work/extra.mjs'] }, io);
+  assert.equal(occupied.tools.greet.state, 'refused');
+  assert.equal((await apply({ ...at, plan: occupied }, io)).waiting.length, 0);
+  assert.equal((await apply({ ...at, plan: stale }, io)).waiting.length, 0);
+  assert.deepEqual(syncRefs(at.repo), []);
+  assert.equal(show(at.repo, `main:${PLACE}/greet/do-work/extra.mjs`), 'local work\n');
 });

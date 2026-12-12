@@ -38,9 +38,11 @@ test('ancestry and a commit archive come from a kept bare copy, with no checkout
   const kept = await keptWorkshopRepository(cache, origin);
   assert.equal(await keptWorkshopRepository(cache, origin), kept, 'the same repository keeps one folder');
   const isAncestor = isAncestorIn(kept);
-  assert.equal(await isAncestor(first, second), true);
-  assert.equal(await isAncestor(second, first), false);
+  const results = await Promise.all([isAncestor(first, second), isAncestor(second, first)]);
+  assert.deepEqual(results, [true, false]);
   assert.equal(await isAncestor('f'.repeat(40), second), null);
+  assert.equal(git(kept, 'for-each-ref'), '', 'ancestry fetches leave the shared ref namespace alone');
+  assert.equal(existsSync(join(kept, 'FETCH_HEAD')), false, 'ancestry fetches leave no shared FETCH_HEAD');
 
   assert.equal(git(kept, 'config', 'remote.origin.partialclonefilter'), 'blob:none', 'ancestry reads commits only, never the Workshop\'s file contents');
 

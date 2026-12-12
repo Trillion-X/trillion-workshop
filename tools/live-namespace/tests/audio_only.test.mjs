@@ -86,13 +86,18 @@ for (const [name, options] of [['index at the end', {}], ['index at the start', 
         assert.ok((await samples(sound)).equals(await samples(recorded)), 'the whole sound');
         assert.ok((await samples(sound, [], ['-ss', '4', '-t', '3'])).equals(await samples(recorded, [], ['-ss', '4', '-t', '3'])),
           'a window cut after decoding');
-        // A window seeked to (-ss before -i, as readers seek): on the recording's timeline, so the same samples, bit for bit, at
-        // the same times (0 ms apart), whether the sound starts with the picture or after it.
+        // A window seeked to (-ss before -i, as readers seek): on the recording's timeline, at the same times (the same length),
+        // whether the sound starts with the picture or after it. The sound is the file's default stream, so the seek lands on the
+        // sound's own packet and a compressed sound's first frame there is decoded without the one before it; a reader that needs
+        // that frame exact opens a second earlier and cuts after decoding (video-compose does), and gets the same samples, bit for
+        // bit. (The recording seeks by its picture's key frame, a second or more before.)
         const before = counted.bytes;
-        for (const at of ['4', '4.5', '0.01']) {
-          const seeked = await samples(sound, ['-ss', at, '-t', '3']);
-          const reference = await samples(recorded, ['-ss', at, '-t', '3']);
-          assert.ok(seeked.equals(reference), `-ss ${at}: ${JSON.stringify(apart(seeked, reference))}`);
+        for (const at of [4, 4.5, 0.01]) {
+          const seeked = await samples(sound, ['-ss', String(at), '-t', '3']);
+          const reference = await samples(recorded, ['-ss', String(at), '-t', '3']);
+          assert.equal(seeked.length, reference.length, `-ss ${at}: the same length`);
+          const early = at >= 1 ? await samples(sound, ['-ss', String(at - 1)], ['-ss', '1', '-t', '3']) : seeked;
+          assert.ok(early.equals(reference), `-ss ${at} opened a second early: ${JSON.stringify(apart(early, reference))}`);
         }
         const all = await (await fetch(sound)).arrayBuffer();
         const sizes = audioOnly(await indexOf(async (at, length) => source.subarray(at, at + length), source.length));
@@ -145,4 +150,28 @@ test('a short cut seeked into a long sound reads little more than the cut: an op
     // Files waiting 300 ms a read, as it does from this Mac: an allowance counted from the request had grown past the whole sound
     // before the first byte came (12.7 MB for this cut at 800 ms).
     }, 300);
+  });
+
+test('a short cut seeked late into the sound of a recording with a picture reads about the cut, not the sound before it',
+  { skip: !ffmpeg && 'ffmpeg is not here' }, async () => {
+    // A recording with a picture keeps a picture placeholder in its sound-only file. With a width and height the placeholder was the
+    // file's default stream: `-ss T` seeked it (its one sample, at 0) and put the sound at 0, so the decoder read all the sound
+    // before T (Dec 12 2026: 459 MB from Files for Ethos Part 1's 34 short stretches of one recording, up to 188 s in).
+    const file = join(folder, 'long-picture-and-sound.mov');
+    const made = spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=size=320x240:rate=25:duration=200',
+      '-f', 'lavfi', '-i', 'sine=frequency=440:duration=200', '-c:v', 'libx264', '-preset', 'ultrafast', '-c:a', 'pcm_s16le', '-ar', '48000', '-ac', '2',
+      '-movflags', '+faststart', file]);
+    assert.equal(made.status, 0, String(made.stderr));
+    const source = readFileSync(file);
+    const identity = '1f:' + createHash('sha256').update(source).digest('hex');
+    await serving(source, identity, async (base, counted) => {
+      const sound = base + identity + '/audio';
+      await (await fetch(sound, { headers: { range: 'bytes=0-0' } })).arrayBuffer();
+      const before = counted.bytes;
+      const cut = await samples(sound, ['-ss', '188.19', '-t', '0.66']);
+      assert.ok(cut.equals(await samples(file, ['-ss', '188.19', '-t', '0.66'])), 'the same samples as the recording');
+      const read = counted.bytes - before;
+      // the sound before 188 s is 36 MB of PCM; 0.66 s is 127 KB, and the index and the seek take a little
+      assert.ok(read < 4 * 1024 * 1024, `read ${read} of ${source.length} for a 0.66 s cut at 188 s`);
+    });
   });

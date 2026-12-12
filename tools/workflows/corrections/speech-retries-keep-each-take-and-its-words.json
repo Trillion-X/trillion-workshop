@@ -1,0 +1,521 @@
+{
+  "recipe": "workflow:say-a-script-in-his-own-voice",
+  "source_key": "speech_retries_keep_each_take_and_its_words",
+  "why": "A retry produced a different WAV identity and overwrote both the prior WAV and its timed words. Keep each take in its own attempt folder. Hear and read back the path actually returned by that attempt.",
+  "steps": [
+    {
+      "inside": "workflow:say-a-script-in-his-own-voice:say-one",
+      "step": "again",
+      "original_step_sha256": "fd647e56f8568604b1e361789af7cb3c26d350770b5b558f2f550be0ef1aa2b6",
+      "corrected_step_sha256": "64ffb89ecda31c7c9774bb6a2d5384481efe5d7607d25e285714ef2c42f95846",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "import json, os, subprocess, sys\n",
+          "text_after": "import json, os, subprocess, sys, tempfile\n"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "d['out_folder'] = os.path.dirname(d.pop('out'))",
+          "text_after": "d['out_folder'] = tempfile.mkdtemp(prefix='voice-retry-', dir=os.path.dirname(d.pop('out')))"
+        }
+      ]
+    },
+    {
+      "inside": "workflow:say-a-script-in-his-own-voice:say-one",
+      "step": "hear-again",
+      "original_step_sha256": "8d35c5f4391f592c589a3a76b3da544e830fba9f45e506fa78ef87d847ffb194",
+      "corrected_step_sha256": "2e38400f4561c9b352e0ee6de99cd967586e62db9506825edce687ce3feb039f",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "3"
+          ],
+          "value_before": {
+            "$kind": "binding",
+            "select": {
+              "from": "loop",
+              "path": "line.out"
+            }
+          },
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "steps",
+              "key": "again",
+              "path": "output.result.said.0.out"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "inside": "workflow:say-a-script-in-his-own-voice:say-one",
+      "step": "heard-save-again",
+      "original_step_sha256": "054d229ffb24315fa4c1c448ea91f0b72ff5351ad6c4f3d7efe7e5bee3a645fe",
+      "corrected_step_sha256": "e983b39862be01f57802f3ab97a287fc415c4d9d7d965ad0adc5c2f80450a2b0",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "3",
+            "transform",
+            "0",
+            "args",
+            "values",
+            "0"
+          ],
+          "value_before": {
+            "$kind": "binding",
+            "select": {
+              "from": "loop",
+              "path": "line.out"
+            }
+          },
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "steps",
+              "key": "again",
+              "path": "output.result.said.0.out"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "inside": "workflow:say-a-script-in-his-own-voice:say-one",
+      "step": "readback-again",
+      "original_step_sha256": "38566408093b44486693e01a445a04a5fb4f7eb0b12c47d58fa50c41458f250b",
+      "corrected_step_sha256": "a605d55985f1133ff4f5f8f79f903d454649531a828f5bbdcd9c5b6b3de17473",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "4",
+            "transform",
+            "0",
+            "args",
+            "values",
+            "0"
+          ],
+          "value_before": {
+            "$kind": "binding",
+            "select": {
+              "from": "loop",
+              "path": "line.out"
+            }
+          },
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "steps",
+              "key": "again",
+              "path": "output.result.said.0.out"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "inside": "workflow:say-a-script-in-his-own-voice:say-one",
+      "step": "again2",
+      "original_step_sha256": "a37af90dd8ea4d3f6dac5da2019a306bcdf37ff00afbef5b057116c4420723fd",
+      "corrected_step_sha256": "adb1f4741c24d1874e746cae890cf30a034a69d004ef7d8ddd8011dbb27474dd",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "import json, os, subprocess, sys\n",
+          "text_after": "import json, os, subprocess, sys, tempfile\n"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "d['out_folder'] = os.path.dirname(d.pop('out'))",
+          "text_after": "d['out_folder'] = tempfile.mkdtemp(prefix='voice-retry-', dir=os.path.dirname(d.pop('out')))"
+        }
+      ]
+    },
+    {
+      "inside": "workflow:say-a-script-in-his-own-voice:say-one",
+      "step": "hear-again2",
+      "original_step_sha256": "0f5fa67cd6e119c7c95355628e91a2895dc88271ef630d166ddb1f09bdb653ba",
+      "corrected_step_sha256": "6596554a07cf5de07d8addf248d77917b81f9c1136bccf31cb32b59f10a6aafe",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "3"
+          ],
+          "value_before": {
+            "$kind": "binding",
+            "select": {
+              "from": "loop",
+              "path": "line.out"
+            }
+          },
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "steps",
+              "key": "again2",
+              "path": "output.result.said.0.out"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "inside": "workflow:say-a-script-in-his-own-voice:say-one",
+      "step": "heard-save-again2",
+      "original_step_sha256": "870fb1b738583b5755aae366e904df13c10c3ec12cc62c26314f48faa4120f8a",
+      "corrected_step_sha256": "9993ac53b191616e0b5b45ea6cb718cfce55dba7981595520a80bda3a7540431",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "3",
+            "transform",
+            "0",
+            "args",
+            "values",
+            "0"
+          ],
+          "value_before": {
+            "$kind": "binding",
+            "select": {
+              "from": "loop",
+              "path": "line.out"
+            }
+          },
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "steps",
+              "key": "again2",
+              "path": "output.result.said.0.out"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "inside": "workflow:say-a-script-in-his-own-voice:say-one",
+      "step": "readback-again2",
+      "original_step_sha256": "fe13551d13454af39e08ad0e8a4fa422c37c9876dabc512bff3d695ece79543b",
+      "corrected_step_sha256": "9b61633259a97a0778d06775b838a37e5c7497ba00bf8496000ef291ff007c32",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "4",
+            "transform",
+            "0",
+            "args",
+            "values",
+            "0"
+          ],
+          "value_before": {
+            "$kind": "binding",
+            "select": {
+              "from": "loop",
+              "path": "line.out"
+            }
+          },
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "steps",
+              "key": "again2",
+              "path": "output.result.said.0.out"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "inside": "workflow:say-a-script-in-his-own-voice:say-one",
+      "step": "line-kept-again",
+      "original_step_sha256": "428967b7d348dbe60c0aed5de7858c66fa30055193c8442845865b29a59635ef",
+      "corrected_step_sha256": "6c0748db8ed8bcea3c75e7b6c86da54380aa7d2bc458d3d6f34c52d193a2994a",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "engine"
+          ],
+          "value_before": {
+            "$kind": "binding",
+            "select": {
+              "from": "loop",
+              "path": "line.engine"
+            }
+          },
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "steps",
+              "key": "again",
+              "path": "output.result.said.0.engine"
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "value",
+            "made_on"
+          ],
+          "value_before": {
+            "$kind": "binding",
+            "select": {
+              "from": "loop",
+              "path": "line.made_on"
+            }
+          },
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "steps",
+              "key": "again",
+              "path": "output.result.said.0.made_on"
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "value",
+            "produced_by"
+          ],
+          "value_before": {
+            "$kind": "binding",
+            "select": {
+              "from": "loop",
+              "path": "line.produced_by"
+            }
+          },
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "steps",
+              "key": "again",
+              "path": "output.result.said.0.produced_by"
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "value",
+            "voice"
+          ],
+          "value_before": {
+            "$kind": "binding",
+            "select": {
+              "from": "loop",
+              "path": "line.voice"
+            }
+          },
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "steps",
+              "key": "again",
+              "path": "output.result.said.0.voice"
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "value",
+            "voice_model"
+          ],
+          "value_before": {
+            "$kind": "binding",
+            "select": {
+              "from": "loop",
+              "path": "line.voice_model"
+            }
+          },
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "steps",
+              "key": "again",
+              "path": "output.result.said.0.voice_model"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "inside": "workflow:say-a-script-in-his-own-voice:say-one",
+      "step": "line-kept-again2",
+      "original_step_sha256": "1d31f29756005f657dcdc53755d5ad85924055db02ac1698b7082be2d66335eb",
+      "corrected_step_sha256": "d09fc44278f24517efd05a52ad5c4e5bd3d93583b8459f4c0f1653e815887036",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "engine"
+          ],
+          "value_before": {
+            "$kind": "binding",
+            "select": {
+              "from": "loop",
+              "path": "line.engine"
+            }
+          },
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "steps",
+              "key": "again2",
+              "path": "output.result.said.0.engine"
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "value",
+            "made_on"
+          ],
+          "value_before": {
+            "$kind": "binding",
+            "select": {
+              "from": "loop",
+              "path": "line.made_on"
+            }
+          },
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "steps",
+              "key": "again2",
+              "path": "output.result.said.0.made_on"
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "value",
+            "produced_by"
+          ],
+          "value_before": {
+            "$kind": "binding",
+            "select": {
+              "from": "loop",
+              "path": "line.produced_by"
+            }
+          },
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "steps",
+              "key": "again2",
+              "path": "output.result.said.0.produced_by"
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "value",
+            "voice"
+          ],
+          "value_before": {
+            "$kind": "binding",
+            "select": {
+              "from": "loop",
+              "path": "line.voice"
+            }
+          },
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "steps",
+              "key": "again2",
+              "path": "output.result.said.0.voice"
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "value",
+            "voice_model"
+          ],
+          "value_before": {
+            "$kind": "binding",
+            "select": {
+              "from": "loop",
+              "path": "line.voice_model"
+            }
+          },
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "steps",
+              "key": "again2",
+              "path": "output.result.said.0.voice_model"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "step": "keep-clips",
+      "original_step_sha256": "3de8b5ec38028fbd0c7552f50cf90025c5a7f849a863d86f7ab8c084f2ee5030",
+      "corrected_step_sha256": "7f181adc8a7be94576e4f802da9e5f27ffbed45fd538c23ec12f0ea6a4e03466",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "The returned folder must contain the same WAVs just kept, so the following speaker-similarity step measures those actual sounds.",
+          "text_after": "The returned folder must contain the same WAVs just kept, so the following speaker-similarity step measures those actual sounds. When takes are in separate attempt folders, use a new folder in this run's work place. Put only the kept WAVs there as uniquely named links by line and check the linked bytes against their kept identities before handing the folder in."
+        }
+      ]
+    }
+  ]
+}

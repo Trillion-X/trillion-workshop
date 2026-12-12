@@ -66,6 +66,8 @@ import time
 
 import files_stream
 import grade_cells
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PERCEPTION = os.path.join(HERE, "process-scripts", "perception")
@@ -469,7 +471,7 @@ def sound_of(job, clip, kept):
             # the sound-only road does not count its own bytes; the stream counts every byte it read of the recording
             meta["read_bytes"] = int((job["_streams"].status(ident) or {}).get("read") or 0)
             meta["read_bytes_from"] = "the stream's count for the recording"
-        made = subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", wav, "-ac", "1", "-ar",
+        made = subprocess.run([FFMPEG, "-nostdin", "-loglevel", "error", "-y", "-i", wav, "-ac", "1", "-ar",
                                str(SOUND_RATE), "-c:a", "flac", "-f", "flac", path + ".part"], capture_output=True, text=True)
         if made.returncode != 0:
             return None

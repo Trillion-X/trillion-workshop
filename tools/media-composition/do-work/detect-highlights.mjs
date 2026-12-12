@@ -11,6 +11,7 @@
  * Output (stdout, JSON): { segments: [{ start, end, energy }], window_seconds, duration }
  */
 import { spawnSync } from 'node:child_process';
+import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 
 const videoPath = process.argv[2];
 const windowSeconds = Number.isFinite(Number(process.argv[3])) && Number(process.argv[3]) > 0 ? Number(process.argv[3]) : 1;
@@ -30,7 +31,7 @@ if (!Number.isFinite(duration) || duration <= 0) {
 // astats RMS level (dB, roughly -90..0) per window slice -> normalize to 0..1 energy. Silence maps to 0.
 const rmsFloorDb = -60;
 const measureWindow = (start, len) => {
-  const res = spawnSync('ffmpeg', [
+  const res = spawnSync(FFMPEG, [
     '-hide_banner', '-ss', String(start), '-t', String(len), '-i', videoPath,
     '-map', '0:a?', '-af', 'astats=measure_perchannel=none:measure_overall=RMS_level', '-f', 'null', '-',
   ], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });

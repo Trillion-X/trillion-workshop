@@ -14,6 +14,8 @@ import os
 import re
 import subprocess
 import sys
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -35,13 +37,13 @@ def frame_png(src, seconds, out, scale=960):
     """The frame shown at `seconds` (also at the very end of a file): decode a short window up to it
     and keep the last frame."""
     start = max(0.0, seconds - 0.5)
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', f'{start:.6f}', '-i', src, '-t', f'{seconds - start + 0.02:.6f}',
+    subprocess.run([FFMPEG, '-v', 'error', '-y', '-ss', f'{start:.6f}', '-i', src, '-t', f'{seconds - start + 0.02:.6f}',
                     '-vf', f'scale={scale}:-1,format=rgb24', '-update', '1', out], check=True)
 
 
 def compare(a, b):
     """PSNR between two stills, and each still's mean Y, U, V (8-bit)."""
-    out = subprocess.run(['ffmpeg', '-i', a, '-i', b, '-lavfi', 'psnr', '-f', 'null', '-'],
+    out = subprocess.run([FFMPEG, '-i', a, '-i', b, '-lavfi', 'psnr', '-f', 'null', '-'],
                          capture_output=True, text=True).stderr
     psnr = re.search(r'average:([\d.inf]+)', out).group(1)
     means = []
@@ -90,7 +92,7 @@ def main():
         plate_png, next_png = stem + '-plate-last.png', stem + '-next-graded.png'
         frame_png(path, (cin + (e - s) - tpf) / TPS, plate_png)
         frame_png(export, export_frame * tpf / TPS, next_png)
-        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', plate_png, '-i', next_png, '-filter_complex', 'hstack',
+        subprocess.run([FFMPEG, '-v', 'error', '-y', '-i', plate_png, '-i', next_png, '-filter_complex', 'hstack',
                         stem + '-join.png'], check=True)
         psnr, (pm, nm) = compare(plate_png, next_png)
         diff = [round(a - b, 1) for a, b in zip(pm, nm)]

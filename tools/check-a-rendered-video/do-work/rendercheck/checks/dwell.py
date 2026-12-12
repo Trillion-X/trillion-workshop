@@ -25,9 +25,9 @@ import numpy as np
 
 from drawn_spec import follows_speech      # beside the rendercheck package in do-work: one caption rule for every checker
 
-from .. import jsonio, media, shown
+from .. import media, shown
 from ..report import Finding
-from .cut_placement import edit_clips, edit_path, edit_rate, hidden_by_overlay
+from .cut_placement import edit_clips, edit_rate, hidden_by_overlay, read_edit
 
 NAME = 'dwell'
 
@@ -150,7 +150,7 @@ def from_edit(ctx, c, seen, edit, path, fps):
         found += shown.in_edit(edit, edit_clips(edit, fps), c['slow_below'])
         read.append(os.path.basename(path))
     if not read and not ctx.edit:
-        return [Finding(NAME, 'WARN', 'the cut\'s edit was not found (no spec edit, nothing beside the video matches cut_placement.edit_globs): its freezes, '
+        return [Finding(NAME, 'WARN', 'the cut\'s edit was not found (check --edit or cut_placement.edit_globs): its freezes, '
                         'slowed stretches and laid-over pictures are not read from it', data={'not_measured': True})], []
     things = shown.judged(found, seen, c['tolerance_s'])
     out = [Finding(NAME, 'FAIL' if t['short'] else 'INFO', f'{t["what"]} for {t["seconds"]:.2f}s; seeing a {t["kind"]} needs {t["need"]:.1f}s',
@@ -206,8 +206,7 @@ def from_pixels(ctx, c, seen, named, fps):
 
 def run(ctx):
     c, seen = ctx.cfg['dwell'], ctx.cfg['seen']
-    path = edit_path(ctx, ctx.cfg['cut_placement'])
-    edit = jsonio.read(path) if path else {}
+    path, edit = read_edit(ctx, ctx.cfg['cut_placement'])
     fps = edit_rate(edit) or ctx.fps
     edit_findings, named = from_edit(ctx, c, seen, edit, path, fps)
     out = graphics(ctx, c, seen) + edit_findings + from_pixels(ctx, c, seen, named, fps)

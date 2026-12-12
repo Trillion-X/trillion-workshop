@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { confined } from './helper-sandbox.mjs';
 import { localPortOf } from '../keep-and-wake-ai-sessions-on-this-computer/harness/local-door.mjs';
+import { FFMPEG } from '../content-identity/read-data/ffmpeg.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const run = (program, args, { input = null, timeout = 90_000, maxBuffer = 24 * 1024 * 1024, env } = {}) => new Promise((resolve, reject) => {
@@ -80,7 +81,7 @@ export const ocrPixels = bytes => {
 };
 
 export async function observeVisual(file, type, { ocr = ocrPixels,
-  frame = (at, width) => run('/opt/homebrew/bin/ffmpeg', ['-v', 'error', '-ss', String(at), '-i', file, '-frames:v', '1', '-vf', `scale=${width}:-2`, '-q:v', '4', '-f', 'image2', '-c:v', 'mjpeg', 'pipe:1']),
+  frame = (at, width) => run(FFMPEG, ['-v', 'error', '-ss', String(at), '-i', file, '-frames:v', '1', '-vf', `scale=${width}:-2`, '-q:v', '4', '-f', 'image2', '-c:v', 'mjpeg', 'pipe:1']),
   duration = () => new Promise((resolve, reject) => execFile('/opt/homebrew/bin/ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', file], { timeout: 30_000 }, (error, stdout) => error ? reject(error) : resolve(Number(stdout)))),
   width = 1200, sampleFractions = [0.1, 0.5, 0.9], caption = null, captionRow = null, captionAlways = false } = {}) {
   const video = /^video\//i.test(type ?? '');

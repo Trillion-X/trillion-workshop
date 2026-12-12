@@ -1354,6 +1354,15 @@
    "at": "/opt/shared-code"
   }
  ],
+ "tool:answer-an-original-workflow-step": [
+  {
+   "package": "read-an-original-workflow-context",
+   "paths": [
+    "do-work"
+   ],
+   "at": "/opt/read-an-original-workflow-context"
+  }
+ ],
  "tool:answer-in-a-community": [
   {
    "package": "form-groups-and-matches",
@@ -3580,6 +3589,15 @@
    "at": "/opt/run-sql-in-my-database"
   }
  ],
+ "tool:apply-a-native-engine-build": [
+  {
+   "package": "start-a-computer",
+   "paths": [
+    "do-work/native-engine-build.mjs"
+   ],
+   "at": "/opt/start-a-computer"
+  }
+ ],
  "tool:apply-a-pair-state-message": [
   {
    "package": "media-composition",
@@ -5378,6 +5396,8 @@
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
+    "read-data/ffmpeg",
+    "read-data/ffmpeg.mjs",
     "read-data/identity.mjs",
     "read-data/made-from.mjs"
    ],
@@ -5546,6 +5566,8 @@
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
+    "read-data/ffmpeg",
+    "read-data/ffmpeg.mjs",
     "read-data/identity.mjs",
     "read-data/made-from.mjs"
    ],
@@ -7306,6 +7328,29 @@
     "read-data"
    ],
    "at": "/opt/settings"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "paths": [
+    "LICENSE",
+    "package.json",
+    "blake3.js",
+    "blake2.js",
+    "_blake.js",
+    "_md.js",
+    "_u64.js",
+    "utils.js"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
   }
  ],
  "tool:change-a-booking-status": [
@@ -10226,6 +10271,29 @@
    "at": "/opt/assemble-a-plan-into-a-cut"
   },
   {
+   "package": "content-identity",
+   "paths": [
+    "read-data"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "paths": [
+    "LICENSE",
+    "package.json",
+    "blake3.js",
+    "blake2.js",
+    "_blake.js",
+    "_md.js",
+    "_u64.js",
+    "utils.js"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
    "package": "check-a-rendered-video",
    "paths": [
     "do-work/cut_timeline.py",
@@ -10236,6 +10304,9 @@
     "do-work/rendercheck/checks/bridge.py",
     "do-work/rendercheck/checks/broll.py",
     "do-work/rendercheck/checks/camera.py",
+    "do-work/rendercheck/checks/caption_centering.py",
+    "do-work/rendercheck/checks/caption_in_bars.py",
+    "do-work/rendercheck/checks/caption_size.py",
     "do-work/rendercheck/checks/caption_tail.py",
     "do-work/rendercheck/checks/comparison_sync.py",
     "do-work/rendercheck/checks/cue.py",
@@ -13135,6 +13206,29 @@
     "do-work"
    ],
    "at": "/opt/judge-words"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "paths": [
+    "LICENSE",
+    "package.json",
+    "blake3.js",
+    "blake2.js",
+    "_blake.js",
+    "_md.js",
+    "_u64.js",
+    "utils.js"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
   }
  ],
  "tool:collect-and-rank-viewer-questions": [],
@@ -13160,6 +13254,29 @@
     "do-work"
    ],
    "at": "/opt/judge-words"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "paths": [
+    "LICENSE",
+    "package.json",
+    "blake3.js",
+    "blake2.js",
+    "_blake.js",
+    "_md.js",
+    "_u64.js",
+    "utils.js"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
   }
  ],
  "tool:commit-changes": [
@@ -14302,6 +14419,29 @@
     "do-work"
    ],
    "at": "/opt/judge-words"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "paths": [
+    "LICENSE",
+    "package.json",
+    "blake3.js",
+    "blake2.js",
+    "_blake.js",
+    "_md.js",
+    "_u64.js",
+    "utils.js"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
   }
  ],
  "tool:count-my-ai-conversations-per-app": [
@@ -16146,6 +16286,86 @@
   }
  ],
  "tool:describe-a-presentation-runtime": [],
+ "tool:describe-a-screen-from-its-reads": [
+  {
+   "package": "show-my-screens-from-a-catalogue-of-reads-and-layouts",
+   "paths": [
+    "do-work",
+    "records/marketplace-screens.json"
+   ],
+   "at": "/opt/show-my-screens-from-a-catalogue-of-reads-and-layouts"
+  },
+  {
+   "package": "formula-engine",
+   "paths": [
+    "built-stored-bytes/formula-engine/formula_engine.js",
+    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
+   ],
+   "at": "/opt/formula-engine"
+  },
+  {
+   "package": "workflows",
+   "paths": [
+    "do-work/run-a-function.mjs",
+    "read-data/host-actions.mjs",
+    "read-data/whole-file.mjs",
+    "read-data/large-file.json"
+   ],
+   "at": "/opt/workflows"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "package": "records-door",
+   "paths": [
+    "read-data/raw-pieces.mjs",
+    "read-data/large-file.json"
+   ],
+   "at": "/opt/records-door"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "paths": [
+    "LICENSE",
+    "package.json",
+    "blake3.js",
+    "blake2.js",
+    "_blake.js",
+    "_md.js",
+    "_u64.js",
+    "utils.js"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "package": "browse-and-upload-my-files",
+   "paths": [
+    "built-stored-bytes/content-chunks/content_chunks.js",
+    "do-work/content-chunks.mjs",
+    "do-work/namespace-client.mjs",
+    "do-work/send-a-file-to-a-namespace.mjs",
+    "do-work/send-retry.mjs",
+    "do-work/send-window.mjs",
+    "do-work/shared-file-reference.mjs",
+    "send-settings.json"
+   ],
+   "at": "/opt/browse-and-upload-my-files"
+  },
+  {
+   "package": "browse-and-upload-my-files",
+   "paths": [
+    "built-stored-bytes/content-chunks/content_chunks_bg.wasm"
+   ],
+   "at": "/opt/browse-and-upload-my-files"
+  }
+ ],
  "tool:describe-a-tool": [
   {
    "package": "workflows",
@@ -17750,6 +17970,8 @@
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
+    "read-data/ffmpeg",
+    "read-data/ffmpeg.mjs",
     "read-data/made-from.mjs"
    ],
    "at": "/opt/content-identity"
@@ -19856,6 +20078,8 @@
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
+    "read-data/ffmpeg",
+    "read-data/ffmpeg.mjs",
     "read-data/made-from.mjs"
    ],
    "at": "/opt/content-identity"
@@ -24012,7 +24236,10 @@
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
-    "read-data/identity.mjs"
+    "read-data/ffmpeg",
+    "read-data/ffmpeg.mjs",
+    "read-data/identity.mjs",
+    "read-data/made-from.mjs"
    ],
    "at": "/opt/content-identity"
   },
@@ -24104,6 +24331,13 @@
    "at": "/opt/node_modules/@noble/hashes"
   },
   {
+   "package": "content-identity",
+   "paths": [
+    "read-data/made_from.py"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
    "package": "audio-transcription",
    "paths": [
     "hearing/lib/hearing/__init__.py",
@@ -24148,7 +24382,10 @@
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
-    "read-data/identity.mjs"
+    "read-data/ffmpeg",
+    "read-data/ffmpeg.mjs",
+    "read-data/identity.mjs",
+    "read-data/made-from.mjs"
    ],
    "at": "/opt/content-identity"
   },
@@ -24189,6 +24426,12 @@
     "sympy"
    ],
    "at": "/opt/audio-transcription/hearing/lib/hearing/footage"
+  },
+  {
+   "packages": [
+    "blake3"
+   ],
+   "at": "/opt/content-identity/read-data"
   }
  ],
  "tool:hear-for-a-device": [
@@ -28669,6 +28912,15 @@
     "utils.js"
    ],
    "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data/ffmpeg",
+    "read-data/ffmpeg.mjs",
+    "read-data/made-from.mjs"
+   ],
+   "at": "/opt/content-identity"
   }
  ],
  "tool:keep-package-files-current": [
@@ -33662,6 +33914,29 @@
     "read-data"
    ],
    "at": "/opt/measure-a-characters-voice-lines-and-staging"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "paths": [
+    "LICENSE",
+    "package.json",
+    "blake3.js",
+    "blake2.js",
+    "_blake.js",
+    "_md.js",
+    "_u64.js",
+    "utils.js"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
   }
  ],
  "tool:list-what-is-due": [
@@ -35538,6 +35813,8 @@
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
+    "read-data/ffmpeg",
+    "read-data/ffmpeg.mjs",
     "read-data/identity.mjs",
     "read-data/made-from.mjs"
    ],
@@ -36045,6 +36322,8 @@
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
+    "read-data/ffmpeg",
+    "read-data/ffmpeg.mjs",
     "read-data/identity.mjs",
     "read-data/made-from.mjs"
    ],
@@ -36247,6 +36526,8 @@
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
+    "read-data/ffmpeg",
+    "read-data/ffmpeg.mjs",
     "read-data/identity.mjs",
     "read-data/made-from.mjs"
    ],
@@ -36449,6 +36730,8 @@
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
+    "read-data/ffmpeg",
+    "read-data/ffmpeg.mjs",
     "read-data/identity.mjs",
     "read-data/made-from.mjs"
    ],
@@ -36651,6 +36934,8 @@
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
+    "read-data/ffmpeg",
+    "read-data/ffmpeg.mjs",
     "read-data/identity.mjs",
     "read-data/made-from.mjs"
    ],
@@ -37971,9 +38256,12 @@
   {
    "package": "check-a-rendered-video",
    "paths": [
+    "do-work/air_kept.py",
     "do-work/cut_timeline.py",
+    "do-work/edit_tracks.py",
     "do-work/on_screen_text.py",
     "do-work/picture_detail.py",
+    "do-work/render_and_grade.py",
     "do-work/same_recording.py",
     "do-work/words_against_script.py"
    ],
@@ -37983,7 +38271,10 @@
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
-    "read-data/identity.mjs"
+    "read-data/ffmpeg",
+    "read-data/ffmpeg.mjs",
+    "read-data/identity.mjs",
+    "read-data/made-from.mjs"
    ],
    "at": "/opt/content-identity"
   },
@@ -38746,6 +39037,29 @@
     "read-data"
    ],
    "at": "/opt/measure-a-characters-voice-lines-and-staging"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "paths": [
+    "LICENSE",
+    "package.json",
+    "blake3.js",
+    "blake2.js",
+    "_blake.js",
+    "_md.js",
+    "_u64.js",
+    "utils.js"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
   }
  ],
  "tool:measure-how-each-video-did-against-its-channels-usual": [],
@@ -38758,6 +39072,23 @@
     "do-work/measure-loudness.mjs"
    ],
    "at": "/opt/media-composition"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data/blake3.mjs",
+    "read-data/ffmpeg",
+    "read-data/ffmpeg.mjs",
+    "read-data/identity.mjs",
+    "read-data/made-from.mjs"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
   }
  ],
  "tool:measure-narration-takes": [],
@@ -39733,6 +40064,15 @@
     "read-data/whole-file.mjs"
    ],
    "at": "/opt/workflows"
+  }
+ ],
+ "tool:move-a-stored-task": [
+  {
+   "package": "plan-tasks-and-todo-lists",
+   "paths": [
+    "do-work/move-a-stored-task.mjs"
+   ],
+   "at": "/opt/plan-tasks-and-todo-lists"
   }
  ],
  "tool:move-code-between-trees": [
@@ -44399,6 +44739,29 @@
     "read-data"
    ],
    "at": "/opt/settings"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "paths": [
+    "LICENSE",
+    "package.json",
+    "blake3.js",
+    "blake2.js",
+    "_blake.js",
+    "_md.js",
+    "_u64.js",
+    "utils.js"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
   }
  ],
  "tool:plan-a-newsletter-confirmation": [
@@ -46839,6 +47202,42 @@
     "read-data"
    ],
    "at": "/opt/settings"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "paths": [
+    "LICENSE",
+    "package.json",
+    "blake3.js",
+    "blake2.js",
+    "_blake.js",
+    "_md.js",
+    "_u64.js",
+    "utils.js"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "package": "live-namespace",
+   "paths": [
+    "do-work/audio-only.mjs",
+    "do-work/build-the-placed-program.mjs",
+    "do-work/caller-read-budget.mjs",
+    "do-work/files-stream.mjs",
+    "do-work/proxies.json",
+    "do-work/vault-reader.mjs",
+    "on-a-computer/send-files-settings.json"
+   ],
+   "at": "/opt/live-namespace"
   }
  ],
  "tool:pull-my-discord-messages": [
@@ -57749,6 +58148,29 @@
    "at": "/opt/headless-browser"
   },
   {
+   "package": "content-identity",
+   "paths": [
+    "read-data"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "paths": [
+    "LICENSE",
+    "package.json",
+    "blake3.js",
+    "blake2.js",
+    "_blake.js",
+    "_md.js",
+    "_u64.js",
+    "utils.js"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
    "packages": [
     "pillow"
    ],
@@ -59671,6 +60093,23 @@
    "at": "/opt/workflows"
   }
  ],
+ "tool:release-a-mac-app-from-published-source": [
+  {
+   "package": "build-xcode-artifacts",
+   "paths": [
+    "build/release-a-mac-app.mjs",
+    "build/mac-release-places.json"
+   ],
+   "at": "/opt/build-xcode-artifacts"
+  },
+  {
+   "package": "build-a-linux-engine-archive",
+   "paths": [
+    "do-work/build-engine-archive.mjs"
+   ],
+   "at": "/opt/build-a-linux-engine-archive"
+  }
+ ],
  "tool:remove-a-file-files-holds-from-a-card": [
   {
    "package": "work-on-connected-drives",
@@ -61245,6 +61684,15 @@
     "node_modules/@noble/hashes"
    ],
    "at": "/opt/node_modules/@noble/hashes"
+  }
+ ],
+ "tool:resume-an-original-workflow-after-repair": [
+  {
+   "package": "read-an-original-workflow-context",
+   "paths": [
+    "do-work"
+   ],
+   "at": "/opt/read-an-original-workflow-context"
   }
  ],
  "tool:resume-importing-my-conversations": [
@@ -72083,6 +72531,29 @@
     "read-data"
    ],
    "at": "/opt/settings"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "paths": [
+    "LICENSE",
+    "package.json",
+    "blake3.js",
+    "blake2.js",
+    "_blake.js",
+    "_md.js",
+    "_u64.js",
+    "utils.js"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
   }
  ],
  "tool:switch-a-kept-show-type": [
@@ -73922,6 +74393,13 @@
    "at": "/opt/node_modules/@noble/hashes"
   },
   {
+   "package": "content-identity",
+   "paths": [
+    "read-data/made_from.py"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
    "package": "audio-transcription",
    "paths": [
     "show/AudioTranscriptionPanel.tsx",
@@ -73943,7 +74421,10 @@
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
-    "read-data/identity.mjs"
+    "read-data/ffmpeg",
+    "read-data/ffmpeg.mjs",
+    "read-data/identity.mjs",
+    "read-data/made-from.mjs"
    ],
    "at": "/opt/content-identity"
   },
@@ -73984,6 +74465,12 @@
     "sympy"
    ],
    "at": "/opt/audio-transcription/hearing/lib/hearing/footage"
+  },
+  {
+   "packages": [
+    "blake3"
+   ],
+   "at": "/opt/content-identity/read-data"
   }
  ],
  "tool:trash-a-conversation": [
@@ -76309,6 +76796,8 @@
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
+    "read-data/ffmpeg",
+    "read-data/ffmpeg.mjs",
     "read-data/made-from.mjs"
    ],
    "at": "/opt/content-identity"

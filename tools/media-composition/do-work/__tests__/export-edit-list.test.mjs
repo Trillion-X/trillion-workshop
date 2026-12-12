@@ -122,5 +122,22 @@ test('a layer whose length nobody gives is reported, not guessed, and a narratio
   const { text, support } = exportEditList({ title: 'Layers', edl: layered(), format: 'otio' });
   const names = JSON.parse(text).tracks.children.map(track => track.name);
   assert.deepEqual(names, ['V1', 'V2', 'A1', 'A2', 'A3']);
-  assert.deepEqual(support.limitations.filter(item => item.code !== 'looks-not-translated').map(item => [item.code, item.kind, item.index]), [['generated-audio-not-translated', 'narration', 2], ['layer-length-unknown', 'video', 0]]);
+  assert.deepEqual(support.limitations.filter(item => !['looks-not-translated', 'looks-as-metadata'].includes(item.code)).map(item => [item.code, item.kind, item.index]), [['generated-audio-not-translated', 'narration', 2], ['layer-length-unknown', 'video', 0]]);
+});
+
+test('each clip and split cell carries its look fields by the edit\'s own names, and a clip with none carries no looks key', () => {
+  const edl = edit();
+  const grade = 'format=gbrp16le,lut3d=file=grade/look.cube';
+  const crop = { w: 882, h: 1568, x: 1603, y: 392 };
+  const reframe = { aspect_w: 9, aspect_h: 16, fill_mode: 'blur' };
+  Object.assign(edl.spine.segments[1], { grade, crop, reframe });
+  edl.spine.segments[0].sources[1].crop_rect = [0, 0, 0.5, 1];
+  const otio = JSON.parse(exportEditList({ title: 'Looks', edl, format: 'otio' }).text);
+  const [v1, v2] = otio.tracks.children;
+  const metadataOf = clip => Object.values(clip.metadata)[0];
+  assert.deepEqual(metadataOf(v1.children[1]).looks, { grade, crop, reframe });
+  assert.deepEqual(metadataOf(v2.children[0]).looks, { crop_rect: [0, 0, 0.5, 1] });
+  assert.equal('looks' in metadataOf(v1.children[2]), false);
+  assert.equal(JSON.parse(exportEditList({ title: 'Looks', edl, format: 'edl_json' }).text).cuts[1].sources[0].looks.grade, grade);
+  assert.equal(exportEditList({ title: 'Short', edl: edit(), format: 'otio' }).text.includes('"looks"'), false);
 });

@@ -22,6 +22,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
+import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const expand = (place, home = os.homedir()) => String(place).replace(/^~(?=\/|$)/, home);
@@ -72,7 +73,7 @@ const runProgram = (argv, search, seconds = 600) => new Promise((resolve, reject
 
 /** The ffmpeg filter names on this Mac. */
 export async function filtersHere(settings, run = runProgram) {
-  const { stdout } = await run(['ffmpeg', '-hide_banner', '-filters'], settings.search_path);
+  const { stdout } = await run([FFMPEG, '-hide_banner', '-filters'], settings.search_path);
   return stdout.split('\n').map(line => /^\s*[A-Za-z.]{1,3}\s+(\S+)/.exec(line)?.[1]).filter(Boolean);
 }
 
@@ -81,7 +82,7 @@ export async function enhance({ input, output, settings = enhanceSettings(), run
   const filters = await filtersHere(settings, run).catch(() => []);
   const { tier, why } = selectTier(settings, { filters, budget });
   // ffmpeg with only an input prints the recording's length and then stops with an error: the length is read from what it said.
-  const heard = await run(['ffmpeg', '-nostdin', '-i', input], settings.search_path).catch(error => error);
+  const heard = await run([FFMPEG, '-nostdin', '-i', input], settings.search_path).catch(error => error);
   const length = Number(/Duration:\s*(\d+):(\d+):([\d.]+)/.exec(heard.stderr ?? '')?.slice(1).reduce((total, part, index) => total + Number(part) * [3600, 60, 1][index], 0)) || 0;
   const source = tier ? output : input;
   if (tier) await run(commandFor(settings, tier, input, output), settings.search_path);

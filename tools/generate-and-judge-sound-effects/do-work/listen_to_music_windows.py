@@ -12,6 +12,8 @@ import subprocess
 import sys
 
 from earshot import api
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 ROOT = None   # OUT (argv): find_music_windows.py's folder
 STEM = None   # the reference stem (BRIEF.json)
@@ -24,7 +26,7 @@ def ref_dir():
     for i, (a, b) in enumerate(REF_SECTIONS):
         out = os.path.join(d, f'reference-section{i + 1}_{a:g}-{b:g}.wav')
         if not os.path.exists(out):
-            subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', str(a), '-to', str(b), '-i', STEM, '-ar', '48000',
+            subprocess.run([FFMPEG, '-v', 'error', '-y', '-ss', str(a), '-to', str(b), '-i', STEM, '-ar', '48000',
                             out], check=True)
     return d
 

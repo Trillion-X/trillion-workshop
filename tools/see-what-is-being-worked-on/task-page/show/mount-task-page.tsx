@@ -2,12 +2,14 @@
 // page's data every `intervalMs`, but only while the tab is visible: a hidden tab asks nothing, and coming back to a visible
 // tab asks at once. It redraws only when the answer changed. A failed ask keeps what was drawn last; nothing is copied.
 // Before anything is drawn, a failed ask says why in words and is asked again on the same interval (the list of choices too).
+// Once drawn, a failed refresh visibly keeps the last observation and its actual read time; a successful read clears that
+// notice even when the rows did not change. An old choice's outstanding answer cannot replace the newly selected work.
 // With `choices`, the host offers several sets of work (pursuits, teams): their list is asked of `choices.url`
 // ([{ id, label }], in the host's order), the page draws them as one control above Now and History (with `every`, one
 // more choice that means all of them), the chosen ids are kept in the address (?<param>=) and every data ask names them
 // (dataUrl?<param>=a,b). What a choice means is the host's: this file names no pursuit. `ask` is how the host asks one of
 // those addresses (its text, or a refusal); by default a same-origin fetch. A host that answers through calls passes its own.
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Joined } from '../read-data/ask-by-database';
 import { TaskPage, type Choice } from './task-page';
@@ -22,22 +24,27 @@ const DEFAULT_SEEN_KEY = 'task-page-last-seen-change';
 const fetchText: Ask = url => fetch(url, { cache: 'no-store', credentials: 'same-origin' }).then(reply => (reply.ok ? reply.text() : Promise.reject(new Error(String(reply.status)))));
 
 function Live({ dataUrl, intervalMs, seenKey, choices, ask }: Required<Omit<TaskPageProps, 'choices'>> & { choices?: Choices }) {
-  const [data, setData] = useState<Joined | null>(null);
+  const [loaded, setLoaded] = useState<{ asked: string; value: Joined } | null>(null);
   const [items, setItems] = useState<{ id: string; label: string }[] | null>(choices ? null : []);
   const [chosen, setChosen] = useState(() => (choices ? new URLSearchParams(location.search).get(choices.param) ?? '' : ''));
-  const [failed, setFailed] = useState<string | null>(null);
+  const [readFailure, setReadFailure] = useState<{ asked: string; message: string } | null>(null);
+  const [choiceFailure, setChoiceFailure] = useState<{ url: string; message: string } | null>(null);
+  const lastRead = useRef<{ asked: string; at: number } | null>(null);
   useEffect(() => {
     if (!choices) return undefined;
     let timer: number | undefined;
+    let active = true;
     const list = () => ask(choices.url)
-      .then(text => { setItems(JSON.parse(text)); setFailed(null); })
-      .catch(error => { setFailed(String(error?.message ?? error)); timer = window.setTimeout(list, intervalMs); });
+      .then(text => { if (!active) return; setItems(JSON.parse(text)); setChoiceFailure(null); })
+      .catch(error => { if (!active) return; setChoiceFailure({ url: choices.url, message: String(error?.message ?? error) }); timer = window.setTimeout(list, intervalMs); });
     list();
-    return () => window.clearTimeout(timer);
-  }, [choices?.url]);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [choices?.url, intervalMs, ask]);
   const ids = items?.map(item => item.id) ?? [];
   const value = chosen === EVERY && choices?.every ? EVERY : ids.includes(chosen) ? chosen : ids[0] ?? '';
   const asked = !choices ? dataUrl : value === EVERY ? `${dataUrl}?${choices.param}=${ids.join(',')}` : value ? `${dataUrl}?${choices.param}=${value}` : '';
+  const data = loaded?.asked === asked ? loaded.value : null;
+  const failed = readFailure?.asked === asked ? readFailure.message : choiceFailure?.url === choices?.url ? choiceFailure?.message ?? null : null;
   const key = choices ? `${seenKey}-${value}` : seenKey;
   const [seenBefore, setSeenBefore] = useState(() => localStorage.getItem(key));
   const choose = (id: string) => {
@@ -52,22 +59,38 @@ function Live({ dataUrl, intervalMs, seenKey, choices, ask }: Required<Omit<Task
     if (!asked) return undefined;
     let last = '';
     let timer: number | undefined;
-    const read = () => {
-      ask(asked)
-        .then(text => { setFailed(null); if (text === last) return; last = text; setData(JSON.parse(text)); })
-        .catch(error => setFailed(String(error?.message ?? error)));
+    let active = true, reading = false;
+    const read = async () => {
+      if (!active || reading) return;
+      reading = true;
+      try {
+        const text = await ask(asked);
+        if (!active) return;
+        const parsed = text === last ? null : JSON.parse(text);
+        lastRead.current = { asked, at: Date.now() };
+        setReadFailure(null);
+        if (text !== last) { last = text; setLoaded({ asked, value: parsed }); }
+      } catch (error) {
+        if (active) setReadFailure({ asked, message: String((error as Error)?.message ?? error) });
+      } finally { reading = false; }
     };
     const stop = () => { if (timer !== undefined) { window.clearInterval(timer); timer = undefined; } };
     const start = () => { if (timer === undefined) { read(); timer = window.setInterval(read, intervalMs); } };
     const onVisibility = () => (document.visibilityState === 'visible' ? start() : stop());
     onVisibility();
     document.addEventListener('visibilitychange', onVisibility);
-    return () => { stop(); document.removeEventListener('visibilitychange', onVisibility); };
+    return () => { active = false; stop(); document.removeEventListener('visibilitychange', onVisibility); };
   }, [asked, intervalMs, ask]);
-  if (!data) return failed ? <p className="m-0 px-6 pt-7 text-center text-[15px]">{`The work could not be read: ${failed}. Asking again.`}</p> : null;
-  return data.changes.length
+  if (!data) return failed ? <p role="status" className="m-0 px-6 pt-7 text-center text-[15px]">{`The work could not be read: ${failed}. It will try again.`}</p> : null;
+  const checked = lastRead.current?.asked === asked ? lastRead.current.at : null;
+  return <>
+    {failed && <p role="status" className="m-0 px-6 pt-7 text-center text-[15px]">
+      This view could not refresh. {checked !== null && <>The work was last read at <time dateTime={new Date(checked).toISOString()}>{new Date(checked).toLocaleTimeString()}</time>. </>}It will try again.
+    </p>}
+    {data.changes.length
     ? <TaskPage key={value} data={data} seenKey={key} seenBefore={seenBefore} choice={choice} />
-    : <p className="m-0 px-6 pt-7 text-center text-[15px]">No changes yet.</p>;
+    : <p className="m-0 px-6 pt-7 text-center text-[15px]">No changes yet.</p>}
+  </>;
 }
 
 export function mount(element: HTMLElement, props: TaskPageProps) {
@@ -76,3 +99,4 @@ export function mount(element: HTMLElement, props: TaskPageProps) {
   root.render(<Live dataUrl={props.dataUrl} intervalMs={props.intervalMs ?? DEFAULT_INTERVAL_MS} seenKey={props.seenKey ?? DEFAULT_SEEN_KEY} choices={props.choices} ask={props.ask ?? fetchText} />);
   return () => root.unmount();
 }
+

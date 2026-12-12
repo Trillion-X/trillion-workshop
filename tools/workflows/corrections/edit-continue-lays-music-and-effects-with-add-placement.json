@@ -1,0 +1,23 @@
+{
+  "recipe": "workflow:make-one-piece-edit",
+  "source_key": "edit_continue_lays_music_and_effects_with_add_placement",
+  "why": "edit#continue told its answerer that tool:continue-an-existing-cut \"writes no role yet ... no operation sets role or adds a music or effect placement\", while the tool's add-placement operation (do-work/prepare-revision.mjs, README: role voice, music, effect or room; artifact, artifact_identity, start, in, out, volume) lays exactly that. On Dec 11 2026 the sentence led a builder to report that a continued cut could not get music or sound effects, just after Jibran asked (Dec 11 2026, seeds relayed:claude-code:ethos video short and animated:a2bc3be1) that the next short use motion graphics and sound effects. The sentence now names add-placement.",
+  "steps": [
+    {
+      "step": "edit#continue",
+      "original_step_sha256": "2b1e72372a39b01ea623a5744908e61c245f83a11bd6c9707fcf121be43db400",
+      "corrected_step_sha256": "bc2be05647e1a5063e7a2487143c8cb0c3ff088738d4fe25c573cdf2feb715c2",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "tool:continue-an-existing-cut writes no role yet: replace-narration keeps a row's own keys and no operation sets role or adds a music or effect placement. Name in edits each placement that lacks its role, and never write a role or a layer into the edit by hand.",
+          "text_after": "tool:continue-an-existing-cut lays a music bed or a sound effect with add-placement {role: music or effect, artifact, artifact_identity (the kept things row's Files identity), start, in, out, volume, why, cites} and sets a row's role with replace-narration; each placement is its own row, never mixed into another. Name in edits each placement that still lacks its role, and never write a role or a layer into the edit by hand."
+        }
+      ]
+    }
+  ]
+}

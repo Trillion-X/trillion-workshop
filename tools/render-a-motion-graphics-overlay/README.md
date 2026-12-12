@@ -40,8 +40,13 @@ The answer is `{"result": {id, frames, duration_s, overlay, sound?, sfx_only?, t
 A spec for a vertical video names `safe_zone`: the rectangle the platforms the piece goes to leave clear of their own
 interface, in the shape an edit carries it (`{x0, x1, y0, y1, frame: {width, height}, rows}`, in the pixels of `frame`, scaled to
 the canvas; `continue-an-existing-cut` hands over the edit's own). Every box is placed inside it and inside the title-safe area. A
-`boxed_words` group wider than the zone is broken at its words into one-line boxes shown one after another, each from its first
-word's time; a box asked at `center_x` and `bottom` that reaches past the zone is moved just far enough to sit inside it. A
+`boxed_words` box is always centred on the canvas (it takes no horizontal position), and a group wider than a centred box may be
+inside the zone (twice the zone's nearer side from the centre) is broken at its words into one-line boxes shown one after another,
+each from its first word's time. Its height is decided per group from the cut's framing: the spec names `geometry` (clip_geometry.py's
+`{frame, clips: [{at, secs, output}]}`; `geometry_at_s` is where the overlay starts on the cut), and while every shot under a group is
+fitted with bars above and below the picture, the box is centred in the lower bar's part inside the zone, else the upper bar's; on a shot
+that fills the frame, or when no bar has room, it sits on its `bottom`, moved just far enough to stay inside the zone. A caption with no
+`geometry` stops the render by name. A
 `boxed_words` event with `drop_ending_comma: true` leaves the comma off a box's last word (one inside a box stays); without it the
 words are shown as given.
 
@@ -49,6 +54,7 @@ A render stops and names the element in these cases:
 
 - an element leaves the title-safe area or the spec's safe zone;
 - a caption word is too wide for a box of its own inside the zone;
+- a `boxed_words` caption is drawn without the cut's `geometry`;
 - an overlay video taller than wide places anything and its spec names no `safe_zone`;
 - the last frame still shows something;
 - the spec plays a sound the table does not hold;

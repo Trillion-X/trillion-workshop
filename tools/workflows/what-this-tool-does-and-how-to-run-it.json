@@ -1338,24 +1338,24 @@
             "wf": {
               "fetch": {
                 "macos-aarch64": {
-                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1137eeab0d58b47a_d20261209_m022935_c005_v0501051_t0042_u01796783375591",
-                  "version": "0.1.0-main-0123d2f",
-                  "blake3": "d42949b3781fbd8733ec82921cb03c8832112970ee5d75ee818d7fca615e5a91",
+                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f11057b703d9174de_d20261212_m134802_c005_v0501055_t0024_u01797083282844",
+                  "version": "0.1.0-main-d8e37f9",
+                  "blake3": "3000ee5499d2b8fc07bfe506abbffe22b7ca9580c566b009ac78490727fba683",
                   "executable": "wf",
-                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1033c43e0cac7dbf_d20261209_m022952_c005_v0501054_t0057_u01796783392948"
+                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f100473a6c5a5881c_d20261212_m134806_c005_v0501036_t0004_u01797083286388"
                 },
                 "macos-x86_64": {
-                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.0-main-0123d2f in the B2 downloads store). A computer of this system uses the wf found on it (search, search_path)."
+                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.0-main-d8e37f9 in the B2 downloads store). A computer of this system uses the wf found on it (search, search_path)."
                 },
                 "linux-x86_64": {
-                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f117c187f50fb4da8_d20261209_m022947_c005_v0501047_t0042_u01796783387376",
-                  "version": "0.1.0-main-0123d2f",
-                  "blake3": "db902651014966ad8c2a6c8567cc7b7a8bbce4e8486f5ea770c17d9085b6f83c",
+                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f119f32004ac1410a_d20261212_m134809_c005_v0501056_t0041_u01797083289897",
+                  "version": "0.1.0-main-d8e37f9",
+                  "blake3": "42018b81a05bb8a95d7bf06c9ad1c6887ae493cf55efd390cc01dfe1113e384d",
                   "executable": "wf",
-                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f106f1b5aab0d6048_d20261209_m022957_c005_v0501041_t0038_u01796783397143"
+                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f101d6cab1de22279_d20261212_m134813_c005_v0501020_t0010_u01797083293677"
                 },
                 "linux-aarch64": {
-                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.0-main-0123d2f in the B2 downloads store). A computer of this system uses the wf found on it (search, search_path)."
+                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.0-main-d8e37f9 in the B2 downloads store). A computer of this system uses the wf found on it (search, search_path)."
                 }
               },
               "search": "wf",

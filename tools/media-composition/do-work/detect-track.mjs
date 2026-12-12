@@ -12,6 +12,7 @@
  * Output (stdout, JSON): { path: [{t,x,y}], width, height, step_ms, grid }
  */
 import { spawnSync } from 'node:child_process';
+import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 
 const videoPath = process.argv[2];
 const stepMs = Number.isFinite(Number(process.argv[3])) && Number(process.argv[3]) > 0 ? Number(process.argv[3]) : 150;
@@ -22,7 +23,9 @@ if (!videoPath) {
   process.exit(2);
 }
 
-const ffmpegBin = process.env.MEDIA_FFMPEG_BIN ?? 'ffmpeg';
+// MEDIA_FFMPEG_BIN names the ffmpeg build to run; the made-from runner runs it (FFMPEG_PROGRAM) and records what it writes.
+if (process.env.MEDIA_FFMPEG_BIN) process.env.FFMPEG_PROGRAM ??= process.env.MEDIA_FFMPEG_BIN;
+const ffmpegBin = FFMPEG;
 const ffprobeBin = process.env.MEDIA_FFPROBE_BIN ?? 'ffprobe';
 
 const probe = spawnSync(ffprobeBin, ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0:s=x', videoPath], { encoding: 'utf8' });

@@ -9,13 +9,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { prepareWorkspacePages } from '../do-work/prepare-workspace-pages.mjs';
 
 const CARD = 'what-this-tool-does-and-how-to-run-it.json';
 
 function place(owners) {
-  const folder = realpathSync(tempFolder(join(tmpdir(), 'prepare-pages-')));
+  const parent = realpathSync(tempFolder(join(tmpdir(), 'prepare-pages-')));
+  const folder = join(parent, 'checkout');
   mkdirSync(join(folder, 'tools/workspace-pieces/scripts'), { recursive: true });
   writeFileSync(join(folder, 'tools/workspace-pieces/scripts/build-owned-workspace-pages.mjs'), `import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -48,6 +49,7 @@ test('every owner the page build names gets its built files: a tool with a card,
   mkdirSync(join(folder, 'tools/a-bare-folder'), { recursive: true });
   const answer = await prepareWorkspacePages(folder);
   assert.deepEqual(answer.owners, ['a-tool', 'a-part', 'a-bare-folder']);
+  assert.equal(dirname(dirname(answer.recovery)), dirname(folder));
   for (const owner of answer.owners) assert.equal(readFileSync(built(folder, owner), 'utf8'), `built for ${owner}`);
 });
 

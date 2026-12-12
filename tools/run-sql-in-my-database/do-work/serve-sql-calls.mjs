@@ -33,14 +33,20 @@
 // - What a run gets for itself alone comes in the call's `_meta`: its values, the task's `cause` and the use ticket signed for
 //   this request (`tickets["5"]`). A ticket is claimed once, so none is kept.
 // - Each connection's pool holds at most `cap` connections at once: read-data/time-limits.json `most_connections`, or the login's own CONNECTION
-//   LIMIT when that is smaller (pg_roles.rolconnlimit, read live on the first connection, never copied: other programs share
-//   it). A request past the cap waits for a connection in the order it came and never opens one more.
+//   LIMIT when that is smaller (pg_roles.rolconnlimit, read live on each connection that opens before it is known, never
+//   copied: other programs share it). Requests that queue on a cold pool open up to `most_connections` at once, so a burst
+//   pays one connect, not one after another; a connection past a smaller login limit serves its one request and is closed.
+//   A request past the cap waits for a connection in the order it came and never opens one more.
 // - A server that refuses a connection because the login or the server is full (SQLSTATE 53300) is waited for: nothing opens
-//   for `full_wait_first_ms`, doubling to `full_wait_most_ms`, and no request is refused for it. A request is refused only
-//   when its own time ends before a connection is free, and then nothing of it ran.
+//   for `full_wait_first_ms`, doubling to `full_wait_most_ms`, and no request is refused for it. A request waits for a
+//   connection for what is left of its run (run-sql.mjs `runLeftOf`: the row's invoke.max_run_ms less `margin_ms`), not for
+//   its statements' time: a cold connect to Elestio takes 1.8-3.3 s, and waiting only the statements' 3000 ms refused every
+//   one of a Mac app home's 8 reads at 12:16:51 AM CST Dec 10 2026. It is refused when its run's time ends, when the
+//   connect itself fails, or when the engine cancels it, and then nothing of it ran.
 // - A connection serves one request at a time, so a transaction is never shared. One the server closed, or one a request saw
 //   fail outside the database's own refusal, is dropped and never given to the next.
-// - Each request sets its own time on the connection it takes (run-sql.mjs `endStatementsBy`, from the login's own value).
+// - Each request sets its own time on the connection it takes (run-sql.mjs `endStatementsBy`, from the login's own value),
+//   counted from when the connection is handed to it, never past what is left of its run.
 // - A connection idle for `kept_idle_close_ms` is closed, so a quiet session holds no backend. The process ends itself (exit 0,
 //   a clean end, which ends the session) when no call came for `kept_idle_end_ms`; the next run starts it again. It ends at
 //   once when its standard input closes.
@@ -49,7 +55,7 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { blake3 } from '../../content-identity/read-data/blake3.mjs';
-import { endStatementsBy, namesTarget, openClient, runOne, runSql, sayWithout } from './run-sql.mjs';
+import { endStatementsBy, namesTarget, openClient, runLeftOf, runOne, runSql, sayWithout } from './run-sql.mjs';
 
 const PROTOCOL_VERSION = '2025-06-18';
 export const CALL_NAME = 'run-sql';
@@ -67,26 +73,33 @@ export const capOf = (connectionLimit, limits = TIME_LIMITS) =>
 
 // The server's SQLSTATE for a connection it refuses because the login or the server is full (too many connections).
 const FULL = '53300';
+// The words of a request the engine cancelled before a connection came for it.
+const cancelledBeforeConnection = () => new Error('the call was cancelled before a connection came for it: nothing of it ran.');
 
 /**
  * The connections one session keeps for its one login: at most `cap` open, every request served in the order it came, each
  * idle connection closed after `idleCloseMs`. A refusal for a full login or server pauses all opening (`fullWaitFirstMs`,
  * doubling up to `fullWaitMostMs`) while the requests keep waiting. `open` makes a connected client (a test hands its own);
- * `limitOf` reads the login's own limit on the first connection.
+ * `limitOf` reads the login's own limit on each connection that opens before it is known; `most` is the declared maximum
+ * (time-limits.json `most_connections`), which a cold pool may open at once when requests queue.
  */
 export function keptConnections(open, { idleCloseMs = TIME_LIMITS.kept_idle_close_ms, limitOf = readLimit,
   fullWaitFirstMs = TIME_LIMITS.full_wait_first_ms, fullWaitMostMs = TIME_LIMITS.full_wait_most_ms, onEmpty = () => {},
-  budget = unlimited } = {}) {
+  budget = unlimited, most = TIME_LIMITS.most_connections } = {}) {
   const idle = [];
   const waiting = [];
   let opened = 0;
   let cap;
   let pausedUntil = 0;
   let fullWait = fullWaitFirstMs;
-  // Until the first connection says the login's limit, one connection is opened and every other request waits for it.
+  // The requests a connection is being opened for now; one already settled (its time ended, or `prime`'s) is a spare: the
+  // connection it brings serves the next request waiting, so no request opens another for itself while one is coming.
+  const opening = new Set();
+  const spares = () => { let n = 0; for (const request of opening) if (request.settled) n += 1; return n; };
+  // Until a connection says the login's limit, up to `most` open at once for the requests that queue; then up to `cap`.
   // The process's whole budget (`connectionBudget`) is spent too: a slot is made by closing the longest idle connection of
   // another pool, and when every connection is in use the request waits for one to come back.
-  const mayOpen = () => Date.now() >= pausedUntil && (cap === undefined ? opened === 0 : opened < cap) && budget.room(pool);
+  const mayOpen = () => Date.now() >= pausedUntil && opened < (cap ?? most) && budget.room(pool);
   // Nothing open and nothing waiting: the pool's owner may let it go (`connectionPools`).
   const emptied = () => { if (opened === 0 && waiting.length === 0) onEmpty(); };
   const drop = client => {
@@ -117,7 +130,8 @@ export function keptConnections(open, { idleCloseMs = TIME_LIMITS.kept_idle_clos
     request.reject(error);
   };
   const giveBack = (client, failed) => {
-    if (failed || client.broken) {
+    // A connection opened before the login's smaller limit was known is closed once it has served its request.
+    if (failed || client.broken || (cap !== undefined && opened > cap)) {
       end(client);
       return;
     }
@@ -135,17 +149,22 @@ export function keptConnections(open, { idleCloseMs = TIME_LIMITS.kept_idle_clos
   const openFor = async request => {
     opened += 1;
     budget.opened();
+    opening.add(request);
     let client;
     try {
       client = await open();
     } catch (error) {
+      opening.delete(request);
       opened -= 1;
       budget.released();
       if (error?.code === FULL) {
-        // Full: nothing opens until the pause ends; the request waits first in line, under its own time.
-        pausedUntil = Date.now() + fullWait;
-        setTimeout(serveNext, fullWait);
-        fullWait = Math.min(fullWait * 2, fullWaitMostMs);
+        // Full: nothing opens until the pause ends; the request waits first in line, under its own time. Opens refused
+        // together in one round pause once; the next round's refusal doubles the pause.
+        if (Date.now() >= pausedUntil) {
+          pausedUntil = Date.now() + fullWait;
+          setTimeout(serveNext, fullWait);
+          fullWait = Math.min(fullWait * 2, fullWaitMostMs);
+        }
         if (!request.settled) waiting.unshift(request);
       } else {
         refuse(request, error);
@@ -160,13 +179,16 @@ export function keptConnections(open, { idleCloseMs = TIME_LIMITS.kept_idle_clos
     client.on('end', () => { drop(client); serveNext(); });
     if (cap === undefined) {
       try {
-        cap = capOf(await limitOf(client));
+        const limit = await limitOf(client);
+        cap ??= capOf(limit, { most_connections: most });
       } catch (error) {
+        opening.delete(request);
         end(client);
         refuse(request, error);
         return;
       }
     }
+    opening.delete(request);
     if (request.settled) giveBack(client, false);
     else settle(request, client);
     // The requests that waited for the limit may now open up to it.
@@ -179,23 +201,30 @@ export function keptConnections(open, { idleCloseMs = TIME_LIMITS.kept_idle_clos
       if (kept) {
         clearTimeout(kept.idleTimer);
         settle(waiting.shift(), kept);
-      } else if (mayOpen()) {
+      } else if (waiting.length > spares() && mayOpen()) {
         void openFor(waiting.shift());
       } else {
         return;
       }
     }
   }
-  /** A connection for one request, waiting its turn for at most `withinMs` (the request's own time). */
-  const take = (withinMs = Infinity) => new Promise((resolve, reject) => {
+  /** A connection for one request, waiting its turn for at most `withinMs` (what is left of its run); `signal` is the
+   * engine's cancel of the request, which takes it out of the line. */
+  const take = (withinMs = Infinity, { signal } = {}) => new Promise((resolve, reject) => {
     const request = { resolve, reject, settled: false };
+    const leave = error => {
+      const at = waiting.indexOf(request);
+      if (at >= 0) waiting.splice(at, 1);
+      setImmediate(emptied);
+      refuse(request, error);
+    };
+    if (signal?.aborted) {
+      reject(cancelledBeforeConnection());
+      return;
+    }
+    signal?.addEventListener('abort', () => leave(cancelledBeforeConnection()), { once: true });
     if (Number.isFinite(withinMs)) {
-      request.timer = setTimeout(() => {
-        const at = waiting.indexOf(request);
-        if (at >= 0) waiting.splice(at, 1);
-        setImmediate(emptied);
-        refuse(request, new Error(`no connection to this database came free within the run's ${withinMs} ms: the login's connections here (${cap ?? 1} at most) were all in use or the server was full; nothing was run.`));
-      }, withinMs);
+      request.timer = setTimeout(() => leave(new Error(`no connection to this database came free within the run's ${withinMs} ms: the login's connections here (${cap ?? most} at most) were all in use or the server was full; nothing was run.`)), withinMs);
     }
     waiting.push(request);
     serveNext();
@@ -205,10 +234,11 @@ export function keptConnections(open, { idleCloseMs = TIME_LIMITS.kept_idle_clos
     for (const client of all) drop(client);
     await Promise.all(all.map(client => client.end().catch(() => {})));
   };
-  /** Open one connection now and keep it idle, when none is open or asked for; a failed open is dropped, never thrown. */
+  /** Open one connection now and keep it idle, when none is open or asked for; a failed open is dropped, never thrown. Its
+   * request is a spare (settled from the start), so the first call waits for it instead of opening another. */
   const prime = () => {
     if (opened > 0 || waiting.length > 0) return;
-    void openFor({ resolve: client => giveBack(client, false), reject: () => {}, settled: false });
+    void openFor({ resolve() {}, reject() {}, settled: true });
   };
   const pool = { take, giveBack, closeAll, prime, serve: serveNext, oldestIdle: () => idle.reduce((oldest, client) => (!oldest || client.idleSince < oldest.idleSince ? client : oldest), undefined), endIdle: end, open: () => opened, idle: () => idle.length, waiting: () => waiting.length, cap: () => cap,
     paused: () => Date.now() < pausedUntil };
@@ -317,20 +347,31 @@ export const handedValues = (meta, input = {}, started = { connection: '', roleC
     heldValue: text(HELD_VALUE) || started.heldValue(input), ticket: typeof meta?.tickets?.[TICKET] === 'string' ? meta.tickets[TICKET] : '' };
 };
 
-/** One request, as a run of the tool: run on a kept connection of its own connection's pool, under its own time. A database
- * refusal keeps the connection (runSql rolled its transaction back); any other failure drops it. `lentTo(client)` is told
- * each connection the request takes, so a cancel can reach its statement (`cancelling`); it throws when the request was
- * cancelled before its connection came, and then nothing of it runs. */
-export async function answerCall(pools, input, meta = {}, started = undefined, lentTo = () => {}) {
+/** One request, as a run of the tool: run on a kept connection of its own connection's pool. It waits for that connection
+ * for what is left of its run (`runLeftOf`), and its statements' own time (`timeLimit`, run-sql.mjs timeLimitOf) starts when
+ * the connection is handed to it, never past the run's end. A database refusal keeps the connection (runSql rolled its
+ * transaction back); any other failure drops it. `watched` is the request's watch (`cancelling`): `signal` takes a request
+ * still waiting out of the line, and `lentTo(client)` is told each connection the request takes, so a cancel can reach its
+ * statement; it throws when the request was cancelled before its connection came, and then nothing of it runs.
+ * `runLeft(usedMs)` is the run's time left (a test hands its own). */
+export async function answerCall(pools, input, meta = {}, started = undefined, { lentTo = () => {}, signal } = {}, runLeft = runLeftOf) {
+  const arrived = Date.now();
   let failed = false;
   const lent = async (connection, timeLimit) => {
     const kept = pools.of(connection);
-    const client = await kept.take(timeLimit);
+    const client = await kept.take(runLeft(Date.now() - arrived), { signal });
     try {
       lentTo(client);
-      await endStatementsBy(client, timeLimit);
     } catch (error) {
-      kept.giveBack(client, true);
+      kept.giveBack(client, false);
+      throw error;
+    }
+    const statementsMs = Math.min(timeLimit, runLeft(Date.now() - arrived));
+    try {
+      if (statementsMs <= 0) throw new Error('This run has no time left to send a statement.');
+      await endStatementsBy(client, statementsMs);
+    } catch (error) {
+      kept.giveBack(client, statementsMs > 0);
       throw error;
     }
     return {
@@ -360,7 +401,7 @@ const send = message => process.stdout.write(`${JSON.stringify(message)}\n`);
 /**
  * The requests running now, by their MCP id, and the cancel of one (MCP `notifications/cancelled` {requestId}), which the
  * engine sends when nothing waits for a call any more: its caller went away or its time ended (trillion-rust sessions.rs
- * `Caller::cancel`). A request still waiting for a connection never runs; one whose statement runs has it cancelled by the
+ * `Caller::cancel`). A request still waiting for a connection leaves the line and never runs; one whose statement runs has it cancelled by the
  * server (pg_cancel_backend from a connection of its own, the same login: a login may cancel its own backends), so it
  * answers the database's "canceling statement due to user request" and its transaction is rolled back. Why: Dec 4 2026,
  * 2:27-2:42 AM CST on Elestio, four copies of one jsonb batch statement ran on about 885 s at about 370 MB each after
@@ -369,11 +410,12 @@ const send = message => process.stdout.write(`${JSON.stringify(message)}\n`);
 export function cancelling(open = openClient) {
   const running = new Map();
   const watch = (id, connection) => {
-    const entry = { connection, client: undefined, cancelled: false };
+    const entry = { connection, client: undefined, cancelled: false, stop: new AbortController() };
     running.set(id, entry);
     return {
+      signal: entry.stop.signal,
       lentTo: client => {
-        if (entry.cancelled) throw new Error('the call was cancelled before a connection came for it: nothing of it ran.');
+        if (entry.cancelled) throw cancelledBeforeConnection();
         entry.client = client;
       },
       done: () => running.delete(id),
@@ -383,6 +425,7 @@ export function cancelling(open = openClient) {
     const entry = running.get(requestId);
     if (!entry || entry.cancelled) return false;
     entry.cancelled = true;
+    entry.stop.abort();
     const pid = entry.client?.processID;
     if (!pid || !entry.connection) return true;
     let canceller;
@@ -451,7 +494,7 @@ async function serve() {
     const input = params.arguments ?? {};
     const meta = params._meta ?? {};
     const watched = calls.watch(id, handedValues(meta, input, started).connection);
-    answerCall(pools, input, meta, started, watched.lentTo)
+    answerCall(pools, input, meta, started, watched)
       .then(answer => send({ jsonrpc: '2.0', id, result: resultOf(answer) }))
       .catch(error => {
         // The call's own values are taken out of its words: this process keeps no list of them.

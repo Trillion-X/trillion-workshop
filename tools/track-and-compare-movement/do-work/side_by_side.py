@@ -42,6 +42,8 @@ import subprocess
 import sys
 
 import numpy as np
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 SEEK_LEAD_S = 1.0   # how far before contact a source frame grab starts decoding
 CHECK = {"min_match_db": 35.0, "max_offset_frames": 1, "search": 3}
@@ -89,7 +91,7 @@ def make(spec, out):
     enc = {"crf": 18, "preset": "slow", **spec.get("encode", {})}
     graph = (f"[0:v]{cell_filter(spec['top'], cell, fps, before, after)}[t];"
              f"[1:v]{cell_filter(spec['bottom'], cell, fps, before, after)}[b];[t][b]vstack=2,format=yuv420p[v]")
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", spec["top"]["source"], "-i", spec["bottom"]["source"],
+    subprocess.run([FFMPEG, "-v", "error", "-y", "-i", spec["top"]["source"], "-i", spec["bottom"]["source"],
                     "-filter_complex", graph, "-map", "[v]", "-an", "-c:v", "libx264", "-preset", str(enc["preset"]),
                     "-crf", str(enc["crf"]), "-r", str(fps), "-movflags", "+faststart", out], check=True)
     return {"out": out, "before_s": before, "after_s": after, "contact_output_frame": round(before * fps)}
@@ -161,7 +163,7 @@ def source_frames(side, cell, around):
     vf = ",".join([pick, *(side.get("read_as") or []), f"crop={cw}:{ch}:{cx}:{cy}", f"scale={w}:{h}:flags=lanczos",
                    *(["hflip"] if side.get("mirror") else []), *([side["grade"]] if side.get("grade") else [])])
     seek = ["-ss", f"{start:.6f}"] if start > 0 else []
-    return gray(["ffmpeg", "-v", "error", *seek, "-i", side["source"], "-vf", vf, "-fps_mode", "passthrough",
+    return gray([FFMPEG, "-v", "error", *seek, "-i", side["source"], "-vf", vf, "-fps_mode", "passthrough",
                  "-frames:v", str(2 * around + 1), "-f", "rawvideo", "-pix_fmt", "gray", "-"], (h, w))
 
 
@@ -169,7 +171,7 @@ def clip_cells(clip, first, last, cell, row, layout="v"):
     """The output's cell `row` (0 = top / left) over frames first..last; layout "h" puts the cells side by side."""
     x, y = (row * cell[0], 0) if layout == "h" else (0, row * cell[1])
     vf = f"select='between(n\\,{first}\\,{last})',crop={cell[0]}:{cell[1]}:{x}:{y}"
-    return gray(["ffmpeg", "-v", "error", "-i", clip, "-vf", vf, "-fps_mode", "passthrough", "-f", "rawvideo",
+    return gray([FFMPEG, "-v", "error", "-i", clip, "-vf", vf, "-fps_mode", "passthrough", "-f", "rawvideo",
                  "-pix_fmt", "gray", "-"], (cell[1], cell[0]))
 
 
@@ -219,7 +221,7 @@ def sheet(clip, k, out, width=360):
     last = frame_count(clip) - 1
     picks = sorted({0, max(0, k - 15), k - 1, k, k + 1, min(last, k + 12), last})
     expr = "+".join(f"eq(n\\,{p})" for p in picks)
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", clip, "-vf", f"select='{expr}',scale={width}:-2,tile={len(picks)}x1",
+    subprocess.run([FFMPEG, "-v", "error", "-y", "-i", clip, "-vf", f"select='{expr}',scale={width}:-2,tile={len(picks)}x1",
                     "-frames:v", "1", out], check=True)
     return {"sheet": out, "frames": picks}
 

@@ -15,9 +15,13 @@ import { safeNext } from './safe-next.mjs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { FormAlert } from '../../ui/show/form-alert/FormAlert.tsx';
+import { buttonClass } from '../../ui/show/button/index.ts';
+import { Icon } from '../../ui/show/icon/index.ts';
+import { Trash2 } from 'lucide-react';
 import busySentence from 'sign-in-busy-sentence';
 import { isBusy, busyWords } from './busy.mjs';
 import { TEAM_ACTIONS, invitationLink, refusedWords, teamRequest, teamsWords } from '../web/teams-guide.ts';
+import { deviceName, screenWords as accountWords } from '../web/account-guide.ts';
 import grantsWords from '../web/grants-words.json' with { type: 'json' };
 import { SHARE_REQUEST_PATHS, STATUS } from '../share-request-paths.mjs';
 
@@ -405,6 +409,12 @@ async function disconnect(button) {
 // /account: the person's name, email and how they sign in, each with the page that changes it, and deleting the account. Deleting asks for the
 // password when the account has one; an account with none is deleted on a sign-in that is still recent (Better Auth's delete-user).
 let accountHasPassword = false;
+const accountControl = (node, variant = 'secondary', size = 'md') => {
+  node.className = buttonClass({ variant, size });
+  node.dataset.buttonFace = variant;
+  return node;
+};
+for (const node of document.querySelectorAll('[data-account-face]')) accountControl(node, node.dataset.accountFace);
 const accountRow = (heading, detail, change) => {
   const item = document.createElement('li'); item.className = 'page-item';
   const title = document.createElement('h2'); title.className = 'page-item-heading'; title.textContent = heading;
@@ -412,7 +422,7 @@ const accountRow = (heading, detail, change) => {
   item.append(title, text);
   if (change) {
     const actions = document.createElement('div'); actions.className = 'page-actions';
-    const link = document.createElement('a'); link.className = 'page-action page-action--link'; link.href = change.href; link.textContent = change.text;
+    const link = accountControl(document.createElement('a')); link.href = change.href; link.textContent = change.text;
     actions.append(link); item.append(actions);
   }
   return item;
@@ -429,28 +439,40 @@ const listRow = (heading, detail, action) => {
   return item;
 };
 const endingButton = (dataset, label) => { const button = document.createElement('button'); button.className = 'page-action'; button.type = 'button'; Object.assign(button.dataset, dataset); button.textContent = label; return button; };
+const accountAction = (dataset, label) => accountControl(endingButton(dataset, label));
 async function accountSessions(current) {
   const listed = await json(`${authBase}/list-sessions`);
   // Better Auth shows this list only to a sign-in made within its fresh window (a 403 SESSION_NOT_FRESH otherwise): the page says to
   // sign in again and comes back here, never "That did not work" (seen on /account Nov 20 2026, 6:40 AM CST).
   if (listed.status === 403) {
-    const again = document.createElement('a'); again.className = 'page-action page-action--link';
+    const again = accountControl(document.createElement('a'));
     again.href = `/sign-in?${new URLSearchParams({ next: location.pathname + location.search })}`; again.textContent = words.account_sessions_confirm_action;
     return document.querySelector('[data-fill-list="sessions"]').replaceChildren(listRow(words.account_sessions_confirm, '', again));
   }
   if (!listed.ok) return refusal(listed, words.failed);
-  document.querySelector('[data-fill-list="sessions"]').replaceChildren(...listed.data.map(found => listRow(
-    found.token === current ? words.account_session_this : words.account_session_other,
-    words.account_session_signed_in.replace('{when}', when(found.createdAt)),
-    found.token === current ? null : endingButton({ sessionEnd: found.token }, words.account_session_end))));
+  document.querySelector('[data-fill-list="sessions"]').replaceChildren(...listed.data.map(found => {
+    const here = found.token === current;
+    const action = here ? document.createElement('span') : accountAction({ sessionEnd: found.token }, words.account_session_end);
+    if (here) {
+      action.className = 'page-item-meta page-item-meta--good';
+      action.textContent = accountWords.this_device;
+    }
+    const name = found.userAgent ? deviceName(found.userAgent) : here ? words.account_session_this : words.account_session_other;
+    return listRow(name, words.account_session_signed_in.replace('{when}', when(found.createdAt)), action);
+  }));
 }
 function accountPasskeys(passkeys) {
   const none = document.querySelector('[data-fill-list="passkeys"]');
   if (!passkeys.length) return none.replaceChildren(listRow(words.account_passkeys_none));
-  none.replaceChildren(...passkeys.map(passkey => listRow(
-    passkey.name || words.account_passkey_unnamed,
-    words.account_passkey_made.replace('{when}', when(passkey.createdAt)),
-    endingButton({ passkeyRemove: passkey.id }, words.account_passkey_remove))));
+  const markup = renderToStaticMarkup(createElement(Icon, { icon: Trash2, size: 'lg' }));
+  const trash = new DOMParser().parseFromString(markup, 'image/svg+xml').documentElement;
+  none.replaceChildren(...passkeys.map(passkey => {
+    const remove = accountControl(endingButton({ passkeyRemove: passkey.id }, words.account_passkey_remove), 'danger-hover', 'icon');
+    remove.setAttribute('aria-label', words.account_passkey_remove);
+    remove.title = words.account_passkey_remove;
+    remove.replaceChildren(trash.cloneNode(true));
+    return listRow(passkey.name || words.account_passkey_unnamed, words.account_passkey_made.replace('{when}', when(passkey.createdAt)), remove);
+  }));
 }
 async function accountKeys() {
   const listed = await json(`${authBase}/api-key/list`);
@@ -458,7 +480,7 @@ async function accountKeys() {
   document.querySelector('[data-fill-list="keys"]').replaceChildren(...(listed.data.apiKeys ?? []).map(key => listRow(
     key.name || words.account_key_unnamed,
     words.account_key_made.replace('{when}', when(key.createdAt)),
-    endingButton({ keyOff: key.id }, words.account_key_off))));
+    accountAction({ keyOff: key.id }, words.account_key_off))));
 }
 // Each of these ends one line and takes it off the list; a refusal says so in the status box (busy, or try again).
 async function endSession(button) {

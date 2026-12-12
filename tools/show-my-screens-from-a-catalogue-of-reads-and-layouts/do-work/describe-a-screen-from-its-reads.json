@@ -1,0 +1,13 @@
+{
+  "_what": "The words and names tool:describe-a-screen-from-its-reads (./describe-a-screen-from-its-reads.mjs) reads a catalogue screen with, ported from the older screen host (its toolIdOf: `tool_prefix`; a reads screen is `reads_kind`), its layout walker (a layout list read from something else: `not_a_list`) and its narrowed-screen words (`narrowed`, what a narrowed screen says to show all of it again; `most_depth` bounds how deep a row asked for by show_row is looked for), as moved-from.json names them. The refusals name what to send.",
+  "tool_prefix": "tool:",
+  "reads_kind": "reads",
+  "most_depth": 32,
+  "narrowed": { "label": "Show all" },
+  "not_a_list": "A layout list must be read from a list.",
+  "not_shown": "This screen is not shown for this account.",
+  "not_in_catalogue": "No screen named {screen} is in the catalogue of screens drawn from reads.",
+  "bad_input": "Send { screen }: the screen's name (such as ai-apps or get-started) or its tool id, with no slash.",
+  "bad_query": "query is the page's own text input as { name: value }, every value a text.",
+  "bad_browser": "browser is one object of the asking browser's facts: { origin, user_agent }."
+}

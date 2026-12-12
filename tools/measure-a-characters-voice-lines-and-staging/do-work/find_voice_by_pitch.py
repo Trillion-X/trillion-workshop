@@ -6,6 +6,8 @@ Writes <out_dir>/<id>.json: per-frame-free summary = runs of high-pitch voiced s
 One JSON request on standard input: {audio, out_dir, settings_record?, settings?}; the settings give the character's band
 (pitch_run_band_low_hz, pitch_run_band_high_hz). {"result": ...} is the last line printed."""
 import sys, os, json, subprocess, numpy as np, librosa
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'read-data'))
 import shared  # noqa: E402
 SR, HOP, FRAME = 8000, 200, 800          # 25 ms hop
@@ -15,7 +17,7 @@ MIN_RUN, MERGE_GAP = 0.5, 1.2             # seconds
 def f0_track(path):
     """librosa.yin pitch plus a periodicity score (normalised autocorrelation at the yin period) as the voicing test;
     about 50x faster than pyin, which took over 10 min for one 54-min episode on the busy Mac."""
-    raw = subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-i', path, '-ac', '1', '-ar', str(SR), '-f', 's16le', '-'],
+    raw = subprocess.run([FFMPEG, '-nostdin', '-v', 'error', '-i', path, '-ac', '1', '-ar', str(SR), '-f', 's16le', '-'],
                          capture_output=True, check=True).stdout
     y = np.frombuffer(raw, np.int16).astype(np.float32) / 32768
     f0 = librosa.yin(y, fmin=80, fmax=HI, sr=SR, frame_length=FRAME, hop_length=HOP, center=False)

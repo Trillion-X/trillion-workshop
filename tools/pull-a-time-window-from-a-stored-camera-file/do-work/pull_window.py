@@ -48,6 +48,8 @@ import sys
 import tempfile
 import time
 from fractions import Fraction
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / 'settings' / 'read-data'))
 from settings import request_settings  # noqa: E402
@@ -97,8 +99,12 @@ class Reader:
             if self.max_bytes is not None and self.bytes_requested + length > self.max_bytes:
                 raise Refusal('read budget would be exceeded before fetching another range')
             self.bytes_requested += length
+            # A successful marker must refer to this attempt, never an earlier range.
+            pathlib.Path(out).unlink(missing_ok=True)
             run = subprocess.run([word.format(**fill) for word in self.spec['argv']], cwd=self.cwd, env=self.env, capture_output=True, text=True)
             if run.returncode == 0 and self.marker in run.stdout:
+                if not pathlib.Path(out).is_file():
+                    raise Refusal('storage reader reported success without writing a fresh range')
                 data = pathlib.Path(out).read_bytes()
                 if self.max_bytes is not None and len(data) != length:
                     raise Refusal('storage reader returned a short or oversized range')
@@ -107,6 +113,40 @@ class Reader:
                 return data
             time.sleep(self.retry_seconds)
         raise SystemExit(f'range read failed at {offset}+{length}: {run.stdout.strip()} {run.stderr.strip()}')
+
+
+class CanonicalFilesReader:
+    """Use only a Files door handed to the process by its trusted runner.
+
+    The descriptor is never part of request JSON or storage settings. A denied
+    read ends the operation; it cannot fall back to an older storage account.
+    """
+    def __init__(self, identity, descriptor, source_name=None):
+        self.identity, self.descriptor = identity, descriptor
+        self.source_name = source_name
+        self.bytes_fetched = self.reads = self.bytes_requested = 0
+        self.max_bytes = None
+
+    def read(self, ident, offset, length, tmp):
+        if ident != self.identity or offset < 0 or length <= 0:
+            raise Refusal('invalid canonical Files range')
+        if self.max_bytes is not None and self.bytes_requested + length > self.max_bytes:
+            raise Refusal('read budget would be exceeded before fetching another range')
+        self.bytes_requested += length
+        try:
+            proc = subprocess.run(
+                ['node', str(pathlib.Path(__file__).with_name('read-files-range.mjs'))],
+                input=json.dumps({'descriptor': self.descriptor, 'identity': ident,
+                                  'source_name': self.source_name,
+                                  'offset': offset, 'length': length}).encode(),
+                capture_output=True, timeout=120)
+        except (OSError, subprocess.TimeoutExpired):
+            raise Refusal('canonical Files range reader unavailable') from None
+        if proc.returncode != 0 or len(proc.stdout) != length:
+            raise Refusal('canonical Files range refused or unverified')
+        self.bytes_fetched += length
+        self.reads += 1
+        return proc.stdout
 
 
 def read_range(ident, offset, length, tmp):
@@ -157,7 +197,7 @@ def frame(ident, t, out):
         with open(sparse, 'r+b') as f:
             f.seek(int(key['pos']))
             f.write(read_range(ident, int(key['pos']), int(key['size']), tmp))
-        subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-y', '-ss', key['pts_time'], '-i', sparse, '-frames:v', '1',
+        subprocess.run([FFMPEG, '-nostdin', '-loglevel', 'error', '-y', '-ss', key['pts_time'], '-i', sparse, '-frames:v', '1',
                         '-vf', 'scale=960:-2', out], check=True)
     print(f'{ident} frame at {key["pts_time"]} s (keyframe at or before {t}): {int(key["size"]) / 1e6:.2f} MB -> {out}')
     return {'mode': 'frame', 'identity': ident, 'frame_at': float(key['pts_time']), 'asked_at': t, 'packet_bytes': int(key['size']), 'out': out}
@@ -168,7 +208,7 @@ def join_ranges(packets, gap):
     ranges = []
     for pos, size in sorted(packets):
         if ranges and pos - (ranges[-1][0] + ranges[-1][1]) <= gap:
-            ranges[-1][1] = pos + size - ranges[-1][0]
+            ranges[-1][1] = max(ranges[-1][1], pos + size - ranges[-1][0])
         else:
             ranges.append([pos, size])
     return ranges
@@ -187,7 +227,7 @@ def window(ident, start, end, out):
             for pos, size in ranges:
                 f.seek(pos)
                 f.write(read_range(ident, pos, size, tmp))
-        subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-y', '-ss', f'{start:.2f}', '-to', f'{end:.2f}',
+        subprocess.run([FFMPEG, '-nostdin', '-loglevel', 'error', '-y', '-ss', f'{start:.2f}', '-to', f'{end:.2f}',
                         '-vn', '-i', sparse, '-map', '0:a:0', '-af', f'adelay={round(start * 1000)}:all=1',
                         '-ac', '1', '-ar', '48000', out], check=True)
     fetched = sum(size for _, size in ranges)
@@ -195,6 +235,35 @@ def window(ident, start, end, out):
     return {'mode': 'window', 'identity': ident, 'from': start, 'to': end, 'audio_packets': len(packets),
             'audio_reads': len(ranges), 'audio_bytes': fetched, 'out': out}
 
+
+
+def video_packet_ranges(selected, boxes):
+    """Return only disjoint picture packet spans wholly inside indexed media."""
+    media = [(at, at+size) for kind,at,size in boxes if kind == "mdat"]
+    ordered = sorted(selected)
+    if any(size <= 0 or not any(a <= pos and pos+size <= b for a,b in media)
+           for pos,size in ordered):
+        raise Refusal("video packet byte range is outside the indexed media box")
+    if any(pos + size > next_pos for (pos,size), (next_pos,_) in zip(ordered, ordered[1:])):
+        raise Refusal("source picture packet byte ranges overlap")
+    # Never merge across gaps containing interleaved audio or other tracks.
+    return join_ranges(ordered, 0)
+
+
+def verify_copied_packet(packet, data, size, pts, dts):
+    """Require complete finite timing and exact bytes from the independent packet copy."""
+    try:
+        copied_pts, copied_dts = float(packet['pts_time']), float(packet['dts_time'])
+        copied_size = int(packet['size'])
+    except (KeyError, TypeError, ValueError, OverflowError):
+        raise Refusal("copied packet has incomplete timing or size evidence") from None
+    digest = 'sha256:' + hashlib.sha256(data).hexdigest()
+    reported_hash = packet.get('data_hash')
+    if (not all(math.isfinite(t) for t in (copied_pts, copied_dts, pts, dts))
+            or not isinstance(reported_hash, str) or reported_hash.lower() != digest
+            or len(data) != size or copied_size != size
+            or abs(copied_pts - pts) > 1e-6 or abs(copied_dts - dts) > 1e-6):
+        raise Refusal("copied packet differs from the indexed source bytes or timing")
 
 
 def video_window(ident, start, end, out, max_bytes):
@@ -269,11 +338,7 @@ def video_window(ident, start, end, out, max_bytes):
         times = sorted(t for t in pts[first:last+1] if start <= t < end)
         if not times or len(set(times)) != len(times):
             raise Refusal("source index does not establish unique frames in the requested interval")
-        media = [(at, at+size) for kind,at,size in boxes if kind == "mdat"]
-        if any(size <= 0 or not any(a <= pos and pos+size <= b for a,b in media) for pos,size in selected):
-            raise Refusal("video packet byte range is outside the indexed media box")
-        # Do not merge across interleaved audio or other private tracks.
-        ranges = join_ranges(selected, 0)
+        ranges = video_packet_ranges(selected, boxes)
         with open(sparse, 'r+b') as f:
             for pos, size in ranges:
                 f.seek(pos)
@@ -282,7 +347,7 @@ def video_window(ident, start, end, out, max_bytes):
         # compressed packets to an independent movie and prove every packet
         # agrees with the source index and stored bytes before decoding.
         packet_movie = str(pathlib.Path(tmp) / "packets.mp4")
-        subprocess.run(['ffmpeg', '-nostdin', '-v', 'error',
+        subprocess.run([FFMPEG, '-nostdin', '-v', 'error',
                         '-fflags', '+noparse+nofillin', '-analyzeduration', '0',
                         '-probesize', '32', '-copyts', '-ss', f'{pts[first]:.9f}',
                         '-i', sparse, '-map', '0:v:0', '-c:v', 'copy',
@@ -304,12 +369,7 @@ def video_window(ident, start, end, out, max_bytes):
         with open(sparse, 'rb') as f:
             for i, ((pos, size), packet) in enumerate(zip(selected, copied)):
                 f.seek(pos)
-                digest = hashlib.sha256(f.read(size)).hexdigest()
-                if (packet.get('data_hash', '').lower() != 'sha256:' + digest
-                        or int(packet['size']) != size
-                        or abs(float(packet['pts_time']) - pts[first+i]) > 1e-6
-                        or abs(float(packet['dts_time']) - dts[first+i]) > 1e-6):
-                    raise Refusal("copied packet differs from the indexed source bytes or timing")
+                verify_copied_packet(packet, f.read(size), size, pts[first+i], dts[first+i])
         # The first supported contract is a constant-frame-rate camera.
         # Refuse other timing rather than silently retime it.
         rate = Fraction(stream['r_frame_rate'])
@@ -324,7 +384,7 @@ def video_window(ident, start, end, out, max_bytes):
         try:
             # Encode the proven grid without changing its rate. Verify the
             # decoded pixels as well as the frame timestamps, independently.
-            cmd = ['ffmpeg', '-nostdin', '-v', 'error', '-xerror',
+            cmd = [FFMPEG, '-nostdin', '-v', 'error', '-xerror',
                    '-err_detect', 'explode', '-copyts', '-i', packet_movie,
                    '-map', '0:v:0', '-an', '-sn', '-dn',
                    '-map_metadata', '-1', '-map_chapters', '-1', '-vf', trim,
@@ -333,7 +393,7 @@ def video_window(ident, start, end, out, max_bytes):
                    '-movflags', '+faststart', '-y', str(partial)]
             subprocess.run(cmd, check=True, capture_output=True, text=True, timeout=180)
             def frame_hashes(path, extra):
-                proc = subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-xerror',
+                proc = subprocess.run([FFMPEG, '-nostdin', '-v', 'error', '-xerror',
                                        '-err_detect', 'explode', *extra[:1],
                                        '-i', str(path), '-map', '0:v:0', '-an', '-sn', '-dn',
                                        *extra[1:], '-fps_mode', 'passthrough',
@@ -379,7 +439,7 @@ def configured(request):
     return {**request, **{key: request[key] if key in request else settings[key] for key in CONFIG_KEYS}}
 
 
-def run(request, base=None):
+def run(request, base=None, files_descriptor=None):
     """One request: check it, configure the reader and the gap, and run the window or the frame."""
     global READER, GAP
     request = configured(request)
@@ -389,7 +449,13 @@ def run(request, base=None):
         raise Refusal('out is required: where to write the audio (window) or the picture (frame)')
     if base and not pathlib.Path(out).is_absolute():
         out = str(pathlib.Path(base) / out)
-    READER, GAP = Reader(request), int(request['gap'])
+    # A scoped name must never silently select the retired reader if the
+    # runtime failed to provide its Files door.
+    if 'source_name' in request and (files_descriptor is None or not isinstance(request['source_name'], str) or not request['source_name']):
+        raise Refusal('source_name requires an inherited canonical Files door and a nonempty name')
+    READER = (CanonicalFilesReader(request['identity'], files_descriptor, request.get('source_name'))
+              if files_descriptor is not None else Reader(request))
+    GAP = int(request['gap'])
     if mode == 'frame':
         if not isinstance(request.get('at'), (int, float)):
             raise Refusal('at is required in frame mode: the second to take the frame at')
@@ -424,12 +490,24 @@ def main(argv):
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument('--request', help='a JSON file holding the request (default: the request on standard input)')
     parser.add_argument('--base', help='the folder a relative out path is written in')
+    parser.add_argument('--files-door-fd', type=int, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     try:
         request = json.loads(pathlib.Path(args.request).read_text() if args.request else (sys.stdin.read() or '{}'))
         if not isinstance(request, dict):
             raise Refusal('the request must be a JSON object')
-        answer = run(request, args.base)
+        descriptor = None
+        if args.files_door_fd is not None:
+            # This argument belongs to the trusted invocation, not the request.
+            # Fail closed on a missing or malformed inherited descriptor.
+            try:
+                with os.fdopen(args.files_door_fd, 'rb') as door:
+                    descriptor = json.loads(door.readline(65537))
+                if not isinstance(descriptor, dict):
+                    raise ValueError('invalid descriptor')
+            except (OSError, ValueError):
+                raise Refusal('canonical Files door unavailable') from None
+        answer = run(request, args.base, descriptor)
     except (Refusal, SystemExit) as problem:
         print(json.dumps({'error': str(problem.code if isinstance(problem, SystemExit) else problem)}))
         return 1

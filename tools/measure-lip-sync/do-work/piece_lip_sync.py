@@ -31,6 +31,8 @@ import os
 import subprocess
 import sys
 from fractions import Fraction
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lip_sync as L  # noqa: E402
@@ -286,7 +288,7 @@ def drawn_identity(edit, start, end):
             return None
         at = max(0.0, start - float(overlay.get('start') or 0))
         digest = blake3.blake3()
-        with subprocess.Popen(['ffmpeg', '-v', 'error', '-ss', '%.3f' % at, '-t', '%.3f' % (end - start), '-i', path,
+        with subprocess.Popen([FFMPEG, '-v', 'error', '-ss', '%.3f' % at, '-t', '%.3f' % (end - start), '-i', path,
                                '-f', 'rawvideo', '-pix_fmt', 'rgba', '-'], stdout=subprocess.PIPE) as reader:
             for chunk in iter(lambda: reader.stdout.read(1 << 20), b''):
                 digest.update(chunk)

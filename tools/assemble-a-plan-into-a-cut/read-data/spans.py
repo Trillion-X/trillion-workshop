@@ -54,3 +54,36 @@ def span_words(words, s):
         return []
     return [{'text': w['text'], 'start': round(w['start'] - s['from'], 3), 'end': round(w['end'] - s['from'], 3)}
             for w in words if w['start'] >= s['from'] - 0.02 and w['end'] <= s['to'] + 0.05]
+
+
+def recording_words(words_folder, wordtimes_folder=None):
+    """{recording identity: [{text, start, end}] in its own seconds, ordered by start} for each <clip>.words.json in words_folder that
+    names its recording (source); a words file that names no recording (a made voice's) holds no recording's words. {} for no folder."""
+    if not words_folder:
+        return {}
+    out = {}
+    for path in sorted(Path(words_folder).glob('*.words.json')):
+        clip = path.name[:-len('.words.json')]
+        try:
+            source = source_for(clip, {}, words_folder)
+        except KeyError:
+            continue
+        out.setdefault(source, []).extend(clip_words(clip, words_folder, wordtimes_folder))
+    return {identity: sorted(said, key=lambda w: (w['start'], w['end'])) for identity, said in out.items()}
+
+
+def main(argv):
+    """recording-words < {"words_folder", "wordtimes_folder"?}: prints recording_words as JSON, for a program in another language (the
+    cut continuation, tools/continue-an-existing-cut) that reads a recording's saved words through this one reader"""
+    import sys
+    if argv != ['recording-words']:
+        print('usage: spans.py recording-words < {"words_folder": DIR, "wordtimes_folder"?: DIR}', file=sys.stderr)
+        return 2
+    asked = json.loads(sys.stdin.read())
+    print(json.dumps(recording_words(asked.get('words_folder'), asked.get('wordtimes_folder'))))
+    return 0
+
+
+if __name__ == '__main__':
+    import sys
+    sys.exit(main(sys.argv[1:]))

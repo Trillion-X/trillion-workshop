@@ -48,6 +48,8 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 HERE = Path(__file__).resolve().parent
 RULES = HERE.parent / 'read-data' / 'cut-rules.json'
@@ -68,7 +70,7 @@ def levels_of_file(path: str, start: float = 0.0, seconds: float | None = None) 
     with tempfile.TemporaryDirectory() as tmp:
         wav = Path(tmp) / 'room.wav'
         span = ['-t', str(round(seconds, 3))] if seconds is not None else []
-        reply = subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-y', '-ss', str(round(start, 3)), *span, '-i', str(path),
+        reply = subprocess.run([FFMPEG, '-nostdin', '-loglevel', 'error', '-y', '-ss', str(round(start, 3)), *span, '-i', str(path),
                                 '-vn', '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', str(wav)], capture_output=True, text=True)
         if reply.returncode or not wav.is_file():
             raise OSError(f'the sound of {path} could not be read: {reply.stderr.strip()[-250:]}')
@@ -121,18 +123,8 @@ def stretches(levels: list[float], step: float, spoken: list[tuple[float, float]
 
 def words_of_folder(folder: str | None) -> dict[str, list[tuple[float, float]]]:
     """{recording identity: [(start, end)] of its saved words, in its own seconds} for each <clip>.words.json in `folder` that names
-    its recording (source), read by the cutter's own reader; {} for no folder"""
-    if not folder:
-        return {}
-    out: dict[str, list[tuple[float, float]]] = {}
-    for path in sorted(Path(folder).glob('*.words.json')):
-        clip = path.name[:-len('.words.json')]
-        try:
-            source = spans.source_for(clip, {}, folder)
-        except KeyError:
-            continue  # a words file that names no recording (a made voice's) holds no recording's room
-        out.setdefault(source, []).extend((float(w['start']), float(w['end'])) for w in spans.clip_words(clip, folder))
-    return {identity: sorted(said) for identity, said in out.items()}
+    its recording (source), read by the cutter's own reader (spans.recording_words); {} for no folder"""
+    return {identity: [(float(w['start']), float(w['end'])) for w in said] for identity, said in spans.recording_words(folder).items()}
 
 
 def fill(found: list[tuple[float, float, float]], seconds: float, join_s: float) -> list[tuple[float, float, float, float]]:

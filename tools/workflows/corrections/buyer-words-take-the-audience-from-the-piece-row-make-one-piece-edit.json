@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "recipe": "workflow:make-one-piece-edit",
+  "source_key": "buyer_words_audience_from_the_piece_row",
+  "why": "grade_rule:an-edit-reads-what-it-needs-from-the-piece-row (Brian, Dec 8 2026): a piece row names who it is for in facts.audience, but the buyer-words read took the audience only from the start input, a site, or the one audience a store holds. A checks run that named none stopped at its first step (run 1796967029-26566564901000, Dec 10 2026 11:30 PM CST). The audience now comes from the start input first, then the facts.audience of the piece row the caller names, then the site, then the one audience the store holds.",
+  "steps": [
+    {
+      "step": "edit#buyer-words",
+      "original_step_sha256": "73b8d4b7e6d40f9fe7338b215f474f5f1c69e9c1829e1db9e4578db4550f0834",
+      "corrected_step_sha256": "31cdaea94861535cef072a7fe3f200cb1b50d11230df219d58711883b6bafad5",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "inputs",
+            "piece"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "input",
+              "path": "piece_id"
+            },
+            "omit_if_missing": true
+          }
+        }
+      ]
+    }
+  ]
+}

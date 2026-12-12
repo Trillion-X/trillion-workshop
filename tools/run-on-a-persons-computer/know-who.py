@@ -46,6 +46,8 @@ import subprocess
 import sys
 
 import numpy as np
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[1] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 SAMPLE_RATE = 16000
 
@@ -129,7 +131,7 @@ def best_of(vector, people, kind, rules):
 # ---- Voices -------------------------------------------------------------------------------------------------------
 
 def sound_of(recording):
-    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', recording, '-f', 'f32le', '-ac', '1', '-ar', str(SAMPLE_RATE), '-'],
+    raw = subprocess.run([FFMPEG, '-v', 'error', '-i', recording, '-f', 'f32le', '-ac', '1', '-ar', str(SAMPLE_RATE), '-'],
                          check=True, capture_output=True).stdout
     return np.frombuffer(raw, dtype=np.float32)
 

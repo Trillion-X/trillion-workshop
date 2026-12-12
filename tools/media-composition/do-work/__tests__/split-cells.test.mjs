@@ -11,7 +11,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { editSplitCells, splitCells } from '../split-cells.mjs';
+import { editSplitCells, projectSplitFits, splitCells } from '../split-cells.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -31,6 +31,25 @@ test('a grid lays its cells in rows', () => {
 
 test('one source is the whole frame', () => {
   assert.deepEqual(splitCells({ layout: 'v', sources: [{}] }, 1080, 1920), [{ x: 0, y: 0, w: 1080, h: 1920 }]);
+});
+
+test('a fitted split uses the compositor cell at the preview raster and preserves the recorded crop and time', () => {
+  const original = { width: 1080, height: 1920 };
+  const target = { width: 304, height: 540 };
+  const crop = { x: 0, y: 0, w: 1920, h: 1080 };
+  const fit = { fill: 'blur', cell: [1080, 896], inner: { x: 0, y: 288, w: 1080, h: 608 }, sigma: 40, dim: 0.45 };
+  const edit = { kind: 'split', layout: 'v', weights: [896, 1024], sources: [{ crop, in: 4, out: 8, fit }, {}] };
+  const projected = projectSplitFits(edit, original, target);
+  assert.deepEqual(projected.sources[0].fit.cell, [304, 252]);
+  assert.deepEqual(projected.sources[0].fit.inner, { x: 0, y: 81, w: 304, h: 171 });
+  assert.equal(projected.sources[0].crop, crop);
+  assert.equal(projected.sources[0].in, 4);
+  assert.equal(projected.sources[0].out, 8);
+  assert.equal(projected.sources[0].fit.dim, 0.45);
+  assert.equal(projected.sources[1], edit.sources[1]);
+  assert.deepEqual(edit.sources[0].fit.cell, [1080, 896]);
+  assert.equal(projectSplitFits(edit, original, original), edit);
+  assert.throws(() => projectSplitFits(edit, { width: 1000, height: 1920 }, target), /fit was made for/);
 });
 
 test('the command lists every split of an edit with its spine index', () => {

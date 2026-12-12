@@ -17,6 +17,8 @@ import json
 import os
 import subprocess
 import sys
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODEL, PRETRAINED = "ViT-B-32", "openai"
@@ -91,7 +93,7 @@ def words_of(rule, work, recordings):
     for identity, source, seconds in recordings:
         at = round(float(seconds or 0) / 2, 3)
         frame = os.path.join(frames, identity[3:19] + ".png")
-        got = subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-ss", str(at), "-i", source, "-frames:v", "1",
+        got = subprocess.run([FFMPEG, "-v", "error", "-nostdin", "-ss", str(at), "-i", source, "-frames:v", "1",
                               "-y", frame], capture_output=True, text=True)
         if got.returncode or not os.path.exists(frame):
             unread.append({"identity": identity, "why": f"no frame at {at} s: {got.stderr.strip()[-200:]}"})
