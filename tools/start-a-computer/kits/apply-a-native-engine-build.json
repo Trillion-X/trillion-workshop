@@ -1,0 +1,44 @@
+{
+  "draft": true,
+  "start_here": "Say to your AI: \"Inspect the existing Linux engine archive before making or reviewing a native computer-row change.\" Use the real owner evidence; the worked example is synthetic and must not be submitted as-is.",
+  "lists": [],
+  "no_lists_because": "This adapter uses existing owner records and receipts rather than introducing a list.",
+  "workflows": [],
+  "tools": [
+    "tool:apply-a-native-engine-build"
+  ],
+  "instructions": [
+    "1. Verify the exact published commit and existing kept archive and binary BLAKE3 identities; replace every synthetic value with the actual evidence.",
+    "2. Inspect using artifact. Use the authorized existing computer row, actual actor, published Workshop commit and existing SSH target data for make.",
+    "3. Plan with the returned exact request file and SHA256; review affected files, units and removals and retain existing booking, window, review and row-hold requirements.",
+    "4. Apply only the reviewed request and plan hashes once. Reconcile unknown acknowledgement before retry; independently verify engine and optional review-player without closing the workflow from this adapter."
+  ],
+  "worked_examples": [
+    {
+      "title": "Synthetic input contract; not a live run",
+      "ask": "Inspect the existing Linux engine archive before making or reviewing a native computer-row change.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:apply-a-native-engine-build",
+            "input": {
+              "operation": "artifact",
+              "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "archive_blake3": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "binary_blake3": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+              "artifact_folder": "/example/kept-linux-engine",
+              "computer": {
+                "use-this-computer-as-you": {}
+              }
+            }
+          },
+          "request_key": "replace-with-stable-actual-request-key"
+        }
+      },
+      "hands_back": "Unexecuted illustrative input. The actual owner must verify evidence and authority before work; no observed live result is claimed."
+    }
+  ]
+}
