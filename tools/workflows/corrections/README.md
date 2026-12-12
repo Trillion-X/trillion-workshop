@@ -473,5 +473,61 @@ piece's script row `thing:ethos:script:<piece>`. Not handed: words and geometry,
 beside its preview (version-parts.mjs): the geometry of every clip (clip_geometry.py), the cut's timed words (each spoken placement timed by the word timer, in the cut's seconds) and the
 caption layer the edit names (overlay, its timeline, the spec of the request that drew it). Gather hands geometry, words and spec, answers `version_parts` for the render check and reads
 the selected content format from the piece row (`facts.chosen_format`).
+`checks-measure-the-version-with-its-layers-burned-in.json` (same recipe, `checks#version-preview`, Dec 11 2026): the checks measured the version's flat
+preview, which holds picture and sound only (the page lays captions and graphics over it at play time), so no check could see a caption or a graphic. The step
+passes `--checks-out <work place>/.git/scratch/<piece>/checks/<run>` to the player program, which answers the composite (the flat with every layer burned in,
+made once there under its recipe's identity, never written over, its made-from record naming the version) as the cut, and names the flat beside it.
 `checks-gather-resolves-the-pieces-chosen-format-as-a-library-id.json` (same recipe, `checks#gather`, Dec 11 2026): a piece row's `facts.chosen_format` is a bare format id (`format:...`), a row of the piece's own database's format_references; gather names it `<database>.format_references:<id>` so the selected-format pacing rows can be read.
 `checks-a-version-given-as-cut-is-measured-and-not-fixed-by-this-run.json` (same recipe, `checks#failed` and its two edges, Dec 11 2026): a run given a version as `cut` measures it and ends after its verdicts; the fix loop belongs to the edit workflow (it reads read-records#rows). `checks#failed` answers `fix`; the edges to the fix loop and to done read it.
+
+Sound and picture from the kept library, per beat (Dec 11 2026). Jibran: "its not jsut about music its that u giusy ddnt
+do all this otehr stuff" (music, sound effects, transitions, overlays, motion graphics). Two records of the `changes` form:
+- `edit-lays-kept-sound-and-picture-per-beat.json` (workflow:make-one-piece-edit: `edit`, `edit#again`, their compiled
+  `#checks` and `#wrong`, and `edit#continue`): the edit answers a required `sound_and_picture`, one entry per script beat
+  with `music` (a kept music_track chosen by the kind of video its kept purpose names: `video_kind` and the purpose words
+  `fits`), `sound_effects` (kept sound_effect cues at their seconds), `transitions` (each join) and `overlays` (kept graphic
+  or motion_template pictures), each `used` with its items or `declined` with `why`. The shape refuses an empty layer; the
+  added rules (compiled by `read-data/check-bindings.mjs checkSteps`, which reproduces the live compiled checks before the
+  rules are added) refuse a beat with no entry, a named id that is not a kept asset `edit#assets` read, a sound effect or
+  picture missing from `assets_used` (what workflow:lay-kept-sound-and-motion-over-a-cut laid), and a music `fits` that is
+  not words of a kept purpose. `edit#continue` keeps an approved part's layer unless the person's words ask, and gives a
+  changed part the full layer. Tested by `test/edit-lays-kept-sound-and-picture.test.mjs`.
+- `checks-measure-sound-and-picture-from-kept-assets.json` (workflow:make-one-piece-checks: `checks`, `checks#again`):
+  a result for the required Video check `sound-and-picture-from-kept-assets`, measured on the rendered cut.
+- `edit-continue-lays-music-and-effects-with-add-placement.json` (workflow:make-one-piece-edit: `edit#continue`): the step
+  said tool:continue-an-existing-cut had no operation that adds a music or effect placement; its `add-placement` operation
+  does (role music or effect, the kept row's Files identity, start, in, out, volume). The sentence now names it.
+
+Each part's clock, and every element in its order (Dec 11 2026). Jibran: "if it is lmore a really cniemtatic or steoyr
+telling based and shtuff hte music might go first ... but a video liek this tennis one in education teh music palcement
+doesnt really matter to hapen first". `edit-chooses-each-part-clock-and-every-element-in-order.json` adds `edit#clock`
+(per part: music, voice or action), `edit#layer-order` (the order for the video type, read from the kept row
+thing:trillion_x_pursuits:edit_layer_order:by-video-type, made from the research
+research:trillion_x_pursuits-2026-12-11-editing-element-order-by-video-type), `edit#layers` (a loop that decides one layer
+at a time in that order, its body `workflow:make-one-piece-edit:decide-one-layer`, added with the corrector's new
+`added_use`) and `edit#route` (the fresh path to `edit`, a prior cut to `edit#continue`). The per-beat `sound_and_picture`
+answers all 17 element groups and names every thing with its step (kept, held, generated, made), things id, Files identity
+and database; the new `thing` catalog of recipe-check-kinds.json reads each id in its owner's own database.
+`checks-measure-every-element-by-its-clock.json` makes the required check run check-a-rendered-video's layer modules.
+
+`sound-effects-are-a-ceiling-not-a-quota.json` and `edit-lays-sound-effects-on-payoffs-up-to-four.json` (team-lead, Dec 11 2026 3:4x PM CST) fix the count those two records set.
+- The research's "two to four sound effects on payoffs" (Q26, Q32) is a ceiling and a target, never a quota, and it is not Jibran's rule.
+- The required check `checks` and `checks#again`:
+  - fails more than four effects;
+  - fails an effect that is not on a measured payoff;
+  - fails a beat that neither uses effects on such a payoff nor declines with a measured reason;
+  - passes a cut with no payoff and no effect.
+- The edit's layer step (`decide` in `workflow:make-one-piece-edit:decide-one-layer`, changed through `inside`) lays at most four, on payoffs only. A beat with no payoff declines with what was measured.
+- Calibration:
+  - arm-start 1f:d79670bd and inside-out 1f:867e8b66 have no effect, declined because no ball is hit. Both pass.
+  - Ethos Part 3 1f:563c0b8b has two effects on contacts measured at 30.087 s and 39.700 s. It passes.
+
+One Draft workflow per recorded path (Dec 11 2026). `the-recorded-path-drafter-keeps-one-draft-per-path.json`
+(workflow:turn-a-recorded-path-into-a-workflow, `match` and `draft`): the draft step wrote one Draft `workflow_recipes` row per
+recorded AI tool call, 21,082 rows from 435 recorded paths in three days, and `wf find` and `wf kinds` read every row with a
+definition, so with 18 sessions reading together they timed out after 120 s. `draft` now keeps one Draft row per recorded path,
+`workflow:<path_id>`, holding the path's steps as `do-N` (with `notify-N`, `approve-N` and `not-approved-N` for a step that
+sends to the lead) chained by `always` edges, and leaves out a step the recorder labelled `read with ...` (it changed nothing).
+A path with nothing to draft keeps no row. Recording a path again updates its Draft while the Draft keeps every step it had;
+a Draft that was promoted is never overwritten. `match` counts the steps to draft without the read steps. Apply with
+`do-work/correct-checks-read-bindings.mjs --correction the-recorded-path-drafter-keeps-one-draft-per-path --database D --by ACTOR`.

@@ -1,0 +1,24 @@
+{
+  "recipe": "workflow:make-one-piece-edit",
+  "source_key": "sound_effects_are_a_ceiling_not_a_quota_edit",
+  "why": "team-lead, Dec 11 2026 3:4x PM CST: the rule landed earlier the same day failed every voice-clock cut with fewer than two sound effects. The research (research:trillion_x_pursuits-2026-12-11-editing-element-order-by-video-type, Q26, Q32) says two to four on payoffs only: a ceiling and a target, not a quota, and it is not Jibran's rule. Now no effect passes when the beat declines sound_effects with a measured reason, more than four fails, and an effect not on a measured payoff fails. Calibrated on arm-start 1f:d79670bd and inside-out 1f:867e8b66 (no effect, declined: no ball is hit), which pass, and Ethos Part 3 1f:563c0b8b (two effects on the measured contacts at 30.087 and 39.700 s), which passes.",
+  "steps": [
+    {
+      "inside": "workflow:make-one-piece-edit:decide-one-layer",
+      "step": "decide",
+      "original_step_sha256": "1e40b0fc7c761df867078571f0df672512733a1463aac8b76e71b828199b34d2",
+      "corrected_step_sha256": "d37c54b6294399c30f8ce20346721f868a0a73ee151ff54297096a22a27507a8",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "and two to four sound effects go on real payoffs only, such as a contact or a result, never a whoosh at every join (Q26, Q27, Q32, Q33)",
+          "text_after": "and sound effects go on real payoffs only, such as a contact or a result, at most four in the cut and never a whoosh at every join (Q26, Q27, Q32, Q33); a beat with no payoff carries none and declines sound_effects with what was measured (tool:find-action-moments on the take's sound, or the frames read) and that it found no payoff"
+        }
+      ]
+    }
+  ]
+}

@@ -19,6 +19,7 @@ The request:
   cut_words    the edit's own words in the cut's seconds (a path or the JSON): [{text, start, end, line_db?}] or {words: [...]} (the
                cutter's words.json); read by caption_sync, breath_s and room_join. A word without text, start and end makes those
                checks not run, named
+  timings      the run's timings.jsonl (its path, or the rows): read by render_seconds_per_second
   geometry, framing, edit  the cutter's geometry.json, framing.json and edit.json (paths or the JSON); framing and edit are read
                beside geometry.json when not given
   word_timer   {model?, sound_floor_db?, python?}: the cut is always word-timed here, by the Workshop tool audio-transcription's
@@ -49,6 +50,13 @@ The request:
                a field it does not read, a field it needs, or a row the rows lack makes that check not run, named
 
 Measures (the field each reads):
+  render_seconds_per_second   (phase) seconds of render for each second of the piece: the ms of every timings phase whose `what` matches the
+                       regular expression `phase`, over the cut's length (render_and_grade.py)
+  edit_opens_as_tracks   (export?) problems found reading the edit's OpenTimelineIO export back against the edit: its picture track by segment id and
+                       length, each source in-point, and a track for each overlay, music bed and narration row that names a file; the export is made by
+                       media-composition export-editor-timeline.mjs unless `export` names the .otio a version keeps (edit_tracks.py)
+  grade_files_not_held_by_identity   (identity) grade files the edit opens that it does not hold by a Files identity matching `identity`
+                       (render_and_grade.py)
   loudness_lufs        integrated loudness (ffmpeg ebur128)
   true_peak_db         true peak in dBTP (ebur128 peak=true)
   loudness_range_lu    loudness range
@@ -63,6 +71,16 @@ Measures (the field each reads):
                        percentile_without_words (default 10) of every level. The levels are averaged over smooth_s (default
                        0.05 s) first, so a room's flicker does not split a pause. A below_db on a breath check is refused. by "words": the fallback, labelled so in
                        detail.by: the pause between the last word of one segment and the first of the next, from the timer's edges
+  air_shortened_s      the most seconds any of the person's pauses is shorter in the cut than in the recording it was cut from
+                       (air_kept.py): at each join of two of the edit's narration rows that play one file, or two files of one
+                       recording, the gap between the two words as heard in the played file (the same word timer, its own sound
+                       edges) less the same gap as heard in the cut. Reads edit (its audio_graph.narration rows; a row's artifact is
+                       read where the edit names it, a relative name beside the edit file). edge_s (default 0.15) is how far a cut
+                       word's edge may sit from the same word's edge in the file; named lists cut seconds of joins the person's own
+                       words ask to close. A join whose recorded stretch holds a heard word (removed speech, judged by its own rule)
+                       or lies outside the played files is listed in detail.removed_speech or detail.not_measured, never counted as
+                       kept; a cut with no join inside one recording is the empty set. The person's air stays (Dec 11 2026: "not
+                       cuting out every single second oor micro seondcond of air time")
   room_join            the biggest drop or rise in the room's own level across a join of timeline segments: at each join, the middle
                        (median) level of the cut's quiet frames (under its room tone plus margin, as breath_s reads it) in the reach_s
                        (default 0.5 s) before the join against the same after it; value is the largest difference in dB over the joins
@@ -154,6 +172,7 @@ measure the cut at all (a request it cannot read, a cut it cannot open, a stream
 or {"result": {"error": ...}} with exit 2.
 """
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -191,6 +210,7 @@ FIELDS = {
     'loudness_lufs': ((), ()), 'true_peak_db': ((), ()), 'loudness_range_lu': ((), ()), 'frame_gaps': ((), ()), 'longest_pause_s': ((), ()),
     'longest_silence_s': (('below_db',), ('min_s',)),
     'breath_s': ((), ('by', 'room_tone', 'smooth_s', 'min_s', 'reach_s')),
+    'air_shortened_s': ((), ('edge_s', 'named')),
     'room_join': ((), ('reach_s', 'room_tone', 'min_quiet_s')),
     'words_vs_script': ((), ('per_word', 'tics')),
     'overlay_seconds': ((), ('types', 'follows_speech')),
@@ -204,6 +224,9 @@ FIELDS = {
     'same_recording_framing': ((), ('tolerance',)),
     'same_recording_look': (('tolerance',), ('boxes', 'samples', 'edge_s', 'min_s')),
     'text_on_screen': ((), ('forbid', 'label', 'opening', 'allow', 'read', 'every_s', 'min_conf')),
+    'render_seconds_per_second': (('phase',), ()),
+    'grade_files_not_held_by_identity': (('identity',), ()),
+    'edit_opens_as_tracks': ((), ('export',)),
 }
 EVERY_CHECK = ('id', 'measure', 'why', 'note', 'then') + RELATIONS  # then: what the step after does with it, not read here
 
@@ -316,7 +339,7 @@ class Cut:
     """the cut as something ffmpeg reads, and what is read of it once (ebur128, probe, words)"""
 
     def __init__(self, req, work):
-        self.req, self.work, self.stream = req, work, None
+        self.req, self.work, self.stream, self._recordings = req, work, None, {}
         self.name = req.get('cut')
         if not isinstance(self.name, str) or not self.name:
             raise Refused('the request needs cut: a path, a URL or a Files identity')
@@ -329,7 +352,7 @@ class Cut:
         else:
             raise Refused(f'cut {self.name!r} is not a file, a URL or a Files identity')
         self._ebur, self._probe, self._words, self._sound, self.bounds, self.timer = None, None, None, None, None, None
-        self._levels, self._words_error = None, None
+        self._levels, self._words_error, self._file_words = None, None, {}
 
     def sound(self):
         """the cut's sound as decoded samples (float wav at its own rate and channels), read from the cut once: every sound measure
@@ -344,6 +367,11 @@ class Cut:
         return self._sound
 
     def open_stream(self, identity):
+        self.stream, self.base = self.start_stream(identity)
+        return self.base + identity
+
+    def start_stream(self, identity):
+        """(process, base address) of a local Files stream serving one identity, under the request's files_stream caller"""
         spec = self.req.get('files_stream') or {}
         # a label is a lead's to release: a request that names none is refused, never given one of this tool's own
         if not (spec.get('options') or {}).get('caller'):
@@ -352,16 +380,33 @@ class Cut:
         if not spec.get('argv') and not STREAM.is_file():
             raise Refused(f'a Files identity is read through {STREAM} (the Workshop tool live-namespace, beside this tool)')
         env = {**os.environ, **{str(k): str(v) for k, v in (spec.get('env') or {}).items()}}
-        self.stream = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=env)
+        stream = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=env)
         named = spec.get('options') or {}
-        self.stream.stdin.write(json.dumps({'identities': [identity], **named}) + '\n')
-        self.stream.stdin.flush()
-        answer = self.stream.stdout.readline().strip() if select.select([self.stream.stdout], [], [], 45)[0] else ''
+        stream.stdin.write(json.dumps({'identities': [identity], **named}) + '\n')
+        stream.stdin.flush()
+        answer = stream.stdout.readline().strip() if select.select([stream.stdout], [], [], 45)[0] else ''
         if not answer.startswith('http://127.0.0.1:'):
-            self.close()
+            self.end(stream)
             raise Refused('the local Files stream did not start')
-        self.base = answer
-        return answer + identity
+        return stream, answer
+
+    def heard_in_recording(self, identity, start, end):
+        """the words heard in the recording `identity` (a Files identity) from its second start to end, in the recording's own seconds,
+        read as byte ranges through a Files stream and timed by the same word timer as the cut's words; each stretch is heard once"""
+        key = (identity, round(start, 3), round(end, 3))
+        if key not in self._file_words:
+            if identity not in self._recordings:
+                self._recordings[identity] = self.start_stream(identity)
+            name = hashlib.blake2b(repr(key).encode(), digest_size=8).hexdigest()
+            sound = self.work / f'recording-{name}.wav'
+            r = subprocess.run([FFMPEG, '-nostdin', '-hide_banner', '-loglevel', 'error', '-y', '-ss', f'{start:.3f}', '-t', f'{end - start:.3f}',
+                                '-i', self._recordings[identity][1] + identity, '-vn', '-map', '0:a:0', '-ac', '1', '-c:a', 'pcm_f32le', str(sound)],
+                               capture_output=True, text=True)
+            if r.returncode or not sound.is_file():
+                raise Refused(f'the recording {identity} could not be read from {start:.3f} s to {end:.3f} s: {r.stderr.strip()[-300:]}')
+            words = self.run_timer(str(sound), self.work / f'recording-words-{name}.json', f'the recording {identity}')[0]['words']
+            self._file_words[key] = [{**w, 'start': w['start'] + start, 'end': w['end'] + start} for w in words]
+        return self._file_words[key]
 
     def files_bytes(self):
         """the stream's own count of the bytes it served and read from Files ({recordings, source_bytes, read_bytes, callers}),
@@ -375,13 +420,18 @@ class Cut:
             return None
 
     def close(self):
-        if self.stream:
-            try:
-                self.stream.stdin.close()
-                self.stream.wait(timeout=3)
-            except Exception:
-                self.stream.kill()
-            self.stream = None
+        for stream in [self.stream] + [stream for stream, _ in self._recordings.values()]:
+            if stream:
+                self.end(stream)
+        self.stream, self._recordings = None, {}
+
+    @staticmethod
+    def end(stream):
+        try:
+            stream.stdin.close()
+            stream.wait(timeout=3)
+        except Exception:
+            stream.kill()
 
     def ebur(self):
         """{lufs, true_peak_db, lra} of the whole programme (one ebur128 pass)"""
@@ -460,21 +510,7 @@ class Cut:
         return self._levels
 
     def time_words(self):
-        timer = {k: from_rows(v, self.req.get('rows') or {}) for k, v in (self.req.get('word_timer') or {}).items()}
-        unknown = sorted(set(timer) - {'model', 'sound_floor_db', 'python'})
-        if unknown:
-            raise Refused(f'word_timer takes model, sound_floor_db and python, not {", ".join(unknown)}: the cut is always word-timed by wordtime.py')
-        python = timer.get('python') or tool_python()
-        if not shutil.which(python):
-            raise Refused(f'word_timer.python {python!r} is not a program on this computer')
-        out = self.work / 'cut-words.json'
-        body = {'source': self.sound(), 'out': str(out), 'model': timer.get('model', DEFAULT_MODEL),
-                **({'sound_floor_db': timer['sound_floor_db']} if timer.get('sound_floor_db') is not None else {})}
-        started = time.monotonic()
-        r = subprocess.run([python, '-I', str(WORDTIME)], input=json.dumps(body), capture_output=True, text=True)
-        if r.returncode or not out.is_file():
-            raise Refused(f'the word timer failed on the cut: {(r.stderr or r.stdout).strip()[-400:]}')
-        timed = json.loads(out.read_text())
+        timed, body, python, started = self.run_timer(self.sound(), self.work / 'cut-words.json', 'the cut')
         # which engine timed the words and how long it took: the tool's own environment runs the hearing road; a python without
         # it falls to whichever Whisper engine imports
         self.timer = {'engine': timed.get('engine'), 'model': timed.get('model') or body['model'], 'seconds': round(time.monotonic() - started, 3),
@@ -482,6 +518,31 @@ class Cut:
         self.bounds = timed.get('bounds') or {'by': 'words (fallback): the word timer gave Whisper\'s times'}
         end = self.probe()['duration_s'] - 0.05
         return [w for w in timed['words'] if w['start'] < end]
+
+    def heard_in_file(self, path):
+        """the words heard in one file a narration row plays, in that file's own seconds, by the same word timer and settings as the
+        cut's words (so both sides of a pause have the same sound edges); each file is heard once"""
+        if path not in self._file_words:
+            name = hashlib.blake2b(str(path).encode(), digest_size=8).hexdigest()
+            self._file_words[path] = self.run_timer(str(path), self.work / f'file-words-{name}.json', f'the file {path}')[0]['words']
+        return self._file_words[path]
+
+    def run_timer(self, source, out, what):
+        """(timed, body, python, started) of the word timer run on one source, with the request's word_timer settings read from its rows"""
+        timer = {k: from_rows(v, self.req.get('rows') or {}) for k, v in (self.req.get('word_timer') or {}).items()}
+        unknown = sorted(set(timer) - {'model', 'sound_floor_db', 'python'})
+        if unknown:
+            raise Refused(f'word_timer takes model, sound_floor_db and python, not {", ".join(unknown)}: the cut is always word-timed by wordtime.py')
+        python = timer.get('python') or tool_python()
+        if not shutil.which(python):
+            raise Refused(f'word_timer.python {python!r} is not a program on this computer')
+        body = {'source': source, 'out': str(out), 'model': timer.get('model', DEFAULT_MODEL),
+                **({'sound_floor_db': timer['sound_floor_db']} if timer.get('sound_floor_db') is not None else {})}
+        started = time.monotonic()
+        r = subprocess.run([python, '-I', str(WORDTIME)], input=json.dumps(body), capture_output=True, text=True)
+        if r.returncode or not out.is_file():
+            raise Refused(f'the word timer failed on {what}: {(r.stderr or r.stdout).strip()[-400:]}')
+        return json.loads(out.read_text()), body, python, started
 
 
 def segment_words(timeline, words):
@@ -788,6 +849,37 @@ def bar_fill(c, url, geometry, timeline, read=None):
                                                         'why': 'the bars, when there are bars, are the format row\'s fill and nothing else (no colour chosen in code, none tinted by the grade)'}
 
 
+def air_shortened(c, cut, ctx):
+    """(value, detail) of air_shortened_s: the edit's narration rows against the words heard in the cut and in each file they play"""
+    import air_kept
+    given = cutter_files(ctx)['edit']
+    if given is None:
+        raise Refused('air_shortened_s reads the edit (its narration rows: which file plays where); the request gives none')
+    edit = loaded(given, 'edit')
+    base = Path(given).parent if isinstance(given, str) else None
+
+    def resolve(artifact):
+        path = Path(artifact)
+        if not path.is_absolute():
+            if base is None:
+                return None
+            path = base / path
+        return str(path) if path.is_file() else None
+
+    words = cut.words()
+    if not words:
+        raise Refused('no words were heard in the cut')
+    hear_recording = cut.heard_in_recording if (ctx.get('files_stream') or {}).get('options', {}).get('caller') else None
+    value, detail = air_kept.shortened_pauses(words, edit, cut.heard_in_file, resolve, c.get('edge_s', 0.15), c.get('named') or (), hear_recording)
+    detail['edges'] = cut.bounds
+    if value is None:
+        if detail['not_measured']:
+            raise Refused(f"no join of the person's pauses could be measured: {detail['not_measured'][0]['why']} "
+                          f"({len(detail['not_measured'])} joins not measured)")
+        return NONE_OF_THIS_KIND, detail
+    return value, detail
+
+
 def measure(c, cut, ctx):
     """(value, detail) of one check's measure"""
     kind = c['measure']
@@ -869,6 +961,8 @@ def measure(c, cut, ctx):
         return (min(g[1] for g in gaps) if gaps else None), {
             'gaps': gaps, 'by': 'sound', 'below_db': below, 'room_tone': tone, 'reach_s': reach,
             'how': 'at each join, the longest run of the cut\'s sound under its room tone plus margin that holds the join (else the longest within reach_s of it)'}
+    if kind == 'air_shortened_s':
+        return air_shortened(c, cut, ctx)
     if kind in ('breath_s', 'longest_pause_s', 'words_vs_script'):
         words = cut.words()
         if not words:
@@ -981,6 +1075,29 @@ def measure(c, cut, ctx):
                                'room_line_db': line, 'problems': problems[:40]}
     if kind == 'span_picture':
         return span_picture(c, cut, ctx)
+    if kind == 'render_seconds_per_second':
+        import render_and_grade
+        if ctx.get('timings') is None:
+            raise Refused("render_seconds_per_second reads the run's timings.jsonl (the request's timings); the request gives none")
+        try:
+            return render_and_grade.render_seconds_per_second(c, render_and_grade.timing_rows(ctx['timings']), cut.probe()['duration_s'])
+        except render_and_grade.Unmeasurable as err:
+            raise Refused(str(err))
+    if kind == 'grade_files_not_held_by_identity':
+        import render_and_grade
+        given = cutter_files(ctx)['edit']
+        if not given:
+            raise Refused('grade_files_not_held_by_identity reads the cut\'s edit (the request\'s edit, else edit.json beside its geometry.json); neither is given')
+        return render_and_grade.grade_files(c, loaded(given, 'edit'))
+    if kind == 'edit_opens_as_tracks':
+        import edit_tracks
+        given = cutter_files(ctx)['edit']
+        if not given:
+            raise Refused('edit_opens_as_tracks reads the cut\'s edit (the request\'s edit, else edit.json beside its geometry.json); neither is given')
+        try:
+            return edit_tracks.edit_opens_as_tracks(loaded(given, 'edit'), c.get('export'))
+        except edit_tracks.Unmeasurable as err:
+            raise Refused(str(err))
     if kind in ('same_recording_framing', 'same_recording_look'):
         import same_recording
         cutter = cutter_files(ctx)
@@ -1101,17 +1218,20 @@ def run(req, work):
         timeline = cut_timeline.segments(req['timeline']) if req.get('timeline') is not None else []
     except cut_timeline.NotATimeline as err:
         raise Refused(str(err))
-    if timeline:
+    timeline_script = [s.get('text', '') for s in timeline if s.get('spoken', True)]
+    if any(timeline_script):
         # the cut's own beats: a timeline segment is a stretch of recording or a voiced line, so its text is spoken; a plan's
-        # on-screen words (a pill, a card) never are, so a script given beside a timeline is not used
-        script, script_from = [s.get('text', '') for s in timeline if s.get('spoken', True)], 'timeline'
+        # on-screen words (a pill, a card) never are, so a script given beside a timeline that carries words is not used. A timeline that
+        # carries no words (the timeline of a version's saved edit gives each segment's place and length, never what is said) says nothing
+        # of the script, so the script given is the one the cut is held to (Dec 11 2026: 105 heard words all counted as extra against a script of 0 words).
+        script, script_from = timeline_script, 'timeline'
     else:
         script, script_from = req.get('script'), 'script'
         if script is None:
             script, script_from = '', 'none'
     ctx = {'timeline': timeline, 'script': script, 'script_from': script_from,
            'spoken_forms': from_rows(req.get('spoken_forms') or {}, rows), 'geometry': req.get('geometry'), 'framing': req.get('framing'),
-           'edit': req.get('edit'), 'spec_handed': req.get('spec') is not None}
+           'edit': req.get('edit'), 'timings': req.get('timings'), 'spec_handed': req.get('spec') is not None, 'files_stream': req.get('files_stream')}
     for key, read in (('events', lambda: overlay_events(req.get('spec'))), ('cut_words', lambda: edit_words(req.get('cut_words')))):
         try:
             ctx[key] = read()
@@ -1185,7 +1305,7 @@ def run(req, work):
 # timer's settings for a check that hears the cut, and the bytes of this program (and of the word timer for such a check), so a
 # changed limit, a changed row or a changed measure gives a new pin.
 META_KEY = '_check'
-NEEDS_WORDS = ('breath_s', 'longest_pause_s', 'words_vs_script', 'caption_sync')
+NEEDS_WORDS = ('breath_s', 'longest_pause_s', 'words_vs_script', 'caption_sync', 'air_shortened_s')
 RELATION_WORDS = {'at_least': 'at least', 'at_most': 'at most', 'equals': 'equal to', 'one_of': 'one of', 'within': 'within [target, tolerance]'}
 
 
@@ -1214,7 +1334,7 @@ def canonical(value):
 # segment check measures only the segments whose recipe changed. Kept in request.reuse.folder, else the run's work place
 # (WF_WORK_PLACE, which wf gives the program of a step) under .kept-results/measure-a-cut; with neither nothing is kept or reused.
 KEPT_KEY = b'measure-a-cut kept 1'
-KEPT_INPUTS = ('timeline', 'spec', 'cut_words', 'geometry', 'framing', 'edit', 'script', 'spoken_forms', 'stage', 'word_timer')
+KEPT_INPUTS = ('timeline', 'spec', 'cut_words', 'geometry', 'framing', 'edit', 'timings', 'script', 'spoken_forms', 'stage', 'word_timer')
 
 
 def content_identity(value):
@@ -1327,7 +1447,7 @@ def check_pins(req):
     if not isinstance(checks, list) or not checks:
         raise Refused('the request needs checks: [{id, measure, <relation>: limit}]')
     rows = req.get('rows') or {}
-    code, timer_code = Path(__file__).read_bytes() + QUIET.read_bytes(), WORDTIME.read_bytes() if WORDTIME.is_file() else b''
+    code, timer_code = Path(__file__).read_bytes() + QUIET.read_bytes() + (HERE / 'air_kept.py').read_bytes() + (HERE / 'render_and_grade.py').read_bytes() + (HERE / 'edit_tracks.py').read_bytes(), WORDTIME.read_bytes() if WORDTIME.is_file() else b''
     pins = {}
     for raw in checks:
         if not isinstance(raw, dict) or not raw.get('id'):
@@ -1397,6 +1517,9 @@ def places_of(kind, detail):
             if spans:
                 j = max(spans, key=lambda j: j[1])
                 return [(f'the room level steps {j[1]} dB across the join of segment {j[0]}', j[2][0], j[2][1])]
+        if kind == 'air_shortened_s':
+            return [(f"the pause from {j['words']} plays {j['played_s']} s of its recorded {j['recorded_s']} s", j['at'], j['to'])
+                    for j in detail.get('joins', []) if j['shortened_s'] > 0 and not j.get('named')]
         if kind == 'breath_s':
             spans = [g for g in detail.get('gaps', []) if len(g) > 2 and g[2]]
             if spans:

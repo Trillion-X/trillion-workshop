@@ -1,0 +1,25 @@
+{
+ "version": 1,
+ "recipe": "workflow:make-one-piece-checks",
+ "source_key": "checks_copy_consistency_rereads_a_version_preview",
+ "why": "checks#copy-consistency refused any gather proof whose kind was not current-producer-local-copy (\"gather proof does not bind the requested cut\", run 1796971214-1953770710000, Dec 11 2026), so the complete, verified preview of a version that checks#gather now proves (kind version-preview, its made-from record naming the version) could never pass the reread after the consumers. The reread of its complete bytes, SHA256, byte length and file fingerprint is the same for both kinds.",
+ "steps": [
+  {
+   "step": "checks#copy-consistency",
+   "original_step_sha256": "90e145ae5d535880b096c6729f95065e74cbfe6f1060ef47585d26d60a14e89f",
+   "changes": [
+    {
+     "path": [
+      "config",
+      "input",
+      "argv",
+      "2"
+     ],
+     "text_before": "proof.get('kind') != 'current-producer-local-copy' or",
+     "text_after": "proof.get('kind') not in ('current-producer-local-copy', 'version-preview') or"
+    }
+   ],
+   "corrected_step_sha256": "f387751a334e4565fe8e4c3949a9a7a44937fd9d46f3360e242546c0b8d591ea"
+  }
+ ]
+}

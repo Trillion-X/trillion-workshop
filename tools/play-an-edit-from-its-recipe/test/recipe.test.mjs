@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -37,6 +37,24 @@ test('the preview encode drops the final encoder and bitrate and sets the previe
   assert.equal(preview.encode.target_bitrate, undefined);
   assert.equal(preview.encode.video_encoder, 'libx264');
   assert.equal(preview.encode.width, 540);
+});
+
+test('a caption-only revision of a fitted comparison reuses its preview picture', () => {
+  const crop = { x: 0, y: 0, w: 1920, h: 1080 };
+  const sources = [
+    { source: 'a.mp4', crop, fit: { fill: 'blur', cell: [1080, 896], inner: { x: 0, y: 288, w: 1080, h: 608 } } },
+    { source: 'b.mp4' },
+  ];
+  const segment = { id: 'comparison', kind: 'split', layout: 'v', weights: [896, 1024], sources, in: 0, out: 1, frames: 30 };
+  const parent = edit([segment]);
+  const child = { ...parent, video_overlays: [{ source_path: 'c.mp4', start: 0, end: 1 }] };
+  const projected = previewEdit(child, finalPreviewEncode);
+  assert.deepEqual(projected.spine.segments[0].sources[0].fit.cell, [304, 252]);
+  assert.equal(projected.spine.segments[0].sources[0].crop, crop);
+  const diff = dryRunDiff(parent, child, resolve, finalPreviewEncode);
+  assert.equal(diff.preview.reused, 1);
+  assert.deepEqual(diff.preview.rerender, []);
+  assert.deepEqual(diff.operations.map(item => item.layer), ['video_overlays']);
 });
 
 test('diffEdits names removed, moved, changed and added segments and changed layers', () => {
@@ -100,13 +118,21 @@ test('a second preview reuses every segment, and a changed segment renders alone
   const cache = join(work, 'cache');
   const first = await previewSegments({ editFile: file, cache, out: null, root: work });
   assert.deepEqual([first.segments_rendered, first.segments_reused], [3, 0]);
+  const kept = statSync(first.out);
   const again = await previewSegments({ editFile: file, cache, out: null, root: work });
   assert.deepEqual([again.segments_rendered, again.segments_reused, again.flat_reused], [0, 3, true]);
+  const later = statSync(again.out);
+  assert.deepEqual([later.ino, later.mtimeMs, later.size], [kept.ino, kept.mtimeMs, kept.size], 'a kept flat preview is never written over');
+  assert.equal(existsSync(`${again.out}.part.mp4`), false, 'the flat\'s part file is moved into place, never left behind');
   write(0.5);
   const changed = await previewSegments({ editFile: file, cache, out: null, root: work });
   assert.deepEqual(changed.rendered.map(item => item.id), ['r']);
   assert.equal(changed.segments_reused, 2);
   assert.ok(Math.abs(changed.seconds - 3) < 0.05, `seconds ${changed.seconds}`);
+  // a kept flat preview that does not read as a video is refused by name, never made again over itself
+  writeFileSync(changed.out, 'not a video');
+  await assert.rejects(previewSegments({ editFile: file, cache, out: null, root: work }), /does not read as a video; it is not written over/);
+  assert.equal(readFileSync(changed.out, 'utf8'), 'not a video');
 });
 
 test('diffEdits does not call a segment moved when it only shifted because segments before it were added or removed', () => {

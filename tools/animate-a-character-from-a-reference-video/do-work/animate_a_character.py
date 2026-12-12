@@ -3,7 +3,7 @@
 
 PURPOSE: the person in a source video is replaced, in place, by the character in a reference picture (for example a
 plain grey mannequin). The body follows the person's measured pose in every frame; everything outside the person's
-region is the source's own pixels. A pose-driven video model running on this computer (default: Wan 2.1 VACE 1.3B
+region is the source's own pixels by default. Optional neutral background mode uses a plain canvas and pose-only control, never direct source pixels in the output composite. A pose-driven video model running on this computer (default: Wan 2.1 VACE 1.3B
 through diffusers, on Apple silicon's GPU) paints the region. No hosted provider is called.
 
 HOW (each piece small and checked by test/test_animate_a_character.py):
@@ -37,7 +37,8 @@ REQUEST.json:
   "out": "/path/out.mp4",
   "settings": {"steps": 30, "guidance": 5.0, "seed": 0, "pixels": 230400, "segment_frames": 21,
                "overlap_frames": 4, "box_margin": 0.35, "feather": 4, "device": "mps", "prompt": "...",
-               "negative_prompt": "...", "conditioning_scale": 1.0, "max_frames": null}
+               "negative_prompt": "...", "conditioning_scale": 1.0, "max_frames": null,
+               "background_mode": "source"}
 }
 The last line printed is {"result": {...}} or {"error": "..."}; exit 0 or 2.
 """
@@ -80,6 +81,7 @@ DEFAULTS = {
                                   # the limbs' direction and left/right colours guide the model while the depth keeps
                                   # the body's shape, and the lines are less likely to be painted onto the body
     "max_frames": None,
+    "background_mode": "source",  # "neutral": no source pixels in control or output canvas; separate visual review required
     "prompt": ("A smooth matte grey mannequin with a featureless oval head, no face, no hair and no clothes, "
                "the same plain grey all over its body, moving exactly as posed. Natural daylight, sharp, realistic."),
     "negative_prompt": ("human skin, face, eyes, hair, clothes, hoodie, shirt, shorts, shoes, text, watermark, "
@@ -151,11 +153,16 @@ def crop_window(box, frame_w, frame_h, aspect):
         w = h * aspect
     else:
         h = w / aspect
-    w, h = min(w, frame_w), min(h, frame_h)
+    # Outward integer bounds are required: rounding size and origin
+    # separately can leave visible source pixels outside the fixed crop.
+    vx0, vy0 = max(0, min(frame_w, math.floor(x0))), max(0, min(frame_h, math.floor(y0)))
+    vx1, vy1 = max(0, min(frame_w, math.ceil(x1))), max(0, min(frame_h, math.ceil(y1)))
+    w = min(frame_w, max(1, math.ceil(w), vx1 - vx0))
+    h = min(frame_h, max(1, math.ceil(h), vy1 - vy0))
     cx, cy = (x0 + x1) / 2.0, (y0 + y1) / 2.0
-    left = min(max(cx - w / 2.0, 0.0), frame_w - w)
-    top = min(max(cy - h / 2.0, 0.0), frame_h - h)
-    return int(round(left)), int(round(top)), int(round(w)), int(round(h))
+    left = min(max(round(cx - w / 2.0), max(0, vx1 - w)), min(frame_w - w, vx0))
+    top = min(max(round(cy - h / 2.0), max(0, vy1 - h)), min(frame_h - h, vy0))
+    return left, top, w, h
 
 
 def crop_windows(boxes, frame_w, frame_h, pixels, mode="follow", smooth=6):
@@ -300,6 +307,20 @@ def probe(video):
     return int(s["width"]), int(s["height"]), s["r_frame_rate"], int(s["nb_read_frames"])
 
 
+def require_single_source_video(video):
+    """A file digest alone cannot bind a pose track to one of several video streams."""
+    try:
+        streams = json.loads(subprocess.run(
+            ["ffprobe", "-v", "error", "-select_streams", "v", "-show_entries",
+             "stream=index", "-of", "json", str(video)],
+            capture_output=True, text=True, check=True
+        ).stdout)["streams"]
+    except (subprocess.CalledProcessError, ValueError, KeyError, TypeError) as error:
+        raise Refusal("cannot verify source video stream inventory") from error
+    if not isinstance(streams, list) or len(streams) != 1:
+        raise Refusal("source must contain exactly one video stream; select the intended stream and measure its pose again")
+
+
 # One tenth of a millisecond allows container timestamp rounding but not a retimed frame.
 FRAME_GRID_TOLERANCE_S = 0.0001
 
@@ -342,6 +363,18 @@ def checked_pose_frames(track, person, source_grid):
 
 def check_encoded_grid(video, source_grid, expected_metadata):
     """Check the private candidate before it can become the output file."""
+    # A character derivative is a silent picture track. Check all streams,
+    # not only v:0, so unexpected audio, subtitles or attached data cannot
+    # be retained with otherwise valid frame timing.
+    try:
+        streams = json.loads(subprocess.run(
+            ["ffprobe", "-v", "error", "-show_entries", "stream=codec_type",
+             "-of", "json", str(video)], capture_output=True, text=True, check=True
+        ).stdout)["streams"]
+    except (subprocess.CalledProcessError, ValueError, KeyError, TypeError) as error:
+        raise Refusal("cannot verify output stream inventory") from error
+    if streams != [{"codec_type": "video"}]:
+        raise Refusal("character output must contain exactly one video stream and no audio or other streams")
     metadata = probe(video)
     if metadata != expected_metadata:
         raise Refusal(f"output metadata {metadata} differs from expected {expected_metadata}")
@@ -357,9 +390,24 @@ def decode(video, folder):
     folder.mkdir(parents=True, exist_ok=True)
     for old in folder.glob("*.png"):
         old.unlink()
-    subprocess.run([FFMPEG, "-v", "error", "-y", "-i", str(video), "-fps_mode", "passthrough",
+    subprocess.run([FFMPEG, "-v", "error", "-y", "-i", str(video), "-map", "0:v:0", "-fps_mode", "passthrough",
                     str(folder / "%05d.png")], check=True)
     return sorted(folder.glob("[0-9]*.png"))
+
+
+def check_decoded_frames(frames, source_size, count):
+    """Refuse decoded pictures that do not share the measured pose coordinate grid."""
+    from PIL import Image
+    if len(frames) != count:
+        raise Refusal(f"decoded {len(frames)} frames but the stream says {count}")
+    for i, path in enumerate(frames):
+        try:
+            with Image.open(path) as frame:
+                if frame.size != source_size:
+                    raise Refusal(f"decoded frame {i} has size {frame.size}, expected {source_size}")
+                frame.verify()
+        except OSError as error:
+            raise Refusal(f"decoded frame {i} is unreadable") from error
 
 
 def encode(folder, rate, out, *, verify=None):
@@ -452,6 +500,90 @@ def depth_pictures(crops, model_dir, device):
     return out
 
 
+NEUTRAL_BACKGROUND = (128, 128, 128)
+
+
+def background_canvas(image, mode):
+    """Return the legacy source canvas or a solid canvas independent of source pixel values."""
+    from PIL import Image
+    if mode == "source":
+        return image.copy()
+    if mode == "neutral":
+        return Image.new("RGB", image.size, NEUTRAL_BACKGROUND)
+    raise Refusal('background_mode must be "source" or "neutral"')
+
+
+def read_person_mask(folder, frame_index, source_size):
+    """Refuse missing, unreadable or differently sized masks instead of silently cropping them."""
+    from PIL import Image
+    path = folder / f"person-{frame_index:05d}.png"
+    try:
+        with Image.open(path) as image:
+            if image.size != source_size:
+                raise Refusal(f"person mask frame {frame_index} has size {image.size}, expected {source_size}")
+            return image.convert("L")
+    except OSError as error:
+        raise Refusal(f"person mask frame {frame_index} is missing or unreadable: {path}") from error
+
+
+def person_mask_bounds(mask, frame_index):
+    """Bounds of all foreground pixels, before cropping or resampling."""
+    bounds = mask.point(lambda v: 255 if v > 127 else 0).getbbox()
+    if bounds is None:
+        raise Refusal(f"person mask frame {frame_index} has no foreground pixels")
+    return bounds
+
+
+def mask_crop_boxes(boxes, masks_dir, source_size):
+    """A measured pose box is not a bound on the entire visible silhouette."""
+    if masks_dir is None:
+        return boxes
+    return [union_box([box, person_mask_bounds(
+        read_person_mask(masks_dir, i, source_size), i)]) for i, box in enumerate(boxes)]
+
+
+def check_mask_inside_window(mask, frame_index, window):
+    """Refuse a changed or clipped mask before the model sees its crop."""
+    left, top, right, bottom = person_mask_bounds(mask, frame_index)
+    x, y, w, h = window
+    if left < x or top < y or right > x + w or bottom > y + h:
+        raise Refusal(f"person mask frame {frame_index} extends outside its planned crop")
+
+
+def prepare_control_crop(crop, size, source_foreground, background_mode, control):
+    """Remove measured foreground RGB before any model-grid resampling in pose mode.
+
+    Masking only after resizing can spread foreground RGB beyond a narrow mask.
+    Depth modes deliberately use source shape; they are not pose-only protection.
+    """
+    from PIL import Image
+    if background_mode == "neutral":
+        return Image.new("RGB", size, NEUTRAL_BACKGROUND)
+    if control == "pose" and source_foreground is not None:
+        if source_foreground.size != crop.size:
+            raise Refusal("source foreground does not match the control crop")
+        crop = crop.copy()
+        crop.paste((0, 0, 0), mask=source_foreground.point(lambda v: 255 if v > 127 else 0))
+    return crop.resize(size, Image.LANCZOS)
+
+
+def composite_character(frame, generated, mask, window, feather, background_mode, source_foreground=None):
+    """Blend only generated pixels onto the chosen canvas, preserving the original frame grid."""
+    from PIL import Image, ImageChops, ImageFilter
+    x, y, w, h = window
+    canvas = background_canvas(frame, background_mode)
+    patch = generated.resize((w, h), Image.LANCZOS)
+    alpha = mask.resize((w, h), Image.BILINEAR).filter(ImageFilter.GaussianBlur(feather))
+    if source_foreground is not None:
+        if source_foreground.size != (w, h):
+            raise Refusal("source foreground does not match the composite crop")
+        # Feather only outside the measured original silhouette. Downsampling
+        # and blurring must not restore original source pixels inside it.
+        alpha = ImageChops.lighter(alpha, source_foreground.point(lambda v: 255 if v > 127 else 0))
+    canvas.paste(patch, (x, y), alpha)
+    return canvas
+
+
 def run(request):
     from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
@@ -459,6 +591,10 @@ def run(request):
     source = Path(request["source_video"])
     work = Path(request["work"])
     out = Path(request["out"])
+    if s["background_mode"] not in ("source", "neutral"):
+        raise Refusal('background_mode must be "source" or "neutral"')
+    if s["background_mode"] == "neutral" and s["control"] != "pose":
+        raise Refusal("neutral background requires pose-only control; source depth may reveal the setting")
     if s["control"] not in ("pose", "depth", "depth_pose"):
         raise Refusal('control must be "pose", "depth" or "depth_pose"')
     if s["control"] != "pose" and not request.get("depth_model_dir"):
@@ -474,11 +610,11 @@ def run(request):
     person = pick_track(track, request.get("track_id"))
     started = time.time()
     fw, fh, rate, nframes = probe(source)
+    require_single_source_video(source)
     source_grid = checked_frame_grid(source, (fw, fh, rate, nframes))
     pose_frames = checked_pose_frames(track, person, source_grid)
     frames = decode(source, work / "source-frames")
-    if len(frames) != nframes:
-        raise Refusal(f"decoded {len(frames)} frames but the stream says {nframes}")
+    check_decoded_frames(frames, (fw, fh), nframes)
     if s["max_frames"]:
         frames = frames[: int(s["max_frames"])]
     n = len(frames)
@@ -493,21 +629,30 @@ def run(request):
         if boxes[i] is None:
             near = min((j for j in range(n) if boxes[j]), key=lambda j: abs(j - i))
             boxes[i] = boxes[near]
-    windows = crop_windows(boxes, fw, fh, s["pixels"], s["crop"], int(s["follow_smooth"]))
+    masks_dir = Path(request["person_masks"]) if request.get("person_masks") else None
+    # Keep pose boxes for body-height calculations, but plan the crop from the
+    # union of the pose and the actual foreground silhouette in every frame.
+    crop_boxes = mask_crop_boxes(boxes, masks_dir, (fw, fh))
+    windows = crop_windows(crop_boxes, fw, fh, s["pixels"], s["crop"], int(s["follow_smooth"]))
     cw, ch = windows[0][2], windows[0][3]
     gw, gh = model_grid(cw, ch, s["pixels"])
     sx, sy = gw / cw, gh / ch
     log(f"{n} frames {fw}x{fh} @ {rate}; {s['crop']} crop {cw}x{ch} -> model {gw}x{gh}")
 
-    masks_dir = Path(request["person_masks"]) if request.get("person_masks") else None
-    if masks_dir and not (masks_dir / "person-00000.png").exists():
-        raise Refusal(f"person_masks has no person-00000.png: {masks_dir}")
-    controls, masks, crops = [], [], []
+    controls, masks, crops, source_foregrounds = [], [], [], []
     stick = max(2, int(round(4 * gw / 512)))
     for i in range(n):
         cx, cy = windows[i][0], windows[i][1]
         frame = Image.open(frames[i]).convert("RGB")
-        crops.append(frame.crop((cx, cy, cx + cw, cy + ch)).resize((gw, gh), Image.LANCZOS))
+        source_foreground = None
+        if masks_dir:
+            person = read_person_mask(masks_dir, i, (fw, fh))
+            check_mask_inside_window(person, i, windows[i])
+            source_foreground = person.crop((cx, cy, cx + cw, cy + ch))
+        source_foregrounds.append(source_foreground)
+        crops.append(prepare_control_crop(frame.crop((cx, cy, cx + cw, cy + ch)),
+                                          (gw, gh), source_foreground,
+                                          s["background_mode"], s["control"]))
     depths = depth_pictures(crops, request["depth_model_dir"], s["device"]) if s["control"] != "pose" else None
     for i in range(n):
         cx, cy = windows[i][0], windows[i][1]
@@ -515,9 +660,9 @@ def run(request):
         x0, y0, x1, y1 = boxes[i]
         box = ((x0 - cx) * sx, (y0 - cy) * sy, (x1 - cx) * sx, (y1 - cy) * sy)
         mask = Image.new("L", (gw, gh), 0)
-        if masks_dir:
-            person = Image.open(masks_dir / f"person-{i:05d}.png").convert("L")
-            person = person.crop((cx, cy, cx + cw, cy + ch)).resize((gw, gh), Image.BILINEAR)
+        source_foreground = source_foregrounds[i]
+        if source_foreground is not None:
+            person = source_foreground.resize((gw, gh), Image.BILINEAR)
             body_h = (box[3] - box[1]) / (1 + 2 * s["box_margin"])
             if i in by_index:
                 body = Image.new("L", (gw, gh), 0)
@@ -528,7 +673,7 @@ def run(request):
             mask = person.filter(ImageFilter.MaxFilter(min(grow * 2 + 1, 61)))
         else:
             ImageDraw.Draw(mask).rectangle(box, fill=255)
-        control = crop.copy()
+        control = background_canvas(crop, s["background_mode"])
         control.paste(depths[i] if depths else Image.new("RGB", (gw, gh), (0, 0, 0)), mask=mask)
         if i in by_index and s["control"] != "depth":
             opacity = float(s["pose_opacity"]) if s["control"] == "depth_pose" else 1.0
@@ -582,10 +727,8 @@ def run(request):
         old.unlink()
     for i in range(n):
         frame = Image.open(frames[i]).convert("RGB")
-        patch = made[i].resize((cw, ch), Image.LANCZOS)
-        alpha = masks[i].resize((cw, ch), Image.BILINEAR).filter(ImageFilter.GaussianBlur(s["feather"]))
-        frame.paste(patch, (windows[i][0], windows[i][1]), alpha)
-        frame.save(outdir / f"{i + 1:05d}.png")
+        composite_character(frame, made[i], masks[i], windows[i], s["feather"],
+                            s["background_mode"], source_foregrounds[i]).save(outdir / f"{i + 1:05d}.png")
     (ow, oh, orate, oframes), max_frame_time_error_s = encode(
         outdir, rate, out, verify=lambda candidate: check_encoded_grid(
             candidate, source_grid, (fw, fh, rate, n)))
@@ -597,8 +740,10 @@ def run(request):
             "seconds": round(time.time() - started, 1),
             "settings": {k: s[k] for k in ("steps", "guidance", "seed", "pixels", "segment_frames",
                                            "overlap_frames", "box_margin", "mask_grow", "conditioning_scale", "crop",
-                                           "carry_made_frames", "seed_per_segment", "control", "pose_opacity")},
-            "region": "person silhouette" if masks_dir else "joint box"}
+                                           "carry_made_frames", "seed_per_segment", "control", "pose_opacity", "background_mode")},
+            "region": "person silhouette" if masks_dir else "joint box",
+            "source_background_composited": s["background_mode"] == "source",
+            "audio_streams": 0}
 
 
 def main(argv=None):

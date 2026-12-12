@@ -110,6 +110,68 @@
     {
       "catalog": "ran-task",
       "meaning": "A task (calendar-task) that was taken and finished; the lookup answers the taker that finished it."
+    },
+    {
+      "catalog": "thing",
+      "meaning": "A things row of its owner (thing:<owner>:<kind>:...), kept or working, read in that owner's own database <owner>_for_who_runs_it, so an asset another pursuit holds is found where it is held (Dec 11 2026).",
+      "reader": {
+        "name": "tool:run-sql-in-my-database",
+        "input": {
+          "database": {
+            "$kind": "binding",
+            "select": {
+              "from": "loop",
+              "path": "item"
+            },
+            "transform": [
+              {
+                "op": "op:core.to_string"
+              },
+              {
+                "op": "op:core.text_regex_replace",
+                "args": {
+                  "pattern": "^thing:([a-z0-9_]+):.*$",
+                  "replacement": "${1}_for_who_runs_it"
+                }
+              }
+            ]
+          },
+          "sql": "SELECT id FROM public.things WHERE id = $1 AND state IN ('kept', 'working')",
+          "params": [
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "loop",
+                "path": "item"
+              },
+              "transform": [
+                {
+                  "op": "op:core.to_string"
+                }
+              ]
+            }
+          ]
+        },
+        "found": {
+          "$kind": "binding",
+          "select": {
+            "from": "steps",
+            "key": "read",
+            "path": "output.rows"
+          },
+          "transform": [
+            {
+              "op": "op:core.array_length"
+            },
+            {
+              "op": "op:core.ge",
+              "args": {
+                "value": 1
+              }
+            }
+          ]
+        }
+      }
     }
   ],
   "kinds": [

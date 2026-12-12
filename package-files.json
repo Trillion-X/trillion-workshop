@@ -10287,6 +10287,8 @@
     "do-work/rendercheck/checks/broll.py",
     "do-work/rendercheck/checks/camera.py",
     "do-work/rendercheck/checks/caption_centering.py",
+    "do-work/rendercheck/checks/caption_in_bars.py",
+    "do-work/rendercheck/checks/caption_size.py",
     "do-work/rendercheck/checks/caption_tail.py",
     "do-work/rendercheck/checks/comparison_sync.py",
     "do-work/rendercheck/checks/cue.py",
@@ -38223,9 +38225,12 @@
   {
    "package": "check-a-rendered-video",
    "paths": [
+    "do-work/air_kept.py",
     "do-work/cut_timeline.py",
+    "do-work/edit_tracks.py",
     "do-work/on_screen_text.py",
     "do-work/picture_detail.py",
+    "do-work/render_and_grade.py",
     "do-work/same_recording.py",
     "do-work/words_against_script.py"
    ],

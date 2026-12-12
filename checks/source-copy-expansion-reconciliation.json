@@ -1,0 +1,24 @@
+{
+  "steps": [
+    {
+      "id": "install",
+      "run": [
+        "npm",
+        "ci",
+        "--ignore-scripts",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "seconds": 180
+    },
+    {
+      "id": "source-copy-tests",
+      "run": [
+        "/bin/sh",
+        "-c",
+        "node --test tools/offer-changes-between-a-copied-tool-and-its-source/test/*.test.ts > '{out}/source-copy-tests.tap' 2>&1; result=$?; tail -n 25 '{out}/source-copy-tests.tap'; exit $result"
+      ],
+      "seconds": 240
+    }
+  ]
+}

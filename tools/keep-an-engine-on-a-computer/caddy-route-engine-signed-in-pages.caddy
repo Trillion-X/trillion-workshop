@@ -14,3 +14,20 @@
 		}
 		{engine_proxy}
 	}
+	# A signed-in program on another computer (signed_in_program_path, at signed_in_program_origin), such as
+	# tool:play-an-edit-from-its-recipe's player started with --pass-keys: the same pass is asked for first and goes on in
+	# Authorization, every method passes (a comment is a POST), and the path is taken off, so the program's page, which names
+	# every address relative to itself, works under it. The program checks the pass by signature on every request, because its
+	# own computer can be reached by more than this door. The Host the other computer is asked with is its own name.
+	redir {signed_in_program_path} {signed_in_program_path}/ 308
+	handle_path {signed_in_program_path}/* {
+		forward_auth {signed_in_pass_door} {
+			uri {signed_in_pass_path}
+			copy_headers Authorization
+		}
+		reverse_proxy {signed_in_program_origin} {
+			header_up Host {http.reverse_proxy.upstream.hostport}
+			header_up X-Forwarded-Host {http.request.host}
+			flush_interval -1
+		}
+	}

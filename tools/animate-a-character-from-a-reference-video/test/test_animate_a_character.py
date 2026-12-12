@@ -19,6 +19,147 @@ import animate_a_character as a  # noqa: E402
 
 
 class CharacterTransformTests(unittest.TestCase):
+    def test_person_mask_must_match_source_frame_dimensions(self):
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder)
+            Image.new("L", (20, 30), 255).save(folder / "person-00000.png")
+            self.assertEqual(a.read_person_mask(folder, 0, (20, 30)).size, (20, 30))
+            with self.assertRaisesRegex(a.Refusal, "has size"):
+                a.read_person_mask(folder, 0, (30, 20))
+
+    def test_person_mask_missing_or_corrupt_frame_refuses(self):
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder)
+            with self.assertRaisesRegex(a.Refusal, "frame 1 is missing or unreadable"):
+                a.read_person_mask(folder, 1, (20, 30))
+            (folder / "person-00001.png").write_bytes(b"not a PNG")
+            with self.assertRaisesRegex(a.Refusal, "frame 1 is missing or unreadable"):
+                a.read_person_mask(folder, 1, (20, 30))
+
+    def test_crop_includes_foreground_beyond_pose_box_in_both_modes(self):
+        from PIL import Image, ImageDraw
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            size = (100, 100)
+            pose_boxes = [(35, 35, 60, 60)] * 2
+            for i, rect in enumerate([(2, 8, 53, 90), (44, 10, 98, 94)]):
+                mask = Image.new("L", size)
+                ImageDraw.Draw(mask).rectangle(rect, fill=255)
+                mask.save(root / f"person-{i:05d}.png")
+            self.assertEqual(a.mask_crop_boxes(pose_boxes, None, size), pose_boxes)
+            enlarged = a.mask_crop_boxes(pose_boxes, root, size)
+            self.assertEqual(enlarged, [(2, 8, 60, 91), (35, 10, 99, 95)])
+            for mode in ("fixed", "follow"):
+                windows = a.crop_windows(enlarged, *size, 480 * 480, mode)
+                for i, window in enumerate(windows):
+                    mask = a.read_person_mask(root, i, size)
+                    a.check_mask_inside_window(mask, i, window)
+                    with self.assertRaisesRegex(a.Refusal, "extends outside"):
+                        a.check_mask_inside_window(mask, i, (35, 35, 25, 25))
+
+    def test_empty_foreground_mask_refuses_before_crop_or_model(self):
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for value in (0, 127):
+                Image.new("L", (20, 30), value).save(root / "person-00000.png")
+                with self.assertRaisesRegex(a.Refusal, "no foreground pixels"):
+                    a.mask_crop_boxes([(1, 2, 15, 20)], root, (20, 30))
+
+    def test_neutral_background_composite_is_independent_of_source_pixels(self):
+        from PIL import Image
+        first = Image.new("RGB", (20, 20), (255, 0, 0))
+        second = Image.new("RGB", (20, 20), (0, 255, 0))
+        generated = Image.new("RGB", (8, 8), (0, 0, 255))
+        mask = Image.new("L", (8, 8), 127)
+        window = (4, 4, 8, 8)
+        left = a.composite_character(first, generated, mask, window, 2, "neutral")
+        right = a.composite_character(second, generated, mask, window, 2, "neutral")
+        self.assertEqual(left.tobytes(), right.tobytes())
+        self.assertEqual(left.size, first.size)
+        self.assertEqual(left.getpixel((0, 0)), a.NEUTRAL_BACKGROUND)
+        self.assertNotEqual(left.getpixel((8, 8)), a.NEUTRAL_BACKGROUND)
+        self.assertEqual(a.background_canvas(first, "neutral").tobytes(),
+                         a.background_canvas(second, "neutral").tobytes())
+
+    def test_default_background_keeps_existing_compositor_behavior(self):
+        from PIL import Image
+        first = Image.new("RGB", (20, 20), (255, 0, 0))
+        generated = Image.new("RGB", (8, 8), (0, 0, 255))
+        mask = Image.new("L", (8, 8), 255)
+        self.assertEqual(a.DEFAULTS["background_mode"], "source")
+        output = a.composite_character(first, generated, mask, (4, 4, 8, 8), 0, "source")
+        self.assertEqual(output.getpixel((0, 0)), (255, 0, 0))
+        self.assertEqual(output.getpixel((8, 8)), (0, 0, 255))
+        self.assertEqual(first.getpixel((8, 8)), (255, 0, 0))
+
+    def test_original_foreground_remains_opaque_despite_resizing_and_feather(self):
+        from PIL import Image, ImageDraw
+        # A narrow foreground feature can disappear entirely on the model grid.
+        red = Image.new("RGB", (40, 40), (255, 0, 0))
+        green = Image.new("RGB", (40, 40), (0, 255, 0))
+        generated = Image.new("RGB", (2, 2), (0, 0, 255))
+        model_mask = Image.new("L", (2, 2), 0)
+        foreground = Image.new("L", (20, 20), 0)
+        ImageDraw.Draw(foreground).line((5, 2, 5, 17), fill=255)
+        window = (10, 10, 20, 20)
+        for feather in (0, 4):
+            first = a.composite_character(red, generated, model_mask, window, feather, "source", foreground)
+            second = a.composite_character(green, generated, model_mask, window, feather, "source", foreground)
+            for y in range(12, 28):
+                self.assertEqual(first.getpixel((15, y)), (0, 0, 255))
+                self.assertEqual(second.getpixel((15, y)), (0, 0, 255))
+            self.assertEqual(first.getpixel((16, 20)), (255, 0, 0))
+            self.assertEqual(second.getpixel((16, 20)), (0, 255, 0))
+
+    def test_pose_control_cannot_resample_measured_foreground_rgb(self):
+        from PIL import Image, ImageDraw
+        mask = Image.new("L", (60, 40), 0)
+        ImageDraw.Draw(mask).line((19, 2, 19, 37), fill=255)
+        first = Image.new("RGB", mask.size, (60, 80, 100))
+        second = first.copy()
+        first.paste((255, 0, 0), mask=mask)
+        second.paste((0, 255, 0), mask=mask)
+        for size in ((7, 5), (60, 40), (120, 80)):
+            with self.subTest(size=size):
+                self.assertNotEqual(first.resize(size, Image.LANCZOS).tobytes(),
+                                    second.resize(size, Image.LANCZOS).tobytes())
+                left = a.prepare_control_crop(first, size, mask, "source", "pose")
+                right = a.prepare_control_crop(second, size, mask, "source", "pose")
+                self.assertEqual(left.tobytes(), right.tobytes())
+                self.assertEqual(left.size, size)
+                self.assertEqual(a.prepare_control_crop(first, size, None, "source", "pose").tobytes(),
+                                 first.resize(size, Image.LANCZOS).tobytes())
+                self.assertEqual(a.prepare_control_crop(first, size, mask, "source", "depth").tobytes(),
+                                 first.resize(size, Image.LANCZOS).tobytes())
+        self.assertEqual(first.getpixel((19, 3)), (255, 0, 0))
+
+    def test_neutral_control_crop_and_mismatched_mask(self):
+        from PIL import Image
+        crop = Image.new("RGB", (20, 20), (255, 0, 0))
+        self.assertEqual(a.prepare_control_crop(crop, (8, 8), None, "neutral", "pose").getpixel((0, 0)),
+                         a.NEUTRAL_BACKGROUND)
+        with self.assertRaisesRegex(a.Refusal, "does not match the control crop"):
+            a.prepare_control_crop(crop, (8, 8), Image.new("L", (19, 20)), "source", "pose")
+
+    def test_original_foreground_must_match_composite_crop(self):
+        from PIL import Image
+        with self.assertRaisesRegex(a.Refusal, "does not match"):
+            a.composite_character(Image.new("RGB", (40, 40)), Image.new("RGB", (2, 2)),
+                                  Image.new("L", (2, 2)), (10, 10, 20, 20), 4, "source",
+                                  Image.new("L", (19, 20)))
+
+    def test_invalid_or_depth_based_neutral_background_refuses_before_work(self):
+        for settings, why in [
+            ({"background_mode": "unknown"}, "background_mode must be"),
+            ({"background_mode": "neutral", "control": "depth"}, "requires pose-only"),
+            ({"background_mode": "neutral", "control": "depth_pose"}, "requires pose-only"),
+        ]:
+            request = {"source_video": "missing.mp4", "work": "missing", "out": "missing.mp4", "settings": settings}
+            with self.subTest(settings=settings), self.assertRaisesRegex(a.Refusal, why):
+                a.run(request)
+
     def test_every_frame_made_once_in_model_sized_segments(self):
         for frames, length, overlap in [(96, 81, 8), (96, 97, 8), (81, 81, 8), (21, 21, 4), (200, 81, 8), (5, 81, 2), (82, 81, 8), (150, 49, 12)]:
             with self.subTest(frames=frames, length=length, overlap=overlap):
@@ -55,6 +196,26 @@ class CharacterTransformTests(unittest.TestCase):
         assert abs(w / h - 0.85) < 0.01
         x, y, w, h = a.crop_window((300, 700, 900, 1450), 1080, 1920, 0.8)
         assert x <= 300 and y <= 700 and x + w >= 900 and y + h >= 1450
+
+    def test_fixed_crop_rounds_outward_and_holds_all_visible_pixels(self):
+        import math
+        cases = [
+            [(10.6, 20.6, 50.4, 60.4)],
+            [(-10.4, 90.5, 285.3, 590.8), (780.2, 1300.4, 1090.4, 1930.3)],
+            [(3.9, 100.2, 1079.7, 1700.1)],
+            [(100.9, 100.9, 401.1, 401.1), (110.4, 120.6, 410.6, 420.4)],
+        ]
+        for boxes in cases:
+            with self.subTest(boxes=boxes):
+                windows = a.crop_windows(boxes, 1080, 1920, 480 * 480, "fixed")
+                self.assertEqual(len(set(windows)), 1)
+                for (x, y, w, h), box in zip(windows, boxes):
+                    self.assertTrue(0 <= x < x + w <= 1080)
+                    self.assertTrue(0 <= y < y + h <= 1920)
+                    self.assertLessEqual(x, max(0, math.floor(box[0])))
+                    self.assertLessEqual(y, max(0, math.floor(box[1])))
+                    self.assertGreaterEqual(x + w, min(1080, math.ceil(box[2])))
+                    self.assertGreaterEqual(y + h, min(1920, math.ceil(box[3])))
 
     def test_openpose_points_neck_and_unseen_joints(self):
         kp = [[10.0 * i, 20.0 * i, 0.9] for i in range(17)]
@@ -245,6 +406,64 @@ class CharacterTransformTests(unittest.TestCase):
             self.assertEqual(a.probe(shifted)[3], source_meta[3])
             with self.assertRaisesRegex(a.Refusal, "output metadata"):
                 a.check_encoded_grid(shifted, grid, source_meta)
+
+    def test_source_stream_inventory_refuses_ambiguous_video_but_accepts_audio(self):
+        import subprocess
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            multi, single = root / "multiple.mp4", root / "single.mp4"
+            first = ["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+                     "testsrc2=size=64x48:rate=24:duration=0.5"]
+            subprocess.run(first + ["-f", "lavfi", "-i",
+                                    "testsrc2=size=128x96:rate=24:duration=0.5",
+                                    "-map", "0:v", "-map", "1:v", "-c:v", "libx264",
+                                    "-pix_fmt", "yuv420p", str(multi)], check=True)
+            with self.assertRaisesRegex(a.Refusal, "exactly one video stream"):
+                a.require_single_source_video(multi)
+            subprocess.run(first + ["-f", "lavfi", "-i", "sine=frequency=440:duration=0.5",
+                                    "-c:v", "libx264", "-c:a", "aac", "-shortest",
+                                    "-pix_fmt", "yuv420p", str(single)], check=True)
+            a.require_single_source_video(single)
+            # Even the lower-level decoder explicitly selects the probed first video.
+            frames = a.decode(multi, root / "decoded")
+            a.check_decoded_frames(frames, (64, 48), 12)
+
+    def test_decoded_frame_grid_refuses_wrong_size_count_and_unreadable(self):
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as directory:
+            first, second = (Path(directory) / name for name in ("1.png", "2.png"))
+            Image.new("RGB", (64, 48)).save(first)
+            Image.new("RGB", (64, 48)).save(second)
+            a.check_decoded_frames([first, second], (64, 48), 2)
+            with self.assertRaisesRegex(a.Refusal, "decoded 1 frames"):
+                a.check_decoded_frames([first], (64, 48), 2)
+            Image.new("RGB", (48, 64)).save(second)
+            with self.assertRaisesRegex(a.Refusal, "frame 1 has size"):
+                a.check_decoded_frames([first, second], (64, 48), 2)
+            second.write_bytes(b"not a picture")
+            with self.assertRaisesRegex(a.Refusal, "frame 1 is unreadable"):
+                a.check_decoded_frames([first, second], (64, 48), 2)
+
+    def test_character_output_rejects_audio_even_on_exact_frame_grid(self):
+        import subprocess
+        with tempfile.TemporaryDirectory() as directory:
+            candidate = Path(directory) / "candidate.mp4"
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+                            "testsrc2=size=64x48:rate=24:duration=0.5",
+                            "-f", "lavfi", "-i", "sine=frequency=440:duration=0.5",
+                            "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac",
+                            "-shortest", str(candidate)], check=True)
+            meta = a.probe(candidate)
+            grid = a.checked_frame_grid(candidate, meta)
+            self.assertEqual(grid["frames"], 12)
+            with self.assertRaisesRegex(a.Refusal, "no audio or other streams"):
+                a.check_encoded_grid(candidate, grid, meta)
+
+    def test_character_output_refuses_unreadable_stream_inventory(self):
+        with patch.object(a.subprocess, "run") as runner:
+            runner.return_value.stdout = "{}"
+            with self.assertRaisesRegex(a.Refusal, "cannot verify output stream inventory"):
+                a.check_encoded_grid("candidate.mp4", {}, (64, 48, "24/1", 5))
 
     def test_source_pose_grid_refuses_missing_duplicate_and_retimed_frames(self):
         from copy import deepcopy
