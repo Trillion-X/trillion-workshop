@@ -48,6 +48,9 @@ export function guardedRows(request, ask) {
       { sql, params },
     ], then: 'commit' });
     const statements = result?.result?.statements;
+    if (result?.error && statements?.length === 1 && statements[0].statement === 0 && /division by zero/i.test(statements[0].error ?? '')) {
+      throw Object.assign(new Error('The actual database refused the current task claim before the correction owner statement.'), { code: 'current_claim_refused' });
+    }
     if (result?.error || !Array.isArray(statements) || statements.length !== 2 || statements.some(one => one.error)
       || statements[0].rows?.length !== 1 || statements[0].rows[0].verified_claim !== 1 || !Array.isArray(statements[1].rows)) {
       throw new Error('The SQL owner did not confirm the current claim and correction statement. Inspect the same task and recipe before retrying.');
@@ -121,7 +124,12 @@ export function nativeAsk(run = execFileSync) {
   return request => {
     let output;
     try { output = run(reader[0], reader.slice(1), { input: JSON.stringify(request) + '\n', encoding: 'utf8', maxBuffer: 1 << 28, timeout: 120000, stdio: ['pipe', 'pipe', 'pipe'] }); }
-    catch { throw new Error('The configured SQL reader did not return a confirmed result. Inspect the original task and recipe before retrying.'); }
+    catch (error) {
+      // The SQL owner returns a structured statement refusal on stdout even when its exit code is nonzero.
+      // Preserve that evidence; an empty/invalid transport reply never becomes a proved claim refusal.
+      output = String(error.stdout ?? '');
+      if (!output.trim()) throw new Error('The configured SQL reader did not return a confirmed result. Inspect the original task and recipe before retrying.');
+    }
     let result;
     try { result = JSON.parse(output.slice(output.indexOf('{'))); } catch { throw new Error('The configured SQL reader returned no complete JSON result; inspect the original task and recipe before retrying.'); }
     return result;

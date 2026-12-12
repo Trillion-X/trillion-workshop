@@ -58,9 +58,15 @@ test('explicit apply delegates the unchanged full-row CAS, preserves other conte
 test('a missing current claim prevents even the owner statement, and a claim lost before write rolls back without mutation', async () => {
   for (const option of [{ noClaim: true }, { loseClaimBeforeWrite: true }]) {
     const f = fixture(option); const before = f.current();
-    await assert.rejects(runCorrection('apply', f.request, f.deps), /current claim/);
+    await assert.rejects(runCorrection('apply', f.request, f.deps), error => error.code === 'current_claim_refused');
     assert.equal(f.writes(), 0); assert.deepEqual(f.current(), before);
   }
+});
+
+test('a transport failure is never recorded as a proved stale-claim refusal', async () => {
+  const f = fixture();
+  await assert.rejects(runCorrection('inspect', f.request, { ...f.deps, ask: () => ({ error: 'connection terminated unexpectedly' }) }), error => error.code !== 'current_claim_refused');
+  assert.equal(f.writes(), 0);
 });
 
 test('the existing full-row CAS refuses a concurrent unrelated edit and preserves the newer content', async () => {

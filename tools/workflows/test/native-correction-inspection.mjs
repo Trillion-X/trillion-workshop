@@ -17,7 +17,7 @@ assert.equal(current.read_only, true);
 assert.equal(current.mutation_attempted, false);
 let staleClaimRefused = false;
 try { await runCorrection('inspect', { ...request, claim_key: request.claim_key + '-stale' }, { source, ask }); }
-catch (error) { staleClaimRefused = /SQL reader|current claim/.test(error.message); }
+catch (error) { staleClaimRefused = error.code === 'current_claim_refused'; }
 assert.equal(staleClaimRefused, true, 'The actual database must refuse a stale expected claim before any owner statement.');
 const after = await runCorrection('inspect', request, { source, ask });
 assert.equal(after.before_definition_sha256, current.before_definition_sha256);
