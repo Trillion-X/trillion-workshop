@@ -253,9 +253,9 @@ if (process.argv[1] && await realpath(process.argv[1]).catch(() => '') === await
     let text = '';
     for await (const chunk of process.stdin) { text += chunk; if (text.length > 1024 * 1024) refuse('The input is too large.'); }
     const result = await runNativeEngine(JSON.parse(text), realDependencies(process.env.WORKSHOP_SOURCE));
-    process.stdout.write(json(result));
+    process.stdout.write(JSON.stringify(result) + '\n');
   } catch (error) {
-    process.stdout.write(json({ protocol: ID, outcome: 'refused-or-unconfirmed', submitted: null, error: String(error.message).slice(0,1200) }));
+    process.stdout.write(JSON.stringify({ protocol: ID, outcome: 'refused-or-unconfirmed', submitted: null, error: String(error.message).slice(0,1200) }) + '\n');
     process.exitCode = 1;
   }
 }
