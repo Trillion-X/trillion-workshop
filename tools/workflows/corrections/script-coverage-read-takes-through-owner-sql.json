@@ -1,0 +1,297 @@
+{
+  "version": 1,
+  "recipe": "workflow:judge-script-coverage",
+  "source_key": "script_coverage_read_takes_through_owner_sql",
+  "why": "Apply after script-coverage-checks-use-installed-workshop. Replace obsolete sql_here.py import and raw database login path with existing owner SQL tool and exact database binding. Preserve request order, duplicate recording requests, missing transcripts, original timing and output words; normalize the existing verified legacy word key to text; refuse conflicting or malformed evidence. Move original instruction to context. Update only the four align bindings to the SQL tool's one-row envelope. No new permission, database, worker or effect. Source-only candidate pending native workflow validation and owner release.",
+  "steps": [
+    {
+      "step": "read-takes",
+      "original_step_sha256": "a8a32e35c8856dbabe80510b3a011dd93dcb6c10083f4ae9a41b194dd4a1516f",
+      "corrected_step_sha256": "0da3eb7d49871084180baf1ca4f3e1fa3ee48f4b03e08f841aed3eede0031abd",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "name"
+          ],
+          "value_before": "python3",
+          "value_after": "tool:run-sql-in-my-database"
+        },
+        {
+          "path": [
+            "config",
+            "input"
+          ],
+          "value_before": {
+            "argv": [
+              "-I",
+              "-c",
+              "\"\"\"read-takes of workflow:judge-script-coverage, run directly on this computer. stdin = the run's input {database, recordings: [Files identity], lines}.\nReads, from the owner's own database by its held connection name, the timed words of each recording (transcript_segment.words of the entry whose media_ref is\nthe identity). A recording with no transcript is listed in `no_words`, never guessed. Prints {lines, recordings: [{identity, label, words}], no_words}.\"\"\"\nimport json, sys\nsys.path.insert(0, '/Users/brianakhtar/dev/ai-command-center/.claude/hooks/lib')\nsys.path.insert(0, \"/Users/brianakhtar/.trillion/places/trillion-workshop/tools/run-sql-in-my-database/do-work\"); from sql_here import connect\ng = json.load(sys.stdin)\nconn = connect(g['database'] + '-connection')\nrecs, none = [], []\ntry:\n    cur = conn.cursor()\n    for ident in g['recordings']:\n        cur.execute(\"SELECT e.label, s.words::text FROM public.transcript_segment s JOIN public.transcript_entry e ON e.id = s.transcript_ref WHERE e.media_ref = %s ORDER BY s.start_ms::numeric\", (ident,))\n        rows = cur.fetchall()\n        words = sorted([{'text': w['text'], 'start': w['start'], 'end': w['end']} for _, ws in rows for w in json.loads(ws)], key=lambda w: w['start'])\n        if words:\n            recs.append({'identity': ident, 'label': rows[0][0], 'words': words})\n        else:\n            none.append(ident)\nfinally:\n    conn.close()\nprint(json.dumps({'lines': g['lines'], 'recordings': recs, 'no_words': none, 'rubric': g.get('rubric'), 'examples': g.get('examples') or []}))\n"
+            ],
+            "do": "Read the timed words of every recording of the piece from the owner's own transcripts (no model). Before judging or marking any take, read the owner's notes for the shoot (standing_rule:ethos-owner-quality-note-applies-only-to-the-part-he-names and the editorial_note rows about it): a quality note applies only to the part the owner names, so hold only that kind of take.",
+            "stdin": {
+              "$kind": "binding",
+              "resolve_nested_bindings": true,
+              "select": {
+                "from": "literal",
+                "value": 0
+              },
+              "transform": [
+                {
+                  "args": {
+                    "values": [
+                      {
+                        "database": {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "input",
+                            "path": "database"
+                          }
+                        },
+                        "examples": {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "input",
+                            "path": "examples"
+                          }
+                        },
+                        "lines": {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "input",
+                            "path": "lines"
+                          }
+                        },
+                        "recordings": {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "input",
+                            "path": "recordings"
+                          }
+                        },
+                        "rubric": {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "input",
+                            "path": "rubric"
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "op": "op:core.coalesce"
+                }
+              ]
+            },
+            "submit": {
+              "required": [
+                "lines",
+                "recordings",
+                "no_words"
+              ],
+              "type": "object"
+            }
+          },
+          "value_after": {
+            "database": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "database"
+              }
+            },
+            "sql": "WITH p AS (SELECT $1::jsonb g), req AS (\n SELECT i.value AS ident,i.ord FROM p CROSS JOIN LATERAL jsonb_array_elements_text(p.g->'recordings') WITH ORDINALITY i(value,ord)\n), seg AS (\n SELECT req.ord,req.ident,e.label,e.id entry_id,s.id segment_id,s.start_ms::numeric segment_start,s.words::jsonb words\n FROM req JOIN public.transcript_entry e ON e.media_ref=req.ident JOIN public.transcript_segment s ON s.transcript_ref=e.id\n), expanded AS (\n SELECT seg.*,w.value,w.ord word_ord FROM seg CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(seg.words)='array' THEN seg.words ELSE ('invalid transcript word array for '||seg.ident)::jsonb END) WITH ORDINALITY w(value,ord)\n), normalized AS (\n SELECT *, CASE WHEN jsonb_typeof(coalesce(value->'text',value->'word'))='string'\n AND jsonb_typeof(value->'start')='number' AND jsonb_typeof(value->'end')='number'\n AND (NOT (value ? 'text' AND value ? 'word') OR value->'text'=value->'word')\n AND (value->>'end')::numeric >= (value->>'start')::numeric\n THEN jsonb_build_object('text',coalesce(value->'text',value->'word'),'start',value->'start','end',value->'end')\n ELSE ('invalid timed word for recording '||ident)::jsonb END AS normalized_word FROM expanded\n), per_recording AS (\n SELECT ord,ident,jsonb_agg(normalized_word ORDER BY (value->>'start')::numeric,segment_start,entry_id,segment_id,word_ord) words\n FROM normalized GROUP BY ord,ident\n), first_label AS (\n SELECT DISTINCT ON (ord) ord,label FROM seg ORDER BY ord,segment_start,entry_id,segment_id\n)\nSELECT p.g->'lines' AS lines,\n coalesce((SELECT jsonb_agg(jsonb_build_object('identity',r.ident,'label',l.label,'words',r.words) ORDER BY r.ord) FROM per_recording r JOIN first_label l USING(ord)),'[]'::jsonb) AS recordings,\n coalesce((SELECT jsonb_agg(req.ident ORDER BY req.ord) FROM req WHERE NOT EXISTS(SELECT 1 FROM per_recording r WHERE r.ord=req.ord)),'[]'::jsonb) AS no_words,\n p.g->'rubric' AS rubric, coalesce(nullif(p.g->'examples','null'::jsonb),'[]'::jsonb) AS examples FROM p",
+            "params": [
+              {
+                "$kind": "binding",
+                "resolve_nested_bindings": true,
+                "select": {
+                  "from": "literal",
+                  "value": 0
+                },
+                "transform": [
+                  {
+                    "args": {
+                      "values": [
+                        {
+                          "database": {
+                            "$kind": "binding",
+                            "select": {
+                              "from": "input",
+                              "path": "database"
+                            }
+                          },
+                          "examples": {
+                            "$kind": "binding",
+                            "select": {
+                              "from": "input",
+                              "path": "examples"
+                            }
+                          },
+                          "lines": {
+                            "$kind": "binding",
+                            "select": {
+                              "from": "input",
+                              "path": "lines"
+                            }
+                          },
+                          "recordings": {
+                            "$kind": "binding",
+                            "select": {
+                              "from": "input",
+                              "path": "recordings"
+                            }
+                          },
+                          "rubric": {
+                            "$kind": "binding",
+                            "select": {
+                              "from": "input",
+                              "path": "rubric"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    "op": "op:core.coalesce"
+                  },
+                  {
+                    "op": "op:core.stringify",
+                    "args": {
+                      "format": "json"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "value_after": "Read the timed words of every recording of the piece from the owner's own transcripts (no model). Before judging or marking any take, read the owner's notes for the shoot (standing_rule:ethos-owner-quality-note-applies-only-to-the-part-he-names and the editorial_note rows about it): a quality note applies only to the part the owner names, so hold only that kind of take."
+        }
+      ]
+    },
+    {
+      "step": "align",
+      "original_step_sha256": "8b07955b1548fc5f13252aa7fdf67572a46a5f493bdf0535c9f16e18ab6902d2",
+      "corrected_step_sha256": "fc6458ea10d9755b21d3042a6aa51cfe4672c53536d7a396041b2f1f1d94346e",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "stdin"
+          ],
+          "value_before": {
+            "$kind": "binding",
+            "resolve_nested_bindings": true,
+            "select": {
+              "from": "literal",
+              "value": 0
+            },
+            "transform": [
+              {
+                "args": {
+                  "values": [
+                    {
+                      "examples": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "read-takes",
+                          "path": "output.examples"
+                        }
+                      },
+                      "lines": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "read-takes",
+                          "path": "output.lines"
+                        }
+                      },
+                      "mode": "align",
+                      "recordings": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "read-takes",
+                          "path": "output.recordings"
+                        }
+                      },
+                      "rubric": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "read-takes",
+                          "path": "output.rubric"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "op": "op:core.coalesce"
+              }
+            ]
+          },
+          "value_after": {
+            "$kind": "binding",
+            "resolve_nested_bindings": true,
+            "select": {
+              "from": "literal",
+              "value": 0
+            },
+            "transform": [
+              {
+                "args": {
+                  "values": [
+                    {
+                      "examples": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "read-takes",
+                          "path": "output.rows.0.examples"
+                        }
+                      },
+                      "lines": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "read-takes",
+                          "path": "output.rows.0.lines"
+                        }
+                      },
+                      "mode": "align",
+                      "recordings": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "read-takes",
+                          "path": "output.rows.0.recordings"
+                        }
+                      },
+                      "rubric": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "read-takes",
+                          "path": "output.rows.0.rubric"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "op": "op:core.coalesce"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
