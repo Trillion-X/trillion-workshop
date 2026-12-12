@@ -76,6 +76,16 @@ class Framing(unittest.TestCase):
         n, _ = same_recording.framing({}, g, f, {'spine': {'segments': segments}})
         self.assertEqual(n, 0)
 
+    def test_the_plans_composition_per_segment_is_the_reason(self):
+        """the accepted Part 3 head's plan.json: racket-face-explanation 'single portrait crop', two-misses-wide 'whole court for the two outcomes'"""
+        g, f = v21_like()
+        ids = [x['id'] for x in g['clips'] if x['source'] == REC or x['id'] in ('01', '02p')]
+        plan = {'segments': [{'id': i, 'composition': 'whole court for the two outcomes'} for i in ids]}
+        self.assertEqual(same_recording.framing({}, g, f, None, None, plan)[0], 0)
+        plan['segments'][0]['composition'] = 'crop'
+        self.assertEqual(same_recording.framing({}, g, f, None, None, plan)[0], 1)
+        self.assertEqual(same_recording.framing({}, g, f, None, None, {'segments': []})[0], 1)
+
     def test_a_clean_cut_passes(self):
         g, f = clean()
         self.assertEqual(same_recording.framing({}, g, f)[0], 0)
