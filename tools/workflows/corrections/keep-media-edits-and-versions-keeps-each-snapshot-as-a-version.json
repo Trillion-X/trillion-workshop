@@ -1,0 +1,297 @@
+{
+  "recipe": "workflow:keep-media-edits-and-versions",
+  "source_key": "keep_each_snapshot_as_a_version",
+  "why": "The live row still kept a media edit's snapshot as one current state replaced whole, while its kit lists tool:merge-changes-from-branches and the published recipe (trillion-x marketplace/published-workflows/recipes/keep-media-edits-and-versions.json) keeps each snapshot as a version naming its parent, refuses a snapshot that does not name the previous one, and joins two sessions of one edit through tool:merge-changes-from-branches. The prove steps now give that rule and its tenth example attempt (a snapshot with no parent, refused), and their checks expect it (One History plan V7, Dec 9 2026).",
+  "steps": [
+    {
+      "step": "prove",
+      "original_step_sha256": "9f098263153788aa3f71ed1107504ac62b7c854f84591e9b2fe0ce65b6794da6",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "text_before": "In a throwaway place in the same store, with the same objects, keep these attempts in order, each through the store's own objects. The example attempts, in order: [{\"kind\": \"command\", \"edit_id\": \"e1\", \"seq\": 1, \"command\": {\"type\": \"set\", \"path\": [\"title\"], \"value\": \"A\"}}, {\"kind\": \"command\", \"edit_id\": \"e1\", \"seq\": 2, \"command\": {\"type\": \"set\", \"path\": [\"title\"], \"value\": \"B\"}}, {\"kind\": \"command\", \"edit_id\": \"e1\", \"seq\": 2, \"command\": {\"type\": \"set\", \"path\": [\"title\"], \"value\": \"B\"}}, {\"kind\": \"snapshot\", \"edit_id\": \"e1\", \"seq\": 2, \"state\": {\"title\": \"B\"}}, {\"kind\": \"command\", \"edit_id\": \"e1\", \"seq\": 3, \"command\": {\"type\": \"set\", \"path\": [\"title\"], \"value\": \"C\"}}, {\"kind\": \"versions\", \"recording_id\": \"r1\", \"state\": {\"versions\": [\"V1\"]}}, {\"kind\": \"versions\", \"recording_id\": \"r1\", \"state\": {\"versions\": [\"V1\"]}}, {\"kind\": \"versions\", \"recording_id\": \"r1\", \"state\": {\"versions\": [\"V1\", \"V2\"]}}, {\"kind\": \"command\", \"edit_id\": \"e1\", \"seq\": 3, \"command\": {\"type\": \"set\", \"path\": [\"title\"], \"value\": \"D\"}}]. Rules: a command whose edit_id and seq are kept with the same command is repeated and writes nothing; with a different command it is refused (\"This sequence number already holds another command.\"). A snapshot is kept whole and removes the command entries at or before its seq. A versions state equal to the one kept is repeated; another replaces it. Then answer: for e1, snapshot_seq (the seq of the kept snapshot, or null), log_after_snapshot (the seqs of the command entries kept after it, in order), for r1 its versions (the kept state's list), and kept_count (the number of attempts kept). Then remove the throwaway place. Submit outcomes (one of kept, repeated or refused per attempt, in order, with the refusal's words for a refused one) and answer.",
+          "text_after": "In a throwaway place in the same store, with the same objects, keep these attempts in order, each through the store's own objects. The example attempts, in order: [{\"kind\": \"command\", \"edit_id\": \"e1\", \"seq\": 1, \"command\": {\"type\": \"set\", \"path\": [\"title\"], \"value\": \"A\"}}, {\"kind\": \"command\", \"edit_id\": \"e1\", \"seq\": 2, \"command\": {\"type\": \"set\", \"path\": [\"title\"], \"value\": \"B\"}}, {\"kind\": \"command\", \"edit_id\": \"e1\", \"seq\": 2, \"command\": {\"type\": \"set\", \"path\": [\"title\"], \"value\": \"B\"}}, {\"kind\": \"snapshot\", \"edit_id\": \"e1\", \"seq\": 2, \"state\": {\"title\": \"B\"}}, {\"kind\": \"command\", \"edit_id\": \"e1\", \"seq\": 3, \"command\": {\"type\": \"set\", \"path\": [\"title\"], \"value\": \"C\"}}, {\"kind\": \"versions\", \"recording_id\": \"r1\", \"state\": {\"versions\": [\"V1\"]}}, {\"kind\": \"versions\", \"recording_id\": \"r1\", \"state\": {\"versions\": [\"V1\"]}}, {\"kind\": \"versions\", \"recording_id\": \"r1\", \"state\": {\"versions\": [\"V1\", \"V2\"]}}, {\"kind\": \"command\", \"edit_id\": \"e1\", \"seq\": 3, \"command\": {\"type\": \"set\", \"path\": [\"title\"], \"value\": \"D\"}}, {\"kind\": \"snapshot\", \"edit_id\": \"e1\", \"seq\": 4, \"state\": {\"title\": \"D\"}, \"parents\": []}]. Rules: a command whose edit_id and seq are kept with the same command is repeated and writes nothing; with a different command it is refused (\"This sequence number already holds another command.\"). A snapshot is kept whole as a version of the edit whose parent is the edit's previous snapshot (its id is the identity of edit, seq, state and parents), and removes the command entries at or before its seq; the command log stays the working log between versions. A snapshot that names no parent where a previous snapshot exists is refused (\"This snapshot does not name its parent: the previous snapshot is <id>.\"). Snapshots of two sessions of one edit are joined by tool:merge-changes-from-branches, never by this store. A versions state equal to the one kept is repeated; another replaces it and is told as a statement naming the one it follows. Then answer: for e1, snapshot_seq (the seq of the kept snapshot, or null), log_after_snapshot (the seqs of the command entries kept after it, in order), for r1 its versions (the kept state's list), and kept_count (the number of attempts kept). Then remove the throwaway place. Submit outcomes (one of kept, repeated or refused per attempt, in order, with the refusal's words for a refused one) and answer."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "In a throwaway place in the same store, with the same objects, keep these attempts in order, each through the store's own objects. The example attempts, in order: [{\"kind\": \"command\", \"edit_id\": \"e1\", \"seq\": 1, \"command\": {\"type\": \"set\", \"path\": [\"title\"], \"value\": \"A\"}}, {\"kind\": \"command\", \"edit_id\": \"e1\", \"seq\": 2, \"command\": {\"type\": \"set\", \"path\": [\"title\"], \"value\": \"B\"}}, {\"kind\": \"command\", \"edit_id\": \"e1\", \"seq\": 2, \"command\": {\"type\": \"set\", \"path\": [\"title\"], \"value\": \"B\"}}, {\"kind\": \"snapshot\", \"edit_id\": \"e1\", \"seq\": 2, \"state\": {\"title\": \"B\"}}, {\"kind\": \"command\", \"edit_id\": \"e1\", \"seq\": 3, \"command\": {\"type\": \"set\", \"path\": [\"title\"], \"value\": \"C\"}}, {\"kind\": \"versions\", \"recording_id\": \"r1\", \"state\": {\"versions\": [\"V1\"]}}, {\"kind\": \"versions\", \"recording_id\": \"r1\", \"state\": {\"versions\": [\"V1\"]}}, {\"kind\": \"versions\", \"recording_id\": \"r1\", \"state\": {\"versions\": [\"V1\", \"V2\"]}}, {\"kind\": \"command\", \"edit_id\": \"e1\", \"seq\": 3, \"command\": {\"type\": \"set\", \"path\": [\"title\"], \"value\": \"D\"}}]. Rules: a command whose edit_id and seq are kept with the same command is repeated and writes nothing; with a different command it is refused (\"This sequence number already holds another command.\"). A snapshot is kept whole and removes the command entries at or before its seq. A versions state equal to the one kept is repeated; another replaces it. Then answer: for e1, snapshot_seq (the seq of the kept snapshot, or null), log_after_snapshot (the seqs of the command entries kept after it, in order), for r1 its versions (the kept state's list), and kept_count (the number of attempts kept). Then remove the throwaway place. Submit outcomes (one of kept, repeated or refused per attempt, in order, with the refusal's words for a refused one) and answer.",
+          "text_after": "In a throwaway place in the same store, with the same objects, keep these attempts in order, each through the store's own objects. The example attempts, in order: [{\"kind\": \"command\", \"edit_id\": \"e1\", \"seq\": 1, \"command\": {\"type\": \"set\", \"path\": [\"title\"], \"value\": \"A\"}}, {\"kind\": \"command\", \"edit_id\": \"e1\", \"seq\": 2, \"command\": {\"type\": \"set\", \"path\": [\"title\"], \"value\": \"B\"}}, {\"kind\": \"command\", \"edit_id\": \"e1\", \"seq\": 2, \"command\": {\"type\": \"set\", \"path\": [\"title\"], \"value\": \"B\"}}, {\"kind\": \"snapshot\", \"edit_id\": \"e1\", \"seq\": 2, \"state\": {\"title\": \"B\"}}, {\"kind\": \"command\", \"edit_id\": \"e1\", \"seq\": 3, \"command\": {\"type\": \"set\", \"path\": [\"title\"], \"value\": \"C\"}}, {\"kind\": \"versions\", \"recording_id\": \"r1\", \"state\": {\"versions\": [\"V1\"]}}, {\"kind\": \"versions\", \"recording_id\": \"r1\", \"state\": {\"versions\": [\"V1\"]}}, {\"kind\": \"versions\", \"recording_id\": \"r1\", \"state\": {\"versions\": [\"V1\", \"V2\"]}}, {\"kind\": \"command\", \"edit_id\": \"e1\", \"seq\": 3, \"command\": {\"type\": \"set\", \"path\": [\"title\"], \"value\": \"D\"}}, {\"kind\": \"snapshot\", \"edit_id\": \"e1\", \"seq\": 4, \"state\": {\"title\": \"D\"}, \"parents\": []}]. Rules: a command whose edit_id and seq are kept with the same command is repeated and writes nothing; with a different command it is refused (\"This sequence number already holds another command.\"). A snapshot is kept whole as a version of the edit whose parent is the edit's previous snapshot (its id is the identity of edit, seq, state and parents), and removes the command entries at or before its seq; the command log stays the working log between versions. A snapshot that names no parent where a previous snapshot exists is refused (\"This snapshot does not name its parent: the previous snapshot is <id>.\"). Snapshots of two sessions of one edit are joined by tool:merge-changes-from-branches, never by this store. A versions state equal to the one kept is repeated; another replaces it and is told as a statement naming the one it follows. Then answer: for e1, snapshot_seq (the seq of the kept snapshot, or null), log_after_snapshot (the seqs of the command entries kept after it, in order), for r1 its versions (the kept state's list), and kept_count (the number of attempts kept). Then remove the throwaway place. Submit outcomes (one of kept, repeated or refused per attempt, in order, with the refusal's words for a refused one) and answer."
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "checks",
+            "0",
+            "values",
+            "0"
+          ],
+          "value_before": [
+            "kept",
+            "kept",
+            "repeated",
+            "kept",
+            "kept",
+            "kept",
+            "repeated",
+            "kept",
+            "refused"
+          ],
+          "value_after": [
+            "kept",
+            "kept",
+            "repeated",
+            "kept",
+            "kept",
+            "kept",
+            "repeated",
+            "kept",
+            "refused",
+            "refused"
+          ]
+        }
+      ],
+      "corrected_step_sha256": "a455bd7860b61917fda9468ace6c82570dca4775cb8bbfa28812431a89b9f200"
+    },
+    {
+      "step": "prove#again",
+      "original_step_sha256": "d67f58b172fdf4f13185970108e954bd6fd0382f4f082778bf9fd4742fec8c38",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "text_before": "In a throwaway place in the same store, with the same objects, keep these attempts in order, each through the store's own objects. The example attempts, in order: [{\"kind\": \"command\", \"edit_id\": \"e1\", \"seq\": 1, \"command\": {\"type\": \"set\", \"path\": [\"title\"], \"value\": \"A\"}}, {\"kind\": \"command\", \"edit_id\": \"e1\", \"seq\": 2, \"command\": {\"type\": \"set\", \"path\": [\"title\"], \"value\": \"B\"}}, {\"kind\": \"command\", \"edit_id\": \"e1\", \"seq\": 2, \"command\": {\"type\": \"set\", \"path\": [\"title\"], \"value\": \"B\"}}, {\"kind\": \"snapshot\", \"edit_id\": \"e1\", \"seq\": 2, \"state\": {\"title\": \"B\"}}, {\"kind\": \"command\", \"edit_id\": \"e1\", \"seq\": 3, \"command\": {\"type\": \"set\", \"path\": [\"title\"], \"value\": \"C\"}}, {\"kind\": \"versions\", \"recording_id\": \"r1\", \"state\": {\"versions\": [\"V1\"]}}, {\"kind\": \"versions\", \"recording_id\": \"r1\", \"state\": {\"versions\": [\"V1\"]}}, {\"kind\": \"versions\", \"recording_id\": \"r1\", \"state\": {\"versions\": [\"V1\", \"V2\"]}}, {\"kind\": \"command\", \"edit_id\": \"e1\", \"seq\": 3, \"command\": {\"type\": \"set\", \"path\": [\"title\"], \"value\": \"D\"}}]. Rules: a command whose edit_id and seq are kept with the same command is repeated and writes nothing; with a different command it is refused (\"This sequence number already holds another command.\"). A snapshot is kept whole and removes the command entries at or before its seq. A versions state equal to the one kept is repeated; another replaces it. Then answer: for e1, snapshot_seq (the seq of the kept snapshot, or null), log_after_snapshot (the seqs of the command entries kept after it, in order), for r1 its versions (the kept state's list), and kept_count (the number of attempts kept). Then remove the throwaway place. Submit outcomes (one of kept, repeated or refused per attempt, in order, with the refusal's words for a refused one) and answer.",
+          "text_after": "In a throwaway place in the same store, with the same objects, keep these attempts in order, each through the store's own objects. The example attempts, in order: [{\"kind\": \"command\", \"edit_id\": \"e1\", \"seq\": 1, \"command\": {\"type\": \"set\", \"path\": [\"title\"], \"value\": \"A\"}}, {\"kind\": \"command\", \"edit_id\": \"e1\", \"seq\": 2, \"command\": {\"type\": \"set\", \"path\": [\"title\"], \"value\": \"B\"}}, {\"kind\": \"command\", \"edit_id\": \"e1\", \"seq\": 2, \"command\": {\"type\": \"set\", \"path\": [\"title\"], \"value\": \"B\"}}, {\"kind\": \"snapshot\", \"edit_id\": \"e1\", \"seq\": 2, \"state\": {\"title\": \"B\"}}, {\"kind\": \"command\", \"edit_id\": \"e1\", \"seq\": 3, \"command\": {\"type\": \"set\", \"path\": [\"title\"], \"value\": \"C\"}}, {\"kind\": \"versions\", \"recording_id\": \"r1\", \"state\": {\"versions\": [\"V1\"]}}, {\"kind\": \"versions\", \"recording_id\": \"r1\", \"state\": {\"versions\": [\"V1\"]}}, {\"kind\": \"versions\", \"recording_id\": \"r1\", \"state\": {\"versions\": [\"V1\", \"V2\"]}}, {\"kind\": \"command\", \"edit_id\": \"e1\", \"seq\": 3, \"command\": {\"type\": \"set\", \"path\": [\"title\"], \"value\": \"D\"}}, {\"kind\": \"snapshot\", \"edit_id\": \"e1\", \"seq\": 4, \"state\": {\"title\": \"D\"}, \"parents\": []}]. Rules: a command whose edit_id and seq are kept with the same command is repeated and writes nothing; with a different command it is refused (\"This sequence number already holds another command.\"). A snapshot is kept whole as a version of the edit whose parent is the edit's previous snapshot (its id is the identity of edit, seq, state and parents), and removes the command entries at or before its seq; the command log stays the working log between versions. A snapshot that names no parent where a previous snapshot exists is refused (\"This snapshot does not name its parent: the previous snapshot is <id>.\"). Snapshots of two sessions of one edit are joined by tool:merge-changes-from-branches, never by this store. A versions state equal to the one kept is repeated; another replaces it and is told as a statement naming the one it follows. Then answer: for e1, snapshot_seq (the seq of the kept snapshot, or null), log_after_snapshot (the seqs of the command entries kept after it, in order), for r1 its versions (the kept state's list), and kept_count (the number of attempts kept). Then remove the throwaway place. Submit outcomes (one of kept, repeated or refused per attempt, in order, with the refusal's words for a refused one) and answer."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "In a throwaway place in the same store, with the same objects, keep these attempts in order, each through the store's own objects. The example attempts, in order: [{\"kind\": \"command\", \"edit_id\": \"e1\", \"seq\": 1, \"command\": {\"type\": \"set\", \"path\": [\"title\"], \"value\": \"A\"}}, {\"kind\": \"command\", \"edit_id\": \"e1\", \"seq\": 2, \"command\": {\"type\": \"set\", \"path\": [\"title\"], \"value\": \"B\"}}, {\"kind\": \"command\", \"edit_id\": \"e1\", \"seq\": 2, \"command\": {\"type\": \"set\", \"path\": [\"title\"], \"value\": \"B\"}}, {\"kind\": \"snapshot\", \"edit_id\": \"e1\", \"seq\": 2, \"state\": {\"title\": \"B\"}}, {\"kind\": \"command\", \"edit_id\": \"e1\", \"seq\": 3, \"command\": {\"type\": \"set\", \"path\": [\"title\"], \"value\": \"C\"}}, {\"kind\": \"versions\", \"recording_id\": \"r1\", \"state\": {\"versions\": [\"V1\"]}}, {\"kind\": \"versions\", \"recording_id\": \"r1\", \"state\": {\"versions\": [\"V1\"]}}, {\"kind\": \"versions\", \"recording_id\": \"r1\", \"state\": {\"versions\": [\"V1\", \"V2\"]}}, {\"kind\": \"command\", \"edit_id\": \"e1\", \"seq\": 3, \"command\": {\"type\": \"set\", \"path\": [\"title\"], \"value\": \"D\"}}]. Rules: a command whose edit_id and seq are kept with the same command is repeated and writes nothing; with a different command it is refused (\"This sequence number already holds another command.\"). A snapshot is kept whole and removes the command entries at or before its seq. A versions state equal to the one kept is repeated; another replaces it. Then answer: for e1, snapshot_seq (the seq of the kept snapshot, or null), log_after_snapshot (the seqs of the command entries kept after it, in order), for r1 its versions (the kept state's list), and kept_count (the number of attempts kept). Then remove the throwaway place. Submit outcomes (one of kept, repeated or refused per attempt, in order, with the refusal's words for a refused one) and answer.",
+          "text_after": "In a throwaway place in the same store, with the same objects, keep these attempts in order, each through the store's own objects. The example attempts, in order: [{\"kind\": \"command\", \"edit_id\": \"e1\", \"seq\": 1, \"command\": {\"type\": \"set\", \"path\": [\"title\"], \"value\": \"A\"}}, {\"kind\": \"command\", \"edit_id\": \"e1\", \"seq\": 2, \"command\": {\"type\": \"set\", \"path\": [\"title\"], \"value\": \"B\"}}, {\"kind\": \"command\", \"edit_id\": \"e1\", \"seq\": 2, \"command\": {\"type\": \"set\", \"path\": [\"title\"], \"value\": \"B\"}}, {\"kind\": \"snapshot\", \"edit_id\": \"e1\", \"seq\": 2, \"state\": {\"title\": \"B\"}}, {\"kind\": \"command\", \"edit_id\": \"e1\", \"seq\": 3, \"command\": {\"type\": \"set\", \"path\": [\"title\"], \"value\": \"C\"}}, {\"kind\": \"versions\", \"recording_id\": \"r1\", \"state\": {\"versions\": [\"V1\"]}}, {\"kind\": \"versions\", \"recording_id\": \"r1\", \"state\": {\"versions\": [\"V1\"]}}, {\"kind\": \"versions\", \"recording_id\": \"r1\", \"state\": {\"versions\": [\"V1\", \"V2\"]}}, {\"kind\": \"command\", \"edit_id\": \"e1\", \"seq\": 3, \"command\": {\"type\": \"set\", \"path\": [\"title\"], \"value\": \"D\"}}, {\"kind\": \"snapshot\", \"edit_id\": \"e1\", \"seq\": 4, \"state\": {\"title\": \"D\"}, \"parents\": []}]. Rules: a command whose edit_id and seq are kept with the same command is repeated and writes nothing; with a different command it is refused (\"This sequence number already holds another command.\"). A snapshot is kept whole as a version of the edit whose parent is the edit's previous snapshot (its id is the identity of edit, seq, state and parents), and removes the command entries at or before its seq; the command log stays the working log between versions. A snapshot that names no parent where a previous snapshot exists is refused (\"This snapshot does not name its parent: the previous snapshot is <id>.\"). Snapshots of two sessions of one edit are joined by tool:merge-changes-from-branches, never by this store. A versions state equal to the one kept is repeated; another replaces it and is told as a statement naming the one it follows. Then answer: for e1, snapshot_seq (the seq of the kept snapshot, or null), log_after_snapshot (the seqs of the command entries kept after it, in order), for r1 its versions (the kept state's list), and kept_count (the number of attempts kept). Then remove the throwaway place. Submit outcomes (one of kept, repeated or refused per attempt, in order, with the refusal's words for a refused one) and answer."
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "checks",
+            "0",
+            "values",
+            "0"
+          ],
+          "value_before": [
+            "kept",
+            "kept",
+            "repeated",
+            "kept",
+            "kept",
+            "kept",
+            "repeated",
+            "kept",
+            "refused"
+          ],
+          "value_after": [
+            "kept",
+            "kept",
+            "repeated",
+            "kept",
+            "kept",
+            "kept",
+            "repeated",
+            "kept",
+            "refused",
+            "refused"
+          ]
+        }
+      ],
+      "corrected_step_sha256": "909d5cd92f178ea5014dfb87b42fe88cbefe9fe2f0584f120f69d73854f3a582"
+    },
+    {
+      "step": "prove#checks",
+      "original_step_sha256": "91dd4ae1b955ff8f56e7663122062d5428bd977aae61a41304bd8c1b4e80549b",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "held",
+            "0",
+            "transform",
+            "1",
+            "args",
+            "value",
+            "select",
+            "value",
+            "0"
+          ],
+          "value_before": [
+            "kept",
+            "kept",
+            "repeated",
+            "kept",
+            "kept",
+            "kept",
+            "repeated",
+            "kept",
+            "refused"
+          ],
+          "value_after": [
+            "kept",
+            "kept",
+            "repeated",
+            "kept",
+            "kept",
+            "kept",
+            "repeated",
+            "kept",
+            "refused",
+            "refused"
+          ]
+        }
+      ],
+      "corrected_step_sha256": "b4119fdebdee675ec320188dcb4f883bbf12d74ae6883d5241f14a2a311a74f6"
+    },
+    {
+      "step": "prove#wrong",
+      "original_step_sha256": "26f05a32600f2689114614a3130db9cb0478e5af6e02c42a295726556f8ac9be",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "problems",
+            "0",
+            "wrong",
+            "select",
+            "value",
+            "0"
+          ],
+          "value_before": [
+            "kept",
+            "kept",
+            "repeated",
+            "kept",
+            "kept",
+            "kept",
+            "repeated",
+            "kept",
+            "refused"
+          ],
+          "value_after": [
+            "kept",
+            "kept",
+            "repeated",
+            "kept",
+            "kept",
+            "kept",
+            "repeated",
+            "kept",
+            "refused",
+            "refused"
+          ]
+        }
+      ],
+      "corrected_step_sha256": "7339429136bef3d0074a11c71511d24f375149d116bfc28cd4825049e09e2ded"
+    },
+    {
+      "step": "prove#again#checks",
+      "original_step_sha256": "4ddfa531a8aed52eb2c789604f62233d2b0978ad1578af6cd2c7e00605982fa7",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "held",
+            "0",
+            "transform",
+            "1",
+            "args",
+            "value",
+            "select",
+            "value",
+            "0"
+          ],
+          "value_before": [
+            "kept",
+            "kept",
+            "repeated",
+            "kept",
+            "kept",
+            "kept",
+            "repeated",
+            "kept",
+            "refused"
+          ],
+          "value_after": [
+            "kept",
+            "kept",
+            "repeated",
+            "kept",
+            "kept",
+            "kept",
+            "repeated",
+            "kept",
+            "refused",
+            "refused"
+          ]
+        }
+      ],
+      "corrected_step_sha256": "f3775d82abe086971418a2004556eba45bca828baa0f9f912c8209baf658ad03"
+    },
+    {
+      "step": "prove#again#wrong",
+      "original_step_sha256": "081cf12aa9521d7255b4b3f168e202f6b80e5ce905008dfb2cfb1489e6819132",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "problems",
+            "0",
+            "wrong",
+            "select",
+            "value",
+            "0"
+          ],
+          "value_before": [
+            "kept",
+            "kept",
+            "repeated",
+            "kept",
+            "kept",
+            "kept",
+            "repeated",
+            "kept",
+            "refused"
+          ],
+          "value_after": [
+            "kept",
+            "kept",
+            "repeated",
+            "kept",
+            "kept",
+            "kept",
+            "repeated",
+            "kept",
+            "refused",
+            "refused"
+          ]
+        }
+      ],
+      "corrected_step_sha256": "2cb52bdd51c7275b52d54dcabf5b33a70b5716387b12c29410e0b828da32e850"
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 {
- "_what": "What the vendor tables returned before they became data rows (the old code tables: src/fixed-oauth-clients.json clients, computer/hear-a-link.json fetchers, computer/speak.json programs and engines, computer/local-models.json chat, jobs, classify and offer, records/post-place-records.json payloads, records/cloud-files-origins.json and cloud-files-origin-settings.json records), frozen on 2026-10-08 from Trillion origin/main 985ff157e. test/vendor-table-rows.test.mjs holds the new reader to these values, so a change to a vendor table is a deliberate edit of this file too. Edited 2026-10-14: the link readers' list command and today's label, and the site-articles job. Edited 2026-11-13: the link readers' list command moved to tools/run-on-a-persons-computer/list-a-channel.json (its own fetchers), so hear_fetchers no longer carry it; speech_programs run speak-with-mlx.py from generate-speech/do-work with its once command and speech_engines no longer carry their _measured notes; local_jobs gained the dictation-polish and meeting-notes jobs the tools that use them added.",
+ "_what": "What the vendor tables returned before they became data rows (the old code tables: src/fixed-oauth-clients.json clients, computer/hear-a-link.json fetchers, computer/speak.json programs and engines, computer/local-models.json chat, jobs, classify and offer, records/post-place-records.json payloads, records/cloud-files-origins.json and cloud-files-origin-settings.json records), frozen on 2026-10-08 from Trillion origin/main 985ff157e. test/vendor-table-rows.test.mjs holds the new reader to these values, so a change to a vendor table is a deliberate edit of this file too. Edited 2026-10-14: the link readers' list command and today's label, and the site-articles job. Edited 2026-11-13: the link readers' list command moved to tools/run-on-a-persons-computer/list-a-channel.json (its own fetchers), so hear_fetchers no longer carry it; speech_programs run speak-with-mlx.py from generate-speech/do-work with its once command and speech_engines no longer carry their _measured notes; local_jobs gained the dictation-polish and meeting-notes jobs the tools that use them added. Edited 2026-12-09 (dec8-g10 part C): speech_engines to the one Ming-3.0-TTS Tiny engine (a90216448), and local_chat, local_jobs, local_classify and local_offer to the tables models-on-this-computer ships now (jobs that choose an answerer, kind ai, name no models list; the embedding and write-ideas changes of Dec 3 to Dec 7). Edited 2026-12-10 (dec8-g10 round C): channel_fetchers holds the channel lister's link readers, the hear_fetchers rows with the list command each carries since it moved to list-a-channel.json, so test/vendor-channel-table.test.mjs holds that whole row, list command included, to a frozen value again.",
  "oauth_clients": [
   {
    "clientId": "muse",
@@ -84,6 +84,81 @@
    "update_hint": "python3 -m pip install -U yt-dlp"
   }
  ],
+ "channel_fetchers": [
+  {
+   "id": "yt-dlp",
+   "label": "yt-dlp on this computer",
+   "search_path": [
+    "/opt/homebrew/bin",
+    "/usr/local/bin",
+    "/opt/homebrew/anaconda3/bin",
+    "~/anaconda3/bin",
+    "~/miniconda3/bin",
+    "~/miniforge3/bin",
+    "~/.local/bin"
+   ],
+   "check": [
+    "yt-dlp",
+    "--version"
+   ],
+   "info": [
+    "yt-dlp",
+    "--no-update",
+    "--no-warnings",
+    "--js-runtimes",
+    "node:{node}",
+    "--skip-download",
+    "--dump-single-json",
+    "--no-playlist",
+    "{url}"
+   ],
+   "list": [
+    "yt-dlp",
+    "--no-update",
+    "--no-warnings",
+    "--js-runtimes",
+    "node:{node}",
+    "--flat-playlist",
+    "--dump-single-json",
+    "{url}"
+   ],
+   "captions": [
+    "yt-dlp",
+    "--no-update",
+    "--no-warnings",
+    "--js-runtimes",
+    "node:{node}",
+    "--skip-download",
+    "--no-playlist",
+    "--write-subs",
+    "--write-auto-subs",
+    "--sub-format",
+    "vtt/best",
+    "--convert-subs",
+    "vtt",
+    "--sub-langs",
+    "{languages}",
+    "-o",
+    "{folder}/captions.%(ext)s",
+    "{url}"
+   ],
+   "sound": [
+    "yt-dlp",
+    "--no-update",
+    "--no-warnings",
+    "--js-runtimes",
+    "node:{node}",
+    "--no-playlist",
+    "-f",
+    "bestaudio/best",
+    "-x",
+    "-o",
+    "{folder}/sound.%(ext)s",
+    "{url}"
+   ],
+   "update_hint": "python3 -m pip install -U yt-dlp"
+  }
+ ],
  "speech_programs": [
   {
    "id": "mlx-audio",
@@ -111,11 +186,78 @@
  ],
  "speech_engines": [
   {
-   "id": "qwen3-tts",
-   "label": "Qwen3-TTS",
-   "model": "mlx-community/Qwen3-TTS-12Hz-1.7B-Base-bf16",
+   "id": "ming3-tts-tiny",
+   "label": "Ming-3.0-TTS Tiny BF16",
+   "model": "mlx-community/Ming-3.0-tts-tiny-bf16",
    "takes": "reference",
-   "produced_by": "Qwen3-TTS 1.7B on this computer"
+   "lang_code": "en",
+   "most_chars": 160,
+   "sentences_per_call": 1,
+   "_sentences_per_call": "Measured Dec 8 2026 8:06 PM CST on this Mac (mlx-audio 0.6.5): Ming Tiny ends a call at its first sentence end, so a 145-character two-sentence line said in one call came out as 5.6 s holding only the first sentence; said one sentence a call, the same line came out whole at 8.95 s.",
+   "pause_seconds": 0.15,
+   "produced_by": "Ming-3.0-TTS Tiny BF16 on this computer",
+   "delivery_contract": {
+    "tags": [
+     "[Breathing]",
+     "[Cough]",
+     "[Sigh]",
+     "[Laughter]",
+     "[Uhm]",
+     "[Surprise-ah]",
+     "[Surprise-oh]",
+     "[Dissatisfaction-hnn]",
+     "[Confirmation-en]",
+     "[Question-ei]",
+     "[Question-ah]",
+     "[Question-en]",
+     "[Question-oh]",
+     "[Question-huh]"
+    ],
+    "aliases": {
+     "breath": "[Breathing]",
+     "laugh": "[Laughter]"
+    },
+    "emotions": {
+     "happy": "happy",
+     "sad": "sad",
+     "angry": "angry",
+     "afraid": "fearful",
+     "fearful": "fearful",
+     "disgusted": "disgusted",
+     "surprised": "surprised",
+     "neutral": "neutral"
+    },
+    "speed": {
+     "slow": "慢速",
+     "medium": "中速",
+     "fast": "快速"
+    },
+    "pitch": {
+     "low": "低",
+     "medium": "中",
+     "high": "高"
+    },
+    "volume": {
+     "low": "低",
+     "medium": "中",
+     "high": "高"
+    },
+    "languages": [
+     "en",
+     "zh",
+     "de",
+     "es",
+     "fr",
+     "ko",
+     "ja"
+    ],
+    "dialects": [
+     "cantonese",
+     "sichuanese"
+    ],
+    "sample_rate": 44100,
+    "max_tokens": 500
+   }
   },
   {
    "id": "kokoro",
@@ -128,124 +270,199 @@
  ],
  "local_chat": [
   {
-   "id": "ollama-qwen2.5-14b",
-   "door": "local-model-server",
-   "path": "/v1/chat/completions",
-   "model": "qwen2.5:14b-instruct",
-   "keep_alive": "30m",
-   "timeout_seconds": 45
+   "id": "codex-lb-responses",
+   "door": "codex-lb",
+   "path": "/v1/responses",
+   "api_shape": "responses",
+   "model": "gpt-6.2-sol",
+   "timeout_seconds": 120
   },
   {
-   "id": "ollama-gemma3-4b",
-   "door": "local-model-server",
+   "id": "claude-proxy-chat",
+   "door": "claude-proxy",
    "path": "/v1/chat/completions",
-   "model": "gemma3:4b",
-   "keep_alive": "30m",
-   "timeout_seconds": 40
-  },
-  {
-   "id": "ollama-judge-qwen2.5-14b",
-   "door": "local-judge-server",
-   "path": "/v1/chat/completions",
-   "model": "qwen2.5:14b-instruct",
-   "keep_alive": "30m",
-   "timeout_seconds": 45,
-   "num_ctx": 16384
-  },
-  {
-   "id": "ollama-awareness-4b",
-   "door": "local-judge-server",
-   "path": "/v1/chat/completions",
-   "model": "gemma3:4b",
-   "keep_alive": -1,
+   "api_shape": "chat",
+   "model": "claude-sonnet-5-5",
+   "reasoning_effort": "low",
    "timeout_seconds": 120,
-   "num_ctx": 16384
+   "key": {
+    "descriptor": 4,
+    "header": "authorization",
+    "prefix": "Bearer "
+   }
+  },
+  {
+   "id": "ollama-writing-voice-texting-v2",
+   "door": "local-model-server",
+   "path": "/v1/chat/completions",
+   "model": "writing-voice-texting-v2",
+   "keep_alive": "5m",
+   "timeout_seconds": 60,
+   "api_shape": "chat",
+   "reasoning_effort": "none"
   }
  ],
  "local_jobs": {
   "default": {
-   "models": [
-    "ollama-gemma3-4b",
-    "ollama-qwen2.5-14b"
-   ],
-   "most_tokens": 1024
+   "most_tokens": 1024,
+   "choose": {
+    "kind": "ai",
+    "fit": []
+   }
   },
   "explicit-selection": {
-   "models": [
-    "ollama-gemma3-4b"
-   ],
    "most_tokens": 300,
-   "timeout_seconds": 25
+   "timeout_seconds": 25,
+   "choose": {
+    "kind": "ai",
+    "fit": []
+   }
   },
   "file-organization": {
-   "models": [
-    "ollama-gemma3-4b"
-   ],
    "most_tokens": 300,
-   "timeout_seconds": 25
+   "timeout_seconds": 25,
+   "choose": {
+    "kind": "ai",
+    "fit": []
+   }
   },
   "awareness": {
-   "models": [
-    "ollama-awareness-4b"
-   ],
    "most_tokens": 2400,
    "timeout_seconds": 120,
    "response_format": {
     "type": "json_object"
+   },
+   "choose": {
+    "kind": "ai",
+    "fit": []
    }
   },
-  "check-judge": {
-   "models": [
-    "ollama-judge-qwen2.5-14b"
-   ],
-   "most_tokens": 512
-  },
-  "outcome-judge": {
-   "models": [
-    "ollama-gemma3-4b"
-   ],
-   "most_tokens": 512
-  },
   "dictation-polish": {
-   "models": [
-    "ollama-gemma3-4b"
-   ],
    "most_tokens": 400,
    "timeout_seconds": 25,
    "response_format": {
     "type": "json_object"
+   },
+   "choose": {
+    "kind": "ai",
+    "fit": []
+   }
+  },
+  "write-a-reply": {
+   "most_tokens": 600,
+   "timeout_seconds": 90,
+   "response_format": {
+    "type": "json_object"
+   },
+   "answer_has": [
+    "subject",
+    "text"
+   ],
+   "choose": {
+    "kind": "ai",
+    "fit": []
+   }
+  },
+  "write-ideas": {
+   "_what": "The idea step of workflow:make-one-piece-of-content-from-audience-to-publish (idea#model): at least three ideas, each answering every purpose test by its id, then the chosen idea, its proof and shoot list, as one JSON object. The cap is sized to that object plus the model's hidden reasoning, as check-words-against-copy-rules is (Dec 4 2026: at do-a-task-step's 6000, run 1796410008 came back with finish_reason length at 6000 completion tokens and the JSON cut at char 7427, so idea#parse read nothing).",
+   "most_tokens": 16000,
+   "timeout_seconds": 600,
+   "response_format": {
+    "type": "json_object"
+   },
+   "choose": {
+    "kind": "ai",
+    "fit": []
+   }
+  },
+  "do-a-task-step": {
+   "most_tokens": 6000,
+   "timeout_seconds": 180,
+   "response_format": {
+    "type": "json_object"
+   },
+   "choose": {
+    "kind": "ai",
+    "fit": []
    }
   },
   "meeting-notes": {
-   "models": [
-    "ollama-gemma3-4b"
-   ],
    "most_tokens": 1500,
    "timeout_seconds": 60,
    "response_format": {
     "type": "json_object"
+   },
+   "choose": {
+    "kind": "ai",
+    "fit": []
    }
   },
   "site-articles": {
+   "most_tokens": 16000,
+   "timeout_seconds": 1500,
+   "choose": {
+    "kind": "ai",
+    "fit": []
+   }
+  },
+  "cross-the-library-writing": {
+   "_what": "The writing step of tools/cross-techniques-with-a-goal (describing library rows, saying why a technique works, judging a term): one JSON object that the caller's schema (in its words) shapes, so the folder names this job and no model or address.",
+   "most_tokens": 16000,
+   "timeout_seconds": 300,
+   "response_format": {
+    "type": "json_object"
+   },
+   "choose": {
+    "kind": "ai",
+    "fit": []
+   }
+  },
+  "meaning": {
    "models": [
-    "ollama-gemma3-4b"
+    "ollama-embeddinggemma"
+   ]
+  },
+  "meaning-nomic": {
+   "models": [
+    "ollama-nomic-embed-text"
+   ]
+  },
+  "check-words-against-copy-rules": {
+   "_what": "Read every line a page shows against the person's copywriting rules (the whole rules file is in the ask) and answer each line that fails with the rule's own words and a better line: long input and a table out, so the large model through codex-lb. Its answer is the table of every failing line: the cap is sized to that table plus the model's hidden reasoning, which counts against it (Dec 4 2026: at 6000 a site's deploy-road check of a 102K-token ask came back empty, finish_reason length, three runs in a row).",
+   "most_tokens": 32000,
+   "timeout_seconds": 600,
+   "choose": {
+    "kind": "ai",
+    "fit": []
+   }
+  },
+  "codex-lb-answer": {
+   "models": [
+    "codex-lb-responses"
    ],
-   "most_tokens": 6000,
-   "timeout_seconds": 1500
+   "most_tokens": 300,
+   "timeout_seconds": 120
+  },
+  "write-in-his-voice": {
+   "models": [
+    "ollama-writing-voice-texting-v2"
+   ],
+   "most_tokens": 300,
+   "timeout_seconds": 90,
+   "_what": "Say a plain draft the way the owner writes it, with his own fine-tuned writing model (a LoRA adapter trained on his sent texts, folded into its base). The model was trained with exactly these system words and frame: fill {channel}, {thread} (up to context_lines lines of the conversation before, each 'them: ...' or 'me: ...') and {draft}. It answers plain text, not JSON. Only for the channels listed: it was trained on texts and would turn an article or lesson into a text.",
+   "system": "Write this message as me, in {channel}. Keep every fact, name, number and link; add nothing.",
+   "frame": "Thread so far:\n{thread}\n\nWhat I want to say:\n{draft}",
+   "context_lines": 6,
+   "channels": [
+    "imessage",
+    "whatsapp",
+    "sms",
+    "instagram-dm"
+   ],
+   "trained_as": "voice_adapters qwen3.5-4b-lora-texting-v2 (adapter BLAKE3 736bc100994503a30ab9ba3d68a2d6ed23f13568b3c3527ba5354766a39e9225)"
   }
  },
  "local_classify": [
-  {
-   "id": "ollama-qwen2.5-14b-yes-no",
-   "ask": "chat",
-   "door": "local-model-server",
-   "path": "/v1/chat/completions",
-   "model": "qwen2.5:14b-instruct",
-   "keep_alive": "30m",
-   "prompt": "Answer with one word: yes or no.",
-   "timeout_seconds": 20,
-   "_measured": "2026-10-05 on 24 spoken requests (send, text, tell, call, book, remind, buy, order, pay, schedule, find, note, ask someone to) and 40 lines heard in a room (TV, chatter, cheering, fragments): 24 of 24 and 0 of 40, about 1.8 s a line while the Mac was busy; decider-2b on the same lines could not separate them (requests from 0.30, room lines up to 0.39, moving between repeats)."
-  },
   {
    "id": "decider-2b",
    "door": "local-classifier-server",
@@ -253,22 +470,7 @@
    "timeout_seconds": 15
   }
  ],
- "local_offer": [
-  {
-   "id": "small-chat",
-   "model": "gemma3:4b",
-   "job": "Quick answers and checks on any Mac",
-   "min_memory_gb": 8,
-   "size_gb": 3.3
-  },
-  {
-   "id": "strong-chat",
-   "model": "qwen2.5:14b-instruct",
-   "job": "Careful answers, and telling requests from room chatter",
-   "min_memory_gb": 16,
-   "size_gb": 9.0
-  }
- ],
+ "local_offer": [],
  "post_places": [
   {
    "kind": "post-place",

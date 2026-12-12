@@ -22,6 +22,7 @@
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 
 const args = new Map();
 for (let i = 2; i < process.argv.length; i += 2) {
@@ -44,12 +45,12 @@ const DENOISE_FLOOR_DB = Number(args.get('denoise-floor-db') ?? -45);
 const DENOISE = args.get('denoise') ?? 'auto'; // off | auto | on
 
 function ffmpeg(ffArgs) {
-  return execFileSync('ffmpeg', ['-hide_banner', '-nostats', ...ffArgs], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  return execFileSync(FFMPEG, ['-hide_banner', '-nostats', ...ffArgs], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 }
 
 /** Run ffmpeg and return its stderr (where loudnorm/astats write their analysis). */
 function ffmpegStderr(ffArgs) {
-  const result = spawnSync('ffmpeg', ['-hide_banner', '-nostats', ...ffArgs], { encoding: 'utf8' });
+  const result = spawnSync(FFMPEG, ['-hide_banner', '-nostats', ...ffArgs], { encoding: 'utf8' });
   if (result.error) throw result.error;
   if (result.status !== 0) throw new Error(`ffmpeg failed (${result.status}): ${result.stderr?.slice(-400)}`);
   return result.stderr ?? '';

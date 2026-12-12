@@ -18,7 +18,9 @@
     "read-data/page-references.ts",
     "read-data/selection-ops.ts",
     "read-data/what-enter-does-in-this-block.ts",
-    "show/documents-page-sidebar.ts"
+    "show/documents-page-sidebar.ts",
+    "do-work/document-operation-sync.mjs",
+    "show/document-operations-transport.ts"
   ],
   "offers": [
     {

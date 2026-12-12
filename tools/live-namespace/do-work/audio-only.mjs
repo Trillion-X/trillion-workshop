@@ -117,12 +117,21 @@ const placeholderBytes = 0;
  * A track's sample table with one sample of no bytes at `offset`, as long as the track and presented where the track's
  * first sample is (the same decoding time 0 and composition offset, the same sample description): with the track's own edit list
  * kept, a reader places it on the timeline exactly where it places the track.
+ * A picture placeholder (`handler` vide) is described with no width and no height, so a reader takes the sound as the file's
+ * default stream and seeks by the sound's index: ffmpeg's `-ss T` before `-i` seeks the default stream and puts every other at the
+ * time it found, and a picture placeholder (its one sample at 0, as long as the file) was chosen and put the sound at 0, so a
+ * decoder read the whole sound up to T. Why (Dec 12 2026): Ethos Part 1's 34 short stretches of one recording's sound (up to
+ * 188 s in) each read it from its start, 459 MB from Files for one preview's sound; with no size the same seek reads about
+ * the stretch.
  */
-function placeholderTable(stbl, offset) {
+function placeholderTable(stbl, offset, handler) {
   const stts = child(stbl, 'stts'), ctts = child(stbl, 'ctts'), stss = child(stbl, 'stss');
   let duration = 0;
   for (let i = 0, n = stts?.body.readUInt32BE(4) ?? 0; i < n; i++) duration += stts.body.readUInt32BE(8 + 8 * i) * stts.body.readUInt32BE(12 + 8 * i);
-  const parts = [box('stsd', child(stbl, 'stsd').body), fullBox('stts', 0, [1, 1, Math.min(duration, 0xffffffff)])];
+  const description = Buffer.from(child(stbl, 'stsd').body);
+  // stsd: version and flags, entry count, then the first entry: size, format, 6 reserved, data reference, 16 bytes, width, height
+  if (handler === 'vide' && description.length >= 44) { description.writeUInt16BE(0, 40); description.writeUInt16BE(0, 42); }
+  const parts = [box('stsd', description), fullBox('stts', 0, [1, 1, Math.min(duration, 0xffffffff)])];
   if (ctts && ctts.body.readUInt32BE(4) > 0) parts.push(fullBox('ctts', ctts.body[0], [1, 1, ctts.body.readUInt32BE(12)]));
   if (stss) parts.push(fullBox('stss', 0, [1, 1]));
   parts.push(fullBox('stsc', 0, [1, 1, 1, 1]), fullBox('stsz', 0, [placeholderBytes, 1, placeholderBytes]));
@@ -166,7 +175,7 @@ export function audioOnly({ ftyp, moov: moovBytes, track = 0 }) {
     const replace = new Map([[offsetBox, box('co64', table)]]);
     for (const other of others) {
       const table = path(other, 'mdia', 'minf', 'stbl');
-      replace.set(table, placeholderTable(table, placeholderAt));
+      replace.set(table, placeholderTable(table, placeholderAt, path(other, 'mdia', 'hdlr')?.body.toString('latin1', 8, 12)));
     }
     for (const other of moov.children) if (!keep.has(other)) replace.set(other, null);
     return write(moov, replace);

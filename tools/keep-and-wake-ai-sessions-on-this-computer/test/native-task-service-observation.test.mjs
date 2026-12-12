@@ -149,7 +149,9 @@ test('Claude settings project route origins and hook hashes without credentials 
   assert.equal(files['project-local'].status, 'read');
   assert.equal(files.project.env.enable_tool_search, 'false');
   assert.equal(files.explicit.env.anthropic_base_url.origin, 'http://127.0.0.1:8082');
-  assert.doesNotMatch(JSON.stringify(result), /PRIVATE_|\/private\/|user:|apiKeyHelper/);
+  // The hook command's own folder is what must not leak (/private/PRIVATE_HOOK); the fixture itself sits under the test's temp
+  // folder, whose real path on macOS starts /private/tmp (test-helpers/own-tmpdir.mjs), and is reported as the observed process.
+  assert.doesNotMatch(JSON.stringify(result), /PRIVATE_|\/private\/PRIVATE|user:|apiKeyHelper/);
   assert.deepEqual([f.row, f.local, explicit].map(file => readFileSync(file, 'utf8')), before);
 });
 

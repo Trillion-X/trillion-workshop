@@ -15,8 +15,8 @@
 
 import * as React from 'react';
 import { answerTarget } from '#workspace-records';
-import { listRecords } from '#workspace/records-door';
-import { newRunKey, runWorkshopTool } from '#workspace/workshop-tool-api';
+import { listRecords } from '../../../../records-door/show/workspace/records-door';
+import { newRunKey, runWorkshopTool } from '../../../../send-requests-to-an-engine/show/workspace/workshop-tool-api';
 import { readCheckoutOffers, type CheckoutOffer, type SuggestionLists } from '../../../../funnels-and-offers/read-data/read-offers';
 import { suggestionListsFrom } from '../../../read-data/suggestion-lists.mjs';
 import targets from './checkout-targets.json' with { type: 'json' };

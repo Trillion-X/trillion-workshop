@@ -1,0 +1,29 @@
+{
+  "recipe": "workflow:make-one-piece-edit",
+  "source_key": "edit_continue_cites_the_persons_words_for_each_part",
+  "why": "Brian, Dec 9 2026 9:10 PM CST: \"we already have part of the workflow, the system, the instructions, skills etc, the structure that locks shit in, that locks it so that y'all don't go fucking something up that was fine. Is it being totally ignored, abandoned, or am I making this up?\" v30 of the Ethos forehand short cut away from span 02, the approved Federer-vs-Brian comparison, because a lead's brief listed 'federer' as a fix; the operation named span 02, so continue-an-existing-cut's unnamed-part lock let it through, and the step's cites were never checked. The step now writes the person's own words into the operations file (said) and cites them per operation; continue-an-existing-cut refuses an operation they do not ask for. Rule: grade_rule:an-approved-part-changes-only-when-the-persons-words-ask-for-it.",
+  "steps": [
+    {
+      "step": "edit#continue",
+      "original_step_sha256": "6dc6e96945e4675167ed82fe0c228543d3151ab237e7fa4ecfa886fbb1bad3bb",
+      "corrected_step_sha256": "d71220913296ec8622dd92f28a3d39049e8bbccf07632a5449d96111229e40f8",
+      "changes": [
+        {
+          "path": ["config", "input", "do"],
+          "text_before": "render: {workshop: WORKSHOP, limits: LIMITS}, ops: [...]}.",
+          "text_after": "render: {workshop: WORKSHOP, limits: LIMITS}, said: {person, rows}, ops: [...]}."
+        },
+        {
+          "path": ["config", "input", "do"],
+          "text_before": "one narration row or one overlay, and says why.",
+          "text_after": "one narration row or one overlay, and says why. An approved part changes only when the person's own words ask for that part (grade_rule:an-approved-part-changes-only-when-the-persons-words-ask-for-it; Brian, Dec 9 2026 9:10 PM CST: \"the structure that locks shit in, that locks it so that y'all don't go fucking something up that was fine\"). Read the person's own words this correction rests on from their store (their correction and review rows: seeds the person typed, review rows of the piece), and write them as said: {person: who the piece answers to, rows: [{id, by, at, words, parts}]}, each row's words exactly as the row holds them and parts the parts of the cut it asks to change (span 03, narration 2, narration new, overlay 0, overlay new, field safe_zone), read from what the person said or, where their words name no part, from the part the grade rule's judge recorded on the row. Every op carries cites: [{row, words}], the person's words quoted from a row of said that asks for that op's part. A builder's brief, a lead's message, a plan or your own reading is never cited: write no op for a part the person's words do not ask for, however a brief lists it. tool:continue-an-existing-cut refuses an op that cites nothing, cites anyone but the person, quotes words the row does not hold, or whose cited rows do not record its part (known bad: v30's cut-away on span 02, the approved Federer comparison, citing a lead's brief that listed federer)."
+        },
+        {
+          "path": ["config", "input", "do"],
+          "text_before": "cites (the review, note or rows that asked for it)",
+          "text_after": "cites (the rows of the person's own words that ask for that part: the op's cites)"
+        }
+      ]
+    }
+  ]
+}

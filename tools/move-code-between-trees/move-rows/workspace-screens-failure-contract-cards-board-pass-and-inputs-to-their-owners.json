@@ -1,0 +1,18 @@
+{
+  "id": "move:workspace-screens-failure-contract-cards-board-pass-and-inputs-to-their-owners",
+  "about": "The failure contract (failure.mjs and the codes it reads) leaves the retired workspace app by folding onto the byte-identical copy tool:tweak-live-controls keeps and offers in its exports, the folder that holds only that contract (dec8-d5, Dec 9 2026). A new copy under tool:say-why-a-call-failed would be refused (a file whose bytes another file holds: tools/shared-code/src keeps two of the codes too); its failure.mjs re-exports the kept copy, and the contract moves to say-why-a-call-failed together with its other copies, as tools/tweak-live-controls/README.md says. Six files other tools import leave the retired workspace app by job (dec8-d5, Dec 9 2026): the named rows of cards to tool:what-is-waiting-on-me; putting a page on a space's board at every size to tool:keep-a-space-board; the page's pass to the account's door, with its client words, to tool:sign-in; a tool's inputs on its screen and the links between the app's own screens to tool:screens, which shows the tool screen and keeps the native screen program; workshop-looks.json folds onto the byte-identical copy tool:keep-and-wake-ai-sessions-on-this-computer already offers in its exports.",
+  "moves": [
+    { "from": "tools/workspace-screens/web/src/failure.mjs", "to": "tools/tweak-live-controls/failure.mjs" },
+    { "from": "tools/workspace-screens/web/src/failure-codes.json", "to": "tools/tweak-live-controls/failure-codes.json" },
+    { "from": "tools/workspace-screens/web/src/platform-failures.json", "to": "tools/tweak-live-controls/platform-failures.json" },
+    { "from": "tools/workspace-screens/web/src/effect-outcomes.json", "to": "tools/tweak-live-controls/effect-outcomes.json" },
+    { "from": "tools/workspace-screens/web/src/card-sections.mjs", "to": "tools/what-is-waiting-on-me/web/src/card-sections.mjs" },
+    { "from": "tools/workspace-screens/web/src/workspace/put-sizes-on-board.ts", "to": "tools/keep-a-space-board/src/put-sizes-on-board.ts" },
+    { "from": "tools/workspace-screens/web/src/workspace/account-pass.ts", "to": "tools/sign-in/show/workspace/account-pass.ts" },
+    { "from": "tools/workspace-screens/web/src/workspace/account-pass.json", "to": "tools/sign-in/show/workspace/account-pass.json" },
+    { "from": "tools/workspace-screens/web/src/workspace/tool-inputs.ts", "to": "tools/screens/web/src/workspace/tool-inputs.ts" },
+    { "from": "tools/workspace-screens/show/owned-screen-links.ts", "to": "tools/screens/show/owned-screen-links.ts" },
+    { "from": "tools/workspace-screens/web/src/workshop-looks.json", "to": "tools/keep-and-wake-ai-sessions-on-this-computer/src/workshop-looks.json" }
+  ],
+  "replaces": ["tools/tweak-live-controls/failure.mjs", "tools/tweak-live-controls/failure-codes.json", "tools/tweak-live-controls/platform-failures.json", "tools/tweak-live-controls/effect-outcomes.json", "tools/keep-and-wake-ai-sessions-on-this-computer/src/workshop-looks.json"]
+}

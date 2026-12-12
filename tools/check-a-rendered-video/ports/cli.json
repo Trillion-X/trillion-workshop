@@ -25,12 +25,13 @@
  ],
  "preserve": [
   "check, batch, review-pack, variety, map-add and declare keep their arguments, report and last line",
-  "MODULES from pins.CHECK_SECTIONS stays the one list of checks"
+  "pins.CHECK_MODULES stays the one list of checks; the sections each check needs are the ones its code reads (pins.required_sections)"
  ],
  "allowed_deltas": [
   "pins: each check's pin against the person's reviewed pins (what the film's repin.py wrote into its config)",
   "inspect <what> and export-spans hand their arguments to inspect_<what>.py and spans.py",
-  "request: one JSON request with the person's list:settings row, read by tools/settings request_settings, runs any command"
+  "request: one JSON request with the person's list:settings row, read by tools/settings request_settings, runs any command",
+  "check --cut-timeline and batch --cut-timelines (<video id>.json each) hand the cutter's timeline of the cut to the context, read by do-work/cut_timeline.py, so the joins check knows where an assembled cut's joins are"
  ],
  "banned_substitutions": [
   "a second settings reader beside tools/settings",

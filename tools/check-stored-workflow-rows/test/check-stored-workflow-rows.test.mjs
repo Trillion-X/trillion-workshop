@@ -206,6 +206,36 @@ wfTest('rows are read through every computer\'s pin, one place per database, and
   assert.deepEqual(third.failing, first.failing);
 });
 
+wfTest('recipes reads, fetches and judges only the rows it names, the database filtering each page, and keeps no roads', async () => {
+  // Dec 9 2026: a check of one stored row read all 15,576 rows (52 MB) of its database, and never answered inside its time limit.
+  const world = join(keep, 'named-world.json');
+  const log = join(keep, 'named-calls.jsonl');
+  writeFileSync(world, JSON.stringify({
+    computers: { mac: ['big-connection', 'other-connection'] },
+    roads: { 'mac/big-connection': 'one/big', 'mac/other-connection': 'two/other' },
+    databases: {
+      'one/big': { rows: [{ recipe: 'workflow:send', text: JSON.stringify(V16) }, { recipe: 'workflow:fixed', text: JSON.stringify(V17) }, { recipe: 'workflow:other', text: JSON.stringify(V16) }] },
+      'two/other': { rows: [{ recipe: 'workflow:elsewhere', text: JSON.stringify(V16) }] },
+    },
+  }));
+  process.env.FAKE_OP_WORLD = world;
+  process.env.FAKE_OP_LOG = log;
+  const named = ['workflow:send', 'workflow:fixed'];
+  const input = { computers: [{ pin: 'mac' }], judge_with: [{ label: 'now', wf: WF }], keep_folder: join(keep, 'named'), recipes: named };
+  const answer = await checkStoredRows(input);
+  assert.deepEqual(answer.rows.map(row => [row.recipe, row.pass]), [['workflow:fixed', true], ['workflow:send', false]]);
+  assert.deepEqual(answer.places.map(place => [place.place, place.rows]), [['one:5432/big', 2], ['two:5432/other', 0]]);
+  const statements = readFileSync(log, 'utf8').trim().split('\n').map(line => JSON.parse(line))
+    .filter(call => call.method === 'tools:run').flatMap(call => call.input.input.statements);
+  const listings = statements.filter(statement => statement.sql.startsWith('with r as'));
+  assert.ok(listings.length && listings.every(statement => JSON.stringify(statement.params[2]) === JSON.stringify(named)));
+  const fetches = statements.filter(statement => statement.sql.startsWith('select md5'));
+  assert.ok(fetches.length && fetches.every(statement => JSON.stringify(statement.params[1]) === JSON.stringify(named)));
+  assert.equal(existsSync(join(keep, 'named', 'roads.json')), false, 'a read of named rows keeps no roads');
+  await assert.rejects(checkStoredRows({ ...input, roads_kept_hours: 26 }), /cannot read or keep the roads/);
+  await assert.rejects(checkStoredRows({ ...input, recipes: [] }), /recipes names at least one workflow row/);
+});
+
 wfTest('a definition longer than one page is read in parts by its md5, and a long row that changes while read is read again by its recipe', async () => {
   // Dec 3 2026: one 1,053,928-character row made a 6 MB page larger than one answer of the door (reply_too_large).
   const world = join(keep, 'long-world.json');
@@ -445,11 +475,14 @@ test('two roads to one database of one server are one place, read by the quickes
     roads: { 'mac/db-connection': 'one/db', 'server/db-connection': 'one/db', 'mac/other-connection': 'one/db' },
     addresses: { 'mac/db-connection': '203.0.113.7/32', 'server/db-connection': '10.0.0.1/32', 'mac/other-connection': '198.51.100.9/32' },
     no_server: ['mac/other-connection'],
-    slow: { 'mac/db-connection': 400 },
+    // The Mac's road answers after the server's has, more than twice as late: a fixed 4 s delay lost to process-start jitter at a
+    // load of 40 (Dec 10 2026).
+    answers_after: { 'mac/db-connection': 'server/db-connection' },
     databases: { 'one/db': { rows: [{ recipe: 'workflow:fixed', text: JSON.stringify(V17) }] } },
   }));
   process.env.FAKE_OP_WORLD = world;
   process.env.FAKE_OP_LOG = log;
+  process.env.FAKE_OP_SINCE = String(Date.now());
   const { places, unread } = await listPlaces({ command: OP, computers: [{ pin: 'mac' }, { pin: 'server' }] });
   assert.deepEqual(unread, []);
   const one = places.filter(place => place.place.endsWith('/db') && place.roads.length === 2);

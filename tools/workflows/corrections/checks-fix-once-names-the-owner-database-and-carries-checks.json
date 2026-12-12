@@ -1,0 +1,241 @@
+{
+  "version": 1,
+  "recipe": "workflow:make-one-piece-checks-fix-once",
+  "why": "The fix loop's re-check and re-verdict steps hold the same required-checks and checklist-gate words and the same verdict writer as the checks recipe; they change the same way, so a fixed cut is judged against the same rows the gate reads and carries the same person-only checks.",
+  "source_key": "checks_fix_once_names_the_owner_database_and_carries_checks",
+  "steps": [
+    {
+      "step": "checks#recheck",
+      "original_step_sha256": "22988e7ea6e7bbb4b5eec69260f1ceb4c2443524e9e12a7c386345735c6ab509",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "at delivery stage final }; every required check it lists as unanswered, stale or failed is a failure here.",
+          "text_after": "at delivery stage review (the cut is about to be shown to the person; final is the cut moving on to publish) }. Before the gate, the piece folder's cuts/specs/<the cut file's name without .mp4>.json is the overlay renderer request the measure read as the cut's spec (steps.checks#gather.measure.spec), so the checklist's render check reads the very spec checks#measure read. Every required check the gate lists as unanswered, stale or failed is a failure here. A check it lists in waits_for_a_later_stage is required only at a later delivery stage (one the person answers once they have seen the cut, such as that they listened to it): it is not a failure here and it is never dropped: put each in carried ({cut, check: its id, says: its words, required_at, how: the gate's answer command for it}) for the step that shows the person the cut."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "Give one result for every check id the store's piece_required_checks requires of the made piece's kind",
+          "text_after": "Give one result for every check id that piece_required_checks in the piece's owner database requires of the made piece's kind (that database is piece_checks_database in this step's input: input.database, the pursuit database that holds the piece, else the run's store; checks#verdicts writes the verdicts there and the piece gate reads them there, so the list answered here and the list the gate reads are the same rows)"
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "text_before": "at delivery stage final }; every required check it lists as unanswered, stale or failed is a failure here.",
+          "text_after": "at delivery stage review (the cut is about to be shown to the person; final is the cut moving on to publish) }. Before the gate, the piece folder's cuts/specs/<the cut file's name without .mp4>.json is the overlay renderer request the measure read as the cut's spec (steps.checks#gather.measure.spec), so the checklist's render check reads the very spec checks#measure read. Every required check the gate lists as unanswered, stale or failed is a failure here. A check it lists in waits_for_a_later_stage is required only at a later delivery stage (one the person answers once they have seen the cut, such as that they listened to it): it is not a failure here and it is never dropped: put each in carried ({cut, check: its id, says: its words, required_at, how: the gate's answer command for it}) for the step that shows the person the cut."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "piece_checks_database"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "resolve_nested_bindings": true,
+            "select": {
+              "from": "literal",
+              "value": 0
+            },
+            "transform": [
+              {
+                "op": "op:core.coalesce",
+                "args": {
+                  "values": [
+                    {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "input",
+                        "path": "database"
+                      }
+                    },
+                    {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "input",
+                        "path": "store.credential_name"
+                      },
+                      "transform": [
+                        {
+                          "op": "op:core.text_regex_replace",
+                          "args": {
+                            "pattern": "-connection$",
+                            "replacement": ""
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "carried"
+          ],
+          "value_after": {
+            "type": "array",
+            "description": "Checklist checks required only at a later delivery stage, carried to the step that shows the person the cut",
+            "items": {
+              "type": "object",
+              "required": [
+                "cut",
+                "check",
+                "required_at",
+                "how"
+              ],
+              "properties": {
+                "cut": {
+                  "type": "string"
+                },
+                "check": {
+                  "type": "string"
+                },
+                "says": {
+                  "type": "string"
+                },
+                "required_at": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "how": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "submit",
+            "properties",
+            "carried"
+          ],
+          "value_after": {
+            "type": "array",
+            "description": "Checklist checks required only at a later delivery stage, carried to the step that shows the person the cut",
+            "items": {
+              "type": "object",
+              "required": [
+                "cut",
+                "check",
+                "required_at",
+                "how"
+              ],
+              "properties": {
+                "cut": {
+                  "type": "string"
+                },
+                "check": {
+                  "type": "string"
+                },
+                "says": {
+                  "type": "string"
+                },
+                "required_at": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "how": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "corrected_step_sha256": "479b8882445dc37197421af4794a097a7e561fa579ce23a6c408fea175212f9f"
+    },
+    {
+      "step": "checks#reverdicts",
+      "original_step_sha256": "551d6a937b7f4e2ee0880780f05d37a20673fcafdd2df211dca9c622699ba7fc",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "credential_name"
+          ],
+          "value_before": {
+            "$kind": "binding",
+            "select": {
+              "from": "input",
+              "path": "store.credential_name"
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "database"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "resolve_nested_bindings": true,
+            "select": {
+              "from": "literal",
+              "value": 0
+            },
+            "transform": [
+              {
+                "op": "op:core.coalesce",
+                "args": {
+                  "values": [
+                    {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "input",
+                        "path": "database"
+                      }
+                    },
+                    {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "input",
+                        "path": "store.credential_name"
+                      },
+                      "transform": [
+                        {
+                          "op": "op:core.text_regex_replace",
+                          "args": {
+                            "pattern": "-connection$",
+                            "replacement": ""
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "corrected_step_sha256": "ba9478ba046dd93316bc8ee66ba56040c14e12bcdf02cccb7acc93148b8955be"
+    }
+  ]
+}

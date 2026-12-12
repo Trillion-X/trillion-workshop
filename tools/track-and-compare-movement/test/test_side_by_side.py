@@ -136,6 +136,20 @@ class ContactFrameGrab(unittest.TestCase):
     def test_neighbouring_frames_differ_so_the_test_can_tell_them_apart(self):
         self.assertFalse((self.grab(200, 1e9) == self.grab(201, 1e9)).all())
 
+    def test_the_frames_around_contact_are_the_neighbours_in_order(self):
+        frames = M.source_frames({"source": str(self.video), "fps": 30, "contact_frame": 200, "crop": [320, 240, 0, 0]}, [320, 240], 2)
+        self.assertEqual(len(frames), 5)
+        for k, frame in enumerate((198, 199, 200, 201, 202)):
+            self.assertTrue((frames[k] == self.grab(frame, 1e9)).all(), f"frame {frame} is not in its place")
+
+    def test_a_source_faster_than_the_clip_is_matched_within_half_an_output_frame(self):
+        # Dec 10 2026: a 120 fps cell in a 30 fps clip matched its contact frame at 32 dB and the frame two after at 38.7 dB
+        self.assertEqual(M.frames_within_one_output_frame({"fps": 119.88}, 30), 2)
+        self.assertEqual(M.frames_within_one_output_frame({"fps": 240}, 30), 4)
+        self.assertEqual(M.frames_within_one_output_frame({"fps": 30}, 30), 0)
+        self.assertEqual(M.frames_within_one_output_frame({"fps": 29.97}, 30), 0)
+        self.assertEqual(M.frames_within_one_output_frame({}, 30), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -2,7 +2,7 @@
 // language, look, icons and page script. Callers hand a page description; this is the one place those defaults live.
 import { pageShellHtml } from '../../../ui/show/server-rendered-page/page-sections-html.mjs';
 import { markShellPage } from '../../../ui/show/server-rendered-page/page-egress.mjs';
-import { PAGE_LOOK } from './page-look.mjs';
+import { PAGE_LOOK } from '../../../screen-look/read-data/page-look.mjs';
 
 // The tab icon is the white needle with its red thread; the home-screen icon is the same needle on a dark square.
 const ICONS = [

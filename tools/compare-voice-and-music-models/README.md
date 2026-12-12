@@ -12,7 +12,7 @@ Scripts a person's AI runs on the person's own computer to try a candidate voice
 | `do-work/speaker_similarity.py` | Scores each line in one or more folders against the reference recording with the WeSpeaker ResNet34 speaker model (cosine of voice embeddings). |
 | `do-work/render_note_events.py` | Test-only: renders a music transcription's JSON note events to a plain 48 kHz stereo WAV for an audio meter to measure. |
 | `do-work/say_a_line_in_kokoro.py` | One narration line in a Kokoro voice: a generation per unit, misaki pronunciation markup, inner silences capped, set pauses between units. Also the one shared definition of the line, silences, settings (`DEFAULTS` under the person's settings row), the speech-to-text engine and refusals; `--take-rows` and `--chain` print the settings' takes and commands for `render_takes.sh`. |
-| `do-work/say_a_line_in_a_cloned_voice.py` | One narration line in a voice-cloning model (Qwen3-TTS, Chatterbox Turbo, Pocket TTS or one the settings add), best of N per unit by whisper word errors, then length nearest the median. |
+| `do-work/say_a_line_in_a_cloned_voice.py` | One narration line in a voice-cloning model (Ming-3.0-TTS Tiny, the speech tool's one clone engine, said one sentence a unit; Chatterbox Turbo, Pocket TTS or one the settings add), best of N per unit by whisper word errors, then length nearest the median. |
 | `do-work/measure_takes.py` | The measures of each take: pauses with their words, pace and articulation rate, F0 range, a vowel's onset F2, words heard and word errors, same voice (WeSpeaker cosine) and accent probability. |
 | `do-work/measure_prosody.py` | How a spoken clip is delivered, one JSON line per clip: energy variation (scaled so the 90th-percentile frame is -20 dBFS), pauses with their places, pace and articulation rate, F0 by librosa.pyin (5-95 percentile span, SD and movement within phrases), and same voice against a reference recording. The prosody check's measures. |
 | `test/test_measure_prosody.py` | The prosody measure's pure parts on made-up audio: the level scaling, a click not changing it, pause lengths and edges, a silent clip refused. |
@@ -52,7 +52,7 @@ Make, master and measure every take of one narration line (the person's settings
 
 ```
 python3 -I tools/compare-voice-and-music-models/do-work/say_a_line_in_kokoro.py line.json bm_lewis take-kokoro.wav
-python3 -I tools/compare-voice-and-music-models/do-work/say_a_line_in_a_cloned_voice.py line.json qwen3 take-qwen3.wav --ref ref.wav
+python3 -I tools/compare-voice-and-music-models/do-work/say_a_line_in_a_cloned_voice.py line.json ming take-ming.wav --ref ref.wav
 python3 -I tools/compare-voice-and-music-models/do-work/measure_takes.py line.json take-*.wav
 bash tools/compare-voice-and-music-models/do-work/render_takes.sh line.json ./ab settings-rows.json my-film
 ```

@@ -1,0 +1,68 @@
+{
+  "recipe": "workflow:make-one-piece-checks-fix-once",
+  "source_key": "fix_once_keeps_the_fix_on_the_piece_history",
+  "why": "edit#fix#keep kept a fixed cut as a thing of its own, so a fix was not on the piece's one history. It now keeps the fix as the next version of project_folder:PIECE_ID made from the version edit#keep recorded; a moved head is refused and nothing is written (One History plan V2, Dec 9 2026).",
+  "steps": [
+    {
+      "step": "edit#fix#keep",
+      "original_step_sha256": "b1b4f80bdfa61f4904c69a4ae7e0f8dc2d5828925e4012499b24a888bc239b39",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "s gone. A cut that cannot be kept fails this step in the keeper's words, so nothing unkept reaches review or the checks.",
+          "text_after": "s gone. A cut that cannot be kept fails this step in the keeper's words, so nothing unkept reaches review or the checks. When the run names its piece (input.piece_id), the fixed cut is kept as the next version of the piece's project thing, made from the version edit#keep recorded (steps edit#keep output.version); when that is no longer the head the keep is refused naming the head and nothing is written."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "stdin",
+            "transform",
+            "0",
+            "args",
+            "values",
+            "0",
+            "piece_id"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "input",
+              "path": "piece_id"
+            },
+            "omit_if_missing": true
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "stdin",
+            "transform",
+            "0",
+            "args",
+            "values",
+            "0",
+            "prior"
+          ],
+          "value_after": {
+            "head": {
+              "$kind": "binding",
+              "select": {
+                "key": "edit#keep",
+                "from": "steps",
+                "path": "output.version"
+              },
+              "omit_if_missing": true
+            }
+          }
+        }
+      ],
+      "corrected_step_sha256": "437b9c2122e80f4de4621a8f572b6a5c61d915030231f32c5a9375d293de9f5e"
+    }
+  ]
+}

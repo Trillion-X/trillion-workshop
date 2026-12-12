@@ -1,0 +1,47 @@
+{
+  "id": "move:workspace-screens-shared-files-by-job-6",
+  "about": "Shared files of the retired workspace app move to the tool whose job each is, and files only one tool imports move into that tool (33-A C2, lead decision Dec 9 2026, dec8-d4), batch 6 of 9. A copy byte-identical to a file its owner already holds gives way to that file (replaces). Each owner names the moved files public in its part.json.",
+  "moves": [
+    {
+      "from": "tools/workspace-screens/web/src/workspace/recording.mjs",
+      "to": "tools/record-voice-and-meetings/web/src/workspace/recording.mjs"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/request-classes.ts",
+      "to": "tools/send-requests-to-an-engine/show/workspace/request-classes.ts"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/shared-file-source.mjs",
+      "to": "tools/browse-and-upload-my-files/web/src/workspace/shared-file-source.mjs"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/upload-progress.mjs",
+      "to": "tools/browse-and-upload-my-files/web/src/workspace/upload-progress.mjs"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/api.ts",
+      "to": "tools/send-requests-to-an-engine/show/workspace/api.ts"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/shared-record-preview-reads.mjs",
+      "to": "tools/show-the-persons-spaces-on-the-signed-in-page-answer/web/src/workspace/shared-record-preview-reads.mjs"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/colour-names-page.tsx",
+      "to": "tools/settings/web/src/workspace/colour-names-page.tsx"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/decision-answer.ts",
+      "to": "tools/decide-with-a-method/web/src/workspace/decision-answer.ts"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/failure.ts",
+      "to": "tools/say-why-a-call-failed/show/workspace/failure.ts"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/keymap-runtime.ts",
+      "to": "tools/settings/web/src/workspace/keymap-runtime.ts"
+    }
+  ],
+  "replaces": []
+}

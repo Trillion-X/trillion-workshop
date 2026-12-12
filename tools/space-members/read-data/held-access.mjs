@@ -12,7 +12,9 @@ const valuesOf = (records, type) => records.filter(record => record.type === typ
 /** Whether any of a space's join rows asks what the person holds, so a space that asks nothing of access reads none. */
 export const asksForAccess = space => (space.config?.join ?? []).some(row => typeof row?.access === 'string');
 
-/** { heldBy(subject) => the access refs that person holds now }, over the access records handed in, read once. */
+/** { heldBy(subject, emailVerified) => the access refs that person holds now }, over the access records handed in, read once.
+ *  A purchase names its buyer by the email on the payment, so it counts for a subject only when that subject's email is
+ *  verified (tools/paid-access heldAccess, 37876235ef); grants need no such proof. */
 export function heldAccessReader(records, nowMs) {
   const paymentEvents = valuesOf(records, RECORD_TYPES.paymentEvent);
   const offers = valuesOf(records, RECORD_TYPES.offer);
@@ -20,11 +22,12 @@ export function heldAccessReader(records, nowMs) {
   const rules = valuesOf(records, RECORD_TYPES.rule);
   const lifecycles = valuesOf(records, RECORD_TYPES.lifecycle);
   return {
-    heldBy: subject => heldAccess({ subject, nowMs, paymentEvents, offers, grants, rules: rules.length ? rules : undefined, lifecycle: lifecycles[0] }).held_access_refs,
+    heldBy: (subject, emailVerified = false) => heldAccess({ subject, nowMs, paymentEvents, offers, grants, rules: rules.length ? rules : undefined,
+      lifecycle: lifecycles[0], emailVerified: emailVerified === true }).held_access_refs,
   };
 }
 
 /** The access refs one person holds, read only when the space asks for access at all. */
-export function heldAccessOf(records, space, subject, nowMs) {
-  return asksForAccess(space) ? heldAccessReader(records, nowMs).heldBy(subject) : [];
+export function heldAccessOf(records, space, subject, nowMs, emailVerified = false) {
+  return asksForAccess(space) ? heldAccessReader(records, nowMs).heldBy(subject, emailVerified) : [];
 }

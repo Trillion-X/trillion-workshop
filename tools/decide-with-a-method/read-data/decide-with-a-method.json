@@ -1290,6 +1290,30 @@
           "description": "The old store's method row whose steps give the rows' order (old_store.method)."
         }
       }
+    },
+    "tool:read-progress": {
+      "type": "object",
+      "required": [
+        "screen"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "origin": {
+          "type": "object",
+          "description": "Where to pay: {offer, price, url}, read by the caller from the plan record."
+        },
+        "screen": {
+          "type": "object",
+          "description": "The account's work screen as the caller reads it."
+        },
+        "sections_after": {
+          "type": "array",
+          "description": "The sections the owners of awareness, decision trends and what helped built, passed through as they are.",
+          "items": {
+            "type": "object"
+          }
+        }
+      }
     }
   },
   "records": {

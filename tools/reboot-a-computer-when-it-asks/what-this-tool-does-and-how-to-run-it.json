@@ -2,6 +2,9 @@
   "records": [
     {
       "payload": {
+        "uses_tools": [
+          "trillion-workshop/administer-a-rented-host"
+        ],
         "kind": "ai-tool-descriptor",
         "id": "tool:reboot-a-computer-when-it-asks",
         "label": "Reboot a computer when it asks",

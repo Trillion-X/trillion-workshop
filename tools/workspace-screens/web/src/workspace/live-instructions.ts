@@ -13,7 +13,7 @@
 
 import { LIVE } from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/live-protocol.mjs';
 import { signInAddress } from '../../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
-import { clearKept } from './api';
+import { clearKept } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { notify } from '../../../../ui/show/coss/notifications';
 
 const GUARD = 'live-now-instruction-at';

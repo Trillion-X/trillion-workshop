@@ -1,5 +1,5 @@
 {
-  "_what": "The words of the Teams screen (web/teams-guide.ts draws them; web/account-screen-mount.tsx says the loading and failed ones). Each {name} is filled from what the sign-in answered. `refused` gives the words for each Better Auth organization error code a change can answer with; a code it does not name says `failed`.",
+  "_what": "The words of the Teams screen (web/teams-guide.ts draws them; web/account-screen-mount.tsx says the loading and failed ones) and of the sign-in's own /teams page (pages/sections/teams.html, filled by pages/sign-in-client.mjs). Each {name} is filled from what the sign-in answered. `refused` gives the words for each Better Auth organization error code a change can answer with; a code it does not name says `failed`.",
   "title": "Teams",
   "lead": "Make a team, invite people by their email address, and see who joined. Anyone in a team can be given the use of your tools on the Grants screen.",
   "loading": "Reading your teams",
@@ -45,6 +45,10 @@
   "team_id_detail": "Give this team the use of your tools on the Grants screen.",
   "copy_team_id": "Copy the team id",
   "open_grants": "Open Grants",
+  "teams_heading": "Your teams",
+  "invitation_line": "{team}. The invitation works until {when}.",
+  "team_line": "In it: {people}.",
+  "pending_line": "{email} is invited and has not joined yet. Link to join: {link}",
   "failed": "That did not work. Try again.",
   "refused": {
     "USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION": "That person is already in this team.",

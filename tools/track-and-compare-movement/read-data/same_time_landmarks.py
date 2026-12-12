@@ -51,6 +51,8 @@ def compare_landmarks(source, derivative, *, source_digest, derivative_digest,
     """Measure point positions, directed implement axes and marked event frames.
 
     Each policy point, axis or separation names the decoded frames it must be visible on. Optional event_order requires strictly increasing named events.
+    A separation may instead name a required event and an absolute distance
+    bound, to check each video's independently marked event frame.
     Point tolerances are fractions of frame height; axes use degrees; event
     tolerance is an integer number of frames. The policy is supplied by the
     adopter, not inferred from the measurements. A pass is only evidence for
@@ -148,19 +150,50 @@ def compare_landmarks(source, derivative, *, source_digest, derivative_digest,
             if upper < lower:
                 raise ValueError("inverted separation bounds")
         errors, missing, outside = [], [], []
-        for i in indices(spec):
+        distances = []
+        # A fixed frame near a marked event is not evidence for that event.
+        # When explicitly tied to an event, check the two independently
+        # marked event frames; the event's timing tolerance still applies.
+        event = spec.get("event")
+        if "event" in spec:
+            if (not isinstance(event, str) or event not in events
+                    or "frames" in spec):
+                raise ValueError("event separation requires a declared event instead of frames")
+            if lower == 0 and upper is None:
+                raise ValueError("event separation requires an absolute distance bound")
+            x = source.get("events", {}).get(event)
+            y = derivative.get("events", {}).get(event)
+            if x is None or y is None:
+                record("separation", name, [], [], limit)
+                results["separation:" + name].update({
+                    "event": event, "source_frame": x, "derivative_frame": y,
+                    "outside_bounds_frames": [], "distances": [],
+                    "min_distance_fraction": lower, "max_distance_fraction": upper})
+                continue
+            pairs = [(frame_index(x, frame_count), frame_index(y, frame_count))]
+        else:
+            pairs = [(i, i) for i in indices(spec)]
+        for i, j in pairs:
             p, q = point(a, i, first, source_size), point(a, i, second, source_size)
-            r, s = point(b, i, first, derivative_size), point(b, i, second, derivative_size)
-            if any(v is None for v in (p, q, r, s)):
+            r, s = point(b, j, first, derivative_size), point(b, j, second, derivative_size)
+            x = None if p is None or q is None else math.hypot(p[0]-q[0], p[1]-q[1])
+            y = None if r is None or s is None else math.hypot(r[0]-s[0], r[1]-s[1])
+            distances.append({"source_frame": i, "derivative_frame": j,
+                              "source_distance_fraction": x, "derivative_distance_fraction": y})
+            if x is None or y is None:
                 missing.append(i)
                 continue
-            x = math.hypot(p[0]-q[0], p[1]-q[1])
-            y = math.hypot(r[0]-s[0], r[1]-s[1])
             errors.append(abs(x-y))
             if min(x, y) < lower or (upper is not None and max(x, y) > upper):
                 outside.append(i)
         record("separation", name, errors, missing, limit)
-        results["separation:" + name]["outside_bounds_frames"] = outside
+        results["separation:" + name].update({
+            "outside_bounds_frames": outside, "distances": distances,
+            "min_distance_fraction": lower, "max_distance_fraction": upper})
+        if "event" in spec:
+            results["separation:" + name].update({
+                "event": event, "source_frame": pairs[0][0],
+                "derivative_frame": pairs[0][1]})
         if outside:
             reasons.append("bounds:separation:" + name)
 

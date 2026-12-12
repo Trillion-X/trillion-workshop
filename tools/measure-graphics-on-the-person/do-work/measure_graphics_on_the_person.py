@@ -6,7 +6,7 @@ Commands (run from this tool's folder):
   measure          the request file: per-frame shares and pixels for each layer, the law verdicts, and optionally
                    the clip_quality_verdicts rows (write_verdicts names the held database connection)
   free-regions     the free rectangles of one frame or a span of frames: the safe zone minus the person and face masks, dilated by margin
-  rows             the video_style_laws and platform_safe_zones rows, read from the held database, as JSON files
+  rows             the video_style_laws rows and the safe_zone rows (things, kind safe_zone), read from the held database, as JSON files
   identity         the BLAKE3 identity of a clean picture and its layer files
 
 Heavy commands refuse while the 1-minute load is 90 or more. Run them as: taskpolicy -b nice -n 20 python3 ...
@@ -23,6 +23,12 @@ from measure_graphics import free, layers, measure, people, verdicts  # noqa: E4
 
 LOAD_CEILING = 90.0
 LAW_IDS = ('graphics-never-cover-the-person', 'everything-inside-platform-safe-zones')
+# the safe_zone rows (things, kind safe_zone: one per platform and placement, with its sources), each as a zone row keyed by its
+# short id (tiktok, instagram-reels, youtube-shorts, all-vertical-platforms, ...): the shape free.zone_rect reads
+SAFE_ZONE_ROWS = ("SET statement_timeout = '60s';\n"
+                  "SELECT split_part(id, ':', 4) AS id, id AS thing, facts->>'platform' AS platform, facts->>'placement' AS placement, "
+                  "(facts->>'frame_width')::int AS frame_width, (facts->>'frame_height')::int AS frame_height, facts->'safe' AS safe, "
+                  "facts->'covered' AS covered, facts->'sources' AS sources FROM public.things WHERE kind = 'safe_zone' ORDER BY id;\n")
 
 
 def _guard_load():
@@ -74,7 +80,7 @@ def cmd_measure(args):
     rects = {}
     for pid in req['platforms']:
         if pid not in zones:
-            raise SystemExit(f'no platform_safe_zones row {pid}')
+            raise SystemExit(f'no safe_zone row {pid}')
         zone_rows[pid] = zones[pid]['id']
         rects[pid] = free.zone_rect(zones[pid], width, height)
     laws = {}
@@ -124,7 +130,7 @@ def cmd_free(args):
     rows = []
     for pid in args.platform.split(','):
         if pid not in zones:
-            raise SystemExit(f'no platform_safe_zones row {pid}')
+            raise SystemExit(f'no safe_zone row {pid}')
         rows.append(zones[pid])
     if args.span is not None:
         first, last = (int(v) for v in args.span.split(':'))
@@ -138,11 +144,11 @@ def cmd_free(args):
 def cmd_rows(args):
     os.makedirs(args.out, exist_ok=True)
     laws = verdicts.fetch_rows(args.connection, 'video_style_laws', list(LAW_IDS))
-    zones = verdicts.fetch_rows(args.connection, 'platform_safe_zones', [])
-    for name, rows in (('video_style_laws.json', laws), ('platform_safe_zones.json', zones)):
+    zones = verdicts.read_rows(args.connection, SAFE_ZONE_ROWS)
+    for name, rows in (('video_style_laws.json', laws), ('safe_zones.json', zones)):
         with open(os.path.join(args.out, name), 'w') as fh:
             json.dump(rows, fh, indent=1)
-    print(json.dumps({'video_style_laws': len(laws), 'platform_safe_zones': len(zones)}))
+    print(json.dumps({'video_style_laws': len(laws), 'safe_zones': len(zones)}))
 
 
 def cmd_identity(args):

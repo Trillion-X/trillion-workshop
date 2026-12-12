@@ -12,6 +12,7 @@ import { mkdtempSync, writeFileSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 
@@ -48,7 +49,7 @@ export function burnCoverText(posterIn, title, posterOut, opts = {}) {
   const tf = join(dir, 'title.txt');
   writeFileSync(tf, String(title == null ? '' : title));
   const vf = coverTextDrawFilter({ ...opts, textfile: tf });
-  const r = spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', posterIn, '-vf', vf, '-frames:v', '1', posterOut], { encoding: 'utf8' });
+  const r = spawnSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-i', posterIn, '-vf', vf, '-frames:v', '1', posterOut], { encoding: 'utf8' });
   if (r.status !== 0) throw new Error(`[cover-text] ffmpeg failed: ${(r.stderr || '').slice(-300)}`);
   return posterOut;
 }

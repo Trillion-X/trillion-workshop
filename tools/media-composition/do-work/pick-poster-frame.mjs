@@ -12,6 +12,7 @@ import { spawnSync } from 'node:child_process';
 import { scoreQuality } from './detect-quality.mjs';
 import { pathToFileURL } from 'node:url';
 import { realpathSync } from 'node:fs';
+import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 
 function probeDuration(file) {
   const r = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file], { encoding: 'utf8' });
@@ -21,7 +22,7 @@ function probeDuration(file) {
 
 /** YAVG of the single frame at time `t` after the given -vf chain (null if unreadable). */
 function frameYavg(file, t, vf) {
-  const r = spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-ss', String(t), '-i', file, '-frames:v', '1',
+  const r = spawnSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-ss', String(t), '-i', file, '-frames:v', '1',
     '-vf', `${vf},signalstats,metadata=print:file=-`, '-f', 'null', '-'], { encoding: 'utf8', maxBuffer: 1 << 24 });
   const text = `${r.stdout || ''}${r.stderr || ''}`;
   const m = /signalstats\.YAVG=([0-9.]+)/.exec(text);

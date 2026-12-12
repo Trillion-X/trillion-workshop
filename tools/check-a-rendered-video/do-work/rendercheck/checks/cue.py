@@ -38,7 +38,7 @@ def run(ctx):
     g = media.frames(ctx.preview, w, h, 'gray').astype(np.float32)
     d = np.abs(np.diff(g, axis=0))
     fps = ctx.info['fps']
-    t0 = ctx.overlay_t0 or 0.0
+    t0 = ctx.overlay_t0
     out, judged = [], 0
     for ev, name, (x, y), land in tracks(ctx):
         declared = ev.get('cue_t')

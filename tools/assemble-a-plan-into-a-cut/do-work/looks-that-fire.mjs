@@ -10,7 +10,8 @@
  * stdin  {rules: [{id, look, fires_when: {condition: {tree, fields}}}], records: [{key, facts}]}
  * stdout {fires: {key: {rule, look}}, unread: [{rule, key, missing: [field id]}]}
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 import { initSync, filterRecords } from '../../formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
 
 initSync({ module: readFileSync(new URL('../../formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm', import.meta.url)) });
@@ -36,7 +37,7 @@ export function looksThatFire({ rules = [], records = [] } = {}) {
   return { fires, unread };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const text = readFileSync(0, 'utf8');
   process.stdout.write(JSON.stringify(looksThatFire(text.trim() ? JSON.parse(text) : {})) + '\n');
 }

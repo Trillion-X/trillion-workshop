@@ -9,11 +9,12 @@
 // and account-placement tests stay with the product repo's Mac app and src/account-speech.mjs.
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { say, sayHere, sayLines, speakSettings, voiceOrder, voices, personFromRows } from '../read-data/speak.mjs';
+import { cloneEngine, keepWordsOfLine, say, sayHere, sayLines, speakSettings, voiceOrder, voices, personFromRows } from '../read-data/speak.mjs';
 import * as awaitedEvents from 'node:events';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import toolRows from '../what-this-tool-does-and-how-to-run-it.json' with { type: 'json' };
@@ -23,7 +24,7 @@ test.after(() => rmSync(folder, { recursive: true, force: true }));
 const settings = speakSettings();
 const referenceFile = path.join(folder, 'own-1.wav');
 writeFileSync(referenceFile, 'RIFF');
-const own = { id: 'own-1', label: 'Your own voice', engine: 'qwen3-tts', reference: referenceFile, reference_text: 'I said this.' };
+const own = { id: 'own-1', label: 'Your own voice', engine: 'ming3-tts-tiny', reference: referenceFile, reference_text: 'I said this.' };
 const ownRow = { id: own.id, values: { label: own.label, engine: own.engine, reference: own.reference, reference_text: own.reference_text, chosen: 'Chosen', speed: 0.8 } };
 const personWithOwn = () => personFromRows({ voices: [ownRow] }, settings);
 
@@ -54,7 +55,7 @@ test('strict narration refuses unknown or failed requested voices without neutra
     { settings, person, allowFallback: false, ask: modelFor([], asked) }), /There is no voice robot/);
   assert.equal(asked.length, 0);
   await assert.rejects(sayHere({ text: 'Use this exact voice.', voice: own.id, out: path.join(folder, 'strict-failed.wav') },
-    { settings, person, allowFallback: false, ask: modelFor([settings.engines.find(engine => engine.id === 'qwen3-tts').model], asked) }), /cannot run here/);
+    { settings, person, allowFallback: false, ask: modelFor([cloneEngine(settings).model], asked) }), /cannot run here/);
   assert.equal(asked.length, 1);
   assert.equal(asked[0].say.takes, 'reference');
   const made = await sayHere({ text: 'Use this exact voice.', voice: own.id, out: path.join(folder, 'strict-ok.wav') },
@@ -66,7 +67,7 @@ test('a voice that cannot be made is passed over with why, and the next one says
   const person = personWithOwn();
   const asked = [];
   const out = path.join(folder, 'one.wav');
-  const made = await sayHere({ text: 'Your print job is ready.', out }, { settings, person, ask: modelFor([settings.engines.find(engine => engine.id === 'qwen3-tts').model], asked) });
+  const made = await sayHere({ text: 'Your print job is ready.', out }, { settings, person, ask: modelFor([cloneEngine(settings).model], asked) });
   // The chosen voice's speed comes back for the player; the model was asked at its natural pace.
   assert.equal(made.speed, 0.8);
   assert.equal('speed' in asked[0].say, false);
@@ -82,15 +83,74 @@ test('a voice that cannot be made is passed over with why, and the next one says
 });
 
 test('a clone voice is said with the clone model the caller gives, each of two models; a speaker voice keeps its own', async () => {
-  for (const model of ['mlx-community/chatterbox-turbo-8bit', 'mlx-community/Qwen3-TTS-12Hz-1.7B-Base-8bit']) {
+  for (const model of ['mlx-community/chatterbox-turbo-8bit', 'some-org/Another-Clone-Model']) {
     const asked = [];
     await sayHere({ text: 'Hello there.', out: path.join(folder, 'clone-model.wav'), clone_model: model }, { settings, person: personWithOwn(), ask: modelFor([], asked) });
     assert.equal(asked[0].say.model, model);
+    assert.equal(asked[0].say.delivery_contract, undefined, "the clone engine's delivery contract holds only for its own model");
+    await assert.rejects(sayHere({ text: 'Hello [Laughter].', out: path.join(folder, 'clone-model-tag.wav'), clone_model: model }, { settings, person: personWithOwn(), allowFallback: false, ask: modelFor() }),
+      /reads no sound tags or delivery controls/);
   }
+  const own_ = [];
+  await sayHere({ text: 'Hello there.', out: path.join(folder, 'clone-model-own.wav'), clone_model: cloneEngine(settings).model }, { settings, person: personWithOwn(), ask: modelFor([], own_) });
+  assert.deepEqual(own_[0].say.delivery_contract, cloneEngine(settings).delivery_contract);
   const asked = [];
   await sayHere({ text: 'Hello there.', out: path.join(folder, 'speaker-model.wav'), clone_model: 'mlx-community/chatterbox-turbo-8bit' }, { settings, person: personFromRows({}, settings), ask: modelFor([], asked) });
   assert.equal(asked[0].say.takes, 'speaker');
   assert.equal(asked[0].say.model, settings.engines.find(engine => engine.takes === 'speaker').model);
+});
+
+// One clone engine (speak.mjs invariant 7): Ming-3.0-TTS Tiny is the only engine that takes a reference, no Qwen engine
+// or fallback is left, and a voice row made before (engine qwen3-tts) is said with Ming from its own reference.
+test('exactly one engine takes a reference, it is Ming Tiny said one sentence a call, and no engine is Qwen', () => {
+  const clone = cloneEngine(settings);
+  assert.equal(clone.id, 'ming3-tts-tiny');
+  assert.equal(clone.model, 'mlx-community/Ming-3.0-tts-tiny-bf16');
+  assert.equal(clone.sentences_per_call, 1);
+  assert.ok(clone.delivery_contract.tags.includes('[Laughter]'));
+  assert.deepEqual(settings.engines.map(engine => engine.id), ['ming3-tts-tiny', 'kokoro']);
+  assert.doesNotMatch(JSON.stringify(settings), /qwen/i);
+  assert.throws(() => cloneEngine({ ...settings, engines: [...settings.engines, { ...clone, id: 'second-clone' }] }), /exactly one engine that takes a reference; it has 2/);
+  assert.throws(() => cloneEngine({ ...settings, engines: settings.engines.filter(engine => engine.takes !== 'reference') }), /it has 0/);
+  const row = new Map(toolRows.records.map(record => [record.payload.id, record.payload])).get('tool:say-with-a-voice-model');
+  assert.deepEqual(row.input_schema.properties.backend.enum, settings.engines.map(engine => engine.id));
+  assert.equal(row.input_schema.properties.allow_qwen_fallback, undefined);
+  assert.doesNotMatch(JSON.stringify(toolRows), /qwen/i);
+});
+
+test('an old voice row naming a retired engine is said with the clone engine, from its own reference and words', async () => {
+  const old = personFromRows({ voices: [{ id: 'own-old', values: { ...ownRow.values, engine: 'qwen3-tts' } }] }, settings);
+  const asked = [];
+  const made = await sayHere({ text: 'First sentence here. Second one too.', out: path.join(folder, 'old-row.wav') }, { settings, person: old, allowFallback: false, ask: modelFor([], asked) });
+  assert.equal(asked.length, 1);
+  assert.equal(asked[0].say.model, cloneEngine(settings).model);
+  assert.equal(asked[0].say.sentences_per_call, 1);
+  assert.equal(asked[0].say.lang_code, 'en');
+  assert.equal(asked[0].say.reference_text, 'I said this.');
+  assert.deepEqual(asked[0].say.delivery_contract, cloneEngine(settings).delivery_contract);
+  assert.equal(made.engine, 'ming3-tts-tiny');
+  assert.equal(made.voice_model, 'mlx-community/Ming-3.0-tts-tiny-bf16', 'every made sound records the model that made it, the one the grade rule one-voice-model-is-ming-tiny-with-sound-tags reads');
+  assert.equal(made.voice.id, 'own-old');
+  // When the clone engine cannot say it, strict narration fails with why and no other clone model is ever asked.
+  const tried = [];
+  await assert.rejects(sayHere({ text: 'Plain words.', out: path.join(folder, 'old-row-failed.wav') },
+    { settings, person: old, allowFallback: false, ask: modelFor([cloneEngine(settings).model], tried) }), /cannot run here/);
+  assert.deepEqual(tried.map(request => request.say.model), [cloneEngine(settings).model]);
+});
+
+test('sound tags and delivery controls are said by the clone engine and refused by an engine with no delivery contract', async () => {
+  const asked = [];
+  const made = await sayHere({ text: 'That was close [Laughter]. Anyway.', out: path.join(folder, 'tagged.wav') }, { settings, person: personWithOwn(), ask: modelFor([], asked) });
+  assert.equal(made.engine, 'ming3-tts-tiny');
+  assert.equal(asked[0].say.text, 'That was close [Laughter]. Anyway.');
+  // The neutral voice would read a tag out as words, so it passes the voice over with why.
+  await assert.rejects(sayHere({ text: 'That was close [Laughter].', out: path.join(folder, 'tagged-neutral.wav') }, { settings, ask: modelFor() }),
+    /neutral: Kokoro reads no sound tags or delivery controls/);
+  await assert.rejects(sayHere({ text: 'Plain words.', delivery: { emotion: 'happy' }, out: path.join(folder, 'delivery-neutral.wav') }, { settings, ask: modelFor() }),
+    /reads no sound tags or delivery controls/);
+  const controlled = [];
+  await sayHere({ text: 'Plain words.', delivery: { emotion: 'happy' }, out: path.join(folder, 'delivery-own.wav') }, { settings, person: personWithOwn(), ask: modelFor([], controlled) });
+  assert.deepEqual(controlled[0].say.delivery, { emotion: 'happy' });
 });
 
 test('a voice whose reference is not a file on this computer is passed over with why', async () => {
@@ -105,6 +165,17 @@ test('when no voice can be made the answer is an error with every reason, so the
     /No voice could be made on this computer: neutral: mlx-community\/Kokoro-82M-bf16 cannot run here/);
   await assert.rejects(sayHere({ text: '  ', out: path.join(folder, 'none.wav') }, { settings, ask: modelFor() }), /Give the words to say\./);
   await assert.rejects(sayHere({ text: 'x'.repeat(settings.longest_text + 1), out: path.join(folder, 'none.wav') }, { settings, ask: modelFor() }), /split it/);
+});
+
+test('every sound records the voice model that made it: the engine\'s own model, a clone_model override as given, a shared voice\'s own model', async () => {
+  const ming = await sayHere({ text: 'Plain words.', out: path.join(folder, 'model-ming.wav') }, { settings, person: personWithOwn(), ask: modelFor() });
+  assert.equal(ming.voice_model, cloneEngine(settings).model);
+  const other = await sayHere({ text: 'Plain words.', clone_model: 'mlx-community/Some-Other-TTS', out: path.join(folder, 'model-other.wav') }, { settings, person: personWithOwn(), ask: modelFor() });
+  assert.equal(other.voice_model, 'mlx-community/Some-Other-TTS', 'a candidate model being compared is recorded as it was asked, never as the engine\'s own');
+  const stock = await sayHere({ text: 'Plain words.', out: path.join(folder, 'model-stock.wav') }, { settings, ask: modelFor() });
+  assert.equal(stock.voice_model, settings.engines.find(engine => engine.takes === 'speaker').model);
+  const said = await say({ text: 'Plain words.' }, {}, { settings, ask: modelFor(), outputFolder: path.join(folder, 'model-kept') });
+  assert.equal(said.voice_model, stock.voice_model, 'tool:say-with-a-voice-model answers the model beside the engine');
 });
 
 test('tool:say-with-a-voice-model hands exact bytes to the original-result-bound output owner and reads no store', async () => {
@@ -176,7 +247,8 @@ test('tool:voices makes the voice from a recording on this computer and returns 
   const outputFolder = path.join(folder, 'voice-output');
   const asked = [];
   const made = await voices({ recording, label: 'My own voice' }, undefined, { settings, outputFolder, ask: modelFor([], asked) });
-  assert.equal(made.voice.values.engine, 'qwen3-tts');
+  assert.equal(made.voice.values.engine, 'ming3-tts-tiny');
+  assert.equal(made.voice.values.engine, cloneEngine(settings).id);
   assert.equal(made.voice.values.label, 'My own voice');
   assert.equal(made.voice.values.reference_text, 'Every word of it.');
   assert.equal(made.voice.values.made_from, recording);
@@ -194,6 +266,71 @@ test('tool:voices makes the voice from a recording on this computer and returns 
 
 // Many lines in one run: each warm program is started once in its `lines` road and answers every line it is handed, so
 // the model loads once a program; the sounds land in out_folder with their identities, and every program is closed.
+test('the word timer falls back from empty or invalid timings and keeps prior evidence on refusal', () => {
+  const outFolder = path.join(folder, 'word-time-fallback');
+  mkdirSync(outFolder);
+  const out = path.join(outFolder, '1.wav');
+  const identity = makeHashCodeHexFromBytes(Buffer.from('audio'));
+  const line = { line: 1, out, outFolder, identity };
+  const words = [{ text: 'Keep', start: 0.1, end: 0.4 }, { text: 'talking.', start: 0.42, end: 0.8 }];
+  const used = [];
+  const timer = results => (_python, _argv, options) => {
+    const request = JSON.parse(options.input);
+    used.push(request.model);
+    writeFileSync(request.out, JSON.stringify({ words: results[request.model] }));
+  };
+  const [fallback] = settings.word_times.fallback_models;
+  for (const poor of [[], [{ text: 'Keep', start: 0.4, end: 0.1 }]]) {
+    used.length = 0;
+    const checked = keepWordsOfLine(line, { settings, run: timer({ auto: poor, [fallback]: words }) });
+    assert.equal(checked.words, 2);
+    assert.deepEqual(used, ['auto', fallback]);
+    assert.deepEqual(JSON.parse(readFileSync(checked.words_file, 'utf8')), { source: identity, words });
+  }
+  used.length = 0;
+  const original = keepWordsOfLine(line, { settings, run: timer({ auto: words, [fallback]: [] }) });
+  assert.deepEqual(used, ['auto']);
+  const saved = readFileSync(original.words_file);
+  assert.throws(() => keepWordsOfLine(line, { settings, run: timer({ auto: [], [fallback]: [] }) }), /no usable word times/);
+  assert.deepEqual(readFileSync(original.words_file), saved);
+  assert.throws(() => keepWordsOfLine({ ...line, line: 2 }, { settings, run: timer({ auto: [], [fallback]: [] }) }), /no usable word times/);
+  assert.equal(existsSync(path.join(outFolder, '2.words.json')), false);
+});
+
+test('an exhausted sibling cannot hide a passing take with matching timed words', () => {
+  const out = path.join(folder, 'checkpoint.wav');
+  const contents = Buffer.from('RIFF fixture');
+  const file = makeHashCodeHexFromBytes(contents);
+  writeFileSync(out, contents);
+  const words = [{ text: 'Keep', start: 0.1, end: 0.3 }, { text: 'talking.', start: 0.31, end: 0.6 }];
+  const valid = { source: file, words };
+  const writeTiming = (line, timing) => {
+    const wordsFile = path.join(folder, `checkpoint-${line}.json`);
+    writeFileSync(wordsFile, JSON.stringify(timing));
+    return wordsFile;
+  };
+  const take = { line: 1, text: 'Keep talking.', out, file, bytes: contents.length,
+    words_file: writeTiming(1, valid), read_back: { ok: true }, pace_ok: true };
+  const takes = [
+    take,
+    { line: 2, failed: true },
+    { ...take, line: 3, pace_ok: false },
+    { ...take, line: 4, words_file: writeTiming(4, { source: file, words: [] }) },
+    { ...take, line: 5, words_file: writeTiming(5, { source: '1f:' + 'a'.repeat(64), words }) },
+    { ...take, line: 6, text: 'Keep moving.' },
+    { ...take, line: 7, bytes: take.bytes + 1 },
+  ];
+  const checker = path.resolve(import.meta.dirname, '..', '..', 'compare-voice-and-music-models', 'do-work', 'read_back_check.py');
+  const selector = path.resolve(import.meta.dirname, '..', 'do-work', 'check-narration-takes.mjs');
+  const result = spawnSync(process.execPath, [selector, checker], { input: JSON.stringify({ takes }), encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  const answer = JSON.parse(result.stdout);
+  assert.equal(answer.has_items, true);
+  assert.deepEqual(answer.items, [{ ...take, timing: valid }]);
+  assert.deepEqual(answer.refused.map(item => item.line), [2, 3, 4, 5, 6, 7]);
+  assert.deepEqual(readFileSync(out), contents);
+});
+
 test('sayLines starts each warm program once and says every line with it', async () => {
   const started = [];
   const spawnProgram = (command, args) => {
@@ -201,16 +338,36 @@ test('sayLines starts each warm program once and says every line with it', async
     const child = new EventEmitter();
     child.stdout = new EventEmitter(); child.stdout.setEncoding = () => {};
     let closed = false;
-    child.stdin = { write: text => { const request = JSON.parse(text); writeFileSync(request.say.out, `RIFF${request.say.text}`);
-      setImmediate(() => child.stdout.emit('data', `${JSON.stringify({ ok: true, out: request.say.out, seconds: 1.5, sample_rate: 24000, took_seconds: 0.2 })}\n`)); },
+    child.stdin = { write: text => {
+      const request = JSON.parse(text);
+      const result = request.say.text === 'Refused.'
+        ? { ok: false, error: 'Speech model refused the line.' }
+        : { ok: true, out: request.say.out, seconds: 1.5, sample_rate: 24000, took_seconds: 0.2 };
+      if (result.ok) writeFileSync(request.say.out, `RIFF${request.say.text}`);
+      setImmediate(() => child.stdout.emit('data', `${JSON.stringify(result)}\n`));
+    },
       end: () => { closed = true; setImmediate(() => child.emit('exit', 0)); } };
     started.push({ command, args, closed: () => closed });
     return child;
   };
   const out = path.join(folder, 'many');
   const lines = [{ line: 1, text: 'One.', verdict_id: 7 }, { line: 2, text: 'Two.' }, { line: 3, text: 'Three.' }];
-  const answer = await sayLines({ lines, voice: 'own-1', voices: [ownRow], out_folder: out, lanes: 2 }, { settings, spawnProgram });
-  assert.equal(started.length, 2);
+  // every line keeps its words when it is made: the word timer is the real tool's program, here a stand-in that answers its request shape
+  const timed = [];
+  const run = (python, argv, options) => {
+    const asked = JSON.parse(options.input);
+    timed.push({ python, timer: argv[1], ...asked });
+    writeFileSync(asked.out, JSON.stringify({ source: asked.source, timing: 'word', words: [{ text: ' One.', start: 0.1, end: 0.5 }, { text: '', start: 0.5, end: 0.6 }] }));
+  };
+  const timeWords = (line, options) => keepWordsOfLine(line, { ...options, run });
+  const answer = await sayLines({ lines, voice: 'own-1', voices: [ownRow], out_folder: out, lanes: 2 }, { settings, spawnProgram, timeWords });
+  assert.deepEqual(timed.map(t => [path.basename(t.timer), t.source, t.model]), lines.map(l => ['wordtime.py', path.join(out, `${l.line}.wav`), settings.word_times.model]));
+  for (const item of answer.said) {
+    assert.equal(item.words_file, path.join(out, `${item.line}.words.json`));
+    assert.deepEqual(JSON.parse(readFileSync(item.words_file, 'utf8')), { source: item.file, words: [{ text: 'One.', start: 0.1, end: 0.5 }] }, 'the cutter\'s <clip>.words.json: source is the sound\'s Files identity');
+    assert.equal(existsSync(`${item.words_file}.timer.json`), false);
+  }
+  assert.equal(started.length, 1, "three lines are said through one program, even when a caller still asks for lanes");
   assert.ok(started.every(program => program.args.at(-1) === settings.warm.road && program.closed()));
   assert.deepEqual(answer.said.map(item => item.line), [1, 2, 3]);
   assert.equal(answer.said[0].verdict_id, 7, "a line's own other fields come back with it");
@@ -221,4 +378,78 @@ test('sayLines starts each warm program once and says every line with it', async
   }
   await assert.rejects(sayLines({ lines: [], out_folder: out }, { settings, spawnProgram }));
   await assert.rejects(sayLines({ lines, voice: 'own-1', voices: [ownRow] }, { settings, spawnProgram }));
+  // a line whose words cannot be timed is not made
+  await assert.rejects(sayLines({ lines: [lines[0]], voice: 'own-1', voices: [ownRow], out_folder: path.join(folder, 'untimed') },
+    { settings, spawnProgram, timeWords: (line, options) => keepWordsOfLine(line, { ...options, run: () => { throw new Error('no hearing road'); } }) }), /The words of line 1 .* could not be timed .*no hearing road/);
+
+  const mixed = await sayLines({
+    lines: [{ line: 1, text: 'Refused.', verdict_id: 9 }, ...lines.slice(1)],
+    voice: 'own-1', voices: [ownRow], out_folder: path.join(folder, 'mixed'), report_refused: true,
+  }, { settings, spawnProgram, timeWords(line, options) {
+    if (line.line === 2) throw new Error('Word timer refused the line.');
+    return timeWords(line, options);
+  } });
+  assert.deepEqual(mixed.said.map(take => take.line), [3]);
+  assert.deepEqual(mixed.refused.map(take => [take.line, take.text, take.failed, take.verdict_id]),
+    [[1, 'Refused.', true, 9], [2, 'Two.', true, undefined]]);
+  assert.match(mixed.refused[0].why, /Speech model refused the line/);
+  assert.match(mixed.refused[1].why, /Word timer refused the line/);
+
+  const identity = value => makeHashCodeHexFromBytes(Buffer.from(value));
+  const voiceModel = cloneEngine(settings).model;
+  const scope = {
+    owner: 'voice_owner',
+    models: { [voiceModel]: identity('frozen model') },
+    runtime: identity('speech runtime'),
+    checks: identity('readback and pace checks'),
+  };
+  const request = {
+    lines: [{ line: 1, text: 'One.' }, { line: 2, text: 'Refused.' }],
+    voice: 'own-1', voices: [ownRow], report_refused: true, take_key_scope: scope,
+    out_folder: path.join(folder, 'first-checkpoint'),
+  };
+  const first = await sayLines(request, { settings, spawnProgram, timeWords });
+  assert.deepEqual(first.refused.map(take => take.line), [2]);
+  const [kept] = first.said;
+  assert.match(kept.take_key, /^1f:[a-f0-9]{64}$/);
+  const receipt = {
+    ...kept, owner: scope.owner, read_back: { ok: true }, pace_ok: true,
+    audio: readFileSync(kept.out), timing: JSON.parse(readFileSync(kept.words_file, 'utf8')),
+  };
+  const beforeRetry = timed.length;
+  const lookups = [];
+  const readKeptTake = async wanted => {
+    lookups.push(wanted);
+    return wanted.key === kept.take_key ? receipt : null;
+  };
+  const retry = await sayLines({
+    ...request, lines: [{ line: 7, text: 'One.', verdict_id: 88 }, { line: 2, text: 'Edited.' }],
+    out_folder: path.join(folder, 'retry-checkpoint'),
+  }, { settings, spawnProgram, timeWords, readKeptTake });
+  assert.deepEqual(retry.refused, []);
+  assert.equal(lookups[0].key, kept.take_key);
+  assert.notEqual(lookups[1].key, kept.take_key);
+  assert.equal(retry.said[0].reused, true);
+  assert.equal(retry.said[0].file, kept.file);
+  assert.equal(retry.said[0].verdict_id, 88);
+  assert.deepEqual(timed.slice(beforeRetry).map(item => path.basename(item.source)), ['2.wav']);
+
+  for (const [name, changed] of Object.entries({
+    owner: { owner: 'different_owner' },
+    model: { models: { [voiceModel]: identity('other model revision') } },
+    runtime: { runtime: identity('other runtime') },
+    checks: { checks: identity('new pace rule') },
+  })) {
+    const result = await sayLines({
+      ...request, lines: [lines[0]], take_key_scope: { ...scope, ...changed },
+      out_folder: path.join(folder, `new-${name}`),
+    }, { settings, spawnProgram, timeWords, readKeptTake });
+    assert.notEqual(result.said[0].take_key, kept.take_key);
+    assert.equal(result.said[0].reused, undefined);
+  }
+  const rebuilt = await sayLines({
+    ...request, lines: [lines[0]], out_folder: path.join(folder, 'damaged-receipt'),
+  }, { settings, spawnProgram, timeWords, readKeptTake: async () => ({ ...receipt, audio: Buffer.alloc(kept.bytes) }) });
+  assert.equal(rebuilt.said[0].reused, undefined);
+  assert.equal(rebuilt.said[0].file, kept.file);
 });

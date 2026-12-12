@@ -1,0 +1,49 @@
+{
+  "id": "move:workspace-screens-shared-files-by-job-4",
+  "about": "Shared files of the retired workspace app move to the tool whose job each is, and files only one tool imports move into that tool (33-A C2, lead decision Dec 9 2026, dec8-d4), batch 4 of 9. A copy byte-identical to a file its owner already holds gives way to that file (replaces). Each owner names the moved files public in its part.json.",
+  "moves": [
+    {
+      "from": "tools/workspace-screens/web/src/workspace/recording.json",
+      "to": "tools/turn-any-recording-already-in-the-persons-files/src/workspace/recording.json"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/request-classes.json",
+      "to": "tools/send-requests-to-an-engine/show/workspace/request-classes.json"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/say-about-this.json",
+      "to": "tools/show-any-file-as-itself/web/src/workspace/say-about-this.json"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/send-to-seeds.json",
+      "to": "tools/messages-screen/web/src/workspace/send-to-seeds.json"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/share-kept-files.mjs",
+      "to": "tools/browse-and-upload-my-files/web/src/workspace/share-kept-files.mjs"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/shared-item-looks.json",
+      "to": "tools/choose-where-shares-from-the-phone-browser/web/src/workspace/shared-item-looks.json"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/show-rules-map.mjs",
+      "to": "tools/decide-when-things-show/web/src/workspace/show-rules-map.mjs"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/show-rules.mjs",
+      "to": "tools/decide-when-things-show/web/src/workspace/show-rules.mjs"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/sidebar-lists.ts",
+      "to": "tools/organize-the-sidebar/show/workspace/sidebar-lists.ts"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/upload-progress.json",
+      "to": "tools/browse-and-upload-my-files/web/src/workspace/upload-progress.json"
+    }
+  ],
+  "replaces": [
+    "tools/turn-any-recording-already-in-the-persons-files/src/workspace/recording.json"
+  ]
+}

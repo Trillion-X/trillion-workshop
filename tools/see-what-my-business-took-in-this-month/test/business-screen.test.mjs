@@ -3,9 +3,9 @@
 // Business (do-work/business-screen.mjs) is every signed-in person's screen about their own business, a catalogue
 // screen (tool:business in tools/show-my-screens-from-a-catalogue-of-reads-and-layouts) drawn from one read,
 // tool:read-business: the read sums this month's money from the person's own Stripe connection per currency; a person
-// with nothing connected is sent to Connections; a failed read says so with no number; the operator still sees
-// Trillion's paid plans, price tests and use. Every description matches what businessScreen drew
-// (fixtures/business-descriptions.json, the old golden, unchanged).
+// with nothing connected has no service read; a failed read says so with no number; the operator still has Trillion's
+// paid plans, price tests and use. The catalogue screen and its layout were retired in e7c1b48831 (Nov 20 2026), so
+// these tests read the read's facts, the words each figure is shown in.
 //
 // Adapted:
 // - The old test ran the read through the old Worker's Workshop with a mocked HTTP box, so it saw the request Stripe was
@@ -24,9 +24,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { FIND_ACCOUNT, LIST_CONNECTIONS, businessFacts, moneyServices, moneyWords, monthStart, readBusiness, readBusinessForScreen, workshopRows } from '../do-work/business-screen.mjs';
 import { listConnections } from '../../connections/do-work/list-connections.mjs';
 import { findTheAccountOfAService } from '../../connections/do-work/find-the-account-of-a-service.mjs';
-import { catalogueRows, drawCatalogueScreen } from './draw-catalogue-screen.mjs';
 
-const SCREENS = { connections: 'trillion.connections' };
 const rows = workshopRows();
 const MONEY_READ = 'tool:stripe-events-read_money_since';
 
@@ -54,29 +52,12 @@ function account({ connected, answer }) {
   };
 }
 
-async function screenOf(someone) {
-  const facts = await readBusiness({ rows, connections: someone.connections, run: someone.run });
-  return drawCatalogueScreen('tool:business', { business: facts });
-}
+// What Business's read answers for one account: its facts (the words each figure is shown in). The screen that drew them,
+// tool:business in the show-my-screens catalogue, was retired in e7c1b48831 (Nov 20 2026) with its layout; the read stays.
+const factsOf = someone => readBusiness({ rows, connections: someone.connections, run: someone.run });
 
 const since = monthStart(new Date());
 const sinceWords = new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' }).format(since);
-const golden = JSON.parse(readFileSync(new URL('./fixtures/business-descriptions.json', import.meta.url), 'utf8')).cases;
-
-test('the layout draws every description businessScreen drew', () => {
-  assert.equal(golden.length, 9);
-  golden.forEach((one, index) => assert.deepEqual(drawCatalogueScreen('tool:business', { business: businessFacts(one.facts) }), one.description, `case ${index}`));
-});
-
-test('Business is a reads screen the generic screen host answers at /work/api/screens/business, from one read', () => {
-  const business = catalogueRows.find(row => row.id === 'tool:business');
-  assert.equal(business.kind, 'ai-tool-descriptor');
-  assert.equal(business.label, 'Business');
-  assert.equal(business.screen.kind, 'reads');
-  assert.equal(business.screen.shown_when, undefined, 'every account is shown it');
-  assert.equal(business.invoke, undefined, 'a screen row runs nothing itself');
-  assert.deepEqual(business.screen.reads, [{ id: 'business', tool: 'tool:read-business', input: {} }]);
-});
 
 test('Stripe can be read for money: the read is one tool row on the Stripe connection', () => {
   const services = moneyServices(rows, [{ vendor: 'stripe', connection_id: 'service_connection:stripe:shop' }, { vendor: 'notion', connection_id: 'service_connection:notion' }]);
@@ -87,46 +68,46 @@ test('Stripe can be read for money: the read is one tool row on the Stripe conne
 
 test('a customer with nothing connected is sent to Connections, and no money is read', async () => {
   const someone = account({ connected: false, answer: () => [500, {}] });
-  const shown = await screenOf(someone);
-  assert.equal(shown.title, 'Business');
-  assert.deepEqual(shown.sections.map(section => section.heading), ['Money this month'], 'a customer sees no operator parts');
-  assert.deepEqual(shown.sections[0].rows, [{ id: 'connect', title: 'Stripe is not connected', actions: [{ label: 'Open Connections', tone: 'primary', open: SCREENS.connections }] }]);
+  const facts = await factsOf(someone);
+  assert.equal(facts.operator, null, 'a customer sees no operator parts');
+  assert.deepEqual(facts.service_names, ['Stripe']);
+  assert.deepEqual(facts.connected, [], 'Stripe is not connected');
   assert.deepEqual(someone.runs.length, 0);
 });
 
 test('a customer\'s own Stripe money this month is summed per currency, and a read cut short says so', async () => {
   const someone = account({ connected: true, answer: () => [200, { object: 'list', has_more: true, data: MONTH }] });
-  const shown = await screenOf(someone);
-  assert.deepEqual(someone.runs, [{ toolId: MONEY_READ, input: { since: since.getTime() / 1000 } }]);
+  const facts = await factsOf(someone);
+  // The read names the Stripe connection it reads with (as the tests below of each connected service's handle show).
+  assert.deepEqual(someone.runs, [{ toolId: MONEY_READ, input: { since: since.getTime() / 1000, connection: { connection_id: 'conn-stripe' } } }]);
   // The request the engine sends for that run: read from the 1st of this month, UTC, at most 100 entries.
   const read = rows.tools.find(row => row.id === MONEY_READ);
   const asked = new URL(read.invoke.url.replace('{since}', String(since.getTime() / 1000)));
   assert.equal(asked.pathname, '/v1/balance_transactions');
   assert.equal(asked.searchParams.get('created[gte]'), String(since.getTime() / 1000), 'read from the 1st of this month, UTC');
   assert.equal(asked.searchParams.get('limit'), '100');
-  const [section] = shown.sections;
-  assert.equal(section.heading, `Stripe since ${sinceWords}`);
-  assert.deepEqual(section.stats.map(tile => [tile.label, tile.value]), [
-    ['Money in (USD)', '$150.50'], ['Stripe fees (USD)', '$4.96'], ['Refunded (USD)', '$20'], ['Net (USD)', '$125.54'],
-    ['Money in (EUR)', '€30'], ['Stripe fees (EUR)', '€1.20'], ['Net (EUR)', '€28.80'],
-    ['Payments', '3'],
+  assert.equal(facts.since_words, sinceWords);
+  const [stripe] = facts.connected;
+  assert.deepEqual([stripe.label, stripe.state, stripe.payments], ['Stripe', 'read', 3]);
+  assert.deepEqual(stripe.currencies.map(row => [row.code, row.money_in, row.fees, row.refunded, row.net]), [
+    ['USD', '$150.50', '$4.96', '$20', '$125.54'],
+    ['EUR', '€30', '€1.20', null, '€28.80'],
   ], 'a payout moves money already taken in and is not counted');
-  assert.equal(section.note, 'These figures count the latest 100 entries on Stripe; there were more this month.');
+  assert.deepEqual([stripe.more, stripe.at_most], [true, 100], 'the figures count the latest 100 entries; there were more this month');
 });
 
 test('a read that fails says the money could not be read, with no number', async () => {
   for (const someone of [account({ connected: true, answer: () => [401, { error: { message: 'Invalid API Key' } }] }),
     account({ connected: true, answer: () => [200, {}] }),
     { ...account({ connected: true, answer: () => [200, {}] }), run: async () => { throw new Error('the account\'s tool runner refused'); } }]) {
-    const [section] = (await screenOf(someone)).sections;
-    assert.deepEqual(section.rows, [{ id: 'unread:Stripe', title: 'Your Stripe money could not be read just now' }]);
-    assert.equal(section.stats, undefined);
+    assert.deepEqual((await factsOf(someone)).connected, [{ label: 'Stripe', state: 'unread' }], 'the money could not be read, with no number');
   }
 });
 
 test('a month with no payments says so', async () => {
-  const shown = await screenOf(account({ connected: true, answer: () => [200, { data: [], has_more: false }] }));
-  assert.deepEqual(shown.sections[0].rows, [{ id: 'none:Stripe', title: `No payments since ${sinceWords}` }]);
+  const facts = await factsOf(account({ connected: true, answer: () => [200, { data: [], has_more: false }] }));
+  assert.deepEqual(facts.connected, [{ label: 'Stripe', state: 'none' }]);
+  assert.equal(facts.since_words, sinceWords);
 });
 
 test('the operator sees their own money and still sees Trillion\'s paid plans and use', async () => {
@@ -136,10 +117,12 @@ test('the operator sees their own money and still sees Trillion\'s paid plans an
   assert.equal(facts.operator, null, 'the operator\'s part is not read: it has no owner here');
   const operator = { payment_service: { label: 'Stripe', connected: true }, payments: null, usage: { calls_7d: 12, refused_7d: 1, apps: [{ app: 'Claude', calls: 12 }] }, price_tests: [] };
   const raw = { since: since.toISOString(), services: [{ label: 'Stripe', connected: true, money: { currencies: [{ currency: 'usd', money_in: 10000, fees: 320, refunded: 0, net: 9680 }], payments: 1, more: false, at_most: 100 } }], operator };
-  const shown = drawCatalogueScreen('tool:business', { business: businessFacts(raw) });
-  assert.deepEqual(shown.sections.map(section => section.heading), [`Stripe since ${sinceWords}`, 'Paid plans', 'How people use Trillion']);
-  assert.deepEqual(shown.sections[0].stats.map(tile => tile.value), ['$100', '$3.20', '$96.80', '1']);
-  assert.equal(shown.sections[2].rows[0].title, '12 answers from AIs in the last 7 days');
+  const shown = businessFacts(raw);
+  assert.equal(shown.since_words, sinceWords);
+  assert.deepEqual(shown.connected[0].currencies.map(row => [row.money_in, row.fees, row.net]), [['$100', '$3.20', '$96.80']]);
+  assert.equal(shown.connected[0].payments, 1);
+  assert.deepEqual(shown.operator.service, { label: 'Stripe', connected: true }, 'the paid plans part');
+  assert.deepEqual(shown.operator.usage, { calls_7d: 12, refused_7d: 1, apps: [{ key: 'Claude', name: 'Claude', calls: 12 }] }, '12 answers from AIs in the last 7 days');
 });
 
 test('amounts are written in each currency\'s own smallest unit', () => {
@@ -153,14 +136,16 @@ test('the operator sees each price test: every price, who saw it and paid, money
     price_tests: [{ id: 'experiment:plan', label: 'Plan price', state: 'running', optimizing_for: 'Money per person shown.', leading: 'offer:b',
       arms: [{ arm: 'offer:a', label: '$100 a spot', shown: 3, paid: 0, money_cents: 0, money_per_shown_cents: 0, open: true },
         { arm: 'offer:b', label: '$150 a spot', shown: 2, paid: 1, money_cents: 15000, money_per_shown_cents: 7500, open: false }] }] };
-  const draw = facts => drawCatalogueScreen('tool:business', { business: businessFacts(facts) });
-  const shown = draw({ since: new Date().toISOString(), services: [], operator });
-  const test = shown.sections.find(section => section.heading === 'Plan price');
-  assert.equal(test.rows[1].detail, '2 people shown · 1 paid · $150 in · $75 per person shown · waiting for its payment link');
-  assert.equal(test.rows[1].status.label, 'Leading');
-  assert.deepEqual(test.rows[0].actions[0].send.body, { experiment_id: 'experiment:plan', winner: 'offer:a' });
-  const unread = draw({ since: new Date().toISOString(), services: [], operator: { ...operator, price_tests: null } });
-  assert.match(unread.sections.find(section => section.heading === 'Price tests').note, /could not be read/);
+  const facts = given => businessFacts(given);
+  const [test] = facts({ since: new Date().toISOString(), services: [], operator }).operator.price_tests;
+  assert.equal(test.label, 'Plan price');
+  assert.deepEqual(test.arms.map(arm => [arm.arm, arm.shown, arm.paid, arm.money, arm.per_shown, arm.waiting_for_link, arm.mark]), [
+    ['offer:a', 3, 0, '$0', '$0', false, null],
+    ['offer:b', 2, 1, '$150', '$75', true, 'leading'],
+  ], '2 people shown, 1 paid, $150 in, $75 per person shown, waiting for its payment link, leading');
+  assert.ok(test.arms.every(arm => arm.test_id === 'experiment:plan' && arm.running), 'each price can be ended while the test runs');
+  const unread = facts({ since: new Date().toISOString(), services: [], operator: { ...operator, price_tests: null } });
+  assert.equal(unread.operator.price_tests, null, 'the price tests could not be read');
 });
 
 // The screen's own read, as the engine runs it: the connections list and each money read are nested runs through the run's host actions.
@@ -191,15 +176,15 @@ test('the screen\'s read hands both lists to tool:list-connections, which answer
   assert.equal(facts.since_words, 'October 1');
   assert.deepEqual(facts.service_names, ['Stripe']);
   assert.equal(facts.operator, null);
-  const [section] = drawCatalogueScreen('tool:business', { business: facts }).sections;
-  assert.equal(section.heading, 'Stripe since October 1');
-  assert.deepEqual(section.stats.map(tile => tile.value), ['$150.50', '$4.96', '$20', '$125.54', '€30', '€1.20', '€28.80', '3']);
+  assert.deepEqual(facts.connected[0].currencies.map(row => [row.money_in, row.fees, row.refunded, row.net]),
+    [['$150.50', '$4.96', '$20', '$125.54'], ['€30', '€1.20', null, '€28.80']]);
+  assert.equal(facts.connected[0].payments, 3);
 });
 
 test('Stripe not in the person\'s connections is drawn not connected, live, and its money is not read', async () => {
   const { runs, host } = runAnswering(listing({ connections: [{ connection_id: 'service_connection:notion', service: 'Notion', vendor: 'notion', can_send: false, grant_scopes_known: false }] }, () => assert.fail('no money read')));
-  const shown = drawCatalogueScreen('tool:business', { business: await readBusinessForScreen({ now: '2026-10-15T12:00:00.000Z', ...LISTS }, host) });
-  assert.deepEqual(shown.sections[0].rows, [{ id: 'connect', title: 'Stripe is not connected', actions: [{ label: 'Open Connections', tone: 'primary', open: SCREENS.connections }] }]);
+  const shown = await readBusinessForScreen({ now: '2026-10-15T12:00:00.000Z', ...LISTS }, host);
+  assert.deepEqual([shown.service_names, shown.connected], [['Stripe'], []], 'Stripe is not connected');
   assert.deepEqual(runs.map(run => run.tool), [LIST_CONNECTIONS]);
   // A Stripe connection whose values were removed is still the person's connection (old list kept it), so it is read.
   const kept = runAnswering(listing({ connections: [{ ...LISTED.connections[0], status: 'disconnected', can_send: false }] }, () => ({ object: 'list', has_more: false, data: [] })));
@@ -211,8 +196,8 @@ test('with no list of connections, a money read that fails is drawn as a failed 
   // The list cannot be read (the run is refused), and the engine refuses a run whose key it does not hold
   // (tools_tool_credential_unavailable), as any other refusal.
   const { host } = runAnswering(() => { throw Object.assign(new Error('The run refused the call.'), { code: 'tools_tool_credential_unavailable' }); });
-  const shown = drawCatalogueScreen('tool:business', { business: await readBusinessForScreen({ now: '2026-10-15T12:00:00.000Z' }, host) });
-  assert.deepEqual(shown.sections, [{ heading: 'Stripe since October 1', rows: [{ id: 'unread:Stripe', title: 'Your Stripe money could not be read just now' }] }]);
+  const shown = await readBusinessForScreen({ now: '2026-10-15T12:00:00.000Z' }, host);
+  assert.deepEqual([shown.since_words, shown.connected], ['October 1', [{ label: 'Stripe', state: 'unread' }]]);
   await assert.rejects(readBusinessForScreen({ now: 'not a time' }, host), /now must be an ISO time/);
   await assert.rejects(readBusinessForScreen({ held_connections: 'stripe' }, host), /held_connections is a list/);
 });
@@ -220,10 +205,9 @@ test('with no list of connections, a money read that fails is drawn as a failed 
 test('a list left out is never taken as no connections: the listing is not run, and each service\'s money is read with the service named and no account', async () => {
   for (const given of [{ connection_records: [] }, {}]) {
     const { runs, host } = runAnswering(listing(new Error('no listing without both lists'), () => ({ object: 'list', has_more: false, data: MONTH })));
-    const shown = drawCatalogueScreen('tool:business', { business: await readBusinessForScreen({ now: '2026-10-15T12:00:00.000Z', ...given }, host) });
+    const shown = await readBusinessForScreen({ now: '2026-10-15T12:00:00.000Z', ...given }, host);
     assert.deepEqual(runs.map(run => [run.tool, run.input.connection]), [[MONEY_READ, { connection_id: 'service_connection:stripe' }]], JSON.stringify(given));
-    assert.equal(shown.sections[0].heading, 'Stripe since October 1', 'never drawn as not connected');
-    assert.equal(shown.sections[0].rows?.[0]?.id === 'connect', false);
+    assert.deepEqual(shown.connected.map(service => [service.label, service.state]), [['Stripe', 'read']], 'never taken as not connected');
   }
 });
 

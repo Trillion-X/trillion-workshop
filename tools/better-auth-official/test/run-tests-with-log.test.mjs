@@ -45,7 +45,9 @@ test('a failed assertion keeps its full report and remains a failed check', () =
 test('an unresponsive test process has a finite hard deadline and a kept log', () => {
   // Node's test runner starts a child for the file. Let that synthetic child stop when its killed parent's output pipe closes;
   // the final timer bounds its own lifetime even if the runtime does not report EPIPE. The runner must still stop at our earlier deadline.
-  const { answer, summary, log } = run('console.log("before-wait"); process.stdout.on("error", error => { if (error.code === "EPIPE") process.exit(0); throw error; }); setTimeout(() => process.exit(0), 5000); await new Promise(() => setInterval(() => console.log("waiting"), 25));', 1000);
+  // The deadline leaves room for the runner and its child to start and print on a loaded machine (at a load of 40 on 18 cores a
+  // 1 s deadline killed the child before its first line two runs in three); the child's own timer stays well past it.
+  const { answer, summary, log } = run('console.log("before-wait"); process.stdout.on("error", error => { if (error.code === "EPIPE") process.exit(0); throw error; }); setTimeout(() => process.exit(0), 30000); await new Promise(() => setInterval(() => console.log("waiting"), 25));', 5000);
   assert.equal(answer.status, 124);
   assert.equal(summary.signal, 'SIGKILL');
   assert.equal(summary.error_code, 'ETIMEDOUT');

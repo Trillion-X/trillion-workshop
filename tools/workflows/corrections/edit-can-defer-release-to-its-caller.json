@@ -1,0 +1,181 @@
+{
+  "recipe": "workflow:make-one-piece-edit",
+  "source_key": "edit_can_defer_release_to_its_caller",
+  "why": "A standalone edit keeps its review-based release. A caller that owns the final viewer review can set defer_release so its embedded edit returns the cut without also writing a release.",
+  "steps": [
+    {
+      "step": "review#release-mode",
+      "added_step": {
+        "id": "review#release-mode",
+        "kind": "return",
+        "config": {
+          "value": {
+            "$kind": "binding",
+            "select": {
+              "from": "input"
+            },
+            "transform": [
+              {
+                "op": "op:core.get_path",
+                "args": {
+                  "path": "defer_release"
+                }
+              },
+              {
+                "op": "op:core.ne",
+                "args": {
+                  "value": true
+                }
+              }
+            ]
+          }
+        }
+      },
+      "corrected_step_sha256": "f6f284ec03c2daab052ded92b3a86771924f39158e26b13ef5825684bf4dff79"
+    },
+    {
+      "edges_changed": [
+        {
+          "before": {
+            "to": "review#accept",
+            "from": "review",
+            "kind": "on_result",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output"
+              },
+              "transform": [
+                {
+                  "op": "op:core.filter_where",
+                  "args": {
+                    "predicate": [
+                      {
+                        "op": "op:core.get_path",
+                        "args": {
+                          "path": "passed"
+                        }
+                      },
+                      {
+                        "op": "op:core.equals",
+                        "args": {
+                          "value": true
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "op": "op:core.filter_where",
+                  "args": {
+                    "predicate": [
+                      {
+                        "op": "op:core.get_path",
+                        "args": {
+                          "path": "said"
+                        }
+                      },
+                      {
+                        "op": "op:core.is_not_null"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "op": "op:core.array_length"
+                },
+                {
+                  "op": "op:core.gte",
+                  "args": {
+                    "value": 1
+                  }
+                }
+              ]
+            }
+          },
+          "after": {
+            "to": "review#release-mode",
+            "from": "review",
+            "kind": "on_result",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output"
+              },
+              "transform": [
+                {
+                  "op": "op:core.filter_where",
+                  "args": {
+                    "predicate": [
+                      {
+                        "op": "op:core.get_path",
+                        "args": {
+                          "path": "passed"
+                        }
+                      },
+                      {
+                        "op": "op:core.equals",
+                        "args": {
+                          "value": true
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "op": "op:core.filter_where",
+                  "args": {
+                    "predicate": [
+                      {
+                        "op": "op:core.get_path",
+                        "args": {
+                          "path": "said"
+                        }
+                      },
+                      {
+                        "op": "op:core.is_not_null"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "op": "op:core.array_length"
+                },
+                {
+                  "op": "op:core.gte",
+                  "args": {
+                    "value": 1
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "after": {
+            "from": "review#release-mode",
+            "to": "review#accept",
+            "kind": "on_result",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output"
+              },
+              "transform": [
+                {
+                  "op": "op:core.equals",
+                  "args": {
+                    "value": true
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

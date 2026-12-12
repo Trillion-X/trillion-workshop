@@ -30,7 +30,7 @@ await build({ entryPoints: [join(PAGE, 'show/served-page.tsx')], bundle: true, m
 // The shell, made by the Workshop's own server-rendered page owner, read by a bundle of its own so its imports resolve here.
 const scratch = mkdtempSync(join(tmpdir(), 'served-page-'));
 await build({ stdin: { contents: `export { pageShellHtml, PAGE_SECTIONS_CSS } from 'trillion-workshop/tools/ui/show/server-rendered-page/page-sections-html.mjs';
-export { PAGE_LOOK } from 'trillion-workshop/tools/workspace-screens/web/src/page-look.mjs';
+export { PAGE_LOOK } from 'trillion-workshop/tools/screen-look/read-data/page-look.mjs';
 export { MARK_CSS } from 'trillion-workshop/tools/see-what-is-being-worked-on/task-page/show/task-marks.tsx';`, resolveDir: ROOT },
   bundle: true, platform: 'node', format: 'esm', outfile: join(scratch, 'shell.mjs'), alias: { 'trillion-workshop': ROOT }, logLevel: 'warning' });
 const { pageShellHtml, PAGE_SECTIONS_CSS, PAGE_LOOK, MARK_CSS } = await import(join(scratch, 'shell.mjs'));

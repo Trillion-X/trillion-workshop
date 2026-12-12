@@ -1,0 +1,67 @@
+{
+  "recipe": "workflow:make-one-piece-edit",
+  "source_key": "edit_accept_uses_the_kept_timeline",
+  "why": "Branch the timeline returned by the edit keeper, even when the piece has a fully qualified identifier. The workflow host must save the passing review of the exact requested version before dispatching the branch. The owner's release rule checks the saved review inside the branch write, including for runs started by the engine.",
+  "step": "review#accept",
+  "original_step_sha256": "2bd7024f4e71f40c5789522e91a29c9fca4ff8aef5ae2dfa7046a840b6ad67ce",
+  "corrected_step_sha256": "690d86c228389de3158fe2971460b0f9a47444f075b0b923e35b29fbbfbe9975",
+  "changes": [
+    {
+      "path": [
+        "config",
+        "input",
+        "thing"
+      ],
+      "value_before": {
+        "$kind": "binding",
+        "select": {
+          "from": "literal",
+          "value": null
+        },
+        "transform": [
+          {
+            "op": "op:core.concat",
+            "args": {
+              "values": [
+                "project_folder:",
+                {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "input",
+                    "path": "piece_id"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "resolve_nested_bindings": true
+      },
+      "value_after": {
+        "$kind": "binding",
+        "select": {
+          "from": "steps",
+          "key": "edit#keep",
+          "path": "output.piece"
+        }
+      }
+    },
+    {
+      "path": [
+        "config",
+        "context",
+        "do"
+      ],
+      "text_before": "thing: project_folder:PIECE_ID",
+      "text_after": "thing: the exact timeline returned in edit#keep.output.piece"
+    },
+    {
+      "path": [
+        "config",
+        "context",
+        "piece_review_input"
+      ],
+      "value_after": "from"
+    }
+  ]
+}

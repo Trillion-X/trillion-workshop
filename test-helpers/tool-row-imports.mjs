@@ -264,7 +264,10 @@ const resolvesToModule = (name, declared = new Set()) => {
   return trees.get(cacheKey);
 };
 
-const isBuiltin = (s) => s.startsWith('node:') || ['fs', 'path', 'crypto', 'child_process', 'os', 'url', 'util', 'http', 'https', 'net', 'stream', 'events', 'zlib', 'buffer', 'readline', 'assert', 'worker_threads', 'module', 'tty', 'process'].includes(s);
+// A specifier that opens with a scheme and a colon (node:fs, or a module the engine itself provides to a run) is no npm package: a
+// package name holds no colon. The engine provides it, so a row has nothing to lay for it.
+const SCHEME = /^[a-z][a-z0-9+.-]*:/;
+const isBuiltin = (s) => SCHEME.test(s) || ['fs', 'path', 'crypto', 'child_process', 'os', 'url', 'util', 'http', 'https', 'net', 'stream', 'events', 'zlib', 'buffer', 'readline', 'assert', 'worker_threads', 'module', 'tty', 'process'].includes(s);
 
 // Expand one row's package_files into the set of workshop files it covers.
 function coverageOf(entries) {

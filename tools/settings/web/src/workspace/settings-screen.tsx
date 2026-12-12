@@ -7,7 +7,7 @@ import * as React from 'react';
 import { SectionedPanels, type PanelNavigationItem } from '../../../../ui/show/sectioned-panels/SectionedPanels';
 import { closeOwnScreen } from '../../../../ui/show/placeable-surface-intent/open-choices';
 import { mountReactSurface } from '../../../../ui/show/react-surface-mount';
-import { PlaceInPlace, ScreenInPlace } from './screen-in-place';
+import { PlaceInPlace, ScreenInPlace } from '../../../../screens/web/src/workspace/screen-in-place';
 import { PAGES } from './settings-pages';
 import { answerSettingsPageRequests } from './settings-page-request';
 import data from './settings-panels.json';

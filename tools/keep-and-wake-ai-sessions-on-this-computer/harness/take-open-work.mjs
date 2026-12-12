@@ -320,12 +320,12 @@ export const programFolders = () => (takerData.program_paths ?? []).map(home);
 export const pathFolders = (env = process.env) => String(env.PATH ?? '').split(':').filter(Boolean);
 /** The folders Trillion looks in for a program, in order, without repeats (the words that say a program is missing name them). */
 export const foldersTried = (env = process.env) => [...new Set([...pathFolders(env), ...programFolders()])];
-/** The program's path as the person's login shell finds it: `$SHELL -lc 'command -v <name>'` with a short timeout (zsh when
- * SHELL is unset). Only the last line counts, and only when it is an absolute, runnable file; null otherwise. */
+/** The program's path as the person's login shell finds it: `$SHELL -lc 'command -v <name>'` within login_shell_lookup_ms of
+ * take-open-work.json (zsh when SHELL is unset). Only the last line counts, and only when it is an absolute, runnable file; null otherwise. */
 export function loginShellLookup(name, env = process.env) {
   if (typeof name !== 'string' || !PROGRAM_NAME.test(name)) return null;
   try {
-    const said = execFileSync(env.SHELL || '/bin/zsh', ['-lc', 'command -v "$1"', 'sh', name], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 3000 });
+    const said = execFileSync(env.SHELL || '/bin/zsh', ['-lc', 'command -v "$1"', 'sh', name], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: takerData.login_shell_lookup_ms });
     const last = said.trim().split('\n').at(-1)?.trim() ?? '';
     return isAbsolute(last) && isRunnableFile(last) ? last : null;
   } catch { return null; }

@@ -17,7 +17,7 @@ const cacheRule = fileURLToPath(new URL('../../process-session/do-work/computer-
 const TOOL = 'tools/build-engine-modules-for-web-hosts';
 const CRATES = 'tools/made-up-crates/crates';
 const BUILD = `${TOOL}/build`;
-const crateNames = ['http-client', 'workflow-engine', 'screen-arrangement', 'composition-engine', 'workflow-component'];
+const crateNames = ['http-client', 'workflow-engine', 'screen-arrangement', 'composition-engine'];
 // One build runs the compiler once for each crate row and once more, so a count follows the rows (never a fixed number).
 const perBuild = crateNames.length + 1;
 const wasm = Buffer.from([0, 97, 115, 109, 1, 0, 0, 0]);

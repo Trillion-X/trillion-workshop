@@ -34,6 +34,8 @@
   "program_paths_what": "Folders where a program a command names (its first word: an AI row, a chat row, a triage model, a harness resume) may be installed, in the order looked in, after this process's PATH and before the person's login shell (login_shell_lookup). A helper the Mac app starts has only /usr/bin:/bin:/usr/sbin:/sbin on its PATH, so these are what let it find Codex or Claude Code where a terminal would. ~ is the person's home.",
   "program_paths": ["~/.local/bin", "~/.npm-global/bin", "~/.bun/bin", "~/.claude/local", "~/.superconductor/bin", "/opt/homebrew/bin", "/usr/local/bin"],
   "login_shell_lookup": true,
+  "login_shell_lookup_ms": 15000,
+  "login_shell_lookup_ms_what": "How long the person's login shell may take to say where a program is. A login shell reads the whole profile (nvm, conda); at a load of 100 on this Mac a bare profile took over 3 s, the old fixed limit, so the program was reported missing (Dec 10 2026).",
   "agent_id_prefix": "take-open-work-",
   "agent_name": "{ai} on {computer}",
   "agent_description": "Takes work handed to any of the person's AIs and runs {ai} on {computer} to do it.",

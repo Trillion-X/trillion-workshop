@@ -7,7 +7,7 @@ import { notify } from '../../../../ui/show/coss/notifications';
 import { copyTextToClipboard } from '../../../../ui/show/clipboard/copy-text.ts';
 import { mountSharedContent } from '../../../../ui/show/coss/shared-content';
 import { openWorkPanel } from '../../../../screen-arrangement/show/mount-floating-panel';
-import { files } from './api';
+import { files } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { makeFileLink } from './file-link.mjs';
 import words from './files-words.json';
 import routes from './files-routes.json';

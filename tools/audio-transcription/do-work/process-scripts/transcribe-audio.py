@@ -13,6 +13,8 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[3] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 
 WHISPER_CLI_CANDIDATES = (
@@ -221,7 +223,8 @@ def normalize_audio(audio_path: str, request_id: str, output_path: str) -> str |
         ))
         return None
     converted = str(Path(audio_path).parent / "normalized-for-transcription.wav")
-    command = [ffmpeg, "-hide_banner", "-nostdin", "-y", "-i", audio_path, "-vn", "-ac", "1", "-ar", "16000", "-f", "wav", converted]
+    os.environ["FFMPEG_PROGRAM"] = ffmpeg  # the made-from runner runs this build and records the WAV it writes
+    command = [FFMPEG, "-hide_banner", "-nostdin", "-y", "-i", audio_path, "-vn", "-ac", "1", "-ar", "16000", "-f", "wav", converted]
     started = time.time()
     completed = subprocess.run(command, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     if completed.returncode != 0 or not Path(converted).exists() or Path(converted).stat().st_size == 0:

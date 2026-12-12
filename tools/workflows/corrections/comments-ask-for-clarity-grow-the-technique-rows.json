@@ -1,0 +1,277 @@
+{
+  "recipe": "workflow:keep-customer-phrases-from-new-comments",
+  "source_key": "comments_ask_for_clarity_grow_the_technique_rows",
+  "why": "The person, Dec 9 2026: \"we should have that should ask the question IS IT DEMONSTRABLY CLEAR ENOUGH THE POINT THAT IS BEING MADE? ... we can pull 1 2 5 10 of those techniques for each part of the video\", and \"the entire swing should've been slow motion for both not just the contact point. the video wasnt about a contact point so that is a contextual error ... what is the video ABOUT ... of course if the part of the video were about the contact point then freezing or slowing at contact would be justified ... this is a BLIND UNIVERSAL AGNOSTIC GENERIC thing\"; and: \"as time goes on we are going to be getting comments of people saying hey can u make this more clear ... we can also do web search of how to make something more demonstrably clear in an article in a video in a post in an image in a thumbnail in a book etc ... so all these things can fill that table\". Every new comment that asks for clarity adds or strengthens one of the owner's clarity_technique rows with the comment and its link as a source (clarity#keep), and a web search adds rows with URL and a quoted line (clarity#research), before the phrases are sifted. The asks filter, run on 8 shaped comments in a rolled-back transaction, found the 5 that ask and left out praise, a creator's own comment and one with no link.",
+  "steps": [
+    {
+      "step": "clarity#asks",
+      "added_step": {
+        "id": "clarity#asks",
+        "kind": "ask",
+        "config": {
+          "name": "tool:run-sql-in-my-database",
+          "input": {
+            "sql": "with i as (select x from jsonb_array_elements(coalesce(($1::jsonb)->'items', '[]'::jsonb)) x)\nselect count(*) > 0 as any_ask, count(*) as n,\n  coalesce(jsonb_agg(jsonb_build_object('platform', x->>'platform', 'id', x->>'id', 'url', x->>'url', 'words', left(x->>'words', 600), 'at', x->>'at', 'place', x->>'place') order by x->>'at' desc), '[]'::jsonb) as asks\nfrom i\nwhere not coalesce((x->>'author_is_creator')::boolean, false) and coalesce(x->>'url', '') <> ''\n  and x->>'words' ~* '(slow (it |this |that |the [a-z]+ )?down|can.?t follow|slow[- ]?mo|slower|make (it|this|that) (more )?clear|clearer|not clear|can.?t (see|tell)|could(n.?t| not) (see|tell)|hard to (see|tell)|what (am i|should i be) look|see the difference|tell the difference|side by side|zoom in|frame by frame|draw (on|an arrow|a line|a circle)|point (it |that )?out|highlight)'",
+            "params": [
+              {
+                "$kind": "binding",
+                "select": {
+                  "key": "read",
+                  "from": "steps",
+                  "path": "output"
+                },
+                "transform": [
+                  {
+                    "op": "op:core.stringify",
+                    "args": {
+                      "format": "json"
+                    }
+                  }
+                ]
+              }
+            ],
+            "database": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "rules_database"
+              }
+            }
+          },
+          "context": {
+            "do": "Find the new comments that ask for something to be made clearer (slow this down, make it clearer, can't see the difference, zoom in, draw on it), in the words the read step fetched.",
+            "step_id": "clarity#asks"
+          }
+        }
+      },
+      "corrected_step_sha256": "efbe585d9c91ed8f85351d6d528e10b8d9046e58f05e18d9a22aec66f46847a0"
+    },
+    {
+      "step": "clarity#keep",
+      "added_step": {
+        "id": "clarity#keep",
+        "kind": "ask",
+        "config": {
+          "name": "anyone",
+          "input": {
+            "do": "Each item is a real viewer's comment, in their own words, that may ask for something to be made clearer. For each one that does ask (slow this down, make it clearer, can't see the difference, zoom in, draw on it), find the clarity_technique row it asks for in the owner's things (where kind = 'clarity_technique', placed by the owner's where_each_kind_lives row) and strengthen it: keep it again through workflow:keep-a-thing with the comment added to facts.sources as {kind: comment, url, platform, said: their exact words, on: the comment's date}, after every source the row already has (keep-a-thing replaces a fact's whole value, so read the row first and hand the whole list). When no row makes what they ask, add one (id thing:<owner>:clarity_technique:<slug>) with facts name, makes_clear, fits_when (what a part must be about for it to fit), per_medium, parameters, made_by (the tool that makes it now, or not yet: needs X), how (matching video_edit_techniques ids) and sources starting with that comment. A comment that does not ask for clarity is answered change none. Never put a comment's words anywhere but its source entry.",
+            "asks": {
+              "$kind": "binding",
+              "select": {
+                "key": "clarity#asks",
+                "from": "steps",
+                "path": "output.rows.0.asks"
+              }
+            },
+            "submit": {
+              "type": "object",
+              "required": [
+                "kept"
+              ],
+              "properties": {
+                "kept": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "url",
+                      "change"
+                    ],
+                    "properties": {
+                      "url": {
+                        "type": "string",
+                        "minLength": 8
+                      },
+                      "why": {
+                        "type": "string"
+                      },
+                      "change": {
+                        "enum": [
+                          "added",
+                          "strengthened",
+                          "none"
+                        ]
+                      },
+                      "technique": {
+                        "type": "string",
+                        "pattern": "^thing:[a-z0-9_]+:clarity_technique:[a-z0-9-]+$"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "context": {
+            "step_id": "clarity#keep"
+          }
+        }
+      },
+      "corrected_step_sha256": "08240b9c876f9100fb28ee313ba1b101d81343a779ff7b2ac3cacef6260f1bb9"
+    },
+    {
+      "step": "clarity#research",
+      "added_step": {
+        "id": "clarity#research",
+        "kind": "ask",
+        "config": {
+          "name": "anyone",
+          "input": {
+            "do": "For each comment clarity#keep answered added or strengthened, search the web for how to make that kind of point demonstrably clearer in a video, a thumbnail, an image, a post, an article and a book (for example: how to make a fast swing clearer in a coaching video). Read the pages, and add or strengthen clarity_technique rows through workflow:keep-a-thing the same way, each new source {kind: web, url, quote: a line copied exactly from the page, read_on: today}. No row and no source without a URL and a quoted line. Answer each search with the rows it changed; a search that found nothing new is answered with no rows.",
+            "asks": {
+              "$kind": "binding",
+              "select": {
+                "key": "clarity#asks",
+                "from": "steps",
+                "path": "output.rows.0.asks"
+              }
+            },
+            "submit": {
+              "type": "object",
+              "required": [
+                "searched"
+              ],
+              "properties": {
+                "searched": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "query",
+                      "results"
+                    ],
+                    "properties": {
+                      "query": {
+                        "type": "string",
+                        "minLength": 5
+                      },
+                      "results": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "required": [
+                            "url",
+                            "quote",
+                            "technique",
+                            "change"
+                          ],
+                          "properties": {
+                            "url": {
+                              "type": "string",
+                              "minLength": 8
+                            },
+                            "quote": {
+                              "type": "string",
+                              "minLength": 5
+                            },
+                            "change": {
+                              "enum": [
+                                "added",
+                                "strengthened"
+                              ]
+                            },
+                            "technique": {
+                              "type": "string",
+                              "pattern": "^thing:[a-z0-9_]+:clarity_technique:[a-z0-9-]+$"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "comments_kept": {
+              "$kind": "binding",
+              "select": {
+                "key": "clarity#keep",
+                "from": "steps",
+                "path": "output.kept"
+              }
+            }
+          },
+          "context": {
+            "step_id": "clarity#research"
+          }
+        }
+      },
+      "corrected_step_sha256": "a4cfc3f6ca121aebbff6efa0442f12827bcfa21daa3ecfabd7bd399148fc7f5a"
+    },
+    {
+      "step": "clarity#edges",
+      "edges_changed": [
+        {
+          "before": {
+            "to": "sift",
+            "from": "read",
+            "kind": "always"
+          },
+          "after": {
+            "from": "read",
+            "to": "clarity#asks",
+            "kind": "always"
+          }
+        },
+        {
+          "after": {
+            "from": "clarity#asks",
+            "to": "clarity#keep",
+            "kind": "on_result",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.rows.0.any_ask"
+              },
+              "transform": [
+                {
+                  "op": "op:core.eq",
+                  "args": {
+                    "value": true
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "after": {
+            "from": "clarity#asks",
+            "to": "sift",
+            "kind": "on_result",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.rows.0.any_ask"
+              },
+              "transform": [
+                {
+                  "op": "op:core.eq",
+                  "args": {
+                    "value": false
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "after": {
+            "from": "clarity#keep",
+            "to": "clarity#research",
+            "kind": "always"
+          }
+        },
+        {
+          "after": {
+            "from": "clarity#research",
+            "to": "sift",
+            "kind": "always"
+          }
+        }
+      ]
+    }
+  ]
+}

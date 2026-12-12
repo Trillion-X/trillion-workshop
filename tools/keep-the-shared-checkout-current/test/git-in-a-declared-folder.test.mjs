@@ -2,10 +2,10 @@ import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { utimesSync, writeFileSync } from 'node:fs';
+import { mkdirSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { git, workingState } from '../do-work/git-in-a-declared-folder.mjs';
+import { git, nestedRepositories, workingState } from '../do-work/git-in-a-declared-folder.mjs';
 
 function repo() {
   const root = tempFolder(join(tmpdir(), 'git-declared-'));
@@ -55,4 +55,21 @@ test('a file whose size and time match the cache keeps the cached blob id; a cha
   assert.equal(second.get('a.txt').oid, 'cached-id-not-a-real-hash', 'an unchanged file is not read again');
   assert.notEqual(second.get('b.txt').oid, first.get('b.txt').oid, 'a file whose size changed is hashed again');
   assert.match(second.get('b.txt').oid, /^[0-9a-f]{40}$/);
+});
+
+test('a git call that runs past its time limit is stopped and the error says so', () => {
+  const root = repo();
+  assert.throws(() => git(root, ['status'], { timeoutMs: 1 }), /git status timed out after 0 s and was stopped/);
+});
+
+test('nested repositories are found under untracked folders, at any depth, and not searched inside', () => {
+  const root = repo();
+  for (const where of ['clone', 'lane/work/deeper/clone']) {
+    mkdirSync(join(root, where, 'inner'), { recursive: true });
+    execFileSync('git', ['init', '-q', join(root, where)]);
+    execFileSync('git', ['init', '-q', join(root, where, 'inner')]);
+  }
+  mkdirSync(join(root, 'plain/folder'), { recursive: true });
+  writeFileSync(join(root, 'plain/folder/file.txt'), 'x\n');
+  assert.deepEqual(nestedRepositories(root).sort(), ['clone', 'lane/work/deeper/clone']);
 });

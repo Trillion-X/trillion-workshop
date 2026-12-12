@@ -396,3 +396,75 @@ test('a still image overlay with fades shows inside its window (fade runs on the
   assert.ok(during > before + 20, `the still shows at 2 s (luma ${during}) over the black before it (${before})`);
   assert.ok(after < during - 20, `the still is gone after its window (luma ${after} at 3.6 s)`);
 });
+
+// ---- the safe zone (safe-zone.mjs): text and graphics are held clear of the platforms' interface; the picture is not touched ----
+// A 270x480 portrait render of a picture whose four corners are coloured, so the picture's own pixels show whether it still fills
+// the frame. The zone is the all-vertical-platforms rectangle of the safe_zone rows at 1080x1920 (x 120..780, y 288..1130), a quarter
+// of it here (x 30..195, y 72..282.5).
+const PORTRAIT = { width: 270, height: 480, fps: '24', crf: 18, preset: 'ultrafast' };
+const ALL_VERTICAL = { x0: 120, x1: 780, y0: 288, y1: 1130, frame: { width: 1080, height: 1920 }, rows: ['thing:owner:safe_zone:all-vertical-platforms'] };
+function portraitPicture() {
+  const file = join(work, 'portrait-corners.mp4');
+  // red top-left, green top-right, blue bottom-left, yellow bottom-right: each corner sits in the platforms' covered area
+  ffmpeg(['-f', 'lavfi', '-i', 'color=red:s=135x240:r=24:d=2', '-f', 'lavfi', '-i', 'color=lime:s=135x240:r=24:d=2',
+    '-f', 'lavfi', '-i', 'color=blue:s=135x240:r=24:d=2', '-f', 'lavfi', '-i', 'color=yellow:s=135x240:r=24:d=2',
+    '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-filter_complex', '[0:v][1:v]hstack[t];[2:v][3:v]hstack[b];[t][b]vstack[v]',
+    '-map', '[v]', '-map', '4:a', '-t', '2', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', file]);
+  return file;
+}
+function rgbAt(file, t, x, y) {
+  const bytes = execFileSync('ffmpeg', ['-v', 'error', '-ss', String(t), '-i', file, '-frames:v', '1', '-vf', `crop=2:2:${x - (x % 2)}:${y - (y % 2)}`,
+    '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { maxBuffer: 1 << 20 });
+  return [...bytes.subarray(0, 3)];
+}
+const isWhite = ([r, g, b]) => r > 200 && g > 200 && b > 200;
+
+test('safe zone: an image overlay asked for under the platforms\' interface is held inside the zone, and the picture still fills the frame', () => {
+  const picture = portraitPicture();
+  const mark = join(work, 'white-mark.png');
+  ffmpeg(['-f', 'lavfi', '-i', 'color=white:s=32x32', '-frames:v', '1', mark]);
+  const { out } = compose({
+    spine: { segments: [{ id: 'A', kind: 'clip', source: picture, in: 0, out: 2 }] },
+    image_overlays: [{ image_path: mark, x: 10, y: 10, start: 0, end: 2 }],
+    safe_zone: ALL_VERTICAL,
+    encode: PORTRAIT,
+  }, 'safe-zone-image');
+  assert.equal(probe(out, 'stream=width,height').split('\n')[0], '270,480', 'the render is the whole portrait frame');
+  assert.ok(!isWhite(rgbAt(out, 1, 20, 20)), 'nothing is drawn where it was asked for (x 10, y 10): that is under the top interface');
+  assert.ok(isWhite(rgbAt(out, 1, 45, 87)), 'the mark is drawn from the zone\'s top-left corner (x 30, y 72) on');
+  // the picture is never shrunk or letterboxed to fit the zone: its own colours reach every corner of the frame
+  const [r] = rgbAt(out, 1, 2, 2), [, g] = rgbAt(out, 1, 267, 2), [, , b] = rgbAt(out, 1, 2, 477), [yr, yg] = rgbAt(out, 1, 267, 477);
+  assert.ok(r > 180 && g > 180 && b > 180 && yr > 180 && yg > 180, `the picture's red, green, blue and yellow corners stay at the frame's corners (${r}, ${g}, ${b}, ${yr}/${yg})`);
+});
+
+test('safe zone: a text overlay asked for at the bottom right is held inside the zone', () => {
+  const picture = portraitPicture();
+  const { out } = compose({
+    spine: { segments: [{ id: 'A', kind: 'clip', source: picture, in: 0, out: 2 }] },
+    text_overlays: [{ text: 'II', x: 1, y: 1, size: 40, color: 'white', box: false, start: 0, end: 2 }],
+    safe_zone: ALL_VERTICAL,
+    encode: PORTRAIT,
+  }, 'safe-zone-text');
+  const rows = execFileSync('ffmpeg', ['-v', 'error', '-ss', '1', '-i', out, '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'gray', '-'], { maxBuffer: 1 << 22 });
+  let x1 = -1, y1 = -1;
+  for (let y = 0; y < 480; y += 1) for (let x = 0; x < 270; x += 1) if (rows[y * 270 + x] > 240) { x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  assert.ok(x1 > 0, 'the text is drawn');
+  assert.ok(x1 <= 195 && y1 <= 283, `the text's far corner (${x1}, ${y1}) is inside the zone (x 195, y 282)`);
+});
+
+test('safe zone: a portrait edit that lays text or graphics and names no safe_zone is refused; a landscape one is not', () => {
+  const picture = portraitPicture();
+  const mark = join(work, 'white-mark-2.png');
+  ffmpeg(['-f', 'lavfi', '-i', 'color=white:s=32x32', '-frames:v', '1', mark]);
+  assert.throws(() => compose({
+    spine: { segments: [{ id: 'A', kind: 'clip', source: picture, in: 0, out: 2 }] },
+    image_overlays: [{ image_path: mark, x: 10, y: 10, start: 0, end: 2 }],
+    encode: PORTRAIT,
+  }, 'safe-zone-missing'), /lays text or graphics \(image_overlays\[0\]\) and names no safe_zone/);
+  const { out } = compose({
+    spine: { segments: [{ id: 'A', kind: 'clip', source: picture, in: 0, out: 2 }] },
+    image_overlays: [{ image_path: mark, x: 10, y: 10, start: 0, end: 2 }],
+    encode: ENC,
+  }, 'safe-zone-landscape');
+  assert.ok(isWhite(rgbAt(out, 1, 20, 20)), 'a landscape picture with no zone draws the mark where it was asked for');
+});

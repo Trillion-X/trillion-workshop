@@ -20,10 +20,10 @@ import { mountRecordViews, type FieldDescriptor } from '../../../../ui/show/reco
 import { loadScreen } from '../../../../ui/show/screen-state';
 import { notify } from '../../../../ui/show/coss/notifications';
 import settings from '../file-tidy.json';
-import { postJson, readJson } from './api';
-import { refusal } from './failure';
-import { goTo } from './open-screen';
-import { recordFilter } from './record-filter';
+import { postJson, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
+import { goTo } from '../../../../organize-the-sidebar/show/workspace/open-screen';
+import { recordFilter } from '../../../../formula-engine/show/record-filter';
 
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 type StateId = keyof typeof settings.states;

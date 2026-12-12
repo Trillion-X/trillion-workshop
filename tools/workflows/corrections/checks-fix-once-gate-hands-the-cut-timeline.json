@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "recipe": "workflow:make-one-piece-checks-fix-once",
+  "why": "The checklist's render check (tool:check-a-rendered-video batch) read where a cut's joins are only from its spec's edit.cuts, which no assembled cut has, so the joins of a 16-segment cut went unchecked and the joins check passed (Dec 9 2026). It now reads the cutter's timeline handed beside the spec (--cut-timelines, the timeline checks#measure reads) and reports the joins not measured without it, so the gate step puts that timeline in the piece folder too.",
+  "source_key": "checks_fix_once_gate_hands_the_cut_timeline",
+  "steps": [
+    {
+      "step": "checks#recheck",
+      "original_step_sha256": "479b8882445dc37197421af4794a097a7e561fa579ce23a6c408fea175212f9f",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "so the checklist's render check reads the very spec checks#measure read.",
+          "text_after": "and the piece folder's cuts/timelines/<the same name>.json is the cutter's timeline the measure read (steps.checks#gather.measure.timeline), so the checklist's render check reads the very spec checks#measure read and knows where the cut's joins are; without that timeline its joins check reports the joins not measured and the gate does not pass."
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "text_before": "so the checklist's render check reads the very spec checks#measure read.",
+          "text_after": "and the piece folder's cuts/timelines/<the same name>.json is the cutter's timeline the measure read (steps.checks#gather.measure.timeline), so the checklist's render check reads the very spec checks#measure read and knows where the cut's joins are; without that timeline its joins check reports the joins not measured and the gate does not pass."
+        }
+      ],
+      "corrected_step_sha256": "092bbbc033538cb377674ac5cab1454215667f52f1ab36cb4f143299585c930b"
+    }
+  ]
+}

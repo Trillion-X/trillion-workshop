@@ -2,7 +2,10 @@
   "records": [
     {
       "payload": {
-        "uses_tools": [],
+        "uses_tools": [
+          "trillion-workshop/content-identity",
+          "trillion-workshop/workflows"
+        ],
         "kind": "ai-tool-descriptor",
         "id": "tool:edit-a-shared-draft",
         "label": "Edit a shared draft",

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { droppedPipeProblems } from '../read-data/kept-piped-values.mjs';
 import { recipeProblems } from '../read-data/recipe-problems.mjs';
-import { recipeProblems as writtenProblems } from '../../write-a-job-done-in-several-steps-have/read-data/workflows.mjs';
+import { recipeProblems as writtenProblems } from '../../write-a-job-done-in-several-steps-have/read-data/recipe-definition.mjs';
 
 const shapes = JSON.parse(readFileSync(new URL('./fixtures/piped-coalesce-shapes.json', import.meta.url), 'utf8'));
 const definitionWith = binding => ({ steps: [{ id: 'build', kind: 'ask', config: { name: 'tool:make-it', input: { value: binding } } }], edges: [] });

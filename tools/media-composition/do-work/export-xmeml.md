@@ -36,6 +36,8 @@ not translated. Multichannel audio routing needs editor verification. Unsupporte
 retiming/repeated cuts reject rather than changing downstream timeline duration.
 The output explicitly says `editor_import_verified: false`.
 
+A `split` segment is written as one clip per cell over the same frames, the first cell on the main video track and each other cell on a video track above it; the layout, crops, grade and retime stay the renderer's and are listed as `split-layout-not-translated` and `retime-not-translated`. A segment with `frames` takes its length from them, and a `muted` segment has no source sound. `fps` may be a number or `N/D` text (`30/1`).
+
 Image overlays with resolved `image_path` export as separate still-image clips.
 Their start/end times are quantized to sequence frames and clipped at the sequence
 end. Repeated images reuse one file reference. Image tracks precede added video

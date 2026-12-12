@@ -43,6 +43,8 @@ class Keeper(unittest.TestCase):
         self.assertEqual({(x['file'], x['bytes']) for x in made['intermediates']}, {('gfx/overlay.mov', 3000), ('piece.mp4', 1000)})
         record = json.loads(Path(f'{overlay}.made-from.json').read_text())
         self.assertEqual((record['recipe'], record['inputs'], record['bytes']), ('workflow:make-one-piece-edit', [{'identity': self.INPUT, 'owner': 'made_up'}], 3000))
+        self.assertEqual((record['tool'], record['run']), ('tool:assemble-a-plan-into-a-cut', 'r-7'), 'written by the tool, run read from the build')
+        self.assertRegex(record['output'], r'^1f:[0-9a-f]{64}$')
         self.assertTrue(Path(f'{other}.made-from.json').exists())
         self.assertFalse(Path(f'{final}.made-from.json').exists(), 'the cut is kept, not drained')
 

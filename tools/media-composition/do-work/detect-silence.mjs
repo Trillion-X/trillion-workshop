@@ -15,6 +15,7 @@
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { realpathSync } from 'node:fs';
+import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 
 const round3 = (n) => Math.round((Number(n) || 0) * 1000) / 1000;
 const clamp = (n, lo, hi, d = 0) => { const v = Number.isFinite(Number(n)) ? Number(n) : d; return Math.max(lo, Math.min(hi, v)); };
@@ -84,7 +85,7 @@ export function sourceNotReadable(videoPath) {
 export function detectSilence(videoPath, opts = {}) {
   const thresholdDb = clamp(opts.thresholdDb, -90, -10, -30);
   const minSilenceSec = round3(clamp(opts.minSilenceSec, 0.05, 10, 0.5));
-  const res = spawnSync('ffmpeg', [
+  const res = spawnSync(FFMPEG, [
     '-hide_banner', '-i', videoPath,
     '-af', `silencedetect=n=${thresholdDb}dB:d=${minSilenceSec}`,
     '-f', 'null', '-',

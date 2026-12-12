@@ -1,0 +1,60 @@
+{
+  "recipe": "workflow:make-one-piece-edit",
+  "source_key": "review_takes_the_persons_own_words",
+  "why": "team-lead 12:10 AM CST Dec 10 2026: Brian accepted v32 (\"the video is good it can now be exported.\", 10:19 PM CST Dec 9) and no gate decision counted it; every AI in the session shares one actor id, so none can review what it made. The person is a reviewer who is not a maker; trillion-x workflow-host piece_gate (review_misses, persons_words) counts their review when another actor carries it with their own typed words read back from the chat transcript, the rule of tool:record-a-persons-own-decision.",
+  "steps": [
+    {
+      "step": "review",
+      "original_step_sha256": "a7ffed1f79a46635d67639e937a21bd8606e12fd196cce95edb67b1e87c08335",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "You are not the actor who made it or started this run; if you are, do not answer: someone else answers this step.",
+          "text_after": "You are not the actor who made it or started this run; if you are, do not answer: someone else answers this step. The person the run acts for (its person, person.json) is such a reviewer: when they accepted or refused this version in their own words in the chat, record their review with reviewer = that person and said = {transcript, message, words} (their message's chat id and uuid and their exact words); the gate reads those words back from the transcript and counts the review as theirs, never on an actor's say-so (team-lead 12:10 AM CST Dec 10 2026: Brian accepted v32, \"the video is good it can now be exported.\", and no gate decision counted it)."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "items",
+            "properties",
+            "said"
+          ],
+          "value_after": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "transcript",
+              "message",
+              "words"
+            ],
+            "description": "Only when reviewer is the person the run acts for (person.json) and another actor answers for them: the person's own typed words that accept or refuse this version, read back by the review gate from the chat transcript (the user line they typed, never a message carried in from another actor). Without it a review naming the person is refused.",
+            "properties": {
+              "transcript": {
+                "type": "string",
+                "pattern": "^[0-9a-f-]+$",
+                "description": "The chat (session) id whose transcript holds their message"
+              },
+              "message": {
+                "type": "string",
+                "pattern": "^[0-9a-f-]+$",
+                "description": "The uuid of the person's message line"
+              },
+              "words": {
+                "type": "string",
+                "minLength": 3,
+                "description": "Their exact words, as typed"
+              }
+            }
+          }
+        }
+      ],
+      "corrected_step_sha256": "697d30ca68e7b761cc448fbc5b9ee9e7af84e55ce2e55632ddda2972f75c1442"
+    }
+  ]
+}

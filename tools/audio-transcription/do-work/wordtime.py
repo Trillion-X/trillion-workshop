@@ -27,6 +27,8 @@ import pathlib
 import subprocess
 import sys
 import tempfile
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 HERE = pathlib.Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
@@ -120,7 +122,7 @@ def run(request: dict[str, object], print_count: bool = False) -> dict[str, obje
     window = ['-ss', f'{start:.2f}', '-to', f'{float(end):.2f}'] if end is not None else []
     with tempfile.TemporaryDirectory() as tmp:
         wav = f'{tmp}/a.wav'
-        subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-y', *window, '-i', source,
+        subprocess.run([FFMPEG, '-nostdin', '-loglevel', 'error', '-y', *window, '-i', source,
                         '-vn', '-ac', '1', '-ar', '16000', wav], check=True)
         result = whisper_here.transcribe(wav, path_or_hf_repo=model, language='en', word_timestamps=True,
                                          condition_on_previous_text=condition)

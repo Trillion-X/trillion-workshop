@@ -1,0 +1,19 @@
+{
+  "name": "record-audio",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run --config ../../test-helpers/vitest-config.mjs && node --import ../../test-helpers/own-tmpdir.mjs --test --test-force-exit 'test/**/*.test.mjs' 'tests/**/*.test.mjs'"
+  },
+  "devDependencies": {
+    "vitest": "5.1.2"
+  },
+  "vitest": {
+    "include": [
+      "do-work/**/*.test.ts",
+      "read-data/**/*.test.ts",
+      "show/**/*.test.ts",
+      "tests/**/*.test.ts"
+    ]
+  }
+}

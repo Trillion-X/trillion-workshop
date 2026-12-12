@@ -1,0 +1,39 @@
+{
+  "recipe": "workflow:make-one-piece-edit",
+  "source_key": "edit_keeps_every_word_the_person_said",
+  "why": "Brian, Dec 9 2026: \"why did you remove the so,... i NEVETR said that and as a matter of faFAC TNEVER FUCKGIN DO THAT BECUASE ITS A HUMAN FUCKING THIGN\". v31 of the Ethos forehand short (main 1f:11b957f2) removed the So he says before then, because a reviewer's finding called it unneeded and a builder turned the finding into an operation. edit#continue now hands in words_folder and never removes his speech unless his words name it; review raises a finding about his own speech to him instead of listing it as a miss to remove. tool:continue-an-existing-cut refuses the removal (grade_rule:speech-the-person-said-stays-unless-they-name-it).",
+  "steps": [
+    {
+      "step": "edit#continue",
+      "original_step_sha256": "f9e1a540110aaee72c717be6cf94bfc911cf14fb1786efc8f747d74f232cf619",
+      "corrected_step_sha256": "20f4f0c9076a6c371d7acdb711140bffef297a9ad0db04a8638b5892a47ff75d",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "citing a lead's brief that listed federer).",
+          "text_after": "citing a lead's brief that listed federer). Every word or sound the person said stays unless the person names it (grade_rule:speech-the-person-said-stays-unless-they-name-it; Brian, Dec 9 2026: \"why did you remove the so,... ITS A HUMAN FUCKING THIGN\"): a filler, a So, a restart or a slip is kept; take out only what an edit made (a splice click, a doubled syllable from a join, dead air the person asked to close). Hand in words_folder, the folder of <clip>.words.json holding the saved words of each recording the narration plays; the tool refuses a batch that stops playing a word the person said unless a cited row of theirs lists it in its parts as the refusal names it (word <text> at <seconds> s of <recording identity>). Known bad: v31 removed the So before then on a reviewer's finding."
+        }
+      ]
+    },
+    {
+      "step": "review",
+      "original_step_sha256": "e16f04c88e99063de167717dc5496f467b270de2ed29ce6267d05cf0c4ff24b8",
+      "corrected_step_sha256": "b6f00b6d1ca69241fbae02c6e494ae5ca4fcb81f33b0ac2b083bdaa407a35c3b",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "which every share and publish reads.",
+          "text_after": "which every share and publish reads. A miss about words or sounds the person said themselves (a filler, a So, a restart, a slip) is never written as something to remove: their speech stays unless they name it (grade_rule:speech-the-person-said-stays-unless-they-name-it). Write it as a question for the person in misses, with its time, and say that the cut keeps it until they answer (known bad: v31 removed his So on such a finding). Likewise a miss in a part the person did not ask to change is a question for them, never a change (grade_rule:an-approved-part-changes-only-when-the-persons-words-ask-for-it)."
+        }
+      ]
+    }
+  ]
+}

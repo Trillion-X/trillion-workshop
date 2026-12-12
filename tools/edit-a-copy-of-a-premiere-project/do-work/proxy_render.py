@@ -15,6 +15,8 @@ import subprocess
 import sys
 import tempfile
 from fractions import Fraction
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -85,7 +87,7 @@ def render_segment(seg_s, seg_e, lay, tpf, height, path):
     else:
         achain.append('anullsrc=r=48000:cl=stereo[aout]')
     graph = ';'.join(vchain + achain)
-    cmd = ['ffmpeg', '-v', 'error', '-y', *inputs, '-filter_complex', graph, '-map', '[vout]', '-map', '[aout]',
+    cmd = [FFMPEG, '-v', 'error', '-y', *inputs, '-filter_complex', graph, '-map', '[vout]', '-map', '[aout]',
            '-t', f'{dur:.6f}', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '28', '-c:a', 'aac', '-b:a', '128k',
            path]
     subprocess.run(cmd, check=True)
@@ -121,7 +123,7 @@ def main():
     listing = os.path.join(work, 'list.txt')
     with open(listing, 'w') as f:
         f.writelines(f"file '{x}'\n" for x in parts)
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', listing, '-c', 'copy', args.out],
+    subprocess.run([FFMPEG, '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', listing, '-c', 'copy', args.out],
                    check=True)
     shutil.rmtree(work)  # the segment files this run made
     print(f'wrote {args.out}: {len(parts)} segments, {(hi - lo) / TPS:.1f} s')

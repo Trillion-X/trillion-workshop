@@ -394,7 +394,7 @@ test('a repeated launcher argument comes from a list the DATA names', () => {
     [
       '--bitfield-root', '{install_root}',
       { for_each: 'packages', flag: '--package' },
-      '--headless',
+      '--no-window',
     ],
     {
       workspace: { packages: ['chat', 'conversations', 'sidebar'] },
@@ -406,7 +406,7 @@ test('a repeated launcher argument comes from a list the DATA names', () => {
     '--package', 'chat',
     '--package', 'conversations',
     '--package', 'sidebar',
-    '--headless',
+    '--no-window',
   ]);
 });
 
@@ -422,10 +422,10 @@ test('the expansion never learns the word it expands', () => {
 
 test('an absent list expands to nothing, because that is a real answer', () => {
   const argv = launcherArguments(
-    ['--headless', { for_each: 'packages', flag: '--package' }],
+    ['--no-window', { for_each: 'packages', flag: '--package' }],
     { workspace: {}, fill: (text) => String(text) },
   );
-  assert.deepEqual(argv, ['--headless']);
+  assert.deepEqual(argv, ['--no-window']);
 });
 
 test('a list holding something that is not text is refused, never quietly dropped', () => {

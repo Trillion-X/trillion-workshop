@@ -14,12 +14,14 @@ import numpy as np
 import soundfile as sf
 
 from earshot import api
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 ROOT = OUT = None   # the folder the palette's src paths are relative to, and the folder the palette is written to (argv)
 
 
 def decode(path, rate, ch):
-    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-ac', str(ch), '-ar', str(rate), '-f', 'f32le', '-'],
+    raw = subprocess.run([FFMPEG, '-v', 'error', '-i', path, '-ac', str(ch), '-ar', str(rate), '-f', 'f32le', '-'],
                          check=True, capture_output=True).stdout
     return np.frombuffer(raw, dtype=np.float32).reshape(-1, ch).copy()
 

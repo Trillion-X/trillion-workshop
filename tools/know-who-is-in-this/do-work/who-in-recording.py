@@ -27,6 +27,8 @@ import time
 import urllib.request
 
 import numpy as np
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "read-data"))
@@ -71,7 +73,7 @@ class Stream:
 
     def audio(self, identity, seconds):
         """Mono 16 kHz int16 sound of the first `seconds`, read over the stream's /audio address."""
-        return np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-t", str(seconds), "-i", self.base + identity + "/audio", "-ac", "1", "-ar", str(RATE), "-f", "s16le", "-"],
+        return np.frombuffer(subprocess.run([FFMPEG, "-v", "error", "-t", str(seconds), "-i", self.base + identity + "/audio", "-ac", "1", "-ar", str(RATE), "-f", "s16le", "-"],
                                             capture_output=True, check=True).stdout, dtype="<i2")
 
     def picture(self, identity, info, keyframes, at, offset, size):
@@ -79,7 +81,7 @@ class Stream:
         import cv2
         if info:
             return keyframes.decode(info, keyframes.rng(self.base, identity, offset, size), 1920)
-        ran = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{at:.1f}", "-i", self.base + identity, "-frames:v", "1", "-f", "image2pipe", "-vcodec", "png", "-"], capture_output=True)
+        ran = subprocess.run([FFMPEG, "-v", "error", "-ss", f"{at:.1f}", "-i", self.base + identity, "-frames:v", "1", "-f", "image2pipe", "-vcodec", "png", "-"], capture_output=True)
         return cv2.imdecode(np.frombuffer(ran.stdout, np.uint8), cv2.IMREAD_COLOR) if ran.stdout else None
 
     def close(self):

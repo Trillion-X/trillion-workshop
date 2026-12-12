@@ -20,7 +20,7 @@ import { Button } from '../../ui/show/button/index.ts';
 import { Container } from '../../ui/show/container/index.ts';
 import { Text } from '../../ui/show/text/index.ts';
 import { PlanCards, type PricingOverlayOffer } from '../../ui/show/pricing-overlay/PricingOverlay.tsx';
-import { needsPlanTitle } from '../../workspace-screens/web/src/plan-needs.mjs';
+import { needsPlanTitle } from '../../compare-plans-side-by-side-and-tell-a-person/src/plan-needs.mjs';
 import { buyAddress, ORIGIN, readPlans, signedInOnTrillion } from './trillion.mjs';
 import words from '../words.json' with { type: 'json' };
 

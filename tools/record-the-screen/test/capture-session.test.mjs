@@ -1,6 +1,7 @@
 // Screen recording as a helper process: the source, the capturer ladder, the verbs, the leave-out list, the pointer sidecar, the save, and the tool row a person's AI reaches it through (tools/record-the-screen/do-work/capture-session.mjs).
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import assert from 'node:assert/strict';
+import { ownAsk } from '../../../test-helpers/tool-closures.mjs';
 import { EventEmitter } from 'node:events';
 import { existsSync, mkdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
@@ -180,6 +181,6 @@ test('both tool rows run the workflows function runner and mount no records door
   assert.equal(rows.length, 2);
   for (const row of rows) {
     assert.equal(row.invoke.run[1], '/opt/workflows/do-work/run-a-function.mjs', row.id);
-    assert.equal(JSON.stringify(row).includes('records-door'), false, row.id);
+    assert.equal(JSON.stringify(ownAsk(row)).includes('records-door'), false, row.id);
   }
 });

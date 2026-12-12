@@ -4,8 +4,9 @@ import {
   makeListCurrentItemsRequest,
 } from '../../find-anything-from-one-box/do-work/ask-current-items-ranked-by-text';
 
-vi.mock('#workspace-records', () => ({ sendRequestToBitfieldTarget: vi.fn() }));
-import { sendRequestToBitfieldTarget } from '#workspace-records';
+// What the palette's own '#workspace-records' is in Node (tools/find-anything-from-one-box/package.json `imports`).
+vi.mock('../../find-anything-from-one-box/read-data/records-in-node.mjs', () => ({ sendRequestToBitfieldTarget: vi.fn() }));
+import { sendRequestToBitfieldTarget } from '../../find-anything-from-one-box/read-data/records-in-node.mjs';
 
 describe('blank command palette listing', () => {
   beforeEach(() => vi.mocked(sendRequestToBitfieldTarget).mockReset());

@@ -53,5 +53,14 @@
         }
       }
     }
+  ],
+  "public": [
+    "web/src/share-image-cover.mjs",
+    "web/src/workspace/pdf-reader-served.ts",
+    "web/src/workspace/say-about-this.json",
+    "web/src/workspace/preview-store.ts",
+    "web/src/workspace/made-previews.ts",
+    "web/src/workspace/file-picture.ts",
+    "web/src/workspace/say-about-this.tsx"
   ]
 }

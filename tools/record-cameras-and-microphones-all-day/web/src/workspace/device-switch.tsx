@@ -18,7 +18,7 @@
 import * as React from 'react';
 import { Card, Container, Switch, Text } from '../../../../ui';
 import words from './device-switches.json';
-import { reportDeviceFacts } from './device-facts';
+import { reportDeviceFacts } from '../../../../device-copy/show/workspace/device-facts';
 
 type Said = { off: string; sending: string; waiting: string; on: string };
 type Row = { id: string; place: string; title: string; said: Said };

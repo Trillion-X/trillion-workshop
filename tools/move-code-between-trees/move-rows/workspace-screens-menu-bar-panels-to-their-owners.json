@@ -1,0 +1,17 @@
+{
+  "id": "move:workspace-screens-menu-bar-panels-to-their-owners",
+  "about": "The Mac menu bar panel's own sections leave the retired workspace app by job (dec8-d5, Dec 9 2026): the menu bar item's settings, its Set up this Mac section and its shortcut row (each with its message contract) to tool:read-the-menu-bar-settings, whose job is the menu bar item's own settings; the line for the next calendar commitment and its controls to tool:name-my-next-commitment; the device notices loop and the native notice rows to tool:notifications. The menu bar page imports each public there until it moves whole (dec8-d7).",
+  "moves": [
+    { "from": "tools/workspace-screens/web/src/workspace/panel-settings.tsx", "to": "tools/read-the-menu-bar-settings/show/workspace/panel-settings.tsx" },
+    { "from": "tools/workspace-screens/web/src/workspace/panel-settings.mjs", "to": "tools/read-the-menu-bar-settings/show/workspace/panel-settings.mjs" },
+    { "from": "tools/workspace-screens/web/src/workspace/panel-setup.tsx", "to": "tools/read-the-menu-bar-settings/show/workspace/panel-setup.tsx" },
+    { "from": "tools/workspace-screens/web/src/workspace/panel-setup.mjs", "to": "tools/read-the-menu-bar-settings/show/workspace/panel-setup.mjs" },
+    { "from": "tools/workspace-screens/web/src/workspace/panel-shortcut.tsx", "to": "tools/read-the-menu-bar-settings/show/workspace/panel-shortcut.tsx" },
+    { "from": "tools/workspace-screens/web/src/workspace/panel-shortcut.mjs", "to": "tools/read-the-menu-bar-settings/show/workspace/panel-shortcut.mjs" },
+    { "from": "tools/workspace-screens/web/src/workspace/keep-next-commitment.ts", "to": "tools/name-my-next-commitment/show/workspace/keep-next-commitment.ts" },
+    { "from": "tools/workspace-screens/web/src/workspace/calendar-controls.json", "to": "tools/name-my-next-commitment/show/workspace/calendar-controls.json" },
+    { "from": "tools/workspace-screens/web/src/workspace/alone-notices.mjs", "to": "tools/notifications/show/workspace/alone-notices.mjs" },
+    { "from": "tools/workspace-screens/web/src/workspace/menu-device-notices.mjs", "to": "tools/notifications/show/workspace/menu-device-notices.mjs" }
+  ],
+  "replaces": []
+}

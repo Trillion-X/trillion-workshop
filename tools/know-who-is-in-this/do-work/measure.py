@@ -16,6 +16,8 @@ import wave
 
 import numpy as np
 from PIL import Image
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 WORK = os.environ.get("MEDIA_COMPOSITION_WORK", os.path.join(os.path.dirname(__file__), "..", "..", "media-composition", "do-work"))
 RATE = 16000
@@ -32,7 +34,7 @@ def module(file: str, name: str, folder: str = WORK):
 
 def audio_from(path: str, seconds: float, start: float = 0.0) -> np.ndarray:
     """Mono 16 kHz audio of a recording as int16 numbers, `seconds` long from `start`, decoded by ffmpeg."""
-    ran = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(start), "-t", str(seconds), "-i", path, "-ac", "1", "-ar", str(RATE), "-f", "s16le", "-"],
+    ran = subprocess.run([FFMPEG, "-v", "error", "-ss", str(start), "-t", str(seconds), "-i", path, "-ac", "1", "-ar", str(RATE), "-f", "s16le", "-"],
                          capture_output=True, check=True)
     return np.frombuffer(ran.stdout, dtype="<i2")
 
@@ -116,7 +118,7 @@ def video_pictures(path: str, every_seconds: float):
                            capture_output=True, text=True, check=True).stdout.strip().split(",")
     width, height = int(shown[0]), int(shown[1])
     size = width * height * 3
-    reader = subprocess.Popen(["ffmpeg", "-v", "error", "-i", path, "-vf", f"fps=1/{every_seconds}", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+    reader = subprocess.Popen([FFMPEG, "-v", "error", "-i", path, "-vf", f"fps=1/{every_seconds}", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
                               stdout=subprocess.PIPE)
     at = 0
     while True:

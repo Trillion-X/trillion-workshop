@@ -15,7 +15,7 @@
 //      last one this page sent is not sent again (a kept tab redrawing would otherwise put "opened" over "watched").
 
 import settings from '../recent-files.json';
-import { postJson } from './api';
+import { postJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { afterPlaying } from './played-time';
 import { keptAccount } from '../../../../ui/show/page-storage/page-storage';
 

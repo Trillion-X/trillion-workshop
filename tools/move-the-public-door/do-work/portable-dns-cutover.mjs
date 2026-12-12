@@ -48,16 +48,31 @@ export function dnsClient(token, { fetchImpl = fetch, provider, call }) {
   return providerClient(provider, token, { fetchImpl, timeoutMs: 30000 });
 }
 
+/** The engine tool id each request of a `transport: "engine"` description is sent to: the wrapper its `via` names, else the tool
+ * itself, under the server's host. */
+export const engineToolIdsOf = provider => [...new Set(Object.values(provider.requests).map(asked => `${new URL(provider.base).host}/${asked.via ?? asked.body_template?.name}`))];
+
+/** Whether every engine tool id of the description is one the server lists (`listed`: the `key` of each tool of the engine's
+ * tools:list answer for the server's address). Returns the ids the engine would answer tools_tool_unknown, said in plain words. */
+export function unresolvedEngineTools(provider, listed) {
+  const missing = engineToolIdsOf(provider).filter(id => !listed.includes(id));
+  return missing.length ? `${provider.name} sends to ${missing.join(', ')}, which the server at ${provider.base} does not list; it lists ${listed.join(', ')}.` : '';
+}
+
 /** An engine client for an MCP provider: `request(POST, '', { name, arguments })` names one tool the description declares, sent
  * as the engine's tools:run of `<host>/<name>` at the provider's address (the engine signs in and refreshes the connection). The
  * tool's structured result is read, or its text parsed as JSON. A refusal names the tool, never the answer. */
 function engineClient({ provider, call }) {
-  const declared = new Set(Object.values(provider.requests).map(asked => asked.body_template?.name));
+  const declared = new Map(Object.values(provider.requests).map(asked => [asked.body_template?.name, asked.via]));
   const host = new URL(provider.base).host;
   return async function request(method, path, body) {
     if (method !== 'POST' || path !== '' || !declared.has(body?.name)) throw Error(`The ${provider.name} operation was refused.`);
+    // A server that runs its tools through wrapper tools (`via`: catalog_execute_read, found by its catalog_discover) is called
+    // at the wrapper with the tool's name and arguments; a server that lists its tools itself is called at the tool.
+    const via = declared.get(body.name);
+    const run = via ? { tool: `${host}/${via}`, input: { tool: body.name, arguments: body.arguments ?? {} } } : { tool: `${host}/${body.name}`, input: body.arguments ?? {} };
     let answer;
-    try { answer = await call({ address: provider.base, tool: `${host}/${body.name}`, input: body.arguments ?? {} }); } catch (error) { if (error?.from_a_step) throw error; throw Error(`${provider.name} did not answer ${body.name}.`); }
+    try { answer = await call({ address: provider.base, ...run }); } catch (error) { if (error?.from_a_step) throw error; throw Error(`${provider.name} did not answer ${body.name}.`); }
     const result = answer?.result;
     if (!result || result.isError) throw Error(`${provider.name} refused ${body.name}.`);
     if (result.structuredContent !== undefined) return result.structuredContent;

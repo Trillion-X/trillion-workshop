@@ -19,6 +19,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { realpathSync } from 'node:fs';
+import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 
 const round4 = value => Math.round(value * 10000) / 10000;
 
@@ -85,7 +86,7 @@ export function trackMovingSubject(video, { stepMs = 125, grid = 64 } = {}) {
   const columns = grid;
   const rows = Math.max(2, Math.round((grid * height) / width));
   const fps = 1000 / stepMs;
-  const ran = spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-i', video, '-an',
+  const ran = spawnSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-i', video, '-an',
     '-vf', `fps=${fps},scale=${columns}:${rows},format=gray,tblend=all_mode=difference`, '-f', 'rawvideo', '-'], { maxBuffer: 1 << 30 });
   if (ran.status !== 0) throw new Error(`ffmpeg could not read the picture: ${String(ran.stderr).slice(-300)}`);
   const size = columns * rows;

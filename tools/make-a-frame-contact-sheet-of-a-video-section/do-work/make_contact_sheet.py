@@ -15,6 +15,8 @@ import json
 import sys
 from pathlib import Path
 import subprocess
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 LONGEST_SECTION = 300
 
@@ -84,7 +86,7 @@ def main(argv=None):
         fail("clip file is empty", log)
     sheet = folder / "frames" / f"{stem}-sheet.jpg"
     rows = max(1, ((args.end - args.start) // args.step + args.cols - 1) // args.cols)
-    code = run(["ffmpeg", "-loglevel", "error", "-y"] + seek + ["-i", str(clip), "-vf",
+    code = run([FFMPEG, "-loglevel", "error", "-y"] + seek + ["-i", str(clip), "-vf",
                 f"fps=1/{args.step},scale=320:-1,tile={args.cols}x{rows}", "-frames:v", "1", str(sheet)], log)
     if code != 0 or not sheet.exists() or sheet.stat().st_size == 0:
         fail(f"ffmpeg exit {code}, sheet missing or empty", log)

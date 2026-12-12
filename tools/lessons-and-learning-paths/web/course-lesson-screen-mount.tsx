@@ -24,7 +24,7 @@ import { ErrorBoundary, FloatingMaterialFrame, Text, mountReactSurface } from '.
 import { CourseLessonSurface, type CourseLessonInput } from '../packages/course-lesson/show/CourseLessonSurface';
 import { lessonInputOf } from '../read-data/lesson-input.mjs';
 import { LESSON_DONE_TYPE, lessonDoneRecordId, lessonDoneValue } from '../read-data/lesson-done.mjs';
-import { readRecord, writeRecords } from '#workspace/records-door';
+import { readRecord, writeRecords } from '../../records-door/show/workspace/records-door';
 
 type LessonScreenInput = { lesson_id?: string; course_id?: string; video_field?: string; floating_frame?: unknown };
 type LessonValue = Record<string, unknown> | null;

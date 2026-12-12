@@ -1,5 +1,47 @@
 {
   "imported_by": [
     "Trillion-X/trillion"
+  ],
+  "offers": [
+    {
+      "kind": "ai-tool-descriptor",
+      "id": "tool:screen-privacy",
+      "listed_on": "2026-10-05T17:00:00Z",
+      "label": "Privacy",
+      "job": "Whether your decisions teach other people, anonymously, and the stories published from them.",
+      "description": "Whether your decisions teach other people, anonymously, and the stories published from them.",
+      "status": "active",
+      "maker": "maker:trillion",
+      "licence_class": "licence:maker-own",
+      "screen": {
+        "kind": "app-entry",
+        "entry": "guide",
+        "icon": "ShieldCheck",
+        "surface": {
+          "id": "trillion.privacy",
+          "surface_id": "trillion.privacy",
+          "kind": "placeable-surface",
+          "sidebar_settings": {
+            "remove_from_list": false,
+            "move_between_lists": false
+          },
+          "sidebar_collection": "settings",
+          "order": 118,
+          "surface_input": {
+            "screen": "privacy"
+          },
+          "placement_labels": [
+            "trillion"
+          ],
+          "placement_order_key": "000000118:trillion.privacy",
+          "wrap_material": false,
+          "material_target": "component:trillion-guide",
+          "route_paths": [
+            "/settings/privacy"
+          ],
+          "actions": []
+        }
+      }
+    }
   ]
 }

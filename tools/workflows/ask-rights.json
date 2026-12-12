@@ -1,5 +1,5 @@
 {
-  "_what": "The asks a workflow step may name that the run's own door answers (the door method itself, its input the door's whole input, bound like any input), and the right each needs, so a workflow row's `records` (the rights its runs hold when tool:run-workflow-definition takes them from the row, trillion-rust from_listed_row) is made from its steps (read-data/derived-records.mjs). An entry with `at` is a right at that door over the thing its input's `id_from` field names; one with `runs_from` adds the tool its input's field names to `runs` (with `host_from`, a tool of the server at that address, keyed `<host>/<tool>` as the engine keys it, trillion-rust ad16db22f); one with neither needs no right (tools:list: every run may list; tools:read: every run may read its own account's runs, as a sweep of stranded runs reads their summaries, Nov 22 2026). A right is made only from a value given in the step; one named from the run's input gets none, so the door refuses it and the ask waits for the person's AI. A tool:... ask needs only the tool's id in `runs`. Every other ask (ai, the person) waits.",
+  "_what": "The asks a workflow step may name that the run's own door answers (the door method itself, its input the door's whole input, bound like any input), and the right each needs, so a workflow row's `records` (the rights its runs hold when tool:run-workflow-definition takes them from the row, trillion-rust from_listed_row) is made from its steps (read-data/derived-records.mjs). An entry with `at` is a right at that door over the thing its input's `id_from` field names; one with `runs_from` adds the tool its input's field names to `runs` (with `host_from`, a tool of the server at that address, keyed `<host>/<tool>` as the engine keys it, trillion-rust ad16db22f); one with neither needs no right (tools:list: every run may list; tools:read: every run may read its own account's runs, as a sweep of stranded runs reads their summaries, Nov 22 2026). A right is made only from a value given in the step; one named from the run's input gets none, so the door refuses it and the ask waits for the person's AI. The vault's calls a run makes carrying a keeping decision (secrets:names, receiver, seal-to, receive, prove-kept, remove; trillion-x tools/managed-runtime src/secrets/keeping.rs) need no right either: no row is granted them, and the vault of the computer the step names (`config.computer`) decides each from the decision it carries. A tool:... ask needs only the tool's id in `runs`. Every other ask (ai, the person) waits.",
   "asks": {
     "wake:arrive": {
       "at": "@own-records",
@@ -10,16 +10,24 @@
     "tools:run": {
       "runs_from": "tool",
       "host_from": "address"
-    }
+    },
+    "secrets:names": {},
+    "secrets:receiver": {},
+    "secrets:seal-to": {},
+    "secrets:receive": {},
+    "secrets:prove-kept": {},
+    "secrets:remove": {},
+    "secrets:point": {}
   },
   "fails_on": {
-    "_what": "The door's refusal codes that say the step's own call is wrong, so no waiting, right or person can make it go: such a refusal fails the step with the code and the door's words, and the workflow's on_failure path (when it has one) takes it. Any other refusal (a right not granted, a key not held, a busy or unreachable door) leaves the ask waiting with the door's words as its why. Codes from trillion-rust src/tool_runs/tools.rs Failure::code and the account door.",
+    "_what": "The door's refusal codes that say the step's own call is wrong, so no waiting, right or person can make it go: such a refusal fails the step with the code and the door's words, and the workflow's on_failure path (when it has one) takes it. Any other refusal (a right not granted, a key not held, a busy or unreachable door) leaves the ask waiting with the door's words as its why. Codes from trillion-rust src/tool_runs/tools.rs Failure::code and the account door. held_keeping_not_decided: the vault found no keeping decision for the call that checks (src/secrets/keeping.rs), which no waiting changes: the person decides again first.",
     "codes": [
       "tools_run_input_refused",
       "tools_tool_unknown",
       "tools_tool_not_runnable_here",
       "tools_run_answer_too_large",
-      "original_input_refused"
+      "original_input_refused",
+      "held_keeping_not_decided"
     ]
   }
 }

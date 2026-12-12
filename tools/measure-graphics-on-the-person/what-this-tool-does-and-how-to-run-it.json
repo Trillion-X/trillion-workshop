@@ -16,7 +16,7 @@
         "label": "Measure graphics against the person and the platform safe zones (runs on your computer)",
         "status": "active",
         "job": "Check a finished vertical edit by measurement: do any graphics or captions cover the person or the face, and does anything sit outside the platform safe zones; and find where a graphic can go without covering the person",
-        "description": "Measures a vertical video's graphic layers from pixels: the graphics, the captions and the pose marks over a clean picture. Per frame it finds the share of each layer on the person (detected by segmentation) and on the face (from pose keypoints), and the pixels outside each platform's safe rectangle; it keeps the worst frame and time for each. It returns one verdict per law, against the bars in the person's video_style_laws rows and the platform_safe_zones rows read from the held database, and can write one clip_quality_verdicts row per check. It also gives the free regions of a frame or span, the safe zone minus the person and face masks, so a renderer can place a graphic automatically. Runs on the person's computer.",
+        "description": "Measures a vertical video's graphic layers from pixels: the graphics, the captions and the pose marks over a clean picture. Per frame it finds the share of each layer on the person (detected by segmentation) and on the face (from pose keypoints), and the pixels outside each platform's safe rectangle; it keeps the worst frame and time for each. It returns one verdict per law, against the bars in the person's video_style_laws rows and the safe_zone rows (things, kind safe_zone) read from the held database, and can write one clip_quality_verdicts row per check. It also gives the free regions of a frame or span, the safe zone minus the person and face masks, so a renderer can place a graphic automatically. Runs on the person's computer.",
         "input_schema": {
           "type": "object",
           "properties": {
@@ -52,8 +52,7 @@
         "placements": [
           "placement:your-computer"
         ],
-        "maker": "maker:measure-graphics-on-the-person",
-        "uses_tools": []
+        "maker": "maker:measure-graphics-on-the-person"
       }
     }
   ]

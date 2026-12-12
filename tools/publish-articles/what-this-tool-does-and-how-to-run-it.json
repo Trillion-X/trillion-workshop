@@ -5,7 +5,17 @@
  "records": [
   {
    "payload": {
-    "uses_tools": [],
+    "uses_tools": [
+      "trillion-workshop/ai-readiness",
+      "trillion-workshop/choose-an-answerer",
+      "trillion-workshop/codex-usage-read",
+      "trillion-workshop/content-identity",
+      "trillion-workshop/models-on-this-computer",
+      "trillion-workshop/run-sql-in-my-database",
+      "trillion-workshop/search-everything-with-one-question",
+      "trillion-workshop/ui",
+      "trillion-workshop/workflows"
+    ],
     "kind": "ai-tool-descriptor",
     "id": "tool:read-published-articles",
     "label": "Read the published articles",
@@ -426,7 +436,17 @@
   },
   {
    "payload": {
-    "uses_tools": [],
+    "uses_tools": [
+      "trillion-workshop/ai-readiness",
+      "trillion-workshop/choose-an-answerer",
+      "trillion-workshop/codex-usage-read",
+      "trillion-workshop/content-identity",
+      "trillion-workshop/models-on-this-computer",
+      "trillion-workshop/run-sql-in-my-database",
+      "trillion-workshop/search-everything-with-one-question",
+      "trillion-workshop/ui",
+      "trillion-workshop/workflows"
+    ],
     "kind": "ai-tool-descriptor",
     "id": "tool:read-a-published-article",
     "label": "Read a published article",
@@ -820,7 +840,17 @@
   },
   {
    "payload": {
-    "uses_tools": [],
+    "uses_tools": [
+      "trillion-workshop/ai-readiness",
+      "trillion-workshop/choose-an-answerer",
+      "trillion-workshop/codex-usage-read",
+      "trillion-workshop/content-identity",
+      "trillion-workshop/models-on-this-computer",
+      "trillion-workshop/run-sql-in-my-database",
+      "trillion-workshop/search-everything-with-one-question",
+      "trillion-workshop/ui",
+      "trillion-workshop/workflows"
+    ],
     "kind": "ai-tool-descriptor",
     "id": "tool:read-the-articles-feed",
     "label": "Read the articles feed",
@@ -1220,7 +1250,17 @@
   },
   {
    "payload": {
-    "uses_tools": [],
+    "uses_tools": [
+      "trillion-workshop/ai-readiness",
+      "trillion-workshop/choose-an-answerer",
+      "trillion-workshop/codex-usage-read",
+      "trillion-workshop/content-identity",
+      "trillion-workshop/models-on-this-computer",
+      "trillion-workshop/run-sql-in-my-database",
+      "trillion-workshop/search-everything-with-one-question",
+      "trillion-workshop/ui",
+      "trillion-workshop/workflows"
+    ],
     "kind": "ai-tool-descriptor",
     "id": "tool:plan-a-newsletter-signup",
     "label": "Plan a newsletter signup",
@@ -1660,7 +1700,17 @@
   },
   {
    "payload": {
-    "uses_tools": [],
+    "uses_tools": [
+      "trillion-workshop/ai-readiness",
+      "trillion-workshop/choose-an-answerer",
+      "trillion-workshop/codex-usage-read",
+      "trillion-workshop/content-identity",
+      "trillion-workshop/models-on-this-computer",
+      "trillion-workshop/run-sql-in-my-database",
+      "trillion-workshop/search-everything-with-one-question",
+      "trillion-workshop/ui",
+      "trillion-workshop/workflows"
+    ],
     "kind": "ai-tool-descriptor",
     "id": "tool:plan-a-newsletter-confirmation",
     "label": "Plan a newsletter confirmation",

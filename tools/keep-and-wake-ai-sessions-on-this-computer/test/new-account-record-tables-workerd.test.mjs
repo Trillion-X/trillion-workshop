@@ -26,12 +26,14 @@ import { Miniflare } from 'miniflare';
 import { RECORD_INDEXES, RECORD_MODEL } from '../src/record-engine.mjs';
 
 const root = new URL('..', import.meta.url).pathname;
+// The earlier copies are fixtures whose import paths are written from their own folder, so they resolve from there.
+const fixtures = new URL('./fixtures/', import.meta.url).pathname;
 const { records } = JSON.parse(readFileSync(new URL('./fixtures/new-account-own-records.json', import.meta.url), 'utf8'));
 // The earlier owner: the two files as they were before this change (the fixtures: the current files with this change's lines
 // taken out, which is also 775166f635's record-tables.mjs byte for byte), every other source byte the same as the current road.
 const EARLIER = {
-  'tools/record-log/do-work/record-log-store.mjs': 'record-log-store-before-unused-kinds.mjs',
-  'tools/record-log/do-work/record-tables.mjs': 'record-tables-before-unused-kinds.mjs',
+  'parts/record-log/do-work/record-log-store.mjs': 'record-log-store-before-unused-kinds.mjs',
+  'parts/record-log/do-work/record-tables.mjs': 'record-tables-before-unused-kinds.mjs',
 };
 const earlierSource = path => readFileSync(new URL(`./fixtures/${EARLIER[path]}`, import.meta.url), 'utf8');
 
@@ -40,7 +42,7 @@ async function bundle(road) {
   const result = await build({ stdin: { contents: "export { recordLogStore } from './parts/record-log/do-work/record-log-store.mjs';", resolveDir: root, loader: 'js' },
     bundle: true, format: 'esm', platform: 'browser', write: false, logLevel: 'error',
     plugins: road === 'earlier' ? [{ name: 'earlier-record-tables-owner', setup(builder) {
-      builder.onLoad({ filter: /\/parts\/record-log\/do-work\/record-(log-store|tables)\.mjs$/ }, args => ({ contents: earlier.get(args.path), loader: 'js', resolveDir: root + 'tools/record-log/do-work' }));
+      builder.onLoad({ filter: /\/parts\/record-log\/do-work\/record-(log-store|tables)\.mjs$/ }, args => ({ contents: earlier.get(args.path), loader: 'js', resolveDir: fixtures }));
     } }] : [] });
   return result.outputFiles[0].text;
 }

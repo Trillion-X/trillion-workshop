@@ -5,6 +5,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'node:net';
 import { answerOf, rowOf } from '../../../test-helpers/run-a-row.mjs';
+import { ownAsk } from '../../../test-helpers/tool-closures.mjs';
 import { registerMyNotificationDevice, registerMyLiveActivity, sendNotificationToMyDevices, sendLiveActivityUpdate, myBrowserPushApplicationServerKey, heldNotificationSigningKeys } from '../read-data/device-notifications.mjs';
 import { base64url, makeSigningKey, publicPoint } from '../read-data/web-push.mjs';
 import rows from '../what-this-tool-does-and-how-to-run-it.json' with { type: 'json' };
@@ -132,8 +133,8 @@ test('notification dispatch answers each device, hides addresses, distinguishes 
 test('a sender row takes everything as input and mounts no door', () => {
   for (const id of ['tool:send-notification-to-my-devices', 'tool:send-live-activity-update']) {
     assert.equal(row(id).invoke.records, undefined);
-    assert.equal(JSON.stringify(row(id)).includes('records-door'), false);
-    assert.equal(JSON.stringify(row(id)).includes('records:write'), false);
+    assert.equal(JSON.stringify(ownAsk(row(id))).includes('records-door'), false);
+    assert.equal(JSON.stringify(ownAsk(row(id))).includes('records:write'), false);
   }
 });
 

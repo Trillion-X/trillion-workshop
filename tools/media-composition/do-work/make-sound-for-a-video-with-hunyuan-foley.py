@@ -15,6 +15,9 @@ import json, pathlib, subprocess, sys, time
 import numpy as np
 import soundfile as sf
 import torch
+import sys
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 ap = argparse.ArgumentParser()
 for flag in ('--code', '--weights', '--video', '--prompt', '--dir'):
@@ -70,7 +73,7 @@ try:
     for i, (x, y) in enumerate(wins):
         f = cuts / f'win{i}.mp4'
         if not f.exists():
-            subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-y', '-ss', f'{x:.3f}', '-i', str(pic), '-t', f'{y - x:.3f}',
+            subprocess.run([FFMPEG, '-nostdin', '-v', 'error', '-y', '-ss', f'{x:.3f}', '-i', str(pic), '-t', f'{y - x:.3f}',
                             '-an', '-r', '25', '-c:v', 'libx264', '-crf', '16', '-pix_fmt', 'yuv420p', str(f)], check=True)
 finally:
     if lock:

@@ -14,6 +14,9 @@ V1+V2, overlay.mov placed at the same time, sound.wav added to the cut's sound, 
 (filmcraft_preview.master_loudness). A plain option (spec `plain`) is the base range itself. An option that changes V1
 (edit.scale) is exported by FilmCraft (filmcraft_preview.main), so what you see is what FilmCraft makes."""
 import json, os, shutil, subprocess, sys
+import sys
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -69,7 +72,7 @@ def composite(oid, spec):
     rounds.makedirs(pend)
     raw, dst = os.path.join(pend, f'_scratch-{oid}.mov'), os.path.join(pend, oid + '.mp4')  # per option, so two composites never share a scratch
     BASE, BASE_T0 = base_export()
-    cmd = ['ffmpeg', '-nostdin', '-v', 'error', '-y', '-ss', f'{a - BASE_T0:.4f}', '-t', f'{b - a:.4f}', '-i', BASE]
+    cmd = [FFMPEG, '-nostdin', '-v', 'error', '-y', '-ss', f'{a - BASE_T0:.4f}', '-t', f'{b - a:.4f}', '-i', BASE]
     if spec['edit'].get('overlay'):
         at = placed(rounds.rdir('projects', oid, oid + '.fcproj'))
         out = rounds.odir(oid)
@@ -94,7 +97,7 @@ def composite(oid, spec):
     fc.master_loudness(raw, dst)
     st = spec.get('still_at')
     if st is not None:
-        rounds.run_program(['ffmpeg', '-nostdin', '-v', 'error', '-y', '-ss', f'{st - a:.3f}', '-i', dst, '-frames:v', '1', '-q:v', str(rounds.PLACE['still_qscale']), dst[:-4] + '.jpg'], check=True)
+        rounds.run_program([FFMPEG, '-nostdin', '-v', 'error', '-y', '-ss', f'{st - a:.3f}', '-i', dst, '-frames:v', '1', '-q:v', str(rounds.PLACE['still_qscale']), dst[:-4] + '.jpg'], check=True)
     print(f'{oid}: {dst} (pending)', file=sys.stderr)
     return {'option': oid, 'preview': dst, **({'still': dst[:-4] + '.jpg'} if st is not None else {})}
 

@@ -1,15 +1,15 @@
 {
-  "start_here": "Say to your AI: \"Run tool:hash-content-with-blake3 with text abc, exactly three lowercase letters, and show its identity and byte count.\" For a file instead, grant read access to its Files folder and give the relative path.",
+  "start_here": "Say to your AI: \"Run tool:hash-content-with-blake3 with text abc, exactly three lowercase letters, and show its identity and byte count.\" For bytes instead, give them as base64.",
   "lists": [],
-  "no_lists_because": "This tool reads only the supplied text or granted file and returns its identity; it does not read or keep list rows.",
+  "no_lists_because": "This tool reads only the text or bytes it is given and returns their identity; it does not read or keep list rows.",
   "workflows": [],
   "tools": [
     "tool:hash-content-with-blake3"
   ],
   "instructions": [
-    "1. Choose exactly one input: text for exact UTF-8 bytes, or path for a regular file relative to a granted Files folder. For the file example, put the three bytes abc in sample.txt and grant access to its folder.",
-    "2. Ask your AI to run tool:hash-content-with-blake3 with {\"text\":\"abc\"} or, with the folder granted, {\"path\":\"sample.txt\"}. Do not send both fields. Whitespace and Unicode normalization are not changed.",
-    "3. Read blake3, identity and bytes from the result. Compare identities only when you intend to compare exact bytes. If an input or grant error is returned, correct that input or folder grant and run again. Files are read into memory, so memory use grows with file size."
+    "1. Choose exactly one input: text for exact UTF-8 bytes, or base64 for exact bytes written as standard base64 with its padding, for example the content a Files read returns.",
+    "2. Ask your AI to run tool:hash-content-with-blake3 with {\"text\":\"abc\"} or {\"base64\":\"YWJj\"}. Do not send both fields. Whitespace and Unicode normalization are not changed.",
+    "3. Read blake3, identity and bytes from the result. Compare identities only when you intend to compare exact bytes. If an input error is returned, correct that input and run again. The input is held in memory, so memory use grows with its size."
   ],
   "worked_examples": [
     {
@@ -32,8 +32,8 @@
       "hands_back": "{\"blake3\": \"6437b3ac38465133ffb63b75273a8db548c558465d79db03fd359c6cd5bd9d85\", \"identity\": \"1f:6437b3ac38465133ffb63b75273a8db548c558465d79db03fd359c6cd5bd9d85\", \"bytes\": 3}"
     },
     {
-      "title": "Hash the same bytes from Files",
-      "ask": "Hash sample.txt in the Files folder I granted.",
+      "title": "Hash the same bytes given as base64",
+      "ask": "Hash the bytes YWJj (base64) with BLAKE3.",
       "mcp": {
         "server": "{cli}",
         "tool": "do_one_thing_in_my_account",
@@ -42,12 +42,12 @@
           "input": {
             "tool": "tool:hash-content-with-blake3",
             "input": {
-              "path": "sample.txt"
+              "base64": "YWJj"
             }
           }
         }
       },
-      "given": "The granted folder contains the regular file sample.txt with exactly the bytes abc and no newline.",
+      "given": "The base64 text YWJj is the three bytes abc with no newline.",
       "hands_back": "{\"blake3\": \"6437b3ac38465133ffb63b75273a8db548c558465d79db03fd359c6cd5bd9d85\", \"identity\": \"1f:6437b3ac38465133ffb63b75273a8db548c558465d79db03fd359c6cd5bd9d85\", \"bytes\": 3}"
     }
   ]

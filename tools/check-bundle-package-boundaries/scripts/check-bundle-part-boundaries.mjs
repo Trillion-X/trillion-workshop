@@ -7,7 +7,8 @@
 //
 // Non-negotiable invariants:
 // - A part's public files are its DATA: the `public` list in its `part.json` (a file, or a folder meaning every file
-//   under it), plus `part.json` itself.
+//   under it), the values of its `exports` (the files it offers by name), plus `part.json` itself, as the Workshop's
+//   own count of imports past public files reads them (test-helpers/imports-past-public-files.mjs).
 // - The checker never names a part or a host. A part is any folder under the given parts root that carries a
 //   part.json; a host is anything else in the bundle.
 // - Edges inside one part are never judged. Edges to a file no part owns are never judged.
@@ -48,7 +49,8 @@ function readPublicRoots(partsRoot, name) {
   catch (error) { return { owned: true, error: `${BOUNDARY_FILE} is not readable JSON: ${error.message}` }; }
   if (!Array.isArray(boundary?.public)) return { owned: true, error: `${BOUNDARY_FILE} has no public list` };
   const roots = new Set([BOUNDARY_FILE]);
-  for (const declared of boundary.public) {
+  const offered = boundary.exports && typeof boundary.exports === 'object' && !Array.isArray(boundary.exports) ? Object.values(boundary.exports) : [];
+  for (const declared of [...boundary.public, ...offered]) {
     if (typeof declared !== 'string' || isAbsolute(declared)) continue;
     const segments = declared.split('/').filter(segment => segment && segment !== '.');
     if (!segments.length || segments.includes('..')) continue;

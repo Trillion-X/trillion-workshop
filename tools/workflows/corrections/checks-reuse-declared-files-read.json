@@ -2,9 +2,23 @@
   "recipe": "workflow:make-one-piece-checks",
   "step": "checks#gather",
   "why": "Reuse the original released label and the complete declared shared allowance for probing, lip sync and measurement; carry the exact run binding and do not reset or reduce the allowance.",
+  "source_key": "checks_files_read_correction",
   "files_read": {
     "cap_bytes": 170000000,
     "prefix": "checks"
+  },
+  "stdin_values_added": {
+    "files_labels": {
+      "$kind": "binding",
+      "select": {
+        "from": "input",
+        "path": "files_labels"
+      }
+    },
+    "files_read": {
+      "cap_bytes": 170000000,
+      "prefix": "checks"
+    }
   },
   "original_step_sha256": "9ebfd690f4f2d2f42954a8428aafed7e9459f3c08f3b560bd5e9e8ebd3b13ccb",
   "corrected_step_sha256": "cf79c03b435f7a119617005a9157d752ad20597914fef5136fec28cdb220163c",

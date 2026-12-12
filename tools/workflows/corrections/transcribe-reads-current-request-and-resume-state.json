@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "recipe": "workflow:transcribe-an-owners-recordings",
+  "step": "transcribe",
+  "source_key": "transcription_reads_current_request_and_resume_state",
+  "why": "The transcribe step receives a request file path that recurs for the same recording. Reusing a previous answer skipped reading the current request and resume state, including after the installed tool changed. The transcriber tracks completed and retryable work itself.",
+  "original_step_sha256": "e00afc5b243ddb4b0a7c2fddd345040187869c3ea3b87e52ce3a27158db6f61b",
+  "corrected_step_sha256": "4fcb68a2bbaf67f73fac54b900cc8b97c333e4a7618e54e5db1e91839f309fcf",
+  "changes": [
+    {
+      "path": [
+        "config",
+        "context",
+        "fresh"
+      ],
+      "value_after": true
+    }
+  ]
+}

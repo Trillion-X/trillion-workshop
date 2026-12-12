@@ -4,10 +4,14 @@
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import EmbeddedPostgres from 'embedded-postgres';
-import pg from 'pg';
+import { createRequire } from 'node:module';
 import { runSql } from '../../run-sql-in-my-database/do-work/run-sql.mjs';
 import type { Io, SqlRequest } from '../do-work/merge.ts';
+
+// The PostgreSQL test packages are tool:run-sql-in-my-database's, installed once from its lockfile (as tools/calendar reads them).
+const fromTheSqlTool = createRequire(new URL('../../run-sql-in-my-database/package.json', import.meta.url));
+const EmbeddedPostgres = fromTheSqlTool('embedded-postgres').default ?? fromTheSqlTool('embedded-postgres');
+const pg = fromTheSqlTool('pg');
 
 export type Throwaway = { io: Io; asked: string[]; plain: (database: string, sql: string, params?: unknown[]) => Promise<Record<string, any>[]>; stop: () => Promise<void> };
 
@@ -24,7 +28,10 @@ export async function startThrowaway(databases: string[], { port = 55000 + (proc
     await client.connect();
     try { return (await client.query(sql, params)).rows; } finally { await client.end(); }
   };
-  const ddl = readFileSync(new URL('./owner-database.sql', import.meta.url), 'utf8');
+  // The owner tables, then the views the version layer reads its seeds through (read-data/accepted-versions.sql), as each owner
+  // database holds them.
+  const ddl = readFileSync(new URL('./owner-database.sql', import.meta.url), 'utf8')
+    + readFileSync(new URL('../read-data/accepted-versions.sql', import.meta.url), 'utf8');
   for (const database of databases) {
     await server.createDatabase(database);
     await plain(database, ddl);

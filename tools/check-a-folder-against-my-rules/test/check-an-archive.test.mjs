@@ -44,14 +44,15 @@ const RULE = {
   violation: { unit: { split: '\\n' }, forbidden: [{ pattern: 'import\\.meta\\.url === `file://\\$\\{process\\.argv\\[1\\]\\}`' }] },
   message: 'made up',
 };
+// The line the rule forbids, joined from two parts, so this file never holds it itself (test/a-program-knows-it-is-run-by-any-path).
+const BARE_STARTED_PATH = ['if (import.meta.url === `file:/', '/${process.argv[1]}`) main();\n'].join('');
 const run = (files, extra = {}) => checkAnArchive({ archive: 'https://example.test/a.tar.gz', rules: [RULE], recorded: { known_findings: {} }, ...extra }, async () => tar(files));
 
 test('a commit archive is judged as packed: its shared top folder is dropped and each finding names its line', async () => {
   const deep = `top/${'a'.repeat(60)}/${'b'.repeat(60)}/run.mjs`;
   const answer = await run([
     { name: 'top/tools/fine.mjs', text: 'export const a = 1;\n' },
-    // The line the rule forbids, made from parts, so this file does not hold it itself.
-    { name: deep, text: `const a = 1;\nif (import.meta.url === ${'`file://${process.argv[1]}`'}) main();\n` },
+    { name: deep, text: `const a = 1;\n${BARE_STARTED_PATH}` },
   ]);
   assert.equal(answer.passed, false);
   assert.deepEqual(answer.violations.map((found) => [found.path, found.line]), [[deep.slice('top/'.length), 2]]);
@@ -144,7 +145,7 @@ test('a held token reaches only the archive address\'s own host, and an address 
 });
 
 test('what a run found is one text, the same for the same findings whatever the file count or order, and another for others', async () => {
-  const bad = `if (import.meta.url === ${'`file://${process.argv[1]}`'}) main();\n`;
+  const bad = BARE_STARTED_PATH;
   const one = await run([{ name: 'top/a.mjs', text: bad }, { name: 'top/b.mjs', text: 'export const b = 1;\n' }]);
   const again = await run([{ name: 'top/c.mjs', text: 'export const c = 1;\n' }, { name: 'top/a.mjs', text: bad }, { name: 'top/d.mjs', text: '\n' }]);
   assert.equal(one.found, again.found, 'more files, another order: the same findings');

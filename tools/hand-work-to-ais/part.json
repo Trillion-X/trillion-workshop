@@ -1,5 +1,5 @@
 {
-  "public": [],
+  "public": ["what-this-tool-does-and-how-to-run-it.json", "show/job-run-mount.tsx", "web/src/workspace/job-runs-later.tsx", "web/src/workspace/job-run.tsx"],
   "offers": [
     {
       "kind": "ai-tool-descriptor",

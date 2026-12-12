@@ -13,8 +13,11 @@ import numpy as np
 from PIL import Image
 
 from overlay import events, look, stage
-from overlay.build import Build
+from overlay.build import OPEN_END, Build
 from overlay.lock import render_lock, wait_while  # noqa: F401  (the entry takes the lock from here)
+import sys
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[3] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 
 def sound_events(sounds, library, trim):
@@ -71,7 +74,7 @@ def render(spec, stills=None):
     """spec: the spec object. Returns the answer: what was written."""
     events.bind(Build)
     stage.W, stage.H = spec.get('canvas', (stage.W, stage.H))  # a still slide (a carousel's 1080x1350) draws on its own canvas
-    b = Build(spec)
+    b = Build(spec, stills=bool(stills))
     b.build()
     out = look.FOLDERS['out']
     os.makedirs(out, exist_ok=True)
@@ -102,7 +105,9 @@ def render(spec, stills=None):
     p.stdin.close()
     if p.wait():
         raise SystemExit('overlay encode failed')
-    a = np.asarray(last.getchannel('A'))
+    a = np.array(last.getchannel('A'))
+    for x0, y0, x1, y1 in b.held_to_end:      # a caption held to the end of the picture is meant to be on the last frame: the picture ends with it
+        a[max(0, y0):y1, max(0, x0):x1] = 0
     if (a > 8).sum() > 200:  # synthetic-722e3f7861f5: when the overlay ends, anything still on it vanishes on screen
         ys, xs = np.nonzero(a > 8)
         raise SystemExit(f'{spec["id"]}: the last overlay frame still shows something at [{xs.min()},{ys.min()},{xs.max()},{ys.max()}]; '
@@ -125,11 +130,11 @@ def render(spec, stills=None):
     answer = {'id': spec['id'], 'frames': b.n_frames, 'duration_s': round(dur, 4), 'overlay': ov}
     if labels:
         graph = ';'.join(chains) + ';' + ''.join(labels) + f'amix=inputs={len(labels)}:normalize=0:dropout_transition=0,volume={snd["stem_gain_db"]}dB,apad=whole_len={int(round(dur * 48000))},atrim=0:{dur:.4f}[out]'
-        subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-y'] + inputs + ['-filter_complex', graph, '-map', '[out]', '-c:a', 'pcm_s24le', wav], check=True)
+        subprocess.run([FFMPEG, '-nostdin', '-v', 'error', '-y'] + inputs + ['-filter_complex', graph, '-map', '[out]', '-c:a', 'pcm_s24le', wav], check=True)
         answer['sound'] = wav
         if v and len(labels) > 1:  # effects alone, for measuring them against the voices
             g2 = ';'.join(chains[1:]) + ';' + ''.join(labels[1:]) + f'amix=inputs={len(labels) - 1}:normalize=0:dropout_transition=0,volume={snd["stem_gain_db"]}dB,apad=whole_len={int(round(dur * 48000))},atrim=0:{dur:.4f}[out]'
-            subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-y'] + inputs[2:] + ['-filter_complex', shift_inputs(g2), '-map', '[out]', '-c:a', 'pcm_s24le',
+            subprocess.run([FFMPEG, '-nostdin', '-v', 'error', '-y'] + inputs[2:] + ['-filter_complex', shift_inputs(g2), '-map', '[out]', '-c:a', 'pcm_s24le',
                             os.path.join(out, 'sfx-only.wav')], check=True)
             answer['sfx_only'] = os.path.join(out, 'sfx-only.wav')
     # an element carried off by tear_exit (or slide_out) keeps being a box while it moves: one box per frame from its exit to the frame it
@@ -153,7 +158,10 @@ def render(spec, stills=None):
     json.dump({'id': spec['id'], 'duration_s': round(dur, 4), 'frames': b.n_frames, 'elements': b.log,
                'sounds': [{'kind': k, 't': round(t, 3)} for k, t in sorted(b.sounds, key=lambda x: x[1])],
                'sound_events': placed, 'stem_gain_db': snd['stem_gain_db'],
-               'boxes': [{'id': x[0], 't0': round(x[1], 3), 'box': [round(v, 1) for v in x[3:]]} for x in b.boxes]},
+               # each box with the seconds it is on screen: t0 to t1, t1 left out when it stays to the end (safe_box's open end); a checker
+               # reads which words are up when from here (check-a-rendered-video text), never guesses it from the next box of the same id
+               'boxes': [{'id': x[0], 't0': round(x[1], 3), **({'t1': round(x[2], 3)} if x[2] < OPEN_END else {}), 'box': [round(v, 1) for v in x[3:]]}
+                         for x in b.boxes]},
               open(timeline, 'w'), indent=1)
     answer['timeline'] = timeline
     return answer

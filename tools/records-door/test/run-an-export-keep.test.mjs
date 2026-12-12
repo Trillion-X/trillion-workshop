@@ -8,7 +8,7 @@ import { openSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const RUNNER = new URL('../do-work/run-an-export.mjs', import.meta.url).pathname;
+const RUNNER = new URL('../do-work/run-an-export-into-a-table.mjs', import.meta.url).pathname;
 const dir = tempFolder(join(tmpdir(), 'keep-runner-'));
 const moduleFile = join(dir, 'tool.mjs');
 writeFileSync(moduleFile, `export function decide(input) {

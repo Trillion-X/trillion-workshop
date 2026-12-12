@@ -16,6 +16,7 @@
           "additionalProperties": false,
           "required": ["since_ms"],
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["read-a-folder"],"properties":{"read-a-folder":{"type":"object","description":"Read the files in one folder you choose, and the folders inside it.","required":["folder"],"properties":{"folder":{"type":"string","description":"An existing folder, by its full path"}}}}},
             "since_ms": {"type": "integer", "minimum": 1, "description": "When the boundary changed on this computer, in ms since 1970."},
             "known": {"type": "array", "description": "Each tool and path refused before since_ms, as an earlier answer's known gave it.", "items": {"type": "object", "required": ["tool", "path"], "properties": {"tool": {"type": "string"}, "path": {"type": "string"}}}},
             "baseline_days": {"type": "integer", "minimum": 1, "maximum": 30, "description": "How many days before since_ms are read for known when it is not given. Default 7."},

@@ -1,5 +1,5 @@
-import { decodeDockFit, decodeDockPoint, decodeDockSeam, type DockFit, type DockPoint, type DockSeam } from '../../ui/show/dockable-placement/dockable-placement';
-import sidebarSize from './sidebar-size.json';
+import { decodeDockFit, decodeDockPoint, decodeDockSeam, type DockFit, type DockPoint, type DockSeam } from '../../ui/show/dockable-placement/dockable-placement.ts';
+import sidebarSize from './sidebar-size.json' with { type: 'json' };
 
 export type SidebarPosition = 'left' | 'right' | 'top' | 'bottom';
 export type SidebarDockState = 'docked' | 'floating';

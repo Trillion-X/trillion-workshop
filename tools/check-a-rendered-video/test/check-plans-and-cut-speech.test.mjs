@@ -27,7 +27,8 @@ test('each row runs its script from this folder and packs what the script import
     assert.ok(row, `${id} is a row of this folder`);
     assert.equal(row.invoke.kind, 'on-your-computer');
     assert.ok(row.invoke.run.startsWith(`python3 tools/check-a-rendered-video/${script} `), row.invoke.run);
-    const packed = row.invoke.files.package_files.flatMap(spec => spec.paths.map(path => join(tools, spec.package, path)));
+    // a tool's own files; an npm package item (the ffmpeg runner's @noble/hashes) is laid from node_modules
+    const packed = row.invoke.files.package_files.filter(spec => spec.package).flatMap(spec => spec.paths.map(path => join(tools, spec.package, path)));
     for (const file of packed) assert.ok(existsSync(file), `${file} exists`);
     assert.ok(packed.includes(join(folder, script)), `${id} packs ${script}`);
     assert.ok(packed.includes(join(folder, 'do-work', 'speech_reading.py')), `${id} packs speech_reading.py`);

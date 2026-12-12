@@ -10,6 +10,9 @@
 //    (an input that does not ask for inputs is refused); a database
 //    addresses: {"PIN/NAME": address} the address a road reaches its server by (default the server's name); no_server: ["PIN/NAME" whose
 //    login may not read the server's identifier]; slow: {"PIN/NAME": ms} a road that answers that much later;
+//    answers_after: {"PIN/NAME": "PIN/NAME"} a road that answers only once the other named road has answered, and then at least twice as
+//    long after FAKE_OP_SINCE (the time the test began asking, epoch ms) as that road took, plus half a second: so the caller measures
+//    it more than twice as slow whatever the machine's load (the answered road writes {answered: "PIN/NAME", at} to the log);
 //    reply_limit: the most bytes one statement's rows may take as JSON (a statement over it is answered {error: 'reply_too_large'})
 //    and keeps nothing of an insert (every call ends in a rollback); a row's then_text is what it holds once it has been listed (a row changed while it is read)
 // Each SQL statement is recognised by its first words, as read-stored-rows.mjs sends them; every call is appended to the log
@@ -43,6 +46,14 @@ if (method === 'wake:list') {
     const [server, db] = where.split('/');
     const slow = (world.slow ?? {})[`${pin}/${name}`];
     if (slow) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, slow);
+    const waitsFor = (world.answers_after ?? {})[`${pin}/${name}`];
+    const answered = () => readFileSync(process.env.FAKE_OP_LOG, 'utf8').trim().split('\n').map(line => JSON.parse(line)).find(line => line.answered === waitsFor);
+    for (const until = Date.now() + 60000; waitsFor && !answered() && Date.now() < until;) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+    if (waitsFor && answered()) {
+      const since = Number(process.env.FAKE_OP_SINCE), at = answered().at;
+      const rest = 2 * at - since + 500 - Date.now();
+      if (rest > 0) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, rest);
+    }
     const rows = input.input.statements.map(({ sql, params }) => {
       if (sql.startsWith('select inet_server_addr()')) return { rows: [{ address: (world.addresses ?? {})[`${pin}/${name}`] ?? server, port: 5432, database: db }] };
       if (sql.startsWith('select system_identifier')) return (world.no_server ?? []).includes(`${pin}/${name}`) ? { error: 'permission denied for function pg_control_system' } : { rows: [{ server: `id-${server}` }] };
@@ -66,7 +77,7 @@ if (method === 'wake:list') {
       else if (sql.startsWith('with r as')) {
         // The keyset page: rows after params[0] in recipe order while the costs before a row are under the budget (the first row always); only the first listing of the database sees the text before the change.
         const listed = readFileSync(process.env.FAKE_OP_LOG, 'utf8').trim().split('\n').map(line => JSON.parse(line)).filter(first).length;
-        const rest = [...database.rows].sort((a, b) => (a.recipe < b.recipe ? -1 : 1)).filter(row => params[0] === null || row.recipe > params[0]);
+        const rest = [...database.rows].sort((a, b) => (a.recipe < b.recipe ? -1 : 1)).filter(row => (params[0] === null || row.recipe > params[0]) && (params[2] === null || params[2].includes(row.recipe)));
         const page = [];
         let before = 0;
         for (const row of rest) {
@@ -77,7 +88,7 @@ if (method === 'wake:list') {
         }
         if (page.length) page.forEach(row => { row.more = page.length < rest.length; });
         answer = { rows: page };
-      } else if (sql.startsWith('select md5')) answer = { rows: database.rows.filter(row => params[0].includes(md5(after(row)))).map(row => ({ md5: md5(after(row)), body: after(row) })) };
+      } else if (sql.startsWith('select md5')) answer = { rows: database.rows.filter(row => (params[1] === null || params[1].includes(row.recipe)) && params[0].includes(md5(after(row)))).map(row => ({ md5: md5(after(row)), body: after(row) })) };
       else if (sql.startsWith('select substr')) answer = { rows: database.rows.filter(row => row.recipe === params[0]).map(row => ({ body: [...after(row)].slice(params[1] - 1, params[1] - 1 + params[2]).join('') })) };
       if (answer) {
         // What one door message carries (the real one is three times this: a session answers its rows twice, the text copy escaped again).
@@ -87,5 +98,6 @@ if (method === 'wake:list') {
       return { error: `the stand-in does not know ${sql}` };
     });
     say({ exit_code: 0, result: { rows } });
+    if (Object.values(world.answers_after ?? {}).includes(`${pin}/${name}`)) appendFileSync(process.env.FAKE_OP_LOG, `${JSON.stringify({ answered: `${pin}/${name}`, at: Date.now() })}\n`);
   }
 }

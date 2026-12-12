@@ -137,7 +137,8 @@
     "show/progressive-document.css",
     "read-data/browser-chrome-colour.mjs",
     "read-data/resolve-chosen-screen-look.ts",
-    "read-data/see-through.ts"
+    "read-data/see-through.ts",
+    "read-data/page-look.mjs"
   ],
   "imported_by": [
     "Trillion-X/trillion-apps"
@@ -174,6 +175,46 @@
           "material_target": "component:trillion-look-over-the-day",
           "route_paths": [
             "/look-over-the-day"
+          ],
+          "actions": []
+        }
+      }
+    },
+    {
+      "kind": "ai-tool-descriptor",
+      "id": "tool:screen-look",
+      "listed_on": "2026-10-05T17:00:00Z",
+      "label": "Look",
+      "job": "How Trillion looks and how its panes size and snap.",
+      "description": "How Trillion looks and how its panes size and snap.",
+      "status": "active",
+      "maker": "maker:trillion",
+      "licence_class": "licence:maker-own",
+      "screen": {
+        "kind": "app-entry",
+        "entry": "guide",
+        "icon": "Palette",
+        "surface": {
+          "id": "trillion.look",
+          "surface_id": "trillion.look",
+          "kind": "placeable-surface",
+          "sidebar_settings": {
+            "remove_from_list": false,
+            "move_between_lists": false
+          },
+          "sidebar_collection": "settings",
+          "order": 119,
+          "surface_input": {
+            "screen": "look"
+          },
+          "placement_labels": [
+            "trillion"
+          ],
+          "placement_order_key": "000000119:trillion.look",
+          "wrap_material": false,
+          "material_target": "component:trillion-guide",
+          "route_paths": [
+            "/look"
           ],
           "actions": []
         }

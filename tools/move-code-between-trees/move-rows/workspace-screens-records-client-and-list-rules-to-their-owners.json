@@ -1,0 +1,70 @@
+{
+  "id": "move:workspace-screens-records-client-and-list-rules-to-their-owners",
+  "about": "The page's records client (the store every screen reads records through, its sources, writes, change feed, history, leader tab and live room) moves from the retired workspace app to tool:records-door, whose job is reaching records, and list-rules moves to tool:keep-lists-of-rows, whose job is keeping lists of rows. The #workspace-records and #workspace-list-rules names point at the new homes; each owner names the moved files public in its part.json and records-door declares its page-once files in its own workspace_pages. 33-A C2 (Dec 8 2026, dec8-d4).",
+  "moves": [
+    {
+      "from": "tools/workspace-screens/web/src/workspace/records.ts",
+      "to": "tools/records-door/show/records.ts"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/records-source.ts",
+      "to": "tools/records-door/show/records-source.ts"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/record-cache.json",
+      "to": "tools/records-door/show/record-cache.json"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/record-places.json",
+      "to": "tools/records-door/show/record-places.json"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/startup-records.mjs",
+      "to": "tools/records-door/show/startup-records.mjs"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/live-room.ts",
+      "to": "tools/records-door/show/live-room.ts"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/live-room.json",
+      "to": "tools/records-door/show/live-room.json"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/store-changes.ts",
+      "to": "tools/records-door/show/store-changes.ts"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/store-change-reads.json",
+      "to": "tools/records-door/show/store-change-reads.json"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/record-history.ts",
+      "to": "tools/records-door/show/record-history.ts"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/tab-leader.ts",
+      "to": "tools/records-door/show/tab-leader.ts"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/quiet-writes.ts",
+      "to": "tools/records-door/show/quiet-writes.ts"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/quiet-writes.json",
+      "to": "tools/records-door/show/quiet-writes.json"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/record-depends.mjs",
+      "to": "tools/records-door/show/record-depends.mjs"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/list-rules.ts",
+      "to": "tools/keep-lists-of-rows/show/workspace/list-rules.ts"
+    }
+  ],
+  "names": {
+    "#workspace-records": "tools/records-door/show/records.ts",
+    "#workspace-list-rules": "tools/keep-lists-of-rows/show/workspace/list-rules.ts"
+  }
+}

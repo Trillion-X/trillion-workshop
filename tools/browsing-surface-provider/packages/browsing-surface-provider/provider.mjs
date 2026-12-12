@@ -38,6 +38,8 @@
 // =============================================================================
 
 import { captureDomSnapshot } from './dom-snapshot-contract.mjs';
+// Every Chromium this computer starts takes the shared quiet switches, so macOS never asks for the login keychain.
+import quietSwitches from '../../../headless-browser/quiet-switches.json' with { type: 'json' };
 
 const SURFACE_TAG = 'bitfield-browsing-surface'; // stable production tag
 const READY_EVENT = 'bitfield-browsing-surface-ready';
@@ -428,7 +430,7 @@ export function buildBrowserProcessSessionStartRequest(config, origin) {
     operation: 'start_session',
     descriptor: {
       process: {
-        argv: [browserRuntimeAlias, ...mode, `--remote-debugging-address=0.0.0.0`, `--remote-debugging-port=${DEVTOOLS_PROVIDER_PORT}`, `--remote-allow-origins=${origin}`, `--user-data-dir=${profile}`, `--disk-cache-dir=${profile}/cache`, '--no-first-run', '--no-default-browser-check', '--disable-sync', ...(config.muteAudio ? ['--mute-audio'] : []), '--hide-scrollbars', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-blink-features=AutomationControlled', '--disable-features=CalculateNativeWinOcclusion', 'about:blank'],
+        argv: [browserRuntimeAlias, ...mode, `--remote-debugging-address=0.0.0.0`, `--remote-debugging-port=${DEVTOOLS_PROVIDER_PORT}`, `--remote-allow-origins=${origin}`, `--user-data-dir=${profile}`, `--disk-cache-dir=${profile}/cache`, '--no-first-run', '--no-default-browser-check', '--disable-sync', ...(config.muteAudio ? ['--mute-audio'] : []), '--hide-scrollbars', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-blink-features=AutomationControlled', '--disable-features=CalculateNativeWinOcclusion', ...quietSwitches.switches, 'about:blank'],
         cwd: null, timeout_ms: config.sessionTimeoutMs, termination_grace_ms: 5_000,
         expected_termination: null, env: {}, inputs: [], input_trees: [], outputs: [],
         private_volume: { name: browserPrivateVolume },

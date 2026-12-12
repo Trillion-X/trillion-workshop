@@ -8,7 +8,7 @@ import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'do-work'))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_checks import Base, add_audio, moving, write_video, limits  # noqa: E402
-from rendercheck import sfx  # noqa: E402
+from rendercheck import delivered_effects  # noqa: E402
 from rendercheck.ctx import Context  # noqa: E402
 from rendercheck.checks import filler_words  # noqa: E402
 
@@ -84,9 +84,9 @@ class Prepend(Base):
         write_video(self.path('long.mp4'), moving(240))
         add_audio(self.path('long.mp4'), np.zeros(16000 * 10, np.float32))
         spec = {'edit': {'preview': [0, 5]}}
-        self.assertIsNotNone(sfx.base_audio(Context(self.path('p.mp4'), {**spec, 'sound_base': 'base.mp4'}, limits())))
-        self.assertIsNone(sfx.base_audio(Context(self.path('p.mp4'), {**spec, 'sound_base': 'long.mp4'}, limits())))
-        self.assertIsNone(sfx.base_audio(Context(self.path('p.mp4'), spec, limits())))
+        self.assertIsNotNone(delivered_effects.base_audio(Context(self.path('p.mp4'), {**spec, 'sound_base': 'base.mp4'}, limits())))
+        self.assertIsNone(delivered_effects.base_audio(Context(self.path('p.mp4'), {**spec, 'sound_base': 'long.mp4'}, limits())))
+        self.assertIsNone(delivered_effects.base_audio(Context(self.path('p.mp4'), spec, limits())))
 
     def test_a_base_export_is_not_used_for_a_stitched_video(self):
         cfg = limits()
@@ -94,8 +94,8 @@ class Prepend(Base):
         write_video(self.path('base.mp4'), still(120))
         add_audio(self.path('base.mp4'), np.zeros(16000 * 5, np.float32))
         write_video(self.path('p.mp4'), still(120))
-        self.assertIn('base export', sfx.base_audio(Context(self.path('p.mp4'), {'edit': {'preview': [0, 5]}}, cfg))[1])
-        self.assertIsNone(sfx.base_audio(Context(self.path('p.mp4'), {'edit': {'preview': [0, 5], 'prepend': PREPEND}}, cfg)))
+        self.assertIn('base export', delivered_effects.base_audio(Context(self.path('p.mp4'), {'edit': {'preview': [0, 5]}}, cfg))[1])
+        self.assertIsNone(delivered_effects.base_audio(Context(self.path('p.mp4'), {'edit': {'preview': [0, 5], 'prepend': PREPEND}}, cfg)))
 
     def test_a_plain_sibling_named_by_the_limits_is_the_sound_base(self):
         cfg = limits()
@@ -103,8 +103,8 @@ class Prepend(Base):
         for name in ('m1-2.mp4', 'm1-0.mp4'):
             write_video(self.path(name), still(120))
             add_audio(self.path(name), np.zeros(16000 * 5, np.float32))
-        self.assertIn('plain sibling m1-0.mp4', sfx.base_audio(Context(self.path('m1-2.mp4'), {'edit': {'preview': [0, 5]}}, cfg))[1])
-        self.assertIsNone(sfx.base_audio(Context(self.path('m1-2.mp4'), {'edit': {'preview': [0, 5]}}, limits())))
+        self.assertIn('plain sibling m1-0.mp4', delivered_effects.base_audio(Context(self.path('m1-2.mp4'), {'edit': {'preview': [0, 5]}}, cfg))[1])
+        self.assertIsNone(delivered_effects.base_audio(Context(self.path('m1-2.mp4'), {'edit': {'preview': [0, 5]}}, limits())))
 
     def test_the_overlay_is_found_by_the_limits_overlay_globs(self):
         os.makedirs(self.path('videos'))

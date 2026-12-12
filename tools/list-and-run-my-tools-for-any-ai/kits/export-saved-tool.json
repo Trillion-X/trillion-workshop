@@ -1,0 +1,42 @@
+{
+  "drafted_from": "tool:export-saved-tool's own row (its words, input schema and output schema) and the README of tools/list-and-run-my-tools-for-any-ai (Export from another database computer); the drafter ran here and named the start line and the worked example as the gaps, which these fill from that row",
+  "start_here": "Say to your AI: \"Copy my saved tool tool:echo-test into my project's tools folder.\" It reads the saved row from your database, then hands the tool its id, descriptor, fingerprint and archive.",
+  "no_lists_because": "It names no list of yours: it takes one saved row's exact archive and answers with the folder it wrote, and keeps no row.",
+  "lists": [],
+  "workflows": [],
+  "tools": [
+    "tool:export-saved-tool"
+  ],
+  "instructions": [
+    "1. Save the tool first with tool:save-tool, then read its current saved row from the database that holds it: tool_id, descriptor, fingerprint and the base64 archive.",
+    "2. Say to your AI which folder of tools inside your private place the tool goes into. It grants change-a-folder to that folder only.",
+    "3. Read the answer: the tool id, the fingerprint, the BLAKE3 identity of the written folder and the folder itself. A refusal names the problem in plain words (an archive that does not match its fingerprint, or a folder that already exists); it never replaces an existing folder.",
+    "4. List and run the tool from its new folder before you rely on it. Export does not publish a listing, grant a credential or register the place."
+  ],
+  "worked_examples": [
+    {
+      "title": "Copy a saved tool into a private tools folder",
+      "ask": "Copy my saved tool tool:echo-test into my project's tools folder.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "address": "@tools",
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:export-saved-tool",
+            "input": {
+              "tool_id": "tool:echo-test",
+              "fingerprint": "the fingerprint of the saved row, beginning 1f:",
+              "descriptor": "the saved row's descriptor",
+              "bytes_base64": "the saved row's archive, base64"
+            }
+          }
+        }
+      },
+      "given": "The saved row of tool:echo-test (its descriptor, fingerprint and archive) and a granted folder of tools in the private place",
+      "hands_back": "The tool id tool:echo-test, its fingerprint, files_blake3 (the BLAKE3 identity of the written folder) and the folder it wrote."
+    }
+  ],
+  "workflow": null
+}

@@ -9,7 +9,6 @@
     "../../trillion-x/tools/shared-code/crates/shared-slot-batches",
     "../../trillion-x/tools/shared-code/crates/slot-protocol",
     "../../trillion-x/tools/workflows/crates/journal-ast",
-    "../../trillion-x/tools/workflows/crates/workflow-component",
     "../../trillion-x/tools/workflows/crates/workflow-core",
     "../../trillion-x/tools/workflows/crates/workflow-engine",
     "composition-scene-renderer/crates/composition-engine",
@@ -20,21 +19,20 @@
     "screen-arrangement/crates/screen-arrangement"
   ],
   "source_files": [],
-  "fingerprint": "4b46278bde75d23bc9088d0ff2ccfa57ad32cc7c0c77600e064ed9cc11554cee",
+  "fingerprint": "b2b11b2a85710fe91b8616586ac9bee852d197be4cf8031b4485eb2ce88d7987",
   "workspace_commits": {
-    "../../trillion-x/tools/shared-code/crates": "9d62a27f4b086519cff98cb5fc7659d8a82e1890",
-    "../../trillion-x/tools/workflows/crates": "9d62a27f4b086519cff98cb5fc7659d8a82e1890"
+    "../../trillion-x/tools/shared-code/crates": "fda16826a2957cc30ab7a4d4d7248277e40a1ff7",
+    "../../trillion-x/tools/workflows/crates": "fda16826a2957cc30ab7a4d4d7248277e40a1ff7"
   },
   "files": {
     "held-values/http_client.js": "b943aae9882afe502dc46d8c135ccddb649512a49e6af0849e3428b8184ecb83",
     "held-values/http_client_bg.wasm": "28c1d786de6dbb9b2563d3dea9ac021528e64a06bcbdcd259b963bd83c43d0fa",
-    "workflow-engine/workflow_engine.js": "25f550b7ee4acca311e682bc2e635f2cce4cbecef6522a1f3481083582423f5c",
-    "workflow-engine/workflow_engine_bg.wasm": "40cae41b33c941fa5b04b9cdb04d9c350a024d75ba5f02d727ef1c59ee723735",
+    "workflow-engine/workflow_engine.js": "57675ed79479e622cb2a5624de8840a3f45b6c07549fd9e6e23307bb6bbc154c",
+    "workflow-engine/workflow_engine_bg.wasm": "93bc9471b5591785e546fe52d35552a770bdc1e36bcdde90bcf8b64e2baba79d",
     "screen-arrangement/screen_arrangement.js": "fdba8dd41246d911f133d038775ae1a564d22dac551e6ba54db757bdc3e1e573",
     "screen-arrangement/screen_arrangement_bg.wasm": "fe021c7de8ab0c6db1c8c9256b92e921f1cff8a9a7c261cdae6c0a6c09835ead",
     "composition-engine/composition_engine.wasm": "0477248d5000e3ef65734dc7d8176919445e8c88e0c3ef73681f4b782fcf9090",
     "composition-engine/composition_engine.js": "e77c96be89e4b4c3286febf0c83952300200a89b103b953153c773ae41c462f4",
-    "composition-engine/composition_engine_bg.wasm": "3a6d13f950dae10b64cc9c85ed955f755806f91353ceae27b43d966bcff68918",
-    "workflow-component/workflow_component.wasm": "db1775ccf12decd8ed32171b21da8797a34e8fccc5de1394db44bddcab65ecf4"
+    "composition-engine/composition_engine_bg.wasm": "3a6d13f950dae10b64cc9c85ed955f755806f91353ceae27b43d966bcff68918"
   }
 }

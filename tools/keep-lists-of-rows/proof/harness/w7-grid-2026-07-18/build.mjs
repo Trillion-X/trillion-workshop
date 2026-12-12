@@ -23,6 +23,9 @@ const outDir = join(here, 'out');
 const stateDir = join(here, 'state');
 mkdirSync(outDir, { recursive: true });
 
+// Every Chromium this computer starts takes the shared quiet switches, so macOS never asks for the login keychain.
+const QUIET = JSON.parse(readFileSync(resolve(here, '../../../../headless-browser/quiet-switches.json'), 'utf8')).switches;
+
 const SHELL = '/Users/example/Library/Caches/ms-playwright/chromium_headless_shell-1228/chrome-headless-shell-mac-arm64/chrome-headless-shell';
 
 const PROOF = resolve('/Users/example/dev/ai-command-center/notes/projects/packages-and-package-sets/visual-database/plans/2026-07-18-editable-grid-and-formula-columns/proof');
@@ -137,7 +140,7 @@ for (const s of surfaces) {
   execFileSync(
     SHELL,
     [
-      '--headless', '--disable-gpu', '--no-sandbox', '--hide-scrollbars',
+      '--headless', ...QUIET, '--disable-gpu', '--no-sandbox', '--hide-scrollbars',
       '--force-color-profile=srgb', '--default-background-color=00000000',
       `--window-size=${s.w},${s.h}`,
       '--virtual-time-budget=7000',
@@ -150,7 +153,7 @@ for (const s of surfaces) {
   const dumpedDom = execFileSync(
     SHELL,
     [
-      '--headless', '--disable-gpu', '--no-sandbox',
+      '--headless', ...QUIET, '--disable-gpu', '--no-sandbox',
       '--virtual-time-budget=7000', '--dump-dom', `file://${htmlPath}`,
     ],
     { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },

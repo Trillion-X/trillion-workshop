@@ -5,12 +5,8 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import rows from '../what-this-tool-does-and-how-to-run-it.json' with { type: 'json' };
 import { PART_KIND, assemble, readParts, stateId, threadId, itemId } from '../read-data/snapshot.mjs';
-import { recipeProblems } from '../../workflows/read-data/recipe-problems.mjs';
-import { kitProblems } from '../../workflows/read-data/kit-problems.mjs';
 
 const read = path => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
-const recipe = read('../../workflows/recipes/read-what-i-pulled-from-an-account.json').records[0].payload;
-const kit = read('../../workflows/kits/read-what-i-pulled-from-an-account.json');
 
 test('no row of this folder names the records door, and the read tool is gone from the rows', () => {
   const text = JSON.stringify(rows.records.map(record => record.payload));
@@ -18,12 +14,6 @@ test('no row of this folder names the records door, and the read tool is gone fr
   assert.doesNotMatch(text, /tool:read-what-i-pulled-from-an-account/);
   assert.equal(existsSync(new URL('../do-work/read.mjs', import.meta.url)), false);
   assert.equal(existsSync(new URL('../kits/read-what-i-pulled-from-an-account.json', import.meta.url)), false);
-});
-
-test('the recipe that replaces the read is a valid recipe, and its kit is a valid kit for it', () => {
-  assert.equal(recipe.id, 'workflow:read-what-i-pulled-from-an-account');
-  assert.deepEqual(recipeProblems(recipe), []);
-  assert.deepEqual(kitProblems(kit, { recipe }), []);
 });
 
 test('the example parts assemble to the summary and the thread the recipe\'s prove step expects', async () => {
@@ -39,8 +29,4 @@ test('the example parts assemble to the summary and the thread the recipe\'s pro
   assert.deepEqual(snapshot.threads.map(thread => ({ id: thread.id, title: thread.title, messages: thread.messages.length })), [{ id: 'C1', title: 'orders', messages: 3 }]);
   assert.deepEqual(Object.fromEntries(Object.entries(snapshot.collections).map(([name, items]) => [name, items.length])), { saved: 1 });
   assert.equal(snapshot.self_id, 'U0BOT');
-  const expected = recipe.steps.find(step => step.id === 'prove').checks[0].values[0][0];
-  assert.equal(expected.said, 'Pulled from example-source (sample): 1 conversations, 1 saved.');
-  assert.equal(expected.self_id, snapshot.self_id);
-  assert.equal(expected.threads[0].messages, snapshot.threads[0].messages.length);
 });

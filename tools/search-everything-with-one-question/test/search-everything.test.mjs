@@ -86,7 +86,11 @@ test('the rows declare the records and files they are handed, no store right, no
       assert.equal(row.invoke.records, undefined, `${id} is handed no door`);
       assert.equal(row.invoke.run[1], '/opt/workflows/do-work/run-a-function.mjs', `${id} runs the function runner`);
       assert.ok(row.invoke.files.package_files.every(files => files.package !== 'records-door'), `${id} does not pack the records door`);
-      assert.ok(!(reached[id] ?? []).some(item => item.package === 'records-door'), `${id} does not reach the records door when it runs`);
+      // The function runner itself carries the large-file road for every row it runs (workflows read-data/host-actions.mjs
+      // keepInRawPieces, 36903502d): records-door's raw-pieces.mjs and large-file.json, written through the run's own files
+      // right. Nothing else of the records door is reached.
+      const road = ['read-data/large-file.json', 'read-data/raw-pieces.mjs'];
+      assert.ok(!(reached[id] ?? []).some(item => item.package === 'records-door' && item.paths.some(path => !road.includes(path))), `${id} does not reach the records door when it runs`);
     }
   }
   const sample = rowOf('tool:search-everything-with-one-question').verify.find(check => check.kind === 'sample-run');

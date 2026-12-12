@@ -42,7 +42,7 @@ def spec_findings(ctx):
             continue
         beyond = {s: round(v - (mx if s in ('left', 'right') else my)) for s, v in bad.items()}
         t0 = ctx.element_start(ev)
-        at = ctx.overlay_t0 + t0 if t0 is not None and ctx.overlay_t0 is not None else None
+        at = ctx.overlay_t0 + t0 if t0 is not None else None
         side_txt = ', '.join(f'{s} {v}px into the margin' + (f' ({beyond[s]}px past the frame edge)' if beyond[s] > 0 else '')
                              for s, v in bad.items())
         status = 'FAIL' if any(v > 0 for v in beyond.values()) else 'WARN'
@@ -92,7 +92,7 @@ def alpha_findings(ctx):
         if series['bottom'][i] > 0:
             gap['bottom'][i] = int(np.argmax(m[h - my:, :][::-1].any(axis=1)))
     out = []
-    t0 = ctx.overlay_t0 or 0.0
+    t0 = ctx.overlay_t0
     scale = fw / w
     tol = c['edge_tolerance_px'] / scale
     edge = {s: gap[s] <= tol for s in SIDES}

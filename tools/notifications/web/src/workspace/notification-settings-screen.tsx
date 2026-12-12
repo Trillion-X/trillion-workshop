@@ -24,8 +24,8 @@ import { Button, Card, Container, InlineEditText, Switch, SwitchMatrix, Text } f
 import { loadScreen } from '../../../../ui/show/screen-state';
 import { mountReactSurface } from '../../../../ui/show/react-surface-mount';
 import { notify } from '../../../../ui/show/coss/notifications';
-import { postJson, readJson } from './api';
-import { refusal } from './failure';
+import { postJson, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { ShowRulesSettings } from './show-rules-settings';
 
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';

@@ -1,25 +1,21 @@
 // The screen entries named by the Write, board and media-editor rows must bundle for the browser. The page bundles a
-// screen's entry file with esbuild for the browser platform, and resolves the page's own import map: `#workspace*` is
-// tools/workspace-screens/web/src/workspace and `trillion-workshop/<path>` is this Workshop. A node-only import (node:url,
+// screen's entry file with esbuild for the browser platform, and resolves the page's own import map: `#workspace*` as
+// the page builder does (test-helpers/page-builder-names.mjs) and `trillion-workshop/<path>` as this Workshop. A node-only import (node:url,
 // node:fs) or a relative import of a file that moved fails here, so a screen cannot ship with a dangling import.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { build } from 'esbuild';
+import { esbuildPageBuilderNames } from '../test-helpers/page-builder-names.mjs';
 
 const root = new URL('..', import.meta.url).pathname;
-const pageWorkspace = join(root, 'tools/workspace-screens/web/src/workspace');
-
+// The page's own names (#workspace-records, #workspace/*, #workspace-list-rules) resolve as the page builder resolves them,
+// read from the package.json files that declare them; `trillion-workshop/<path>` is this Workshop.
 const pageImportMap = {
   name: 'page-import-map',
   setup(builder) {
-    builder.onResolve({ filter: /^#workspace/ }, (args) => {
-      if (args.path === '#workspace-records') return { path: join(pageWorkspace, 'records.ts') };
-      if (args.path === '#workspace-list-rules') return { path: join(pageWorkspace, 'list-rules.ts') };
-      const match = args.path.match(/^#workspace\/(.*)$/);
-      return match ? { path: join(pageWorkspace, match[1]) } : undefined;
-    });
     builder.onResolve({ filter: /^trillion-workshop\// }, (args) => ({ path: join(root, args.path.slice('trillion-workshop/'.length)) }));
+    esbuildPageBuilderNames.setup(builder);
   },
 };
 

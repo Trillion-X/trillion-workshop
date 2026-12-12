@@ -1,0 +1,318 @@
+{
+  "recipe": "workflow:make-one-piece-edit",
+  "source_key": "edit_steps_declare_nothing_about_what_made_a_file",
+  "why": "Brian, 8:44 PM CST Dec 9 2026: \"the aiagen tor a human or a racon shoudlnt avhe tomaualy declare whtat htey did that is the abusrd part\". What made a file is recorded by the tool that makes it (<file>.made-from.json, Workshop content-identity made-from writer) and the keeper (keep_a_handed_cut.py) reads it; no step asks its actor to declare `derived` (workflow:make-a-correction-hold-everywhere rule nobody-declares-what-made-a-file).",
+  "steps": [
+    {
+      "step": "edit",
+      "original_step_sha256": "c1f501bd941a8b436534e2901e2bf7a19e38defb723e12c64d32925f4805f9cc",
+      "corrected_step_sha256": "b0dbce658af65952184dfb1828f23ad6674bddaf04ab485638b1cc447a4ac61f",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "text_before": " Answer derived: one entry per source the edit names that is not an original Files holds (a crop, a clip cut from a take, a said line, a drawn label, an overlay), with path as the edit names it and made_from {tool, recipe, from}: the tool or workflow that makes it, the recipe it was made with, and the identities of the originals it is made from. Its bytes do not go to Files; the keep records made_from in the version so any computer remakes it, and refuses by name a source that is neither an original in Files nor in derived.",
+          "text_after": ""
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "submit",
+            "properties",
+            "derived"
+          ],
+          "value_before": {
+            "description": "Each source of the edit that is not an original in Files, with the recipe and tool that make it from originals",
+            "items": {
+              "properties": {
+                "made_from": {
+                  "properties": {
+                    "from": {
+                      "items": {
+                        "pattern": "^1f:[0-9a-f]{64}$",
+                        "type": "string"
+                      },
+                      "minItems": 1,
+                      "type": "array"
+                    },
+                    "recipe": {},
+                    "tool": {
+                      "pattern": "^(tool|workflow):.+",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "tool",
+                    "recipe",
+                    "from"
+                  ],
+                  "type": "object"
+                },
+                "path": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path",
+                "made_from"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": " Answer derived: one entry per source the edit names that is not an original Files holds (a crop, a clip cut from a take, a said line, a drawn label, an overlay), with path as the edit names it and made_from {tool, recipe, from}: the tool or workflow that makes it, the recipe it was made with, and the identities of the originals it is made from. Its bytes do not go to Files; the keep records made_from in the version so any computer remakes it, and refuses by name a source that is neither an original in Files nor in derived.",
+          "text_after": ""
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "derived"
+          ],
+          "value_before": {
+            "description": "Each source of the edit that is not an original in Files, with the recipe and tool that make it from originals",
+            "items": {
+              "properties": {
+                "made_from": {
+                  "properties": {
+                    "from": {
+                      "items": {
+                        "pattern": "^1f:[0-9a-f]{64}$",
+                        "type": "string"
+                      },
+                      "minItems": 1,
+                      "type": "array"
+                    },
+                    "recipe": {},
+                    "tool": {
+                      "pattern": "^(tool|workflow):.+",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "tool",
+                    "recipe",
+                    "from"
+                  ],
+                  "type": "object"
+                },
+                "path": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path",
+                "made_from"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        }
+      ]
+    },
+    {
+      "step": "edit#again",
+      "original_step_sha256": "291861f73c5eca1636886896dc3b177aa2afe529c7287c1ea05efde13630c67f",
+      "corrected_step_sha256": "1a4cc9ce1fa395c87fe89bd9c8ee24fd71cbff0cf238402a0ab0657a8beb95ea",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "text_before": " Answer derived: one entry per source the edit names that is not an original Files holds (a crop, a clip cut from a take, a said line, a drawn label, an overlay), with path as the edit names it and made_from {tool, recipe, from}: the tool or workflow that makes it, the recipe it was made with, and the identities of the originals it is made from. Its bytes do not go to Files; the keep records made_from in the version so any computer remakes it, and refuses by name a source that is neither an original in Files nor in derived.",
+          "text_after": ""
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "submit",
+            "properties",
+            "derived"
+          ],
+          "value_before": {
+            "description": "Each source of the edit that is not an original in Files, with the recipe and tool that make it from originals",
+            "items": {
+              "properties": {
+                "made_from": {
+                  "properties": {
+                    "from": {
+                      "items": {
+                        "pattern": "^1f:[0-9a-f]{64}$",
+                        "type": "string"
+                      },
+                      "minItems": 1,
+                      "type": "array"
+                    },
+                    "recipe": {},
+                    "tool": {
+                      "pattern": "^(tool|workflow):.+",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "tool",
+                    "recipe",
+                    "from"
+                  ],
+                  "type": "object"
+                },
+                "path": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path",
+                "made_from"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": " Answer derived: one entry per source the edit names that is not an original Files holds (a crop, a clip cut from a take, a said line, a drawn label, an overlay), with path as the edit names it and made_from {tool, recipe, from}: the tool or workflow that makes it, the recipe it was made with, and the identities of the originals it is made from. Its bytes do not go to Files; the keep records made_from in the version so any computer remakes it, and refuses by name a source that is neither an original in Files nor in derived.",
+          "text_after": ""
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "derived"
+          ],
+          "value_before": {
+            "description": "Each source of the edit that is not an original in Files, with the recipe and tool that make it from originals",
+            "items": {
+              "properties": {
+                "made_from": {
+                  "properties": {
+                    "from": {
+                      "items": {
+                        "pattern": "^1f:[0-9a-f]{64}$",
+                        "type": "string"
+                      },
+                      "minItems": 1,
+                      "type": "array"
+                    },
+                    "recipe": {},
+                    "tool": {
+                      "pattern": "^(tool|workflow):.+",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "tool",
+                    "recipe",
+                    "from"
+                  ],
+                  "type": "object"
+                },
+                "path": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path",
+                "made_from"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        }
+      ]
+    },
+    {
+      "step": "edit#continue",
+      "original_step_sha256": "d71220913296ec8622dd92f28a3d39049e8bbccf07632a5449d96111229e40f8",
+      "corrected_step_sha256": "92ca43c92e247f14ff5e491086516e72131483b9fbdc47bc38d973abeda0c6f5",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": " Answer derived: one entry per source the edit names that is not an original Files holds (a crop, a clip cut from a take, a said line, a drawn label, an overlay), with path as the edit names it and made_from {tool, recipe, from}: the tool or workflow that makes it, the recipe it was made with, and the identities of the originals it is made from. Its bytes do not go to Files; the keep records made_from in the version so any computer remakes it, and refuses by name a source that is neither an original in Files nor in derived.",
+          "text_after": ""
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "derived"
+          ],
+          "value_before": {
+            "description": "Each source of the edit that is not an original in Files, with the recipe and tool that make it from originals",
+            "items": {
+              "properties": {
+                "made_from": {
+                  "properties": {
+                    "from": {
+                      "items": {
+                        "pattern": "^1f:[0-9a-f]{64}$",
+                        "type": "string"
+                      },
+                      "minItems": 1,
+                      "type": "array"
+                    },
+                    "recipe": {},
+                    "tool": {
+                      "pattern": "^(tool|workflow):.+",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "tool",
+                    "recipe",
+                    "from"
+                  ],
+                  "type": "object"
+                },
+                "path": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path",
+                "made_from"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -74,5 +74,53 @@ class CheckCountsFailures(unittest.TestCase):
         streams.check({"identity": "1f:a", "name": "/a.mp4"})
 
 
+class StatusWaitsOutABusyStream(unittest.TestCase):
+    """Dec 9 2026: the caller book every stream shares was locked while other streams wrote, a status read threw, and the whole
+    stream ended. The stream now answers 503 (stream_busy) and keeps serving; the reader asks again instead of calling it stopped."""
+
+    def serving(self, codes):
+        import http.server
+        import threading
+        asked = []
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                code = codes[min(len(asked), len(codes) - 1)]
+                asked.append(code)
+                body = b'{"read_bytes": 7}' if code == 200 else b'{"code": "stream_busy", "error": "database is locked"}'
+                self.send_response(code)
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *_):
+                pass
+        server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        streams = f.FilesStreams({"call": ["x"]}, [])
+        streams.base = f"http://127.0.0.1:{server.server_address[1]}/route/"
+        return streams, asked
+
+    def test_a_busy_answer_is_asked_again(self):
+        streams, asked = self.serving([503, 503, 200])
+        self.assertEqual(streams.status(), {"read_bytes": 7})
+        self.assertEqual(asked, [503, 503, 200])
+
+    def test_a_stream_busy_too_long_fails_with_its_reason(self):
+        streams, asked = self.serving([503])
+        with self.assertRaises(f.StreamFailure) as caught:
+            streams.status(busy_waits=2)
+        self.assertIn("database is locked", str(caught.exception))
+        self.assertEqual(len(asked), 3)
+
+    def test_a_stream_that_does_not_answer_has_stopped(self):
+        streams = f.FilesStreams({"call": ["x"]}, [])
+        streams.base = "http://127.0.0.1:9/route/"
+        with self.assertRaises(f.StreamFailure) as caught:
+            streams.status()
+        self.assertIn("stopped", str(caught.exception))
+
+
 if __name__ == "__main__":
     unittest.main()

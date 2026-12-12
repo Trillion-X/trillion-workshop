@@ -1,0 +1,5 @@
+#!/bin/sh
+# tools/content-identity/read-data/ffmpeg: FFMPEG, the one way a Workshop tool runs ffmpeg. It starts the made-from runner
+# (ffmpeg.mjs beside it) with the node that loaded the caller's code (MADE_FROM_NODE, set when a Node program imports
+# ffmpeg.mjs or a Python program imports made_from), so a tool whose run path holds no node can still run ffmpeg.
+exec "${MADE_FROM_NODE:-node}" "${0%/*}/ffmpeg.mjs" "$@"

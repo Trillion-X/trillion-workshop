@@ -56,7 +56,9 @@ function invoke(folder, id, input, { raw, operation } = {}) {
 
 test('the five Git rows declare their actual independent program and file dependencies', () => {
   for (const row of rows) {
-    assert.deepEqual(row.uses_tools, []);
+    // uses_tools is the generated closure of every file in the folder (test-helpers/tool-closures.mjs): only the panel in
+    // show/ reaches another tool (the shared ui parts); what each row runs is proven independent by pack() below.
+    assert.deepEqual(row.uses_tools, ['trillion-workshop/ui']);
     assert.equal(row.invoke.programs.node.fetch['macos-aarch64'].executable, 'bin/node');
     assert.equal(row.invoke.programs.git.search, 'git');
     assert.deepEqual(row.invoke.capabilities, ['use-git-in-a-folder']);

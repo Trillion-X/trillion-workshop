@@ -48,11 +48,24 @@ test('a run not given the export asks for it and writes nothing; given, the mess
   assert.equal([...store.kept.values()].filter(r => r.type === 'message').length, 3);
 });
 
+// The row answers what it needs first (read-data/rows-in-hand.mjs, e765cbe5bf): the caller hands in each record, list and file
+// it asks for (no record is kept yet on a fresh account, so each is absent; the export file is the sample's own) and runs it
+// again with the same time, as the person's AI does, until the run is complete.
 test('the declared row runs its synthetic namespace sample', async () => {
   const sample = row.verify[0];
-  const ran = await runRow(row, sample.input, sample);
-  assert.equal(ran.cannot, undefined);
-  assert.equal(ran.code, 0, JSON.stringify({ stdout: ran.stdout, stderr: ran.stderr, last: ran.last }));
+  const stored = { records: [], queries: [], files: {} };
+  let ran;
+  for (let round = 0; round < 4; round += 1) {
+    // One time for every round (input.now, chat-import.mjs clockOf), so each round names the same message records.
+    ran = await runRow(row, { ...sample.input, now: NOW.toISOString(), ...(round ? { stored } : {}) }, sample);
+    assert.equal(ran.cannot, undefined);
+    assert.equal(ran.code, 0, JSON.stringify({ stdout: ran.stdout, stderr: ran.stderr, last: ran.last }));
+    const { needs } = ran.last.result;
+    if (!needs) break;
+    for (const { id, type } of needs.records ?? []) stored.records.push({ id, type, value: null });
+    for (const query of needs.lists ?? []) stored.queries.push({ query, records: [] });
+    for (const name of needs.files ?? []) stored.files[name] = { text: sample.door_files[name] };
+  }
   assert.equal(ran.last.result.done, true);
   assert.equal(ran.last.result.messages_added, 2);
 });

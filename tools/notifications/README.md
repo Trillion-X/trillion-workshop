@@ -87,3 +87,9 @@ The old action fixed an event's `kind` to one name and its `privacy_class` to on
 ## Dependencies
 
 **Depends on:** `tools/workflows` (its `do-work/run-a-function.mjs` runner, which calls each export with the input alone).
+
+## How its tests run
+
+`package.json` names this tool's own test command, `npm test` here (the Workshop's `npm test` runs it in this folder,
+test-helpers/run-each-tools-tests.mjs). Its `.test.ts` files that import `vitest` run with vitest: its `vitest` field names them
+(test-helpers/vitest-config.mjs reads it), and `package-lock.json` pins vitest; its other tests run with `node --test`, as the script names them.

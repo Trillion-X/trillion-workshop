@@ -1,0 +1,92 @@
+{
+  "id": "move:workspace-screens-app-project-and-calendar-copies-onto-their-owners",
+  "about": "The retired workspace app's app-project files and calendar files are copies of the files tool:assemble-and-publish-an-app-project and tool:keep-my-calendar-in-my-accounts-own-records-with-its-lists-files own (33-A C2, lead decision Dec 9 2026, dec8-d4): each copy differed from its owner's file only in how deep its relative imports climb, so no behaviour is ported; each copy gives way to the owner's file, which the owner names public. The five app files no owner holds, which only tool:edit-a-site-visually imports, move into it; command-palette.json moves to tool:find-anything-from-one-box, the one tool that reads it.",
+  "moves": [
+    {
+      "from": "tools/workspace-screens/web/src/app-project-assembly.mjs",
+      "to": "tools/assemble-and-publish-an-app-project/src/app-project-assembly.mjs"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/app-project-output-composition.mjs",
+      "to": "tools/assemble-and-publish-an-app-project/src/app-project-output-composition.mjs"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/app-project-publish.mjs",
+      "to": "tools/assemble-and-publish-an-app-project/src/app-project-publish.mjs"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/app-project-web-mounts.mjs",
+      "to": "tools/assemble-and-publish-an-app-project/src/app-project-web-mounts.mjs"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/app-project.mjs",
+      "to": "tools/assemble-and-publish-an-app-project/src/app-project.mjs"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/public-app-file-index.mjs",
+      "to": "tools/assemble-and-publish-an-app-project/src/public-app-file-index.mjs"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/public-app-import.mjs",
+      "to": "tools/assemble-and-publish-an-app-project/src/public-app-import.mjs"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/source-build-inputs.mjs",
+      "to": "tools/assemble-and-publish-an-app-project/src/source-build-inputs.mjs"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/calendar.mjs",
+      "to": "tools/keep-my-calendar-in-my-accounts-own-records-with-its-lists-files/src/calendar.mjs"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/calendar-connections.mjs",
+      "to": "tools/keep-my-calendar-in-my-accounts-own-records-with-its-lists-files/src/calendar-connections.mjs"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/calendar-actions.mjs",
+      "to": "tools/keep-my-calendar-in-my-accounts-own-records-with-its-lists-files/src/calendar-actions.mjs"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/calendar.json",
+      "to": "tools/keep-my-calendar-in-my-accounts-own-records-with-its-lists-files/src/calendar.json"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/native-xcode-project.mjs",
+      "to": "tools/edit-a-site-visually/web/src/native-xcode-project.mjs"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/public-app-copy-continuation.mjs",
+      "to": "tools/edit-a-site-visually/web/src/public-app-copy-continuation.mjs"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/public-app-names.json",
+      "to": "tools/edit-a-site-visually/web/src/public-app-names.json"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/public-app-assembly-model.mjs",
+      "to": "tools/edit-a-site-visually/web/src/workspace/public-app-assembly-model.mjs"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/public-app-library-copy.mjs",
+      "to": "tools/edit-a-site-visually/web/src/workspace/public-app-library-copy.mjs"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/command-palette.json",
+      "to": "tools/find-anything-from-one-box/show/workspace/command-palette.json"
+    }
+  ],
+  "replaces": [
+    "tools/assemble-and-publish-an-app-project/src/app-project-assembly.mjs",
+    "tools/assemble-and-publish-an-app-project/src/app-project-output-composition.mjs",
+    "tools/assemble-and-publish-an-app-project/src/app-project-publish.mjs",
+    "tools/assemble-and-publish-an-app-project/src/app-project-web-mounts.mjs",
+    "tools/assemble-and-publish-an-app-project/src/app-project.mjs",
+    "tools/assemble-and-publish-an-app-project/src/public-app-file-index.mjs",
+    "tools/assemble-and-publish-an-app-project/src/public-app-import.mjs",
+    "tools/assemble-and-publish-an-app-project/src/source-build-inputs.mjs",
+    "tools/keep-my-calendar-in-my-accounts-own-records-with-its-lists-files/src/calendar.mjs",
+    "tools/keep-my-calendar-in-my-accounts-own-records-with-its-lists-files/src/calendar-connections.mjs",
+    "tools/keep-my-calendar-in-my-accounts-own-records-with-its-lists-files/src/calendar-actions.mjs",
+    "tools/keep-my-calendar-in-my-accounts-own-records-with-its-lists-files/src/calendar.json"
+  ]
+}

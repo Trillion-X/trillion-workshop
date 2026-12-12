@@ -8,7 +8,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const createCapsuleTarget = vi.fn();
-vi.mock('@/packages/public-scene-share/do-work/create-capsule-target', () => ({
+vi.mock('../../../do-work/create-capsule-target', () => ({
   createCapsuleTarget: (...args: unknown[]) => createCapsuleTarget(...args),
 }));
 

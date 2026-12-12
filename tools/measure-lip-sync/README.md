@@ -53,10 +53,35 @@ confidence it lost and the ms its offset moved, and its offset must still be wit
 
 ### Where it applies
 
-The measure applies only where the source recording's own kept word times say someone is speaking (`words.folder` of `<clip>.words.json` files,
-matched by identity; at least `min_speech_s`, 0.5 s, of words inside the stretch) and the face is at least `min_face_px` tall. Elsewhere a span
-answers `not_applicable` with the reason (`spoken_seconds`, `face_height_px`), which does not fail the piece. A span whose recording's words are
-not known is measured as before.
+The measure applies only where the picture's own recording says someone is speaking (at least `min_speech_s`, 0.5 s, of words inside the stretch)
+and the face is at least `min_face_px` tall. Elsewhere a span answers `not_applicable` with the reason (`spoken_seconds`, `speech_from`,
+`face_height_px`), which does not fail the piece; a new voice over a picture where nobody speaks has the state `voice-over`.
+
+The speech is read from the recording's kept word times when the caller hands them in (`words.folder` of `<clip>.words.json` files, matched by
+identity). A recording with none handed in is heard over that stretch by `tools/audio-transcription/do-work/wordtime.py` (the word timer that keeps
+word times), from the recording's sound-only address through the same Files stream, and `speech_from` says `heard`. A piece handed as its local
+file is read from that file, and the stream is still started (with the request's `stream.caller`, `read_cap_bytes` and `run`) for whatever is
+read by identity: the recordings heard and the original sounds (Dec 9 2026: the checks gather handed cut 1f:a4f6a8bc as its verified local copy,
+no stream was started, and all six spans were "neither read nor heard"; with the stream started for the recording, three were `voice-over` and
+three own-voice spans passed at +30, +40 and +50 ms, reading 24 MB instead of 150 MB). A span whose speech can be
+neither read nor heard is `cannot_measure` and fails by name: it is never measured as if someone spoke. Why (Dec 9 2026, a short tennis lesson,
+cut 1f:a4f6a8bc): the hook and title voice lines play over swing footage of C2979 (69.4-72.68 s, 72.7-73.8 s, 112.2-114.46 s), where the
+recording's kept words hold 0.00 s of speech; the check's request named no words, so they were measured and failed at -340 ms and +500 ms.
+Heard on that recording, an own-speech stretch (12.06-16.8 s) gave 2.47 s of words and the three silent stretches 0.13 to 0.30 s (one word
+the recognizer puts at the window's first second), 13 to 16 s and 5 to 11 MB each.
+
+### A span is measured once per recipe key (Dec 9 2026)
+
+Each span's answer is kept under its recipe key, `1f:` and the BLAKE3 of: this tool's code (`piece_lip_sync.py`, `lip_sync.py`,
+`mfcc.py`, `syncnet_model.py`), the rule, the edit's parts that act on every span (`spine`, `audio_graph`, `encode` and the master sound
+settings), the span and its window, its recording's kept word times, and what is drawn over the window (the BLAKE3 of each
+`video_overlays` file's decoded pictures inside it). A span whose key has a kept answer takes it (`reused_from` names the key; the answer's
+`reused` counts them) and is not read, heard or measured, so a correction that moves four captions measures only the spans those captions
+are drawn over, and a change to the picture spine or the sound placements measures every span again. The answers are kept in the request's
+`reuse.folder`, else the run's work place's `.kept-results/measure-lip-sync` (`WF_WORK_PLACE`, which wf gives the program of a step); with
+neither, nothing is kept or reused. An overlay file that cannot be read leaves the span without a key: it is measured. Why: a correction of
+run 1796769923 at 7:44 AM CST measured 128.9 s of lip sync again on a cut whose captions were what changed. Tests:
+`test/test_lip_sync.py` (`SpansReuseTheirKeptAnswers`, `DrawnPicturesAreTheWindowIdentity`).
 
 ### Every span, and what judges it (Dec 3 2026)
 

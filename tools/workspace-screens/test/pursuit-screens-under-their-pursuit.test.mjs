@@ -1,8 +1,8 @@
 // The screens that belong in a pursuit show under that pursuit only, and only while it is the focus.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { pursuitNavigationRows } from '../web/src/workspace/pursuit-navigation-rows.mjs';
-import { pursuitsFromNames } from '../web/src/workspace/pursuit-list.mjs';
+import { pursuitNavigationRows } from '../../keep-goals-and-focus/web/src/workspace/pursuit-navigation-rows.mjs';
+import { pursuitsFromNames } from '../../keep-goals-and-focus/web/src/workspace/pursuit-list.mjs';
 
 const progress = { id: 'pursuits.screen', opens_kinds: ['pursuit'], route_input: 'pursuit', order: 5, sidebar_collection: 'pursuits', surface_input: {} };
 const builder = { id: 'tool:screen-sales-contracts', label: 'Sales contracts', in_pursuit: true, sidebar_collection: 'things-you-do-as-input' };

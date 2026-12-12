@@ -29,7 +29,7 @@ def run(ctx):
     c = ctx.cfg['broll']
     a = ctx.overlay_alpha()
     ofps = ctx.overlay_fps()
-    t0 = ctx.overlay_t0 or 0.0
+    t0 = ctx.overlay_t0
     full = (a > c['alpha']).mean(axis=(1, 2)) > ctx.cfg['face']['full_opaque_frac']
     fps = ctx.info['fps']
     frames = media.frames(ctx.preview, c['width'], c['height'], 'rgb24').astype(np.float32) / 255

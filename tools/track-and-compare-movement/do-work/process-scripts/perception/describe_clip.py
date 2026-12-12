@@ -42,17 +42,53 @@ def _smooth(xs,w=5):
         seg=xs[max(0,i-half):min(len(xs),i+half+1)]; out.append(sum(seg)/len(seg))
     return out
 
-def main_track(kp):
-    best=None; bs=-1
+def _height_and_place(frame):
+    """(body height, (x, y) middle of the confident joints) of one frame, or None with fewer than six confident joints."""
+    pts=[(k[0],k[1]) for k in frame["kp"] if k[2]>=MC]
+    if len(pts)<6: return None
+    ys=[p[1] for p in pts]
+    return max(ys)-min(ys), (sum(p[0] for p in pts)/len(pts), sum(ys)/len(pts))
+
+def _place_near(frames, t):
+    """The place of the frame nearest time t that has one, or None."""
+    for f in sorted(frames, key=lambda f: abs(f["t"]-t)):
+        hp=_height_and_place(f)
+        if hp: return hp[1]
+    return None
+
+def main_track(kp, cfg=None):
+    """The person the clip is about: the track with the most frames x median body height. A pose tracker gives the one
+    body a new track_id after every lost detection, so a long recording of one player is several tracks that hand off
+    end to start (a 183 s practice recording read as five, Dec 9 2026). With cfg.join_track_breaks_s > 0 the best track
+    is extended by every track that continues it: one that begins within that many seconds of where the chain ends, or
+    ends within that many seconds of where it begins, and whose body there is within one body height (the best track's
+    median) of the chain's, the distance a body cannot cross between two frames. Where the two overlap the chain keeps
+    its own frames. 0 (the default) keeps the best track alone, as before. `track_ids` names the tracks read."""
+    scored=[]
     for p in kp.get("persons",[]):
-        hs=[]
-        for f in p["frames"]:
-            ys=[k[1] for k in f["kp"] if k[2]>=MC]
-            if len(ys)>=6: hs.append(max(ys)-min(ys))
-        if hs:
-            sc=len(hs)*statistics.median(hs)
-            if sc>bs: bs=sc; best=p
-    return best
+        hs=[hp[0] for hp in (_height_and_place(f) for f in p["frames"]) if hp]
+        if hs: scored.append((len(hs)*statistics.median(hs), statistics.median(hs), p))
+    if not scored: return None
+    best=max(scored, key=lambda s: s[0])
+    gap=getattr(cfg, "join_track_breaks_s", 0.0) if cfg is not None else 0.0
+    if not gap: return best[2]
+    frames=sorted(best[2]["frames"], key=lambda f: f["t"]); ids=[best[2].get("track_id")]
+    rest=[s[2] for s in scored if s[2] is not best[2]]
+    joined=True
+    while joined:
+        joined=False
+        for p in list(rest):
+            fr=sorted(p["frames"], key=lambda f: f["t"])
+            c0, c1, t0, t1 = frames[0]["t"], frames[-1]["t"], fr[0]["t"], fr[-1]["t"]
+            after = abs(t0-c1)<=gap and t1>c1
+            before = abs(t1-c0)<=gap and t0<c0
+            if not (after or before): continue
+            at = c1 if after else c0
+            mine, theirs = _place_near(frames, at), _place_near(fr, at)
+            if mine is None or theirs is None or math.dist(mine, theirs)>best[1]: continue
+            frames = frames+[f for f in fr if f["t"]>c1] if after else [f for f in fr if f["t"]<c0]+frames
+            ids.append(p.get("track_id")); rest.remove(p); joined=True
+    return {**best[2], "frames": frames, "track_ids": ids}
 
 def player_size_frac(kp_path) -> float | None:
     """CANONICAL (SSOT) reliability signal: median player bbox height as a fraction of frame height, from the
@@ -137,6 +173,9 @@ class SalienceConfig:
     quiet_edge_frac: float = 0.0                         # a clamped edge at most this x the peak salience is quiet, not mid-stroke
     min_lead_s: float = 0.0                              # contact at least this long after a quiet clamped start
     min_follow_s: float = 0.0                            # contact at least this long before a quiet clamped end
+    # A LONG RECORDING (Dec 9 2026): the tracker re-numbers the one player after each lost detection; tracks that hand
+    # off within this many seconds, one body height apart, are read as that one player (main_track). 0 = off (byte-identical).
+    join_track_breaks_s: float = 0.0                     # tracks ending and beginning within this many seconds are one person
 
 DEFAULT_SALIENCE_CONFIG = SalienceConfig()
 _AT_MOST_ONE = {"lost_body_frac", "cap_percentile", "quiet_edge_frac"}
@@ -523,7 +562,7 @@ def _file_md5(path, chunk=1<<20):
 
 def describe(kp, source, salience_cfg=DEFAULT_SALIENCE_CONFIG, *,
              media_url=None, source_identity=None):
-    person=main_track(kp)
+    person=main_track(kp, salience_cfg)
     if not person: return None
     fps=kp.get("video",{}).get("fps",30.0) or 30.0
     observed_source = media_url or source
@@ -581,6 +620,19 @@ def _describe_windows(person, wins, fps, sk, sm, clip_t0, clip_t1, salience_cfg,
         })
     return out_wins
 
+def keep_the_joined_player(kp_path, kp, cfg):
+    """Add the player read across track breaks to the pose track as one more person (`joined_from` names its tracks), so
+    every later reader of the track (the matcher, the renderer, swing_landmarks, swing_contact) finds the same player as
+    its largest person without a setting of its own. Dec 9 2026: describe joined five tracks of one player, but the matcher
+    re-read the track, kept the longest track alone, and refused every window outside it as query_descriptor_unavailable.
+    Nothing is added when one track is the player, so a second run leaves the file as it is."""
+    person=main_track(kp, cfg)
+    if not person or len(person.get("track_ids") or [])<2: return
+    raw=json.loads(kp_path.read_text())
+    ids=[p.get("track_id") for p in raw.get("persons",[]) if isinstance(p.get("track_id"),int)]
+    raw.setdefault("persons",[]).append({"track_id":max(ids,default=0)+1,"joined_from":person["track_ids"],"frames":person["frames"]})
+    tmp=kp_path.with_suffix(kp_path.suffix+".joining"); tmp.write_text(json.dumps(raw)); tmp.replace(kp_path)
+
 def main()->int:
     ap=argparse.ArgumentParser()
     ap.add_argument("--kp",required=True); ap.add_argument("--source",required=True); ap.add_argument("--out",required=True)
@@ -596,6 +648,7 @@ def main()->int:
         ap.error("streamed descriptor source identity does not match its pose track")
     desc=describe(kp,a.source,scfg,media_url=a.media_url,source_identity=a.source_identity)
     if not desc: log("no athlete track"); return 1
+    keep_the_joined_player(Path(a.kp), kp, scfg)
     desc["salience_fp"]=salience_fingerprint(a.salience_config)   # iter124/F3: self-describe the effector so a cache can detect an effector change (None→"default", byte-identical tennis)
     Path(a.out).parent.mkdir(parents=True,exist_ok=True)
     # #198.1 (Codex #8/#4): the descriptor is a DERIVED summary — a non-finite field is a real producer bug,

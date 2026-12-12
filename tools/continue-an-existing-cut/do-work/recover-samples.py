@@ -13,6 +13,9 @@ import subprocess
 from pathlib import Path
 
 import storyboard
+import sys
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 
 def same(a, b):
@@ -51,7 +54,7 @@ def normalized(edit):
 
 
 def pixel_sequence(path):
-    ran = subprocess.run(['ffmpeg', '-v', 'error', '-i', str(path), '-map', '0:v:0', '-an',
+    ran = subprocess.run([FFMPEG, '-v', 'error', '-i', str(path), '-map', '0:v:0', '-an',
                           '-fps_mode', 'passthrough', '-f', 'framemd5', '-'], capture_output=True, text=True, timeout=120)
     if ran.returncode or ran.stderr.strip():
         storyboard.refuse('An existing sample did not decode cleanly for pixel comparison.')
@@ -142,7 +145,7 @@ def recover(pin, job, expected_edit, original_layout, out):
     listing = folder / 'pieces.ffconcat'
     listing.write_text('ffconcat version 1.0\n' + ''.join(f"file seg{i:03d}.mp4\nduration {float(seconds):.12f}\n" for i in range(len(pieces))))
     output = out / 'sampled-frames.mp4'
-    ran = subprocess.run(['ffmpeg', '-v', 'error', '-n', '-f', 'concat', '-safe', '1', '-i', str(listing),
+    ran = subprocess.run([FFMPEG, '-v', 'error', '-n', '-f', 'concat', '-safe', '1', '-i', str(listing),
                           '-map', '0:v:0', '-an', '-c:v', 'copy', str(output)], capture_output=True, text=True, timeout=120)
     if ran.returncode or ran.stderr.strip() or pixel_sequence(output) != pixels:
         storyboard.refuse('The stream-copy join did not preserve every decoded sample in its exact order.')

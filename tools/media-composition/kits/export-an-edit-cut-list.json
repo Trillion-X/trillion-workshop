@@ -1,0 +1,63 @@
+{
+  "drafted_from": "tool:export-an-edit-cut-list's own row in tools/media-composition/records.json, tools/media-composition/do-work/export-editor-timeline.mjs, export-edit-list.mjs and edit-cuts.mjs, and the script run on a two-cut edit",
+  "start_here": "Say to your AI: \"Give me the cut list of my two-cut bakery edit as an OpenTimelineIO file.\" It runs tool:export-an-edit-cut-list and saves the file in your files because you asked for it.",
+  "lists": [],
+  "no_lists_because": "It turns the edit you hand it into one cut-list file and keeps no list of its own.",
+  "workflows": [],
+  "tools": [
+    "tool:export-an-edit-cut-list"
+  ],
+  "instructions": [
+    "1. Write the edit as JSON with encode {width, height, fps} and spine.segments (clips, or splits that show several cells at once). Each source is named as the edit names it; the file carries its name and identity, never its path.",
+    "2. Choose the format: otio (OpenTimelineIO, for DaVinci Resolve and most editors; a split cell is on its own track) or edl_json (the cuts as plain JSON, every cut with its start and end in seconds and frames). Give a title for the timeline's name (default Edit). For a Premiere or Final Cut copy use tool:export-editor-timeline, which writes xmeml.",
+    "3. Say \"Export this edit's cut list\" and the AI calls do_one_thing_in_my_account at @tools with method tools:run and tool tool:export-an-edit-cut-list. The door runs it in a container and answers {\"result\": {...}, \"files\": {...}}; an error comes back as {\"error\": \"what to change\"}. Ask for an export only when a person wants the file: it is kept in their files only then.",
+    "4. Read result.sequence (duration_frames, seconds, cuts) and result.limitations (what the file could not carry, such as crops, grades and captions), and files.cut_list, the file saved in your files."
+  ],
+  "worked_examples": [
+    {
+      "title": "Two cuts of one recording as an OpenTimelineIO file",
+      "ask": "Give me the cut list of my bakery edit as an OpenTimelineIO file.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:export-an-edit-cut-list",
+            "input": {
+              "edl": {
+                "encode": {
+                  "width": 1920,
+                  "height": 1080,
+                  "fps": 30
+                },
+                "spine": {
+                  "segments": [
+                    {
+                      "kind": "clip",
+                      "id": "a",
+                      "source": "bakery-day.mp4",
+                      "in": 0,
+                      "out": 2
+                    },
+                    {
+                      "kind": "clip",
+                      "id": "b",
+                      "source": "bakery-day.mp4",
+                      "in": 4,
+                      "out": 6.5
+                    }
+                  ]
+                }
+              },
+              "format": "otio",
+              "title": "Bakery reel"
+            }
+          }
+        }
+      },
+      "given": "read from tools/media-composition/do-work/export-editor-timeline.mjs and run on a 2 s cut and a 2.5 s cut at 30 frames a second: 60 + 75 = 135 frames, 2 cuts",
+      "hands_back": "{\"result\":{\"format\":\"otio\",\"sequence\":{\"duration_frames\":135,\"seconds\":4.5,\"cuts\":2},\"retained\":[\"source-cuts\",\"cut-times\"],\"limitations\":[{\"code\":\"looks-not-translated\",\"message\":\"Crops, grades, captions, overlays and the split layout stay in the edit; the file holds the cuts.\"}],\"bytes\":2684},\"files\":{\"cut_list\":{\"identity\":\"1f:640360f119f587f5e4abe3c7efdabc41266fe678896a875dbf2b9be04fd72f1c\",\"bytes\":2684,\"media_type\":\"application/json\",\"name\":\"cut-list.json\"}}}"
+    }
+  ]
+}

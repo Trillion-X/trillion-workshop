@@ -13,7 +13,7 @@
 // Every other wake the row declares is kept as written. Nothing here names a workflow, a tool or a condition.
 
 import { readFileSync } from 'node:fs';
-import { definitionOf } from '../../write-a-job-done-in-several-steps-have/read-data/workflows.mjs';
+import { definitionOf } from '../../write-a-job-done-in-several-steps-have/read-data/recipe-definition.mjs';
 import ASK_RIGHTS_FILE from '../ask-rights.json' with { type: 'json' };
 
 const read = name => JSON.parse(readFileSync(new URL(name, import.meta.url), 'utf8'));

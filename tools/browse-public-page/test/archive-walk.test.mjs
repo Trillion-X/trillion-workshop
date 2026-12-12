@@ -44,7 +44,11 @@ const walkOf = async (input, site = bakery()) => {
 test('the tool row passes the whole input and ships every file the walk imports', () => {
   const row = toolRecords.records[0].payload;
   assert.deepEqual(row.invoke.stdin, { fill: { from: 'input' } });
-  assert.deepEqual(row.invoke.files.package_files.paths, ['do-work/browse_public_page.mjs', 'do-work/page-facts.mjs', 'do-work/page-conventions.json', 'do-work/walk-archive.mjs', 'do-work/archive-facts.mjs']);
+  // package_files is a list since 64acd394a (Dec 1 2026): the reader of an around address also ships its word readers and the
+  // comment reader of research-a-creator-or-topic that browse_public_page.mjs imports.
+  const own = row.invoke.files.package_files.find(spec => spec.package === 'browse-public-page');
+  assert.deepEqual(own.paths, ['do-work/browse_public_page.mjs', 'do-work/page-facts.mjs', 'do-work/page-conventions.json', 'do-work/word-readers.json', 'do-work/walk-archive.mjs', 'do-work/archive-facts.mjs']);
+  assert.ok(row.invoke.files.package_files.some(spec => spec.package === 'research-a-creator-or-topic' && spec.paths.includes('do-work/harvest-channels.mjs')));
   assert.ok(row.input_schema.properties.walk);
   assert.deepEqual(row.input_schema.required, []);
   assert.deepEqual(row.input_schema.anyOf, [{ required: ['url'] }, { required: ['around'] }]);

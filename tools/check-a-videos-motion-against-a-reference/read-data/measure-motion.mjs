@@ -9,6 +9,7 @@
 // The settings of the measure are DATA in motion-measure.json. This module measures; it knows no bar.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 
 const settings = JSON.parse(readFileSync(new URL('./motion-measure.json', import.meta.url), 'utf8'));
 const MAX_BUFFER = 1 << 30;
@@ -28,7 +29,7 @@ export function probe(path) {
 export function frameChanges(path, seconds, info) {
   const width = settings.frame_width;
   const height = Math.max(2, Math.round((info.height * width) / info.width / 2) * 2);
-  const raw = execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-i', path, '-t', String(seconds),
+  const raw = execFileSync(FFMPEG, ['-nostdin', '-v', 'error', '-i', path, '-t', String(seconds),
     '-vf', `scale=${width}:${height},format=gray`, '-f', 'rawvideo', '-'], { maxBuffer: MAX_BUFFER });
   const size = width * height;
   const frames = Math.floor(raw.length / size);

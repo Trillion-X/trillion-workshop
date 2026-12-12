@@ -8,7 +8,11 @@
 // 0.1 (second 0 is not always a decoded frame). A value that already has a fragment keeps it.
 export const FIRST_FRAME_S = 0.1;
 
+/** A file's address with no fragment: a still picture, or a video that plays at once and so needs no first frame painted. */
+export const fileAddress = (value: string, filesBase = ''): string =>
+  /^[a-z][a-z0-9+.-]*:/i.test(value) || value.startsWith('/') ? value : `${filesBase}${value}`;
+
 export const videoAddress = (value: string, filesBase = '', startS = 0): string => {
-  const address = /^[a-z][a-z0-9+.-]*:/i.test(value) || value.startsWith('/') ? value : `${filesBase}${value}`;
+  const address = fileAddress(value, filesBase);
   return address.includes('#') ? address : `${address}#t=${Math.max(startS, FIRST_FRAME_S)}`;
 };

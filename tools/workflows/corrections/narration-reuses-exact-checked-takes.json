@@ -1,0 +1,540 @@
+{
+  "version": 1,
+  "recipe": "workflow:say-a-script-in-his-own-voice",
+  "source_key": "narration_reuses_exact_checked_takes",
+  "why": "Look up private checked audio by exact request before opening synthesis. A complete match uses the existing owner and Files readers. Preserve the request key on an individually passing take and the independent tests on the final script.",
+  "steps": [
+    {
+      "step": "say-all",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "1"
+          ],
+          "text_before": "exec node \"$WF_WORKSHOP_PLACE/tools/generate-speech/do-work/say-lines.mjs\"",
+          "text_after": "exec node \"$WF_WORKSHOP_PLACE/tools/generate-speech/do-work/say-lines-with-kept-takes.mjs\" \"$WF_WORKSHOP_PLACE/tools/run-sql-in-my-database/do-work/sql-reader.mjs\" \"$WF_WORKSHOP_PLACE/tools/live-namespace/do-work/files-stream.mjs\" \"$WF_WORKSHOP_PLACE/tools/compare-voice-and-music-models/do-work/read_back_check.py\" \"$WF_WORKSHOP_PLACE/tools/generate-speech/read-data/hear_a_take.py\" \"$WF_WORKSHOP_PLACE/tools/generate-speech/read-data/hear-takes.json\" /opt/homebrew/bin/whisper-cli"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "stdin",
+            "transform",
+            "0",
+            "args",
+            "values",
+            "0",
+            "take_owner"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "input",
+              "path": "take_owner"
+            },
+            "omit_if_missing": true
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "stdin",
+            "transform",
+            "0",
+            "args",
+            "values",
+            "0",
+            "take_checks"
+          ],
+          "value_after": {
+            "pace": {
+              "lo": 100,
+              "hi": 260
+            },
+            "hear_model": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "hear_model"
+              },
+              "omit_if_missing": true
+            }
+          }
+        }
+      ],
+      "original_step_sha256": "79beea9fed493e283a53b179824f634e5f4840d68ffb03a3a7e7e5bdb5dda0b9",
+      "corrected_step_sha256": "dc7f1bacc6ec7fdd417e689ead5e65601b78a9a66c0c17c992531eba3c1e0b5f"
+    },
+    {
+      "step": "say-all2",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "'node', os.path.join(os.environ['WF_WORKSHOP_PLACE'], 'tools/generate-speech/do-work/say-lines.mjs')",
+          "text_after": "'node', os.path.join(os.environ['WF_WORKSHOP_PLACE'], 'tools/generate-speech/do-work/say-lines-with-kept-takes.mjs'), os.path.join(os.environ['WF_WORKSHOP_PLACE'], 'tools/run-sql-in-my-database/do-work/sql-reader.mjs'), os.path.join(os.environ['WF_WORKSHOP_PLACE'], 'tools/live-namespace/do-work/files-stream.mjs'), os.path.join(os.environ['WF_WORKSHOP_PLACE'], 'tools/compare-voice-and-music-models/do-work/read_back_check.py'), os.path.join(os.environ['WF_WORKSHOP_PLACE'], 'tools/generate-speech/read-data/hear_a_take.py'), os.path.join(os.environ['WF_WORKSHOP_PLACE'], 'tools/generate-speech/read-data/hear-takes.json'), '/opt/homebrew/bin/whisper-cli'"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "stdin",
+            "transform",
+            "0",
+            "args",
+            "values",
+            "0",
+            "config",
+            "take_owner"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "input",
+              "path": "take_owner"
+            },
+            "omit_if_missing": true
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "stdin",
+            "transform",
+            "0",
+            "args",
+            "values",
+            "0",
+            "config",
+            "take_checks"
+          ],
+          "value_after": {
+            "pace": {
+              "lo": 100,
+              "hi": 260
+            },
+            "hear_model": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "hear_model"
+              },
+              "omit_if_missing": true
+            }
+          }
+        }
+      ],
+      "original_step_sha256": "460f39f7fa65b3e56fc6ba2f87ca149df08a847f65faa08408e45912574728d6",
+      "corrected_step_sha256": "eb20130719f6d91eec40f19bec1d7b84b40e2ca331a0e66b2040abf9054679e1"
+    },
+    {
+      "step": "keep-passing-takes",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "Keep facts.voice_model, facts.read_back, facts.pace_wpm and facts.word_timing from the item, including timing.source and timing.words.",
+          "text_after": "Keep facts.voice_model, facts.read_back, facts.pace_wpm, facts.pace_ok, facts.bytes, facts.seconds, facts.sample_rate, facts.made_on, facts.file_name and facts.word_timing from the item, including timing.source and timing.words. Set facts.matched_stored_bytes after the full Files readback. Keep the exact item take_key when present. Use the recipe input take_owner as the destination when provided. If the earlier private row holds the exact key and WAV, read it back and return its original receipt."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "take_owner"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "input",
+              "path": "take_owner"
+            },
+            "omit_if_missing": true
+          }
+        }
+      ],
+      "original_step_sha256": "5ed56e5ba9a9b63a1d8a4ea772bfbf7b1f5793ae3b5e58fed5e9d48998856a03",
+      "corrected_step_sha256": "5be51788696f733327a61dced535f33a37c09119f8d5b6ff716f3cba8816cf59"
+    },
+    {
+      "step": "keep-passing-takes2",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "Keep facts.voice_model, facts.read_back, facts.pace_wpm and facts.word_timing from the item, including timing.source and timing.words.",
+          "text_after": "Keep facts.voice_model, facts.read_back, facts.pace_wpm, facts.pace_ok, facts.bytes, facts.seconds, facts.sample_rate, facts.made_on, facts.file_name and facts.word_timing from the item, including timing.source and timing.words. Set facts.matched_stored_bytes after the full Files readback. Keep the exact item take_key when present. Use the recipe input take_owner as the destination when provided. If the earlier private row holds the exact key and WAV, read it back and return its original receipt."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "take_owner"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "input",
+              "path": "take_owner"
+            },
+            "omit_if_missing": true
+          }
+        }
+      ],
+      "original_step_sha256": "8eb2d5c3cb90a2900a7835060fbc4d1e4b3020cb99df2bf25de8470f76d60d9f",
+      "corrected_step_sha256": "a16eb22d7e58719af3cdd83bca99a599cb76f0c4adc71a7345ed816bb47ef3c8"
+    },
+    {
+      "step": "line-kept",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "take_key"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "loop",
+              "path": "line.take_key"
+            },
+            "omit_if_missing": true
+          }
+        },
+        {
+          "path": [
+            "config",
+            "value",
+            "sample_rate"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "loop",
+              "path": "line.sample_rate"
+            },
+            "omit_if_missing": true
+          }
+        },
+        {
+          "path": [
+            "config",
+            "value",
+            "reused"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "loop",
+              "path": "line.reused"
+            },
+            "omit_if_missing": true
+          }
+        }
+      ],
+      "inside": "workflow:say-a-script-in-his-own-voice:say-one",
+      "original_step_sha256": "24a3fdc30d83902ed599c33edb03a2f9b9a192f901fadcdc3b17cba52d5c0b0f",
+      "corrected_step_sha256": "673461828f5db04fa165e967c025874e7486c884094affe5504021cd03ca9bfc"
+    },
+    {
+      "step": "again",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "'node', os.path.join(os.environ['WF_WORKSHOP_PLACE'], 'tools/generate-speech/do-work/say-lines.mjs')",
+          "text_after": "'node', os.path.join(os.environ['WF_WORKSHOP_PLACE'], 'tools/generate-speech/do-work/say-lines-with-kept-takes.mjs'), os.path.join(os.environ['WF_WORKSHOP_PLACE'], 'tools/run-sql-in-my-database/do-work/sql-reader.mjs'), os.path.join(os.environ['WF_WORKSHOP_PLACE'], 'tools/live-namespace/do-work/files-stream.mjs'), os.path.join(os.environ['WF_WORKSHOP_PLACE'], 'tools/compare-voice-and-music-models/do-work/read_back_check.py'), os.path.join(os.environ['WF_WORKSHOP_PLACE'], 'tools/generate-speech/read-data/hear_a_take.py'), os.path.join(os.environ['WF_WORKSHOP_PLACE'], 'tools/generate-speech/read-data/hear-takes.json'), '/opt/homebrew/bin/whisper-cli'"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "stdin",
+            "transform",
+            "0",
+            "args",
+            "values",
+            "0",
+            "take_owner"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "input",
+              "path": "take_owner"
+            },
+            "omit_if_missing": true
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "stdin",
+            "transform",
+            "0",
+            "args",
+            "values",
+            "0",
+            "take_checks"
+          ],
+          "value_after": {
+            "pace": {
+              "lo": 100,
+              "hi": 260
+            },
+            "hear_model": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "hear_model"
+              },
+              "omit_if_missing": true
+            }
+          }
+        }
+      ],
+      "inside": "workflow:say-a-script-in-his-own-voice:say-one",
+      "original_step_sha256": "e4aa8acb74983e921a636b53e35c701cfa64ef3fcc4f08387123c2396377838a",
+      "corrected_step_sha256": "454c320972745216646d098f7a85727d5025fe70ec7246785c46969f37cdd0d9"
+    },
+    {
+      "step": "line-kept-again",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "take_key"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "steps",
+              "key": "again",
+              "path": "output.result.said.0.take_key"
+            },
+            "omit_if_missing": true
+          }
+        },
+        {
+          "path": [
+            "config",
+            "value",
+            "sample_rate"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "steps",
+              "key": "again",
+              "path": "output.result.said.0.sample_rate"
+            },
+            "omit_if_missing": true
+          }
+        },
+        {
+          "path": [
+            "config",
+            "value",
+            "reused"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "steps",
+              "key": "again",
+              "path": "output.result.said.0.reused"
+            },
+            "omit_if_missing": true
+          }
+        }
+      ],
+      "inside": "workflow:say-a-script-in-his-own-voice:say-one",
+      "original_step_sha256": "c6aba4492eaf1a47b74b90fe960d7cdc4751ce7a3421eb3b55a97b0efbec178f",
+      "corrected_step_sha256": "224423ddcffd103c261ace55e0818f0a7b7f791970be566eec0bb21726835ee0"
+    },
+    {
+      "step": "again2",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "'node', os.path.join(os.environ['WF_WORKSHOP_PLACE'], 'tools/generate-speech/do-work/say-lines.mjs')",
+          "text_after": "'node', os.path.join(os.environ['WF_WORKSHOP_PLACE'], 'tools/generate-speech/do-work/say-lines-with-kept-takes.mjs'), os.path.join(os.environ['WF_WORKSHOP_PLACE'], 'tools/run-sql-in-my-database/do-work/sql-reader.mjs'), os.path.join(os.environ['WF_WORKSHOP_PLACE'], 'tools/live-namespace/do-work/files-stream.mjs'), os.path.join(os.environ['WF_WORKSHOP_PLACE'], 'tools/compare-voice-and-music-models/do-work/read_back_check.py'), os.path.join(os.environ['WF_WORKSHOP_PLACE'], 'tools/generate-speech/read-data/hear_a_take.py'), os.path.join(os.environ['WF_WORKSHOP_PLACE'], 'tools/generate-speech/read-data/hear-takes.json'), '/opt/homebrew/bin/whisper-cli'"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "stdin",
+            "transform",
+            "0",
+            "args",
+            "values",
+            "0",
+            "take_owner"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "input",
+              "path": "take_owner"
+            },
+            "omit_if_missing": true
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "stdin",
+            "transform",
+            "0",
+            "args",
+            "values",
+            "0",
+            "take_checks"
+          ],
+          "value_after": {
+            "pace": {
+              "lo": 100,
+              "hi": 260
+            },
+            "hear_model": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "hear_model"
+              },
+              "omit_if_missing": true
+            }
+          }
+        }
+      ],
+      "inside": "workflow:say-a-script-in-his-own-voice:say-one",
+      "original_step_sha256": "662888c70505fddb3fd131362ad7cf6fb5c8428c450903156b092c719c6dde88",
+      "corrected_step_sha256": "a1befe0008c35780e2f791ce8afec0f849856c609585d4331c7c845e5c0f6a58"
+    },
+    {
+      "step": "line-kept-again2",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "take_key"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "steps",
+              "key": "again2",
+              "path": "output.result.said.0.take_key"
+            },
+            "omit_if_missing": true
+          }
+        },
+        {
+          "path": [
+            "config",
+            "value",
+            "sample_rate"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "steps",
+              "key": "again2",
+              "path": "output.result.said.0.sample_rate"
+            },
+            "omit_if_missing": true
+          }
+        },
+        {
+          "path": [
+            "config",
+            "value",
+            "reused"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "steps",
+              "key": "again2",
+              "path": "output.result.said.0.reused"
+            },
+            "omit_if_missing": true
+          }
+        }
+      ],
+      "inside": "workflow:say-a-script-in-his-own-voice:say-one",
+      "original_step_sha256": "997a4e149b9a3fc2685c89323aa4ed2b486eb6fc5f68b2a7f9950a25253fad23",
+      "corrected_step_sha256": "89100584b5ac6218a2088007e9a2a3a6bdec173104383c90a85181a97fb1c417"
+    }
+  ],
+  "input_schema": {
+    "original_sha256": "a6d51b0193302cfdbaff136b241df755d5e7775eae208a47773d6baba8870205",
+    "corrected_sha256": "5adf4dc8027d0fef0132f4b65dd597250b26d2fb6aed892154cf36bcdf4c98f4",
+    "changes": [
+      {
+        "path": [
+          "properties",
+          "take_owner"
+        ],
+        "value_after": {
+          "type": "object",
+          "required": [
+            "database",
+            "pursuit"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "database": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "pursuit": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      },
+      {
+        "path": [
+          "properties",
+          "hear_model"
+        ],
+        "value_after": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The existing local model used by the word readback. Its exact bytes bind the reuse key."
+        }
+      }
+    ]
+  }
+}

@@ -11,6 +11,9 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 from overlay import look, stage
+import sys
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[3] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 SAFE = look.LOOK3['safe_margin_px']
 ease_out, ease_in = stage.ease_out, stage.ease_in
@@ -62,7 +65,7 @@ def clip_frames(src, start, dur, speed=1.0, size=None, crop=None, hlg=None, fps=
     vf.append('format=rgb24')
     import tempfile
     with tempfile.TemporaryDirectory(prefix='overlay-clip-') as td:
-        cmd = ['ffmpeg', '-nostdin', '-v', 'error', '-ss', f'{start:.3f}', '-t', f'{dur * speed:.3f}', '-i', src, '-an', '-vf', ','.join(vf),
+        cmd = [FFMPEG, '-nostdin', '-v', 'error', '-ss', f'{start:.3f}', '-t', f'{dur * speed:.3f}', '-i', src, '-an', '-vf', ','.join(vf),
                os.path.join(td, '%05d.png')]
         subprocess.run(cmd, check=True)
         return [Image.open(os.path.join(td, f)).convert('RGB') for f in sorted(os.listdir(td))]
@@ -213,7 +216,7 @@ class ClipReader:
         vf.append('format=rgb24')
         if self.p:
             self.p.kill()
-        self.p = subprocess.Popen(['ffmpeg', '-nostdin', '-v', 'error', '-ss', f'{self.start:.3f}', '-i', self.src, '-an', '-vf', ','.join(vf),
+        self.p = subprocess.Popen([FFMPEG, '-nostdin', '-v', 'error', '-ss', f'{self.start:.3f}', '-i', self.src, '-an', '-vf', ','.join(vf),
                                    '-f', 'rawvideo', '-'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         self.i = -1
 

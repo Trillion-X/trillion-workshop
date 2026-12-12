@@ -1,4 +1,7 @@
 {
+  "public": [
+    "web/src/workspace/sharing-sheet.tsx"
+  ],
   "imported_by": [
     "Trillion-X/trillion"
   ]

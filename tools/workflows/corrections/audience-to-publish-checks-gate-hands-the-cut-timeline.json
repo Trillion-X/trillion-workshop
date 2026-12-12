@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "recipe": "workflow:make-one-piece-of-content-from-audience-to-publish",
+  "why": "The checklist's render check (tool:check-a-rendered-video batch) read where a cut's joins are only from its spec's edit.cuts, which no assembled cut has, so the joins of a 16-segment cut went unchecked and the joins check passed (Dec 9 2026). It now reads the cutter's timeline handed beside the spec (--cut-timelines, the timeline checks#measure reads) and reports the joins not measured without it, so the gate step puts that timeline in the piece folder too.",
+  "source_key": "audience_to_publish_checks_gate_hands_the_cut_timeline",
+  "steps": [
+    {
+      "step": "checks",
+      "inside": "workflow:make-one-piece-checks",
+      "original_step_sha256": "4cb16023f07cb4ad24a0fd3ec1e17fd7da777425f129e0315968544646c2b803",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "so the checklist's render check reads the very spec checks#measure read.",
+          "text_after": "and the piece folder's cuts/timelines/<the same name>.json is the cutter's timeline the measure read (steps.checks#gather.measure.timeline), so the checklist's render check reads the very spec checks#measure read and knows where the cut's joins are; without that timeline its joins check reports the joins not measured and the gate does not pass."
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "text_before": "so the checklist's render check reads the very spec checks#measure read.",
+          "text_after": "and the piece folder's cuts/timelines/<the same name>.json is the cutter's timeline the measure read (steps.checks#gather.measure.timeline), so the checklist's render check reads the very spec checks#measure read and knows where the cut's joins are; without that timeline its joins check reports the joins not measured and the gate does not pass."
+        }
+      ],
+      "corrected_step_sha256": "59ee4a9381d840377555c3cb24a18290c632dacf468c36fc84147c2457d7c801"
+    },
+    {
+      "step": "checks#again",
+      "inside": "workflow:make-one-piece-checks",
+      "original_step_sha256": "7175f8bdda4336b0960183ec5028091973fbb58762e905517622b556129ed7bb",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "so the checklist's render check reads the very spec checks#measure read.",
+          "text_after": "and the piece folder's cuts/timelines/<the same name>.json is the cutter's timeline the measure read (steps.checks#gather.measure.timeline), so the checklist's render check reads the very spec checks#measure read and knows where the cut's joins are; without that timeline its joins check reports the joins not measured and the gate does not pass."
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "text_before": "so the checklist's render check reads the very spec checks#measure read.",
+          "text_after": "and the piece folder's cuts/timelines/<the same name>.json is the cutter's timeline the measure read (steps.checks#gather.measure.timeline), so the checklist's render check reads the very spec checks#measure read and knows where the cut's joins are; without that timeline its joins check reports the joins not measured and the gate does not pass."
+        }
+      ],
+      "corrected_step_sha256": "d24648a63b1e34777340500e050fb3577727886a996772a8771e93dd1b3540a7"
+    }
+  ]
+}

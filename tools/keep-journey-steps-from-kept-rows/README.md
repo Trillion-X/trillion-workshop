@@ -6,9 +6,9 @@ Keeps a pursuit's kept rows (bookings from `statements`, sales from `payment_eve
 
 A wake is a row in the tool's `wakes` list (`what-this-tool-does-and-how-to-run-it.json`). The engine accepts only the keys its wake declaration has (`id`, `on`, `budget`, `input`, `until`, `retry`, `skip_unchanged`, `rate`, `replay`, `needs_input`, `on_failure`); a wake with any other key is left out and logged as `unknown_setting`.
 
-- **keep-steps-when-bookings-change** (`needs_input`: `credential_name`). A row changed in `statements` of the database named by `credential_name`. The row-changes waiter (`notice-when-something-shows-up`) tells it as `something-changed`. Reads the new rows and keeps their steps once.
-- **keep-steps-when-payments-change** (`needs_input`: `credential_name`). A row changed in `payment_events` of the database named by `credential_name`, told the same way. Reads the new rows and keeps their steps once.
-- **keep-steps-every-fifteen-minutes** (`needs_input`: `credential_name`). A slow fallback every 15 minutes, so a missed row-change notice still gets its steps kept.
+- **keep-steps-every-fifteen-minutes** (`needs_input`: `credential_name`). Every 15 minutes it reads the new rows of `statements` and `payment_events` and keeps their steps once.
+
+The row-changes waiter (`notice-when-something-shows-up`, `row-changes.mjs`) tells one range of a database's changes, with no `place` (the changed table) in its fact, so a tool wake cannot match a table. To keep steps as soon as a row changes, a kept workflow whose `fires_when` names `statements` or `payment_events` is routed by `workflow:route-each-row-change`.
 
 ## Proof rows
 

@@ -1,0 +1,23 @@
+{
+  "id": "move:workspace-screens-ask-documents-and-device-copy-to-their-owners",
+  "about": "The parts the writing screens and the board import leave the retired workspace app by job (dec8-d5, Dec 9 2026): asking my AI from a button, with its words, to tool:turn-a-button-press-like-ask-my-ai; a record's parts to tool:records-door; the document operations' sync and their transport to tool:documents, whose writes use them; document-operations.mjs and .json fold onto the byte-identical copies tool:read-one-workspace-record-by-its-label-and-save-a-change already holds. The device copy of the person's records and what it reads leave the retired workspace app by job (dec8-d5, Dec 9 2026): the device copy, its settings and the device's facts to tool:device-copy; the record indexes and the record find to tool:records-door; record-model.json folds onto the byte-identical copy tool:keep-and-wake-ai-sessions-on-this-computer holds, record-copies.json onto the one tool:copy-records-into-this-browser holds, and the work mentions with their sources onto tool:send-one-message-to-all-of-my-ais-at-once's copies (the same bytes once import paths are set aside).",
+  "moves": [
+    { "from": "tools/workspace-screens/web/src/workspace/ask-my-ai.ts", "to": "tools/turn-a-button-press-like-ask-my-ai/show/workspace/ask-my-ai.ts" },
+    { "from": "tools/workspace-screens/web/src/workspace/ask-my-ai.json", "to": "tools/turn-a-button-press-like-ask-my-ai/show/workspace/ask-my-ai.json" },
+    { "from": "tools/workspace-screens/web/src/workspace/part-records.ts", "to": "tools/records-door/show/part-records.ts" },
+    { "from": "tools/workspace-screens/web/src/workspace/document-operation-sync.mjs", "to": "tools/documents/do-work/document-operation-sync.mjs" },
+    { "from": "tools/workspace-screens/web/src/workspace/document-operations-transport.ts", "to": "tools/documents/show/document-operations-transport.ts" },
+    { "from": "tools/workspace-screens/web/src/workspace/document-operations.mjs", "to": "tools/read-one-workspace-record-by-its-label-and-save-a-change/src/workspace/document-operations.mjs" },
+    { "from": "tools/workspace-screens/web/src/workspace/document-operations.json", "to": "tools/read-one-workspace-record-by-its-label-and-save-a-change/src/workspace/document-operations.json" },
+    { "from": "tools/workspace-screens/web/src/workspace/device-copy.ts", "to": "tools/device-copy/show/workspace/device-copy.ts" },
+    { "from": "tools/workspace-screens/web/src/workspace/device-copy.json", "to": "tools/device-copy/show/workspace/device-copy.json" },
+    { "from": "tools/workspace-screens/web/src/workspace/device-facts.ts", "to": "tools/device-copy/show/workspace/device-facts.ts" },
+    { "from": "tools/workspace-screens/web/src/record-indexes.json", "to": "tools/records-door/read-data/record-indexes.json" },
+    { "from": "tools/workspace-screens/web/src/record-find.mjs", "to": "tools/records-door/read-data/record-find.mjs" },
+    { "from": "tools/workspace-screens/web/src/record-model.json", "to": "tools/keep-and-wake-ai-sessions-on-this-computer/src/record-model.json" },
+    { "from": "tools/workspace-screens/web/src/record-copies.json", "to": "tools/copy-records-into-this-browser/src/record-copies.json" },
+    { "from": "tools/workspace-screens/web/src/work-mentions.mjs", "to": "tools/send-one-message-to-all-of-my-ais-at-once/src/work-mentions.mjs" },
+    { "from": "tools/workspace-screens/web/src/mention-sources.json", "to": "tools/send-one-message-to-all-of-my-ais-at-once/src/mention-sources.json" }
+  ],
+  "replaces": ["tools/read-one-workspace-record-by-its-label-and-save-a-change/src/workspace/document-operations.mjs", "tools/read-one-workspace-record-by-its-label-and-save-a-change/src/workspace/document-operations.json", "tools/keep-and-wake-ai-sessions-on-this-computer/src/record-model.json", "tools/copy-records-into-this-browser/src/record-copies.json", "tools/send-one-message-to-all-of-my-ais-at-once/src/work-mentions.mjs", "tools/send-one-message-to-all-of-my-ais-at-once/src/mention-sources.json"]
+}

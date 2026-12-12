@@ -1,0 +1,71 @@
+{
+ "version": 1,
+ "recipe": "workflow:make-one-piece-checks",
+ "source_key": "checks_verdicts_made_list_is_optional",
+ "why": "checks#verdicts read the made list from steps.edit#answer with no omit_if_missing, so a check run with no edit step (a version given as cut, measured standalone) failed with binding-missing and wrote no verdict (run 1796971551-7882758658000, Dec 11 2026), though the step already makes the list itself from the given version when none is handed. The made list is read when the edit step handed one and is null otherwise.",
+ "steps": [
+  {
+   "step": "checks#verdicts",
+   "original_step_sha256": "9995ef4e0aa3e0dd85548c8fbdf927f8ded976b9519fe19d87dc1f3f6ecd7eee",
+   "changes": [
+    {
+     "path": [
+      "config",
+      "input",
+      "params",
+      "1"
+     ],
+     "value_before": {
+      "$kind": "binding",
+      "select": {
+       "from": "steps",
+       "key": "edit#answer",
+       "path": "output.made"
+      },
+      "transform": [
+       {
+        "args": {
+         "format": "json"
+        },
+        "op": "op:core.stringify"
+       }
+      ]
+     },
+     "value_after": {
+      "$kind": "binding",
+      "resolve_nested_bindings": true,
+      "select": {
+       "from": "literal",
+       "value": null
+      },
+      "transform": [
+       {
+        "args": {
+         "values": [
+          {
+           "$kind": "binding",
+           "omit_if_missing": true,
+           "select": {
+            "from": "steps",
+            "key": "edit#answer",
+            "path": "output.made"
+           }
+          }
+         ]
+        },
+        "op": "op:core.coalesce"
+       },
+       {
+        "args": {
+         "format": "json"
+        },
+        "op": "op:core.stringify"
+       }
+      ]
+     }
+    }
+   ],
+   "corrected_step_sha256": "262e13174b291ddf221c36e237abee95c030950720178155ffebfc7dee1bcd79"
+  }
+ ]
+}

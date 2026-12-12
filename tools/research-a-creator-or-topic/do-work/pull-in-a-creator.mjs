@@ -15,6 +15,7 @@ import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const settings = JSON.parse(readFileSync(join(here, 'pull-in-a-creator-settings.json'), 'utf8'));
@@ -179,12 +180,12 @@ function frames(it, video) {
   if (existsSync(join(dir, 'times.json'))) return JSON.parse(readFileSync(join(dir, 'times.json'), 'utf8'));
   mkdirSync(dir, { recursive: true });
   const f = settings.frames;
-  const got = run('ffmpeg', ['-hide_banner', '-nostats', '-i', video, '-vf', `select='eq(n\\,0)+gt(scene\\,${f.scene_change})',scale=${f.width}:-2,showinfo`,
+  const got = run(FFMPEG, ['-hide_banner', '-nostats', '-i', video, '-vf', `select='eq(n\\,0)+gt(scene\\,${f.scene_change})',scale=${f.width}:-2,showinfo`,
     '-vsync', 'vfr', '-frames:v', String(f.at_most_per_video), '-q:v', '3', join(dir, 'f%04d.jpg')], 900_000);
   const times = [...(got.stderr || '').matchAll(/pts_time:([\d.]+)/g)].map(m => Number(m[1]));
   const files = readdirSync(dir).filter(n => /^f\d{4}\.jpg$/.test(n)).sort();
   const list = files.map((name, i) => ({ name, t: times[i] ?? null }));
-  if (list.length) run('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-pattern_type', 'glob', '-i', join(dir, 'f*.jpg'), '-vf',
+  if (list.length) run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-pattern_type', 'glob', '-i', join(dir, 'f*.jpg'), '-vf',
     `scale=320:-2,tile=${f.sheet_columns}x${Math.ceil(list.length / f.sheet_columns)}`, '-frames:v', '1', '-y', join(dir, 'sheet.jpg')]);
   writeFileSync(join(dir, 'times.json'), JSON.stringify(list));
   return list;

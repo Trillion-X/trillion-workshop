@@ -1,0 +1,72 @@
+{
+  "recipe": "workflow:record-a-published-piece-and-its-verdict",
+  "source_key": "results_read_the_post_from_a_routed_row_change",
+  "why": "Brian, Dec 10 2026 ~12:2x AM CST (relayed by team-lead, after-edit cascade plan): one seed \"is supposed to go down many branches and leaves ... automatically triggered\". The results read-back is the leaf that starts when a published post's numbers are kept (a post_numbers row added in the pursuit's own database). A row change routed by workflow:route-each-row-change carries the row as fact.after and its change position as fact.key, so read-the-post now reads the post id from fact.after (post_id) and falls back to fact.key for a fact whose key is the post id.",
+  "steps": [
+    {
+      "step": "read-the-post",
+      "original_step_sha256": "58f9b2cb91582f47a57b6201952c8715500b3e4b50588ee5ff0a01af00222692",
+      "corrected_step_sha256": "b1d39a388c36f36823efe07c696c55700ea815aab3a6ec707f43e810b8c7b145",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "params",
+            "0"
+          ],
+          "value_before": {
+            "$kind": "binding",
+            "select": {
+              "from": "input",
+              "path": "fact.key"
+            }
+          },
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "literal",
+              "value": null
+            },
+            "transform": [
+              {
+                "op": "op:core.coalesce",
+                "args": {
+                  "values": [
+                    {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "input",
+                        "path": "fact.after"
+                      },
+                      "transform": [
+                        {
+                          "op": "op:core.json_parse"
+                        },
+                        {
+                          "op": "op:core.get_path",
+                          "args": {
+                            "path": "post_id"
+                          }
+                        }
+                      ],
+                      "omit_if_missing": true
+                    },
+                    {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "input",
+                        "path": "fact.key"
+                      }
+                    }
+                  ]
+                }
+              }
+            ],
+            "resolve_nested_bindings": true
+          }
+        }
+      ]
+    }
+  ]
+}

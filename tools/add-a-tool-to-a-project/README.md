@@ -177,11 +177,42 @@ bytes changed for this project's layout.
 `identity-mismatch`, `record-changed-meanwhile`, `bad-from`, `bad-card`, `fetch-refused`, `bad-place`. Each carries `said`, the plain
 reason; `edited-copy` also carries `diff`.
 
+## Moving a tool's source: adopt
+
+`do-work/adopt.ts` makes a project the source of a tool it holds, for any tool and any two repositories:
+`node do-work/adopt.ts GRANTED-FOLDER < {"project", "tool", "from", "files_blake3"?, "as"?, "into"?, "record_at"?, "clones"?}`.
+
+1. The folder is taken by pointer exactly as an add takes it: the same fetch, identity check, projection and write under the
+   record's lock. A copy the project already holds unedited at that pointer is taken as it is, and no file moves.
+   A registry pointer carries its `files_blake3`. A direct `{repo, path, commit}` pointer must give `files_blake3`, and the
+   folder at that commit is fetched and checked before anything is written.
+2. The line is then the project's own: `from: "made-here"`, `synced: false`. Where the folder came from stays in the line as
+   `adopted_from`: the pointer (`from`), the source folder (`source`), the `commit`, the folder identity (`files_blake3`), and
+   every file's source digest (`files`, plus `projected_files` when requests were written by import name). Nothing goes in a
+   side file.
+3. The old source takes the new one as its source through the ordinary publish. A source that publishes through its list of
+   published tools adds the folder there, with its `workshop-imports.json`, which the projection leaves behind, and
+   `tool:keep-tool-copies-in-step` gives the old source a projection line holding no files. Each file is then `same`, so the
+   line advances and no file moves. Every copy of the old source keeps taking it, now a copy of the new source.
+
+Refused, with nothing written:
+- `no-identity`: a direct pointer without `files_blake3`;
+- `identity-mismatch`: bytes that are not that identity;
+- `already-made-here`: a name the project already holds as its own;
+- every refusal of the add itself, such as `edited-copy` for a held copy that was edited.
+
+`partial-folder`: the add left some of the tool's files out, because a test imports a tool the project does not hold, and a
+source holds the whole folder. The line stays an ordinary copy; add what those files import, then adopt again.
+
+Tests: `test/adopt.test.ts`. The offer-changes `test/follow.test.ts` covers adopt, then publish, then the old source's line
+all `same`, then downstream copies none-changed.
+
 ## Files
 
 | File | Purpose |
 |---|---|
 | `do-work/add.ts` | `add(input)`, the CLI `node do-work/add.ts add GRANTED-FOLDER < input.json` |
+| `do-work/adopt.ts` | `adopt(input)`: the project becomes the source of a tool it holds (above); the CLI `node do-work/adopt.ts GRANTED-FOLDER < input.json` |
 | `read-data/registry.ts` | `readRegistry(from, clones)`, `checkPointer`: the pointer shape; `addressOf`, `isReachableAddress`: the address a record keeps |
 | `read-data/fetch-folder.ts` | `FetchedCommit`: one commit per (repo, commit), borrowed from a local clone that holds it or fetched; `folder(path, paths)`; `objectsHolding(clone, commit)` |
 | `read-data/record.ts` | `readProjectRecord`, `writeProjectRecord` (lock, compare-and-set, rename); `recordPlace`, `recordPlaceIn` (the project's one record); `placeOf` (a place inside the project) |

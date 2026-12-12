@@ -11,7 +11,8 @@
     "1. Write the edit as JSON with encode {width, height, fps} and spine.segments of clips; each clip's source is the absolute path your editor will find the recording at (not a file identity).",
     "2. Optionally give source_metadata, keyed by that path, with fps, duration, width, height and has_audio, so the timeline is exact; without it the export lists what it assumed. Give a title for the sequence name (default Edit).",
     "3. Say \"Export this edit as an editor timeline\" and the AI calls do_one_thing_in_my_account at @tools with method tools:run and tool tool:export-editor-timeline. The door runs it in a container and answers {\"result\": {...}}; an error comes back as {\"error\": \"what to change\"}.",
-    "4. Read result.limitations (what the timeline could not carry, such as colour or caption styles) and files.timeline, the xml saved in your files; open it in your editor. A retimed or repeated clip is refused in words rather than exported wrong."
+    "4. Read result.limitations (what the timeline could not carry, such as colour or caption styles) and files.timeline, the xml saved in your files; open it in your editor. A retimed or repeated clip is refused in words rather than exported wrong.",
+    "5. For the cut list as OpenTimelineIO or plain JSON, use tool:export-an-edit-cut-list. A split segment (several cells at once) is written here as one clip per cell, each on its own video track over the same frames."
   ],
   "worked_examples": [
     {
@@ -65,7 +66,7 @@
         }
       },
       "given": "read from tools/media-composition/do-work/export-editor-timeline.mjs and run on a 2 s cut and a 2.5 s cut at 30 frames a second: 60 + 75 = 135 sequence frames",
-      "hands_back": "{\"result\":{\"sequence\":{\"width\":1920,\"height\":1080,\"fps\":30,\"timebase\":30,\"ntsc\":false,\"duration_frames\":135},\"retained\":[\"source-cuts\",\"sequence-frame-rate\",\"sequence-dimensions\",\"source-audio\"],\"limitations\":[{\"code\":\"audio-channel-routing-unverified\",\"message\":\"One source audio track is referenced per clip; multichannel routing requires editor verification.\"}],\"bytes\":3157},\"files\":{\"timeline\":{\"identity\":\"1f:69a1e21b5d385c0a4bc399da773b0b9142c046653cbac55954d06ba72337e254\",\"bytes\":3157,\"media_type\":\"application/xml\",\"name\":\"timeline.xml\"}}}"
+      "hands_back": "{\"result\":{\"format\":\"xmeml\",\"sequence\":{\"width\":1920,\"height\":1080,\"fps\":30,\"timebase\":30,\"ntsc\":false,\"duration_frames\":135},\"retained\":[\"source-cuts\",\"sequence-frame-rate\",\"sequence-dimensions\",\"source-audio\"],\"limitations\":[{\"code\":\"audio-channel-routing-unverified\",\"message\":\"One source audio track is referenced per clip; multichannel routing requires editor verification.\"}],\"bytes\":3157},\"files\":{\"timeline\":{\"identity\":\"1f:69a1e21b5d385c0a4bc399da773b0b9142c046653cbac55954d06ba72337e254\",\"bytes\":3157,\"media_type\":\"application/xml\",\"name\":\"timeline.xml\"}}}"
     },
     {
       "title": "A clip at double speed is refused in words",

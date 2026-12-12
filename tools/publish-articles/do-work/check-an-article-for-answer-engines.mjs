@@ -9,7 +9,7 @@
 //
 // USE
 //   node check-an-article-for-answer-engines.mjs ARTICLE_JSON CHECKS_ROW_JSON BRAND_NAME ORIGIN
-//   ARTICLE_JSON: the write step's article ({slug, title, description, sections[{heading, paragraphs[{text}]}],
+//   ARTICLE_JSON: the write step's article ({slug, title, description, sections[{heading, paragraphs[{text}]}] or body_markdown,
 //   short_version[{text}], sources[{title, href}], course_slug}). CHECKS_ROW_JSON: the owner's row of checks:
 //   { check_ids: [ids of the shipped ai-readiness check rows], extra_checks: [check rows in the same shape],
 //     title_template: "{title} | {brand}", title_max_characters, description_min_characters, description_max_characters }.
@@ -20,8 +20,13 @@
 //   1. No check, threshold or word list lives here: the check rows are the ai-readiness DATA and the owner's row.
 //   2. The HTML holds only the article's own words, so what passes here is what the live page serves.
 //   3. A check the audit could not run (it needs robots.txt or links resolved) is reported in not_checked, never a pass.
+//   4. An article stored as body_markdown with no sections is drawn from the sections articles.ts toSections makes of it, the
+//      same function the read the live page draws from uses (readArticle), and a section with no heading draws no h2, as
+//      show/Article.tsx draws it; the body is never empty because the words are in markdown (Dec 9 2026: an article kept as
+//      markdown failed has-faq and answer-in-first-60-words on an empty body).
 import shipped from '../../ai-readiness/read-data/ai-readiness-checks.json' with { type: 'json' };
 import { auditServedHtml } from '../../ai-readiness/do-work/audit-served-html.mjs';
+import { toSections } from './articles.ts';
 
 const [, , articleText, rowText, brand, origin] = process.argv;
 const article = JSON.parse(articleText);
@@ -40,7 +45,8 @@ if (row.description_max_characters && description.length > row.description_max_c
 const paragraphHtml = p => (typeof p === 'string' ? `<p>${escape(p)}</p>`
   : Array.isArray(p?.items) ? `<ul>${p.items.map(item => `<li>${escape(item)}</li>`).join('')}</ul>`
     : typeof p?.quote === 'string' ? `<blockquote><p>${escape(p.quote)}</p></blockquote>` : `<p>${escape(p?.text ?? '')}</p>`);
-const sections = (article.sections ?? []).map(s => `<h2>${escape(s.heading)}</h2>${(s.paragraphs ?? []).map(paragraphHtml).join('')}`).join('');
+const drawn = Array.isArray(article.sections) && article.sections.length ? article.sections : toSections(String(article.body_markdown ?? ''));
+const sections = drawn.map(s => `${s.heading ? `<h2>${escape(s.heading)}</h2>` : ''}${(s.paragraphs ?? []).map(paragraphHtml).join('')}`).join('');
 const short = (article.short_version ?? []).length ? `<h2>The short version</h2><ul>${article.short_version.map(l => `<li>${escape(l.text ?? l)}</li>`).join('')}</ul>` : '';
 const sources = (article.sources ?? []).length ? `<h2>Sources</h2><ul>${article.sources.map(s => `<li><a href="${escape(s.href)}">${escape(s.title)}</a></li>`).join('')}</ul>` : '';
 const course = article.course_slug ? `<p><a href="${escape(origin)}/courses/${escape(article.course_slug)}">${escape(article.course_title ?? article.course_slug)}</a></p>` : '';

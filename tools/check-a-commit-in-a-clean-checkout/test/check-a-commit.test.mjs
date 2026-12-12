@@ -139,14 +139,19 @@ test('refused inputs name the field, and nothing is fetched', async () => {
 test('the checker proxy admits only its existing public hosts and three exact local services', () => {
   const card = JSON.parse(readFileSync(new URL('../what-this-tool-does-and-how-to-run-it.json', import.meta.url), 'utf8'))
     .records.find(record => record.payload.id === 'tool:check-a-commit-in-a-clean-checkout').payload;
-  assert.deepEqual(card.invoke.may_reach, ['github.com', 'registry.npmjs.org']);
+  // 0f414be6e (#558, Dec 8 2026) added the hosts a Linux Rust check needs: the Docker Hub image pull, crates.io, Debian packages.
+  assert.deepEqual(card.invoke.may_reach, ['github.com', 'registry.npmjs.org', 'auth.docker.io', 'registry-1.docker.io',
+    'production.cloudfront.docker.com', 'index.crates.io', 'static.crates.io', 'deb.debian.org']);
   assert.equal(card.invoke.public_read, undefined);
   assert.deepEqual(card.invoke.private_targets, [
     { host: '127.0.0.1', port: 3106 },
     { host: '127.0.0.1', port: 11434 },
     { host: '127.0.0.1', port: 8099 },
   ]);
-  assert.deepEqual(card.invoke.capabilities, ['use-this-computer-as-you']);
+  assert.deepEqual(card.invoke.capabilities, ['use-this-computer-as-you', 'read-processes']);
+  assert.deepEqual(card.input_schema.properties.computer.required, ['use-this-computer-as-you', 'read-processes']);
+  assert.deepEqual(Object.keys(card.input_schema.properties.computer.properties), ['use-this-computer-as-you', 'read-processes']);
+  assert.deepEqual(card.input_schema.properties.computer.properties['read-processes'].properties, {});
   assert.equal(card.invoke.capabilities_named_by_input, undefined);
   assert.deepEqual(Object.keys(card.invoke.files), ['package_files']);
   assert.equal(card.input_schema.additionalProperties, false);

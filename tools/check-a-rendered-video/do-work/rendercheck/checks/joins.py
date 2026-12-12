@@ -1,5 +1,10 @@
 """joins: around every cut and hold entry/exit, and anywhere in the clip, find a stray frame (frozen or out of
-sequence) or a jump the edit did not intend. Overlay pixels are masked out so only the footage is compared."""
+sequence) or a jump the edit did not intend. Overlay pixels are masked out so only the footage is compared.
+
+Where the joins are comes from the context's picture_joins: the spec's edit (cuts, a stitched cold open, holds) and the cutter's own
+segments handed with the cut (--cut-timeline, the timeline measure_a_cut reads). When neither says where the cut's joins are, the
+whole-clip scan still runs but the joins themselves are reported not measured, never passed (Dec 9 2026: an assembled cut of 16
+segments came with a spec that lists no cuts, and the check passed with "0 join(s) checked")."""
 import numpy as np
 from scipy.ndimage import maximum_filter1d
 
@@ -18,7 +23,7 @@ def declared_covers(ctx, n):
     plus its declared `exit_s` (default joins.cover_exit_tail_s). Used when there is no overlay.mov to read the covered pixels from: the
     footage is not visible there, so it is not judged. With an overlay the real alpha is used instead and this adds nothing."""
     c = ctx.cfg['joins']
-    if ctx.overlay or ctx.overlay_t0 is None:
+    if ctx.overlay:
         return []
     out = []
     for ev in ctx.spec.get('events', []):
@@ -38,7 +43,7 @@ def _diffs(ctx):
     w, h = an['width'], an['height']
     f = media.frames(ctx.preview, w, h).astype(np.float32)
     n = len(f)
-    if ctx.overlay and ctx.overlay_t0 is not None:
+    if ctx.overlay:
         al = media.alpha_frames(ctx.overlay, w, h)
         off = round(ctx.overlay_t0 * ctx.fps)
         full = np.zeros((n, h, w), np.uint8)
@@ -71,12 +76,13 @@ def run(ctx):
     fps = ctx.fps
     valid = d[~np.isnan(d)]
     if len(valid) < 10:
-        return [Finding(NAME, 'INFO', 'too little visible footage (overlay covers the frame) to compare joins')]
+        return [Finding(NAME, 'WARN', 'too little visible footage (overlay covers the frame) to compare joins, so no join was checked',
+                        data={'not_measured': True})]
     base = max(float(np.median(valid)), 0.3)
     thr = max(c['jump_abs'], c['jump_ratio'] * base)
     jump = np.nan_to_num(d, nan=0.0) > thr
     out = []
-    joins = ctx.joins()
+    joins = ctx.picture_joins()
     slack = c['hold_exit_slack_frames']
     near_join = np.zeros(n, bool)
     for j in joins:
@@ -115,7 +121,11 @@ def run(ctx):
             if not np.isnan(d[i]) and d[i] < c['frozen_eps'] and moving[i - 1] and moving[i + 1]:
                 out.append(Finding(NAME, 'FAIL', f'single frozen frame at {i / fps:.2f}s next to the {j["kind"]} at {j["t"]:.2f}s '
                                    f'(difference {d[i]:.2f} between moving frames)', i / fps))
+    if not ctx.joins_known():
+        out.append(Finding(NAME, 'WARN', 'where the cut\'s joins are is not known (no cutter\'s timeline handed with the cut and no cuts in the spec\'s edit), '
+                                         'so no join was checked; the whole clip was scanned for stray frames only', data={'not_measured': True}))
     if not out:
         covered = float(np.mean(cov[1:] >= c['min_visible_fraction']))
-        return [Finding(NAME, 'INFO', f'{len(joins)} join(s) checked; footage visible to compare on {covered:.0%} of frames')]
-    return sorted(out, key=lambda f: f.t)
+        return [Finding(NAME, 'INFO', f'{len(joins)} join(s) checked at ' + (', '.join(f'{j["t"]:.2f}s' for j in joins) or 'none (the edit makes none)')
+                        + f'; footage visible to compare on {covered:.0%} of frames')]
+    return sorted(out, key=lambda f: (f.t is None, f.t or 0))

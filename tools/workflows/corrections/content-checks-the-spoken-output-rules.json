@@ -1,0 +1,214 @@
+{
+  "version": 1,
+  "recipe": "workflow:make-one-piece-of-content-from-audience-to-publish",
+  "why": "The speech this step makes or keeps is checked against the owner's spoken-output grade rules (grade_rule:one-voice-model-is-ming-tiny-with-sound-tags: every speech file is made by Ming-3.0-TTS Tiny BF16, so the voice_model its row records is mlx-community/Ming-3.0-tts-tiny-bf16), Dec 9 2026. The rule reads facts.voice_model of kept speech rows, which tool:say-with-a-voice-model now answers beside its engine; the step carries the same judge-database-rules check the film step carries for what it made or kept, so a take made with any other model refuses the step.",
+  "source_key": "content_checks_the_spoken_output_rules",
+  "steps": [
+    {
+      "step": "person-sees",
+      "original_step_sha256": "a5652984a09b250e3d36c8f1d6e8c4fc8957745f181dbc3746cd658781c9be75",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "checks"
+          ],
+          "value_before": [
+            "Only cuts that passed every check are shown",
+            "The owner's active grade_rule rows judged by media file, kept thing or repository (chosen by each row's reads.kind and run through the Workshop's judge-database-rules) report no finding and no refused rule for what this step made or kept"
+          ],
+          "value_after": [
+            "Only cuts that passed every check are shown",
+            "The owner's active grade_rule rows judged by media file, kept thing or repository (chosen by each row's reads.kind and run through the Workshop's judge-database-rules) report no finding and no refused rule for what this step made or kept",
+            "The owner's active grade_rule rows for spoken output (a row whose reads.sql names a database, such as grade_rule:one-voice-model-is-ming-tiny-with-sound-tags, which reads the voice_model every kept speech take records), run through the Workshop's judge-database-rules over the owner's database, report no finding and no refused rule for the speech this step made or kept; a take that records any other voice model is a finding and refuses this step"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "checks"
+          ],
+          "value_before": [
+            {
+              "of": [
+                [
+                  "steps",
+                  "checks#gate",
+                  "ready_passed",
+                  "*"
+                ],
+                [
+                  "steps",
+                  "checks#gate#again",
+                  "ready_passed",
+                  "*"
+                ]
+              ],
+              "kind": "subset-of",
+              "path": [
+                "this",
+                "shown",
+                "*"
+              ],
+              "says": "Only cuts that passed every check are shown"
+            },
+            {
+              "kind": "distinct-at-least",
+              "path": [
+                "this",
+                "shown",
+                "*"
+              ],
+              "says": "At least one checked cut is shown",
+              "count": 1
+            },
+            "The owner's active grade_rule rows judged by media file, kept thing or repository (chosen by each row's reads.kind and run through the Workshop's judge-database-rules) report no finding and no refused rule for what this step made or kept"
+          ],
+          "value_after": [
+            {
+              "of": [
+                [
+                  "steps",
+                  "checks#gate",
+                  "ready_passed",
+                  "*"
+                ],
+                [
+                  "steps",
+                  "checks#gate#again",
+                  "ready_passed",
+                  "*"
+                ]
+              ],
+              "kind": "subset-of",
+              "path": [
+                "this",
+                "shown",
+                "*"
+              ],
+              "says": "Only cuts that passed every check are shown"
+            },
+            {
+              "kind": "distinct-at-least",
+              "path": [
+                "this",
+                "shown",
+                "*"
+              ],
+              "says": "At least one checked cut is shown",
+              "count": 1
+            },
+            "The owner's active grade_rule rows judged by media file, kept thing or repository (chosen by each row's reads.kind and run through the Workshop's judge-database-rules) report no finding and no refused rule for what this step made or kept",
+            "The owner's active grade_rule rows for spoken output (a row whose reads.sql names a database, such as grade_rule:one-voice-model-is-ming-tiny-with-sound-tags, which reads the voice_model every kept speech take records), run through the Workshop's judge-database-rules over the owner's database, report no finding and no refused rule for the speech this step made or kept; a take that records any other voice model is a finding and refuses this step"
+          ]
+        }
+      ],
+      "corrected_step_sha256": "e182621fd1de5d5c1fa839121186c5d6093b6ad6c6bd34c78c36a16bd2610b82"
+    },
+    {
+      "step": "person-sees#again",
+      "original_step_sha256": "6f4320ae7b182d6a156f036797f797290b68d665072cb2d57d71cbe6ba58f3eb",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "checks"
+          ],
+          "value_before": [
+            "Only cuts that passed every check are shown",
+            "The owner's active grade_rule rows judged by media file, kept thing or repository (chosen by each row's reads.kind and run through the Workshop's judge-database-rules) report no finding and no refused rule for what this step made or kept"
+          ],
+          "value_after": [
+            "Only cuts that passed every check are shown",
+            "The owner's active grade_rule rows judged by media file, kept thing or repository (chosen by each row's reads.kind and run through the Workshop's judge-database-rules) report no finding and no refused rule for what this step made or kept",
+            "The owner's active grade_rule rows for spoken output (a row whose reads.sql names a database, such as grade_rule:one-voice-model-is-ming-tiny-with-sound-tags, which reads the voice_model every kept speech take records), run through the Workshop's judge-database-rules over the owner's database, report no finding and no refused rule for the speech this step made or kept; a take that records any other voice model is a finding and refuses this step"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "checks"
+          ],
+          "value_before": [
+            {
+              "of": [
+                [
+                  "steps",
+                  "checks#gate",
+                  "ready_passed",
+                  "*"
+                ],
+                [
+                  "steps",
+                  "checks#gate#again",
+                  "ready_passed",
+                  "*"
+                ]
+              ],
+              "kind": "subset-of",
+              "path": [
+                "this",
+                "shown",
+                "*"
+              ],
+              "says": "Only cuts that passed every check are shown"
+            },
+            {
+              "kind": "distinct-at-least",
+              "path": [
+                "this",
+                "shown",
+                "*"
+              ],
+              "says": "At least one checked cut is shown",
+              "count": 1
+            },
+            "The owner's active grade_rule rows judged by media file, kept thing or repository (chosen by each row's reads.kind and run through the Workshop's judge-database-rules) report no finding and no refused rule for what this step made or kept"
+          ],
+          "value_after": [
+            {
+              "of": [
+                [
+                  "steps",
+                  "checks#gate",
+                  "ready_passed",
+                  "*"
+                ],
+                [
+                  "steps",
+                  "checks#gate#again",
+                  "ready_passed",
+                  "*"
+                ]
+              ],
+              "kind": "subset-of",
+              "path": [
+                "this",
+                "shown",
+                "*"
+              ],
+              "says": "Only cuts that passed every check are shown"
+            },
+            {
+              "kind": "distinct-at-least",
+              "path": [
+                "this",
+                "shown",
+                "*"
+              ],
+              "says": "At least one checked cut is shown",
+              "count": 1
+            },
+            "The owner's active grade_rule rows judged by media file, kept thing or repository (chosen by each row's reads.kind and run through the Workshop's judge-database-rules) report no finding and no refused rule for what this step made or kept",
+            "The owner's active grade_rule rows for spoken output (a row whose reads.sql names a database, such as grade_rule:one-voice-model-is-ming-tiny-with-sound-tags, which reads the voice_model every kept speech take records), run through the Workshop's judge-database-rules over the owner's database, report no finding and no refused rule for the speech this step made or kept; a take that records any other voice model is a finding and refuses this step"
+          ]
+        }
+      ],
+      "corrected_step_sha256": "30a9582271720d5aacda522b14b8837df8e1eb3edbfe9e366dab3aa9c9555a09"
+    }
+  ]
+}

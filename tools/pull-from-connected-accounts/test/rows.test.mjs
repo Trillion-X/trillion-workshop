@@ -1,6 +1,7 @@
 // The rows, read the way the engine reads them, and run through the same command the container runs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { ownAsk } from '../../../test-helpers/tool-closures.mjs';
 import { readFileSync } from 'node:fs';
 import { answerOf } from '../../../test-helpers/run-a-row.mjs';
 import rows from '../what-this-tool-does-and-how-to-run-it.json' with { type: 'json' };
@@ -80,7 +81,8 @@ test('every pull row says in its output what was left out, as { conversation, re
 });
 
 test('no row carries a path on a computer or a maker that is not the folder (provenance names where the job came from)', () => {
-  const text = JSON.stringify(all.map(({ provenance, ...row }) => row));
+  // A row's own words, not its generated uses_tools closure (tool ids carry the Workshop's package name).
+  const text = JSON.stringify(all.map(({ provenance, ...row }) => ownAsk(row)));
   assert.doesNotMatch(text, /\/Users\//);
   assert.doesNotMatch(text, /bitfield|trillion/i);
   assert.ok(readFileSync(new URL('../what-this-tool-does-and-how-to-run-it.json', import.meta.url), 'utf8').length > 0);

@@ -351,7 +351,8 @@ test('the local model chat builds its streamed answer as keyed parts through ask
 test('every row runs on the person\'s computer through run-a-function with no internet; none asks a capability (the restart of the server check is a /bin program the base sandbox starts)', async () => {
   const { readFileSync } = await import('node:fs');
   const rows = JSON.parse(readFileSync(new URL('../what-this-tool-does-and-how-to-run-it.json', import.meta.url), 'utf8')).records.map(record => record.payload);
-  assert.deepEqual(rows.map(row => [row.id, row.invoke.run.at(-1)]), [['tool:ask-a-model', 'ask'], ['tool:get-free-models', 'fit'], ['tool:check-the-model-server-and-restart-it-if-stuck', 'check']]);
+  assert.deepEqual(rows.map(row => [row.id, row.invoke.run.at(-1)]), [['tool:ask-a-model', 'ask'], ['tool:get-free-models', 'fit'], ['tool:check-the-model-server-and-restart-it-if-stuck', 'check'],
+    ['tool:turn-texts-into-meaning-vectors', 'ask']]); // the embedding row fab7f76e1 added (Dec 7 2026)
   for (const row of rows) {
     const file = row.invoke.run.at(-1) === 'check' ? 'check-the-model-server.mjs' : 'models-on-this-computer.mjs';
     const module = await import(`../read-data/${file}`);

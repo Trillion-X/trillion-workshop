@@ -24,7 +24,7 @@ import { Badge, Button, Card, Container, ErrorBoundary, FloatingMaterialFrame, N
 import { EmptyState } from '../../ui/show/empty-state';
 import { Skeleton } from '../../ui/show/shadcn/skeleton';
 import { emitPlaceableSurfaceIntent } from '../../ui/show/placeable-surface-intent/placeable-surface-intent';
-import { listRecords } from '#workspace/records-door';
+import { listRecords } from '../../records-door/show/workspace/records-door';
 import { latestStandingOf } from '../read-data/answers-over-time.mjs';
 import WORDS from '../read-data/answers-over-time-words.json';
 

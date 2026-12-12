@@ -1,0 +1,35 @@
+{
+ "version": 1,
+ "recipe": "workflow:make-one-piece-checks",
+ "source_key": "checks_gather_hands_the_versions_plan",
+ "why": "same_recording_framing needs the reason a recording is shown wide then close. The version holds its plan (src/rebuild/timeline/plan.json: each segment's composition, such as 'whole court for the two outcomes'); the player now writes it beside the preview as a part and this step hands it to the measure as version_plan, so the accepted Part 3 head's deliberate framing is a reasoned one, not a failure (Dec 12 2026).",
+ "steps": [
+  {
+   "step": "checks#gather",
+   "original_step_sha256": "5f4cddab3ac20d7d0557967cf393a725f708e116ab46fecf05519cd88d645433",
+   "changes": [
+    {
+     "path": [
+      "config",
+      "input",
+      "argv",
+      "2"
+     ],
+     "text_before": "(('edit', 'edit'), ('timeline', 'timeline'), ('geometry', 'geometry'), ('words', 'words'), ('spec', 'overlay_spec')):",
+     "text_after": "(('edit', 'edit'), ('timeline', 'timeline'), ('geometry', 'geometry'), ('words', 'words'), ('spec', 'overlay_spec'), ('version_plan', 'plan')):"
+    },
+    {
+     "path": [
+      "config",
+      "input",
+      "argv",
+      "2"
+     ],
+     "text_before": "           **({'edit': edit_file} if edit_file else {}),\n",
+     "text_after": "           **({'edit': edit_file} if edit_file else {}),\n           # the plan the version was cut from (each segment's composition is the reason its framing is what it is): read by same_recording_framing\n           **({'version_plan': given['version_plan']} if isinstance(given.get('version_plan'), str) and os.path.isfile(given['version_plan']) else {}),\n"
+    }
+   ],
+   "corrected_step_sha256": "a93d5891951bb467038c3772ccc5bc87e1f65199efd4f3660b8fe19eff682a6f"
+  }
+ ]
+}

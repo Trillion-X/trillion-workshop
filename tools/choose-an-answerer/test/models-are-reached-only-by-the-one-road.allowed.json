@@ -4,6 +4,7 @@
   "callers_to_move": {
     "tools/cross-techniques-with-a-goal/do-work/meaning.mjs": { "owner": "cross-techniques-with-a-goal", "why": "writer and embedder fetch the model's url themselves; they take a time limit and a fallback (Dec 3 2026) and are to ask through the road's ask, the recipe naming the job and no url" },
     "tools/ask-a-small-model-for-a-verdict/do-work/ask-a-locally-served-model.mjs": { "owner": "ask-a-small-model-for-a-verdict", "why": "calls the local model server directly" },
+    "tools/ask-a-small-model-for-a-verdict/do-work/ask-through-the-model-proxy.mjs": { "owner": "ask-a-small-model-for-a-verdict", "why": "calls the Claude proxy's chat-completions door directly; moved in from ai-command-center .claude/hooks/judges by 9d7602966 (Dec 4 2026), a caller from before the road like its sibling above" },
     "tools/shared-code/packages/ask-a-small-model-for-a-verdict/do-work/ask-a-locally-served-model.mjs": { "owner": "shared-code", "why": "a copy of the file above" },
     "tools/cite-principles-from-captions/do-work/cite_principles.py": { "owner": "cite-principles-from-captions", "why": "calls a chat-completions door directly" },
     "tools/file-spoken-moments-into-topic-buckets/do-work/bucket_moments.py": { "owner": "file-spoken-moments-into-topic-buckets", "why": "calls a chat-completions door directly" },

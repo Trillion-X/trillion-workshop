@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { recordsOf, chosenWakesOf, withDerivedRecords } from '../read-data/derived-records.mjs';
-import { RUN_ACTOR } from '../../write-a-job-done-in-several-steps-have/read-data/workflows.mjs';
+import { RUN_ACTOR } from '../../write-a-job-done-in-several-steps-have/read-data/recipe-definition.mjs';
 
 test('a row runs the tools its steps ask and tells only a fact kind a step names as a value', () => {
   const step = (id, name, input = {}) => ({ id, kind: 'ask', config: { name, input, context: { step_id: id } } });

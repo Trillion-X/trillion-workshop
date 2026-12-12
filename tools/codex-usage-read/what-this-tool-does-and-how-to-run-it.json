@@ -2,6 +2,10 @@
   "records": [
     {
       "payload": {
+        "uses_tools": [
+          "trillion-workshop/choose-an-answerer",
+          "trillion-workshop/workflows"
+        ],
         "kind": "ai-tool-descriptor",
         "id": "tool:read-codex-usage",
         "status": "active",

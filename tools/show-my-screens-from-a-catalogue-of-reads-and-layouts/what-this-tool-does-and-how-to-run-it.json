@@ -1,6 +1,201 @@
 {
   "kind": "tool-rows",
   "record_set": "show-my-screens-from-a-catalogue-of-reads-and-layouts-tool-rows",
-  "what_this_is": "The catalogue screens the generic screen host answers (GET /work/api/screens/<id> is the row tool:<id> here): each row\u2019s screen is { kind: \"reads\", reads: [{ id, tool, input }], shown_when?, layout }, moved from old trillion records/marketplace-screens.json (tag old-trillion-before-worker-retire). The host runs each read as that tool\u2019s run for the asking account and draws the layout from what the reads answered.",
-  "records": []
+  "what_this_is": "The rows of the catalogue's one tool, tool:describe-a-screen-from-its-reads: the generic screen host that draws a catalogue screen of records/marketplace-screens.json (screen: { kind: \"reads\", reads: [{ id, tool, input }], shown_when?, layout }) from its reads, run as nested tools:run calls for the signed-in caller (decision dec8-d6-screen-reads-20261210, Dec 10 2026).",
+  "records": [
+    {
+      "id": "package::show-my-screens-from-a-catalogue-of-reads-and-layouts::tool::describe-a-screen-from-its-reads",
+      "address": "package::show-my-screens-from-a-catalogue-of-reads-and-layouts::tool::describe-a-screen-from-its-reads",
+      "path": [
+        "current-item",
+        "published-record"
+      ],
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "id": "tool:describe-a-screen-from-its-reads",
+        "status": "active",
+        "maker": "maker:show-my-screens-from-a-catalogue-of-reads-and-layouts",
+        "licence_class": "licence:maker-own",
+        "label": "Describe one of my screens from its reads",
+        "job": "Answer one of my screens, by its name, as the description a page draws: run the reads its catalogue row names for my own account and draw its layout from what they answered",
+        "description": "The one generic screen host (decision dec8-d6-screen-reads-20261210: a page reads its screen through tools:run as the signed-in person). Give screen (a catalogue screen's name, such as ai-apps or get-started, or its tool id), and optionally query (the page's own text input, { name: value }: a decision's id, show_section, show_row) and browser (the asking browser's facts its reads bind: origin, user_agent). It finds the screen's row in records/marketplace-screens.json (screen: { kind: reads, reads: [{ id, tool, input }], shown_when?, layout }), runs each read as a nested tools:run of that read's own owner for the caller's account (the row declares the reads that have an owner today: tool:read-ai-apps, tool:read-business, tool:read-link-page, tool:read-progress, tool:read-setup; a screen whose read has no owner yet is refused when it runs), draws the layout's formula-engine bindings over what they answered, and narrows it to what show_section and show_row ask for. A screen not in the catalogue, or whose shown_when is not true, is refused with code not_found; a read that fails fails the screen with its own words. Reads only.",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "screen"
+          ],
+          "properties": {
+            "screen": {
+              "type": "string",
+              "description": "The screen's name, its guide row's surface_input.screen (ai-apps, get-started), or its tool id"
+            },
+            "query": {
+              "type": "object",
+              "description": "The page's own text input as { name: value }: a decision's id, show_section, show_row",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "browser": {
+              "type": "object",
+              "description": "The asking browser's facts the screen's reads bind: origin (the address the page is opened at), user_agent"
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object"
+        },
+        "result_selector": "$.result",
+        "invoke": {
+          "kind": "container",
+          "files": {
+            "package_files": [
+              {
+                "package": "show-my-screens-from-a-catalogue-of-reads-and-layouts",
+                "paths": [
+                  "do-work",
+                  "records/marketplace-screens.json"
+                ],
+                "at": "/opt/show-my-screens-from-a-catalogue-of-reads-and-layouts"
+              },
+              {
+                "package": "formula-engine",
+                "paths": [
+                  "built-stored-bytes/formula-engine/formula_engine.js",
+                  "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
+                ],
+                "at": "/opt/formula-engine"
+              },
+              {
+                "package": "workflows",
+                "paths": [
+                  "do-work/run-a-function.mjs",
+                  "read-data/host-actions.mjs",
+                  "read-data/whole-file.mjs",
+                  "read-data/large-file.json"
+                ],
+                "at": "/opt/workflows"
+              },
+              {
+                "package": "content-identity",
+                "paths": [
+                  "read-data"
+                ],
+                "at": "/opt/content-identity"
+              },
+              {
+                "package": "records-door",
+                "paths": [
+                  "read-data/raw-pieces.mjs",
+                  "read-data/large-file.json"
+                ],
+                "at": "/opt/records-door"
+              },
+              {
+                "packages": [
+                  "node_modules/@noble/hashes"
+                ],
+                "paths": [
+                  "LICENSE",
+                  "package.json",
+                  "blake3.js",
+                  "blake2.js",
+                  "_blake.js",
+                  "_md.js",
+                  "_u64.js",
+                  "utils.js"
+                ],
+                "at": "/opt/node_modules/@noble/hashes"
+              },
+              {
+                "package": "browse-and-upload-my-files",
+                "paths": [
+                  "built-stored-bytes/content-chunks/content_chunks.js",
+                  "do-work/content-chunks.mjs",
+                  "do-work/namespace-client.mjs",
+                  "do-work/send-a-file-to-a-namespace.mjs",
+                  "do-work/send-retry.mjs",
+                  "do-work/send-window.mjs",
+                  "do-work/shared-file-reference.mjs",
+                  "send-settings.json"
+                ],
+                "at": "/opt/browse-and-upload-my-files"
+              }
+            ]
+          },
+          "workdir": "/opt/show-my-screens-from-a-catalogue-of-reads-and-layouts",
+          "stdout": "json",
+          "run": [
+            "node",
+            "/opt/workflows/do-work/run-a-function.mjs",
+            "/opt/show-my-screens-from-a-catalogue-of-reads-and-layouts/do-work/describe-a-screen-from-its-reads.mjs",
+            "describeAScreenFromItsReads"
+          ],
+          "stdin": {
+            "input": {
+              "fill": {
+                "from": "input"
+              }
+            },
+            "account_id": {
+              "fill": {
+                "from": "task",
+                "field": "context.account_id"
+              }
+            }
+          },
+          "records": {
+            "fd": 3,
+            "runs": [
+              "tool:read-ai-apps",
+              "tool:read-business",
+              "tool:read-link-page",
+              "tool:read-progress",
+              "tool:read-setup",
+              "tool:see-my-decisions"
+            ]
+          }
+        },
+        "needs": {
+          "expected_seconds": 10,
+          "network_egress": false
+        },
+        "read_only": true,
+        "placements": [
+          "placement:small-container"
+        ],
+        "provenance": {
+          "source": "the older version's screen host (describe), layout walker (drawLayout) and narrowed screen (narrowedTo), as moved-from.json names them"
+        },
+        "verify": [
+          {
+            "kind": "sample-run",
+            "input": {
+              "screen": "get-started",
+              "browser": {
+                "origin": "https://app.example.test",
+                "user_agent": "Sample browser"
+              }
+            },
+            "task": {
+              "context": {
+                "account_id": "acct-sample",
+                "admission": "account"
+              }
+            },
+            "tool_runs": {
+              "tool:read-setup": {
+                "title": "Connect your AI to start",
+                "ready": false,
+                "requirements": []
+              }
+            },
+            "output_selector": "$.result.title",
+            "contains": "Connect your AI"
+          }
+        ]
+      }
+    }
+  ]
 }

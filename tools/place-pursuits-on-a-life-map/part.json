@@ -1,0 +1,6 @@
+{
+  "public": [
+    "part.json",
+    "src/life-map.mjs"
+  ]
+}

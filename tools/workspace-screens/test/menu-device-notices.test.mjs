@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { receiveDeviceNotices } from '../web/src/workspace/menu-device-notices.mjs';
+import { receiveDeviceNotices } from '../../notifications/show/workspace/menu-device-notices.mjs';
 
 test('the native menu replaces notice snapshots without repeating a toast or opening a notice', () => {
   const records = new Map();

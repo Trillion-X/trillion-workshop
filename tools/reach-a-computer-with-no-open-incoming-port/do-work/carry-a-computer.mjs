@@ -126,16 +126,58 @@ export function credentialFrom(command) {
  *  (tools/use-your-tools-from-a-shell/do-work/command.mjs, "could not be reached"); a refusal the meeting point said ends 1.
  *  A config's `announce.unanswered_exit` overrides it. */
 const UNANSWERED_EXIT = 4;
+const RESTART_AFTER_UNANSWERED_SECONDS = 600;
+/** A pause of the carrier (Dec 10 2026, T18-12: a job that must run on another computer while this one is unreachable had no
+ *  owner route to make this one unreachable; killing the launchd job by hand is not one, since nothing brings it back on a time).
+ *  The owner route is `pause CONFIG MINUTES`: it keeps the time the pause ends, in UTC milliseconds, in <state>/paused-until.json.
+ *  While that time is ahead the carrier ends its client, announces nothing and starts nothing, so the meeting point's forward
+ *  is gone and a call pinned to this computer is refused; when the time passes the carrier asks for its port and dials again by
+ *  itself. `resume CONFIG` removes the file at once. One pause is at most `max_pause_minutes` (default 60), so a mistyped number
+ *  never leaves a computer unreachable for a day; a file that cannot be read pauses nothing. */
+export const PAUSE_FILE = 'paused-until.json';
+const MAX_PAUSE_MINUTES = 60;
+const PAUSE_CHECK_SECONDS = 1;
+const PAUSE_POLL_SECONDS = 2;
 
-/** What an announcement heard: `answer`, the JSON the command printed (null when it failed or printed something else), and
- *  `exit`, its exit status (null when it could not start). */
+/** Milliseconds left of the pause kept in `state` (0 when there is none, it has passed, or its file cannot be read). */
+export function pauseLeftMs(state, clock = Date.now) {
+  try {
+    const until = JSON.parse(readFileSync(join(state, PAUSE_FILE), 'utf8')).until_ms;
+    return Number.isSafeInteger(until) && until > clock() ? until - clock() : 0;
+  } catch { return 0; }
+}
+
+/** Pauses the carrier kept in `state` for a whole number of minutes (1 to `max`); answers when it ends. */
+export function pauseCarrier(state, minutes, { max = MAX_PAUSE_MINUTES, clock = Date.now } = {}) {
+  if (!Number.isInteger(minutes) || minutes < 1 || minutes > max) throw new Error(`a pause is a whole number of minutes from 1 to ${max}`);
+  const until = clock() + minutes * 60000;
+  mkdirSync(state, { recursive: true, mode: 0o700 });
+  const file = join(state, PAUSE_FILE), next = `${file}.next`;
+  writeFileSync(next, `${JSON.stringify({ until_ms: until, until: localTime(new Date(until)), minutes })}\n`, { mode: 0o600 });
+  renameSync(next, file);
+  return { paused: true, minutes, until: localTime(new Date(until)) };
+}
+
+/** Ends a pause at once. */
+export function resumeCarrier(state) {
+  rmSync(join(state, PAUSE_FILE), { force: true });
+  return { paused: false };
+}
+
+/** The exit status of a carrier that ended to be started again (sysexits EX_TEMPFAIL): a unit that restarts on failure runs it anew. */
+export const STARTED_AGAIN_EXIT = 75;
+
+/** What an announcement heard: `answer`, the JSON the command printed (null when it failed or printed something else), `exit`,
+ *  its exit status (null when it could not start), and `said`, the last 4096 bytes it wrote on its error stream (its own
+ *  words for why it ended, so a refusal it said is never lost). */
 function heardOf(spawnImpl, argv) {
   return new Promise(done => {
-    const child = spawnImpl(argv[0], argv.slice(1), { stdio: ['ignore', 'pipe', 'ignore'] });
-    let said = '';
-    child.stdout?.on('data', bytes => { if (said.length < 65536) said += bytes.toString(); });
-    child.once('error', () => done({ answer: null, exit: null }));
-    child.once('exit', code => { let answer = null; try { answer = code === 0 ? JSON.parse(said) : null; } catch { answer = null; } done({ answer, exit: code }); });
+    const child = spawnImpl(argv[0], argv.slice(1), { stdio: ['ignore', 'pipe', 'pipe'] });
+    let heard = '', said = '';
+    child.stdout?.on('data', bytes => { if (heard.length < 65536) heard += bytes.toString(); });
+    child.stderr?.on('data', bytes => { said = `${said}${bytes}`.slice(-4096); });
+    child.once('error', error => done({ answer: null, exit: null, said: error.message }));
+    child.once('exit', code => { let answer = null; try { answer = code === 0 ? JSON.parse(heard) : null; } catch { answer = null; } done({ answer, exit: code, said: said.trim() }); });
   });
 }
 
@@ -167,7 +209,7 @@ export async function freshValues(announce, values, { fetchJson = jsonAt } = {})
 /** Keeps one computer carried: starts the way's client, and starts it again two seconds after it ends, until aborted. With no
  * `credential` (the config names no credential_command), the carrier's own key (keptKey) is the credential, and its public half
  * is the announced key unless the config gives one. */
-export async function serveCarrier(given, { credential, state, have = here(), spawnImpl = spawn, fetchBytes, fetchJson, run, wait = ms => new Promise(resolveWait => setTimeout(resolveWait, ms)), signal, report = () => {} }) {
+export async function serveCarrier(given, { credential, state, have = here(), spawnImpl = spawn, fetchBytes, fetchJson, run, wait = ms => new Promise(resolveWait => setTimeout(resolveWait, ms)), signal, report = () => {}, now = Date.now, pauseClock = Date.now }) {
   const own = credential ? null : keptKey(given.way, { state, run });
   const config = own && given.values?.public_key === undefined ? { ...given, values: { ...given.values, public_key: own.public } } : given;
   const credentialOf = credential ?? (async () => credentialText(own.private));
@@ -178,7 +220,26 @@ export async function serveCarrier(given, { credential, state, have = here(), sp
   // A try that failed (the meeting point refused the port, or the client ended before it was carried) moves to another salt,
   // so a port that collides with another person's is left for the next one the meeting point derives.
   let failed = 0;
+  // The first moment of the run of asks the meeting point has given no answer to since the carrier last held its port (or
+  // started). A carrier that joined another container's network is left with no network at all when that container restarts
+  // (Dec 9 2026, 5:32 PM CST: the engine was killed for memory and restarted, and the carrier beside it asked for 80 minutes,
+  // every ask unanswered, until someone restarted it). Asking again in the same process cannot reach the meeting point from
+  // there, but a process started again does, so after `restart_after_unanswered_seconds` (default 600) of silence the carrier
+  // ends and says so, and whatever keeps it running starts it in the network that exists now.
+  let silentSince = null;
+  const restartAfterMs = (config.restart_after_unanswered_seconds ?? RESTART_AFTER_UNANSWERED_SECONDS) * 1000;
+  // A pause (PAUSE_FILE) is read before every try and every second while the client runs: nothing is asked or started while it holds.
+  let paused = false;
   while (!signal?.aborted) {
+    const pausedFor = pauseLeftMs(state, pauseClock);
+    if (pausedFor > 0) {
+      if (!paused) report({ way: way.id, paused: true, until: localTime(new Date(pauseClock() + pausedFor)) });
+      paused = true;
+      await wait(Math.min(pausedFor, PAUSE_POLL_SECONDS * 1000));
+      continue;
+    }
+    if (paused) report({ way: way.id, resumed: true });
+    paused = false;
     let values = valuesFor({ ...config, salt: failed ? `${config.salt ?? ''}${failed}` : config.salt });
     const announceArgv = async carried => {
       const now = await freshValues(config.announce, values, { fetchJson });
@@ -187,17 +248,28 @@ export async function serveCarrier(given, { credential, state, have = here(), sp
     // An announcement whose answer the client needs (`announce.gives`: a value name for each answer field, such as the port the
     // meeting point gives this computer and a certificate that may listen on it alone) is asked before the client starts.
     if (gives) {
-      const { answer, exit } = await heardOf(spawnImpl, await announceArgv(false));
+      const { answer, exit, said } = await heardOf(spawnImpl, await announceArgv(false));
       const given = answer && Object.entries(gives).map(([name, field]) => [name, answer[field]]);
       if (!given || given.some(([, value]) => value === undefined || value === null)) {
         // Only a meeting point that answered and refused moves to another salt: one that gave no answer (restarting, out of
         // reach) refused no port, and moving would give up the port this computer's pinned callers are waiting for (Dec 2
         // 2026, 8:15-8:47 PM CST: seven unanswered asks each moved the salt).
-        if (exit !== (config.announce.unanswered_exit ?? UNANSWERED_EXIT)) failed += 1;
-        report({ way: way.id, ended: true, exit_code: null, why: 'the meeting point did not answer the announcement', held_ms: 0, said: '' });
+        const unanswered = exit === (config.announce.unanswered_exit ?? UNANSWERED_EXIT);
+        if (!unanswered) failed += 1;
+        // An announcing command that ended with its own refusal (a word it no longer answers, a key it lacks) reached no meeting
+        // point, so it is said as itself with its words; only the command's status for no answer says the meeting point gave none.
+        report({ way: way.id, ended: true, exit_code: unanswered ? null : exit, why: unanswered ? 'the meeting point did not answer the announcement' : 'the announcing command ended without an answer', held_ms: 0, said });
+        if (unanswered) {
+          silentSince ??= now();
+          if (now() - silentSince >= restartAfterMs) {
+            report({ way: way.id, ended: true, exit_code: null, why: 'the meeting point has not answered for the whole wait; the carrier ends to start again', held_ms: 0, said: '' });
+            return { startedAgain: true };
+          }
+        } else silentSince = null;
         if (!signal?.aborted) await wait(2000);
         continue;
       }
+      silentSince = null;
       values = { ...values, ...Object.fromEntries(given) };
     }
     const secret = await credentialOf();
@@ -234,7 +306,7 @@ export async function serveCarrier(given, { credential, state, have = here(), sp
       // also cut a working link. One renewal is asked at a time: an unanswered one can take minutes to give up.
       let asking = false;
       const announce = async () => {
-        if (asking) return;
+        if (asking || pauseLeftMs(state, pauseClock) > 0) return;
         asking = true;
         let argv;
         try { argv = await announceArgv(true); } catch (error) { asking = false; throw error; }
@@ -253,6 +325,7 @@ export async function serveCarrier(given, { credential, state, have = here(), sp
       };
       const every = () => timers.push(setInterval(announce, config.announce.every_seconds * 1000));
       if (config.announce && !gives) { announce(); every(); }
+      timers.push(setInterval(() => { if (pauseLeftMs(state, pauseClock) > 0) end('the carrier is paused'); }, PAUSE_CHECK_SECONDS * 1000));
       child.once('exit', () => { exited = true; timers.forEach(timer => clearInterval(timer)); });
       const abort = () => end('the carrier was stopped');
       signal?.addEventListener('abort', abort, { once: true });
@@ -365,15 +438,20 @@ export async function runCLI(argv = process.argv.slice(2)) {
     const config = JSON.parse(readFileSync(rest[0], 'utf8'));
     const stop = new AbortController();
     for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => stop.abort());
-    await serveCarrier(config, { credential: config.credential_command ? credentialFrom(config.credential_command) : undefined, state: config.state, signal: stop.signal, report: row => process.stderr.write(`${JSON.stringify({ at: localTime(), ...row })}\n`) });
+    const served = await serveCarrier(config, { credential: config.credential_command ? credentialFrom(config.credential_command) : undefined, state: config.state, signal: stop.signal, report: row => process.stderr.write(`${JSON.stringify({ at: localTime(), ...row })}\n`) });
+    if (served?.startedAgain) process.exitCode = STARTED_AGAIN_EXIT;
   } else if (command === 'install' && rest.length === 2) out(installCarrier(JSON.parse(readFileSync(rest[0], 'utf8')), resolve(rest[1])));
   else if (command === 'remove' && rest.length === 2) out(removeCarrier(JSON.parse(readFileSync(rest[0], 'utf8')), resolve(rest[1])));
+  else if (command === 'pause' && rest.length === 2) {
+    const config = JSON.parse(readFileSync(rest[0], 'utf8'));
+    out(pauseCarrier(config.state, Number(rest[1]), { max: config.max_pause_minutes ?? MAX_PAUSE_MINUTES }));
+  } else if (command === 'resume' && rest.length === 1) out(resumeCarrier(JSON.parse(readFileSync(rest[0], 'utf8')).state));
   else if (command === 'render-meeting-point' && rest.length === 0) {
     const request = JSON.parse(readFileSync(0, 'utf8'));
     const way = request.ways?.find(row => row.id === request.way_id) ?? WAYS.find(row => row.id === request.way_id);
     if (!way) throw new Error(`no way row ${request.way_id}`);
     out(renderMeetingPoint({ ...request, way: { ...way, relay_host_ref: request.relay_host.id } }));
-  } else throw new Error('usage: carry-a-computer.mjs serve CONFIG_FILE | install CONFIG_FILE STATE_FOLDER | remove CONFIG_FILE STATE_FOLDER | render-meeting-point (the request on standard input)');
+  } else throw new Error('usage: carry-a-computer.mjs serve CONFIG_FILE | install CONFIG_FILE STATE_FOLDER | remove CONFIG_FILE STATE_FOLDER | pause CONFIG_FILE MINUTES | resume CONFIG_FILE | render-meeting-point (the request on standard input)');
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) await runCLI();

@@ -142,6 +142,22 @@ class SameTimePoseTests(unittest.TestCase):
         self.assertEqual(got["joints"]["r_wrist"]["source_seen_frames"], 3)
         self.assertEqual(got["joints"]["r_wrist"]["coverage"], 1.0)
 
+    def test_single_shared_observation_does_not_establish_movement(self):
+        self.hide_in_source(0, 1, 3)
+        self.options["coverage_of"] = "source_seen_frames"
+        got = self.compare()
+        self.assertEqual(got["joints"]["r_wrist"]["coverage"], 1.0)
+        self.assertEqual(got["joints"]["r_wrist"]["observed_frames"], 1)
+        self.assertFalse(got["passed"])
+        self.assertIn("insufficient_joint_observations:r_wrist", got["reasons"])
+
+    def test_two_shared_observations_keep_existing_coverage_policy(self):
+        self.hide_in_source(0, 3)
+        self.options["coverage_of"] = "source_seen_frames"
+        got = self.compare()
+        self.assertTrue(got["passed"], got["reasons"])
+        self.assertEqual(got["joints"]["r_wrist"]["observed_frames"], 2)
+
     def test_source_seen_coverage_still_fails_a_joint_the_edit_loses(self):
         self.hide_in_source(1)
         self.b["persons"][0]["frames"][2]["kp"][COCO.index("r_wrist")][2] = 0

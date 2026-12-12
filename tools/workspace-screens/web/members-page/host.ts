@@ -11,7 +11,7 @@
 //   2. A 401 is not retried: the page goes to the sign-in and does not draw.
 
 import { signInAddress } from '../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
-import { NotForPersonError, type NotForPerson } from '../src/workspace/api';
+import { NotForPersonError, type NotForPerson } from '../../../send-requests-to-an-engine/show/workspace/api';
 
 export type HostConfig = {
   placement: string;

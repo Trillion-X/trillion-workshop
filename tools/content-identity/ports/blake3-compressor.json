@@ -46,7 +46,7 @@
     "copied_before_adaptation": true,
     "source_multihash": "1f:ccd57c83f8afdb633ba90d2eca211c77c8145e32e55281525a75e11b776c0372",
     "target_multihash_at_baseline": "1f:ccd57c83f8afdb633ba90d2eca211c77c8145e32e55281525a75e11b776c0372",
-    "commit": "1296b0c7169386d56168cb9c848bdf4e4c581ee2"
+    "commit": "1211e3cabe24b34fea072002428721b49ffbc6d4"
   },
   "proof": {
     "minimum_meaningful_line_retention": 0.6,

@@ -29,7 +29,7 @@ import type { ResolvedStage } from './funnel-definition';
 import {
   readPlaceableSurfacePayloadFromUnknown,
   type PlaceableSurfacePayload,
-} from '../../../ui';
+} from '../../../ui/show/placeable-surface-intent';
 
 // ---------------------------------------------------------------------------
 // A/B — read the live variant per surface from choose-per-observer decisions

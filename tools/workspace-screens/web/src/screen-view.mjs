@@ -29,7 +29,7 @@ import firstAnswers from './workspace/first-answers.json' with { type: 'json' };
 import { screenOfAddress } from '../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
 import { aiAppViewDocument } from '../../../ui/show/ai-app-bridge/ai-app-view-document.mjs';
 import { VIEW_DATA, withSaid, withViewData } from './tool-reply.mjs';
-import { wornLook } from './page-look.mjs';
+import { wornLook } from '../../../screen-look/read-data/page-look.mjs';
 import { lookDocumentCss } from '../../../screen-look/read-data/look-document-css.js';
 import { EMBEDDED_SHELL_CSS } from '../../../screen-look/embedded-shell-css.mjs';
 import { PARTS_SCREEN, partsGuide, screenSpecAi, screenSpecLimits, specFromText } from '../../../build-a-screen-from-patches/read-data/screen-spec.mjs';

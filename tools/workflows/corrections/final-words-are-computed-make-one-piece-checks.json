@@ -1,0 +1,39 @@
+{
+  "recipe": "workflow:make-one-piece-checks",
+  "source_key": "final_words_are_computed_make_one_piece_checks",
+  "why": "Brian, Dec 9 2026, 9:12 PM CST: the v30 forehand cut says \"drag\" where his line is \"the racket tip drags\", and it passed: the reviewer read the word timer's output and judged it. \"how do we have a part of the system already that made this shit impossible\". final-words-match-the-outline is computed (tool:check-a-rendered-video, Workshop PR 770; grade_rule:final-words-match-the-outline-is-computed), never judged.",
+  "steps": [
+    {
+      "step": "checks",
+      "original_step_sha256": "05443c1972a0a5c981bbf1b668d9b7d2639b8b8148daac92a49119dc2acbd3d7",
+      "corrected_step_sha256": "beb5cd696241fc2840a3910e849e2f7b0e7aeb4403c3512baf2a795f8f6a26b8",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "and never measure them again.",
+          "text_after": "and never measure them again. final-words-match-the-outline is one of them: its verdict is the measure's, every word that differs from the script counting, never a judgment of whether a difference was the timer's variance; a mishearing is answered by timing the cut's words again, never by reading or listening (grade_rule:final-words-match-the-outline-is-computed)."
+        }
+      ]
+    },
+    {
+      "step": "checks#again",
+      "original_step_sha256": "b1f8933d208dbae01fc809463310b1ee5b9efc459afbf4d145436a560abb8479",
+      "corrected_step_sha256": "f3e6d0b73a3e787daf1569873e7af17357e7c44d12f6c0994eae7bbea828ad14",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "and never measure them again.",
+          "text_after": "and never measure them again. final-words-match-the-outline is one of them: its verdict is the measure's, every word that differs from the script counting, never a judgment of whether a difference was the timer's variance; a mishearing is answered by timing the cut's words again, never by reading or listening (grade_rule:final-words-match-the-outline-is-computed)."
+        }
+      ]
+    }
+  ]
+}

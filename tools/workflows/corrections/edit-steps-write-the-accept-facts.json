@@ -1,0 +1,280 @@
+{
+  "recipe": "workflow:make-one-piece-of-content-from-audience-to-publish",
+  "source_key": "edit_steps_write_the_accept_facts",
+  "why": "The rule grade_rule:an-accepted-cut-was-rendered-once-after-accept-from-540p-previews reads four facts of an accept (accepted_at_s, full_render_count, first_full_render_at_s, largest_review_height). Under the one-history plan a cut is a version of the piece, so the facts go in the accepted version's note (tool:merge-changes-from-branches record, ref release/accepted), never on a separate cut thing. render-final computes them from the revisions' receipts; the edit steps record them and hand them in as accept (Dec 9 2026).",
+  "steps": [
+    {
+      "inside": "workflow:make-one-piece-edit",
+      "step": "edit",
+      "original_step_sha256": "3cb35988d941b8ad39f45b41ff6244fbcf2cf4b1ae54a5035cc51a9f80c4a2f0",
+      "corrected_step_sha256": "af5f1d31be60954feb63faeda469a30cebac300149c894149918934914c6b454",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "and a cut already matched changes nothing).",
+          "text_after": "and a cut already matched changes nothing). At the accept, write the four facts the accepted version carries, which grade_rule:an-accepted-cut-was-rendered-once-after-accept-from-540p-previews reads: for a revision they are final-rendered.json's accept (give render-final the job {version: 1, receipt: the accepted revision's operations-applied.json, reviewed: [every earlier revision's operations-applied.json the person looked at], accepted_at_s: when the person accepted, in seconds} so every earlier look and full render is counted); for a cut built by tool:assemble-a-plan-into-a-cut read the same four from its results (accepted_at_s: when the person accepted; full_render_count: the final builds of this piece so far, this one included; first_full_render_at_s: when the first of them began; largest_review_height: the largest preview_measured.height of the previews the person looked at). Record them as the note of the accepted version: tool:merge-changes-from-branches op record on the piece's thing, ref release/accepted, set {note.accepted_at_s, note.full_render_count, note.first_full_render_at_s, note.largest_review_height}, by you, run this run (the keep-a-thing route of the one-history plan), and hand them in as accept."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "required"
+          ],
+          "value_before": [
+            "plan_file",
+            "cuts",
+            "edits",
+            "purpose_record",
+            "purpose_answers",
+            "timeline",
+            "made",
+            "clarity",
+            "previews"
+          ],
+          "value_after": [
+            "plan_file",
+            "cuts",
+            "edits",
+            "purpose_record",
+            "purpose_answers",
+            "timeline",
+            "made",
+            "clarity",
+            "previews",
+            "accept"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "accept"
+          ],
+          "value_after": {
+            "type": "object",
+            "required": [
+              "accepted_at_s",
+              "full_render_count",
+              "first_full_render_at_s",
+              "largest_review_height"
+            ],
+            "properties": {
+              "accepted_at_s": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "When the person accepted, in seconds"
+              },
+              "full_render_count": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Every full-size render of the piece up to and with the accepted one"
+              },
+              "first_full_render_at_s": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "When the first full-size render began, in seconds"
+              },
+              "largest_review_height": {
+                "type": "number",
+                "minimum": 0,
+                "description": "The tallest picture the person looked at before accepting (540 for a preview of a tall short)"
+              }
+            },
+            "description": "The four facts written in the accepted version's note (ref release/accepted)"
+          }
+        }
+      ]
+    },
+    {
+      "inside": "workflow:make-one-piece-edit",
+      "step": "edit#again",
+      "original_step_sha256": "fbf7460a0d8f841716115b8090920efd18ddcd934b986c4a17ec75947c5f0b02",
+      "corrected_step_sha256": "72c68bdc1c581e63abc7be78f42a3bb97b5956152c8ff1a1d72d39731afc3716",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "and a cut already matched changes nothing).",
+          "text_after": "and a cut already matched changes nothing). At the accept, write the four facts the accepted version carries, which grade_rule:an-accepted-cut-was-rendered-once-after-accept-from-540p-previews reads: for a revision they are final-rendered.json's accept (give render-final the job {version: 1, receipt: the accepted revision's operations-applied.json, reviewed: [every earlier revision's operations-applied.json the person looked at], accepted_at_s: when the person accepted, in seconds} so every earlier look and full render is counted); for a cut built by tool:assemble-a-plan-into-a-cut read the same four from its results (accepted_at_s: when the person accepted; full_render_count: the final builds of this piece so far, this one included; first_full_render_at_s: when the first of them began; largest_review_height: the largest preview_measured.height of the previews the person looked at). Record them as the note of the accepted version: tool:merge-changes-from-branches op record on the piece's thing, ref release/accepted, set {note.accepted_at_s, note.full_render_count, note.first_full_render_at_s, note.largest_review_height}, by you, run this run (the keep-a-thing route of the one-history plan), and hand them in as accept."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "required"
+          ],
+          "value_before": [
+            "plan_file",
+            "cuts",
+            "edits",
+            "purpose_record",
+            "purpose_answers",
+            "timeline",
+            "made",
+            "clarity",
+            "previews"
+          ],
+          "value_after": [
+            "plan_file",
+            "cuts",
+            "edits",
+            "purpose_record",
+            "purpose_answers",
+            "timeline",
+            "made",
+            "clarity",
+            "previews",
+            "accept"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "accept"
+          ],
+          "value_after": {
+            "type": "object",
+            "required": [
+              "accepted_at_s",
+              "full_render_count",
+              "first_full_render_at_s",
+              "largest_review_height"
+            ],
+            "properties": {
+              "accepted_at_s": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "When the person accepted, in seconds"
+              },
+              "full_render_count": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Every full-size render of the piece up to and with the accepted one"
+              },
+              "first_full_render_at_s": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "When the first full-size render began, in seconds"
+              },
+              "largest_review_height": {
+                "type": "number",
+                "minimum": 0,
+                "description": "The tallest picture the person looked at before accepting (540 for a preview of a tall short)"
+              }
+            },
+            "description": "The four facts written in the accepted version's note (ref release/accepted)"
+          }
+        }
+      ]
+    },
+    {
+      "inside": "workflow:make-one-piece-edit",
+      "step": "edit#continue",
+      "original_step_sha256": "ed5ed174ec87e35270009683b1e10c4b6299e5065c529b802538b6b55b0ac29f",
+      "corrected_step_sha256": "d8ef85cebaea5486bb0520d7cc756368b22b8bb7bb2847ee549c6c6f01d0a854",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "and a cut already matched changes nothing).",
+          "text_after": "and a cut already matched changes nothing). At the accept, write the four facts the accepted version carries, which grade_rule:an-accepted-cut-was-rendered-once-after-accept-from-540p-previews reads: for a revision they are final-rendered.json's accept (give render-final the job {version: 1, receipt: the accepted revision's operations-applied.json, reviewed: [every earlier revision's operations-applied.json the person looked at], accepted_at_s: when the person accepted, in seconds} so every earlier look and full render is counted); for a cut built by tool:assemble-a-plan-into-a-cut read the same four from its results (accepted_at_s: when the person accepted; full_render_count: the final builds of this piece so far, this one included; first_full_render_at_s: when the first of them began; largest_review_height: the largest preview_measured.height of the previews the person looked at). Record them as the note of the accepted version: tool:merge-changes-from-branches op record on the piece's thing, ref release/accepted, set {note.accepted_at_s, note.full_render_count, note.first_full_render_at_s, note.largest_review_height}, by you, run this run (the keep-a-thing route of the one-history plan), and hand them in as accept."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "required"
+          ],
+          "value_before": [
+            "made",
+            "cuts",
+            "edit",
+            "timeline",
+            "plan_file",
+            "receipt",
+            "edits",
+            "purpose_record",
+            "purpose_answers",
+            "clarity",
+            "previews",
+            "final_receipt"
+          ],
+          "value_after": [
+            "made",
+            "cuts",
+            "edit",
+            "timeline",
+            "plan_file",
+            "receipt",
+            "edits",
+            "purpose_record",
+            "purpose_answers",
+            "clarity",
+            "previews",
+            "final_receipt",
+            "accept"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "accept"
+          ],
+          "value_after": {
+            "type": "object",
+            "required": [
+              "accepted_at_s",
+              "full_render_count",
+              "first_full_render_at_s",
+              "largest_review_height"
+            ],
+            "properties": {
+              "accepted_at_s": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "When the person accepted, in seconds"
+              },
+              "full_render_count": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Every full-size render of the piece up to and with the accepted one"
+              },
+              "first_full_render_at_s": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "When the first full-size render began, in seconds"
+              },
+              "largest_review_height": {
+                "type": "number",
+                "minimum": 0,
+                "description": "The tallest picture the person looked at before accepting (540 for a preview of a tall short)"
+              }
+            },
+            "description": "The four facts written in the accepted version's note (ref release/accepted)"
+          }
+        }
+      ]
+    }
+  ]
+}

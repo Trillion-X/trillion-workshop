@@ -1,0 +1,92 @@
+{
+  "version": 1,
+  "recipe": "workflow:make-a-personalised-explainer-video-on-any-topic-for-a-learner",
+  "why": "The voice step named Kokoro-82M and Chatterbox, so a learner video could be spoken by a model the owner's grade rule grade_rule:one-voice-model-is-ming-tiny-with-sound-tags refuses. Both steps (speak, speak#again) now say every line with Ming-3.0-TTS Tiny BF16 through tool:say-with-a-voice-model: the stock voice is its voice_design mode with no reference, its one style and one seed kept as DATA in the step input stock_voice (the same for every line), and the tempo that brings Ming (about 230 words a minute) to a learner pace is DATA beside them. A voice made from the person's own recording uses the same tool and its one clone engine. Measured Dec 9 2026 on six explainer lines: all 6 read back word for word, 137-171 words a minute after tempo, -19.4 to -20.2 LUFS; same-voice likeness between lines 0.28-0.71 (mean 0.49), see the task row t12.",
+  "source_key": "explainer_personalised_speaks_with_ming_stock_voice",
+  "steps": [
+    {
+      "step": "speak",
+      "original_step_sha256": "530d6a94f420ea57852e2e5672a11c852a5284075f605062b49d29afb303b2b7",
+      "corrected_step_sha256": "1710f28509c606b0165ce713f8276ad2ffaa9626ed23b5435771af02d0e99b31",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "value_before": "Pick the voice. If input voice is 'stock-voice' (or left out), use a local speech model from the person's tools, for example Kokoro-82M (weights licensed Apache-2.0, read from the model card) run on the person's computer. If input voice is 'my-own-voice', use a local voice-cloning model such as Chatterbox (repository MIT-licensed, read from its licence file) with input own_voice_reference as the reference and the exact words said in it; this clones only the voice of the person running the workflow from their own recording, never anyone else's. Read line L1 aloud in three candidate voices (or three settings of the one cloned voice), pick the clearest for this learner, then speak every line's 'spoken' text, one audio file per line. When cloning, speak phrase by phrase so a long line cannot drift, and compare each result to the reference voice with a speaker-embedding check before keeping it. Cap any silence longer than 0.24 seconds to 0.24 seconds, but only where a loudness check in 0.03-second windows confirms it is silent. Save each line as an audio file and record its path and length.",
+          "value_after": "Pick the voice. Every voice of this video is made by one speech model, Ming-3.0-TTS Tiny BF16 (mlx-community/Ming-3.0-tts-tiny-bf16, the model of the owner's grade rule grade_rule:one-voice-model-is-ming-tiny-with-sound-tags), run on the person's computer through tool:say-with-a-voice-model, one sentence a call; no other speech model speaks. If input voice is 'stock-voice' (or left out), say every line with no reference and with the delivery {\"style\": stock_voice.style, \"seed\": stock_voice.seed} read from this step's input stock_voice, the same style and the same seed for every line of the video, so one fixed voice speaks the whole piece; Ming takes one delivery control a call, so a sound tag and the style never share a line. Never pick the voice by listening to candidates and never use a built-in speaker. If input voice is 'my-own-voice', say every line through the same tool with input own_voice_reference as the reference and the exact words said in it (the one clone engine, Ming), phrase by phrase so a long line cannot drift; this clones only the voice of the person running the workflow from their own recording, never anyone else's, and each result is compared to the reference voice with a speaker-embedding check before it is kept. Ming speaks faster than a learner follows, so slow every kept line with ffmpeg atempo set to stock_voice.tempo (the pitch is kept) and keep the loudness the tool made. Read every kept line back with tool:transcribe-file and say it again when its words differ from the line's 'spoken' text. Cap any silence longer than 0.24 seconds to 0.24 seconds, but only where a loudness check in 0.03-second windows confirms it is silent. Save each line as an audio file and record its path and length; the answer's voice_used and tool name the Ming model that spoke."
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "value_before": "Pick the voice. If input voice is 'stock-voice' (or left out), use a local speech model from the person's tools, for example Kokoro-82M (weights licensed Apache-2.0, read from the model card) run on the person's computer. If input voice is 'my-own-voice', use a local voice-cloning model such as Chatterbox (repository MIT-licensed, read from its licence file) with input own_voice_reference as the reference and the exact words said in it; this clones only the voice of the person running the workflow from their own recording, never anyone else's. Read line L1 aloud in three candidate voices (or three settings of the one cloned voice), pick the clearest for this learner, then speak every line's 'spoken' text, one audio file per line. When cloning, speak phrase by phrase so a long line cannot drift, and compare each result to the reference voice with a speaker-embedding check before keeping it. Cap any silence longer than 0.24 seconds to 0.24 seconds, but only where a loudness check in 0.03-second windows confirms it is silent. Save each line as an audio file and record its path and length.",
+          "value_after": "Pick the voice. Every voice of this video is made by one speech model, Ming-3.0-TTS Tiny BF16 (mlx-community/Ming-3.0-tts-tiny-bf16, the model of the owner's grade rule grade_rule:one-voice-model-is-ming-tiny-with-sound-tags), run on the person's computer through tool:say-with-a-voice-model, one sentence a call; no other speech model speaks. If input voice is 'stock-voice' (or left out), say every line with no reference and with the delivery {\"style\": stock_voice.style, \"seed\": stock_voice.seed} read from this step's input stock_voice, the same style and the same seed for every line of the video, so one fixed voice speaks the whole piece; Ming takes one delivery control a call, so a sound tag and the style never share a line. Never pick the voice by listening to candidates and never use a built-in speaker. If input voice is 'my-own-voice', say every line through the same tool with input own_voice_reference as the reference and the exact words said in it (the one clone engine, Ming), phrase by phrase so a long line cannot drift; this clones only the voice of the person running the workflow from their own recording, never anyone else's, and each result is compared to the reference voice with a speaker-embedding check before it is kept. Ming speaks faster than a learner follows, so slow every kept line with ffmpeg atempo set to stock_voice.tempo (the pitch is kept) and keep the loudness the tool made. Read every kept line back with tool:transcribe-file and say it again when its words differ from the line's 'spoken' text. Cap any silence longer than 0.24 seconds to 0.24 seconds, but only where a loudness check in 0.03-second windows confirms it is silent. Save each line as an audio file and record its path and length; the answer's voice_used and tool name the Ming model that spoke."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "stock_voice"
+          ],
+          "value_after": {
+            "model": "mlx-community/Ming-3.0-tts-tiny-bf16",
+            "engine": "ming3-tts-tiny",
+            "task": "voice_design",
+            "style": "A middle-aged female teacher with a low, warm, slightly husky voice, steady and unhurried, clear American English.",
+            "seed": 42,
+            "reference": null,
+            "tempo": 0.7,
+            "tempo_why": "Ming says a line at about 230 words a minute (measured Dec 9 2026, six 18-24 word lines, 5.4-7.0 s each); atempo 0.70 brings them to 137-171 words a minute, mean 154"
+          }
+        }
+      ]
+    },
+    {
+      "step": "speak#again",
+      "original_step_sha256": "9532b3b3368c5ef39310fa36277523d325f9a2f807e278b2acde5e2b8f070b35",
+      "corrected_step_sha256": "18538a0a127ab8b02f85ad88263746cf75069d8fcc1e1abd74bd0cafcf2ee361",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "value_before": "Pick the voice. If input voice is 'stock-voice' (or left out), use a local speech model from the person's tools, for example Kokoro-82M (weights licensed Apache-2.0, read from the model card) run on the person's computer. If input voice is 'my-own-voice', use a local voice-cloning model such as Chatterbox (repository MIT-licensed, read from its licence file) with input own_voice_reference as the reference and the exact words said in it; this clones only the voice of the person running the workflow from their own recording, never anyone else's. Read line L1 aloud in three candidate voices (or three settings of the one cloned voice), pick the clearest for this learner, then speak every line's 'spoken' text, one audio file per line. When cloning, speak phrase by phrase so a long line cannot drift, and compare each result to the reference voice with a speaker-embedding check before keeping it. Cap any silence longer than 0.24 seconds to 0.24 seconds, but only where a loudness check in 0.03-second windows confirms it is silent. Save each line as an audio file and record its path and length.",
+          "value_after": "Pick the voice. Every voice of this video is made by one speech model, Ming-3.0-TTS Tiny BF16 (mlx-community/Ming-3.0-tts-tiny-bf16, the model of the owner's grade rule grade_rule:one-voice-model-is-ming-tiny-with-sound-tags), run on the person's computer through tool:say-with-a-voice-model, one sentence a call; no other speech model speaks. If input voice is 'stock-voice' (or left out), say every line with no reference and with the delivery {\"style\": stock_voice.style, \"seed\": stock_voice.seed} read from this step's input stock_voice, the same style and the same seed for every line of the video, so one fixed voice speaks the whole piece; Ming takes one delivery control a call, so a sound tag and the style never share a line. Never pick the voice by listening to candidates and never use a built-in speaker. If input voice is 'my-own-voice', say every line through the same tool with input own_voice_reference as the reference and the exact words said in it (the one clone engine, Ming), phrase by phrase so a long line cannot drift; this clones only the voice of the person running the workflow from their own recording, never anyone else's, and each result is compared to the reference voice with a speaker-embedding check before it is kept. Ming speaks faster than a learner follows, so slow every kept line with ffmpeg atempo set to stock_voice.tempo (the pitch is kept) and keep the loudness the tool made. Read every kept line back with tool:transcribe-file and say it again when its words differ from the line's 'spoken' text. Cap any silence longer than 0.24 seconds to 0.24 seconds, but only where a loudness check in 0.03-second windows confirms it is silent. Save each line as an audio file and record its path and length; the answer's voice_used and tool name the Ming model that spoke."
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "value_before": "Pick the voice. If input voice is 'stock-voice' (or left out), use a local speech model from the person's tools, for example Kokoro-82M (weights licensed Apache-2.0, read from the model card) run on the person's computer. If input voice is 'my-own-voice', use a local voice-cloning model such as Chatterbox (repository MIT-licensed, read from its licence file) with input own_voice_reference as the reference and the exact words said in it; this clones only the voice of the person running the workflow from their own recording, never anyone else's. Read line L1 aloud in three candidate voices (or three settings of the one cloned voice), pick the clearest for this learner, then speak every line's 'spoken' text, one audio file per line. When cloning, speak phrase by phrase so a long line cannot drift, and compare each result to the reference voice with a speaker-embedding check before keeping it. Cap any silence longer than 0.24 seconds to 0.24 seconds, but only where a loudness check in 0.03-second windows confirms it is silent. Save each line as an audio file and record its path and length.",
+          "value_after": "Pick the voice. Every voice of this video is made by one speech model, Ming-3.0-TTS Tiny BF16 (mlx-community/Ming-3.0-tts-tiny-bf16, the model of the owner's grade rule grade_rule:one-voice-model-is-ming-tiny-with-sound-tags), run on the person's computer through tool:say-with-a-voice-model, one sentence a call; no other speech model speaks. If input voice is 'stock-voice' (or left out), say every line with no reference and with the delivery {\"style\": stock_voice.style, \"seed\": stock_voice.seed} read from this step's input stock_voice, the same style and the same seed for every line of the video, so one fixed voice speaks the whole piece; Ming takes one delivery control a call, so a sound tag and the style never share a line. Never pick the voice by listening to candidates and never use a built-in speaker. If input voice is 'my-own-voice', say every line through the same tool with input own_voice_reference as the reference and the exact words said in it (the one clone engine, Ming), phrase by phrase so a long line cannot drift; this clones only the voice of the person running the workflow from their own recording, never anyone else's, and each result is compared to the reference voice with a speaker-embedding check before it is kept. Ming speaks faster than a learner follows, so slow every kept line with ffmpeg atempo set to stock_voice.tempo (the pitch is kept) and keep the loudness the tool made. Read every kept line back with tool:transcribe-file and say it again when its words differ from the line's 'spoken' text. Cap any silence longer than 0.24 seconds to 0.24 seconds, but only where a loudness check in 0.03-second windows confirms it is silent. Save each line as an audio file and record its path and length; the answer's voice_used and tool name the Ming model that spoke."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "stock_voice"
+          ],
+          "value_after": {
+            "model": "mlx-community/Ming-3.0-tts-tiny-bf16",
+            "engine": "ming3-tts-tiny",
+            "task": "voice_design",
+            "style": "A middle-aged female teacher with a low, warm, slightly husky voice, steady and unhurried, clear American English.",
+            "seed": 42,
+            "reference": null,
+            "tempo": 0.7,
+            "tempo_why": "Ming says a line at about 230 words a minute (measured Dec 9 2026, six 18-24 word lines, 5.4-7.0 s each); atempo 0.70 brings them to 137-171 words a minute, mean 154"
+          }
+        }
+      ]
+    }
+  ]
+}

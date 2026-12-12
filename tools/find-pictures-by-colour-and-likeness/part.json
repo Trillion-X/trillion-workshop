@@ -1,5 +1,6 @@
 {
   "public": [
-    "src/colour-search.mjs"
+    "src/colour-search.mjs",
+    "src/workspace/file-facts.json"
   ]
 }

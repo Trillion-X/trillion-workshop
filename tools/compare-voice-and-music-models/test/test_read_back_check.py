@@ -79,6 +79,48 @@ class ReadBackRule(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertEqual(out['result']['missing'], ['it'])
 
+    def test_an_accent_is_folded_not_split(self):
+        # Dec 9 2026: an accented letter split a word in two, so the word was never heard back.
+        code, out = run('I opened Möbius Clinic.', heard('I opened Mobius Clinic.'))
+        self.assertEqual((code, out['result']['missing']), (0, []))
+
+    def test_a_dropped_final_letter_is_the_recogniser_not_the_line(self):
+        code, _ = run('the method you used to get there', heard('the method you use to get there'))
+        self.assertEqual(code, 0)
+        code, _ = run('give players the understanding', heard('give player the understanding'))
+        self.assertEqual(code, 0)
+
+    def test_an_address_heard_joined_matches_the_address_written(self):
+        code, _ = run('Go to passingshotclinic.com and explore.', heard('Go to pasingshotclinic.com and explore.'))
+        self.assertEqual(code, 0)
+        code, _ = run('Go to passingshotclinic.com and explore.', heard('Go to passingshotclinic.com and explore.'))
+        self.assertEqual(code, 0)
+
+    def test_a_different_word_or_a_missing_word_still_fails(self):
+        code, out = run('the method you started', heard('the method you start it'))
+        self.assertEqual((code, out['result']['missing']), (1, ['started']))
+        code, out = run('go to passingshotclinic.com', heard('go to passingshotclinik.com'))
+        self.assertEqual((code, out['result']['missing']), (1, ['passingshotclinic']))
+        code, out = run('give players the understanding', heard('give the understanding'))
+        self.assertEqual((code, out['result']['missing']), (1, ['players']))
+        code, out = run('it is here', heard('its here'))
+        self.assertEqual(code, 1)
+
+    def test_money_is_read_back_whichever_way_it_is_written_or_said(self):
+        # Dec 9 2026: V2 line 3 reads "$N"; the take says "N dollars".
+        for said in ('Pay forty dollars today.', 'Pay 40 dollars today.', 'Pay $40 today.'):
+            code, out = run('Pay $40 today.', heard(said))
+            self.assertEqual((code, out['result']['missing']), (0, []), said)
+        code, _ = run('Pay $40 today.', heard('Pay fifty dollars today.'))
+        self.assertEqual(code, 1)
+
+    def test_a_homophone_in_the_table_is_the_same_word_and_a_near_word_is_not(self):
+        # Dec 9 2026: V2 line 29 reads "cue"; the transcriber wrote "queue".
+        code, _ = run('Wait for the cue.', heard('Wait for the queue.'))
+        self.assertEqual(code, 0)
+        code, out = run('Wait for the cue.', heard('Wait for the cute.'))
+        self.assertEqual((code, out['result']['missing']), (1, ['cue']))
+
 
 if __name__ == '__main__':
     unittest.main()

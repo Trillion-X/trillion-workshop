@@ -5,7 +5,14 @@
   "records": [
     {
       "payload": {
-        "uses_tools": [],
+        "uses_tools": [
+          "trillion-workshop/compare-two-movements-side-by-side",
+          "trillion-workshop/content-identity",
+          "trillion-workshop/media-playback",
+          "trillion-workshop/run-sql-in-my-database",
+          "trillion-workshop/screen-look",
+          "trillion-workshop/ui"
+        ],
         "kind": "ai-tool-descriptor",
         "id": "tool:read-a-strip-of-published-clips",
         "label": "Read a strip of published clips",
@@ -396,7 +403,14 @@
     },
     {
       "payload": {
-        "uses_tools": [],
+        "uses_tools": [
+          "trillion-workshop/compare-two-movements-side-by-side",
+          "trillion-workshop/content-identity",
+          "trillion-workshop/media-playback",
+          "trillion-workshop/run-sql-in-my-database",
+          "trillion-workshop/screen-look",
+          "trillion-workshop/ui"
+        ],
         "kind": "ai-tool-descriptor",
         "id": "tool:read-the-clips-published-to-a-site",
         "label": "Read the clips published to a site",

@@ -4,6 +4,7 @@
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { ownAsk } from '../../../test-helpers/tool-closures.mjs';
 import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -23,13 +24,13 @@ const drive = input => makeScreenTools({ places: placesAway }).drive(input);
 test('every row runs the workflows runner on one of these functions, which takes only the input, and mounts no records door', () => {
   assert.equal(rows.length, 5);
   for (const row of rows) {
-    const { argv, files } = row.payload.invoke;
+    const { run: argv, files } = row.payload.invoke;
     assert.deepEqual(argv.slice(0, 3), ['node', '/opt/workflows/do-work/run-a-function.mjs', '/opt/drive-the-screen/read-data/drive-the-screen.mjs']);
     assert.equal(typeof exports[argv[3]], 'function', `${argv[3]} is exported`);
     assert.equal(exports[argv[3]].length, 1, `${argv[3]} takes the input and no context`);
     assert.ok(files.package_files.some(mount => mount.package === 'workflows' && mount.paths.includes('do-work/run-a-function.mjs')));
     assert.ok(!files.package_files.some(mount => mount.package === 'records-door'), 'no records-door mount');
-    assert.ok(!row.payload.uses_tools.includes('trillion-workshop/records-door'), 'no records-door tool');
+    assert.ok(!JSON.stringify(ownAsk(row.payload)).includes('records-door'), 'no records-door tool');
   }
 });
 

@@ -1,5 +1,11 @@
 {
   "imported_by": [
     "Trillion-X/trillion"
+  ],
+  "public": [
+    "src/calendar.mjs",
+    "src/calendar-connections.mjs",
+    "src/calendar-actions.mjs",
+    "src/calendar.json"
   ]
 }

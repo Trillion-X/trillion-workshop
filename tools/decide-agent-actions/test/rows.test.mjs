@@ -30,7 +30,9 @@ test('the two rows run their own sample and the output holds the words the row s
 test('every row names its folder, is offline, packs what it imports and keeps its own words generic', () => {
   for (const row of rows) {
     const packed = row.invoke.files.package_files;
-    assert.deepEqual(packed.map(item => item.package ?? item.module), ['decide-agent-actions', 'formulas', 'formula-engine', 'content-identity', '@noble/hashes']);
+    // tools/formulas was deleted on Nov 19 2026 (1b819b9552: the formula engine is the one Rust engine every caller calls), and
+    // an npm library is laid by its lockfile key (packages), the only form the engine reads.
+    assert.deepEqual(packed.map(item => item.package ?? item.packages?.join()), ['decide-agent-actions', 'formula-engine', 'content-identity', 'node_modules/@noble/hashes']);
     assert.deepEqual([row.invoke.may_reach, row.invoke.workdir, row.maker], [undefined, '/opt/decide-agent-actions', 'maker:decide-agent-actions']);
     assert.ok(Array.isArray(row.input_schema.required) && row.job.length > 20, row.id);
   }

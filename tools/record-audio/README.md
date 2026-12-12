@@ -82,3 +82,9 @@ A recording also has its note from the moment it starts: `RecordAudioPanel` send
 **Depends on (Trillion):** `tools/record-video/show/browser-media-capture.ts` and `silence-stop.ts`, `tools/screen-recording/do-work/browser-screen-capture.ts`, `tools/permission-lease/read-data/capability-permission.ts`, the browser's MediaRecorder, getUserMedia, getDisplayMedia, AudioContext and speech recognition.
 **Depends on (Trillion, keeping):** `tools/record-voice-and-meetings/do-work/recorded-file-store.ts` (IndexedDB `record-audio`), the browser's IndexedDB, OfflineAudioContext and `navigator.storage.persist`; the service side of `GrowingClient` is `src/workspace/upload.ts` `growingFiles` over `src/namespace.mjs` growing files.
 **Depended on by (Trillion):** `tools/ui/show/composer/Composer.tsx` (and `momentName` through `tools/ui/show/composer/index.ts` for `src/workspace/send-message.ts`), `src/workspace/record-screen.tsx`.
+
+## How its tests run
+
+`package.json` names this tool's own test command, `npm test` here (the Workshop's `npm test` runs it in this folder,
+test-helpers/run-each-tools-tests.mjs). Its `.test.ts` files that import `vitest` run with vitest: its `vitest` field names them
+(test-helpers/vitest-config.mjs reads it), and `package-lock.json` pins vitest; its other tests run with `node --test`, as the script names them.

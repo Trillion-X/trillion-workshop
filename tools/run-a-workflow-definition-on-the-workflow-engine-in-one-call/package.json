@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node scripts/test.mjs",
+    "test": "node --import ../../test-helpers/own-tmpdir.mjs --test --test-force-exit 'test/**/*.test.mjs'",
     "build": "node scripts/build.mjs",
     "check:ai-readiness": "node scripts/audit-ai-readiness.mjs",
     "check:shell-strings": "node scripts/check-shell-strings.mjs",

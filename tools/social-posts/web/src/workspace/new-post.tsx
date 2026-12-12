@@ -18,8 +18,8 @@ import * as React from 'react';
 import { Button, Container, Switch, Text, Textarea } from '../../../../ui';
 import { DateTimePicker } from '../../../../ui/show/date-picker/DateTimePicker';
 import { notify } from '../../../../ui/show/coss/notifications';
-import { postJson, readJson } from './api';
-import { openScreen } from './open-screen';
+import { postJson, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { openScreen } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import looks from './post-looks.json';
 
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';

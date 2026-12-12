@@ -3,7 +3,7 @@
   "recorder": {
     "tool": "tool:run-sql-in-my-database",
     "input": {
-      "sql": "INSERT INTO wf_runs (run_id, workflow, started_by, started_at, computer, status, failed, waiting, updated_at) VALUES ($1::text, $4::text, 'engine', nullif($5::text, '')::timestamptz, 'engine', $2::text, CASE WHEN $3::text IS NULL THEN '[]'::jsonb ELSE jsonb_build_object('why', $3::text, 'at', now()) END, coalesce($6::jsonb, '[]'::jsonb), now()) ON CONFLICT (run_id) DO UPDATE SET status = EXCLUDED.status, started_at = coalesce(wf_runs.started_at, EXCLUDED.started_at), failed = CASE WHEN $3::text IS NULL THEN wf_runs.failed ELSE EXCLUDED.failed END, waiting = EXCLUDED.waiting, updated_at = now() WHERE (wf_runs.status, wf_runs.waiting) IS DISTINCT FROM (EXCLUDED.status, EXCLUDED.waiting) RETURNING run_id, status",
+      "sql": "INSERT INTO wf_runs (run_id, workflow, started_by, started_at, computer, status, failed, waiting, updated_at, wf_built_from, workshop_tree) VALUES ($1::text, $4::text, 'engine', nullif($5::text, '')::timestamptz, 'engine', $2::text, CASE WHEN $3::text IS NULL THEN '[]'::jsonb ELSE jsonb_build_object('why', $3::text, 'at', now()) END, coalesce($6::jsonb, '[]'::jsonb), now(), $7::text, $8::jsonb) ON CONFLICT (run_id) DO UPDATE SET status = EXCLUDED.status, started_at = coalesce(wf_runs.started_at, EXCLUDED.started_at), failed = CASE WHEN $3::text IS NULL THEN wf_runs.failed ELSE EXCLUDED.failed END, waiting = EXCLUDED.waiting, wf_built_from = coalesce(EXCLUDED.wf_built_from, wf_runs.wf_built_from), workshop_tree = coalesce(wf_runs.workshop_tree, EXCLUDED.workshop_tree), updated_at = now() WHERE (wf_runs.status, wf_runs.waiting, wf_runs.wf_built_from, wf_runs.workshop_tree) IS DISTINCT FROM (EXCLUDED.status, EXCLUDED.waiting, coalesce(EXCLUDED.wf_built_from, wf_runs.wf_built_from), coalesce(wf_runs.workshop_tree, EXCLUDED.workshop_tree)) RETURNING run_id, status",
       "params": []
     },
     "with": {
@@ -15,9 +15,13 @@
     "with_if_given": {
       "params.2": "why",
       "params.4": "started_at",
-      "params.5": "waiting"
+      "params.5": "waiting",
+      "params.6": "built_from",
+      "params.7": "workshop_tree"
     }
   },
   "waiting_why": "A run that stops to wait is recorded too, once per stop, fire and forget (workflow-component paused_effect): status paused and waiting, the steps it waits at as {step, for}; a run that ends records waiting []. Dec 2 2026: every paused woken run's row said started (workflow:place-new-names-in-files run 5ae2b8b5 at 9:20 PM CST on the Mac, paused at classify), so no row said what a held lease waited for.",
-  "started_at_why": "A row the recorder inserts (a run whose start row was never written) says when the run started as the run itself carries it, never the time its end was recorded; a row with a start keeps it, and one with none takes the run's. Nov 22 2026, 7:0x AM CST: every engine-recorded row's started_at was its end time (now() on insert), so the asked-row starter's 6:30 tick read as a run started at 6:50:57, after a row asked at 6:47:42, and was taken for a run that had skipped it."
+  "started_at_why": "A row the recorder inserts (a run whose start row was never written) says when the run started as the run itself carries it, never the time its end was recorded; a row with a start keeps it, and one with none takes the run's. Nov 22 2026, 7:0x AM CST: every engine-recorded row's started_at was its end time (now() on insert), so the asked-row starter's 6:30 tick read as a run started at 6:50:57, after a row asked at 6:47:42, and was taken for a run that had skipped it.",
+  "built_from_why": "The row says which wf build walked the run (wf_built_from, $7): the build the walking program was compiled from (workflow-component BUILT_FROM, WF_BUILT_FROM set by tools/workflow-host/build-wf.sh), null for a build made any other way, never replacing a build already on the row with null. Dec 4 2026, team-lead: a run the engine starts has its start row written by the claim reader, so only its end can say which build ran it, and the kept-rows guard keeps a change only when every computer's newest row names a build holding the kept-row rule.",
+  "workshop_tree_why": "The row says where the run works (wf_runs.workshop_tree, $8: the note `wf start` writes, the work place it names judged and the installed copy of each tool it is pinned to), given by the host that walks the run (workflow-component Door::walking) and kept by the first record before any step is asked; a null never replaces a note the row holds. Dec 8 2026, T18-12: every run the engine woke (about 3,000 in 2 days on Elestio) left workshop_tree empty, because only wf start recorded it, so the grade rule on live runs working in a tool source could read none of them."
 }

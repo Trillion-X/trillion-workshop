@@ -1,4 +1,7 @@
 {
+  "public": [
+    "src/work-mentions.mjs"
+  ],
   "imported_by": [
     "Trillion-X/trillion"
   ]

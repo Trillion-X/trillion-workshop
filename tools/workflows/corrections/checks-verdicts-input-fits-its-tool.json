@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "recipe": "workflow:make-one-piece-checks",
+  "step": "checks#verdicts",
+  "tool": "tool:run-sql-in-my-database",
+  "why": "The step's tool input carried a `do` sentence that tool:run-sql-in-my-database does not accept (its input schema refuses keys it does not declare), so the run was refused with tools_run_input_refused and no piece_check_verdicts row was written. A step's description lives in its context; the sentence moves there unchanged and the SQL, bindings, credential and edges stay the original's.",
+  "source_key": "checks_verdicts_input_correction",
+  "input_keys_moved_to_context": ["do"],
+  "original_step_sha256": "8d26aa473dc43b545533304846da9fb222090674488de029c810aabe5875d9be",
+  "corrected_step_sha256": "0eb910d34547b1ed52e7aa093002af1ee05804cf27e6c35361c412262d601a9d"
+}

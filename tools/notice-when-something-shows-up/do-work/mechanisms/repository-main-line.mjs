@@ -79,6 +79,15 @@ export function describeMechanism() {
     mechanism_ref: MECHANISM_REF,
     detail_fields: ["where", "place", "change", "at", "key", "before", "after", "kinds"],
     conditions: ["became-reachable"],
+    // What a waiter row of this leaf tells when it names no emitted_record (emit-arrival-fact.mjs resolveMechanism): the
+    // eight fields every source tells at where::something-changed, so workflow:route-each-row-change and the fact wakes
+    // that hear {where} take a main-line move as they take any other change.
+    emitted_record: {
+      change_kind: "something-changed",
+      address_label: "where::something-changed",
+      path_labels: ["current-item", "something-changed"],
+      payload_fields: ["where", "place", "change", "at", "key", "before", "after", "kinds"],
+    },
   };
 }
 
@@ -224,9 +233,9 @@ async function tellMove(own, handlers, base, head, answer, one) {
 
 /** A replay (the row's `replay: {from, to}`): read the one move from one commit to another, tell it when a kind holds,
  *  and return. Its fact is keyed by the `to` commit, so a restart tells the same fact again and the engine admits it once. */
-async function replayOnce(own, handlers, read) {
+async function replayOnce(own, handlers, readMove) {
   const { from, to } = own.replay;
-  const answer = await read(`${own.api_base}/repos/${own.repository}/compare/${encodeURIComponent(from)}...${encodeURIComponent(to)}`);
+  const answer = await readMove(from, to);
   const one = summarize(answer, own);
   if (one.kinds.length) await tellMove(own, handlers, from, to, answer, one);
 }
@@ -326,11 +335,17 @@ export async function watchForTransitions(settings, handlers) {
   // Given a credential but no API token: a private repository read over git with its Git logins.
   const overGit = !own.use_github_credential && (handlers.credentialFd != null || handlers.credentialMounted === true)
     ? gitReader(own, handlers, gitLogins(handlers)) : null;
-  if (own.replay) return replayOnce(own, handlers, read);
   const headUrl = `${own.api_base}/repos/${own.repository}/commits/${encodeURIComponent(own.branch)}`;
   const readHead = overGit ? async () => overGit.head() : async () => (await read(headUrl)).sha;
   const readMove = overGit ? async (base, head) => overGit.compare(base, head)
     : (base, head) => read(`${own.api_base}/repos/${own.repository}/compare/${encodeURIComponent(base)}...${encodeURIComponent(head)}`);
+  // A replay reads its one move the way every move of this waiter is read. Over git it fetches the branch first, so both
+  // commits are in the bare repository. Dec 9 2026, 11:27 PM CST (dec8-a12): a replay of a private repository read with
+  // Git logins asked the compare API instead, which answered 404, and the missed commits were never told.
+  if (own.replay) {
+    if (overGit) await readHead();
+    return replayOnce(own, handlers, readMove);
+  }
   let state = handlers.state?.head ? handlers.state : null;
   try {
     while (!signal?.aborted) {

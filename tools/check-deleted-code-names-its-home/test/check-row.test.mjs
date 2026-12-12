@@ -37,7 +37,12 @@ function settings(t, url) {
   const folder = tempFolder(join(tmpdir(), 'deleted-code-settings-'));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
   const file = join(folder, 'check-list.json');
+  // The runner starts guards only from its settings' guards_list (f0b22cc29, Dec 4 2026), so the row's definition is listed
+  // there; the door still answers the person's list, which the runner reads for an Off switch.
+  const guards = join(folder, 'guards.json');
+  writeFileSync(guards, JSON.stringify({ guards: [JSON.parse(ROW.value.full_definition)] }));
   writeFileSync(file, JSON.stringify({
+    guards_list: guards,
     door: { url, address: '@own-records', method: 'records:list', key_from: { env: 'MADE_UP_CHECK_LIST_KEY' }, page: 100, timeout_seconds: 5 },
     types: [{ type: 'record:check', id_prefix: 'record:check:' }],
     field: 'on', off_value: 'Off', detail_fields: ['why_off'],

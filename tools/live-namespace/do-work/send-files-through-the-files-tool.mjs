@@ -205,7 +205,7 @@ export async function run(input,root,route,{send=sendOne,progress=()=>{}}={}) {
   return Array.isArray(input.items)?{answers,confirmed,window,elapsed_ms:Date.now()-began}:answers[0];
 }
 
-if(process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
+if(process.argv[1] && fs.realpathSync(fileURLToPath(import.meta.url))===fs.realpathSync(process.argv[1])) {
   let answer;
   try {
     const input=JSON.parse(fs.readFileSync(0,'utf8'));

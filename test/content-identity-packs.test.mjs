@@ -1,13 +1,20 @@
-// The actual caller file-list packs must include the identity API's private compressor dependency.
+// Every row whose card packs the identity API gets the API's private compressor (read-data/blake3.mjs) and its
+// @noble/hashes dependency where the engine lays the row out: the row's items in package-files.json (the card's own,
+// then every file its imports reach and every npm package they need), laid by the container runner's own lay
+// (test-helpers/run-a-row.mjs laidSpecs and lay).
 import { tempFolder } from '../test-helpers/temp-folder.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, cpSync, rmSync } from 'node:fs';
+import { existsSync, rmSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { root, tools, folders, json } from '../test-helpers/tool-rows.mjs';
+import { tools, folders, json } from '../test-helpers/tool-rows.mjs';
+import { lay, laidSpecs } from '../test-helpers/run-a-row.mjs';
+
+const NOBLE = '@noble/hashes';
+const laysNoble = spec => spec.module === NOBLE || [spec.packages ?? []].flat().includes(`node_modules/${NOBLE}`);
 
 const callers = [];
 for (const folder of folders) {
@@ -15,10 +22,11 @@ for (const folder of folders) {
   if (!existsSync(file)) continue;
   for (const record of json(file).records ?? []) {
     const row = record.payload;
-    const specs = [row?.invoke?.files?.package_files ?? []].flat();
-    for (const identity of specs.filter(spec => spec.package === 'content-identity'
+    const laid = laidSpecs(row);
+    for (const identity of [row?.invoke?.files?.package_files ?? []].flat().filter(spec => spec.package === 'content-identity'
       && spec.paths?.includes('read-data/identity.mjs'))) {
-      callers.push({ id: row.id, identity, dependencies: specs.filter(spec => spec.module === '@noble/hashes') });
+      const library = laid.filter(spec => spec.package === 'content-identity' && spec.at === identity.at);
+      callers.push({ id: row.id, identity, dependencies: [...library, ...laid.filter(laysNoble)] });
     }
   }
 }
@@ -39,14 +47,7 @@ process.stdout.write('packed-identity-ok');
 for (const caller of callers) test(`${caller.id} packs the complete identity library at ${caller.identity.at}`, () => {
   const folder = tempFolder(join(tmpdir(), 'packed-content-identity-'));
   try {
-    for (const spec of [caller.identity, ...caller.dependencies]) {
-      const source = spec.module ? join(root, 'node_modules', spec.module) : join(tools, spec.package);
-      for (const path of spec.paths) {
-        const target = join(folder, spec.at, path);
-        mkdirSync(dirname(target), { recursive: true });
-        cpSync(join(source, path), target, { recursive: true });
-      }
-    }
+    lay([caller.identity, ...caller.dependencies], folder);
     const entry = pathToFileURL(join(folder, caller.identity.at, 'read-data/identity.mjs')).href;
     const result = spawnSync(process.execPath, ['--input-type=module', '--eval', probe, entry], {
       encoding: 'utf8', cwd: folder, timeout: 20_000,

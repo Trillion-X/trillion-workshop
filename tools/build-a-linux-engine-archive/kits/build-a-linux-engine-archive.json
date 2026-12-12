@@ -1,0 +1,41 @@
+{
+  "start_here": "Say to your AI: \"Plan the linux engine archive of the newest main commit of my engine repository, build it, put it in my downloads store and read it back.\" It plans which commit lacks an archive, builds the engine in a container on this computer, and checks the stored archive from its public address.",
+  "lists": [],
+  "no_lists_because": "The archives are rows of the engine_archives table the workflow keeps, not a list a person edits.",
+  "workflows": [],
+  "tools": [
+    "tool:build-a-linux-engine-archive",
+    "tool:put-an-object-in-an-s3-store",
+    "tool:run-sql-in-my-database"
+  ],
+  "instructions": [
+    "Check that this computer has docker running and a local clone of the engine repository whose origin is the shared remote.",
+    "Run the plan step with the commits that already have an archive row; it names the commit to build or says skip.",
+    "Run the build step for the planned commit; it refuses a program whose embedded commit is another commit.",
+    "Put the archive in the downloads store, then run the verify step with the key and the two BLAKE3 answers the build gave."
+  ],
+  "worked_examples": [
+    {
+      "title": "Plan the archive of the newest main commit",
+      "ask": "Does the newest main commit of my engine repository have a linux engine archive yet?",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:build-a-linux-engine-archive",
+            "input": {
+              "step": "plan",
+              "repository": "/srv/engine-repository",
+              "scratch": "/srv/engine-repository/.git/scratch/engine-archives",
+              "recorded": []
+            }
+          }
+        }
+      },
+      "given": "No commit has an engine_archives row yet, and the clone's origin/main is at one commit.",
+      "hands_back": "{\"commit\":\"5ac97eff6cf24c28712864daf689b6a38fdc2e1c\",\"head\":\"5ac97eff6cf24c28712864daf689b6a38fdc2e1c\",\"action\":\"build\",\"reason\":\"the head has no archive row\"}"
+    }
+  ]
+}

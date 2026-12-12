@@ -15,7 +15,7 @@
 // environment or the answer.
 //
 // usage: start-a-computer.mjs price REQUEST_FILE | rent REQUEST_FILE | start REQUEST_FILE | apply REQUEST_FILE | differences REQUEST_FILE | plan REQUEST_FILE | status LEASE_FILE | unit LEASE_FILE REQUEST_FILE | remove LEASE_FILE
-import { differences, isAsRendered, renderWhatItRuns, dropInName, withPrepared, withSlots, publishedFile } from './render-what-a-computer-runs.mjs';
+import { differences, engineBuildFile, isAsRendered, renderWhatItRuns, dropInName, withPrepared, withSlots, publishedFile } from './render-what-a-computer-runs.mjs';
 import { addressesOfName, declaredSetsOf, dnsClient, keepHealthyRecords, keepRecordSets, recordSetsOf } from '../../move-the-public-door/do-work/portable-dns-cutover.mjs';
 import { fill } from './fill-fields.mjs';
 import { keyState, keyDifferences, sealTheKeys, removeThePlainKeys } from './keep-the-key-sealed.mjs';
@@ -25,7 +25,7 @@ import { checkSiteReleases, GIT_ADDRESS, runHere } from './check-a-sites-release
 import { sqlReader } from '../../run-sql-in-my-database/do-work/sql-reader.mjs';
 import { readerAsk } from '../../page-critic/on-this-computer/gate-page-words.mjs';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
-import { readFileSync, readdirSync, realpathSync, statSync, createReadStream } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, statSync, createReadStream, writeFileSync } from 'node:fs';
 import { isAbsolute, dirname, relative, resolve as resolvePath } from 'node:path';
 import { spawn, execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -51,6 +51,8 @@ const SETTINGS = JSON.parse(readFileSync(new URL('../read-data/settings.json', i
 const q = text => `'${String(text).replace(/'/g, `'\\''`)}'`;
 
 const CONTAINER = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/;
+/** A systemd unit's file, as a row's `absent` names it: the unit's own folder, or the one a one-off `systemd-run` unit lives in. */
+const SYSTEMD_UNIT_FILE = /^\/(?:etc\/systemd\/system|run\/systemd\/transient)\/([A-Za-z0-9@._-]+\.(?:service|timer|path|socket))$/;
 /** The `then` of every row file that names `then_when_units`, for each file whose patterns match a unit in `started`. */
 export function thensForStartedUnits(runs, started) {
   const matches = (pattern, unit) => new RegExp(`^${String(pattern).split('*').map(part => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`).test(unit);
@@ -203,6 +205,15 @@ export async function runsState(machine, given, run = onMachine, { pages } = {})
   const absent = runs.absent ?? [];
   const there = await Promise.all(absent.map(path => run(machine, `test -e ${q(path)} || exit 3`).then(() => true, error => { if (error.code === 3) return false; throw error; })));
   const present = absent.filter((path, at) => there[at]);
+  // A unit file the row says is absent, already gone, can still be a failed unit systemd remembers (`systemctl --failed` lists it
+  // "not-found"): that is a difference too, and the apply forgets it (Dec 8 2026: a site's pages unit, failed Nov 25 and its
+  // file removed since, was listed failed for 13 days because nothing ever reset it).
+  const remembered = [];
+  for (const path of absent.filter((_, at) => !there[at])) {
+    const unit = path.match(SYSTEMD_UNIT_FILE)?.[1];
+    if (unit && await run(machine, `systemctl is-failed --quiet ${q(unit)} || exit 3`).then(() => true, error => { if (error.code === 3) return false; throw error; })) remembered.push(path);
+  }
+  present.push(...remembered);
   // A folder a unit owns whole (`owned_folders`: a web server's pages, say) holds only the files the row renders: a file left
   // there by an earlier row (a page that left the pages folder) is a difference, and the apply removes it.
   const renderedPaths = new Set(rendered.map(({ path }) => path));
@@ -212,7 +223,7 @@ export async function runsState(machine, given, run = onMachine, { pages } = {})
     strays.push(...listed.filter(file => !renderedPaths.has(file)));
   }
   present.push(...strays);
-  found.push(...present.map(path => ({ path, reason: strays.includes(path) ? 'in a folder the row owns, and not rendered by it' : 'present; the computer row says absent' })));
+  found.push(...present.map(path => ({ path, reason: strays.includes(path) ? 'in a folder the row owns, and not rendered by it' : remembered.includes(path) ? 'its file is gone, and systemd still lists it failed; the computer row says absent' : 'present; the computer row says absent' })));
   // A user the row says is absent (`absent_users`, a tunnel user an old setup made) is a difference while the computer has it.
   const usersPresent = [];
   for (const user of runs.absent_users ?? []) {
@@ -313,7 +324,7 @@ export async function runsState(machine, given, run = onMachine, { pages } = {})
       }
     }
   }
-  return { runs, rendered, live, found, modesOff, present, strays, usersPresent, containersPresent, journalUncapped, portsClosed, builds, stale, switches, keys, surplus, linksOff };
+  return { runs, rendered, live, found, modesOff, present, strays, remembered, usersPresent, containersPresent, journalUncapped, portsClosed, builds, stale, switches, keys, surplus, linksOff };
 }
 
 /** A unit's `source` with its fields filled from the unit: the git `repository` address the computer fetches from (any host;
@@ -332,7 +343,12 @@ export function sourceOf(unit) {
     if (!/^[A-Za-z0-9._-]+$/.test(unit.program ?? '') || typeof unit.builds !== 'string' || !isAbsolute(unit.builds)) throw refused(`${where} needs the unit's program and its builds folder.`);
     const current = unit.current ?? 'current';
     if (!/^current[A-Za-z0-9_-]*$/.test(current)) throw refused(`${where}: the build link a unit runs is current, or current- and a slot's name.`);
-    return { user: unit.user, builds: unit.builds, commit: source.commit, program: unit.program, current, prebuilt: source.prebuilt.blake3 };
+    const archive = source.archive;
+    if (archive !== undefined && (!archive || typeof archive !== 'object' || Array.isArray(archive) || Object.keys(archive).sort().join() !== 'address,program' || typeof archive.address !== 'string' || !/^https:\/\/[^\s]+$/.test(archive.address) || !archive.address.includes('{commit}') ||
+        typeof archive.program !== 'string' || !/^[A-Za-z0-9._-]+(\/[A-Za-z0-9._-]+)*$/.test(archive.program) || archive.program.split('/').includes('..'))) {
+      throw refused(`${where} archive needs address, an https address of the engine archive kept for a commit ({commit} standing for it), and program, the program's relative path inside it.`);
+    }
+    return { user: unit.user, builds: unit.builds, commit: source.commit, program: unit.program, current, prebuilt: source.prebuilt.blake3, ...(archive && { archive }) };
   }
   if (typeof source.repository !== 'string' || !GIT_ADDRESS.test(source.repository)) throw refused(`${where} needs repository, the git address the computer fetches the commit from.`);
   if (!Array.isArray(source.build) || !source.build.length || typeof source.output !== 'string') throw refused(`${where} needs build (an argv) and output (the file the build makes).`);
@@ -386,19 +402,59 @@ export const repositoryCache = () => resolvePath(dirname(prebuiltStore()), 'repo
  * the SSH channel's standard input and kept at `builds/<commit>/<program>` once its sha256 there is the sent bytes' (a cut-off
  * copy is never a build), then `current` moves to it with one rename. A commit already placed with those bytes is only made
  * `current`, and nothing is sent. */
-async function prebuiltBytes({ commit, prebuilt }, store) {
+export async function prebuiltBytes({ commit, prebuilt, archive }, store, get = fetch) {
   const file = resolvePath(store, prebuilt);
   let bytes;
-  try { bytes = readFileSync(file); } catch { throw refused(`${commit} is placed from ${file}, the program built elsewhere whose BLAKE3 the row names, and this computer has no such file.`); }
-  const { blake3 } = await import('@noble/hashes/blake3.js');
-  const named = Buffer.from(blake3(bytes)).toString('hex');
+  try { bytes = readFileSync(file); } catch {
+    if (!archive) throw refused(`${commit} is placed from ${file}, the program built elsewhere whose BLAKE3 the row names, and this computer has no such file.`);
+    bytes = await programFromKeptArchive({ commit, prebuilt, archive }, store, get);
+  }
+  const named = blake3Hex(bytes);
   if (named !== prebuilt) throw refused(`${file} holds bytes whose BLAKE3 is ${named}, not the row's ${prebuilt}.`);
   const sha256 = createHash('sha256').update(bytes).digest('hex');
   return { bytes, sha256 };
 }
 
-export async function placePrebuilt(machine, { user, builds, commit, program, current, prebuilt }, run = onMachine, store = prebuiltStore()) {
-  const { bytes, sha256 } = await prebuiltBytes({ commit, prebuilt }, store);
+/** The BLAKE3 of `bytes` as the 64 hex digits a row's `prebuilt.blake3` names (the content-identity owner's hash, without its `1f:` tag). */
+const blake3Hex = bytes => makeHashCodeHexFromBytes(bytes).slice(3);
+
+/** One file of an xz tar archive (`bytes`), read by the system's tar to its standard output; null when the archive holds no such file. */
+const fileInArchive = (bytes, path) => new Promise((done, fail) => {
+  const tar = spawn('tar', ['-xJOf', '-', path], { stdio: ['pipe', 'pipe', 'pipe'] });
+  const out = [];
+  tar.stdout.on('data', chunk => out.push(chunk));
+  tar.stderr.resume();
+  tar.on('error', fail);
+  tar.on('close', code => done(code === 0 && out.length ? Buffer.concat(out) : null));
+  tar.stdin.on('error', () => {});
+  tar.stdin.end(bytes);
+});
+
+/** A program the prebuilt store does not hold, taken from the engine archive kept for its commit (the unit's `source.archive`: the
+ * address the archive workflow of tool:build-a-linux-engine-archive keeps it at, {commit} standing for the commit, and the program's
+ * path inside it). The one file is unpacked and hashed, and kept in the store under its BLAKE3 only when that is the row's
+ * `prebuilt`; no archive at the address, no program inside it, or any other BLAKE3 is refused in words and nothing is kept. The file
+ * is written beside its name and renamed onto it, so a cut-off write never holds the name. Dec 9 2026 (dec8-f3): the gateway's pin of
+ * a kept trillion-x archive could not be applied, because only a hand copy ever filled the store. */
+export async function programFromKeptArchive({ commit, prebuilt, archive }, store, get = fetch) {
+  const url = archive.address.replaceAll('{commit}', commit);
+  let answer;
+  try { answer = await get(url); } catch (error) { throw refused(`The engine archive kept for commit ${commit} could not be read from ${url} (${error.message}), and ${store} does not hold the program the row names (${prebuilt}). Nothing was placed.`); }
+  if (answer.status === 404) throw refused(`No engine archive is kept for commit ${commit}: ${url} answered 404, and ${store} does not hold the program the row names (${prebuilt}). Keep the commit's archive with tool:build-a-linux-engine-archive first, or pin a commit that has one. Nothing was placed.`);
+  if (answer.status !== 200) throw refused(`The engine archive kept for commit ${commit} at ${url} answered ${answer.status}, not 200, so the program the row names (${prebuilt}) was not read. Nothing was placed.`);
+  const program = await fileInArchive(Buffer.from(await answer.arrayBuffer()), archive.program);
+  if (!program) throw refused(`The engine archive kept for commit ${commit} at ${url} holds no ${archive.program}, the program the row's archive names. Nothing was placed.`);
+  const named = blake3Hex(program);
+  if (named !== prebuilt) throw refused(`The engine archive kept for commit ${commit} at ${url} holds a program whose BLAKE3 is ${named}, not the row's ${prebuilt}: the row names other bytes than the ones kept for that commit. Nothing was placed.`);
+  mkdirSync(store, { recursive: true });
+  const partial = resolvePath(store, `.${prebuilt}.${process.pid}.partial`);
+  writeFileSync(partial, program, { mode: 0o755 });
+  renameSync(partial, resolvePath(store, prebuilt));
+  return program;
+}
+
+export async function placePrebuilt(machine, { user, builds, commit, program, current, prebuilt, archive }, run = onMachine, store = prebuiltStore()) {
+  const { bytes, sha256 } = await prebuiltBytes({ commit, prebuilt, archive }, store);
   const at = `${builds}/${commit}`, path = `${at}/${program}`;
   const link = `runuser -u ${q(user)} -- sh -c 'ln -sfn "$0" "$1/$2.new" && mv -T "$1/$2.new" "$1/$2"' ${q(commit)} ${q(builds)} ${q(current)}`;
   const placed = await run(machine, `[ -x ${q(path)} ] && [ "$(sha256sum ${q(path)} | cut -c1-64)" = ${q(sha256)} ] || exit 3`).then(() => true, error => { if (error.code === 3) return false; throw error; });
@@ -417,8 +473,8 @@ export async function placePrebuilt(machine, { user, builds, commit, program, cu
 /** Stage immutable bytes without selecting a slot. An existing destination must already hold these exact bytes; publishing
  * uses a no-clobber hard link from a unique temporary file, so neither a competing copy nor a cut-off transfer can replace a
  * published executable. This is the preparation phase of the row owner's opt-in engine apply, never a second slot owner. */
-export async function stagePrebuilt(machine, { user, builds, commit, program, prebuilt }, run = onMachine, store = prebuiltStore()) {
-  const { bytes, sha256 } = await prebuiltBytes({ commit, prebuilt }, store);
+export async function stagePrebuilt(machine, { user, builds, commit, program, prebuilt, archive }, run = onMachine, store = prebuiltStore()) {
+  const { bytes, sha256 } = await prebuiltBytes({ commit, prebuilt, archive }, store);
   const at = `${builds}/${commit}`, path = `${at}/${program}`;
   const directory = folder => `[ -d ${q(folder)} ] && [ ! -L ${q(folder)} ] && [ "$(realpath -- ${q(folder)})" = ${q(folder)} ]`;
   const exact = `[ -f ${q(path)} ] && [ ! -L ${q(path)} ] && [ -x ${q(path)} ] && [ "$(realpath -- ${q(path)})" = ${q(path)} ] && [ "$(sha256sum ${q(path)} | cut -c1-64)" = ${q(sha256)} ]`;
@@ -612,12 +668,33 @@ export async function applyWhatItRuns(machine, given, run = onMachine, held = {}
   catch (error) { throw Object.assign(error, { machine_touched: mark.touched }); }
 }
 
+// A restored Compose file builds the old pins. Its rollback must verify the bytes
+// that actually ran before this apply, not the new candidate's verification text.
+// Capture these declared binary identities before any write; an unreadable prior
+// identity cannot establish a rollback and refuses before touching the machine.
+export async function engineRollbackWrites(machine, runs, writes, live, run = onMachine) {
+  if (!runs.engine_build) return writes;
+  const file = engineBuildFile(runs.engine_build);
+  if (!writes.some(write => write.path === file.path) || live[file.path] === undefined) return writes;
+  const checks = runs.engine_build.verify_in_container ?? [];
+  if (!checks.length) return writes;
+  const observed = [];
+  for (const { argv } of checks) {
+    if (!Array.isArray(argv) || argv.length !== 2 || argv[0] !== 'sha256sum' || typeof argv[1] !== 'string' || !/^\/[A-Za-z0-9._/-]+$/.test(argv[1]) || argv[1].split('/').includes('..')) throw refused('an existing engine build needs declared sha256sum binary checks to prove its rollback before changing it');
+    const value = (await run(machine, `docker exec ${q(runs.engine_build.container)} 'sha256sum' ${q(argv[1])}`)).trim().split(/\s+/)[0];
+    if (!/^[0-9a-f]{64}$/.test(value)) throw refused('the prior engine binary check did not return its SHA256; no changes were made');
+    observed.push(value);
+  }
+  const rollbackThen = engineBuildFile(runs.engine_build, { verificationValues: observed }).then;
+  return writes.map(write => write.path === file.path ? { ...write, rollback_then: rollbackThen } : write);
+}
+
 async function applyMarked(machine, given, run, held, deps, mark) {
   const applyStarted = Date.now();
-  const { runs, rendered, live, modesOff, present, strays, usersPresent, containersPresent, journalUncapped, portsClosed, builds, stale, switches, keys, surplus, linksOff } = await runsState(machine, given, run, deps);
+  const { runs, rendered, live, modesOff, present, strays, remembered, usersPresent, containersPresent, journalUncapped, portsClosed, builds, stale, switches, keys, surplus, linksOff } = await runsState(machine, given, run, deps);
   // A sealed key the computer lacks is made, and a plain key it still holds is removed once its unit runs from the sealed one: that unit restarts.
   const keysOwed = keys.filter(({ sealed, plain }) => !sealed || plain).map(({ unit }) => unit.unit);
-  const writes = rendered.filter(file => !isAsRendered(file, live[file.path]) || modesOff.has(file.path));
+  const writes = await engineRollbackWrites(machine, runs, rendered.filter(file => !isAsRendered(file, live[file.path]) || modesOff.has(file.path)), live, run);
   // A file a unit reads (its settings, access file or script) changes that unit, and each unit that names it; a unit file or
   // drop-in changes its own unit. A file that names `then` is applied by those commands instead (a site file a reload reads,
   // a page nothing needs to read again), so it restarts nothing.
@@ -718,7 +795,9 @@ async function applyMarked(machine, given, run, held, deps, mark) {
   // with its file. A folder the row says is absent (a program an old set-up left) goes with everything in it.
   // A stray in a folder a unit owns whole goes only after the new files are written (below): a page served now may still name it.
   for (const path of present.filter(path => !strays.includes(path))) {
-    const unit = path.match(/^\/etc\/systemd\/system\/([A-Za-z0-9@._-]+\.(?:service|timer|path|socket))$/)?.[1];
+    const unit = path.match(SYSTEMD_UNIT_FILE)?.[1];
+    // A remembered failure and a failed one-off (transient) unit have no unit file to disable: systemd forgets them (and its file).
+    if (unit && (remembered.includes(path) || path.startsWith('/run/systemd/transient/'))) { await run(machine, `systemctl reset-failed ${q(unit)}`); continue; }
     if (unit) await run(machine, `systemctl disable --now ${q(unit)} && rm -rf -- ${q(`${path}.d`)}`);
     await run(machine, `rm -rf -- ${q(path)}`);
   }
@@ -919,7 +998,9 @@ export async function putBackTheFiles(machine, run, backups, { unitsOf, slotted,
     catch (error) { failed.push({ command: 'remove the files the apply made', reason: error.message }); }
   }
   const restart = [...new Set([...restored, ...removed].flatMap(unitsOf).filter(unit => unit && !slotted.has(unit) && !stopped.includes(unit)))];
-  const thens = [...new Map(writes.filter(({ path }) => restored.includes(path)).flatMap(({ then }) => then ?? []).map(argv => [JSON.stringify(argv), argv])).values()];
+  // A file the apply made new and a failed apply removed runs its `then` too: what it ran (a build from the file) is run again
+  // without the file, so the program is what the checkout alone makes, not what the failed apply built.
+  const thens = [...new Map(writes.filter(({ path }) => restored.includes(path) || removed.includes(path)).flatMap(({ path, then, rollback_then }) => restored.includes(path) ? (rollback_then ?? then ?? []) : (then ?? [])).map(argv => [JSON.stringify(argv), argv])).values()];
   const attempt = async (command, ...input) => { try { await run(machine, command, ...input); return true; } catch (error) { failed.push({ command, reason: error.message }); return false; } };
   if ([...restored, ...removed].some(path => path.startsWith('/etc/systemd/system/'))) await attempt('systemctl daemon-reload');
   // A job unit (Type=oneshot that does not stay active) does its work when it runs, to the machine or to a database, from the
@@ -1484,11 +1565,18 @@ export function computerRowApplyFailure(error, { ordinary = false } = {}) {
  * apply's reads and names no writing verb, no redirect into a file and no download; a read it cannot tell from a write is held
  * back too, so the plan may show more than the apply would do, never less. The computer-vault read (onComputerState: the value
  * kept in a shell variable there, only an exit code answered) is sent, so a credential is sealed in the plan as it would be. */
-const PLAN_READS = /^(test |cat |ls |ufw status |if \[ -[df] |\[ "\$\(id -u |\[ "\$\(cat |getent passwd |dpkg -s |systemctl (is-active|is-enabled|show) |docker inspect |readlink |stat |sha256sum |while IFS= read -r p; do if \[ -f "\$p" \]; then sha256sum |v=\$\()/;
+const PLAN_READS = /^(test |cat |ls |ufw status |if \[ -[df] |\[ "\$\(id -u |\[ "\$\(cat |getent passwd |dpkg -s |systemctl (is-active|is-enabled|is-failed|show) |docker inspect |readlink |stat |sha256sum |while IFS= read -r p; do if \[ -f "\$p" \]; then sha256sum |v=\$\()/;
 const PLAN_WRITES = /\brm\b|\bmv\b|\binstall\b|\btee\b|\bchmod\b|\bchown\b|\bln\b|\bcp\b|\bdd\b|\btouch\b|\bmkdir\b|\bsed -i|\buser(add|del|mod)\b|\bencrypt\b|\bpsql\b|\bkill|\bdocker\b(?! inspect )|\bapt(-get)? +(install|remove|purge|upgrade|update)|\bwget\b|\bsh -s\b|\bsystemctl +(start|stop|restart|reload|enable|disable|daemon-reload|try-|mask|unmask|reset-failed)|\bjournalctl +--(vacuum|rotate)|>(?!\s*\/dev\/null|&[12])/;
 export function readsOnly(run = onMachine) {
   const notRun = [];
   const guarded = async (machine, command, input) => {
+    // readOne emits this exact command for text files. A literal filename such
+    // as docker-compose.override.yml cannot turn this command into a write.
+    if (/^if \[ -f '(\/[A-Za-z0-9_./-]+)' \]; then cat '\1'; else exit 3; fi$/.test(command)) {
+      return run(machine, command, input);
+    }
+    const binaryRead = command.match(/^docker exec '[A-Za-z0-9][A-Za-z0-9_.-]{0,127}' 'sha256sum' '(\/[A-Za-z0-9._/-]+)'$/);
+    if (binaryRead && !binaryRead[1].split('/').includes('..')) return run(machine, command, input);
     if (PLAN_READS.test(command) && !PLAN_WRITES.test(command) && !/\b(curl|wget)\s+(-|https?:)/.test(command.replace(/^v=\$\([^)]*agent\.sock[^)]*\)/, ''))) return run(machine, command, input);
     notRun.push(command);
     return '';

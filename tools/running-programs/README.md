@@ -2,7 +2,7 @@
 
 The programs running on the person's computer and how much memory each one uses, the largest first, with each one's parent, session, start time, processor time and, when asked, its command line. It runs on the person's own computer, any computer that reports its programs, as a `computer` row. The list row holds one capability, `read-processes`, and only while the person has granted it: the system's list of processes, read-only.
 
-The folder also holds the deciding and stopping steps of `workflow:stop-programs-left-running` (`tools/workflows/recipes/stop-programs-left-running.json`), which every ten minutes stops the programs a session that ended left running. Which programs those are is only the person's own rows: left-behind rows (how a program is left behind, how old, how busy, its command or name by pattern) and never-stop rows (commands or names never stopped). `tool:choose-programs-left-running` reads nothing and changes nothing; `tool:stop-programs-left-running` is the only row here that may signal another program (`close-apps`), and only asks it to end (SIGTERM), never forces it.
+The folder also holds the deciding and stopping steps of `workflow:stop-programs-left-running` (`workflow:stop-programs-left-running`), which every ten minutes stops the programs a session that ended left running. Which programs those are is only the person's own rows: left-behind rows (how a program is left behind, how old, how busy, its command or name by pattern) and never-stop rows (commands or names never stopped). `tool:choose-programs-left-running` reads nothing and changes nothing; `tool:stop-programs-left-running` is the only row here that may signal another program (`close-apps`), and only asks it to end (SIGTERM), never forces it.
 
 ## Files
 
@@ -36,6 +36,6 @@ The folder also holds the deciding and stopping steps of `workflow:stop-programs
 
 **Depends on:** `tools/workflows` (`do-work/run-a-function.mjs`), Node's standard library, and one reader the computer has: a process table folder, or `osascript` with libproc.
 
-**Depended on by:** `what-this-tool-does-and-how-to-run-it.json`. The local engine runs the rows on the person's computer (`computer` kind) for its owner, with nothing more to allow (installing it or switching its job on is the one yes) (the stop row also holds `close-apps`). `tools/workflows/recipes/stop-programs-left-running.json` asks the three rows in order.
+**Depended on by:** `what-this-tool-does-and-how-to-run-it.json`. The local engine runs the rows on the person's computer (`computer` kind) for its owner, with nothing more to allow (installing it or switching its job on is the one yes) (the stop row also holds `close-apps`). `workflow:stop-programs-left-running` asks the three rows in order.
 
 The complete snapshot distinguishes a disappeared Mac process only when the existing kernel `getsid` call returns `ESRCH`; a permission error remains unknown. Kernel-known zombies and confirmed disappearance cannot execute a mover. A bounded UI command prefix is still never used as complete argv.

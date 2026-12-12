@@ -24,6 +24,8 @@ import sys
 from PIL import Image
 
 from overlay import look, stage
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[3] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 R = look.R
 P = look.at_root
@@ -61,7 +63,7 @@ def render_audio(b, out):
     dur = b.n_frames / FPS
     voice = os.path.join(out, f'{b.id}-narrator.wav')
     d_ms = int(b.words.t0 * 1000)
-    run(['ffmpeg', '-v', 'error', '-y', '-i', P(b.shot['voice']['wav']), '-af',
+    run([FFMPEG, '-v', 'error', '-y', '-i', P(b.shot['voice']['wav']), '-af',
          f'aresample=48000,aformat=channel_layouts=stereo,adelay={d_ms}|{d_ms},apad,atrim=0:{dur:.4f},volume={snd["voice_gain_db"]}dB',
          '-c:a', 'pcm_s24le', voice])
     inputs, chains = [], []
@@ -83,7 +85,7 @@ def render_audio(b, out):
             idx += 1
     graph = ';'.join(chains) + ';' + ''.join(labels) + f'amix=inputs={len(labels)}:normalize=0:dropout_transition=0,volume={snd["stem_gain_db"]}dB,apad,atrim=0:{dur:.4f}[out]'
     stem = os.path.join(out, f'{b.id}-sfx-music.wav')
-    run(['ffmpeg', '-v', 'error', '-y'] + inputs + ['-filter_complex', graph, '-map', '[out]', '-c:a', 'pcm_s24le', stem])
+    run([FFMPEG, '-v', 'error', '-y'] + inputs + ['-filter_complex', graph, '-map', '[out]', '-c:a', 'pcm_s24le', stem])
     return voice, stem
 
 

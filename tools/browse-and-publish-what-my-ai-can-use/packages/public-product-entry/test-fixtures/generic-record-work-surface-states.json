@@ -1,0 +1,180 @@
+{
+  "states": [
+    {
+      "name": "empty",
+      "state": "empty",
+      "records": [],
+      "fields": [],
+      "views": [],
+      "relationships": [],
+      "rules": [],
+      "actions": [],
+      "linkedRecords": [],
+      "issues": []
+    },
+    {
+      "name": "sparse",
+      "state": "ready",
+      "records": [
+        {
+          "id": "entry:bitfield-studio",
+          "label": "Bitfield Studio"
+        }
+      ],
+      "fields": [
+        {
+          "id": "field:title",
+          "label": "Title"
+        }
+      ],
+      "views": [
+        {
+          "id": "view:overview",
+          "rendering_category": "identity"
+        }
+      ],
+      "relationships": [],
+      "rules": [],
+      "actions": [
+        {
+          "id": "action:make-current",
+          "label": "Make current",
+          "availability": {
+            "state": "available"
+          }
+        }
+      ],
+      "linkedRecords": [],
+      "issues": []
+    },
+    {
+      "name": "dense",
+      "state": "ready",
+      "records": [
+        {
+          "id": "entry:bitfield-studio",
+          "label": "Bitfield Studio"
+        },
+        {
+          "id": "entry:adversarial-clinic-worklist",
+          "label": "Clinic Worklist"
+        }
+      ],
+      "fields": [
+        {
+          "id": "field:title",
+          "label": "Title"
+        },
+        {
+          "id": "field:summary",
+          "label": "Summary"
+        },
+        {
+          "id": "field:state",
+          "label": "State"
+        }
+      ],
+      "views": [
+        {
+          "id": "view:overview",
+          "rendering_category": "identity"
+        },
+        {
+          "id": "view:evidence",
+          "rendering_category": "status-summary"
+        }
+      ],
+      "relationships": [
+        {
+          "id": "rel:entry-to-proof"
+        }
+      ],
+      "rules": [
+        {
+          "id": "rule:fresh-before-action"
+        }
+      ],
+      "actions": [
+        {
+          "id": "action:make-current",
+          "availability": {
+            "state": "available"
+          }
+        },
+        {
+          "id": "action:review",
+          "availability": {
+            "state": "blocked",
+            "disabled_reason": "Refresh details before using this action."
+          }
+        }
+      ],
+      "linkedRecords": [
+        {
+          "id": "proof:current-set"
+        },
+        {
+          "id": "proof:stale"
+        }
+      ],
+      "issues": []
+    },
+    {
+      "name": "loading",
+      "state": "loading",
+      "records": [],
+      "fields": [],
+      "views": [],
+      "relationships": [],
+      "rules": [],
+      "actions": [],
+      "linkedRecords": [],
+      "issues": []
+    },
+    {
+      "name": "error",
+      "state": "error",
+      "records": [],
+      "fields": [],
+      "views": [],
+      "relationships": [],
+      "rules": [],
+      "actions": [],
+      "linkedRecords": [],
+      "issues": [
+        "Could not load details."
+      ]
+    },
+    {
+      "name": "adversarial-non-product",
+      "state": "ready",
+      "records": [
+        {
+          "id": "entry:lead-example",
+          "label": "Lead follow-up"
+        },
+        {
+          "id": "entry:calendar-example",
+          "label": "Calendar event"
+        }
+      ],
+      "fields": [
+        {
+          "id": "field:title",
+          "label": "Title"
+        }
+      ],
+      "views": [
+        {
+          "id": "view:overview",
+          "rendering_category": "identity"
+        }
+      ],
+      "relationships": [],
+      "rules": [],
+      "actions": [],
+      "linkedRecords": [],
+      "issues": []
+    }
+  ]
+}

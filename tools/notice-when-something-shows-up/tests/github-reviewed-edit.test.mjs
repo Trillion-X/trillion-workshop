@@ -50,7 +50,10 @@ test('a signed exact review gives the existing offer step only the approved tool
   assert.equal(facts.length, 1);
   const [{ payload }] = facts;
   assert.equal(JSON.stringify(payload).includes(review.pull_request.body), false);
-  assert.deepEqual(githubReviewedSelection(payload, policy), { ...plan, branch: 'screen-review', project_commit: head });
+  // The receiver carries the approved tool and paths, not the plan's projection_base (receivers/github-pull-request-review.json
+  // since 1cbe04751, Dec 4 2026, kept in step with its source).
+  const { projection_base: _notCarried, ...carried } = plan;
+  assert.deepEqual(githubReviewedSelection(payload, policy), { ...carried, branch: 'screen-review', project_commit: head });
   const edited = (patch) => ({ ...payload, after: JSON.stringify({ ...JSON.parse(payload.after), ...patch }) });
   for (const bad of [
     { ...payload, where: 'github:push' },

@@ -33,6 +33,8 @@ import subprocess
 import sys
 
 import numpy as np
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 LOAD_CEILING = 120.0
 LOAD_WAIT_S = 1800.0  # a busy Mac is a wait, not a failure: refusing at once failed 26 of 30 clips of one batch
@@ -73,7 +75,7 @@ def source_size(video):
 
 def _frames(video, start, duration, sample_fps, width, height):
     size = width * height * 3
-    proc = subprocess.Popen(['ffmpeg', '-v', 'error', '-ss', str(start), '-t', str(duration), '-i', video,
+    proc = subprocess.Popen([FFMPEG, '-v', 'error', '-ss', str(start), '-t', str(duration), '-i', video,
                              '-vf', f'fps={sample_fps},scale={width}:{height}', '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-'],
                             stdout=subprocess.PIPE)
     try:

@@ -1,4 +1,7 @@
 {
+  "public": [
+    "src/action-folders.mjs"
+  ],
   "imported_by": [
     "Trillion-X/trillion"
   ]

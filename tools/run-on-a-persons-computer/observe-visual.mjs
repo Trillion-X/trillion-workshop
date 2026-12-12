@@ -7,10 +7,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { confined } from './helper-sandbox.mjs';
 import { localPortOf } from '../keep-and-wake-ai-sessions-on-this-computer/harness/local-door.mjs';
+import { FFMPEG } from '../content-identity/read-data/ffmpeg.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-export const run = (program, args, { input = null, timeout = 90_000, maxBuffer = 24 * 1024 * 1024 } = {}) => new Promise((resolve, reject) => {
-  const child = spawn(program, args, { stdio: ['pipe', 'pipe', 'pipe'] });
+export const run = (program, args, { input = null, timeout = 90_000, maxBuffer = 24 * 1024 * 1024, env } = {}) => new Promise((resolve, reject) => {
+  const child = spawn(program, args, { stdio: ['pipe', 'pipe', 'pipe'], ...(env ? { env } : {}) });
   const chunks = [], errors = [];
   let bytes = 0;
   const timer = setTimeout(() => child.kill('SIGTERM'), timeout);
@@ -75,12 +76,12 @@ export function visualObservation(frames, source = 'mac-vision-ocr', caption = n
 
 /** Recognized text with normalized bounds (and the decoded image's own size) from image bytes: the one reader of pixels on this Mac. */
 export const ocrPixels = bytes => {
-  const { program, args } = confined('image-text', '/usr/bin/swift', [path.join(HERE, 'observe-visual.swift')]);
-  return run(program, args, { input: bytes }).then(value => JSON.parse(value));
+  const { program, args, env } = confined('image-text', '/usr/bin/swift', [path.join(HERE, 'observe-visual.swift')]);
+  return run(program, args, { input: bytes, env }).then(value => JSON.parse(value));
 };
 
 export async function observeVisual(file, type, { ocr = ocrPixels,
-  frame = (at, width) => run('/opt/homebrew/bin/ffmpeg', ['-v', 'error', '-ss', String(at), '-i', file, '-frames:v', '1', '-vf', `scale=${width}:-2`, '-q:v', '4', '-f', 'image2', '-c:v', 'mjpeg', 'pipe:1']),
+  frame = (at, width) => run(FFMPEG, ['-v', 'error', '-ss', String(at), '-i', file, '-frames:v', '1', '-vf', `scale=${width}:-2`, '-q:v', '4', '-f', 'image2', '-c:v', 'mjpeg', 'pipe:1']),
   duration = () => new Promise((resolve, reject) => execFile('/opt/homebrew/bin/ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', file], { timeout: 30_000 }, (error, stdout) => error ? reject(error) : resolve(Number(stdout)))),
   width = 1200, sampleFractions = [0.1, 0.5, 0.9], caption = null, captionRow = null, captionAlways = false } = {}) {
   const video = /^video\//i.test(type ?? '');

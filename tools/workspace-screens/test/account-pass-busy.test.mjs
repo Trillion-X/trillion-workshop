@@ -7,8 +7,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { transform } from 'esbuild';
 
-const source = await readFile(new URL('../web/src/workspace/account-pass.ts', import.meta.url), 'utf8');
-const flow = JSON.parse(await readFile(new URL('../web/src/workspace/account-pass.json', import.meta.url), 'utf8'));
+const source = await readFile(new URL('../../sign-in/show/workspace/account-pass.ts', import.meta.url), 'utf8');
+const flow = JSON.parse(await readFile(new URL('../../sign-in/show/workspace/account-pass.json', import.meta.url), 'utf8'));
 const { code } = await transform(source.replace(/^import flow from .*$/m, `const flow = ${JSON.stringify(flow)};`), { loader: 'ts', format: 'esm' });
 const load = () => import(`data:text/javascript;base64,${Buffer.from(`${code}\n// ${Math.random()}`).toString('base64')}`);
 

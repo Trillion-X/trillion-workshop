@@ -29,7 +29,7 @@
 //            read_budget_bytes?, hard_read_budget?, caller? (each lane reads as <caller>-<n>), largest_sound_bytes? (the stream's per-lane hard cap is the
 //            budget plus this), keep_sound?: { made_by, run?, sample_rate?, smaller_than? } (the send road's program comes from
 //            FILES_PROGRAM, its vault reader from this computer's run-sql settings, held_value_reader), python?, model? }
-//   KEEP: { entry?: { table, id, label, media, extra }, segment: { table, id, text, start, end, ref?, media?, title?, source?, words?,
+//   KEEP: { embed_index_ids?: [descriptor ids made after keeping], entry?: { table, id, label, media, extra }, segment: { table, id, text, start, end, ref?, media?, title?, source?, words?,
 //           unit: 's' | 'ms', fixed?: { column: value } }, replace_where?: { column: value } }
 import { execFile, spawn } from 'node:child_process';
 import { appendFileSync, existsSync, linkSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
@@ -40,12 +40,19 @@ import { askThroughTheEngine, contentKindOf, contentKindStatement } from './cont
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { refuseAProgramInTheInput, sqlReader, throughTheReader } from '../../run-sql-in-my-database/do-work/sql-reader.mjs';
+import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 
 const run = promisify(execFile);
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const SQL_TOOL = 'tool:run-sql-in-my-database';
 const IDENT = /^[a-z_][a-z0-9_]*$/;
 const name = (value, what) => { if (!IDENT.test(String(value))) throw new Error(`${what} must be a plain lower-case name, not ${JSON.stringify(value)}.`); return value; };
+
+// The vector indexes of an owner database made after its recordings are kept: the descriptor ids its keep shape names
+// (`embed_index_ids`, DATA), so a run that kept one recording never embeds every other row of every index the database holds
+// (Dec 9 2026: 120,306 transcript-video rows had no vector, and a run that kept one recording tried to embed them all and
+// did not end). Null when the shape names none, which refreshes every index of the database.
+export const embedIndexIds = (keep, database) => { const ids = keep?.[database]?.embed_index_ids; return Array.isArray(ids) && ids.length ? ids : null; };
 
 // The statements that replace one recording's segments in the shape KEEP names (pure, tested).
 // A shape with segment.only_when { fact, in: [...] } keeps its rows only for a recording whose `kind` (the fact's value, read
@@ -229,6 +236,10 @@ export async function transcribeRecordings(input, deps = {}) {
   }
   const source = `the hearing road (tools/audio-transcription hearing/, model ${model}) over the recording's sound read through the Files stream's sound-only file (transcribe-an-owners-recordings)`;
   const counts = { done: 0, failed: 0, skipped: 0, damaged: 0, read_bytes: 0, sounds_kept: 0, sounds_not_smaller: 0, sounds_not_kept: 0 };
+  const settleWithoutSound = job => {
+    appendFileSync(doneFile, JSON.stringify({ ...job, outcome: 'no_sound_track', segments: 0, at: new Date().toISOString() }) + '\n');
+    counts.skipped += 1;
+  };
   // A sound made here is kept once, one keep at a time: its compact file by the direct send road, then its things row in the
   // owner's database.
   const keepFile = deps.keepFile ?? (async (path, job, ending) => {
@@ -256,7 +267,7 @@ export async function transcribeRecordings(input, deps = {}) {
     } finally { rmSync(folder, { recursive: true, force: true }); }
   });
   let keeping = Promise.resolve();
-  const compact = deps.compact ?? (async (wav, out, rate) => { await run('ffmpeg', compactArgs(wav, out, rate)); return statSync(out).size; });
+  const compact = deps.compact ?? (async (wav, out, rate) => { await run(FFMPEG, compactArgs(wav, out, rate)); return statSync(out).size; });
   const keepOnce = (wav, job, sound) => (keeping = keeping.then(async () => {
     const owner = job.owner ?? job.owner_db.replace(/_for_who_runs_it$/, '');
     const flac = `${wav}.flac`;
@@ -280,7 +291,10 @@ export async function transcribeRecordings(input, deps = {}) {
       const wav = `${state}/${job.identity.slice(3, 19)}.wav`, out = `${state}/${job.identity.slice(3, 19)}.json`;
       let keptSound = null;
       try {
-        if (resultValue(await read.call('read_file_results', { identity: job.identity, kind: 'sound-track' }).catch(() => null))?.present === false) { counts.skipped += 1; continue; }
+        if (resultValue(await read.call('read_file_results', { identity: job.identity, kind: 'sound-track' }).catch(() => null))?.present === false) {
+          settleWithoutSound(job);
+          continue;
+        }
         const shape = keep[job.owner_db];
         if (!shape) throw new Error(`keep names no shape for ${job.owner_db}`);
         // One lookup: the owner's kept sound of this recording, and whether the owner marked the recording damaged (facts.damaged
@@ -315,9 +329,13 @@ export async function transcribeRecordings(input, deps = {}) {
             if (keepSound) keptSound = keepOnce(wav, job, sound);
           }
           catch (error) {
-            if (/no sound track/i.test(String(error.stderr ?? error.message))) {
-              await read.call('record_file_results', { results: [{ identity: job.identity, kind: 'sound-track', value: { present: false, found_by: 'aligned-sound-of-a-video.mjs' }, produced_by: 'tool:transcribe-an-owners-recordings' }] }).catch(() => {});
-              counts.skipped += 1; continue;
+            if (!spent.refusals.has(job.identity) && /no sound track/i.test(String(error.stderr ?? error.message))) {
+              const result = await read.call('record_file_results', { results: [{ identity: job.identity, kind: 'sound-track', value: { present: false, found_by: 'aligned-sound-of-a-video.mjs' }, produced_by: 'tool:transcribe-an-owners-recordings' }] });
+              if (result?.recorded !== 1 && result?.unchanged !== 1) {
+                throw new Error('Files refused the sound-track result: ' + (result?.refused?.[0]?.reason ?? 'no result confirmation'));
+              }
+              settleWithoutSound(job);
+              continue;
             }
             throw error;
           }
@@ -370,8 +388,9 @@ export async function transcribeRecordings(input, deps = {}) {
     },
   } : undefined;
   if (!deps.skipEmbed) for (const database of new Set(jobs.map(j => j.owner_db))) {
-    const { keepVectorsOfRows } = await import('../../search-everything-with-one-question/meaning/do-work/keep-vectors-of-rows.mjs');
-    embedded.push(await keepVectorsOfRows({ cli, database, computer }, vectorHost).catch(error => ({ database, error: error.message })));
+    const keepVectors = deps.keepVectors ?? (await import('../../search-everything-with-one-question/meaning/do-work/keep-vectors-of-rows.mjs')).keepVectorsOfRows;
+    const index_ids = embedIndexIds(keep, database);
+    embedded.push(await keepVectors({ cli, database, computer, ...(index_ids ? { index_ids } : {}) }, vectorHost).catch(error => ({ database, error: error.message })));
   }
   return { jobs: jobs.length, before: done.size, ...counts, files_bytes_read: spent.bytes,
     ...(hardBudget ? { files_bytes_reserved: spent.reserved } : {}), budget_reached: budgetReached(),

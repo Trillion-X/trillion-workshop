@@ -3,7 +3,7 @@
 // Every workflow is a candidate branch of the one tree. Each says when it fires on its own row (branches/fires-when.json):
 // a list of conditions, each the {fields, tree} tool:filter-rows-by-rules takes, evaluated over one seed part. This takes
 // the person's own workflow rows as values (`own`, read by the caller from wherever the person keeps them) beside
-// every recipe this Workshop installs (recipes/), the person's own row winning, and lets the formula engine (its Rust module, called directly) say which
+// published recipes explicitly supplied by that caller (`published`), the person's own row winning, and lets the formula engine (its Rust module, called directly) say which
 // conditions keep which parts. Nothing here names a workflow, a branch or a tag: a workflow added, or a kit installed,
 // is a candidate at once.
 //
@@ -51,7 +51,6 @@
 import { readFileSync } from 'node:fs';
 import { initSync, filterRecords } from '../../formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
 import { conditionProblems, FIRES_WHEN } from './fires-when.mjs';
-import { publicRecipes } from './public-recipes.mjs';
 initSync({ module: readFileSync(new URL('../../formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm', import.meta.url)) });
 
 const object = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -61,10 +60,11 @@ const parsed = (value, where) => {
   try { return JSON.parse(value); } catch { throw new Error(`${where} is not JSON.`); }
 };
 
-// The installed catalog: every recipe of the files beside this module, by id.
-function catalogRecipes() {
+// Only the publication rows the caller chose to supply, by id. No implicit catalog or filesystem read.
+function catalogRecipes(published) {
+  if (!Array.isArray(published) || !published.every(row => object(row) && typeof row.id === 'string' && row.id)) throw new Error('published must be a list of recipe payloads, each with its id.');
   const byId = new Map();
-  for (const payload of publicRecipes()) {
+  for (const payload of published) {
     if (payload.id && !byId.has(payload.id)) byId.set(payload.id, { label: payload.label, conditions: payload[FIRES_WHEN.field] });
   }
   return byId;
@@ -135,7 +135,7 @@ function metKeys(condition, part, operators) {
 
 export async function chooseTheWorkflowsThatFire(input = {}) {
   let { parts } = input;
-  const { own: ownRows = [], operators, within = [], installed = true, shadow_ids: shadowIds = [], explain = false } = input;
+  const { own: ownRows = [], published = [], operators, within = [], installed = true, shadow_ids: shadowIds = [], explain = false } = input;
   if (typeof installed !== 'boolean') throw new Error('installed must be true or false.');
   if (typeof explain !== 'boolean') throw new Error('explain must be true or false.');
   if (!Array.isArray(within) || !within.every(id => typeof id === 'string')) throw new Error('within must be a list of workflow ids.');
@@ -143,7 +143,7 @@ export async function chooseTheWorkflowsThatFire(input = {}) {
   if (!Array.isArray(parts) || !parts.length || !parts.every(object)) throw new Error('parts must be a list of the seed\'s parts, each an object of its typed fields.');
   const carried = parts.map(part => part.carry);
   parts = parts.map(({ carry: _, ...judged }) => judged);
-  const shipped = catalogRecipes();
+  const shipped = catalogRecipes(published);
   // Every id the person holds a row for shadows its installed copy, whether or not that row is among the rows handed in.
   const catalog = new Map(installed ? shipped : []);
   for (const id of shadowIds) catalog.delete(id);

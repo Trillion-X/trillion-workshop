@@ -1,0 +1,1849 @@
+{
+  "recipe": "workflow:keep-how-records-are-related",
+  "source_key": "keep_how_records_are_related_checks_ordered_outcomes_with_equals_in_order",
+  "why": "A covers check whose one listed value is the whole expected list never holds when the values at its path are a list of words (no word is a list), so a step answered exactly as its intent says was refused: workflow:keep-my-calendar-tasks-and-proposals run 1796847504-45181060757000, prove, outcomes kept, repeated, kept, kept, repeated, refused, kept, repeated, kept, refused, kept, kept, kept, refused, refused, kept, repeated, kept, kept, repeated (the expected list itself) refused twice (Dec 9 2026). The rule becomes equals-in-order: the values at the path are exactly the listed values, in order and number.",
+  "steps": [
+    {
+      "step": "prove",
+      "original_step_sha256": "45f39997464cc0cedeb5f2e4634aa28343220543228b1fd5558166fbb2f724ee",
+      "corrected_step_sha256": "57fc4695f13bc66875eb5828b31bf98cbb729346625f3f9aa612a5d9c3aa3e5d",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "context",
+            "checks",
+            "0"
+          ],
+          "value_before": {
+            "kind": "covers",
+            "path": [
+              "this",
+              "answers"
+            ],
+            "says": "Each attempt gives the answer the intent says",
+            "values": [
+              [
+                {
+                  "kept": [
+                    [
+                      "record:crm:ann",
+                      "member",
+                      "group:Example Choir"
+                    ]
+                  ],
+                  "same": [],
+                  "entities": [
+                    "group:example-choir"
+                  ]
+                },
+                {
+                  "kept": [],
+                  "same": [
+                    [
+                      "record:crm:ann",
+                      "member",
+                      "group:Example Choir"
+                    ]
+                  ],
+                  "entities": []
+                },
+                {
+                  "kept": [
+                    [
+                      "record:crm:bo",
+                      "member",
+                      "group:Example Choir"
+                    ]
+                  ],
+                  "same": [],
+                  "entities": []
+                },
+                [
+                  "record:crm:ann",
+                  "record:crm:bo"
+                ],
+                {
+                  "ended": [
+                    [
+                      "record:crm:bo",
+                      "member",
+                      "group:Example Choir"
+                    ]
+                  ]
+                },
+                [
+                  "record:crm:ann"
+                ],
+                {
+                  "kept": 1,
+                  "same": 0
+                },
+                {
+                  "kept": 0,
+                  "same": 1
+                },
+                [
+                  [
+                    "meeting",
+                    "attendee"
+                  ]
+                ],
+                "refused"
+              ]
+            ]
+          },
+          "value_after": {
+            "kind": "equals-in-order",
+            "path": [
+              "this",
+              "answers"
+            ],
+            "says": "Each attempt gives the answer the intent says",
+            "values": [
+              {
+                "kept": [
+                  [
+                    "record:crm:ann",
+                    "member",
+                    "group:Example Choir"
+                  ]
+                ],
+                "same": [],
+                "entities": [
+                  "group:example-choir"
+                ]
+              },
+              {
+                "kept": [],
+                "same": [
+                  [
+                    "record:crm:ann",
+                    "member",
+                    "group:Example Choir"
+                  ]
+                ],
+                "entities": []
+              },
+              {
+                "kept": [
+                  [
+                    "record:crm:bo",
+                    "member",
+                    "group:Example Choir"
+                  ]
+                ],
+                "same": [],
+                "entities": []
+              },
+              [
+                "record:crm:ann",
+                "record:crm:bo"
+              ],
+              {
+                "ended": [
+                  [
+                    "record:crm:bo",
+                    "member",
+                    "group:Example Choir"
+                  ]
+                ]
+              },
+              [
+                "record:crm:ann"
+              ],
+              {
+                "kept": 1,
+                "same": 0
+              },
+              {
+                "kept": 0,
+                "same": 1
+              },
+              [
+                [
+                  "meeting",
+                  "attendee"
+                ]
+              ],
+              "refused"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "prove#checks",
+      "original_step_sha256": "ec2d0c43277913c2bb2b965fa6ddeb66559cf38acb19dc258053b5e71dd364ae",
+      "corrected_step_sha256": "582e9de1ffc6b8e849455df687e1a0d005d9869e6f759309bace3a39d807c9b3",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "held",
+            "0"
+          ],
+          "value_before": {
+            "take": "all",
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove",
+              "answers"
+            ],
+            "transform": [
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$v",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$v",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.type_of"
+                      },
+                      {
+                        "op": "op:core.equals",
+                        "args": {
+                          "value": "string"
+                        }
+                      },
+                      {
+                        "op": "op:core.if",
+                        "args": {
+                          "else": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            }
+                          },
+                          "then": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.to_string"
+                              },
+                              {
+                                "op": "op:core.trim"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.concat_arrays",
+                "args": {
+                  "value": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "literal",
+                      "value": [
+                        [
+                          {
+                            "kept": [
+                              [
+                                "record:crm:ann",
+                                "member",
+                                "group:Example Choir"
+                              ]
+                            ],
+                            "same": [],
+                            "entities": [
+                              "group:example-choir"
+                            ]
+                          },
+                          {
+                            "kept": [],
+                            "same": [
+                              [
+                                "record:crm:ann",
+                                "member",
+                                "group:Example Choir"
+                              ]
+                            ],
+                            "entities": []
+                          },
+                          {
+                            "kept": [
+                              [
+                                "record:crm:bo",
+                                "member",
+                                "group:Example Choir"
+                              ]
+                            ],
+                            "same": [],
+                            "entities": []
+                          },
+                          [
+                            "record:crm:ann",
+                            "record:crm:bo"
+                          ],
+                          {
+                            "ended": [
+                              [
+                                "record:crm:bo",
+                                "member",
+                                "group:Example Choir"
+                              ]
+                            ]
+                          },
+                          [
+                            "record:crm:ann"
+                          ],
+                          {
+                            "kept": 1,
+                            "same": 0
+                          },
+                          {
+                            "kept": 0,
+                            "same": 1
+                          },
+                          [
+                            [
+                              "meeting",
+                              "attendee"
+                            ]
+                          ],
+                          "refused"
+                        ]
+                      ]
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$v",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.type_of"
+                              },
+                              {
+                                "op": "op:core.equals",
+                                "args": {
+                                  "value": "string"
+                                }
+                              },
+                              {
+                                "op": "op:core.if",
+                                "args": {
+                                  "else": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    }
+                                  },
+                                  "then": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.to_string"
+                                      },
+                                      {
+                                        "op": "op:core.trim"
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.array_unique"
+              },
+              {
+                "op": "op:core.array_length"
+              },
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": {
+                    "take": "all",
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "prove",
+                      "answers"
+                    ],
+                    "transform": [
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$v",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.type_of"
+                              },
+                              {
+                                "op": "op:core.equals",
+                                "args": {
+                                  "value": "string"
+                                }
+                              },
+                              {
+                                "op": "op:core.if",
+                                "args": {
+                                  "else": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    }
+                                  },
+                                  "then": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.to_string"
+                                      },
+                                      {
+                                        "op": "op:core.trim"
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "op": "op:core.array_unique"
+                      },
+                      {
+                        "op": "op:core.array_length"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "value_after": {
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove",
+              "answers"
+            ],
+            "take": "all",
+            "transform": [
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": [
+                    {
+                      "kept": [
+                        [
+                          "record:crm:ann",
+                          "member",
+                          "group:Example Choir"
+                        ]
+                      ],
+                      "same": [],
+                      "entities": [
+                        "group:example-choir"
+                      ]
+                    },
+                    {
+                      "kept": [],
+                      "same": [
+                        [
+                          "record:crm:ann",
+                          "member",
+                          "group:Example Choir"
+                        ]
+                      ],
+                      "entities": []
+                    },
+                    {
+                      "kept": [
+                        [
+                          "record:crm:bo",
+                          "member",
+                          "group:Example Choir"
+                        ]
+                      ],
+                      "same": [],
+                      "entities": []
+                    },
+                    [
+                      "record:crm:ann",
+                      "record:crm:bo"
+                    ],
+                    {
+                      "ended": [
+                        [
+                          "record:crm:bo",
+                          "member",
+                          "group:Example Choir"
+                        ]
+                      ]
+                    },
+                    [
+                      "record:crm:ann"
+                    ],
+                    {
+                      "kept": 1,
+                      "same": 0
+                    },
+                    {
+                      "kept": 0,
+                      "same": 1
+                    },
+                    [
+                      [
+                        "meeting",
+                        "attendee"
+                      ]
+                    ],
+                    "refused"
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "prove#wrong",
+      "original_step_sha256": "1bd88e3804d8047d5e938de43ca2642d5acf1eeb6596bf2d0a9408f3c2047110",
+      "corrected_step_sha256": "d5992754b707c02118bbc744edb7a2620ffa3a643beaa11080cb5d7d5c6e88ae",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "problems",
+            "0",
+            "wrong"
+          ],
+          "value_before": {
+            "$kind": "binding",
+            "select": {
+              "from": "literal",
+              "value": [
+                [
+                  {
+                    "kept": [
+                      [
+                        "record:crm:ann",
+                        "member",
+                        "group:Example Choir"
+                      ]
+                    ],
+                    "same": [],
+                    "entities": [
+                      "group:example-choir"
+                    ]
+                  },
+                  {
+                    "kept": [],
+                    "same": [
+                      [
+                        "record:crm:ann",
+                        "member",
+                        "group:Example Choir"
+                      ]
+                    ],
+                    "entities": []
+                  },
+                  {
+                    "kept": [
+                      [
+                        "record:crm:bo",
+                        "member",
+                        "group:Example Choir"
+                      ]
+                    ],
+                    "same": [],
+                    "entities": []
+                  },
+                  [
+                    "record:crm:ann",
+                    "record:crm:bo"
+                  ],
+                  {
+                    "ended": [
+                      [
+                        "record:crm:bo",
+                        "member",
+                        "group:Example Choir"
+                      ]
+                    ]
+                  },
+                  [
+                    "record:crm:ann"
+                  ],
+                  {
+                    "kept": 1,
+                    "same": 0
+                  },
+                  {
+                    "kept": 0,
+                    "same": 1
+                  },
+                  [
+                    [
+                      "meeting",
+                      "attendee"
+                    ]
+                  ],
+                  "refused"
+                ]
+              ]
+            },
+            "transform": [
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$v",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$v",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.type_of"
+                      },
+                      {
+                        "op": "op:core.equals",
+                        "args": {
+                          "value": "string"
+                        }
+                      },
+                      {
+                        "op": "op:core.if",
+                        "args": {
+                          "else": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            }
+                          },
+                          "then": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.to_string"
+                              },
+                              {
+                                "op": "op:core.trim"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.filter_where",
+                "args": {
+                  "predicate": [
+                    {
+                      "op": "op:core.in_list",
+                      "args": {
+                        "values": {
+                          "take": "all",
+                          "$kind": "binding",
+                          "values": [
+                            "steps",
+                            "prove",
+                            "answers"
+                          ],
+                          "transform": [
+                            {
+                              "op": "op:core.map_to_nodes",
+                              "args": {
+                                "item_var": "$v",
+                                "template": {
+                                  "$kind": "binding",
+                                  "select": {
+                                    "key": "$v",
+                                    "from": "vars"
+                                  },
+                                  "transform": [
+                                    {
+                                      "op": "op:core.type_of"
+                                    },
+                                    {
+                                      "op": "op:core.equals",
+                                      "args": {
+                                        "value": "string"
+                                      }
+                                    },
+                                    {
+                                      "op": "op:core.if",
+                                      "args": {
+                                        "else": {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "key": "$v",
+                                            "from": "vars"
+                                          }
+                                        },
+                                        "then": {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "key": "$v",
+                                            "from": "vars"
+                                          },
+                                          "transform": [
+                                            {
+                                              "op": "op:core.to_string"
+                                            },
+                                            {
+                                              "op": "op:core.trim"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "op": "op:core.not"
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "op:core.array_unique"
+              },
+              {
+                "op": "op:core.take",
+                "args": {
+                  "count": 8
+                }
+              },
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$value",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$value",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.stringify",
+                        "args": {
+                          "format": "json"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "value_after": {
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove",
+              "answers"
+            ],
+            "take": "all",
+            "transform": [
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": [
+                    {
+                      "kept": [
+                        [
+                          "record:crm:ann",
+                          "member",
+                          "group:Example Choir"
+                        ]
+                      ],
+                      "same": [],
+                      "entities": [
+                        "group:example-choir"
+                      ]
+                    },
+                    {
+                      "kept": [],
+                      "same": [
+                        [
+                          "record:crm:ann",
+                          "member",
+                          "group:Example Choir"
+                        ]
+                      ],
+                      "entities": []
+                    },
+                    {
+                      "kept": [
+                        [
+                          "record:crm:bo",
+                          "member",
+                          "group:Example Choir"
+                        ]
+                      ],
+                      "same": [],
+                      "entities": []
+                    },
+                    [
+                      "record:crm:ann",
+                      "record:crm:bo"
+                    ],
+                    {
+                      "ended": [
+                        [
+                          "record:crm:bo",
+                          "member",
+                          "group:Example Choir"
+                        ]
+                      ]
+                    },
+                    [
+                      "record:crm:ann"
+                    ],
+                    {
+                      "kept": 1,
+                      "same": 0
+                    },
+                    {
+                      "kept": 0,
+                      "same": 1
+                    },
+                    [
+                      [
+                        "meeting",
+                        "attendee"
+                      ]
+                    ],
+                    "refused"
+                  ]
+                }
+              },
+              {
+                "op": "op:core.if",
+                "args": {
+                  "then": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "literal",
+                      "value": []
+                    }
+                  },
+                  "else": {
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "prove",
+                      "answers"
+                    ],
+                    "take": "all"
+                  }
+                }
+              },
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$value",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "vars",
+                      "key": "$value"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.stringify",
+                        "args": {
+                          "format": "json"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "prove#again",
+      "original_step_sha256": "63d15bd079f193a2b8bd0a5a974a2868e557c9677e4fa0caba772922390c4df3",
+      "corrected_step_sha256": "1d49106f5be3bbdd01a0f5514448ac958fa27fb9aac7c0ce7274b6137d4fcf44",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "context",
+            "checks",
+            "0"
+          ],
+          "value_before": {
+            "kind": "covers",
+            "path": [
+              "this",
+              "answers"
+            ],
+            "says": "Each attempt gives the answer the intent says",
+            "values": [
+              [
+                {
+                  "kept": [
+                    [
+                      "record:crm:ann",
+                      "member",
+                      "group:Example Choir"
+                    ]
+                  ],
+                  "same": [],
+                  "entities": [
+                    "group:example-choir"
+                  ]
+                },
+                {
+                  "kept": [],
+                  "same": [
+                    [
+                      "record:crm:ann",
+                      "member",
+                      "group:Example Choir"
+                    ]
+                  ],
+                  "entities": []
+                },
+                {
+                  "kept": [
+                    [
+                      "record:crm:bo",
+                      "member",
+                      "group:Example Choir"
+                    ]
+                  ],
+                  "same": [],
+                  "entities": []
+                },
+                [
+                  "record:crm:ann",
+                  "record:crm:bo"
+                ],
+                {
+                  "ended": [
+                    [
+                      "record:crm:bo",
+                      "member",
+                      "group:Example Choir"
+                    ]
+                  ]
+                },
+                [
+                  "record:crm:ann"
+                ],
+                {
+                  "kept": 1,
+                  "same": 0
+                },
+                {
+                  "kept": 0,
+                  "same": 1
+                },
+                [
+                  [
+                    "meeting",
+                    "attendee"
+                  ]
+                ],
+                "refused"
+              ]
+            ]
+          },
+          "value_after": {
+            "kind": "equals-in-order",
+            "path": [
+              "this",
+              "answers"
+            ],
+            "says": "Each attempt gives the answer the intent says",
+            "values": [
+              {
+                "kept": [
+                  [
+                    "record:crm:ann",
+                    "member",
+                    "group:Example Choir"
+                  ]
+                ],
+                "same": [],
+                "entities": [
+                  "group:example-choir"
+                ]
+              },
+              {
+                "kept": [],
+                "same": [
+                  [
+                    "record:crm:ann",
+                    "member",
+                    "group:Example Choir"
+                  ]
+                ],
+                "entities": []
+              },
+              {
+                "kept": [
+                  [
+                    "record:crm:bo",
+                    "member",
+                    "group:Example Choir"
+                  ]
+                ],
+                "same": [],
+                "entities": []
+              },
+              [
+                "record:crm:ann",
+                "record:crm:bo"
+              ],
+              {
+                "ended": [
+                  [
+                    "record:crm:bo",
+                    "member",
+                    "group:Example Choir"
+                  ]
+                ]
+              },
+              [
+                "record:crm:ann"
+              ],
+              {
+                "kept": 1,
+                "same": 0
+              },
+              {
+                "kept": 0,
+                "same": 1
+              },
+              [
+                [
+                  "meeting",
+                  "attendee"
+                ]
+              ],
+              "refused"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "prove#again#checks",
+      "original_step_sha256": "8fc21c517c2d45a161e4ba3e3007ccecd6de6005b79bf252ec90badf543d111b",
+      "corrected_step_sha256": "f07acefff7baeaf7b2729468959fe42820cb5cc6eccfebc2f44c002a07b1b73e",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "held",
+            "0"
+          ],
+          "value_before": {
+            "take": "all",
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove#again",
+              "answers"
+            ],
+            "transform": [
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$v",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$v",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.type_of"
+                      },
+                      {
+                        "op": "op:core.equals",
+                        "args": {
+                          "value": "string"
+                        }
+                      },
+                      {
+                        "op": "op:core.if",
+                        "args": {
+                          "else": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            }
+                          },
+                          "then": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.to_string"
+                              },
+                              {
+                                "op": "op:core.trim"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.concat_arrays",
+                "args": {
+                  "value": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "literal",
+                      "value": [
+                        [
+                          {
+                            "kept": [
+                              [
+                                "record:crm:ann",
+                                "member",
+                                "group:Example Choir"
+                              ]
+                            ],
+                            "same": [],
+                            "entities": [
+                              "group:example-choir"
+                            ]
+                          },
+                          {
+                            "kept": [],
+                            "same": [
+                              [
+                                "record:crm:ann",
+                                "member",
+                                "group:Example Choir"
+                              ]
+                            ],
+                            "entities": []
+                          },
+                          {
+                            "kept": [
+                              [
+                                "record:crm:bo",
+                                "member",
+                                "group:Example Choir"
+                              ]
+                            ],
+                            "same": [],
+                            "entities": []
+                          },
+                          [
+                            "record:crm:ann",
+                            "record:crm:bo"
+                          ],
+                          {
+                            "ended": [
+                              [
+                                "record:crm:bo",
+                                "member",
+                                "group:Example Choir"
+                              ]
+                            ]
+                          },
+                          [
+                            "record:crm:ann"
+                          ],
+                          {
+                            "kept": 1,
+                            "same": 0
+                          },
+                          {
+                            "kept": 0,
+                            "same": 1
+                          },
+                          [
+                            [
+                              "meeting",
+                              "attendee"
+                            ]
+                          ],
+                          "refused"
+                        ]
+                      ]
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$v",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.type_of"
+                              },
+                              {
+                                "op": "op:core.equals",
+                                "args": {
+                                  "value": "string"
+                                }
+                              },
+                              {
+                                "op": "op:core.if",
+                                "args": {
+                                  "else": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    }
+                                  },
+                                  "then": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.to_string"
+                                      },
+                                      {
+                                        "op": "op:core.trim"
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.array_unique"
+              },
+              {
+                "op": "op:core.array_length"
+              },
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": {
+                    "take": "all",
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "prove#again",
+                      "answers"
+                    ],
+                    "transform": [
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$v",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.type_of"
+                              },
+                              {
+                                "op": "op:core.equals",
+                                "args": {
+                                  "value": "string"
+                                }
+                              },
+                              {
+                                "op": "op:core.if",
+                                "args": {
+                                  "else": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    }
+                                  },
+                                  "then": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.to_string"
+                                      },
+                                      {
+                                        "op": "op:core.trim"
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "op": "op:core.array_unique"
+                      },
+                      {
+                        "op": "op:core.array_length"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "value_after": {
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove#again",
+              "answers"
+            ],
+            "take": "all",
+            "transform": [
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": [
+                    {
+                      "kept": [
+                        [
+                          "record:crm:ann",
+                          "member",
+                          "group:Example Choir"
+                        ]
+                      ],
+                      "same": [],
+                      "entities": [
+                        "group:example-choir"
+                      ]
+                    },
+                    {
+                      "kept": [],
+                      "same": [
+                        [
+                          "record:crm:ann",
+                          "member",
+                          "group:Example Choir"
+                        ]
+                      ],
+                      "entities": []
+                    },
+                    {
+                      "kept": [
+                        [
+                          "record:crm:bo",
+                          "member",
+                          "group:Example Choir"
+                        ]
+                      ],
+                      "same": [],
+                      "entities": []
+                    },
+                    [
+                      "record:crm:ann",
+                      "record:crm:bo"
+                    ],
+                    {
+                      "ended": [
+                        [
+                          "record:crm:bo",
+                          "member",
+                          "group:Example Choir"
+                        ]
+                      ]
+                    },
+                    [
+                      "record:crm:ann"
+                    ],
+                    {
+                      "kept": 1,
+                      "same": 0
+                    },
+                    {
+                      "kept": 0,
+                      "same": 1
+                    },
+                    [
+                      [
+                        "meeting",
+                        "attendee"
+                      ]
+                    ],
+                    "refused"
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "prove#again#wrong",
+      "original_step_sha256": "c7a4b153ecb7e05971ec4d15ad0c2ac6a673f4b6669249e2bdce5e1d76be4996",
+      "corrected_step_sha256": "98c3b0bcfdb66fa49ce75234a1bcebc9b6b652df57c90e69d2387f6b31a21d28",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "problems",
+            "0",
+            "wrong"
+          ],
+          "value_before": {
+            "$kind": "binding",
+            "select": {
+              "from": "literal",
+              "value": [
+                [
+                  {
+                    "kept": [
+                      [
+                        "record:crm:ann",
+                        "member",
+                        "group:Example Choir"
+                      ]
+                    ],
+                    "same": [],
+                    "entities": [
+                      "group:example-choir"
+                    ]
+                  },
+                  {
+                    "kept": [],
+                    "same": [
+                      [
+                        "record:crm:ann",
+                        "member",
+                        "group:Example Choir"
+                      ]
+                    ],
+                    "entities": []
+                  },
+                  {
+                    "kept": [
+                      [
+                        "record:crm:bo",
+                        "member",
+                        "group:Example Choir"
+                      ]
+                    ],
+                    "same": [],
+                    "entities": []
+                  },
+                  [
+                    "record:crm:ann",
+                    "record:crm:bo"
+                  ],
+                  {
+                    "ended": [
+                      [
+                        "record:crm:bo",
+                        "member",
+                        "group:Example Choir"
+                      ]
+                    ]
+                  },
+                  [
+                    "record:crm:ann"
+                  ],
+                  {
+                    "kept": 1,
+                    "same": 0
+                  },
+                  {
+                    "kept": 0,
+                    "same": 1
+                  },
+                  [
+                    [
+                      "meeting",
+                      "attendee"
+                    ]
+                  ],
+                  "refused"
+                ]
+              ]
+            },
+            "transform": [
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$v",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$v",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.type_of"
+                      },
+                      {
+                        "op": "op:core.equals",
+                        "args": {
+                          "value": "string"
+                        }
+                      },
+                      {
+                        "op": "op:core.if",
+                        "args": {
+                          "else": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            }
+                          },
+                          "then": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.to_string"
+                              },
+                              {
+                                "op": "op:core.trim"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.filter_where",
+                "args": {
+                  "predicate": [
+                    {
+                      "op": "op:core.in_list",
+                      "args": {
+                        "values": {
+                          "take": "all",
+                          "$kind": "binding",
+                          "values": [
+                            "steps",
+                            "prove#again",
+                            "answers"
+                          ],
+                          "transform": [
+                            {
+                              "op": "op:core.map_to_nodes",
+                              "args": {
+                                "item_var": "$v",
+                                "template": {
+                                  "$kind": "binding",
+                                  "select": {
+                                    "key": "$v",
+                                    "from": "vars"
+                                  },
+                                  "transform": [
+                                    {
+                                      "op": "op:core.type_of"
+                                    },
+                                    {
+                                      "op": "op:core.equals",
+                                      "args": {
+                                        "value": "string"
+                                      }
+                                    },
+                                    {
+                                      "op": "op:core.if",
+                                      "args": {
+                                        "else": {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "key": "$v",
+                                            "from": "vars"
+                                          }
+                                        },
+                                        "then": {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "key": "$v",
+                                            "from": "vars"
+                                          },
+                                          "transform": [
+                                            {
+                                              "op": "op:core.to_string"
+                                            },
+                                            {
+                                              "op": "op:core.trim"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "op": "op:core.not"
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "op:core.array_unique"
+              },
+              {
+                "op": "op:core.take",
+                "args": {
+                  "count": 8
+                }
+              },
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$value",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$value",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.stringify",
+                        "args": {
+                          "format": "json"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "value_after": {
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove#again",
+              "answers"
+            ],
+            "take": "all",
+            "transform": [
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": [
+                    {
+                      "kept": [
+                        [
+                          "record:crm:ann",
+                          "member",
+                          "group:Example Choir"
+                        ]
+                      ],
+                      "same": [],
+                      "entities": [
+                        "group:example-choir"
+                      ]
+                    },
+                    {
+                      "kept": [],
+                      "same": [
+                        [
+                          "record:crm:ann",
+                          "member",
+                          "group:Example Choir"
+                        ]
+                      ],
+                      "entities": []
+                    },
+                    {
+                      "kept": [
+                        [
+                          "record:crm:bo",
+                          "member",
+                          "group:Example Choir"
+                        ]
+                      ],
+                      "same": [],
+                      "entities": []
+                    },
+                    [
+                      "record:crm:ann",
+                      "record:crm:bo"
+                    ],
+                    {
+                      "ended": [
+                        [
+                          "record:crm:bo",
+                          "member",
+                          "group:Example Choir"
+                        ]
+                      ]
+                    },
+                    [
+                      "record:crm:ann"
+                    ],
+                    {
+                      "kept": 1,
+                      "same": 0
+                    },
+                    {
+                      "kept": 0,
+                      "same": 1
+                    },
+                    [
+                      [
+                        "meeting",
+                        "attendee"
+                      ]
+                    ],
+                    "refused"
+                  ]
+                }
+              },
+              {
+                "op": "op:core.if",
+                "args": {
+                  "then": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "literal",
+                      "value": []
+                    }
+                  },
+                  "else": {
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "prove#again",
+                      "answers"
+                    ],
+                    "take": "all"
+                  }
+                }
+              },
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$value",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "vars",
+                      "key": "$value"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.stringify",
+                        "args": {
+                          "format": "json"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,5 +1,8 @@
 {
-  "public": [],
+  "public": [
+    "web/src/workspace/colour-names.json",
+    "web/src/workspace/colour-names.mjs"
+  ],
   "offers": [
     {
       "kind": "ai-tool-descriptor",

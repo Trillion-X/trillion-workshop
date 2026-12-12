@@ -148,7 +148,14 @@
     "published-record"
    ],
    "payload": {
-    "uses_tools": [],
+    "uses_tools": [
+      "trillion-workshop/content-identity",
+      "trillion-workshop/formula-engine",
+      "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
+      "trillion-workshop/query-and-change-list-rows",
+      "trillion-workshop/run-sql-in-my-database",
+      "trillion-workshop/unit-economics"
+    ],
     "kind": "ai-tool-descriptor",
     "id": "tool:follow-a-short-link",
     "label": "Follow a short link",

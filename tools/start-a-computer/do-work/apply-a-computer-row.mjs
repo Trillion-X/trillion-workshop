@@ -53,6 +53,7 @@ import { isDeepStrictEqual, promisify } from 'node:util';
 import { createHash } from 'node:crypto';
 import { engineScopeForEdit, engineScopeSiteFile, prebuiltStore, readEngineScope, repositoryCache, ROW_ENGINE_SCOPE_PROTOCOL, ROW_ENGINE_PREBUILT_PROTOCOL } from './start-a-computer.mjs';
 import { withSlots } from './render-what-a-computer-runs.mjs';
+import { WORKSHOP_REPOSITORY } from './contained-source.mjs';
 import { holdComputerRow } from './hold-a-computer-row.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -348,19 +349,21 @@ export function checkRequest(request) {
  * null when either commit is not known even after one fetch), `sleep(ms)`, `now()`, and `holdRow(name)` (do-work/hold-a-computer-row.mjs:
  * the row held from before it is read until after its last write-back, or a refusal naming who holds it; a dry run takes none).
  */
-export async function applyARow(rawRequest, { dryRun = false, plan = false, stagePrebuilt = false }, deps) {
+export async function applyARow(rawRequest, { dryRun = false, plan = false, differences = false, stagePrebuilt = false }, deps) {
   const request = checkRequest(rawRequest);
-  if (stagePrebuilt && (dryRun || plan || !request.scope || typeof deps.holdRow !== 'function')) throw refused('--stage-prebuilt requires a real engine-slot apply with its row hold.');
+  if ([dryRun, plan, differences].filter(Boolean).length > 1) throw refused('Choose one read-only row operation.');
+  if (stagePrebuilt && (dryRun || plan || differences || !request.scope || typeof deps.holdRow !== 'function')) throw refused('--stage-prebuilt requires a real engine-slot apply with its row hold.');
   if (plan && request.scope) throw refused('--plan is for an ordinary apply: an engine scope has its own preflight.');
+  if (differences && request.scope) throw refused('--differences is for an ordinary computer row.');
   // A plan holds no row and writes none: the edited row is rendered and the computer's apply steps run reading only.
-  if (plan) return applyHeld(request, { plan }, deps, null);
+  if (plan || differences) return applyHeld(request, { plan, differences }, deps, null);
   if (dryRun || !deps.holdRow) return applyHeld(request, { dryRun }, deps, null);
   const hold = await deps.holdRow(request.computer);
   try { return await applyHeld(request, { dryRun, stagePrebuilt }, deps, hold); } finally { await hold.release(); }
 }
 
 /** The run of one request, with the row held (`hold`, null for a dry run, which writes nothing). */
-async function applyHeld(request, { dryRun, plan, stagePrebuilt }, deps, hold) {
+async function applyHeld(request, { dryRun, plan, differences, stagePrebuilt }, deps, hold) {
   const { computer, siteSetting, rowVersion } = await deps.store.read(request.computer);
   const { row, changes } = applyEdits(computer, request.edits);
   refuseDerivedActs(row);
@@ -405,6 +408,12 @@ async function applyHeld(request, { dryRun, plan, stagePrebuilt }, deps, hold) {
   const writeRequest = () => writeFileSync(applyRequest, `${JSON.stringify(childRequest, null, 1)}\n`);
   writeRequest();
 
+  if (differences) {
+    if (typeof renderer.computerRowDifferences !== 'function') throw refused('the selected Workshop commit cannot read computer-row differences.');
+    const report = await deps.runApply({ tree, requestFile: applyRequest, held, out: join(log, 'differences.out'), err: join(log, 'differences.err'), operation: 'differences' });
+    if (report.exit !== 0 || !isObject(report.receipt) || !Array.isArray(report.receipt.differences)) throw new Error(`the differences read did not finish (exit ${report.exit}); logs are in ${log}.`);
+    return { code: 0, summary: { operation: 'differences', read_only: true, computer: row.name, workshop_check: workshopCheck, changes, ...report.receipt, log_folder: log } };
+  }
   if (plan) {
     if (typeof renderer.computerRowPlan !== 'function') throw refused('the selected Workshop commit cannot plan an apply.');
     const report = await deps.runApply({ tree, requestFile: applyRequest, held, out: join(log, 'plan.out'), err: join(log, 'plan.err'), operation: 'plan' });
@@ -591,14 +600,70 @@ export const commitIsInRepository = cache => async (repository, commit) => {
   return held();
 };
 
-/** Whether commit `older` is `newer` or before it in the Workshop repository at `workshop`: null when either is not there, even after
- *  one fetch of its default remote. */
+/** The folder of the Workshop tree this program runs from: the tool sits at tools/start-a-computer/do-work in it. The tree is a git
+ *  checkout or an installed read-only copy with no .git, so its place is read from this file's own path, never from git. */
+export const workshopRootOf = programFolder => join(programFolder, '..', '..', '..');
+
+/** The bare copy of the Workshop repository this computer keeps under `cache` (beside the commits-only copies of the repositories
+ *  rows name): the one place ancestry and a commit's archive are read from, so no run needs a .git inside the Workshop tree it
+ *  runs from. It is made once with `repository` as its `origin`, and answers the folder. */
+export async function keptWorkshopRepository(cache, repository = WORKSHOP_REPOSITORY) {
+  const folder = join(cache, `workshop-${createHash('sha256').update(repository).digest('hex').slice(0, 24)}`);
+  if (!existsSync(folder)) {
+    mkdirSync(folder, { recursive: true });
+    await run('git', ['-C', folder, 'init', '--quiet', '--bare']);
+    await run('git', ['-C', folder, 'remote', 'add', 'origin', repository]);
+    // Ancestry needs the commits only: the copy takes no file contents (the Workshop's history is 4 GiB of them, and a first
+    // fetch of all of it ran at 0.8 MB/s on Dec 9 2026, over an hour; its commits and trees are 67 thousand small objects).
+    await run('git', ['-C', folder, 'config', 'remote.origin.promisor', 'true']);
+    await run('git', ['-C', folder, 'config', 'remote.origin.partialclonefilter', 'blob:none']);
+  }
+  return folder;
+}
+
+/** The archive of `commit` as tar bytes, from a bare copy under `cache` that holds only the commits asked for, each fetched once
+ *  with its own files and no history (one Workshop commit is 22 thousand files, 230 MB). */
+export async function archiveOfCommit(cache, commit, repository = WORKSHOP_REPOSITORY) {
+  const folder = join(cache, `workshop-commits-${createHash('sha256').update(repository).digest('hex').slice(0, 24)}`);
+  const git = (args, options) => run('git', ['-C', folder, ...args], options);
+  if (!existsSync(folder)) {
+    mkdirSync(folder, { recursive: true });
+    await git(['init', '--quiet', '--bare']);
+  }
+  const held = () => git(['cat-file', '-e', `${commit}^{commit}`]).then(() => true, () => false);
+  const shallowLock = join(folder, 'shallow.lock');
+  const until = performance.now() + 60_000;
+  let collision;
+  while (!(await held())) {
+    if (collision && performance.now() >= until) throw collision;
+    try {
+      await git(['fetch', '--quiet', '--no-tags', '--no-write-fetch-head', '--depth', '1', repository, commit]);
+      break;
+    } catch (error) {
+      if (!/shallow\.lock['"]?: File exists/i.test(error.stderr ?? '')) throw error;
+      collision = error;
+      // Git owns the metadata lock. Wait for its writer, then check whether it already fetched this exact commit.
+      while (existsSync(shallowLock) && performance.now() < until) await delay(250);
+    }
+  }
+  return (await git(['archive', commit], { encoding: 'buffer', maxBuffer: 1 << 30 })).stdout;
+}
+
+/** Whether commit `older` is `newer` or before it in the Workshop repository at `workshop`: null when a named commit is absent.
+ *  Parallel computer plans share this object store. Fetch missing commits without updating shared refs or FETCH_HEAD. */
 export const isAncestorIn = workshop => async (older, newer) => {
-  const git = args => run('git', ['-C', workshop, ...args]);
-  const known = async () => (await Promise.all([older, newer].map(commit => git(['cat-file', '-e', `${commit}^{commit}`]).then(() => true, () => false)))).every(Boolean);
-  if (!(await known())) {
-    await git(['fetch', '--quiet']);
-    if (!(await known())) return null;
+  const git = args => run('git', ['-C', workshop, ...args], { env: { ...process.env, GIT_NO_LAZY_FETCH: '1', GIT_TERMINAL_PROMPT: '0' } });
+  const commits = [...new Set([older, newer])];
+  const missing = async () => (await Promise.all(commits.map(commit =>
+    git(['cat-file', '-e', `${commit}^{commit}`]).then(() => null, () => commit)))).filter(Boolean);
+  const needed = await missing();
+  if (needed.length) {
+    try {
+      await git(['fetch', '--quiet', '--no-tags', '--no-write-fetch-head', '--refmap=', '--', 'origin', ...needed]);
+    } catch (error) {
+      if (!/not our ref|couldn't find remote ref/i.test(error.stderr ?? '')) throw error;
+    }
+    if ((await missing()).length) return null;
   }
   return git(['merge-base', '--is-ancestor', older, newer]).then(() => true, error => { if (error.code === 1) return false; throw error; });
 };
@@ -789,14 +854,14 @@ const ownSession = (workshop, connection) => async () => {
   return client;
 };
 
-const realDeps = ({ store, targets, workshop, connection }) => ({
+const realDeps = ({ store, targets, workshop, repository, connection }) => ({
   store, targets,
   holdRow: name => holdComputerRow(name, { connect: ownSession(workshop, connection), holder: { by: targets.applied_by ?? userInfo().username, pid: process.pid, host: hostname() } }),
   heldValues: heldValuesBy(targets.held_value_reader),
   runFolder,
   async archive(commit, folder) {
     mkdirSync(folder, { recursive: true });
-    const tarball = (await run('git', ['-C', workshop, 'archive', commit], { encoding: 'buffer', maxBuffer: 1 << 30 })).stdout;
+    const tarball = await archiveOfCommit(repositoryCache(), commit);
     await new Promise((done, fail) => {
       const tar = spawn('tar', ['-x', '-C', folder], { stdio: ['pipe', 'ignore', 'inherit'] });
       tar.on('error', fail).on('exit', code => (code === 0 ? done() : fail(new Error(`tar exited ${code}`))));
@@ -835,7 +900,7 @@ const realDeps = ({ store, targets, workshop, connection }) => ({
     }
   },
   addressesOf: host => resolve4(host),
-  isAncestor: isAncestorIn(workshop),
+  isAncestor: isAncestorIn(repository),
   commitIsIn: commitIsInRepository(repositoryCache()),
   programBytes: async blake3 => { try { return readFileSync(join(prebuiltStore(), blake3)); } catch { return null; } },
   sleep: ms => new Promise(done => setTimeout(done, ms)),
@@ -843,29 +908,31 @@ const realDeps = ({ store, targets, workshop, connection }) => ({
 });
 
 if (startedAsThisProgram()) {
-  const args = process.argv.slice(2), dryRun = args.includes('--dry-run'), plan = args.includes('--plan'), make = args.includes('--make'), stagePrebuilt = args.includes('--stage-prebuilt');
+  const args = process.argv.slice(2), dryRun = args.includes('--dry-run'), plan = args.includes('--plan'), differences = args.includes('--differences'), make = args.includes('--make'), stagePrebuilt = args.includes('--stage-prebuilt');
   const flagAt = args.indexOf('--targets'), targetsFile = flagAt < 0 ? undefined : args[flagAt + 1];
-  const [file, extra] = args.filter((arg, index) => !['--dry-run', '--plan', '--make', '--stage-prebuilt', '--targets'].includes(arg) && index !== flagAt + 1);
+  const [file, extra] = args.filter((arg, index) => !['--dry-run', '--plan', '--differences', '--make', '--stage-prebuilt', '--targets'].includes(arg) && index !== flagAt + 1);
   try {
-    if (!file || extra || !targetsFile || [dryRun, plan, make].filter(Boolean).length > 1 || (stagePrebuilt && (dryRun || plan || make))) throw refused('usage: apply-a-computer-row.mjs [--dry-run | --plan | --make | --stage-prebuilt] --targets FILE REQUEST_FILE (the database connection string on descriptor 3)');
+    if (!file || extra || !targetsFile || [dryRun, plan, differences, make].filter(Boolean).length > 1 || (stagePrebuilt && (dryRun || plan || differences || make))) throw refused('usage: apply-a-computer-row.mjs [--dry-run | --plan | --differences | --make | --stage-prebuilt] --targets FILE REQUEST_FILE (the database connection string on descriptor 3)');
     const connection = await pipe(3);
     if (!connection) throw refused('the database connection string arrives on descriptor 3; none did.');
     const defaults = JSON.parse(readFileSync(join(here, '../read-data/apply-a-computer-row.json'), 'utf8'));
     const targets = { ...defaults, ...JSON.parse(readFileSync(targetsFile, 'utf8')) };
     if (!Array.isArray(targets.held_value_reader)) throw refused(`${targetsFile} names no held_value_reader (an argv).`);
     if (typeof targets.row_connection_name !== 'string' || !targets.row_connection_name) throw refused(`${targetsFile} names no row_connection_name (the vault name of the connection on descriptor 3).`);
-    const workshop = (await run('git', ['-C', here, 'rev-parse', '--show-toplevel'])).stdout.trim();
+    const workshop = workshopRootOf(here);
     const sql = sqlBy(targets.sql_runner.map(part => placed(part, { workshop })), connection, targets.row_connection_name);
     if (make) {
       // The request the file wants, made from the row as it is now; it is printed, and nothing is written or applied.
       const wanted = JSON.parse(readFileSync(file, 'utf8'));
       const { computer } = await sqlRowStore(sql).read(wanted.computer);
       process.stdout.write(`${JSON.stringify(requestFromRow(computer, wanted), null, 1)}\n`);
-      process.exit(0);
+      // Let stdout drain before the process ends. A whole-row request can exceed a pipe's buffer;
+      // process.exit(0) discarded all but 65,536 of 4,001,585 bytes in the native CLI regression.
+    } else {
+      const { code, summary } = await applyARow(JSON.parse(readFileSync(file, 'utf8')), { dryRun, plan, differences, stagePrebuilt }, realDeps({ store: sqlRowStore(sql), targets, workshop, repository: await keptWorkshopRepository(repositoryCache()), connection }));
+      process.stdout.write(`${JSON.stringify(summary, null, 1)}\n`);
+      process.exitCode = code;
     }
-    const { code, summary } = await applyARow(JSON.parse(readFileSync(file, 'utf8')), { dryRun, plan, stagePrebuilt }, realDeps({ store: sqlRowStore(sql), targets, workshop, connection }));
-    process.stdout.write(`${JSON.stringify(summary, null, 1)}\n`);
-    process.exitCode = code;
   } catch (error) {
     const { apply_outcome, child_exit, child_receipt, log_folder, row_hold_loss, row_written, row_put_back, apply_not_started } = error;
     if (apply_outcome || apply_not_started) process.stdout.write(`${JSON.stringify({ apply_outcome, child_exit, child_receipt, log_folder, row_hold_loss, row_written, row_put_back, apply_not_started })}\n`);

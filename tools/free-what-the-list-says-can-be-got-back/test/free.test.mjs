@@ -4,6 +4,7 @@
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { ownAsk } from '../../../test-helpers/tool-closures.mjs';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import childProcess from 'node:child_process';
 import { syncBuiltinESMExports } from 'node:module';
@@ -527,7 +528,7 @@ test('the row asks for the folder grant and the internet, runs on the person\'s 
   assert.deepEqual(tool.invoke.run, ['node', '/opt/workflows/do-work/run-a-function.mjs', '/opt/free-what-the-list-says-can-be-got-back/do-work/free-what-the-list-says-can-be-got-back.mjs', 'freeWhatTheListSays', '--parent-actions-fd', '3']);
   assert.ok(tool.invoke.files.package_files.some(file => file.package === 'workflows' && file.paths.includes('read-data/host-actions.mjs')));
   assert.ok(!tool.invoke.files.package_files.some(file => file.package === 'records-door'));
-  assert.doesNotMatch(JSON.stringify(tool), /records:(read|write|list)|"record:|records-door|openParentActions/);
+  assert.doesNotMatch(JSON.stringify(ownAsk(tool)), /records:(read|write|list)|"record:|records-door|openParentActions/);
   assert.deepEqual(tool.placements, ['placement:your-computer']);
   assert.equal(tool.input_schema.properties.dry_run.type, 'boolean');
   assert.equal(shape.states.saved, SAVED);

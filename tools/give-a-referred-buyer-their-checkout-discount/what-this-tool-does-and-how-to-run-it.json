@@ -5,7 +5,12 @@
  "records": [
   {
    "payload": {
-    "uses_tools": [],
+    "uses_tools": [
+      "trillion-workshop/content-identity",
+      "trillion-workshop/paid-access",
+      "trillion-workshop/referral-codes-and-rewards",
+      "trillion-workshop/run-sql-in-my-database"
+    ],
     "kind": "ai-tool-descriptor",
     "id": "tool:give-a-referred-buyer-their-checkout-discount",
     "label": "Give a referred buyer their checkout discount",

@@ -13,6 +13,9 @@ import cv2
 import numpy as np
 
 from ..report import Finding
+import sys
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[4] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 NAME = 'movement'
 
@@ -39,7 +42,7 @@ def crop_frames(overlay, box, pad, fw, fh):
     x0, y0 = max(int(box[0]) - pad, 0), max(int(box[1]) - pad, 0)
     x1, y1 = min(int(box[2]) + pad, fw), min(int(box[3]) + pad, fh)
     w, h = (x1 - x0) // 2 * 2, (y1 - y0) // 2 * 2
-    cmd = ['ffmpeg', '-nostdin', '-v', 'error', '-i', overlay, '-vf', f'crop={w}:{h}:{x0}:{y0},format=gray', '-f', 'rawvideo', '-pix_fmt', 'gray', '-']
+    cmd = [FFMPEG, '-nostdin', '-v', 'error', '-i', overlay, '-vf', f'crop={w}:{h}:{x0}:{y0},format=gray', '-f', 'rawvideo', '-pix_fmt', 'gray', '-']
     raw = subprocess.run(cmd, capture_output=True, check=True).stdout
     return np.frombuffer(raw, np.uint8).reshape(-1, h, w).astype(np.float32)
 
@@ -89,7 +92,7 @@ def run(ctx):
     c = ctx.cfg['movement']
     fw, fh = ctx.cfg['frame']['width'], ctx.cfg['frame']['height']
     fps = ctx.overlay_fps()
-    t0_overlay = ctx.overlay_t0 or 0.0
+    t0_overlay = ctx.overlay_t0
     win = max(int(round(fps * c['window_s'])), 2)
     out = []
     movers_all = movers(ctx)

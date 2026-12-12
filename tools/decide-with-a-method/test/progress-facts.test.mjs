@@ -38,3 +38,10 @@ test('a free account gets the keeps line and its allowance', () => {
   assert.match(facts.lead, /Your decisions are not kept/);
   assert.match(facts.lead, /2 of 3 free decisions left this month/);
 });
+
+test('a run with no screen, or a paying screen without its lists, says what to send instead of failing inside', () => {
+  assert.throws(() => progressFacts({}), /screen is the account's work screen/);
+  assert.throws(() => progressFacts(), /screen is the account's work screen/);
+  assert.throws(() => progressFacts({ origin, screen: [] }), /send it as one object/);
+  assert.throws(() => progressFacts({ origin, screen: { free: false } }), /summaries and pursuits, each a list/);
+});

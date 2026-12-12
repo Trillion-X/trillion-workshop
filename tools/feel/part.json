@@ -4,6 +4,8 @@
   ],
   "public": [
     "show/FeelSettings.tsx",
-    "show/mount-feel.ts"
+    "show/mount-feel.ts",
+    "show/workspace/feel-settings.tsx",
+    "show/workspace/presentation-rows.mjs"
   ]
 }

@@ -7,12 +7,16 @@ import { calendarRecordingContext, correctedTranscriptJob, follow, heardWords, k
 import settings from '../src/workspace/recording.json' with { type: 'json' };
 import captureSources from '../../record-voice-and-meetings/read-data/capture-sources.json' with { type: 'json' };
 import queued from '../../turn-a-button-press-like-ask-my-ai/src/queued-work.json' with { type: 'json' };
-import surfaces from '../../shared-code/src/workspace/screens.mjs';
+import { offeredScreens } from '../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/offered-screens.mjs';
 import { queuedWork } from '../../turn-a-button-press-like-ask-my-ai/src/queued-work.mjs';
 import { handleContentFormatsRequest, makeContentFormats } from '../../shape-a-thought-into-my-content-formats/read-data/content-formats.mjs';
 import { keepVoiceMemo } from '../src/voice-memos.mjs';
 import voiceTools from '../records/workshop-voice-and-formats-tool-records.json' with { type: 'json' };
 import { toolSurfaces } from '../../keep-and-wake-ai-sessions-on-this-computer/src/work-workshop.mjs';
+// Every screen a tool offers in its part.json (6de7d0b00b moved the screen rows there; screens.mjs holds none), read once.
+const surfaces = offeredScreens();
+// A screen's own name: the last part of its offered id (the part before it is the site's).
+const nameOf = row => row.id.split('.').at(-1);
 
 const format = { id: 'hook-story', label: 'Hook / Story', slots: [{ id: 'hook', label: 'Hook', hint: 'Open on the surprise' }, { id: 'story', label: 'Story', hint: 'Tell what happened next' }, { id: 'lesson', label: 'Lesson' }], output: 'A short video' };
 
@@ -161,8 +165,9 @@ test('a script view that says mirror reads backwards for a glass in front of the
 });
 
 test('Record and Formats are workspace screens, the one Record and Formats every device opens', () => {
+  // Each is its tool's offered screen, opened by the tool's own module (76c04ee38, Nov 20 2026), not a page entry of that name.
   for (const entry of ['record', 'formats']) {
-    const web = surfaces.surfaces.find(row => row.package_entry?.entry_name === entry);
+    const web = surfaces.surfaces.find(row => nameOf(row) === entry);
     assert.ok(web, entry);
     assert.deepEqual(web.route_paths, [`/${entry}`]);
   }
@@ -278,7 +283,7 @@ test('the Record and Formats jobs are Workshop tools with the app screens that d
     assert.equal(tool.kind, 'ai-tool-descriptor');
     assert.equal(tool.screen.kind, 'app-entry');
     if (Object.hasOwn(entries, tool.invoke.action)) {
-      assert.ok(surfaces.surfaces.some(row => row.package_entry?.entry_name === tool.screen.entry), `${tool.id} opens its shipped app screen`);
+      assert.ok(surfaces.surfaces.some(row => nameOf(row) === tool.screen.entry), `${tool.id} opens its shipped app screen`);
     } else {
       const [screen] = toolSurfaces([{ ...tool, tool_id: tool.id }]);
       assert.equal(screen?.id, tool.id, `${tool.id} gets its own placeable tool screen`);

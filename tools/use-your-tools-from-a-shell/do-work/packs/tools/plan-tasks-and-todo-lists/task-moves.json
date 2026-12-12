@@ -14,13 +14,13 @@
   "transitions": [
     {
       "action": "take", "from": "To do", "to": "In progress",
-      "when": {"kind":"group","combinator":"and","negate":false,"rules":[{"kind":"rule","field":"addressed_to_me","operator":"equals","params":{"value":true}},{"kind":"rule","field":"resume_due","operator":"equals","params":{"value":true}}]},
+      "when": {"kind":"group","combinator":"and","negate":false,"rules":[{"kind":"rule","field":"addressed_to_me","operator":"equals","params":{"value":true}},{"kind":"rule","field":"resume_due","operator":"equals","params":{"value":true}},{"kind":"rule","field":"intentional_stop","operator":"equals","params":{"value":false}}]},
       "set": {"taken_by": {"from": "as"}, "taken_at": {"from": "now"}, "taken_for": {"from": "input", "field": "acting_for"}},
       "clear": ["stuck", "released", "taken_for"]
     },
     {
       "action": "take", "from": "In progress", "to": "In progress",
-      "when": {"kind":"group","combinator":"and","negate":false,"rules":[{"kind":"rule","field":"addressed_to_me","operator":"equals","params":{"value":true}},{"kind":"rule","field":"taken_minutes","operator":"at_least","params":{"value":120}}]},
+      "when": {"kind":"group","combinator":"and","negate":false,"rules":[{"kind":"rule","field":"addressed_to_me","operator":"equals","params":{"value":true}},{"kind":"rule","field":"taken_minutes","operator":"at_least","params":{"value":120}},{"kind":"rule","field":"intentional_stop","operator":"equals","params":{"value":false}}]},
       "set": {"taken_by": {"from": "as"}, "taken_at": {"from": "now"}, "taken_for": {"from": "input", "field": "acting_for"}},
       "clear": ["stuck", "released", "taken_for"]
     },
@@ -44,7 +44,7 @@
     },
     {
       "action": "finish", "from": "In progress", "to": "Done",
-      "when": {"kind":"group","combinator":"and","negate":false,"rules":[{"kind":"rule","field":"is_taker","operator":"equals","params":{"value":true}}]},
+      "when": {"kind":"group","combinator":"and","negate":false,"rules":[{"kind":"rule","field":"is_taker","operator":"equals","params":{"value":true}},{"kind":"rule","field":"intentional_stop","operator":"equals","params":{"value":false}}]},
       "set": {"result": {"from": "input", "field": "result", "required": true, "most_chars": 60000}, "summary": {"from": "input", "field": "summary"}, "finished_at": {"from": "now"}, "finished_by": {"from": "as"}, "check": {"from": "input", "field": "check", "required": true, "format": "check"}},
       "clear": ["stuck", "continuation"]
     },
@@ -78,7 +78,7 @@
     },
     {
       "action": "resume", "from": "Waiting", "to": "To do",
-      "when": {"kind":"group","combinator":"and","negate":false,"rules":[{"kind":"rule","field":"resume_due","operator":"equals","params":{"value":true}},{"kind":"group","combinator":"or","negate":false,"rules":[{"kind":"rule","field":"is_taker","operator":"equals","params":{"value":true}},{"kind":"rule","field":"is_sender","operator":"equals","params":{"value":true}},{"kind":"rule","field":"is_continuation_owner","operator":"equals","params":{"value":true}}]}]},
+      "when": {"kind":"group","combinator":"and","negate":false,"rules":[{"kind":"rule","field":"resume_due","operator":"equals","params":{"value":true}},{"kind":"group","combinator":"or","negate":false,"rules":[{"kind":"rule","field":"is_taker","operator":"equals","params":{"value":true}},{"kind":"rule","field":"is_sender","operator":"equals","params":{"value":true}},{"kind":"rule","field":"is_continuation_owner","operator":"equals","params":{"value":true}}]},{"kind":"rule","field":"intentional_stop","operator":"equals","params":{"value":false}}]},
       "set": {"resumed": {"from": "note", "field": "because", "required": true}},
       "clear": ["taken_by", "taken_at", "stuck", "taken_for"]
     },
@@ -114,7 +114,7 @@
     "what": "Where a store that keeps records as rows of tables (the runs-it database of whatever the work is for) keeps each record type, read by run-a-task-move.mjs recordsInTables; `sql_tool` runs each statement in that database (tasksIn). A record's value is its row's named `columns` (a null column is no field) and the fields of its `rest` column; a write sets those columns and puts every other field in `rest`, only where the row is still what was read. `json` columns hold JSON; the others hold text. A type no row here names is not in tables.",
     "sql_tool": "tool:run-sql-in-my-database",
     "tables": [
-      {"type": "calendar-task", "table": "calendar_tasks", "columns": ["title", "description", "status", "priority", "assignees", "sent_by", "sent_at", "taken_by", "taken_at", "finished_by", "finished_at", "outcome", "result", "summary"], "json": ["assignees"], "rest": "details", "changed_at": "changed_at", "made_at": "made_at"},
+      {"type": "calendar-task", "table": "calendar_tasks", "columns": ["title", "description", "status", "priority", "assignees", "sent_by", "sent_at", "taken_by", "taken_at", "finished_by", "finished_at", "outcome", "result", "summary"], "json": ["assignees"], "rest": "details", "changed_at": "changed_at", "made_at": "made_at", "history": {"table": "task_changes", "task_id": "task_id", "at": "at", "kind": "kind", "status": "status", "title": "title", "evidence": "superseded_because"}},
       {"type": "user", "table": "users", "columns": ["name", "kind", "can", "live"], "json": ["can", "live"], "rest": "details"}
     ]
   }

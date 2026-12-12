@@ -1,0 +1,23 @@
+{
+  "recipe": "workflow:make-one-piece-edit",
+  "source_key": "final_words_are_computed_make_one_piece_edit",
+  "why": "Brian, Dec 9 2026, 9:12 PM CST: the v30 forehand cut says \"drag\" where his line is \"the racket tip drags\", and it passed: the reviewer read the word timer's output and judged it. \"how do we have a part of the system already that made this shit impossible\". final-words-match-the-outline is computed (tool:check-a-rendered-video, Workshop PR 770; grade_rule:final-words-match-the-outline-is-computed), never judged.",
+  "steps": [
+    {
+      "step": "edit#continue",
+      "original_step_sha256": "92ca43c92e247f14ff5e491086516e72131483b9fbdc47bc38d973abeda0c6f5",
+      "corrected_step_sha256": "f9e1a540110aaee72c717be6cf94bfc911cf14fb1786efc8f747d74f232cf619",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "never write limits of your own.",
+          "text_after": "never write limits of your own. After each render, run the render check's final-words-match-the-outline on the made cut (check_a_rendered_video.py check CUT --limits LIMITS --only final-words-match-the-outline --script the piece's accepted script lines --words the output of tool:time-words-in-a-recording on the cut's final mix): any missing, added or changed word, a dropped plural s included, fails and the cut is not handed in until it says the script's words; a review reads that diff and never judges words by ear or by reading a transcript (grade_rule:final-words-match-the-outline-is-computed)."
+        }
+      ]
+    }
+  ]
+}

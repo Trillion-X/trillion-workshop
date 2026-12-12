@@ -303,7 +303,8 @@ test('the rows run the seam\'s exports with no store right: the search hands its
   for (const row of callers) {
     assert.equal(row.invoke.may_reach, undefined);
     assert.equal(row.stored, undefined, 'no declared store rights');
-    assert.deepEqual(row.invoke.records, { fd: 3, runs: ['tool:words-as-picture-vector'] }, 'no records rights: the run may only run the picture query encoder');
+    // 5f0a5fd286 (Dec 2 2026) let the one search run the owner database reader too, so engine runs reach the kept-vectors lane.
+    assert.deepEqual(row.invoke.records, { fd: 3, runs: ['tool:words-as-picture-vector', 'tool:run-sql-in-my-database'] }, 'no records rights: the run may only run the picture query encoder and the owner database reader');
     assert.ok(!JSON.stringify(row).includes('"records:'), 'no records method');
   }
 });

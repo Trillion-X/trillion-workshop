@@ -14,7 +14,7 @@ owner, so a form submission uses that tool. Not carried: the document-to-form pu
 rule that fires on a submission (the engine's wake), the structured session-selection submission (it depends on the
 session catalog), the reopen planner for a failed outcome (it plans work in the old engine's task and process-session
 records), the original request screen model and the iOS surface. `tool:my-requests` provides the linked-receipt read
-projection over the rows the caller hands it (it keeps nothing). Recording an owner's receipt is the recipe `workflow:keep-the-owners-receipt` (`tools/workflows/recipes/keep-the-owners-receipt.json`, kit beside it): a receipt only links a record, so it is the store's own job.
+projection over the rows the caller hands it (it keeps nothing). Recording an owner's receipt is the recipe `workflow:keep-the-owners-receipt` (`workflow:keep-the-owners-receipt`, kit beside it): a receipt only links a record, so it is the store's own job.
 
 ## Tools
 

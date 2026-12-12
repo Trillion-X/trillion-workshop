@@ -44,7 +44,6 @@ def make_world(root):
     # Recordings are named by Files identity; the test stream reads each identity from its fixture file (media/identities.json)
     identities = {}
     for name in ('take-one', 'take-two', 'memo'):
-        found = media / f'{name}.mp4' if name != 'memo' else media / 'memo.wav'
         identities[name] = '1f:' + hashlib.sha256(name.encode()).hexdigest()
         words_file = words / f'{name}.words.json'
         words_file.write_text(json.dumps({**json.loads(words_file.read_text()), 'source': identities[name]}))
@@ -85,7 +84,11 @@ def fake_renderer_row():
             'cut': {'id': {'fill': 'id'}, 'frame': frame, 'cut': {'fill': 'cut'}, 'plan': {'fill': 'plan'}, 'duration_s': {'fill': 'duration'},
                     'overlay_file': {'fill': 'overlay_file'}, 'aspects': {'fill': 'aspects'},
                     'voice': {'if': 'voice_words', 'then': {'words': {'fill': 'voice_words'}}}, 'spoken': {'words': {'fill': 'spoken_words'}},
-                    'events': {'fill': 'events'}},
+                    'events': {'fill': 'events'},
+                    # the fixture's overlay encode is given here, so a build never reads made_up_owner's encode_profile and format rows
+                    # through this computer's SQL road and vault (kept_facts.with_overlay_encode keeps a given encode; its reading of
+                    # the owner's rows is tested on its own in test_kept_facts)
+                    'encode': ['-c:v', 'qtrle', '-pix_fmt', 'argb']},
             'measure': {'id': {'fill': 'id'}, 'frame': frame, 'duration_s': {'fill': 'duration'}, 'events': {'fill': 'events'}},
             'slide': {'id': {'fill': 'id'}, 'frame': frame, 'duration_s': 0.05, 'fill_colour': [200, 190, 170], 'events': {'fill': 'events'}}},
         'cut_spec_merge': {'notes': 'same', 'moves': 'last', 'purpose': 'join'}}

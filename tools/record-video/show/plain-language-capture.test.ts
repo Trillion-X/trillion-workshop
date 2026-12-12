@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const source = readFileSync(join(process.cwd(), 'packages/record-video/show/RecordVideoPanel.tsx'), 'utf8');
+const source = readFileSync(join(__dirname, 'RecordVideoPanel.tsx'), 'utf8');
 
 describe('record-video visible copy boundary', () => {
   it('keeps role names, internal setup keys, and raw diagnostics off the recording screen', () => {

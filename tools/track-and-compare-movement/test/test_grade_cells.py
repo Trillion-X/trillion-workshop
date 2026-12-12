@@ -93,6 +93,13 @@ class Grade(unittest.TestCase):
         with self.assertRaisesRegex(grade_cells.NotGraded, "lifted blacks"):
             self.run_grade(Owner(findings=[{"id": "recording-1", "outside": "black point L* 39.5 over 30 (lifted blacks)"}]))
 
+    def test_a_recording_graded_before_the_cut_is_refused_with_each_limit_it_is_outside(self):
+        # the grade owner names a recording graded at its source by the list of limits it is outside of (Dec 9 2026: the list
+        # ended the render stage with "sequence item 0: expected str instance, list found")
+        finding = {"against": "the recording's maker (graded before the cut)", "outside": ["black point L* 39.5 over 30", "chroma 4 under 6"]}
+        with self.assertRaisesRegex(grade_cells.NotGraded, r"graded before the cut\): black point L\* 39.5 over 30, chroma 4 under 6"):
+            self.run_grade(Owner(findings=[finding]))
+
     def test_with_no_owner_or_grade_false_the_edit_comes_back_as_it_came(self):
         def never():
             raise AssertionError("the owner is not asked")
@@ -118,6 +125,25 @@ class RenderSide(unittest.TestCase):
         with open(base + ".9x16.made.json", "w") as f:
             json.dump({"steps": {"grade": {"graded": True}}}, f)
         self.assertTrue(m.made_as_graded({"thing_owner": "acme"}, base, "9x16"))
+
+    def test_a_clip_made_before_a_persons_contact_mark_is_made_again(self):
+        # Dec 9 2026: a mark kept after a clip was refused on contact-in-sync never reached it; the clip made from the sound was reused
+        folder = tempfile.mkdtemp()
+        base = os.path.join(folder, "pair")
+        t, r = {"path": "/w/t.mp4", "identity": "1f:tgt"}, {"path": "/w/r.mp4", "identity": "1f:ref"}
+        job = {"targets": [t], "references": [r], "contact_marks": {}}
+        pair = {"target": m.key(t), "reference": m.key(r), "target_t": [27.6, 30.07], "reference_t": [86.7, 87.94]}
+        with open(base + ".9x16.made.json", "w") as f:
+            json.dump({"steps": {"contact": {"target": {"source": "hit", "time": 28.366},
+                                             "reference": {"source": "hit", "time": 87.151}}}}, f)
+        self.assertTrue(m.made_with_the_marks(job, pair, base, "9x16"), "no mark: the clip is reused")
+        job["contact_marks"] = {"1f:ref": [87.2, 120.0]}
+        self.assertFalse(m.made_with_the_marks(job, pair, base, "9x16"), "a mark inside the swing the clip did not use")
+        with open(base + ".9x16.made.json", "w") as f:
+            json.dump({"steps": {"contact": {"target": {"source": "hit", "time": 28.366},
+                                             "reference": {"source": "mark", "time": 87.2}}}}, f)
+        self.assertTrue(m.made_with_the_marks(job, pair, base, "9x16"), "made with the mark: reused")
+        self.assertTrue(m.made_with_the_marks(job, pair, os.path.join(folder, "never-made"), "9x16"))
 
 
 

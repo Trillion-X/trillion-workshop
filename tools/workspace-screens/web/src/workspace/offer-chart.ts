@@ -11,6 +11,6 @@
 
 import '../../../../ui/show/chart/offer-chart-view';
 import { keepChartChoicesIn } from '../../../../ui/show/chart/chart-choice';
-import { useWorkspacePreference, writeWorkspacePreference } from './records';
+import { useWorkspacePreference, writeWorkspacePreference } from '../../../../records-door/show/records';
 
 keepChartChoicesIn({ use: useWorkspacePreference, write: writeWorkspacePreference });

@@ -160,11 +160,42 @@ export function readWaiterRow(row) {
       { waiterRef, reason: "unusable-mechanism-leaf" },
     );
   }
-  const emitted = row.emitted_record;
-  if (!emitted || typeof emitted !== "object") {
+  // A row may leave its emitted record out: its mechanism's own (resolveMechanism) is used then.
+  const emitted = row.emitted_record === undefined || row.emitted_record === null
+    ? null
+    : readEmittedRecord(row.emitted_record, waiterRef, "declares");
+  return {
+    waiter_ref: waiterRef,
+    mechanism_capability_ref: mechanismRef,
+    mechanism_leaf: leaf,
+    mechanism_settings: row.mechanism_settings && typeof row.mechanism_settings === "object"
+      ? row.mechanism_settings
+      : {},
+    emitted_record: emitted,
+    candidate_identity_feed: row.candidate_identity_feed ?? null,
+    is_active: row.is_active !== false,
+    // A waiter that reads with its own credential: its vault name and the descriptor the run holds it on
+    // (tell-the-engine.mjs waitersWithTheirCredentials), so one run watches many places. It names the facts' place only
+    // when the row declares none (whereOfWaiter).
+    credential_name: nonEmpty(row.credential_name) ?? null,
+    credential_fd: Number.isInteger(row.credential_fd) && row.credential_fd >= 3 ? row.credential_fd : null,
+    // A stable source name is useful when a waiter moves to another credential for the same source.
+    source_where: nonEmpty(row.source_where) ?? null,
+    // The place the row declares its facts name, with or without a credential (a linked device has no vault value to name it).
+    where: nonEmpty(row.where) ?? null,
+    // How long this waiter may stay not ok before it is told as stuck, when it differs from do-work/waiter-health.json.
+    health: row.health && typeof row.health === "object" ? row.health : null,
+  };
+}
+
+/** Read one emitted record (a row's, or the one its mechanism declares): the kind of fact, the address it is told at,
+ *  its path labels and the fields its payload carries, each present, or the waiter is refused in words that say whose
+ *  record it was (`by`: "declares" for the row, "takes from <leaf>" for the mechanism's). */
+export function readEmittedRecord(emitted, waiterRef, by) {
+  if (!emitted || typeof emitted !== "object" || Array.isArray(emitted)) {
     throw new WaiterRowRefused(
-      `Waiter ${waiterRef} declares no emitted record`,
-      { waiterRef, reason: "missing-emitted-record" },
+      `Waiter ${waiterRef} ${by} an emitted record that is not an object`,
+      { waiterRef, reason: "incomplete-emitted-record" },
     );
   }
   const changeKind = nonEmpty(emitted.change_kind);
@@ -177,42 +208,24 @@ export function readWaiterRow(row) {
     : [];
   if (!changeKind || !addressLabel || pathLabels.length === 0 || payloadFields.length === 0) {
     throw new WaiterRowRefused(
-      `Waiter ${waiterRef} declares an incomplete emitted record`,
+      `Waiter ${waiterRef} ${by} an incomplete emitted record`,
       { waiterRef, reason: "incomplete-emitted-record" },
     );
   }
-  return {
-    waiter_ref: waiterRef,
-    mechanism_capability_ref: mechanismRef,
-    mechanism_leaf: leaf,
-    mechanism_settings: row.mechanism_settings && typeof row.mechanism_settings === "object"
-      ? row.mechanism_settings
-      : {},
-    emitted_record: {
-      change_kind: changeKind,
-      address_label: addressLabel,
-      path_labels: pathLabels,
-      payload_fields: payloadFields,
-    },
-    candidate_identity_feed: row.candidate_identity_feed ?? null,
-    is_active: row.is_active !== false,
-    // A waiter that reads with its own credential: its vault name (the place its facts name as `where`) and the descriptor
-    // the run holds it on (tell-the-engine.mjs waitersWithTheirCredentials), so one run watches many places.
-    credential_name: nonEmpty(row.credential_name) ?? null,
-    credential_fd: Number.isInteger(row.credential_fd) && row.credential_fd >= 3 ? row.credential_fd : null,
-    // A stable source name is useful when a waiter moves to another credential for the same source.
-    source_where: nonEmpty(row.source_where) ?? null,
-    // The place a waiter that reads with no credential names its facts by (a linked device has no vault value to name it).
-    where: nonEmpty(row.where) ?? null,
-    // How long this waiter may stay not ok before it is told as stuck, when it differs from do-work/waiter-health.json.
-    health: row.health && typeof row.health === "object" ? row.health : null,
-  };
+  return { change_kind: changeKind, address_label: addressLabel, path_labels: pathLabels, payload_fields: payloadFields };
 }
 
-/** The place a waiter's facts name as `where`: its stable source name, else its credential (its own, or the run's one),
- *  else the place its row names. */
+/** The place a waiter's facts name as `where`, and the place it keeps its state under: the place its row declares
+ *  (source_where, else where), and only when the row declares none, the credential it reads with (its own, or the run's one).
+ *
+ *  A credential is the key a waiter reads with, not the place it watches: two waiters may read two places with one key, and
+ *  one place may be read with another key tomorrow. Dec 9 2026 (dec8-a12): waiter:engine-repository-main-line declared where
+ *  engine-repository-main-line and read with engine-repository-git-logins; the credential was put ahead of the declared place,
+ *  so its facts would have said engine-repository-git-logins and the build workflow hearing {where: engine-repository-main-line}
+ *  would never have started. A row that declares no place (a row-changes waiter, whose place is the database it reads)
+ *  keeps naming its facts by its credential, as every kept place and workflow condition for it already does. */
 export function whereOfWaiter(declared, runs) {
-  return declared.source_where ?? declared.credential_name ?? runs ?? declared.where ?? null;
+  return declared.source_where ?? declared.where ?? declared.credential_name ?? runs ?? null;
 }
 
 /** Load the leaf a row declares and prove it is the leaf the row named.
@@ -247,6 +260,19 @@ export async function resolveMechanism(row, { loadModule }) {
     );
   }
   assertNoShadowedArrivalField(described, declared.waiter_ref);
+  // The fact a waiter tells is what its mechanism emits: a row that names none takes the record its mechanism declares
+  // (describeMechanism().emitted_record), so a row never repeats it. Dec 9 2026 (dec8-a12): waiter:engine-repository-main-line was
+  // switched on with no emitted_record; every run was refused about 1 s in, seven times, and no fact was told. A row names
+  // its own record only to tell another kind (a drive told as something-showed-up or as something-changed).
+  if (declared.emitted_record === null) {
+    if (described?.emitted_record === undefined || described?.emitted_record === null) {
+      throw new WaiterRowRefused(
+        `Waiter ${declared.waiter_ref} declares no emitted record, and its mechanism ${declared.mechanism_leaf} declares none it tells by default: give the waiter row an emitted_record {change_kind, address_label, path_labels, payload_fields}`,
+        { waiterRef: declared.waiter_ref, reason: "missing-emitted-record" },
+      );
+    }
+    declared.emitted_record = readEmittedRecord(described.emitted_record, declared.waiter_ref, `takes from ${declared.mechanism_leaf}`);
+  }
   return { declared, mechanism, described };
 }
 
@@ -380,7 +406,9 @@ export function selectPayload(changeKind, payloadFields, scope) {
  *
  *  Owner fields are written last so a mechanism can never shadow one even if
  *  the contract check above were somehow bypassed. `where` names the watched
- *  source, and `connection` names the credential the run was given. */
+ *  source as whereOfWaiter says (the one owner of it, so a fact and the waiter's
+ *  kept place never name two places), and `connection` names the credential the
+ *  run was given. */
 export function buildScope(declared, transition, { observedAt, sequence, matched, connection = null }) {
   return {
     ...(transition?.detail ?? {}),
@@ -390,7 +418,7 @@ export function buildScope(declared, transition, { observedAt, sequence, matched
     observed_identity: transition?.observed_identity ?? {},
     matched_source_refs: matched,
     sequence,
-    where: declared.source_where ?? connection ?? declared.where ?? null,
+    where: whereOfWaiter(declared, connection),
     connection,
   };
 }

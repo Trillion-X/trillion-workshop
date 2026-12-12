@@ -1,0 +1,142 @@
+{
+  "version": 1,
+  "recipe": "workflow:make-a-personalised-explainer-video-on-any-topic-for-a-learner",
+  "why": "The speech this step makes or keeps is checked against the owner's spoken-output grade rules (grade_rule:one-voice-model-is-ming-tiny-with-sound-tags: every speech file is made by Ming-3.0-TTS Tiny BF16, so the voice_model its row records is mlx-community/Ming-3.0-tts-tiny-bf16), Dec 9 2026. The rule reads facts.voice_model of kept speech rows, which tool:say-with-a-voice-model now answers beside its engine; the step carries the same judge-database-rules check the film step carries for what it made or kept, so a take made with any other model refuses the step.",
+  "source_key": "explainer_personalised_checks_the_spoken_output_rules",
+  "steps": [
+    {
+      "step": "speak",
+      "original_step_sha256": "1706beae61ccd070a539cade3772f22e6b68460649b32d8fa4969d42bc6d95fb",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "checks"
+          ],
+          "value_before": [
+            "Every written line has its own audio file"
+          ],
+          "value_after": [
+            "Every written line has its own audio file",
+            "The owner's active grade_rule rows for spoken output (a row whose reads.sql names a database, such as grade_rule:one-voice-model-is-ming-tiny-with-sound-tags, which reads the voice_model every kept speech take records), run through the Workshop's judge-database-rules over the owner's database, report no finding and no refused rule for the speech this step made or kept; a take that records any other voice model is a finding and refuses this step"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "checks"
+          ],
+          "value_before": [
+            {
+              "of": [
+                "steps",
+                "write-the-lines#answer",
+                "lines",
+                "*",
+                "id"
+              ],
+              "kind": "covers",
+              "path": [
+                "this",
+                "audio",
+                "*",
+                "line_id"
+              ],
+              "says": "Every written line has its own audio file"
+            }
+          ],
+          "value_after": [
+            {
+              "of": [
+                "steps",
+                "write-the-lines#answer",
+                "lines",
+                "*",
+                "id"
+              ],
+              "kind": "covers",
+              "path": [
+                "this",
+                "audio",
+                "*",
+                "line_id"
+              ],
+              "says": "Every written line has its own audio file"
+            },
+            "The owner's active grade_rule rows for spoken output (a row whose reads.sql names a database, such as grade_rule:one-voice-model-is-ming-tiny-with-sound-tags, which reads the voice_model every kept speech take records), run through the Workshop's judge-database-rules over the owner's database, report no finding and no refused rule for the speech this step made or kept; a take that records any other voice model is a finding and refuses this step"
+          ]
+        }
+      ],
+      "corrected_step_sha256": "530d6a94f420ea57852e2e5672a11c852a5284075f605062b49d29afb303b2b7"
+    },
+    {
+      "step": "speak#again",
+      "original_step_sha256": "60e00f1f288700f8d2791e72a09238b0f177f31ccad294c0ecee77df8de10f0d",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "checks"
+          ],
+          "value_before": [
+            "Every written line has its own audio file"
+          ],
+          "value_after": [
+            "Every written line has its own audio file",
+            "The owner's active grade_rule rows for spoken output (a row whose reads.sql names a database, such as grade_rule:one-voice-model-is-ming-tiny-with-sound-tags, which reads the voice_model every kept speech take records), run through the Workshop's judge-database-rules over the owner's database, report no finding and no refused rule for the speech this step made or kept; a take that records any other voice model is a finding and refuses this step"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "checks"
+          ],
+          "value_before": [
+            {
+              "of": [
+                "steps",
+                "write-the-lines#answer",
+                "lines",
+                "*",
+                "id"
+              ],
+              "kind": "covers",
+              "path": [
+                "this",
+                "audio",
+                "*",
+                "line_id"
+              ],
+              "says": "Every written line has its own audio file"
+            }
+          ],
+          "value_after": [
+            {
+              "of": [
+                "steps",
+                "write-the-lines#answer",
+                "lines",
+                "*",
+                "id"
+              ],
+              "kind": "covers",
+              "path": [
+                "this",
+                "audio",
+                "*",
+                "line_id"
+              ],
+              "says": "Every written line has its own audio file"
+            },
+            "The owner's active grade_rule rows for spoken output (a row whose reads.sql names a database, such as grade_rule:one-voice-model-is-ming-tiny-with-sound-tags, which reads the voice_model every kept speech take records), run through the Workshop's judge-database-rules over the owner's database, report no finding and no refused rule for the speech this step made or kept; a take that records any other voice model is a finding and refuses this step"
+          ]
+        }
+      ],
+      "corrected_step_sha256": "9532b3b3368c5ef39310fa36277523d325f9a2f807e278b2acde5e2b8f070b35"
+    }
+  ]
+}

@@ -46,7 +46,7 @@ def sentences(words):
 def inserted_window(ctx):
     """(start, end) preview seconds of the inserted voice, from the spec's voice.words (a word timings file) and voice.start_s, or None."""
     voice = ctx.spec.get('voice') or {}
-    if not voice.get('words') or ctx.overlay_t0 is None:
+    if not voice.get('words'):
         return None
     from .. import jsonio
     vw = jsonio.read(voice['words'])

@@ -97,6 +97,7 @@ import type {
   TiledLayout,
   FloatingLayout,
   OverlayLayout,
+  TabMeta,
 } from '../read-data/layout-types'
 import { usableLayerId } from '../../arrange-screens-in-panes/read-data/read-screen-arrangement.ts'
 import { OpenAskedLayout } from './open-asked-layout'

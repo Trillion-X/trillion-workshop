@@ -30,6 +30,8 @@ from overlay.kit import SmoothSprite
 
 from overlay.helpers import paper_pieces as K
 from overlay.helpers import slide_pieces as C
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[4] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 TWOS = 2 * 1001 / 24000
 STAMP_BLUE = (38, 74, 160)
@@ -41,7 +43,7 @@ def typewriter(size):
 
 def voice_meter(path, start_s, fps=24000 / 1001):
     """Per overlay frame: the voice's loudness 0..1 (RMS over the frame, -40..-8 dBFS mapped to 0..1)."""
-    raw = subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-i', path, '-f', 'f32le', '-ac', '1', '-ar', '24000', '-'],
+    raw = subprocess.run([FFMPEG, '-nostdin', '-v', 'error', '-i', path, '-f', 'f32le', '-ac', '1', '-ar', '24000', '-'],
                          capture_output=True, check=True).stdout
     y = np.frombuffer(raw, np.float32)
     hop = 1001  # 24000 / fps samples per frame

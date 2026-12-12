@@ -9,6 +9,9 @@ set); run once with HF_HUB_OFFLINE=0 to fetch it. Prints one line per folder (ea
 last line {"result": {...}} or {"error": "what to change"}.
 """
 import argparse, glob, json, os, subprocess, sys, warnings
+import sys
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 MODEL = 'pyannote/wespeaker-voxceleb-resnet34-LM'
 
@@ -53,7 +56,7 @@ def main(argv):
     inf = Inference(Model.from_pretrained(a.model), window='whole')
 
     def emb(p):
-        raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', p, '-f', 'f32le', '-ac', '1', '-ar', '16000', '-'], check=True, capture_output=True).stdout
+        raw = subprocess.run([FFMPEG, '-v', 'error', '-i', p, '-f', 'f32le', '-ac', '1', '-ar', '16000', '-'], check=True, capture_output=True).stdout
         x = np.frombuffer(raw, dtype=np.float32).copy()
         v = np.asarray(inf({'waveform': torch.from_numpy(x).unsqueeze(0), 'sample_rate': 16000})).ravel()
         return v / np.linalg.norm(v)

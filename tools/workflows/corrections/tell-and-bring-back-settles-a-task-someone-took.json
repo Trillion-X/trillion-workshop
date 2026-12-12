@@ -1,0 +1,19 @@
+{
+  "recipe": "workflow:tell-and-bring-back-a-computer-that-stops-running-its-work",
+  "source_key": "settles_a_bring_back_task_someone_took",
+  "why": "Dec 9 2026: Elestio's finding closed at 6:55 PM CST and the workflow recorded the outage, but the bring-back task stayed In progress for hours. Its settled step only updated a task whose status was To do or Waiting, and an AI had taken that task (status In progress), so the task whose own text says it settles by itself when its finding closes was skipped; recovered runs once per finding, so no later run tried again. A task someone took settles when its finding closes, like one nobody took.",
+  "steps": [
+    {
+      "step": "tell-and-bring-back",
+      "original_step_sha256": "a83eb0bafa23f8107da88cb686030b9a485ec27792f90664cd93cb7d72a60063",
+      "changes": [
+        {
+          "path": ["config", "input", "sql"],
+          "text_before": "t.status in ('To do', 'Waiting')",
+          "text_after": "t.status in ('To do', 'Waiting', 'In progress')"
+        }
+      ],
+      "corrected_step_sha256": "d2230c1c3bc0df8f74b521c96e2d01ec343d25a71b978fa62cbd74ea251dd438"
+    }
+  ]
+}

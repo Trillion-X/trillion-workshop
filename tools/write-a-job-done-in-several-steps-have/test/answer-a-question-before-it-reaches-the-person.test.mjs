@@ -5,25 +5,26 @@
 // Made-up values only.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { definitionsOf } from '../../workflows/read-data/workflow-rows.mjs';
+import { reachedDefinitions } from '../../workflows/read-data/workflow-rows.mjs';
 import { workflowEngine } from '../read-data/run-a-workflow.mjs';
 import { makeWorkflowDefinitionRunner } from '../../run-a-workflow-definition-on-the-workflow-engine-in-one-call/src/workflow-definition-runner.mjs';
 
 const ID = 'workflow:answer-a-question-before-it-reaches-the-person';
-const definitions = definitionsOf(ID);
+// The row is the person's; where it cannot be read, each test is skipped with the reason (dec8-g10 lead's rule c).
+const { definitions, skip } = reachedDefinitions(ID);
 const input = { question: 'Remove the second copy of the meeting?', why_it_came_up: 'a made-up test', subject: 'made-up-person', purpose: 'made-up-purpose' };
 const run = answers => makeWorkflowDefinitionRunner(workflowEngine).runWorkflowDefinition({ definitions, workflow_id: ID, input, answers });
 const covered = { 'covered-check': { rows: [{ verdict: 'covered', reaches_the_person: false, setting_id: 'made-up-setting', reason: 'made up', grant_id: null }] } };
 const reaches = { 'covered-check': { rows: [{ verdict: 'reaches', reaches_the_person: true, setting_id: null, reason: 'made up', grant_id: null }] } };
 
-test('the row is a workflow with the steps the run is made of', () => {
+test('the row is a workflow with the steps the run is made of', { skip }, () => {
   const [definition] = definitions;
   assert.equal(definition.id, ID);
   const ids = new Set(definition.steps.map(step => step.id));
   for (const id of ['covered-check', 'read-the-rulings', 'judge', 'ended-covered']) assert.ok(ids.has(id), `step ${id} is in the row`);
 });
 
-test('the run first asks the person’s approval settings, through the database tool, and pauses there', async () => {
+test('the run first asks the person’s approval settings, through the database tool, and pauses there', { skip }, async () => {
   const result = await run({});
   assert.equal(result.status, 'paused');
   const [asked] = result.waiting;
@@ -31,20 +32,24 @@ test('the run first asks the person’s approval settings, through the database 
   assert.equal(asked.asks, 'tool:run-sql-in-my-database');
 });
 
-test('a question the approval settings cover ends there, saying it does not reach the person', async () => {
+test('a question the approval settings cover ends there, saying it does not reach the person', { skip }, async () => {
   const result = await run(covered);
   assert.equal(result.status, 'completed');
   assert.equal(result.execution_context.steps['ended-covered'].output.reaches_the_person, false);
 });
 
-test('a question they do not cover goes on to read the rulings that bear on it', async () => {
+test('a question they do not cover goes on to read the rulings that bear on it', { skip }, async () => {
   const result = await run(reaches);
   assert.equal(result.status, 'paused');
   assert.equal(result.waiting[0].step_id, 'read-the-rulings');
 });
 
-test('the edges out of the check are one each way, so no answer leaves the run with nowhere to go', () => {
+test('the edges out of the check are one each way, so no answer leaves the run with nowhere to go', { skip }, () => {
   const [definition] = definitions;
   const out = definition.edges.filter(edge => edge.from === 'covered-check');
-  assert.deepEqual(out.map(edge => edge.to).sort(), ['ended-covered', 'read-the-rulings']);
+  // Each verdict the check can give has exactly one edge: covered ends it, reaches goes on, refused (the question names no one
+  // it can reach) ends with no subject. The refused branch is the row owner's, in the row since Dec 2026.
+  assert.deepEqual(out.map(edge => edge.to).sort(), ['ended-covered', 'ended-no-subject', 'read-the-rulings']);
+  const verdicts = out.map(edge => edge.config?.transform?.[0]?.args?.value);
+  assert.deepEqual([...verdicts].sort(), ['covered', 'reaches', 'refused']);
 });

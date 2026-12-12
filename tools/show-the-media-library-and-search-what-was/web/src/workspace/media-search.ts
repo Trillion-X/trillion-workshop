@@ -14,7 +14,7 @@
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 
-import type { SearchAnswer, SearchResult } from '../../../../workspace-screens/web/src/workspace/search-results';
+import type { SearchAnswer, SearchResult } from '../../../../find-anything-from-one-box/show/workspace/search-results';
 import owner from './media-library-owner.json' with { type: 'json' };
 import { sqlRows, toolCall } from './media-door';
 import { noteLength } from './media-playback';

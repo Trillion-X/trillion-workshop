@@ -8,6 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { pageAnswer, pageOf, table } from '../pages.mjs';
+import { chromium } from 'playwright';
 
 const dir = new URL('../pages/', import.meta.url);
 const page = pageOf('/account');
@@ -64,4 +65,58 @@ test('a sign-in too old to list where else it is signed in is asked to sign in a
   const words = JSON.parse(readFileSync(new URL('words.json', dir), 'utf8'));
   assert.ok(words.account_sessions_confirm && words.account_sessions_confirm_action);
   assert.match(bundle, /account_sessions_confirm_action/, 'the built bundle carries it (npm run build-pages)');
+});
+
+test('the Account controls render at matching sizes and preserve their actions', async () => {
+  const user = { id: 'proof', name: 'Sample Member', email: 'member@example.test' };
+  const session = { token: 'here' };
+  const replies = {
+    '/api/auth/get-session': { user, session },
+    '/api/auth/list-accounts': [],
+    '/api/auth/list-sessions': [session, { token: 'there' }, { token: 'elsewhere' }],
+    '/api/auth/api-key/list': { apiKeys: [] },
+    '/api/auth/passkey/list-user-passkeys': [{ id: 'test-passkey', name: 'Example passkey' }],
+  };
+  const browser = await chromium.launch();
+  try {
+    for (const width of [390, 1440]) {
+      const page = await browser.newPage({ viewport: { width, height: 900 } });
+      const calls = [];
+      await page.route('https://example.test/**', route => {
+        const path = new URL(route.request().url()).pathname;
+        if (route.request().method() === 'POST') {
+          calls.push({ path, body: route.request().postDataJSON() });
+          return route.fulfill({ json: { status: true } });
+        }
+        if (Object.hasOwn(replies, path)) return route.fulfill({ json: replies[path] });
+        return route.fulfill(pageAnswer(path) ?? { status: 404 });
+      });
+      await page.goto('https://example.test/account');
+      const sessions = page.locator('[data-fill-list="sessions"]');
+      const signOut = sessions.getByRole('button', { name: 'Sign out', exact: true });
+      await signOut.last().waitFor({ timeout: 8000 });
+      assert.equal(await signOut.count(), 2);
+      const first = await signOut.first().boundingBox();
+      const last = await signOut.last().boundingBox();
+      assert.deepEqual([first.width, first.height], [last.width, last.height]);
+      assert.equal((await sessions.getByText('This device', { exact: true }).boundingBox()).height, first.height);
+      assert.equal(await sessions.locator('li').last().evaluate(node => getComputedStyle(node).borderBottomWidth), '0px');
+      assert.equal(await signOut.first().getAttribute('data-button-face'), 'secondary');
+      const remove = page.getByRole('button', { name: 'Remove', exact: true });
+      assert.equal(await remove.getAttribute('data-button-face'), 'danger-hover');
+      assert.equal(await remove.locator('svg').count(), 1);
+      await remove.click();
+      await remove.waitFor({ state: 'detached', timeout: 8000 });
+      assert.deepEqual(calls, [{ path: '/api/auth/passkey/delete-passkey', body: { id: 'test-passkey' } }]);
+      const deleteAccount = page.getByRole('button', { name: 'Delete my account' });
+      assert.equal(await deleteAccount.getAttribute('data-button-face'), 'danger');
+      await deleteAccount.click();
+      await page.getByRole('button', { name: 'Keep my account' }).click();
+      assert.equal(await deleteAccount.isVisible(), true);
+      assert.equal(calls.length, 1);
+      await page.close();
+    }
+  } finally {
+    await browser.close();
+  }
 });

@@ -1,7 +1,7 @@
 // Runs the ways in on the sign-in pages: the email-and-password form, the passkey step and the emailed codes. It
 // attaches to the forms and actions the page already shows and only sets text.
 import { authenticate } from '@passwordless-id/webauthn/dist/esm/client.js';
-import { makePasskey, PASSKEY_STEP, passkeyStepEnded } from '../workspace-screens/web/src/passkey-step.mjs';
+import { makePasskey, PASSKEY_STEP, passkeyStepEnded } from './passkey-step.mjs';
 import { passwordStrengthSaid } from './password-strength.mjs';
 import { loadingMark, startWork } from '../ui/show/server-rendered-page/page-work.mjs';
 import SIGN_IN_METHODS from '../../test-helpers/sign-in-methods.json' with { type: 'json' };

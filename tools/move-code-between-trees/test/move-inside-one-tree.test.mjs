@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { openTreeAt } from '../read-data/code-tree.mjs';
-import { movedPackageFiles, movedText, planInsideOneTree } from '../read-data/move-inside-one-tree.mjs';
+import { movedLayouts, movedText, planInsideOneTree } from '../read-data/move-inside-one-tree.mjs';
 
 const git = (folder, ...args) => execFileSync('git', ['-C', folder, ...args], { encoding: 'utf8' });
 const made = [];
@@ -115,17 +115,57 @@ test('a file the row names in replaces is written over by the moved file, and wr
   assert.equal(bytes, '{"words":"kept"}\n');
 });
 
-test('package-files.json lays a moved file out from the tool that now holds it', () => {
+test('a list of laid-out files (package-files.json, a card) lays a moved file out from the tool that now holds it', () => {
   const text = `${JSON.stringify({
     'tool:a': [{ package: 'old-app', paths: ['web/src/words.json', 'web/src/menu.ts'], at: '/opt/old-app' }, { package: 'screens', paths: ['show/x.ts'], at: '/opt/screens' }],
     'tool:b': [{ package: 'old-app', paths: ['web/src/words.json'], at: '/opt/old-app' }],
     'tool:c': [{ package: 'old-app', paths: ['web/src/menu.ts'], at: '/opt/old-app' }],
+    'tool:e': [{ package: 'react', version: '19' }, { package: 'old-app', paths: ['web/src/words.json'], at: '/opt/old-app' }],
   }, null, 1)}\n`;
-  const out = JSON.parse(movedPackageFiles(text, new Map([['tools/old-app/web/src/words.json', 'tools/screens/show/words.json']])));
+  const out = JSON.parse(movedLayouts(text, new Map([['tools/old-app/web/src/words.json', 'tools/screens/show/words.json']])));
   assert.deepEqual(out['tool:a'], [{ package: 'old-app', paths: ['web/src/menu.ts'], at: '/opt/old-app' }, { package: 'screens', paths: ['show/x.ts', 'show/words.json'], at: '/opt/screens' }]);
   assert.deepEqual(out['tool:b'], [{ package: 'screens', paths: ['show/words.json'], at: '/opt/screens' }]);
   assert.deepEqual(out['tool:c'], JSON.parse(text)['tool:c']);
-  assert.equal(movedPackageFiles(text, new Map([['tools/old-app/web/src/none.ts', 'tools/screens/show/none.ts']])), text);
-  const folder = JSON.stringify({ 'tool:d': [{ package: 'old-app', paths: ['web/src'], at: '/opt/old-app' }] });
-  assert.throws(() => movedPackageFiles(folder, new Map([['tools/old-app/web/src/words.json', 'tools/screens/show/words.json']])), { code: 'folder_laid_out' });
+  assert.deepEqual(out['tool:e'], [{ package: 'react', version: '19' }, { package: 'screens', paths: ['show/words.json'], at: '/opt/screens' }]);
+  assert.equal(movedLayouts(text, new Map([['tools/old-app/web/src/none.ts', 'tools/screens/show/none.ts']])), text);
+  const card = `${JSON.stringify({ invoke: { files: { package_files: [{ package: 'old-app', paths: ['web/src/words.json'], at: '/opt/old-app' }] } } }, null, 1)}\n`;
+  assert.deepEqual(JSON.parse(movedLayouts(card, new Map([['tools/old-app/web/src/words.json', 'tools/screens/show/words.json']]))).invoke.files.package_files, [{ package: 'screens', paths: ['show/words.json'], at: '/opt/screens' }]);
+  const folder = JSON.stringify({ 'tool:d': [{ package: 'old-app', paths: ['web/src'], at: '/opt/old-app' }] }, null, 1);
+  assert.throws(() => movedLayouts(folder, new Map([['tools/old-app/web/src/words.json', 'tools/screens/show/words.json']])), { code: 'folder_laid_out' });
+});
+
+test('a tool page file that asks for a moved file its own folder lacks (the page answers with the shell\'s) asks for the real place', () => {
+  const folder = repository({
+    ...files,
+    'tools/old-app/part.json': JSON.stringify({ workspace_pages: { shell: { folder: 'web' } } }),
+    'tools/old-app/web/src/workspace/records.ts': 'export const records = 1;\n',
+    'tools/find/web/src/workspace/list-screen.tsx': "import { records } from './records';\nimport { local } from './local';\nexport const x = [records, local];\n",
+    'tools/find/web/src/workspace/local.ts': 'export const local = 1;\n',
+  });
+  const over = { moves: [{ from: 'tools/old-app/web/src/workspace/records.ts', to: 'tools/screens/show/records.ts' }] };
+  const tree = openTreeAt(folder, 'HEAD');
+  const text = tree.read('tools/find/web/src/workspace/list-screen.tsx').toString('utf8');
+  assert.equal(movedText({ tree, row: over, path: 'tools/find/web/src/workspace/list-screen.tsx', text }),
+    `import { records } from '${up('..', '..', '..', '..', 'screens', 'show', 'records')}';\nimport { local } from './local';\nexport const x = [records, local];\n`);
+});
+
+test('a name the page answers for every tool (the shell package.json) follows a moved file, a name the row re-points stays, and the move row is not rewritten', () => {
+  const folder = repository({
+    'package.json': JSON.stringify({ name: 'tree', type: 'module', imports: { '#tools/*': './tools/*' } }),
+    'tools/old-app/part.json': JSON.stringify({ workspace_pages: { shell: { folder: 'web' } } }),
+    'tools/old-app/web/package.json': JSON.stringify({ imports: { '#records': './src/workspace/records.ts', '#workspace/*': './src/workspace/*' } }),
+    'tools/old-app/web/src/workspace/records.ts': 'export const records = 1;\n',
+    'tools/old-app/web/src/workspace/filter.ts': 'export const filter = 1;\n',
+    'tools/find/show/screen.ts': "import { records } from '#records';\nimport { filter } from '#workspace/filter.ts';\nexport const x = [records, filter];\n",
+    'tools/old-app/move-rows/row.json': JSON.stringify({ moves: [{ from: 'tools/old-app/web/src/workspace/records.ts', to: 'tools/screens/show/records.ts' }] }),
+  });
+  const row = {
+    moves: [{ from: 'tools/old-app/web/src/workspace/records.ts', to: 'tools/screens/show/records.ts' }, { from: 'tools/old-app/web/src/workspace/filter.ts', to: 'tools/screens/show/filter.ts' }],
+    names: { '#records': 'tools/screens/show/records.ts' },
+  };
+  const tree = openTreeAt(folder, 'HEAD');
+  const text = tree.read('tools/find/show/screen.ts').toString('utf8');
+  assert.equal(movedText({ tree, row, path: 'tools/find/show/screen.ts', text }),
+    `import { records } from '#records';\nimport { filter } from '${up('..', '..', 'screens', 'show', 'filter.ts')}';\nexport const x = [records, filter];\n`);
+  assert.equal(planInsideOneTree({ tree, row }).write.includes('tools/old-app/move-rows/row.json'), false);
 });

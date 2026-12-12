@@ -1,0 +1,49 @@
+{
+  "id": "move:workspace-screens-shared-files-by-job-5",
+  "about": "Shared files of the retired workspace app move to the tool whose job each is, and files only one tool imports move into that tool (33-A C2, lead decision Dec 9 2026, dec8-d4), batch 5 of 9. A copy byte-identical to a file its owner already holds gives way to that file (replaces). Each owner names the moved files public in its part.json.",
+  "moves": [
+    {
+      "from": "tools/workspace-screens/web/src/workspace/waiting-queue.ts",
+      "to": "tools/what-is-waiting-on-me/web/src/workspace/waiting-queue.ts"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/attachment-admission.mjs",
+      "to": "tools/admit-attachments-to-a-message/src/attachment-admission.mjs"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/read-fingerprint.mjs",
+      "to": "tools/send-requests-to-an-engine/show/read-fingerprint.mjs"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/shared-record-preview.mjs",
+      "to": "tools/show-the-persons-spaces-on-the-signed-in-page-answer/web/src/shared-record-preview.mjs"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/shared-record-references.mjs",
+      "to": "tools/show-the-persons-spaces-on-the-signed-in-page-answer/web/src/shared-record-references.mjs"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/colour-names.mjs",
+      "to": "tools/calendar/web/src/workspace/colour-names.mjs"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/first-use-tour.mjs",
+      "to": "tools/tours-screen/web/src/workspace/first-use-tour.mjs"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/open-screen.ts",
+      "to": "tools/organize-the-sidebar/show/workspace/open-screen.ts"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/quiet-notice.ts",
+      "to": "tools/show-the-persons-spaces-on-the-signed-in-page-answer/web/src/workspace/quiet-notice.ts"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/record-model-view.mjs",
+      "to": "tools/see-what-my-ais-did/web/src/workspace/record-model-view.mjs"
+    }
+  ],
+  "replaces": [
+    "tools/admit-attachments-to-a-message/src/attachment-admission.mjs"
+  ]
+}

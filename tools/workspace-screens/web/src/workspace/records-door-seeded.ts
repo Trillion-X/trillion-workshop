@@ -11,7 +11,7 @@
 //   3. A list answers every record of the type in the order they were given (no paging, no `order`, no `where`): a page
 //      that needs those reads them from the Worker's door.
 
-import type { RecordsDoor, StoredRecord } from './records-door';
+import type { RecordsDoor, StoredRecord } from '../../../../records-door/show/workspace/records-door';
 
 const keyOf = (type: string, id: string) => `${type}\n${id}`;
 

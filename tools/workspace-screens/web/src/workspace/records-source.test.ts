@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { makeHashCodeHexFromBytes } from '../../../../content-identity/read-data/identity.mjs';
-import { memoryRecordsSource, remoteRecordsSource, seededRecordsSource, type RecordsReceipt } from './records-source.ts';
+import { memoryRecordsSource, remoteRecordsSource, seededRecordsSource, type RecordsReceipt } from '../../../../records-door/show/records-source.ts';
 
 const identityOf = (value: unknown) => makeHashCodeHexFromBytes(new TextEncoder().encode(JSON.stringify(value)));
 const SIDEBAR_LABEL = 'placeable-surface-list::main-workspace';
@@ -59,7 +59,7 @@ test('the memory outbox confirms a send in a later turn, to the listener and to 
 });
 
 test('the engine names no server, no Worker store module and no socket: a source keeps its own', () => {
-  const engine = readFileSync(new URL('./records.ts', import.meta.url), 'utf8');
+  const engine = readFileSync(new URL('../../../../records-door/show/records.ts', import.meta.url), 'utf8');
   for (const forbidden of [/\/work\//, /quiet-writes/, /store-changes/, /live-room/, /from '\.\/api'/]) {
     assert.doesNotMatch(engine, forbidden);
   }

@@ -8,6 +8,7 @@
   "requests": {
     "find_zone": {
       "notes": "The one domain of the account with this exact name, or none (items []). Reads only.",
+      "via": "catalog_execute_read",
       "url": "https://mcp.namecheap.com/mcp",
       "method": "POST",
       "body_template": {
@@ -19,6 +20,7 @@
     },
     "list_records": {
       "notes": "The DNS records of one domain, a page at a time. Reads only.",
+      "via": "catalog_execute_read",
       "url": "https://mcp.namecheap.com/mcp",
       "method": "POST",
       "body_template": {
@@ -32,6 +34,7 @@
     },
     "create_record": {
       "notes": "Point one name at the address, as one A record with the shortest TTL the provider takes.",
+      "via": "catalog_execute_write",
       "url": "https://mcp.namecheap.com/mcp",
       "method": "POST",
       "body_template": {
@@ -51,6 +54,7 @@
     },
     "remove_record": {
       "notes": "Remove one record, matched by its type, name and content (address; cname for a CNAME). The provider keeps no ids. Its contract has no redirect (URL, URL301, FRAME) type, so those records cannot be removed here.",
+      "via": "catalog_execute_sensitive_write",
       "url": "https://mcp.namecheap.com/mcp",
       "method": "POST",
       "body_template": {

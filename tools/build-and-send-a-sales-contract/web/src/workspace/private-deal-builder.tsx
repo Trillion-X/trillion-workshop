@@ -10,7 +10,7 @@ import { mountReactSurface } from '../../../../ui';
 import { Button, Card, Container, Input, Text, Textarea } from '../../../../ui';
 import { ErrorBoundary } from '../../../../ui/show/error-boundary';
 import { ScreenState, useScreenLoad } from '../../../../ui/show/screen-state';
-import { refusal } from '../../../../workspace-screens/web/src/workspace/failure';
+import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import words from './contract-builder-words.json';
 import templates from './contract-templates.json';
 import { quoteLines, composeMessage } from '../../../do-work/contract-builder-quote.mjs';

@@ -31,13 +31,13 @@ import { mountSharedContent } from '../../../../ui/show/coss/shared-content';
 import { loadScreen, mountScreenState } from '../../../../ui/show/screen-state';
 import type { GuideRow, GuideSection } from '../../../../ui/show/coss/guide';
 import { PLACEABLE_SURFACE_MIME } from '../../../../ui/show/placeable-surface-intent/placeable-surface-intent';
-import { recordFilter } from '../../../../workspace-screens/web/src/workspace/record-filter';
-import { readJson, postJsonByKey } from '../../../../workspace-screens/web/src/workspace/api';
-import { askFor, refusal } from '../../../../workspace-screens/web/src/workspace/failure';
-import { goTo, openFile } from '../../../../workspace-screens/web/src/workspace/open-screen';
-import { guideScreen, LOCAL, type Act } from '../../../../workspace-screens/web/src/workspace/guide-screen';
-import { inputFields, inputOf, type ToolInput, type ToolInputSchema } from '../../../../workspace-screens/web/src/workspace/tool-inputs';
-import looks from '../../../../workspace-screens/web/src/workshop-looks.json';
+import { recordFilter } from '../../../../formula-engine/show/record-filter';
+import { readJson, postJsonByKey } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { askFor, refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
+import { goTo, openFile } from '../../../../organize-the-sidebar/show/workspace/open-screen';
+import { guideScreen, LOCAL, type Act } from '../../../../screens/web/src/workspace/guide-screen';
+import { inputFields, inputOf, type ToolInput, type ToolInputSchema } from '../../../../screens/web/src/workspace/tool-inputs';
+import looks from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workshop-looks.json';
 
 const own = looks.own_tool;
 
@@ -137,7 +137,7 @@ export function mountWorkshopToolScreen(element: HTMLElement, props: { surfaceIn
         actions: [
           // Its own screen opens as its sidebar row does: the placeable screen whose id is the tool's id (toolSurfaces).
           ...(tool.has_screen ? [act({ label: 'Open', tone: 'quiet', icon: 'ArrowUpRight' }, async () => { open(id, tool.title, { tool_id: id }); return LOCAL; })] : []),
-          ...(tool.shareable ? [act({ label: 'Share', tone: 'quiet', icon: 'Share2' }, async () => { (await import('../../../../workspace-screens/web/src/workspace/sharing-sheet')).openSharing(id, { title: tool.title, anchor: document.activeElement }); return LOCAL; })] : []),
+          ...(tool.shareable ? [act({ label: 'Share', tone: 'quiet', icon: 'Share2' }, async () => { (await import('../../../../open-the-sharing-sheet-for-a-record-preview-the-copy/web/src/workspace/sharing-sheet')).openSharing(id, { title: tool.title, anchor: document.activeElement }); return LOCAL; })] : []),
           ...(tool.own ? [
             act({ label: own.rename, tone: 'quiet', icon: 'Pencil', send: { path: '', ask: { name: 'label', label: own.rename_ask, value: tool.title } } }, async values => {
               await readJson(`${API}/tool/${encodeURIComponent(id)}/rename`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ label: values.label }) });

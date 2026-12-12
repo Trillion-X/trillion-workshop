@@ -21,6 +21,7 @@ A look is tokens; this resolves them into concrete colours and fonts and one sty
 | `part.json` | Public palette, stylesheet and look DATA for other tools to import. |
 | `test/resolve-a-look.test.mjs` | A made-up look and made-up face bytes: concrete values, only the named faces, unsafe values refused. |
 | `test/read-current-worn-look.test.mjs` | Record identities, native token payload, absent-versus-unavailable behavior, matching rules and scheduled blends. |
+| `test/is-a-time-zone.test.mjs` | `isTimeZone` answers from the platform's Intl (a valid name, an invalid name, empty and non-text values), and `look-over-time.mjs` imports no scheduling engine, so a page that reads a look plan stays under the page budget. |
 | `test/colour-ladder.test.ts`, `test/tint-look.test.ts`, `test/type-register.test.ts`, `test/theme-from-inputs.test.ts` | The moved look modules' own tests (the `save_look` cases stay with their caller in old trillion). |
 | `test/focus-ring.test.mjs` | The resolver's focus ring: a page-coloured gap, an ink ring and a soft accent glow, with a danger twin of the same shape. |
 
@@ -54,7 +55,7 @@ It prints one JSON line `{ palette, families, faces_written, faces_missing, css_
 
 **Depends on:** Node's standard library and the shared `wall-time` zone validator. The database action also composes the shared `formulas` rule evaluator and the `workflows` SQL runner. Its `app_data` input is the app owner's `{ looks, look_over_time, where_looks_apply }` DATA; it must name a starting look, and the two settings records must use `screen-look-over-time` and `where-looks-apply` as their record keys.
 
-**Depended on by:** Native device hosts for their current look; `tools/send-messages/do-work/read-the-worn-email-look.mjs`, which reads the worn look every email is drawn in (the email rows hold this row's four read rights); `tools/turn-frames-into-slides` and `tools/workflows/recipes/make-a-brand-book-and-decks.json` for resolved document styles.
+**Depended on by:** Native device hosts for their current look; `tools/send-messages/do-work/read-the-worn-email-look.mjs`, which reads the worn look every email is drawn in (the email rows hold this row's four read rights); `tools/turn-frames-into-slides` and `workflow:make-a-brand-book-and-decks` for resolved document styles.
 
 ## Invariants
 

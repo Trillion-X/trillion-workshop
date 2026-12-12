@@ -39,7 +39,8 @@ const keysOf = wakes => new Set(wakes.flatMap(wake => Object.keys(wake)));
 
 test('every wake row of this tool uses only keys the engine accepts', () => {
   const wakes = wakesIn(rowsOf('keep-journey-steps-from-kept-rows'));
-  assert.equal(wakes.length, 3);
+  // The two row-change wakes went on Dec 9 2026 (no Postgres waiter tells `place` since its facts became ranges); one is left.
+  assert.equal(wakes.length, 1);
   const accepted = new Set(ENGINE_WAKE_KEYS);
   for (const wake of wakes) {
     const unknown = Object.keys(wake).filter(key => !accepted.has(key));

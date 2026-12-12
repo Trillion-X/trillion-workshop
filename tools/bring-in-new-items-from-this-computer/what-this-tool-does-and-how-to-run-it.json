@@ -19,6 +19,7 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["read-a-folder"],"properties":{"read-a-folder":{"type":"object","description":"Read the files in one folder you choose, and the folders inside it.","required":["folder"],"properties":{"folder":{"type":"string","description":"An existing folder, by its full path"}}}}},
             "places": { "type": "array", "items": { "type": "string", "minLength": 1 }, "description": "Only these places, by their row id (messages, downloads, apple-notes...). Default: every place." },
             "services": {
               "type": "array",

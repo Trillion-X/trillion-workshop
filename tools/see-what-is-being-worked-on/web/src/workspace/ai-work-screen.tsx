@@ -29,14 +29,14 @@ import { StatusOverview, type StatusLooks } from '../../../../ui/show/status-ove
 import workLooks from '../../../../screen-look/show/work-state-looks.json';
 import { mountSharedContent } from '../../../../ui/show/coss/shared-content';
 import { loadScreen } from '../../../../ui/show/screen-state';
-import providerNames from './activity-providers.json';
+import providerNames from '../../../../see-what-my-ais-did/web/src/workspace/activity-providers.json';
 import type { AppMarks } from '../../../../see-what-my-ais-did/web/src/workspace/activity-screen';
-import { recordFilter } from './record-filter';
-import { readJson } from './api';
+import { recordFilter } from '../../../../formula-engine/show/record-filter';
+import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { titleOf } from '../work-title.mjs';
-import { refusal } from './failure';
-import { openScreen, openScreenOn } from './open-screen';
-import { AI_WORK, onStoreChange } from './store-changes';
+import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
+import { openScreen, openScreenOn } from '../../../../organize-the-sidebar/show/workspace/open-screen';
+import { AI_WORK, onStoreChange } from '../../../../records-door/show/store-changes';
 
 type Job = {
   handoff_id: string; state: string; status: string; in_the_way: string | null; in_the_way_by: string | null; in_the_way_at: string | null; job: string; said: string | null; to_agent: string | null; from_agent: string | null; asked_by_app: string | null;

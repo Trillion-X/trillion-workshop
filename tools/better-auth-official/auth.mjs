@@ -6,7 +6,7 @@
 import { betterAuth } from 'better-auth';
 import { APIError, createAuthEndpoint, createAuthMiddleware, sessionMiddleware } from 'better-auth/api';
 import {
-  admin, bearer, deviceAuthorization, emailOTP, jwt, magicLink, multiSession, organization, twoFactor,
+  admin, bearer, deviceAuthorization, emailOTP, getJwtToken, jwt, magicLink, multiSession, organization, twoFactor,
 } from 'better-auth/plugins';
 import { passkey } from '@better-auth/passkey';
 import { apiKey } from '@better-auth/api-key';
@@ -21,13 +21,14 @@ import { readSettings } from './settings.mjs';
 import rules from './pages/sign-in-rules.json' with { type: 'json' };
 import { holdLoopbackResources } from './loopback-resource.mjs';
 import { storeDriver } from './store.mjs';
-import { teamIdsOf, teamClaim } from './teams-claim.mjs';
+import { teamIdsOf, teamOwnersOf, teamClaim } from './teams-claim.mjs';
 import { callBeforeDelete } from './before-delete-url.mjs';
 import { afterSignUpHook } from './after-sign-up.ts';
 import { safeNext } from './pages/safe-next.mjs';
 import { CHECKOUT_API_PATH, sellPlugins, stripCheckoutVisitor } from './sell.mjs';
 import { mintScopedKeyByPass, revokeScopedKeyByPass } from './scoped-key.mjs';
 import { bearerOf, passCaller } from './pass-caller.mjs';
+import { shareRequests } from './share-requests.mjs';
 import { randomBytes } from 'node:crypto';
 import { blake3 } from '@noble/hashes/blake3.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
@@ -322,13 +323,28 @@ const firstParty = () => ({
 // The ids of the teams a person belongs to (the organization plugin's teamMember rows), read when a pass is signed, so a pass says
 // who is in which team and no engine keeps a list of members. settings.teams names the claim and how many it carries.
 const teamIds = userId => teamIdsOf(settings.teams, async () => (await auth.$context).adapter, userId);
+// The owners of those teams' organizations (settings.teams.owners_claim), read from the same rows, so a meeting point carries a member's
+// calls to the computers of the people who shared with them.
+const teamOwners = ids => teamOwnersOf(async () => (await auth.$context).adapter, ids);
 
 // The jwt plugin's options: the session pass it signs, and what a pass is verified against when a route reads one (pass-caller.mjs).
 const jwtOptions = {
   disableSettingJwtHeader: settings.disabled_paths.includes('/token'),
   jwks: { keyPairConfig: { alg: 'EdDSA', crv: 'Ed25519' } },
-  jwt: { issuer: settings.issuer, audience: settings.audience, ...(settings.teams ? { definePayload: async ({ user }) => ({ ...user, ...(await teamClaim(settings.teams, teamIds, user.id)) }) } : {}) },
+  jwt: { issuer: settings.issuer, audience: settings.audience, ...(settings.teams ? { definePayload: async ({ user }) => ({ ...user, ...(await teamClaim(settings.teams, teamIds, user.id, teamOwners)) }) } : {}) },
 };
+
+// The pass of the person a session cookie signs in, asked only by this computer's front door (internal-verify.mjs
+// settings.internal.session_pass_path): SERVER_ONLY, so no public address answers it and no pass reaches a browser (/token stays
+// off), and the jwt plugin's getJwtToken signs it exactly as every session pass this sign-in signs (dec8-e2, Dec 9 2026: a signed-in
+// browser opens its own engine's pages at the front door).
+const sessionPass = () => ({
+  id: 'session-pass',
+  endpoints: {
+    sessionPass: createAuthEndpoint('/session-pass', { method: 'GET', use: [sessionMiddleware], metadata: { SERVER_ONLY: true } },
+      async ctx => ctx.json({ pass: await getJwtToken(ctx, jwtOptions) })),
+  },
+});
 
 export const auth = betterAuth({
   baseURL: settings.base_url,
@@ -398,6 +414,7 @@ export const auth = betterAuth({
       sendMagicLink: async ({ email, token, url }) => { await sendEmail({ kind: 'magic-link', to: email, url, token }); },
     }),
     firstParty(),
+    sessionPass(),
     multiSession(),
     apiKey({
       defaultPrefix: settings.api_key?.prefix, enableMetadata: true, rateLimit: settings.api_key?.rate_limit,
@@ -430,7 +447,7 @@ export const auth = betterAuth({
       // The person's email and whether it is verified (OIDC's `email`, `email_verified`), so a door can tell a proven inbox from a typed one, and the ids of their teams.
       customAccessTokenClaims: async ({ user }) => ({
         ...(user?.email ? { email: user.email, email_verified: user.emailVerified === true } : {}),
-        ...(settings.teams && user?.id ? await teamClaim(settings.teams, teamIds, user.id) : {}),
+        ...(settings.teams && user?.id ? await teamClaim(settings.teams, teamIds, user.id, teamOwners) : {}),
       }),
     }),
     cimd(cimdOptions(settings, fetchClientMetadataResource)),
@@ -460,6 +477,8 @@ export const auth = betterAuth({
     connected(),
     webLink(),
     ...(settings.api_key?.scoped_create?.by_pass ? [scopedKeysByPass(settings.api_key.scoped_create)] : []),
+    // Share requests a team member asks of the team's owner, and the owner's Allow or Refuse at /grants (share-requests.mjs), while teams and settings.grants are on.
+    ...(settings.teams && settings.grants ? [shareRequests(settings, jwtOptions)] : []),
     // A plan on the account, sold through Stripe, while settings.sell is on (sell.mjs).
     ...sellPlugins(settings.sell),
   ],

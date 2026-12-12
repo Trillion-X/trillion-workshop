@@ -1,0 +1,23 @@
+{
+  "recipe": "workflow:make-one-piece-checks-fix-once",
+  "source_key": "final_words_are_computed_make_one_piece_checks_fix_once",
+  "why": "Brian, Dec 9 2026, 9:12 PM CST: the v30 forehand cut says \"drag\" where his line is \"the racket tip drags\", and it passed: the reviewer read the word timer's output and judged it. \"how do we have a part of the system already that made this shit impossible\". final-words-match-the-outline is computed (tool:check-a-rendered-video, Workshop PR 770; grade_rule:final-words-match-the-outline-is-computed), never judged.",
+  "steps": [
+    {
+      "step": "checks#recheck",
+      "original_step_sha256": "8f8f087758bf895131cbb90fd24148b6169685070bd388fa0d0a011cd244206f",
+      "corrected_step_sha256": "99c4f15c36bf34b3a6349f30df1e0b6dcc4d2549d15b4bb67799dd10a1c78f24",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "and never measure them again.",
+          "text_after": "and never measure them again. final-words-match-the-outline is one of them: its verdict is the measure's, every word that differs from the script counting, never a judgment of whether a difference was the timer's variance; a mishearing is answered by timing the cut's words again, never by reading or listening (grade_rule:final-words-match-the-outline-is-computed)."
+        }
+      ]
+    }
+  ]
+}

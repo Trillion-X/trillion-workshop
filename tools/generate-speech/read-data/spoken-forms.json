@@ -1,0 +1,21 @@
+{
+  "what_this_is": "How read-data/hear_a_take.py `words` says a line the same way whether it was written or heard: a money symbol is the word it is spoken as, and words that sound the same count as one word. The one comparison every read-back uses (hear_a_take.py, compare-voice-and-music-models/do-work/read_back_check.py) reads this file; nothing in code names a symbol or a word below.",
+  "money": {
+    "$": {"one": "dollar", "many": "dollars", "cent_one": "cent", "cent_many": "cents"},
+    "£": {"one": "pound", "many": "pounds", "cent_one": "penny", "cent_many": "pence"},
+    "€": {"one": "euro", "many": "euros", "cent_one": "cent", "cent_many": "cents"}
+  },
+  "scales": ["thousand", "million", "billion"],
+  "homophones": [
+    ["cue", "queue"],
+    ["to", "too", "two"],
+    ["there", "their", "they're"],
+    ["for", "four"],
+    ["right", "write"],
+    ["its", "it's"]
+  ],
+  "why": {
+    "money": "Dec 9 2026: V2 line 3 reads \"$N\"; a take says \"N dollars\" and the read-back failed it. \"$40\", \"40 dollars\" and \"forty dollars\" are one amount.",
+    "homophones": "Dec 9 2026: V2 line 29 reads \"cue\"; the transcriber wrote \"queue\". Two words are one word only where a group here says so; the first word of a group is the one both sides become."
+  }
+}

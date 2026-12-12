@@ -77,3 +77,17 @@ test('JSON import attributes identify the same declared public file', async () =
   const metafile = { inputs: { 'src/app.mjs': { imports: [edge("../parts/ledger/do-work/read-total.mjs with { type: 'json' }")] } } };
   assert.deepEqual(checkBundlePartBoundaries({ metafile, bundleRoot, partsRoot }).findings, []);
 });
+
+test('a file a part offers by name in its exports is public; the rest of the part stays private', async () => {
+  const { bundleRoot, partsRoot } = await workspace();
+  await mkdir(join(partsRoot, 'retired'), { recursive: true });
+  await writeFile(join(partsRoot, 'retired', 'part.json'), JSON.stringify({ public: [], exports: { 'cards.mjs': 'web/src/cards.mjs' } }));
+  const metafile = { inputs: {
+    'src/app.mjs': { imports: [edge('../parts/retired/web/src/cards.mjs'), edge('../parts/retired/web/src/other.mjs')] },
+  } };
+  const report = checkBundlePartBoundaries({ metafile, bundleRoot, partsRoot });
+  assert.deepEqual(report.findings.map(f => [f.rule, f.importer, f.part, f.target_path]), [
+    ['part-private-source-reached', 'src/app.mjs', 'retired', 'web/src/other.mjs'],
+  ]);
+  assert.equal(report.edges_checked, 2);
+});

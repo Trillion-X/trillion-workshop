@@ -10,6 +10,8 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 AUDIO_TRANSCRIPTION = Path(__file__).resolve().parents[2] / 'audio-transcription'
 sys.path.insert(0, str(AUDIO_TRANSCRIPTION / 'do-work'))
@@ -69,5 +71,5 @@ def words(text):
 
 def cut_audio(source, start, end, out):
     """source seconds start..end of a media file as a 16 kHz mono wav"""
-    subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-y', '-ss', f'{start:.3f}', '-to', f'{end:.3f}', '-i', str(source),
+    subprocess.run([FFMPEG, '-nostdin', '-loglevel', 'error', '-y', '-ss', f'{start:.3f}', '-to', f'{end:.3f}', '-i', str(source),
                     '-vn', '-ac', '1', '-ar', '16000', str(out)], check=True)

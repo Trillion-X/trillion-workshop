@@ -10,6 +10,11 @@
         "published-record"
       ],
       "payload": {
+        "uses_tools": [
+          "trillion-workshop/http-client",
+          "trillion-workshop/refuse-requests-to-private-addresses",
+          "trillion-workshop/run-sql-in-my-database"
+        ],
         "kind": "ai-tool-descriptor",
         "status": "active",
         "id": "tool:check-public-pages-for-private-video-ids",

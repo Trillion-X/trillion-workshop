@@ -13,7 +13,7 @@
 //   3. One card shape (cardFor) feeds the Progress preview, the saved image and the public page alike.
 
 import words from './progress-words.json' with { type: 'json' };
-import { duration } from './check-uses.mjs';
+import { duration } from '../../../keep-and-wake-ai-sessions-on-this-computer/src/check-uses.mjs';
 import { logoOf } from '../../../set-up-my-account/read-data/site-icon-url.mjs';
 
 const fill = (template, values) => template.replace(/\{(\w+)\}/g, (whole, name) => (values[name] ?? whole));

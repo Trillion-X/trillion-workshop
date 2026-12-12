@@ -27,9 +27,10 @@ test('the three rows run their own sample and the output holds the words the row
   }
 });
 
-test('every row packs this folder, the formulas it matches rules with, the formula engine they run on and the identity owner, and is offline', () => {
+// tools/formulas was deleted on Nov 19 2026 (1b819b9552): rules compile and run in the one formula engine.
+test('every row packs this folder, the formula engine its rules run on and the identity owner, and is offline', () => {
   for (const row of rows) {
-    assert.deepEqual(row.invoke.files.package_files.map(spec => spec.package ?? spec.module ?? spec.packages?.[0]?.replace(/^node_modules\//, "")), ['field-values', 'formulas', 'formula-engine', 'content-identity', '@noble/hashes'], row.id);
+    assert.deepEqual(row.invoke.files.package_files.map(spec => spec.package ?? spec.module ?? spec.packages?.[0]?.replace(/^node_modules\//, "")), ['field-values', 'formula-engine', 'content-identity', '@noble/hashes'], row.id);
     assert.deepEqual([row.invoke.may_reach, row.maker, row.invoke.workdir], [undefined, 'maker:field-values', '/opt/field-values'], row.id);
     assert.ok(row.job.length > 40 && row.input_schema.required.length > 0, row.id);
   }

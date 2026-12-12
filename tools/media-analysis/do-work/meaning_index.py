@@ -48,6 +48,8 @@ import threading
 import time
 from pathlib import Path
 from typing import Any
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
@@ -382,7 +384,7 @@ def frame_at(file: str, seconds: float | None):
 def grab_frame(file: str, seek: list[str]):
     from PIL import Image
 
-    command = ["ffmpeg", "-nostdin", "-v", "error", *seek, "-i", file, "-frames:v", "1", "-vf", f"scale={FRAME_SIDE}:{FRAME_SIDE}:force_original_aspect_ratio=increase,crop={FRAME_SIDE}:{FRAME_SIDE}", "-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1"]
+    command = [FFMPEG, "-nostdin", "-v", "error", *seek, "-i", file, "-frames:v", "1", "-vf", f"scale={FRAME_SIDE}:{FRAME_SIDE}:force_original_aspect_ratio=increase,crop={FRAME_SIDE}:{FRAME_SIDE}", "-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1"]
     try:
         raw = subprocess.run(command, capture_output=True, timeout=60).stdout
     except (subprocess.TimeoutExpired, OSError):

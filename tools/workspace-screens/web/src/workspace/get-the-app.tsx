@@ -17,7 +17,7 @@
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import * as React from 'react';
 import { Guide, type GuideDescription } from '../../../../ui/show/coss/guide';
-import { readJson } from './api';
+import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 
 export function GetTheApp({ thing }: { thing: string }) {
   const [offer, setOffer] = React.useState<GuideDescription | null>(null);

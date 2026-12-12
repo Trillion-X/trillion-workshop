@@ -27,7 +27,7 @@
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 
 import React from 'react';
-import { openAddress } from '#workspace/open-screen.ts';
+import { openAddress } from '../../organize-the-sidebar/show/workspace/open-screen.ts';
 import { askBehindPanes, useBehindPanes } from '../../screen-arrangement/show/behind-the-panes';
 import { colourOf, contrast, type Rgba } from '../../screen-look/read-data/look-over-time.ts';
 import { Button, ChoiceTiles, Container, Input, NamedIcon, Text } from '../../ui';

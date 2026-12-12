@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
+import { spawnSync } from 'node:child_process';
 import {argumentsFromCmdline,checkedSnapshot,readProcessTableSnapshot,readProcessSnapshotSync} from '../read-data/process-snapshot.mjs';
 
 test('argv preserves spaces and empty arguments and refuses prefixes and invalid encoding',()=>{
@@ -36,6 +37,24 @@ test('Mac argument ranges stop after argc and never include environment or unter
   assert.equal(result.complete,true);assert.deepEqual(Array.from(result.ranges,([at,len])=>full.subarray(at,at+len).toString()),['node','/a path/mover.mjs','']);
   assert.equal(context.argumentRanges([...prefix.subarray(0,-1)]).complete,false);
   assert.equal(context.argumentRanges([1,0,0,0,65]).complete,false);
+  const look = (bytes, length = bytes.length) => {
+    const sizes = [];
+    const parsed = context.argumentRangesIn(length, size => {
+      sizes.push(size);
+      return [...bytes.subarray(0, size)];
+    });
+    return { parsed, sizes };
+  };
+  const largeEnvironment = Buffer.concat([prefix, Buffer.alloc(65_536, 65)]);
+  const short = look(largeEnvironment);
+  assert.equal(short.parsed.complete, true);
+  assert.deepEqual(short.sizes, [256]);
+  const long = Buffer.concat([header, Buffer.from('/usr/bin/node\0\0node\0'), Buffer.alloc(1400, 65), Buffer.from('\0--pin\0')]);
+  const longResult = look(long);
+  assert.equal(longResult.parsed.complete, true);
+  assert.deepEqual(longResult.sizes, [256, 1024, long.length]);
+  assert.equal(longResult.parsed.ranges[1][1], 1400);
+  assert.equal(look(long, long.length - 1).parsed.complete, false);
 });
 
 test('snapshot claims require every row and never turn a clipped list into absence',()=>{
@@ -49,6 +68,47 @@ test('snapshot claims require every row and never turn a clipped list into absen
   assert.equal(got.list_complete,true);assert.equal(seen[0][0],'/usr/bin/osascript');assert.equal(seen[0][1].at(-2),'snapshot');
   assert.equal(readProcessSnapshotSync({readers:[reader],has:()=>true,exec:()=>({status:1,stdout:''})}).list_complete,false);
   assert.equal(readProcessSnapshotSync({readers:[reader],has:()=>true,exec:()=>({status:0,stdout:'{"list_complete":true,"programs":[]}'})}).list_complete,false);
+});
+
+test('a timed-out Mac helper cannot supply process evidence', () => {
+  const reader = { reads: 'libproc-through-osascript', at: '/pretend/osascript' };
+  const result = readProcessSnapshotSync({
+    readers: [reader],
+    has: () => true,
+    exec: (_path, _args, options) => {
+      assert.equal(options.timeout, 60_000);
+      assert.equal(options.killSignal, 'SIGKILL');
+      return {
+        status: null,
+        signal: 'SIGKILL',
+        error: Object.assign(new Error('timed out'), { code: 'ETIMEDOUT' }),
+        stdout: JSON.stringify({ list_complete: true, programs: [{
+          pid: process.pid, name: 'node', executable: process.execPath, argv: ['node'], command_complete: true,
+        }] }),
+      };
+    },
+  });
+  assert.equal(result.list_complete, false);
+  assert.equal(result.reason, 'process_reader_failed');
+  assert.deepEqual(result.detail, { status: null, signal: 'SIGKILL', error: 'ETIMEDOUT', stderr: '' });
+  assert.equal(Number.isInteger(result.elapsed_ms) && result.elapsed_ms >= 0, true);
+});
+
+test('a helper that ignores SIGTERM exits at the process reader deadline', { skip: process.platform === 'win32' }, () => {
+  const reader = { reads: 'libproc-through-osascript', at: '/pretend/osascript' };
+  const result = readProcessSnapshotSync({
+    readers: [reader],
+    has: () => true,
+    exec: (_path, _args, options) => {
+      const child = spawnSync('/bin/sh', ['-c', "trap '' TERM; while :; do :; done"], {
+        ...options, timeout: 500,
+      });
+      assert.equal(child.signal, 'SIGKILL');
+      assert.equal(child.error?.code, 'ETIMEDOUT');
+      return child;
+    },
+  });
+  assert.equal(result.reason, 'process_reader_failed');
 });
 
 test('a saturated Mac PID buffer is retried and never reported as a complete list',()=>{
@@ -110,4 +170,10 @@ test('the real Mac snapshot names every live process by its path, its argv or it
   const snapshot=readProcessSnapshotSync();assert.equal(snapshot.list_complete,true,JSON.stringify(snapshot).slice(0,400));
   const unnamed=snapshot.programs.filter(p=>!p.zombie&&!p.exited&&!p.executable&&!p.command_complete&&!p.exec_name);
   assert.deepEqual(unnamed,[]);
+});
+
+test('a checked snapshot that the reader refused keeps the reader\'s reason and detail',()=>{
+  const refused={list_complete:false,programs:[],reason:'process_reader_failed',detail:{status:null,signal:'SIGKILL',error:'ETIMEDOUT',stderr:''}};
+  assert.equal(checkedSnapshot(refused),refused);
+  assert.equal(checkedSnapshot({list_complete:false,programs:[]}).reason,'process_list_incomplete');
 });

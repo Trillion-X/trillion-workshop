@@ -70,6 +70,28 @@ class MatchBySide(unittest.TestCase):
         self.assertEqual((out[0]["tops"], out[1]["tops"], out[0]["admitted"]), (["best"], ["footwork"], 3))
         self.assertNotEqual(m.clip_name(self.job, out[0]), m.clip_name(self.job, out[1]))
 
+    def test_a_persons_stroke_mark_is_the_stroke_of_the_swing_it_falls_in(self):
+        # Dec 9 2026: the player said a swing was his forehand; the takeback side and the turn both read it as a backhand
+        readings = {1.0: {"stroke": "backhand", "side": -3.8, "forehand_side": 1, "by_side": "backhand", "by_turn": "backhand"},
+                    4.0: {"stroke": "backhand", "side": -2.0, "forehand_side": 1, "by_side": "backhand", "by_turn": "backhand"}}
+        m.swing_of = lambda job, side, k, w: {"reading": dict(readings[(1.0, 4.0)[w]]) if side == "targets" else {"stroke": "forehand"}}
+        self.job["stroke_marks"] = {self.t["identity"]: [{"seconds": 1.2, "stroke": "forehand", "said_by": "the player"}]}
+        out = json.load(open(m.match(self.job)["file"]))
+        self.assertEqual([p["target_window"] for p in out["pairs"]], [0])
+        target = out["pairs"][0]["stroke_side"]["target"]
+        self.assertEqual((target["stroke"], target["stroke_from"], target["forehand_side"], target["read"]["stroke"]),
+                         ("forehand", "a person's stroke mark", -1, "backhand"))
+        self.assertEqual([(r["window"], r["reason"]) for r in out["refused"]], [(1, "the swing reads as backhand")])
+
+    def test_marks_that_disagree_inside_one_swing_leave_its_reading(self):
+        import stroke_side
+        reading = {"stroke": "backhand", "side": -3.8}
+        window = {"t0": 0.0, "t1": 2.0, "peak_t": 1.0}
+        both = [{"seconds": 0.5, "stroke": "forehand"}, {"seconds": 1.5, "stroke": "backhand"}]
+        self.assertEqual(stroke_side.marked(reading, window, both), reading)
+        self.assertEqual(stroke_side.marked(reading, window, [{"seconds": 3.0, "stroke": "forehand"}]), reading)
+        self.assertEqual(stroke_side.marked(reading, window, None), reading)
+
     def test_an_unclear_target_is_refused(self):
         got = m.match(self.job)
         self.assertEqual(got["pairs"], 0)

@@ -17,6 +17,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 
 class Refusal(Exception):
@@ -67,7 +69,7 @@ def check(clip, phrases, every_s=2.0):
     try:
         for t in times:
             png = os.path.join(folder, f'f{int(t * 100):08d}.png')
-            subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', f'{t:.2f}', '-i', clip, '-frames:v', '1', png], check=True)
+            subprocess.run([FFMPEG, '-v', 'error', '-y', '-ss', f'{t:.2f}', '-i', clip, '-frames:v', '1', png], check=True)
             text = read_frame(png)
             gone = [p for p, w in zip(phrases, wanted) if w not in text]
             if gone:

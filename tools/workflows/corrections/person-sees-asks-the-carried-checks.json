@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "recipe": "workflow:make-one-piece-of-content-from-audience-to-publish",
+  "why": "A checklist check only the person can answer (that they listened to the cut) is carried by the checks to this step, where the person is shown the cut; it is asked here, recorded with the checklist gate's answer command and gated at its stage before publish, and is never dropped.",
+  "source_key": "person_sees_asks_the_carried_checks",
+  "steps": [
+    {
+      "step": "person-sees",
+      "original_step_sha256": "acc90c0325e59d290e6a7a8e648b89d902480113d49d4f50338ab108feaf0a1c",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "each with the library rows it came from and the checks it passed.",
+          "text_after": "each with the library rows it came from and the checks it passed. Each checklist check the checks carried to this step (steps.checks#done.output.carried: required only once the person has seen the cut, such as that they listened to it) is asked of the person here, beside the cut; their answer is recorded with the check's how (the checklist gate's answer command, by: the person) and the piece is gated at the stage the check names (required_at) before publish reads the decision. A carried check is never dropped: while it is unanswered the cut does not move on to publish, and when the approval setting answers this step without showing the person, it is the one thing said to be waiting for them."
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "text_before": "each with the library rows it came from and the checks it passed.",
+          "text_after": "each with the library rows it came from and the checks it passed. Each checklist check the checks carried to this step (steps.checks#done.output.carried: required only once the person has seen the cut, such as that they listened to it) is asked of the person here, beside the cut; their answer is recorded with the check's how (the checklist gate's answer command, by: the person) and the piece is gated at the stage the check names (required_at) before publish reads the decision. A carried check is never dropped: while it is unanswered the cut does not move on to publish, and when the approval setting answers this step without showing the person, it is the one thing said to be waiting for them."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "carried"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "omit_if_missing": true,
+            "select": {
+              "from": "steps",
+              "key": "checks#done",
+              "path": "output.carried"
+            }
+          }
+        }
+      ],
+      "corrected_step_sha256": "a5652984a09b250e3d36c8f1d6e8c4fc8957745f181dbc3746cd658781c9be75"
+    }
+  ]
+}

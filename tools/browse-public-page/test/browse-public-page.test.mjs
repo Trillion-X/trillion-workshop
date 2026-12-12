@@ -16,7 +16,9 @@ test('shared browser tool uses the bundled Node reader in the network-enabled co
   assert.equal(row.result_selector, '$');
   assert.ok(Array.isArray(row.invoke.may_reach));
   assert.deepEqual(row.invoke.run, ['/usr/local/bin/node', '/opt/browse-public-page/do-work/browse_public_page.mjs']);
-  assert.deepEqual(row.invoke.files.package_files.paths, ['do-work/browse_public_page.mjs', 'do-work/page-facts.mjs', 'do-work/page-conventions.json', 'do-work/walk-archive.mjs', 'do-work/archive-facts.mjs']);
+  // package_files is a list since 64acd394a (Dec 1 2026); this tool's own item carries the reader and its word readers.
+  assert.deepEqual(row.invoke.files.package_files.find(spec => spec.package === 'browse-public-page').paths,
+    ['do-work/browse_public_page.mjs', 'do-work/page-facts.mjs', 'do-work/page-conventions.json', 'do-work/word-readers.json', 'do-work/walk-archive.mjs', 'do-work/archive-facts.mjs']);
   assert.deepEqual(row.placements, ['placement:small-container']);
 });
 

@@ -1,0 +1,1231 @@
+{
+  "version": 1,
+  "recipe": "workflow:make-a-2d-explainer-video",
+  "why": "The spoken-output check on voice was a sentence in the step's checks that nothing ran (T12, Dec 9 2026). It is now a grade-rule check (tools/workflows/recipe-check-kinds.json): after the step answers, the engine runs the Workshop's rule judge (tools/page-critic/do-work/judge-database-rules.mjs) on grade_rule:one-voice-model-is-ming-tiny-with-sound-tags over exactly the rows the step names in its new speech answer (the database it kept them in and each take's Files identity), with no AI turn. A take with another voice model, or one no row holds, refuses the step; a judge that does not answer refuses it too. The step's words now say to keep each take as a thing row with its voice_model and to answer speech.",
+  "source_key": "explainer_2d_enforces_the_voice_model_rule",
+  "steps": [
+    {
+      "step": "voice",
+      "original_step_sha256": "29c99b2ad34cbdbbee7566d8c5a030b03bb0a449018164398da3170829253b10",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "value_before": "Write the approved narration word for word into videos/<video>/story/script.txt in the kit folder. Then make one continuous, dry take of it, in the voice of the voice rule below. Save the take in this run's registered scratch (never inside the kit folder: the kit reads it with --take) and keep it in Files with keep_first.py (role intermediate). If the kit's word check later hears a word differently, change that word in the script (wf correct the script step) rather than splicing. Voice rule: The voice is the owner's own cloned voice, read from the owner's rows, never a stock voice. Read the owner's chosen row of their Voices list (the voice table of the owner's own database, the row marked Chosen; its engine is ming3-tts-tiny, Ming-3.0-TTS Tiny BF16, the one voice model, which takes sound tags such as [Breathing] and [Laughter] where they suit the line and its reference is a Files identity) and the owner's settings row grade-and-repair-speech-audio (its clone_model). Read the row's reference sound from Files by byte range into this run's registered scratch, and set the row's reference to that file. Then run, from the Workshop tree, node tools/generate-speech/do-work/say-lines-until-heard.mjs with {lines: [{line, text}] (the approved script word for word, one line per take), voice: the row's id, voices: [that row as {id, values}], settings: the settings row's settings object, out_folder: this run's scratch}. It keeps only a take heard exactly as written and refuses a line no take matches; change that word in the script rather than splicing. A stock voice (Kokoro) is used only when the owner has no cloned voice row, and the answer then says so.",
+          "value_after": "Write the approved narration word for word into videos/<video>/story/script.txt in the kit folder. Then make one continuous, dry take of it, in the voice of the voice rule below. Save the take in this run's registered scratch (never inside the kit folder: the kit reads it with --take) and keep it in Files with keep_first.py (role intermediate). If the kit's word check later hears a word differently, change that word in the script (wf correct the script step) rather than splicing. Voice rule: The voice is the owner's own cloned voice, read from the owner's rows, never a stock voice. Read the owner's chosen row of their Voices list (the voice table of the owner's own database, the row marked Chosen; its engine is ming3-tts-tiny, Ming-3.0-TTS Tiny BF16, the one voice model, which takes sound tags such as [Breathing] and [Laughter] where they suit the line and its reference is a Files identity) and the owner's settings row grade-and-repair-speech-audio (its clone_model). Read the row's reference sound from Files by byte range into this run's registered scratch, and set the row's reference to that file. Then run, from the Workshop tree, node tools/generate-speech/do-work/say-lines-until-heard.mjs with {lines: [{line, text}] (the approved script word for word, one line per take), voice: the row's id, voices: [that row as {id, values}], settings: the settings row's settings object, out_folder: this run's scratch}. It keeps only a take heard exactly as written and refuses a line no take matches; change that word in the script rather than splicing. A stock voice (Kokoro) is used only when the owner has no cloned voice row, and the answer then says so. Keep each speech take this step made or kept as its owner's thing row through workflow:keep-a-thing, with facts.voice_model (the model that said it) and its Files identity, and answer speech: the database those rows are in and each take's Files identity. The grade-rule check then runs the Workshop's rule judge on exactly those rows with no AI turn, and any take that records another voice model, or that no row holds, refuses this step."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "checks"
+          ],
+          "value_before": [
+            "The owner's active grade_rule rows for spoken output (a row whose reads.sql names a database, such as grade_rule:one-voice-model-is-ming-tiny-with-sound-tags, which reads the voice_model every kept speech take records), run through the Workshop's judge-database-rules over the owner's database, report no finding and no refused rule for the speech this step made or kept; a take that records any other voice model is a finding and refuses this step"
+          ],
+          "value_after": [
+            "The speech this step made or kept keeps grade_rule:one-voice-model-is-ming-tiny-with-sound-tags: every take it names in speech.files is a kept row that records mlx-community/Ming-3.0-tts-tiny-bf16 as its voice_model"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "required"
+          ],
+          "value_before": [
+            "take",
+            "seconds",
+            "identity"
+          ],
+          "value_after": [
+            "take",
+            "seconds",
+            "identity",
+            "speech"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "speech"
+          ],
+          "value_after": {
+            "type": "object",
+            "required": [
+              "database",
+              "files"
+            ],
+            "additionalProperties": false,
+            "description": "The speech this step made or kept, as its owner's rows: the database the rows are in and each take's Files identity",
+            "properties": {
+              "database": {
+                "type": "string",
+                "minLength": 1
+              },
+              "files": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "pattern": "^1f:[0-9a-f]{64}$"
+                }
+              }
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "value_before": "Write the approved narration word for word into videos/<video>/story/script.txt in the kit folder. Then make one continuous, dry take of it, in the voice of the voice rule below. Save the take in this run's registered scratch (never inside the kit folder: the kit reads it with --take) and keep it in Files with keep_first.py (role intermediate). If the kit's word check later hears a word differently, change that word in the script (wf correct the script step) rather than splicing. Voice rule: The voice is the owner's own cloned voice, read from the owner's rows, never a stock voice. Read the owner's chosen row of their Voices list (the voice table of the owner's own database, the row marked Chosen; its engine is ming3-tts-tiny, Ming-3.0-TTS Tiny BF16, the one voice model, which takes sound tags such as [Breathing] and [Laughter] where they suit the line and its reference is a Files identity) and the owner's settings row grade-and-repair-speech-audio (its clone_model). Read the row's reference sound from Files by byte range into this run's registered scratch, and set the row's reference to that file. Then run, from the Workshop tree, node tools/generate-speech/do-work/say-lines-until-heard.mjs with {lines: [{line, text}] (the approved script word for word, one line per take), voice: the row's id, voices: [that row as {id, values}], settings: the settings row's settings object, out_folder: this run's scratch}. It keeps only a take heard exactly as written and refuses a line no take matches; change that word in the script rather than splicing. A stock voice (Kokoro) is used only when the owner has no cloned voice row, and the answer then says so.",
+          "value_after": "Write the approved narration word for word into videos/<video>/story/script.txt in the kit folder. Then make one continuous, dry take of it, in the voice of the voice rule below. Save the take in this run's registered scratch (never inside the kit folder: the kit reads it with --take) and keep it in Files with keep_first.py (role intermediate). If the kit's word check later hears a word differently, change that word in the script (wf correct the script step) rather than splicing. Voice rule: The voice is the owner's own cloned voice, read from the owner's rows, never a stock voice. Read the owner's chosen row of their Voices list (the voice table of the owner's own database, the row marked Chosen; its engine is ming3-tts-tiny, Ming-3.0-TTS Tiny BF16, the one voice model, which takes sound tags such as [Breathing] and [Laughter] where they suit the line and its reference is a Files identity) and the owner's settings row grade-and-repair-speech-audio (its clone_model). Read the row's reference sound from Files by byte range into this run's registered scratch, and set the row's reference to that file. Then run, from the Workshop tree, node tools/generate-speech/do-work/say-lines-until-heard.mjs with {lines: [{line, text}] (the approved script word for word, one line per take), voice: the row's id, voices: [that row as {id, values}], settings: the settings row's settings object, out_folder: this run's scratch}. It keeps only a take heard exactly as written and refuses a line no take matches; change that word in the script rather than splicing. A stock voice (Kokoro) is used only when the owner has no cloned voice row, and the answer then says so. Keep each speech take this step made or kept as its owner's thing row through workflow:keep-a-thing, with facts.voice_model (the model that said it) and its Files identity, and answer speech: the database those rows are in and each take's Files identity. The grade-rule check then runs the Workshop's rule judge on exactly those rows with no AI turn, and any take that records another voice model, or that no row holds, refuses this step."
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "checks"
+          ],
+          "value_before": [
+            "The owner's active grade_rule rows for spoken output (a row whose reads.sql names a database, such as grade_rule:one-voice-model-is-ming-tiny-with-sound-tags, which reads the voice_model every kept speech take records), run through the Workshop's judge-database-rules over the owner's database, report no finding and no refused rule for the speech this step made or kept; a take that records any other voice model is a finding and refuses this step"
+          ],
+          "value_after": [
+            {
+              "kind": "grade-rule",
+              "says": "The speech this step made or kept keeps grade_rule:one-voice-model-is-ming-tiny-with-sound-tags: every take it names in speech.files is a kept row that records mlx-community/Ming-3.0-tts-tiny-bf16 as its voice_model",
+              "rule": "grade_rule:one-voice-model-is-ming-tiny-with-sound-tags",
+              "database_at": [
+                "this",
+                "speech",
+                "database"
+              ],
+              "scope": [
+                "this",
+                "speech",
+                "files",
+                "*"
+              ],
+              "scope_column": "file"
+            }
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "submit",
+            "required"
+          ],
+          "value_before": [
+            "take",
+            "seconds",
+            "identity"
+          ],
+          "value_after": [
+            "take",
+            "seconds",
+            "identity",
+            "speech"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "submit",
+            "properties",
+            "speech"
+          ],
+          "value_after": {
+            "type": "object",
+            "required": [
+              "database",
+              "files"
+            ],
+            "additionalProperties": false,
+            "description": "The speech this step made or kept, as its owner's rows: the database the rows are in and each take's Files identity",
+            "properties": {
+              "database": {
+                "type": "string",
+                "minLength": 1
+              },
+              "files": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "pattern": "^1f:[0-9a-f]{64}$"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "corrected_step_sha256": "fc1df6b55570fe97bbb83eef60c9b38efa50e7ded2b4925b0f8b6f102d83b1a2"
+    },
+    {
+      "step": "time-voice",
+      "original_step_sha256": "a0c800b9fab0c226225155a2f69803f8fa598abb28480f74228aca5adc90f794",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "arguments",
+            "transform"
+          ],
+          "value_before": [
+            {
+              "op": "op:core.concat",
+              "args": {
+                "values": [
+                  "[",
+                  "\"time-voice\"",
+                  ",",
+                  "\"videos/",
+                  {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "input",
+                      "path": "video"
+                    }
+                  },
+                  "\"",
+                  ",",
+                  "\"--take\"",
+                  ",",
+                  {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "voice",
+                      "from": "steps",
+                      "path": "output.take"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.stringify",
+                        "args": {
+                          "format": "json"
+                        }
+                      }
+                    ]
+                  },
+                  "]"
+                ]
+              }
+            }
+          ],
+          "value_after": [
+            {
+              "op": "op:core.concat",
+              "args": {
+                "values": [
+                  "[",
+                  "\"time-voice\"",
+                  ",",
+                  "\"videos/",
+                  {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "input",
+                      "path": "video"
+                    }
+                  },
+                  "\"",
+                  ",",
+                  "\"--take\"",
+                  ",",
+                  {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "voice#answer",
+                      "from": "steps",
+                      "path": "output.take"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.stringify",
+                        "args": {
+                          "format": "json"
+                        }
+                      }
+                    ]
+                  },
+                  "]"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "corrected_step_sha256": "34cdd750951e352fb27f89c71000cb715715e396d5d2a8a6f97336e470e53b20"
+    },
+    {
+      "step": "voice#run-0",
+      "added_step": {
+        "id": "voice#run-0",
+        "kind": "ask",
+        "config": {
+          "name": "sh",
+          "input": {
+            "argv": [
+              "-c",
+              "exec node \"$WF_WORKSHOP_PLACE/tools/page-critic/do-work/judge-database-rules.mjs\""
+            ],
+            "stdin": {
+              "rules": [
+                "grade_rule:one-voice-model-is-ming-tiny-with-sound-tags"
+              ],
+              "rules_in": {
+                "$kind": "binding",
+                "select": {
+                  "from": "literal",
+                  "value": 0
+                },
+                "resolve_nested_bindings": true,
+                "transform": [
+                  {
+                    "op": "op:core.coalesce",
+                    "args": {
+                      "values": [
+                        {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "input",
+                            "path": "kept_in.database"
+                          }
+                        },
+                        {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "input",
+                            "path": "store"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              "subjects": [
+                {
+                  "kind": "database",
+                  "name": {
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "voice",
+                      "speech",
+                      "database"
+                    ],
+                    "take": "all",
+                    "transform": [
+                      {
+                        "op": "op:core.first"
+                      }
+                    ]
+                  },
+                  "only": {
+                    "column": "file",
+                    "values": {
+                      "$kind": "binding",
+                      "values": [
+                        "steps",
+                        "voice",
+                        "speech",
+                        "files",
+                        "*"
+                      ],
+                      "take": "all"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "context": {
+            "step_id": "voice#run-0",
+            "title": "The speech this step made or kept keeps grade_rule:one-voice-model-is-ming-tiny-with-sound-tags: every take it names in speech.files is a kept row that records mlx-community/Ming-3.0-tts-tiny-bf16 as its voice_model",
+            "checks_for": "voice"
+          }
+        }
+      },
+      "corrected_step_sha256": "1845c9680ea6fd2a1b9229e2f57ee7af6178326669f5b6364762b6809e87f62d"
+    },
+    {
+      "step": "voice#checks",
+      "added_step": {
+        "id": "voice#checks",
+        "kind": "return",
+        "config": {
+          "value": {
+            "held": [
+              {
+                "$kind": "binding",
+                "select": {
+                  "from": "steps",
+                  "key": "voice#run-0",
+                  "path": "output.held"
+                },
+                "transform": [
+                  {
+                    "op": "op:core.equals",
+                    "args": {
+                      "value": true
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "corrected_step_sha256": "70586d70e0e122e3b828ee5f6008b495a4946c0439a5017c692e704b3cf3c5a4"
+    },
+    {
+      "step": "voice#wrong",
+      "added_step": {
+        "id": "voice#wrong",
+        "kind": "return",
+        "config": {
+          "value": {
+            "problems": [
+              {
+                "says": "The speech this step made or kept keeps grade_rule:one-voice-model-is-ming-tiny-with-sound-tags: every take it names in speech.files is a kept row that records mlx-community/Ming-3.0-tts-tiny-bf16 as its voice_model",
+                "held": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "voice#checks",
+                    "path": "output.held.0"
+                  }
+                },
+                "wrong": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "voice#run-0",
+                    "path": "output.problems"
+                  },
+                  "transform": [
+                    {
+                      "op": "op:core.take",
+                      "args": {
+                        "count": 8
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      "corrected_step_sha256": "45d35fede4307747f2c5463a8f473ec37dd738e83f6bdcf51d4c45185ddaa6eb"
+    },
+    {
+      "step": "voice#refused",
+      "added_step": {
+        "id": "voice#refused",
+        "kind": "fail",
+        "config": {
+          "error": {
+            "$kind": "binding",
+            "select": {
+              "from": "steps",
+              "key": "voice#wrong",
+              "path": "output.problems"
+            },
+            "transform": [
+              {
+                "op": "op:core.filter_where",
+                "args": {
+                  "predicate": [
+                    {
+                      "op": "op:core.get_path",
+                      "args": {
+                        "path": "held"
+                      }
+                    },
+                    {
+                      "op": "op:core.not"
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "vars",
+                      "key": "$item"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.concat",
+                        "args": {
+                          "values": [
+                            {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$item",
+                                "path": "says"
+                              }
+                            },
+                            " (",
+                            {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$item",
+                                "path": "wrong"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.join",
+                                  "args": {
+                                    "delimiter": "; "
+                                  }
+                                }
+                              ]
+                            },
+                            ")"
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.join",
+                "args": {
+                  "delimiter": "; "
+                }
+              }
+            ]
+          }
+        }
+      },
+      "corrected_step_sha256": "a8f6b0fde9cbb93bc0b1bc79a7efe8ddb3e551bccc6e04de6ef42819129a6a3b"
+    },
+    {
+      "step": "voice#again",
+      "added_step": {
+        "id": "voice#again",
+        "kind": "ask",
+        "config": {
+          "name": "anyone",
+          "input": {
+            "do": "Write the approved narration word for word into videos/<video>/story/script.txt in the kit folder. Then make one continuous, dry take of it, in the voice of the voice rule below. Save the take in this run's registered scratch (never inside the kit folder: the kit reads it with --take) and keep it in Files with keep_first.py (role intermediate). If the kit's word check later hears a word differently, change that word in the script (wf correct the script step) rather than splicing. Voice rule: The voice is the owner's own cloned voice, read from the owner's rows, never a stock voice. Read the owner's chosen row of their Voices list (the voice table of the owner's own database, the row marked Chosen; its engine is ming3-tts-tiny, Ming-3.0-TTS Tiny BF16, the one voice model, which takes sound tags such as [Breathing] and [Laughter] where they suit the line and its reference is a Files identity) and the owner's settings row grade-and-repair-speech-audio (its clone_model). Read the row's reference sound from Files by byte range into this run's registered scratch, and set the row's reference to that file. Then run, from the Workshop tree, node tools/generate-speech/do-work/say-lines-until-heard.mjs with {lines: [{line, text}] (the approved script word for word, one line per take), voice: the row's id, voices: [that row as {id, values}], settings: the settings row's settings object, out_folder: this run's scratch}. It keeps only a take heard exactly as written and refuses a line no take matches; change that word in the script rather than splicing. A stock voice (Kokoro) is used only when the owner has no cloned voice row, and the answer then says so. Keep each speech take this step made or kept as its owner's thing row through workflow:keep-a-thing, with facts.voice_model (the model that said it) and its Files identity, and answer speech: the database those rows are in and each take's Files identity. The grade-rule check then runs the Workshop's rule judge on exactly those rows with no AI turn, and any take that records another voice model, or that no row holds, refuses this step.",
+            "submit": {
+              "type": "object",
+              "required": [
+                "take",
+                "seconds",
+                "identity",
+                "speech"
+              ],
+              "properties": {
+                "take": {
+                  "type": "string",
+                  "pattern": "^/"
+                },
+                "seconds": {
+                  "type": "number",
+                  "minimum": 5
+                },
+                "identity": {
+                  "type": "string",
+                  "pattern": "^1f:[0-9a-f]{64}$"
+                },
+                "speech": {
+                  "type": "object",
+                  "required": [
+                    "database",
+                    "files"
+                  ],
+                  "additionalProperties": false,
+                  "description": "The speech this step made or kept, as its owner's rows: the database the rows are in and each take's Files identity",
+                  "properties": {
+                    "database": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "files": {
+                      "type": "array",
+                      "minItems": 1,
+                      "items": {
+                        "type": "string",
+                        "pattern": "^1f:[0-9a-f]{64}$"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "checks": [
+              "The speech this step made or kept keeps grade_rule:one-voice-model-is-ming-tiny-with-sound-tags: every take it names in speech.files is a kept row that records mlx-community/Ming-3.0-tts-tiny-bf16 as its voice_model"
+            ],
+            "refused": {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "voice#wrong",
+                "path": "output.problems"
+              }
+            }
+          },
+          "context": {
+            "do": "Write the approved narration word for word into videos/<video>/story/script.txt in the kit folder. Then make one continuous, dry take of it, in the voice of the voice rule below. Save the take in this run's registered scratch (never inside the kit folder: the kit reads it with --take) and keep it in Files with keep_first.py (role intermediate). If the kit's word check later hears a word differently, change that word in the script (wf correct the script step) rather than splicing. Voice rule: The voice is the owner's own cloned voice, read from the owner's rows, never a stock voice. Read the owner's chosen row of their Voices list (the voice table of the owner's own database, the row marked Chosen; its engine is ming3-tts-tiny, Ming-3.0-TTS Tiny BF16, the one voice model, which takes sound tags such as [Breathing] and [Laughter] where they suit the line and its reference is a Files identity) and the owner's settings row grade-and-repair-speech-audio (its clone_model). Read the row's reference sound from Files by byte range into this run's registered scratch, and set the row's reference to that file. Then run, from the Workshop tree, node tools/generate-speech/do-work/say-lines-until-heard.mjs with {lines: [{line, text}] (the approved script word for word, one line per take), voice: the row's id, voices: [that row as {id, values}], settings: the settings row's settings object, out_folder: this run's scratch}. It keeps only a take heard exactly as written and refuses a line no take matches; change that word in the script rather than splicing. A stock voice (Kokoro) is used only when the owner has no cloned voice row, and the answer then says so. Keep each speech take this step made or kept as its owner's thing row through workflow:keep-a-thing, with facts.voice_model (the model that said it) and its Files identity, and answer speech: the database those rows are in and each take's Files identity. The grade-rule check then runs the Workshop's rule judge on exactly those rows with no AI turn, and any take that records another voice model, or that no row holds, refuses this step.",
+            "title": "Write the script file and get the voice take: correct the answer the checks refused",
+            "checks": [
+              {
+                "kind": "grade-rule",
+                "says": "The speech this step made or kept keeps grade_rule:one-voice-model-is-ming-tiny-with-sound-tags: every take it names in speech.files is a kept row that records mlx-community/Ming-3.0-tts-tiny-bf16 as its voice_model",
+                "rule": "grade_rule:one-voice-model-is-ming-tiny-with-sound-tags",
+                "database_at": [
+                  "this",
+                  "speech",
+                  "database"
+                ],
+                "scope": [
+                  "this",
+                  "speech",
+                  "files",
+                  "*"
+                ],
+                "scope_column": "file"
+              }
+            ],
+            "submit": {
+              "type": "object",
+              "required": [
+                "take",
+                "seconds",
+                "identity",
+                "speech"
+              ],
+              "properties": {
+                "take": {
+                  "type": "string",
+                  "pattern": "^/"
+                },
+                "seconds": {
+                  "type": "number",
+                  "minimum": 5
+                },
+                "identity": {
+                  "type": "string",
+                  "pattern": "^1f:[0-9a-f]{64}$"
+                },
+                "speech": {
+                  "type": "object",
+                  "required": [
+                    "database",
+                    "files"
+                  ],
+                  "additionalProperties": false,
+                  "description": "The speech this step made or kept, as its owner's rows: the database the rows are in and each take's Files identity",
+                  "properties": {
+                    "database": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "files": {
+                      "type": "array",
+                      "minItems": 1,
+                      "items": {
+                        "type": "string",
+                        "pattern": "^1f:[0-9a-f]{64}$"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "step_id": "voice#again",
+            "done_when": "take.wav is the exact approved narration and is kept in Files.",
+            "corrects": "voice"
+          }
+        }
+      },
+      "corrected_step_sha256": "b0a1bf3a658157a1c9b08a111500af2c1d0872ac2dffd188e5002b13116cfcae"
+    },
+    {
+      "step": "voice#again#run-0",
+      "added_step": {
+        "id": "voice#again#run-0",
+        "kind": "ask",
+        "config": {
+          "name": "sh",
+          "input": {
+            "argv": [
+              "-c",
+              "exec node \"$WF_WORKSHOP_PLACE/tools/page-critic/do-work/judge-database-rules.mjs\""
+            ],
+            "stdin": {
+              "rules": [
+                "grade_rule:one-voice-model-is-ming-tiny-with-sound-tags"
+              ],
+              "rules_in": {
+                "$kind": "binding",
+                "select": {
+                  "from": "literal",
+                  "value": 0
+                },
+                "resolve_nested_bindings": true,
+                "transform": [
+                  {
+                    "op": "op:core.coalesce",
+                    "args": {
+                      "values": [
+                        {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "input",
+                            "path": "kept_in.database"
+                          }
+                        },
+                        {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "input",
+                            "path": "store"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              "subjects": [
+                {
+                  "kind": "database",
+                  "name": {
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "voice#again",
+                      "speech",
+                      "database"
+                    ],
+                    "take": "all",
+                    "transform": [
+                      {
+                        "op": "op:core.first"
+                      }
+                    ]
+                  },
+                  "only": {
+                    "column": "file",
+                    "values": {
+                      "$kind": "binding",
+                      "values": [
+                        "steps",
+                        "voice#again",
+                        "speech",
+                        "files",
+                        "*"
+                      ],
+                      "take": "all"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "context": {
+            "step_id": "voice#again#run-0",
+            "title": "The speech this step made or kept keeps grade_rule:one-voice-model-is-ming-tiny-with-sound-tags: every take it names in speech.files is a kept row that records mlx-community/Ming-3.0-tts-tiny-bf16 as its voice_model",
+            "checks_for": "voice#again"
+          }
+        }
+      },
+      "corrected_step_sha256": "f10a2406e6162fdd98bac7521f0957dc022e442604fb6ab61e3d4ac6d5327942"
+    },
+    {
+      "step": "voice#again#checks",
+      "added_step": {
+        "id": "voice#again#checks",
+        "kind": "return",
+        "config": {
+          "value": {
+            "held": [
+              {
+                "$kind": "binding",
+                "select": {
+                  "from": "steps",
+                  "key": "voice#again#run-0",
+                  "path": "output.held"
+                },
+                "transform": [
+                  {
+                    "op": "op:core.equals",
+                    "args": {
+                      "value": true
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "corrected_step_sha256": "00579ec2f45c7abbf52c152fcb2b5051a4381f7de43b09f36939fb211c178932"
+    },
+    {
+      "step": "voice#again#wrong",
+      "added_step": {
+        "id": "voice#again#wrong",
+        "kind": "return",
+        "config": {
+          "value": {
+            "problems": [
+              {
+                "says": "The speech this step made or kept keeps grade_rule:one-voice-model-is-ming-tiny-with-sound-tags: every take it names in speech.files is a kept row that records mlx-community/Ming-3.0-tts-tiny-bf16 as its voice_model",
+                "held": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "voice#again#checks",
+                    "path": "output.held.0"
+                  }
+                },
+                "wrong": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "voice#again#run-0",
+                    "path": "output.problems"
+                  },
+                  "transform": [
+                    {
+                      "op": "op:core.take",
+                      "args": {
+                        "count": 8
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      "corrected_step_sha256": "9ece89fd40017325daec3c362b0bc3fb520f86605fbcd56a964d9cfa42a9bc46"
+    },
+    {
+      "step": "voice#again#refused",
+      "added_step": {
+        "id": "voice#again#refused",
+        "kind": "fail",
+        "config": {
+          "error": {
+            "$kind": "binding",
+            "select": {
+              "from": "steps",
+              "key": "voice#again#wrong",
+              "path": "output.problems"
+            },
+            "transform": [
+              {
+                "op": "op:core.filter_where",
+                "args": {
+                  "predicate": [
+                    {
+                      "op": "op:core.get_path",
+                      "args": {
+                        "path": "held"
+                      }
+                    },
+                    {
+                      "op": "op:core.not"
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "vars",
+                      "key": "$item"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.concat",
+                        "args": {
+                          "values": [
+                            {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$item",
+                                "path": "says"
+                              }
+                            },
+                            " (",
+                            {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$item",
+                                "path": "wrong"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.join",
+                                  "args": {
+                                    "delimiter": "; "
+                                  }
+                                }
+                              ]
+                            },
+                            ")"
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.join",
+                "args": {
+                  "delimiter": "; "
+                }
+              }
+            ]
+          }
+        }
+      },
+      "corrected_step_sha256": "879d4580311fdf29fd731099b6fc034b4362a0a56d34cb9a473520c9a9b11121"
+    },
+    {
+      "step": "voice#again#unjudged-0",
+      "added_step": {
+        "id": "voice#again#unjudged-0",
+        "kind": "fail",
+        "config": {
+          "error": {
+            "$kind": "binding",
+            "select": {
+              "from": "literal",
+              "value": 0
+            },
+            "resolve_nested_bindings": true,
+            "transform": [
+              {
+                "op": "op:core.concat",
+                "args": {
+                  "values": [
+                    "The grade rule ",
+                    "grade_rule:one-voice-model-is-ming-tiny-with-sound-tags",
+                    " was not judged, so this step is refused: its judge gave no report. ",
+                    {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "steps",
+                        "key": "voice#again#run-0",
+                        "path": "error"
+                      },
+                      "transform": [
+                        {
+                          "op": "op:core.stringify",
+                          "args": {
+                            "format": "json"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      "corrected_step_sha256": "ebecb709f8ea686214919ebfced6e8288295f26c28fd96d840c5e58848032a5a"
+    },
+    {
+      "step": "voice#answer",
+      "added_step": {
+        "id": "voice#answer",
+        "kind": "return",
+        "config": {
+          "value": {
+            "$kind": "binding",
+            "select": {
+              "from": "literal",
+              "value": 0
+            },
+            "resolve_nested_bindings": true,
+            "transform": [
+              {
+                "op": "op:core.coalesce",
+                "args": {
+                  "values": [
+                    {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "steps",
+                        "key": "voice#again",
+                        "path": "output"
+                      }
+                    },
+                    {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "steps",
+                        "key": "voice",
+                        "path": "output"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      "corrected_step_sha256": "a17062e764b817aec5815a708ce3aaa63ed8f28ee8f03caa3c973c3a62665b8c"
+    },
+    {
+      "step": "voice#unjudged-0",
+      "added_step": {
+        "id": "voice#unjudged-0",
+        "kind": "fail",
+        "config": {
+          "error": {
+            "$kind": "binding",
+            "select": {
+              "from": "literal",
+              "value": 0
+            },
+            "resolve_nested_bindings": true,
+            "transform": [
+              {
+                "op": "op:core.concat",
+                "args": {
+                  "values": [
+                    "The grade rule ",
+                    "grade_rule:one-voice-model-is-ming-tiny-with-sound-tags",
+                    " was not judged, so this step is refused: its judge gave no report. ",
+                    {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "steps",
+                        "key": "voice#run-0",
+                        "path": "error"
+                      },
+                      "transform": [
+                        {
+                          "op": "op:core.stringify",
+                          "args": {
+                            "format": "json"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      "corrected_step_sha256": "b494f77039b897d80db8de8685db32cef0b34720a8faa8c7b89bef3f34a793ff"
+    },
+    {
+      "edges_changed": [
+        {
+          "before": {
+            "to": "time-voice",
+            "from": "voice",
+            "kind": "always"
+          }
+        },
+        {
+          "after": {
+            "from": "voice",
+            "to": "voice#run-0",
+            "kind": "always"
+          }
+        },
+        {
+          "after": {
+            "from": "voice#run-0",
+            "to": "voice#unjudged-0",
+            "kind": "on_failure"
+          }
+        },
+        {
+          "after": {
+            "from": "voice#run-0",
+            "to": "voice#checks",
+            "kind": "always"
+          }
+        },
+        {
+          "after": {
+            "from": "voice#checks",
+            "to": "voice#wrong",
+            "kind": "on_result",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.held"
+              },
+              "transform": [
+                {
+                  "op": "op:core.array_contains",
+                  "args": {
+                    "value": false
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "after": {
+            "from": "voice#wrong",
+            "to": "voice#refused",
+            "kind": "always"
+          }
+        },
+        {
+          "after": {
+            "from": "voice#checks",
+            "to": "voice#answer",
+            "kind": "on_result",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.held"
+              },
+              "transform": [
+                {
+                  "op": "op:core.array_contains",
+                  "args": {
+                    "value": false
+                  }
+                },
+                {
+                  "op": "op:core.not"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "after": {
+            "from": "voice#answer",
+            "to": "time-voice",
+            "kind": "always"
+          }
+        },
+        {
+          "after": {
+            "from": "voice#refused",
+            "to": "voice#again",
+            "kind": "on_failure"
+          }
+        },
+        {
+          "after": {
+            "from": "voice#again",
+            "to": "voice#again#run-0",
+            "kind": "always"
+          }
+        },
+        {
+          "after": {
+            "from": "voice#again#run-0",
+            "to": "voice#again#unjudged-0",
+            "kind": "on_failure"
+          }
+        },
+        {
+          "after": {
+            "from": "voice#again#run-0",
+            "to": "voice#again#checks",
+            "kind": "always"
+          }
+        },
+        {
+          "after": {
+            "from": "voice#again#checks",
+            "to": "voice#again#wrong",
+            "kind": "on_result",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.held"
+              },
+              "transform": [
+                {
+                  "op": "op:core.array_contains",
+                  "args": {
+                    "value": false
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "after": {
+            "from": "voice#again#wrong",
+            "to": "voice#again#refused",
+            "kind": "always"
+          }
+        },
+        {
+          "after": {
+            "from": "voice#again#checks",
+            "to": "voice#answer",
+            "kind": "on_result",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.held"
+              },
+              "transform": [
+                {
+                  "op": "op:core.array_contains",
+                  "args": {
+                    "value": false
+                  }
+                },
+                {
+                  "op": "op:core.not"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

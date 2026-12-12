@@ -17,6 +17,23 @@ import { MoveRefusal } from './code-tree.mjs';
 
 const TEXT = /\.(?:json|md|txt|ya?ml|html|css)$/;
 
+const shells = new WeakMap();
+/** The web shell the page builds against, as { owner, folder } read from the part.json that declares it (workspace_pages.shell). */
+function shellOf(tree) {
+  if (!shells.has(tree)) {
+    let found = null;
+    for (const path of tree.files) {
+      if (!/^tools\/[^/]+\/part\.json$/.test(path)) continue;
+      try {
+        const folder = JSON.parse(tree.read(path).toString('utf8'))?.workspace_pages?.shell?.folder;
+        if (typeof folder === 'string') found = { owner: path.split('/')[1], folder };
+      } catch { /* a part.json that is not JSON declares nothing */ }
+    }
+    shells.set(tree, found);
+  }
+  return shells.get(tree);
+}
+
 /** The row's moves as maps both ways, refused when a move is not a plain file-to-file move inside the tree. */
 export function movesOf(tree, row) {
   if (!Array.isArray(row?.moves) || !row.moves.length) throw new MoveRefusal('moves_missing', 'Give moves: [{ from, to }], one per file.');
@@ -52,53 +69,72 @@ function governingNames(tree, path, extra) {
 }
 
 /**
- * package-files.json (test-helpers/write-package-files.mjs) names, for each tool row, the files its run is laid out with, as
+ * A JSON file that lays files out for a run (package-files.json, and the `package_files` of a tool's card) holds lists of
  * items { package: <tool folder>, paths: [paths inside that folder], at }. A moved file's path moves to the item of the tool
- * that now holds it; an item left with no path goes. The file is written the way the generator writes it (sorted rows, one
- * space of indent). A folder path that holds a moved file is refused: it would lay out the file's old place.
+ * that now holds it; an item left with no path goes. A folder path that holds a moved file is refused: it would lay out the
+ * file's old place. The file keeps its own indent; one with no such list, or none naming a moved file, is returned as it was.
  */
-export function movedPackageFiles(text, forward) {
-  const rows = JSON.parse(text);
+export function movedLayouts(text, forward) {
+  const found = JSON.parse(text);
   const where = path => { const [, tool, ...inside] = path.split('/'); return { tool, inside: inside.join('/') }; };
-  for (const [from] of forward) {
-    const { tool, inside } = where(from);
-    for (const [id, items] of Object.entries(rows)) {
-      for (const item of items) {
-        if (item.package === tool && item.paths?.some(held => held !== inside && inside.startsWith(`${held}/`))) {
-          throw new MoveRefusal('folder_laid_out', `${id} lays out ${item.package}/${item.paths.find(held => inside.startsWith(`${held}/`))} as a folder that holds ${from}.`);
+  const isItem = item => item && typeof item.package === 'string' && Array.isArray(item.paths);
+  let changed = false;
+  const visit = value => {
+    if (Array.isArray(value) && value.some(isItem)) {
+      const items = value.filter(isItem);
+      for (const [from] of forward) {
+        const { tool, inside } = where(from);
+        for (const item of items) {
+          const folder = item.package === tool && item.paths.find(held => inside.startsWith(`${held}/`));
+          if (folder) throw new MoveRefusal('folder_laid_out', `${item.package}/${folder} is laid out as a folder that holds ${from}.`);
         }
       }
-    }
-  }
-  for (const items of Object.values(rows)) {
-    const added = [];
-    for (const item of items) {
-      if (!Array.isArray(item.paths)) continue;
-      const kept = [];
-      for (const held of item.paths) {
-        const to = forward.get(`tools/${item.package}/${held}`);
-        if (!to) { kept.push(held); continue; }
-        const { tool, inside } = where(to);
-        let target = added.find(entry => entry.package === tool) ?? items.find(entry => entry !== item && entry.package === tool);
-        if (!target) { target = { package: tool, paths: [], at: `/opt/${tool}` }; added.push(target); }
-        if (!target.paths.includes(inside)) target.paths.push(inside);
+      const added = [];
+      for (const item of items) {
+        const kept = [];
+        for (const held of item.paths) {
+          const to = forward.get(`tools/${item.package}/${held}`);
+          if (!to) { kept.push(held); continue; }
+          const { tool, inside } = where(to);
+          let target = added.find(entry => entry.package === tool) ?? items.find(entry => entry !== item && entry.package === tool);
+          if (!target) { target = { package: tool, paths: [], at: `/opt/${tool}` }; added.push(target); }
+          if (!target.paths.includes(inside)) target.paths.push(inside);
+          changed = true;
+        }
+        item.paths = kept;
       }
-      item.paths = kept;
-    }
-    const left = items.filter(item => !Array.isArray(item.paths) || item.paths.length);
-    items.splice(0, items.length, ...left, ...added);
-  }
-  const made = `${JSON.stringify(Object.fromEntries(Object.keys(rows).sort().map(id => [id, rows[id]])), null, 1)}\n`;
-  return JSON.stringify(JSON.parse(made)) === JSON.stringify(JSON.parse(text)) ? text : made;
+      value.splice(0, value.length, ...value.filter(item => !isItem(item) || item.paths.length), ...added);
+    } else if (value && typeof value === 'object') Object.values(value).forEach(visit);
+  };
+  visit(found);
+  if (!changed) return text;
+  const indent = text.match(/\n( +)\S/)?.[1].length ?? 1;
+  return `${JSON.stringify(found, null, indent)}${text.endsWith('\n') ? '\n' : ''}`;
+}
+
+/**
+ * The import names the page build answers for every tool's page file (the web shell's package.json `imports`), before the move
+ * and after it (the row's `names` point a name at a new place). { before(spec), after(spec) } give a tree path or null.
+ */
+function shellNames(tree, row) {
+  const shell = shellOf(tree);
+  const manifest = shell && `tools/${shell.owner}/${shell.folder}/package.json`;
+  if (!manifest || !tree.exists(manifest)) return { before: () => null, after: () => null };
+  let parsed = {};
+  try { parsed = JSON.parse(tree.read(manifest).toString('utf8')); } catch { parsed = {}; }
+  const folder = posix.dirname(manifest);
+  const placed = names => { const own = aliasesOf({ imports: names }); return spec => { const named = own(spec); return named ? posix.normalize(posix.join(folder, named)) : null; }; };
+  const kept = Object.fromEntries(Object.entries(parsed.imports ?? {}));
+  const moved = Object.fromEntries(Object.entries(row.names ?? {}).map(([name, target]) => [name, posix.relative(folder, target).replace(/^(?!\.)/, './')]));
+  return { before: placed(kept), after: placed({ ...kept, ...moved }) };
 }
 
 export function movedText({ tree, row, path, text, moves = movesOf(tree, row) }) {
   const { forward, back } = moves;
   const origin = back.get(path) ?? path;
-  if (path === 'package-files.json') return movedPackageFiles(text, forward);
   if (!isCode(path)) {
     if (!TEXT.test(path)) return text;
-    let out = text;
+    let out = path.endsWith('.json') ? movedLayouts(text, forward) : text;
     for (const [from, to] of forward) out = out.split(from).join(to);
     return out;
   }
@@ -107,17 +143,27 @@ export function movedText({ tree, row, path, text, moves = movesOf(tree, row) })
   const names = Object.fromEntries(Object.entries(row.names ?? {}).map(([name, target]) => [name, `./${target}`]));
   const namesBefore = governingNames(tree, origin, {});
   const namesAfter = governingNames(tree, path, names);
+  const shellPage = shellNames(tree, row);
   const changes = [];
   for (const request of requestsIn(text)) {
     const { specifier } = request;
-    const named = !isRelative(specifier) && namesBefore(specifier);
-    const target = isRelative(specifier) ? resolveRequest(origin, specifier, before) : named ? resolveRequest('_', `./${named}`, before) : null;
+    const named = !isRelative(specifier) && (namesBefore(specifier) || shellPage.before(specifier));
+    let target = isRelative(specifier) ? resolveRequest(origin, specifier, before) : named ? resolveRequest('_', `./${named}`, before) : null;
+    // A tool's page file may ask for a file its own folder does not hold: the page answers it with the web shell's file at the
+    // same place (tools/<tool>/<shell folder>/src/<rest> -> the shell owner's <shell folder>/src/<rest>, the shell being the part.json that declares workspace_pages.shell). Only a request for a moved file is
+    // changed, and it is written as the real path from where the file is.
+    const shell = !target && isRelative(specifier) ? shellOf(tree) : null;
+    const sibling = shell && origin.match(new RegExp(`^tools/(?!${shell.owner}/)[^/]+/${shell.folder}/src/`));
+    if (sibling) {
+      const asked = resolveRequest(origin.replace(sibling[0], `tools/${shell.owner}/${shell.folder}/src/`), specifier, before);
+      if (asked && forward.has(asked)) target = asked;
+    }
     if (!target) continue;
     const moved = forward.get(target) ?? target;
     if (!isRelative(specifier)) {
       // A name stays when it still reaches the same file from where the file is now.
-      const still = namesAfter(specifier);
-      if (still && resolveRequest('_', `./${still}`, after) === moved) continue;
+      const stillAt = [namesAfter(specifier), shellPage.after(specifier)].filter(Boolean);
+      if (stillAt.some(still => resolveRequest('_', `./${still}`, after) === moved)) continue;
     } else if (path === origin && moved === target) continue;
     const written = requestFor(path, moved, isRelative(specifier) ? specifier : `./${posix.basename(named)}`, target);
     if (written !== specifier) changes.push({ start: request.start, end: request.end, specifier: written });
@@ -131,7 +177,8 @@ export function planInsideOneTree({ tree, row }) {
   // Every new place is written; a file that stays is written when the move changes its bytes.
   const write = [...moves.back.keys()];
   const unread = [];
-  const paths = [...tree.files].filter(path => !moves.forward.has(path) && !moves.back.has(path) && (isCode(path) || TEXT.test(path))
+  // A move row names the places it moves from; it is the record of the move and is never rewritten by it.
+  const paths = [...tree.files].filter(path => !moves.forward.has(path) && !moves.back.has(path) && !/(?:^|\/)move-rows\//.test(path) && (isCode(path) || TEXT.test(path))
     && !/(?:^|\/)(?:node_modules|built|built-stored-bytes)\//.test(path));
   tree.readMany(paths);
   for (const path of paths) {

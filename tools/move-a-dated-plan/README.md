@@ -4,7 +4,7 @@ Plans the move of one plan's dated tasks when its start or end moves, as values.
 strategy (shift, absorb, distribute, accordion, shrink) and a lock mode (nothing, finished, started), and a deadline change never
 leaves the plan in an impossible shape: the rules refuse loudly.
 
-The store half is `workflow:move-a-dated-plan` (`tools/workflows/recipes/move-a-dated-plan.json` and its kit). It reads the plan's
+The store half is `workflow:move-a-dated-plan` (`workflow:move-a-dated-plan` and its kit). It reads the plan's
 task rows from the person's own store, calls `planTaskShift` here, and writes each change with its previous values kept as the undo.
 
 ## Files

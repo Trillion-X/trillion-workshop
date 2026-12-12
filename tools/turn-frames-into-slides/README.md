@@ -57,7 +57,7 @@ Per-reader wording: make a word template from the printed `deck.html` (`html_jso
 
 **Depends on:** Node's standard library; `tools/judge-words` (`judge`, for the words every slide is judged by); `tools/organize-the-sidebar` (the board model, frames, exporter and deck); `tools/headless-browser` (`devtools.mjs`, loaded only for `--pdf` and `--pictures`) and a Chromium.
 
-**Depended on by:** `tools/workflows/recipes/make-a-brand-book-and-decks.json`.
+**Depended on by:** `workflow:make-a-brand-book-and-decks`.
 
 ## Invariants
 

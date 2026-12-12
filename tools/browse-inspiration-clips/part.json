@@ -1,0 +1,6 @@
+{
+  "public": [
+    "part.json",
+    "show/inspiration-mount.tsx"
+  ]
+}

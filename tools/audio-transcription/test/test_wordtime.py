@@ -47,7 +47,7 @@ class WordtimeTests(unittest.TestCase):
 
         self.assertEqual(status, 0)
         command, options = commands[0]
-        self.assertEqual(command[0:12], ["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-ss", "10.25",
+        self.assertEqual(command[0:12], [wordtime.FFMPEG, "-nostdin", "-loglevel", "error", "-y", "-ss", "10.25",
                                          "-to", "12.50", "-i", "recording.mov", "-vn"])
         self.assertEqual(command[12:16], ["-ac", "1", "-ar", "16000"])
         self.assertTrue(options["check"])

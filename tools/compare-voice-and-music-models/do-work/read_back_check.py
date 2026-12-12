@@ -4,33 +4,54 @@ model heard from the clip. Deterministic, no model.
 usage: python3 -I read_back_check.py SCRIPT_TEXT HEARD_JSON_FILE
 
 HEARD_JSON_FILE holds the words tool:hear-sources answered: a list of {text, ...} rows in time order (or {"words": [...]}).
-Both sides are normalized the same way: lowercase, apostrophes dropped, every other character that is not an ASCII letter or
-digit becomes a space, and each integer below 100 is spelled in words (so "4" and "four" match). The check then finds one longest in-order match
-of the script words in the heard words; every script word outside it is missing: a missing or swapped word fails the line
-(and only that word is listed), extra heard words do not.
+The words of both sides come from one owner, tools/generate-speech/read-data/hear_a_take.py `words` (accents folded, an
+address, symbols and numbers said out, the settings' spoken_forms read either way), loaded from there and never copied here.
+The check then finds one longest in-order match of the script words in the heard words, where two words match when
+`same_word` says so (below); every script word outside it is missing: a missing or swapped word fails the line (and only
+that word is listed), extra heard words do not.
 
 Prints one line {"result": {"ok", "script_words", "missing"}} or {"error": "what to change"}.
 Exit 0 when every word reads back, 1 when some do not, 2 when the input is refused.
 """
+import importlib.util
 import json
-import re
 import sys
+from pathlib import Path
 
-ONES = ('zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen '
-        'seventeen eighteen nineteen').split()
-TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety']
+SPEECH = Path(__file__).resolve().parents[2] / 'generate-speech' / 'read-data'
+LONG_WORD = 8
 
 
-def spell(n):
-    if n < 20:
-        return ONES[n]
-    return TENS[n // 10] if n % 10 == 0 else f'{TENS[n // 10]} {ONES[n % 10]}'
+def _load_owner():
+    spec = importlib.util.spec_from_file_location('hear_a_take', SPEECH / 'hear_a_take.py')
+    owner = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(owner)
+    return owner
+
+
+OWNER = _load_owner()
+SPOKEN_FORMS = json.loads((SPEECH / 'hear-takes.json').read_text(encoding='utf8')).get('spoken_forms')
 
 
 def words(text):
-    text = re.sub(r'\d+', lambda m: spell(int(m.group())) if int(m.group()) < 100 else m.group(), text.lower())
-    text = re.sub(r"['\u2019]", '', text)
-    return re.sub(r'[^a-z0-9]+', ' ', text).split()
+    return [w.replace("'", '') for w in OWNER.words(text, SPOKEN_FORMS)]
+
+
+def undoubled(word):
+    return ''.join(c for i, c in enumerate(word) if i == 0 or c != word[i - 1])
+
+
+def same_word(script, heard):
+    """The recogniser's spelling of one word, not a different word: the same word; the same word with one final letter
+    more or less ("use" heard for "used", "player" for "players"; the shorter has at least 3 letters, so "it" is not "its");
+    or, in a word of LONG_WORD letters or more (an address's name, which the recogniser must spell by sound), the same letters
+    once doubled letters are made single ("pasingshotclinic" for "passingshotclinic")."""
+    if script == heard:
+        return True
+    short, long = sorted((script, heard), key=len)
+    if len(short) >= 3 and len(long) - len(short) == 1 and long.startswith(short):
+        return True
+    return min(len(script), len(heard)) >= LONG_WORD and undoubled(script) == undoubled(heard)
 
 
 def missing_in_order(script, heard):
@@ -41,10 +62,10 @@ def missing_in_order(script, heard):
     best = [[0] * (m + 1) for _ in range(n + 1)]
     for i in range(n - 1, -1, -1):
         for j in range(m - 1, -1, -1):
-            best[i][j] = best[i + 1][j + 1] + 1 if script[i] == heard[j] else max(best[i + 1][j], best[i][j + 1])
+            best[i][j] = best[i + 1][j + 1] + 1 if same_word(script[i], heard[j]) else max(best[i + 1][j], best[i][j + 1])
     missing, i, j = [], 0, 0
     while i < n:
-        if j < m and script[i] == heard[j]:
+        if j < m and same_word(script[i], heard[j]):
             i, j = i + 1, j + 1
         elif j < m and best[i][j + 1] >= best[i + 1][j]:
             j += 1

@@ -1,0 +1,221 @@
+{
+  "recipe": "workflow:make-one-piece-of-content-from-audience-to-publish",
+  "source_key": "content_releases_once_after_final_viewer_review",
+  "why": "Defer release in the shared edit and release only after the final viewer checks. Look up the exact reviewed version's actual timeline, require its saved review, and branch it once.",
+  "steps": [
+    {
+      "step": "edit#answer",
+      "original_step_sha256": "fae8d65f4320f201cf2f55618ac324a6fdc916c56a3e76d84b3b7f602ecb36c9",
+      "corrected_step_sha256": "23ebb5480e5761d964fec1caedd20e753bb27b88fb9de771ea3cd72ce547f293",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "inputs"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "input"
+            },
+            "transform": [
+              {
+                "op": "op:core.set",
+                "args": {
+                  "key": "defer_release",
+                  "value": true
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "accept#timeline",
+      "added_step": {
+        "id": "accept#timeline",
+        "kind": "ask",
+        "config": {
+          "name": "tool:run-sql-in-my-database",
+          "input": {
+            "database": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "database"
+              }
+            },
+            "sql": "select thing from public.versions where id = $1 and kind = 'project_folder'",
+            "params": [
+              {
+                "$kind": "binding",
+                "select": {
+                  "key": "person-sees#answer",
+                  "from": "steps",
+                  "path": "output.version"
+                }
+              }
+            ]
+          },
+          "context": {
+            "step_id": "accept#timeline",
+            "title": "Read the shown version's timeline",
+            "do": "Read the real timeline of the exact saved version reported by the final viewer review. The version must be a saved project timeline version in the piece's database."
+          }
+        }
+      },
+      "corrected_step_sha256": "89189009db258c2909136d791a6868bb24e700b4855b2946f514137d7a3777da"
+    },
+    {
+      "step": "accept#missing-timeline",
+      "added_step": {
+        "id": "accept#missing-timeline",
+        "kind": "fail",
+        "config": {
+          "error": "The final viewer review must name an exact saved timeline version before it can be released."
+        }
+      },
+      "corrected_step_sha256": "57f7eba9a533bec3b328b4b2fcdf1eafa56b9d164dc3c252cb46db26de0ab952"
+    },
+    {
+      "step": "accept",
+      "original_step_sha256": "ff0953716d2aed7e77e4bb61663ce0db60f96ebc8fc7800d877b594e22ea3eb9",
+      "corrected_step_sha256": "a9082bd35096fe79e0be8d337fec43c509c2ccc692f466fcc5f09fe6e2895739",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "thing"
+          ],
+          "value_before": {
+            "$kind": "binding",
+            "select": {
+              "from": "literal",
+              "value": null
+            },
+            "transform": [
+              {
+                "op": "op:core.concat",
+                "args": {
+                  "values": [
+                    "project_folder:",
+                    {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "input",
+                        "path": "piece_id"
+                      }
+                    }
+                  ]
+                }
+              }
+            ],
+            "resolve_nested_bindings": true
+          },
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "steps",
+              "key": "accept#timeline",
+              "path": "output.rows.0.thing"
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "text_before": "thing: project_folder:PIECE_ID",
+          "text_after": "thing: the timeline returned by accept#timeline"
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "text_before": "A run that names no piece_id has no history to mark and fails here in the tool's words.",
+          "text_after": "The host saves the review for this exact version before asking to branch."
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "piece_review_input"
+          ],
+          "value_after": "from"
+        }
+      ]
+    },
+    {
+      "edges_changed": [
+        {
+          "before": {
+            "to": "accept",
+            "from": "person-sees#answer",
+            "kind": "always"
+          },
+          "after": {
+            "to": "accept#timeline",
+            "from": "person-sees#answer",
+            "kind": "always"
+          }
+        },
+        {
+          "after": {
+            "from": "accept#timeline",
+            "to": "accept",
+            "kind": "on_result",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.rows"
+              },
+              "transform": [
+                {
+                  "op": "op:core.array_length"
+                },
+                {
+                  "op": "op:core.equals",
+                  "args": {
+                    "value": 1
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "after": {
+            "from": "accept#timeline",
+            "to": "accept#missing-timeline",
+            "kind": "on_result",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.rows"
+              },
+              "transform": [
+                {
+                  "op": "op:core.array_length"
+                },
+                {
+                  "op": "op:core.equals",
+                  "args": {
+                    "value": 0
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

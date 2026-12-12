@@ -3,7 +3,7 @@
 // The addresses a decision's screen and its sources point at, and the actions a page section keeps. Pure: each function takes
 // what the caller read and returns what the screen shows.
 //   decisionHref(id)        the address of one decision's own screen: the decisions surface's route prefix (/decisions/, the
-//                           decision surface of tools/workspace-screens/part.json) and the id, encoded
+//                           decision surface of this tool part.json) and the id, encoded
 //   sourceAction(ref, words)  the "open source" or "open page checked" action (words: { page, source }, the screen's own words) for a
 //                           source reference, or [] where it names no web address
 //   realActions(actions)    the actions a section keeps: those with a real address (an in-page link is not one)

@@ -12,6 +12,7 @@
       ],
       "payload": {
         "uses_tools": [
+          "trillion-workshop/content-identity",
           "trillion-workshop/run-sql-in-my-database"
         ],
         "kind": "ai-tool-descriptor",
@@ -398,6 +399,7 @@
       ],
       "payload": {
         "uses_tools": [
+          "trillion-workshop/content-identity",
           "trillion-workshop/run-sql-in-my-database"
         ],
         "kind": "ai-tool-descriptor",

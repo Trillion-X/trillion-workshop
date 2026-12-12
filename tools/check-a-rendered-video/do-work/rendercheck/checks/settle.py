@@ -182,7 +182,7 @@ def box_window(ctx, c, f, e, ofps, gray, alpha):
     rest_frac of its window (no change above box_change_eps), and its change dies away within max_ease_tail_s of falling under approach_frac of its peak."""
     fw, fh = ctx.cfg['frame']['width'], ctx.cfg['frame']['height']
     h, w = gray.shape[1:]
-    t0 = ctx.overlay_t0 or 0.0
+    t0 = ctx.overlay_t0
     boxes = {}
     covers = {str(ev.get('id')) for ev in ctx.spec.get('events', []) if ev.get(c['cover_key'])}
     for b in (ctx.timeline or {}).get('boxes', []):
@@ -237,7 +237,7 @@ def run(ctx):
     ofps = ctx.overlay_fps()
     a, missing = unmask(ctx, a, ofps)
     scale = ctx.cfg['frame']['width'] / a.shape[2]
-    t0 = ctx.overlay_t0 or 0.0
+    t0 = ctx.overlay_t0
     exempt = approved_drift_boxes(ctx, c)
     sx, sy = a.shape[2] / ctx.cfg['frame']['width'], a.shape[1] / ctx.cfg['frame']['height']
     for x0, y0, x1, y1 in exempt:      # only the drifting element's own box is exempt: whatever else moves in the window is still judged

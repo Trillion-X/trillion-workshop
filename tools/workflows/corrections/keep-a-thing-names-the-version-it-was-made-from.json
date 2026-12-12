@@ -1,0 +1,100 @@
+{
+  "recipe": "workflow:keep-a-thing",
+  "source_key": "keep_names_the_version_it_was_made_from",
+  "why": "A keep could not say which version it was made from: record-one passed only the thing, kind and content, and the record took whatever the ref head was, so a version made from an older one landed on top (T20-10, Dec 9 2026, the v24 and v26 to v29 hand copies). A keep that gives facts.version_parent (null for the first) is refused, writing nothing, when that is not the head of its ref (facts.version_ref, main when not given), and the refusal names the head. The same keep passes ref, parent and note to the record, which checks the parent again atomically. A keep that gives no version_parent behaves as before.",
+  "steps": [
+    {
+      "step": "keep",
+      "original_step_sha256": "e1ef1dd4a2b5c481b3453ce02eeded53fd2f2dce771a567c9b9931adf4c00888",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "statements",
+            "0",
+            "sql"
+          ],
+          "text_before": "when f.source is null or f.missing is not null or r.name ~",
+          "text_after": "when f.x->'facts' ? 'version_parent' and (select h.head from ref_heads h where h.thing = $8::text and h.ref = coalesce(f.x->'facts'->>'version_ref', 'main')) is distinct from nullif(f.x->'facts'->>'version_parent', '') then 'refuse' when f.source is null or f.missing is not null or r.name ~"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "statements",
+            "0",
+            "sql"
+          ],
+          "text_before": "case when route = 'refuse' and exists (select 1 from things k0 where k0.id = $8::text and k0.kind is distinct from x->>'kind') then format(",
+          "text_after": "case when route = 'refuse' and x->'facts' ? 'version_parent' and (select h.head from ref_heads h where h.thing = $8::text and h.ref = coalesce(x->'facts'->>'version_ref', 'main')) is distinct from nullif(x->'facts'->>'version_parent', '') then format('%s was made from %s, but its ref %s is at %s now. A version names the head it was made from (fast-forward only): make it again from %s. Nothing was moved or written.', $8::text, coalesce(nullif(x->'facts'->>'version_parent', ''), 'nothing'), coalesce(x->'facts'->>'version_ref', 'main'), coalesce((select h.head from ref_heads h where h.thing = $8::text and h.ref = coalesce(x->'facts'->>'version_ref', 'main')), 'nothing'), coalesce((select h.head from ref_heads h where h.thing = $8::text and h.ref = coalesce(x->'facts'->>'version_ref', 'main')), 'nothing')) when route = 'refuse' and exists (select 1 from things k0 where k0.id = $8::text and k0.kind is distinct from x->>'kind') then format("
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "statements",
+            "0",
+            "sql"
+          ],
+          "text_before": "jsonb_build_array(jsonb_build_object('database', $7::text, 'thing', $8::text, 'kind', $2::text, 'by', $12::text, 'content', c.content)) as one",
+          "text_after": "jsonb_build_array(jsonb_build_object('database', $7::text, 'thing', $8::text, 'kind', $2::text, 'by', $12::text, 'content', c.content) || case when c.x->'facts' ? 'version_ref' then jsonb_build_object('ref', c.x->'facts'->'version_ref') else '{}'::jsonb end || case when c.x->'facts' ? 'version_parent' then jsonb_build_object('parent', c.x->'facts'->'version_parent') else '{}'::jsonb end || case when c.x->'facts' ? 'version_note' then jsonb_build_object('note', c.x->'facts'->'version_note') else '{}'::jsonb end) as one"
+        }
+      ],
+      "corrected_step_sha256": "56b88792f0ffba0e7d9cbac4b16750b8131ca5065765ade4ced6804b833e989d"
+    },
+    {
+      "inside": "workflow:keep-a-thing:record-one",
+      "step": "record",
+      "original_step_sha256": "692ac28c521d6832d800e06521782e5e367c4b46536b21ddb9b1b18f2265e1f4",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "ref"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "loop",
+              "path": "rec.ref"
+            },
+            "omit_if_missing": true
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "parent"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "loop",
+              "path": "rec.parent"
+            },
+            "omit_if_missing": true
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "note"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "loop",
+              "path": "rec.note"
+            },
+            "omit_if_missing": true
+          }
+        }
+      ],
+      "corrected_step_sha256": "a4f32624aaf958e6e78adca45b8aadca1e34016d7d2f29f4f48aa7eec4d30109"
+    }
+  ]
+}

@@ -3,10 +3,10 @@
 import { mountRecordEditor, mountRecordTable } from '../../../../ui/show/coss/workspace-controls';
 import { loadScreen } from '../../../../ui/show/screen-state';
 import { notify } from '../../../../ui/show/coss/notifications';
-import { postJson, readJson } from './api';
-import { refusal } from './failure';
-import { goTo } from './open-screen';
-import { onStoreChange } from './store-changes';
+import { postJson, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
+import { goTo } from '../../../../organize-the-sidebar/show/workspace/open-screen';
+import { onStoreChange } from '../../../../records-door/show/store-changes';
 
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 type Source = { id: string; role: string; venture_ref: string; offer_ref?: string; source_url: string; quote: string; observed_at: string };

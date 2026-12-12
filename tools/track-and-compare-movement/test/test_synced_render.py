@@ -42,7 +42,10 @@ def numbered_video(path, seconds, first_frame):
     grey = f"clip(16+(N-{first_frame})*{STEP}\\,16\\,235)"
     bar = "between(Y\\,20\\,40)*between(X\\,mod(N*6\\,360)\\,mod(N*6\\,360)+24)"
     subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", f"color=c=gray:s=400x400:r={FPS}:d={seconds}",
-                    "-vf", f"geq=lum='if({bar}\\,250\\,{grey})':cb=128:cr=128", "-c:v", "libx264", "-qp", "0", "-pix_fmt", "yuv420p", str(path)], check=True)
+                    "-vf", f"geq=lum='if({bar}\\,250\\,{grey})':cb=128:cr=128", "-c:v", "libx264", "-qp", "0", "-pix_fmt", "yuv420p",
+                    # Tagged as a camera clip is (limited range, bt709), the colour form the renderer leaves every segment in, so
+                    # its colour step (media-composition video-compose.mjs SEGMENT_COLOUR) keeps each grey level as it is.
+                    "-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", str(path)], check=True)
 
 
 def grey_patch(video, y):

@@ -68,14 +68,22 @@ def of_cut(req, plan, identities, run_sql=None):
     graded, why['graded'] = set(), {}
     if ask and identities:
         try:
-            rows = run_sql(ask, "select identity, kind, (facts ? 'colour_look') as look, coalesce(facts->>'graded', '') as graded "
+            rows = run_sql(ask, "select identity, kind, (facts ? 'colour_look') as look, coalesce(facts->>'graded', '') as graded, "
+                                "coalesce(facts->'colour'->>'transfer', '') as transfer "
                                 "from public.things where identity in (select jsonb_array_elements_text($1::jsonb))",
                            [json.dumps(sorted(set(identities.values())))])
         except RuntimeError as e:
             rows = []
             why['graded_not_read'] = str(e)[:200]
+        # a recording whose colour fact says its pictures are log-encoded is a camera original, never a finished export, whatever
+        # other row names its bytes (Dec 9 2026: an S-Log3 original also kept as kind 'render' by a scratch keeper was left
+        # undecoded as "graded" and every comparison with it refused as flat and washed out)
+        log_encoded = {r['identity']: r['transfer'] for r in rows if 'log' in str(r.get('transfer') or '').lower()}
         by_identity = {}
         for r in rows:
+            if r['identity'] in log_encoded:
+                why.setdefault('not_graded', {})[r['identity']] =f"its colour fact says {log_encoded[r['identity']]}: a camera original"
+                continue
             if r.get('kind') == 'render' or r.get('look') in (True, 't', 'true') or r.get('graded') == 'true':
                 by_identity[r['identity']] = 'a finished export (things kind render)' if r.get('kind') == 'render' else 'its things row says it is graded'
         for clip, identity in identities.items():

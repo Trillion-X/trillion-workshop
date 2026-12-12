@@ -190,6 +190,13 @@
       "identity": "1f:f6c1c02456cba8dd9d656b397250e590bbedf49363b70b21062890873c69abc2"
     },
     {
+      "from": "packages/public-product-entry/test-fixtures/generic-record-work-surface-states.json",
+      "commit": "d926b7adb8ca24159ee64f47e7d9cae254f5b641",
+      "to": "tools/browse-and-publish-what-my-ai-can-use/packages/public-product-entry/test-fixtures/generic-record-work-surface-states.json",
+      "source_identity": "1f:6b562bcf5ea91039c61452c9d28588873cdf81583dba3be756e9a145c70313b6",
+      "identity": "1f:6b562bcf5ea91039c61452c9d28588873cdf81583dba3be756e9a145c70313b6"
+    },
+    {
       "from": "packages/public-product-entry/show/README.md",
       "commit": "d926b7adb8ca24159ee64f47e7d9cae254f5b641",
       "to": "tools/browse-and-publish-what-my-ai-can-use/packages/public-product-entry/show/README.md",

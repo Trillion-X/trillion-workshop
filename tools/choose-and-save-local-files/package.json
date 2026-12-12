@@ -1,0 +1,8 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "Only for a run of this folder's row (tool:plan-choosing-and-saving-files-on-my-computer): the row lays run/, do-work/ and read-data/ as they are in this folder, so the #workspace-records import of read-data/invoke-local-files-target.ts reaches run/requests-kept-here.mjs, which keeps each request instead of sending it.",
+  "imports": {
+    "#workspace-records": "./run/requests-kept-here.mjs"
+  }
+}

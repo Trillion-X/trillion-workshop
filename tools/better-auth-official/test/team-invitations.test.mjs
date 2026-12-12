@@ -140,6 +140,16 @@ test('an email the sender refused leaves the invitation made and says it was not
   assert.equal(sender.mail().length, before, 'no invitation email without invitation_url');
 });
 
+test('the sign-in answers /teams, the address the invitation email links, with its forms to make, invite, join and decline', async () => {
+  const { pageAnswer } = await import('../pages.mjs');
+  const page = pageAnswer('/teams?invitation=abc');
+  assert.equal(page.status, 200);
+  const body = page.body.toString();
+  for (const action of ['/teams/make', '/teams/invite', '/teams/join', '/teams/decline']) assert.ok(body.includes(`action="${action}"`), action);
+  const { route } = await import('../on-a-computer/caddy-route-better-auth-pages.mjs');
+  assert.match(route(), / \/teams /, 'the front door sends /teams to the sign-in');
+});
+
 test('the screen asks for a name and an address before sending, and an unproven address is told how to prove it', () => {
   assert.deepEqual(teamRequest(TEAM_ACTIONS.makeTeam, {}, { team_name: '  ' }, 'abcd1234'), { problem: 'Write a name for the team.' });
   assert.deepEqual(teamRequest(TEAM_ACTIONS.invite, { organizationId: 'o', teamId: 't' }, {}, 'abcd1234'), { problem: 'Write the email address of the person to invite.' });

@@ -1,0 +1,77 @@
+{
+  "drafted_from": "tool row in tools/read-an-original-workflow-context/what-this-tool-does-and-how-to-run-it.json, do-work/answer-step.mjs and test/answer-step.test.mjs (run: node --test tools/read-an-original-workflow-context/test/answer-step.test.mjs gave 15 tests, 15 pass, 0 fail)",
+  "start_here": "Say to your AI: \"Answer the waiting step audience of the original run /sample/original-run from the kept Files answer 1f:aaaa...a, as ai:sample-successor, and tell me whether the answer was kept.\"",
+  "lists": [],
+  "no_lists_because": "It keeps no list: it reads one immutable Files answer and gives it to one waiting step of an original native run.",
+  "workflows": [],
+  "tools": [
+    "tool:answer-an-original-workflow-step",
+    "tool:read-an-original-workflow-context"
+  ],
+  "instructions": [
+    "1. Read the original run first with tool:read-an-original-workflow-context. Note the exact run folder, the waiting step, the task id of the claimed task, the snapshot identity and the host commit it reports.",
+    "2. Keep the full JSON answer once in Files and note its identity (1f: and 64 hex characters).",
+    "3. Say the line in start_here. Your AI runs tools:run with tool:answer-an-original-workflow-step, giving run, step, actor, task_id, answer_file, expected_snapshot and expected_host_commit. The actor must be the one that holds the claim; the tool takes no command, program path, environment or replacement answer.",
+    "4. Read outcome, answer_held, claim_witness_verified and task_done. A lost readback is reported as unknown: read the original context again before any retry. The tool never completes the task by force."
+  ],
+  "worked_examples": [
+    {
+      "title": "The exact Files answer goes to the waiting step, then the real answer, author and claim are read back",
+      "ask": "Give this saved answer to the audience step of the original run.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "address": "@tools",
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:answer-an-original-workflow-step",
+            "input": {
+              "run": "/sample/original-run",
+              "step": "audience",
+              "actor": "ai:sample-successor",
+              "task_id": "record:calendar-task:step-wf-sample:audience",
+              "answer_file": "1f:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "expected_snapshot": "1f:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "expected_host_commit": "dddddddddddddddddddddddddddddddddddddddd",
+              "computer": {
+                "use-this-computer-as-you": {}
+              }
+            }
+          }
+        }
+      },
+      "given": "From tools/read-an-original-workflow-context/test/answer-step.test.mjs, run on this tree (15 pass, 0 fail), test 'submits the exact Files bytes to the original host, then verifies real answer, actor, claim and task projection'. The host reports the build it was built from, the context shows the step audience waiting, and the answer is kept.",
+      "hands_back": "outcome answer-kept-task-done, original_preserved true, answer_author_verified true, claim_witness_verified true and task_done true, with after.waiting naming the next step (idea). The native calls made were, in order, build-info, context, answer, context and sync-tasks; none was start and none used --apply. The caller's input is not rewritten."
+    },
+    {
+      "title": "A host that is not the reviewed build refuses before Files or the run is touched",
+      "ask": "Answer the step, but only on the reviewed host build.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "address": "@tools",
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:answer-an-original-workflow-step",
+            "input": {
+              "run": "/sample/original-run",
+              "step": "audience",
+              "actor": "ai:sample-successor",
+              "task_id": "record:calendar-task:step-wf-sample:audience",
+              "answer_file": "1f:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "expected_snapshot": "1f:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "expected_host_commit": "9999999999999999999999999999999999999999",
+              "computer": {
+                "use-this-computer-as-you": {}
+              }
+            }
+          }
+        }
+      },
+      "given": "From the same real run, test 'host drift refuses before Files or native execution': the expected host commit differs from the commit the host was built from.",
+      "hands_back": "submitted false and outcome host-build-mismatch; no Files object was read and no answer call was made."
+    }
+  ]
+}

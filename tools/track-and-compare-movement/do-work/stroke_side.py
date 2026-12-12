@@ -236,6 +236,23 @@ def unclear_why(hand, given, fs, side, whole, turn, by_side, by_turn):
     return f"the readings differ: the takeback side says {by_side}, the turn says {by_turn}"
 
 
+def marked(reading, window, marks):
+    """The reading of a window a person has said the stroke of. `marks` are the recording's stroke marks
+    [{"seconds", "stroke", ...}]; a mark inside the window [t0, t1] is the stroke, over both readings, which are kept beside
+    it (`read`), and the forehand side becomes the side the takeback was on (so the screen direction follows the person's
+    word too). A window with no mark, or more than one disagreeing mark, keeps its reading. Dec 9 2026: the player said
+    "here's the first swing" of a forehand; the takeback side and the turn both read the swing as a backhand."""
+    inside = {m["stroke"] for m in marks or [] if window["t0"] <= float(m["seconds"]) <= window.get("t1", window["peak_t"])}
+    if len(inside) != 1:
+        return reading
+    stroke = inside.pop()
+    side = (reading or {}).get("side")
+    fs = None if not side else (1 if side > 0 else -1) * (1 if stroke == "forehand" else -1)
+    return {**(reading or {}), "stroke": stroke, "why": None, "forehand_side": fs if fs is not None else (reading or {}).get("forehand_side"),
+            "forehand_side_from": "a person's stroke mark" if fs is not None else (reading or {}).get("forehand_side_from"),
+            "stroke_from": "a person's stroke mark", "read": {k: (reading or {}).get(k) for k in ("by_side", "by_turn", "stroke", "why")}}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--kp", required=True)

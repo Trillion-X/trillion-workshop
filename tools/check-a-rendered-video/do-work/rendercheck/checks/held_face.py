@@ -78,16 +78,17 @@ def held_picture(ctx, start, secs, picture, tmp):
     for ev in ctx.spec.get('events', []):
         if ev.get(covers) and ev.get('image') and os.path.isfile(ev['image']):
             return [ev['image']], None, f'the still "{ev.get("id") or ev.get("type")}"'
-    w, h = c['frame_width'], c['frame_height']
     bases = base_footage(ctx, ctx.cfg['placement'])
     if bases:
         src = ctx.source_time(start)
         span = next((s for s in bases if s[1] <= src < s[2] and os.path.isfile(s[0])), None)
         if span is None:
             return [], f'the footage at source second {src:.2f} is in no base span on disk', 'the base footage'
+        w, h = media.detect_size(media.probe(span[0]), c['frame_width'], c['frame_height'])      # the footage's own aspect within the frame budget
         p = os.path.join(tmp, 'src.png')
         Image.fromarray(media.frames(span[0], w, h, 'rgb24', ss=src - span[1], t=0.05)[0]).save(p)
         return [p], None, f'the base footage at source second {src:.2f}'
+    w, h = media.detect_size(ctx.info, c['frame_width'], c['frame_height'])
     images = []
     for k, f in enumerate(c['sample_fractions']):
         p = os.path.join(tmp, f'h{k}.png')

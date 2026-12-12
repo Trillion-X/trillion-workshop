@@ -44,6 +44,15 @@ For `apply`, provide `artifact` and `artifact_identity` as the same immutable Fi
 
 Each source bundle and executable is limited to 512 MiB. Source preparation has a fifteen-minute native limit. A large or incomplete repository is refused; no shallow or guessed ancestry is substituted. Only source preparation needs `git-remote-https`. Other authorities use offline Git builtins. The fixed program declarations select an installed Git implementation and its HTTPS companion, plus the installed SSH/nc binaries where needed. Availability must be checked on the chosen executor; these declarations do not claim universal pinned binary portability.
 
+## Pin-in-repository check here
+
+Every plan and apply refuses a unit whose pinned commit is not in the repository its row names (`checkPinsAreTheirRepositories`). The direct program keeps a commits-only copy of each repository and fetches to refresh it. The contained owner declares `may_reach: []`, so it cannot fetch and keeps no copy between runs. It shows a pin in one of two ways (`membershipFrom` in `do-work/contained-row-owner.mjs`):
+
+- **A Workshop pin** from the source bundle it was given: a commit the bundle's renderer descends from. A Workshop commit the bundle lacks answers "could not be read", which the check refuses by name.
+- **Any other repository's pin** (trillion-x, trillion-rust) from the engine archive kept for it. Chosen Dec 8 2026 (dec8-a20): `tool:build-a-linux-engine-archive` builds an archive only from a commit on the named repository's main, and its workflow keeps one `engine_archives` row (repository, commit, binary_blake3) per archive, in the same database as the computer rows this owner already reads. The pin passes when a row with status `kept` matches the unit's `source.repository`, `source.commit` and `source.prebuilt.blake3`. The bytes are hashed by the SSH worker: it materializes the artifact, checks its BLAKE3 (`verifiedFile`) and refuses an artifact that is not the edited row's `prebuilt.blake3`, so the coordinator does not hash them a second time. A commit with no kept archive row (a failed build counts as none) is refused in words naming the repository and commit; a matching commit pinned with another BLAKE3, or with no prebuilt program, is refused in words naming both BLAKE3s.
+
+The owner always reads its row database, so no list of archive identities is handed in with the request. The direct program (`apply-a-computer-row.mjs --plan`, on a computer that can fetch) keeps reading repository history.
+
 ## Inspect input
 
 Read the current infrastructure row and its actual incumbent identity first. Use the existing credential **names**, the public pinned SSH host key, the source bundle receipt, and the exact row baseline:
@@ -96,3 +105,14 @@ The tests exercise real Git bundles and immutable-byte failures, canonical dry-r
 Native acceptance proceeds through the five `contract`/sample-capable rows as appropriate, an actual standalone source preparation, `plan` for proposed edits, and `inspect` of the already-running engine. It does not require applying the completed release again. Source registration remains with the existing source owner and its exact expected-current checks; this adapter neither places source nor changes native account permissions.
 
 The canonical apply and hold bytes are checked against their reviewed Git blobs in the tests. Installation on an older approved Workshop copy must compare the runtime closure and transplant only the exact required reviewed files. It must preserve unrelated newer local source and dependencies.
+
+## Each contained card's package closure is the one the engine lays (Dec 9 2026, dec8-e1b)
+
+The engine lays a row from the Workshop's `package-files.json`, which `test-helpers/write-package-files.mjs` makes from what each
+row's files import; `test/contained-cards.test.mjs` holds each contained card's `package_files` equal to that entry, so a closure
+that grows is reviewed in the card. `tool:prepare-a-computer-renderer` lays only the three files its program runs
+(`do-work/prepare-contained-source.mjs`, `do-work/contained-source.mjs`, `read-data/contained-renderers.json`), not the whole
+`do-work` folder, whose other programs had grown its closure by nine packages it never loads. The four cards that lay `do-work`
+whole now list the packages the folder reaches since Dec 9 (`running-programs` through `move-a-workshop-place.mjs`,
+`browse-and-upload-my-files` through `records-door/read-data/whole-file.mjs`, and the run-sql files). `test/contained-owner.test.mjs`
+pins the reviewed bytes of `apply-a-computer-row.mjs` as of b6cdbe6cd and 072a19fbe.

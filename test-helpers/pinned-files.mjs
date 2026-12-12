@@ -28,6 +28,10 @@ import scriptsNotNeeded from './install-scripts-not-needed.json' with { type: 'j
 export const PINNED_FILES = 'pinned-files.json';
 export const MODULES = 'node_modules/';
 
+// Where a run finds an npm package pinned by `name`: a lockfile key (node_modules/NAME, or a nested key) is laid at /opt/
+// followed by the key, and a bare npm name at /opt/node_modules/NAME, as Node looks it up from a program under /opt.
+export const npmPlace = name => `/opt/${name.startsWith(MODULES) ? name : MODULES + name}`;
+
 /** A lockfile entry that installs: it has an address and an integrity, and is not development-only, a link or bundled. */
 export const installs = entry => Boolean(entry && entry.resolved && entry.integrity && !entry.dev && !entry.link && !entry.inBundle);
 

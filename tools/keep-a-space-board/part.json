@@ -1,4 +1,7 @@
 {
+  "public": [
+    "src/put-sizes-on-board.ts"
+  ],
   "imported_by": [
     "Trillion-X/trillion"
   ]

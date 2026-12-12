@@ -23,6 +23,7 @@ CHECKLIST_SOURCE = """# Bakery checklist
 | B1.Q4 | [ ] The whole batch was swept | bread | Run the sweep | measure | yes | sweep-rule |
 **Agent rule:** B1.Q3 (agent-sourced). The oven crew never wrote this one down.
 **Advisory row:** B1.G1 at review. A loaf slightly off weight may still be shown to the baker.
+**Required at:** B1.1 at final. Only the baker can say it, once a loaf has been shown to them.
 
 ## B2. Sell
 **Inputs:** loaves
@@ -133,6 +134,8 @@ SCHEMA = {
              'refusal': 'Agent rule {id}: no such Q row in {stage}'},
             {'pattern': '^\\*\\*Advisory row:\\*\\* (B\\d+\\.\\w+) at ([a-z, ]+?)\\. (.+)$', 'stages_group': 2, 'set': [['advisory_passes_at', {'group': 2, 'split': True}], ['advisory_why', {'group': 3}]],
              'refusal': 'Advisory row {id} at {stages}: no such check in {stage}, or a stage not in "Delivery stages" {known}'},
+            {'pattern': '^\\*\\*Required at:\\*\\* (B\\d+\\.\\w+) at ([a-z, ]+?)\\. (.+)$', 'stages_group': 2, 'set': [['required_at', {'group': 2, 'split': True}], ['required_at_why', {'group': 3}]],
+             'refusal': 'Required at {id} at {stages}: no such check in {stage}, or a stage not in "Delivery stages" {known}'},
         ],
     },
 }

@@ -21,6 +21,7 @@ import { spawn } from 'node:child_process';
 import { statSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { realpathSync } from 'node:fs';
+import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 
 /** Run a program; answers its stdout, or throws with its last words. */
 function ran(program, args) {
@@ -58,7 +59,7 @@ async function decode(source, out) {
   // Where the sound began on the timeline, its priming included (its first packet's time).
   const first = JSON.parse(await ran('ffprobe', ['-v', 'error', '-select_streams', 'a:0', '-show_entries', 'packet=pts_time',
     '-read_intervals', '%+#1', '-of', 'json', source])).packets?.[0]?.pts_time;
-  await ran('ffmpeg', ['-v', 'error', '-nostdin', '-i', source, '-map', '0:a:0', '-af', 'aresample=async=1:first_pts=0',
+  await ran(FFMPEG, ['-v', 'error', '-nostdin', '-i', source, '-map', '0:a:0', '-af', 'aresample=async=1:first_pts=0',
     '-c:a', 'pcm_s16le', '-f', 'wav', '-y', out]);
   return { start_s: +(Number(first ?? sound.start_time) - Number(facts.format?.start_time ?? 0)).toFixed(6), seconds: Number(sound.duration),
     sample_rate: Number(sound.sample_rate), channels: Number(sound.channels), codec: sound.codec_tag_string };

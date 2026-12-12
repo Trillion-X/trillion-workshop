@@ -118,6 +118,19 @@ function argumentRanges(bytes) {
   return {ranges,complete:true};
 }
 
+// KERN_PROCARGS2 fills one buffer with argv followed by the environment. Copy
+// a short prefix through the Objective-C bridge, and grow it only until argc
+// complete arguments are present. The final prefix can still reach the same
+// limit, so a long argument never becomes a falsely complete command.
+function argumentRangesIn(length, readPrefix) {
+  let size = Math.min(256, length);
+  for (;;) {
+    const parsed = argumentRanges(readPrefix(size));
+    if (parsed.complete || size === length) return parsed;
+    size = Math.min(length, size * 4);
+  }
+}
+
 function argumentsOf(pid,most,area) {
   const unknown={argv:null,command_complete:false};
   if(!area||!area.length)return unknown;
@@ -125,7 +138,7 @@ function argumentsOf(pid,most,area) {
   const asked=dataOf([...littleEndian(CTL_KERN,4),...littleEndian(KERN_PROCARGS2,4),...littleEndian(pid,4)]);
   if($.sysctl(asked.mutableBytes,3,area.mutableBytes,size.mutableBytes,null,0)!==0)return unknown;
   const length=Math.min(unsigned(bytesOf(size,0,8)),most,area.length);
-  const parsed=argumentRanges(bytesOf(area,0,length));
+  const parsed=argumentRangesIn(length,size=>bytesOf(area,0,size));
   if(!parsed.complete)return unknown;
   try {
     const argv=parsed.ranges.map(([at,length])=>textOf(area,at,length));

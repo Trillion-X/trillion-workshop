@@ -22,10 +22,10 @@ import { Button, Card, Container, Dropdown, HoverRevealGroup, HoverRevealItem, I
 import { loadScreen, ScreenState } from '../../../../ui/show/screen-state';
 import { mountReactSurface } from '../../../../ui/show/react-surface-mount';
 import { notify } from '../../../../ui/show/coss/notifications';
-import { postJson, readJson } from './api';
-import { refusal } from './failure';
+import { postJson, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { SharedBefore, SHARES_ROUTE, type SharesPage } from './shared-before';
-import { listShares, stopSharing, type ShareRow } from './share-anything';
+import { listShares, stopSharing, type ShareRow } from '../../../../share-anything/show/workspace/share-anything';
 import { ProjectTree } from '../../../../ui/show/coss/project-tree';
 import { actionsTreeOptions, type SendAction, type SendFolder } from './send-actions-tree';
 

@@ -11,6 +11,9 @@
         "published-record"
       ],
       "payload": {
+        "uses_tools": [
+          "trillion-workshop/headless-browser"
+        ],
         "kind": "ai-tool-descriptor",
         "id": "tool:check-a-site-build-in-a-browser",
         "label": "Check every page kind of a site build in a browser against the live site (runs on your computer)",

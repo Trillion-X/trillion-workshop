@@ -1,0 +1,11 @@
+{
+  "id": "move:workspace-screens-menu-bar-to-screens",
+  "about": "The Mac menu bar panel's page (menu-bar.html, its boot script menu-bar-boot.ts, and the page a screen is shown alone in, alone-page.tsx with alone-page.css) moves from the retired workspace app to tool:screens, the screen foundation that already holds the alone page's settings, its host channel, the screen runner and the native screen program; screens builds its two outputs (menu-bar.mjs from alone-page.tsx, menu-bar-boot.mjs) and serves the page at /pages/tool:screens/menu-bar.html. the Mac app's menu bar address changes in the same change (dec8-d7, Dec 9 2026).",
+  "moves": [
+    { "from": "tools/workspace-screens/show/menu-bar.html", "to": "tools/screens/show/menu-bar.html" },
+    { "from": "tools/workspace-screens/show/menu-bar-boot.ts", "to": "tools/screens/show/menu-bar-boot.ts" },
+    { "from": "tools/workspace-screens/web/src/workspace/alone-page.tsx", "to": "tools/screens/web/src/workspace/alone-page.tsx" },
+    { "from": "tools/workspace-screens/web/src/workspace/alone-page.css", "to": "tools/screens/web/src/workspace/alone-page.css" }
+  ],
+  "replaces": []
+}

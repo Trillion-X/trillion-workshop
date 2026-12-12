@@ -34,13 +34,14 @@ import { ErrorBoundary, mountReactSurface } from '../../../../ui';
 import { Card } from '../../../../ui/show/card';
 import { Container } from '../../../../ui/show/container';
 import { Text } from '../../../../ui/show/text';
-import { readAgentProfiles, type PublishedRecord } from '../read-data/read-ai-agent-profiles';
+import { readAgentProfiles } from '../read-data/read-ai-agent-profiles';
 import {
   foldAgentCard,
   NEUTRAL_TONE,
   type StatusToneMap,
 } from '../read-data/agent-card-model';
 import { AgentCard } from './AgentCard';
+import { readAgentId, toPublishedRecords } from './mount-agent-card-input';
 
 const PUBLISHED_RECORDS_INPUT = 'published-records';
 
@@ -65,30 +66,6 @@ export const STATUS_TONE_MAP: StatusToneMap = {
   retired: { color: 'var(--text-tertiary, #8a8a8a)', label: 'Retired' },
   stopped: { color: 'var(--text-tertiary, #8a8a8a)', label: 'Stopped' },
 };
-
-/** Coerce whatever the published-records input yields into a record array. The
- *  feed may arrive as a bare array or wrapped ({records}/{items}/{value}); this
- *  normalizes all shapes so the reader (which filters by kind+shape) is robust. */
-export function toPublishedRecords(raw: unknown): PublishedRecord[] {
-  if (Array.isArray(raw)) return raw as PublishedRecord[];
-  if (raw && typeof raw === 'object') {
-    const carrier = raw as Record<string, unknown>;
-    for (const key of ['records', 'items', 'value', 'published']) {
-      const v = carrier[key];
-      if (Array.isArray(v)) return v as PublishedRecord[];
-    }
-  }
-  return [];
-}
-
-/** Pull the agent id this card was mounted for out of the opaque surfaceInput. */
-export function readAgentId(surfaceInput: unknown): string | null {
-  if (surfaceInput && typeof surfaceInput === 'object' && !Array.isArray(surfaceInput)) {
-    const id = (surfaceInput as Record<string, unknown>).agentId;
-    if (typeof id === 'string' && id.trim().length > 0) return id;
-  }
-  return null;
-}
 
 function AgentCardReader({ surfaceInput }: { surfaceInput?: unknown }) {
   const agentId = readAgentId(surfaceInput);

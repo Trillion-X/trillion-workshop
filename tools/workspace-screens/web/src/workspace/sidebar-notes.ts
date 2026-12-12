@@ -12,7 +12,7 @@
 //   1. Only screens this person is offered can be opened from a note; a named screen they are not offered is left out.
 //   2. Nothing here names a list, a row or a screen.
 
-import { readInputValue, subscribe } from './records';
+import { readInputValue, subscribe } from '../../../../records-door/show/records';
 import { publishSurfaceNotes, type SurfaceNote } from '../../../../ui/show/surface-notes/surface-notes';
 
 type Row = Record<string, unknown> & { id: string };

@@ -6,6 +6,9 @@ to `to`, three decimals), `width`, `columns`, `per_sheet` (then `out` holds {k},
 import os, subprocess, sys, tempfile
 
 from PIL import Image
+import sys
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 
 class Refusal(Exception):
@@ -66,7 +69,7 @@ def frames_at_times(req):
             for i, t in enumerate(times[k:k + per]):
                 f = os.path.join(d, f'{i}.jpg')
                 try:
-                    subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-y', '-ss', t, '-i', video, '-frames:v', '1', '-vf',
+                    subprocess.run([FFMPEG, '-nostdin', '-v', 'error', '-y', '-ss', t, '-i', video, '-frames:v', '1', '-vf',
                                     f"scale={width}:-1,drawtext=text='{t}':{stamp}", f], check=True, capture_output=True, text=True)
                 except subprocess.CalledProcessError as e:
                     raise Refusal(f'ffmpeg refused the frame at {t} s: {e.stderr.strip()[-400:]}')

@@ -22,16 +22,16 @@ import { ColourNamesPage } from './colour-names-page';
 import { EmailSettingsPage } from './mail-settings';
 import { KeymapSettings } from './keymap-settings';
 import { dayOf, postsOf } from './settings-posts.mjs';
-import { mountGuideScreen } from './guide-screens';
-import { hostChannel, tellHost } from './host-channel';
-import { PanelShortcut } from './panel-shortcut';
-import { PanelSettings } from './panel-settings';
-import { PanelSetup } from './panel-setup';
+import { mountGuideScreen } from '../../../../screens/web/src/workspace/guide-screens';
+import { hostChannel, tellHost } from '../../../../screens/web/src/workspace/host-channel';
+import { PanelShortcut } from '../../../../read-the-menu-bar-settings/show/workspace/panel-shortcut';
+import { PanelSettings } from '../../../../read-the-menu-bar-settings/show/workspace/panel-settings';
+import { PanelSetup } from '../../../../read-the-menu-bar-settings/show/workspace/panel-setup';
 import { ChooseScreenLook } from '../../../../screen-look/show/ChooseScreenLook';
 import { PaneSizeSettings } from '../../../../screen-arrangement/show/PaneSizeSettings';
-import { CurrentFeelSettings } from './feel-settings';
-import { postJson } from './api';
-import { runWorkshopTool } from './workshop-tool-api';
+import { CurrentFeelSettings } from '../../../../feel/show/workspace/feel-settings';
+import { postJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { runWorkshopTool } from '../../../../send-requests-to-an-engine/show/workspace/workshop-tool-api';
 
 type Post = { id: string; date: string; title: string; summary: string; points: string[]; picture: { src: string; alt: string } | null; open: string };
 

@@ -25,7 +25,7 @@ import { FILE_VIEW_HOST_ID } from '../../../../ui/show/file-view-document/file-v
 import { mountFilePreview } from '../../../../ui/show/file-preview/mount-file-preview';
 import { chooseFileViewer } from '../../../../ui/show/file-preview/choose-file-viewer';
 import { mountScreenState, releaseScreenState } from '../../../../ui/show/screen-state';
-import looks from './looks.json';
+import looks from '../../../../choose-and-publish-screen-looks/src/workspace/looks.json';
 
 type WornNow = { worn: string; plan: unknown; looks: unknown[] };
 type ShownFile = { url: string; media_type?: string | null; name?: string; first_text?: { text: string; shown_bytes: number; byte_length: number }; look?: WornNow };

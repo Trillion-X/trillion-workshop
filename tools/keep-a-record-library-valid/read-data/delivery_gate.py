@@ -33,6 +33,8 @@ from typing import Any
 
 from library import PROGRAM, Store, content_identity, now, read_json, write_json
 from routes import header_tags, parse_header, route_applies
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 TOOL = Path(__file__).resolve().parents[1]
 TOOLS = TOOL.parent
@@ -702,7 +704,10 @@ def option_words(store: Store, piece: Path, lane: Path, option: str) -> tuple[Pa
         return None, [], '', []
     spec = read_json(spec_path)
     cfg = fq_config.load(str(render_check_limits(store)))
-    strings = [' '.join(x.split()) for _, x in fq_text.strings(types.SimpleNamespace(cfg=cfg, spec=spec)) if x.strip()]
+    # Each event's words together, in the spec's event order: what the render check reads from it (every string under a
+    # `text` key, and its type's text.fields), then what the gate's own content_gate_fields or text keys add for a type the
+    # render check's limits do not list.
+    strings = []
     known = set(cfg['text']['fields'])
     keys = set(cfg_gate['content_gate_text_keys'])
 
@@ -718,6 +723,7 @@ def option_words(store: Store, piece: Path, lane: Path, option: str) -> tuple[Pa
     unresolved = []
     for ev in spec.get('events', []):
         t = ev.get('type')
+        strings += [' '.join(x.split()) for _, x in fq_text.strings(types.SimpleNamespace(cfg=cfg, spec={'events': [ev]})) if x.strip()]
         if t in known:
             got = [x for _, x in fq_text.strings(types.SimpleNamespace(cfg=cfg, spec={'events': [ev]})) if x.strip()]
             wanted = bool(cfg['text']['fields'][t])
@@ -955,13 +961,13 @@ def measure_audio(path: Path, marks: dict) -> dict:
     """Integrated loudness (LUFS) and true peak (dBTP) by ffmpeg ebur128, and the quiet spans below marks.quiet_db by ffmpeg silencedetect:
     head, tail and the longest gap between sounds, in seconds."""
     number = r'(-?inf|-?\d+(?:\.\d+)?)'
-    loud = subprocess.run(['ffmpeg', '-hide_banner', '-nostats', '-i', str(path), '-af', 'ebur128=peak=true', '-f', 'null', '-'], capture_output=True, text=True).stderr
+    loud = subprocess.run([FFMPEG, '-hide_banner', '-nostats', '-i', str(path), '-af', 'ebur128=peak=true', '-f', 'null', '-'], capture_output=True, text=True).stderr
     summary = loud[loud.rfind('Summary:'):]
     lufs, peak = re.search(rf'I:\s+{number} LUFS', summary), re.search(rf'True peak:\s+Peak:\s+{number} dBFS', summary)
     if not (lufs and peak):
         raise ValueError(f'ffmpeg ebur128 gave no loudness summary for {path}')
     duration = float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', str(path)], capture_output=True, text=True, check=True).stdout)
-    quiet = subprocess.run(['ffmpeg', '-hide_banner', '-nostats', '-i', str(path), '-af', f'silencedetect=noise={marks["quiet_db"]}dB:d={marks["quiet_min_s"]}', '-f', 'null', '-'],
+    quiet = subprocess.run([FFMPEG, '-hide_banner', '-nostats', '-i', str(path), '-af', f'silencedetect=noise={marks["quiet_db"]}dB:d={marks["quiet_min_s"]}', '-f', 'null', '-'],
                            capture_output=True, text=True).stderr
     starts = [float(x) for x in re.findall(rf'silence_start: {number}', quiet)]
     ends = [float(x) for x in re.findall(rf'silence_end: {number}', quiet)]

@@ -21,6 +21,7 @@ A share is one record at `sharing:<label>` in the sharer's own store: `{ reach: 
 | `test/end-shares-whose-condition-failed.test.mjs` | The sweep over runs the caller lists: no rule, until, unused_days with a last use, op end, unjudged shares, and the row's shape |
 | `test/store-round-trip.test.mjs` | One scenario run on a Map, on PGlite (in memory) and on a JSON folder: the same answers, no key kept in any of them, and a stale write refused on PGlite |
 | `test/caller-store.mjs` | The caller's side in the tests: the three stores, `applyWrites` (compare-and-set on `expect`), `callTool` and `callSweep` |
+| `show/workspace/door-grant-screen.tsx`, `door-grant.mjs`, `door-grant-words.json` | This tool's grants screen (`/grants`, the app-entry `door-grant` row `tool:screen-door-grant` in `part.json` `offers`; the page's screen mounts open `mountDoorGrantScreen`, public in `part.json`): `/grants?computer=<id>&ask=<base64url of the exact sharing.keep input>` shows the grant asked for in plain words with one Allow button, keeps it through the door pinned to that computer (`?computer=` becomes `pins`), reads the computer's list back. A request in the address is kept without a press only when the person's approval setting covers it: `door-grant-approval.ts` runs the engine's approval check (scope `door-grant`, else `*`, for the approver, writing one `approval_decision` row on `auto`) against the approvals place (`door-grant-approval.json`: the owner-places role `approvals`, naming the database and its two tables). Any other mode, no setting, a place that is missing, or an unreadable check waits for the person's Allow. Kept grants always show Stop; and lists what is kept there with when each was last used and a Stop on each. With no `ask` it only lists. `door-grant.mjs` is the pure part (request decoding and its shape check, the door calls, last-used and who words, refusals by the engine's code), tested in `test/door-grant.test.mjs` and `test/door-grant-approval.test.ts`. Nothing here names a product, a tool or a person. Moved from the retired workspace app (dec8-d7, Dec 9 2026). |
 
 ## Key Types / Functions
 
@@ -62,3 +63,9 @@ A share is one record at `sharing:<label>` in the sharer's own store: `{ reach: 
 ## Sharing grants moved from the engine (trillion-rust)
 
 `from-the-engine-repository/` holds the engine's sharing-grant code byte for byte, but for one made-up address in a test (`src/account_rights/share_grant.rs`, `share_grant/reach.rs`, `share_given.rs`, `share_given/tests.rs`, `share-grant.json`, `share-given.json`, 2,943 lines), removed from the engine on Nov 15 2026 because it is not one of the engine's five jobs. Receipt: `from-the-engine-repository/moved-from.json`. Not wired: this tool writes the `sharing:<label>` record the engine read.
+
+## How its tests run
+
+`package.json` names this tool's own test command, `npm test` here (the Workshop's `npm test` runs it in this folder,
+test-helpers/run-each-tools-tests.mjs). Its `.test.ts` files that import `vitest` run with vitest: its `vitest` field names them
+(test-helpers/vitest-config.mjs reads it), and `package-lock.json` pins vitest; its other tests run with `node --test`, as the script names them.

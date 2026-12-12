@@ -1,7 +1,7 @@
 // tools/running-programs/do-work/programs-left-running.mjs
 //
 // PURPOSE
-//   The deciding and stopping steps of workflow:stop-programs-left-running (tools/workflows/recipes): which running
+//   The deciding and stopping steps of workflow:stop-programs-left-running (the workflow_recipes rows): which running
 //   programs were left behind by a session that ended, judged only by the rule rows the person keeps, and stopping each
 //   one by asking it to end and waiting. Functions run by tools/workflows' run-a-function:
 //   - `tool:choose-programs-left-running` (chooseProgramsLeftRunning) reads nothing and changes nothing: it is given the

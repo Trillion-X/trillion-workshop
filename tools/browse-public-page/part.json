@@ -2,5 +2,5 @@
   "exports": {
     "page-facts": "do-work/page-facts.mjs"
   },
-  "public": ["do-work/page-facts.mjs"]
+  "public": ["do-work/page-facts.mjs", "show/workspace/read-link.ts"]
 }

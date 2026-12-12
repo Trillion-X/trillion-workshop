@@ -20,9 +20,9 @@
  * Usage
  *   echo '{"since_ms": 1796270000000}' | node find-refused.mjs <the person's engine folder>
  */
-import { existsSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 const REFUSED = /Operation not permitted|EPERM/;
 const DAY_MS = 86_400_000;
@@ -107,6 +107,6 @@ async function main() {
   process.stdout.write(`${JSON.stringify({ said, since_ms: input.since_ms, ...answer })}\n`);
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+if (process.argv[1] && realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1])) {
   main().catch(error => { process.stderr.write(`${JSON.stringify({ error: String(error.message ?? error) })}\n`); process.exit(2); });
 }

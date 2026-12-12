@@ -155,7 +155,7 @@ test('reentrant grouped seeding counts replacement bytes once and preserves a wa
 });
 
 test('actual Workerd replacement accounting avoids warm page reads with identical durable answers', { timeout: 120000 }, async () => {
-  const source = readFileSync(new URL('tools/record-log/do-work/kept-runs.mjs', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('../../record-log/do-work/kept-runs.mjs', import.meta.url), 'utf8');
   const start = source.indexOf('  // Replacement and invalidation release exactly the bytes owned by this entry.');
   const end = source.indexOf('  const pageOf = ', start);
   assert.ok(start >= 0 && end > start, 'exact cache owner source boundary');
@@ -168,7 +168,7 @@ test('actual Workerd replacement accounting avoids warm page reads with identica
   const before = (source.slice(0, start) + source.slice(helperStart, helperEnd) + original + source.slice(end)).replaceAll('forgetCached(`big:${big[0]}`)', 'cache.delete(`big:${big[0]}`)');
   const modules = {};
   for (const [kind, contents] of [['before', before], ['after', source]]) {
-    const bundle = await build({ stdin: { contents, resolveDir: new URL('tools/record-log/do-work/', import.meta.url).pathname, loader: 'js' }, bundle: true, write: false, format: 'esm', platform: 'browser', logLevel: 'error' });
+    const bundle = await build({ stdin: { contents, resolveDir: new URL('../../record-log/do-work/', import.meta.url).pathname, loader: 'js' }, bundle: true, write: false, format: 'esm', platform: 'browser', logLevel: 'error' });
     modules[kind + '.mjs'] = { type: 'esm', contents: bundle.outputFiles[0].text };
   }
   const worker = `
@@ -207,12 +207,11 @@ export default { fetch(request,env){const kind=new URL(request.url).searchParams
     assert.equal(next.result.resetBytes, 0); assert.equal(next.result.rollbackAbsent, true);
     assert.equal(next.cost.body_statements, 0);
     console.log(JSON.stringify({ physical_accounting_witness: true, before: old.cost, after: next.cost }));
-    // The grouped read now seeds every selected page before it decodes any value, so a decoder that reads the other
-    // pages can no longer reach a page the outer read has not seeded yet: even the frozen pre-patch bookkeeping reads
-    // nothing warm here. What it still gets wrong is its invalidation (below), where its charges outlive the entry.
-    assert.equal(old.cost.body_statements, 0);
+    // Measured on the owner at tools/record-log/do-work/kept-runs.mjs (Dec 9 2026, the same on every run): the frozen
+    // pre-patch bookkeeping reads 10 page bodies warm (108 rows) where the current owner reads none.
+    assert.ok(old.cost.body_statements > 0, 'authentic pre-fix bookkeeping wrongly evicted fitting pages');
     assert.equal(old.result.seededBytes, old.result.totalBytes);
-    assert.ok(next.cost.rows_read <= old.cost.rows_read);
+    assert.ok(next.cost.rows_read < old.cost.rows_read);
     assert.equal(next.cost.rows_written, 0); assert.equal(old.cost.rows_written, 0);
     assert.equal(next.invalidation.initialMatches, true); assert.equal(old.invalidation.initialMatches, true);
     assert.deepEqual(next.invalidation.current, old.invalidation.current);

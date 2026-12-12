@@ -29,8 +29,8 @@ import {
   sdkEngineIo,
   type CapsuleEngineIo,
   type CreateCapsuleRequest,
-} from '@/packages/public-scene-share/do-work/create-capsule-target';
-import { listShareableRoots, type ShareableRoot } from '@/packages/public-scene-share/capsule/prune-scene';
+} from '../../../do-work/create-capsule-target';
+import { listShareableRoots, type ShareableRoot } from '../../../capsule/prune-scene';
 
 // NOTE (2026-06-28, gauntlet): the surface intentionally has NO chrome-mode chooser.
 // "Share just this view (a bare document, no sidebar)" is delivered GENERICALLY by the

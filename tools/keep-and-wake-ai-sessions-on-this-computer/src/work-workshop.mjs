@@ -38,6 +38,10 @@ import looks from './workshop-looks.json' with { type: 'json' };
 import { personReportVerified } from './check-uses.mjs';
 import firstAnswers from './workspace/first-answers.json' with { type: 'json' };
 import workspaceScreens, { SCREEN_TOOL_ROWS } from './workspace/screens.mjs';
+import { offeredRows } from './workspace/offered-screens.mjs';
+// The workspace's screen rows: those held here and every screen a tool offers in its part.json (6de7d0b00b moved the rows
+// there, so SCREEN_TOOL_ROWS holds none of them), read once.
+const SCREEN_ROWS = [...SCREEN_TOOL_ROWS, ...offeredRows().filter(row => row.screen?.surface).map(({ offeredBy: _by, ...row }) => row)];
 import { passing } from './cut-off.mjs';
 import { takesFile, takesOf } from '../parts/ui/show/file-field/takes-file.mjs';
 
@@ -363,7 +367,7 @@ export async function handleWorkWorkshop(request, { person, url, userId }) {
       const { tools } = await ask(person, 'POST', '/tools/list', { for_thing });
       // The workspace's own screens are not in the Workshop list (they are the page's), so a screen that opens on a file
       // or a thing is read from its own row; the page offers it only when that screen is one it offers this person.
-      const screens = SCREEN_TOOL_ROWS.filter(row => row.screen.takes_file || row.screen.takes_thing).map(row => ({ tool_id: row.id, label: row.label, description: row.description, screen: row.screen }));
+      const screens = SCREEN_ROWS.filter(row => row.screen.takes_file || row.screen.takes_thing).map(row => ({ tool_id: row.id, label: row.label, description: row.description, screen: row.screen }));
       return json({ actions: thingActions([...tools, ...screens], for_thing) });
     }
     if (rest === '') {

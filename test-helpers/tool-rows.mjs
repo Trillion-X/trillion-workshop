@@ -7,6 +7,7 @@
 // one of its invoke.by_input.variants) still holds argv (now run), credential_mounts (now key), internet or hosts (now
 // may_reach), or a credential_injections item that holds hosts (now the place's may_reach).
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
@@ -15,7 +16,14 @@ export const OLD_CARD = 'tool-rows.json';
 export const root = resolve(import.meta.dirname, '..');
 export const tools = resolve(root, 'tools');
 export const json = path => JSON.parse(readFileSync(path, 'utf8'));
-export const folders = readdirSync(tools, { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name);
+// The tool folders are the folders under tools/ that git tracks: a folder a program left beside them (an untracked cache,
+// such as wrangler's tools/.wrangler) is no tool. A tree with no git (an export) holds only tracked folders already.
+const tracked = existsSync(join(root, '.git'))
+  ? new Set(execFileSync('git', ['-C', root, 'ls-files', '-z', '--', 'tools'], { encoding: 'utf8', maxBuffer: 2 ** 30 })
+    .split('\0').filter(Boolean).map(path => path.split('/')[1]))
+  : null;
+export const folders = readdirSync(tools, { withFileTypes: true })
+  .filter(entry => entry.isDirectory() && (!tracked || tracked.has(entry.name))).map(entry => entry.name);
 
 // The old field names a place (an invoke, or a variant merged over it) may not hold, each with the name that replaced it.
 const OLD_FIELDS = { argv: 'run', credential_mounts: 'key', internet: 'may_reach', hosts: 'may_reach' };

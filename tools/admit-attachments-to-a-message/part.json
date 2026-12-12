@@ -1,5 +1,6 @@
 {
   "public": [
-    "src/attachment-admission.mjs"
+    "src/attachment-admission.mjs",
+    "src/attachment-admission.json"
   ]
 }

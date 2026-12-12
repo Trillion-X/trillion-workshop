@@ -20,3 +20,10 @@ test('an ask of wake:arrive or secrets:names needs no do or submit', () => {
 test('an ask of anyone with no words is still refused', () => {
   assert.equal(words(recipeProblems(recipe({ id: 'tell', kind: 'ask', config: { name: 'anyone', input: {} } }))).length, 1);
 });
+
+test('a supplied invocation can bind both its method and input, while a missing actor prompt still refuses', () => {
+  const name = {$kind:'binding',select:{from:'input',path:'call.method'}};
+  const input = {$kind:'binding',select:{from:'input',path:'call.input'}};
+  assert.deepEqual(words(recipeProblems(recipe({id:'call',kind:'ask',config:{name,input}}))), []);
+  assert.equal(words(recipeProblems(recipe({id:'call',kind:'ask',config:{name,input:{}}}))).length, 1);
+});

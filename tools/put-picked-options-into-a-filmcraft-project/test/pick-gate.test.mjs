@@ -55,9 +55,10 @@ test('an option with no stand (a recommended flag alone) is refused and nothing 
   assert.equal(existsSync(join(film, 'cli-calls.txt')), false);
 });
 
-test('a disagree, a partly and a stand taken back are all refused', () => {
-  const { apply } = world([stand('a', 'disagree'), stand('b', 'partly'), stand('c', null)]);
-  for (const option of ['a', 'b', 'c']) assert.equal(apply(option).status, 1, option);
+// The partly stand was removed on purpose (cfa176f6e9, Nov 20 2026: stances are agree and disagree), so it is not tested here.
+test('a disagree and a stand taken back are both refused', () => {
+  const { apply } = world([stand('a', 'disagree'), stand('c', null)]);
+  for (const option of ['a', 'c']) assert.equal(apply(option).status, 1, option);
 });
 
 test('an agree applies headless on the project and logs it', () => {

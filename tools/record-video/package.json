@@ -1,0 +1,18 @@
+{
+  "name": "record-video",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run --config ../../test-helpers/vitest-config.mjs && node --import ../../test-helpers/own-tmpdir.mjs --test --test-force-exit 'tests/**/*.test.mjs'"
+  },
+  "devDependencies": {
+    "vitest": "5.1.2"
+  },
+  "vitest": {
+    "include": [
+      "do-work/**/*.test.ts",
+      "read-data/**/*.test.ts",
+      "show/**/*.test.ts"
+    ]
+  }
+}

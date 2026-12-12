@@ -11,6 +11,8 @@ import os
 import subprocess
 import sys
 import tempfile
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -46,7 +48,7 @@ def main(req):
     os.makedirs(os.path.join(WR, 'working'), exist_ok=True)
     tmp = tempfile.mkdtemp(prefix='rp-', dir=os.path.join(WR, 'working'))
     wav = os.path.join(tmp, 'a.wav')
-    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', video, '-vn', '-ac', '1', '-ar', '16000', wav], check=True)
+    subprocess.run([FFMPEG, '-y', '-v', 'error', '-i', video, '-vn', '-ac', '1', '-ar', '16000', wav], check=True)
     import whisper_here  # tools/audio-transcription: mlx_whisper where the place has it, else faster-whisper or openai-whisper
     res = whisper_here.transcribe(wav, path_or_hf_repo=RP['model'], word_timestamps=True, language=RP['language'])
     said = [w for s in res['segments'] for w in s['words']]

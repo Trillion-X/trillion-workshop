@@ -16,6 +16,9 @@ from PIL import Image
 
 import media
 from fill import Refused
+import sys
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 EYES = re.compile(r'eyes ([\d.-]+) .*mouth ([\d.-]+)')
 BOX = re.compile(r'box (-?[\d.]+) (-?[\d.]+) (-?[\d.]+) (-?[\d.]+)')
@@ -160,7 +163,7 @@ def calm_left(src, chain, t0, secs, band, rules):
     t0 .. t0+secs (a graphic never sits over the part of the picture where something is being shown or done)"""
     cp, W, H = rules['placement']['calm_probe'], rules['frame']['width'], rules['frame']['height']
     w, h = cp['width'], cp['height']
-    raw = subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-ss', f'{t0:.3f}', '-t', f'{secs:.3f}', '-i', src, '-an', '-vf',
+    raw = subprocess.run([FFMPEG, '-nostdin', '-v', 'error', '-ss', f'{t0:.3f}', '-t', f'{secs:.3f}', '-i', src, '-an', '-vf',
                           f'{chain},fps={cp["fps"]},scale={w}:{h},format=gray', '-f', 'rawvideo', '-'], capture_output=True, check=True).stdout
     f = np.frombuffer(raw, np.uint8).reshape(-1, h, w).astype(np.float32)
     if len(f) < 2:

@@ -1,5 +1,9 @@
 {
   "exports": {
     "document-operations": "src/workspace/document-operations.mjs"
-  }
+  },
+  "imported_by": [
+    "tools/edit-a-document-together",
+    "tools/show-any-file-as-itself"
+  ]
 }

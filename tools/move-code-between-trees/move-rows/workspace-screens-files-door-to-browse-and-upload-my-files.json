@@ -1,0 +1,11 @@
+{
+  "id": "move:workspace-screens-files-door-to-browse-and-upload-my-files",
+  "about": "The page's files door (what a page does over the person's files operations) moves from the retired workspace app to tool:browse-and-upload-my-files, whose job is the person's files, and that tool names it public: send-requests-to-an-engine's api.ts and the uploads read it. The retired workspace app names nothing public (test/each-tool-reaches-only-what-another-tool-made-public.test.mjs), so the file cannot stay shared there; first-answers.json stays, reached through the app's own exports (33-A C2, Dec 9 2026, dec8-d4).",
+  "moves": [
+    {
+      "from": "tools/workspace-screens/web/src/workspace/files-door.mjs",
+      "to": "tools/browse-and-upload-my-files/web/src/workspace/files-door.mjs"
+    }
+  ],
+  "replaces": []
+}

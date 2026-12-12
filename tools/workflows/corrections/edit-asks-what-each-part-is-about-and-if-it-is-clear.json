@@ -1,0 +1,437 @@
+{
+  "recipe": "workflow:make-one-piece-edit",
+  "source_key": "edit_asks_what_each_part_is_about_and_if_it_is_clear",
+  "why": "The person, Dec 9 2026: \"we should have that should ask the question IS IT DEMONSTRABLY CLEAR ENOUGH THE POINT THAT IS BEING MADE? ... we can pull 1 2 5 10 of those techniques for each part of the video\", and \"the entire swing should've been slow motion for both not just the contact point. the video wasnt about a contact point so that is a contextual error ... what is the video ABOUT ... of course if the part of the video were about the contact point then freezing or slowing at contact would be justified ... this is a BLIND UNIVERSAL AGNOSTIC GENERIC thing\". The step that plans each part (or the cover) first answers what the part is about from the piece's own row or brief and its script words, picks 1 to 10 of the owner's clarity_technique rows whose fits_when matches, names what each serves, checks every edit instruction for the part against that answer whoever gave it (the person, a lead, a builder, a plan), and answers a required clarity list the engine checks. Known bad (Dec 9 2026): a forehand short opened on two swings stacked with the same grade and no mark, and an instruction then slowed only around contact although the piece is about how the whole effortless forehand is hit; corrected: both whole swings graded, the wrong one drained to gray, marked, and slowed from preparation to follow-through, aligned.",
+  "steps": [
+    {
+      "step": "edit",
+      "original_step_sha256": "a1d2ce8d63b01b5bf8880f0c653a8b0f6dd1aecc781d0205f1caf8bd97afccc4",
+      "corrected_step_sha256": "da62714557375a35642dc6a04051dff76b9b0549c17f1bc55dbf8d063bf51419",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "e source context, consent and speech. [record:library:yt24:UJv74u8Mob8:retain-face-when-its-performance-is-the-evidence]",
+          "text_after": "e source context, consent and speech. [record:library:yt24:UJv74u8Mob8:retain-face-when-its-performance-is-the-evidence] Per part (each beat, shot, scene, line picture or cover panel), first answer WHAT IS THIS PART ABOUT, read from the piece's own row or brief and its script words, never from a plan, another chat or an instruction anyone gave. Then ask IS IT DEMONSTRABLY CLEAR ENOUGH WHAT POINT IS BEING MADE: a viewer who sees the part once with no sound can say which side is right and what to look at. Read the clarity_technique rows (the owner's things where kind = 'clarity_technique', placed by the owner's where_each_kind_lives row; each has makes_clear, fits_when, per_medium, parameters, made_by and sources), pick 1 to 10 whose fits_when matches what the part is about, apply them with the tool each row's made_by names, and say which aspect of the part's about answer each one serves. Check every edit instruction for the part (a slow-down, a freeze, a crop, a mark, a cut) against the about answer the same way, whoever gave it (the person, a lead, a builder, a plan): one that serves something the part is not about is refused and replaced by the instruction that serves what it is about (a part about how a whole swing is done is slowed from preparation to follow-through for both swings, never only around contact; slowing or freezing at one instant fits only a part about that instant). Answer clarity: one entry per part {part, about, about_from, point, techniques: [{technique: the row's id, serves, parameters}], instructions_checked: [{instruction, by, verdict: kept or corrected, corrected_to}]}. A technique whose made_by says not yet is named with what it needs; no technique is invented outside the rows."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "clarity"
+          ],
+          "value_after": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": [
+                "part",
+                "about",
+                "about_from",
+                "point",
+                "techniques",
+                "instructions_checked"
+              ],
+              "properties": {
+                "part": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "about": {
+                  "type": "string",
+                  "minLength": 3
+                },
+                "about_from": {
+                  "type": "string",
+                  "minLength": 3
+                },
+                "point": {
+                  "type": "string",
+                  "minLength": 3
+                },
+                "techniques": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 10,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "technique",
+                      "serves",
+                      "parameters"
+                    ],
+                    "properties": {
+                      "technique": {
+                        "type": "string",
+                        "pattern": "^thing:[a-z0-9_]+:clarity_technique:[a-z0-9-]+$"
+                      },
+                      "serves": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "parameters": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                },
+                "instructions_checked": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "instruction",
+                      "by",
+                      "verdict"
+                    ],
+                    "properties": {
+                      "instruction": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "by": {
+                        "type": "string",
+                        "minLength": 2
+                      },
+                      "verdict": {
+                        "enum": [
+                          "kept",
+                          "corrected"
+                        ]
+                      },
+                      "corrected_to": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "required"
+          ],
+          "value_before": [
+            "plan_file",
+            "cuts",
+            "edits",
+            "purpose_record",
+            "purpose_answers",
+            "timeline",
+            "made"
+          ],
+          "value_after": [
+            "plan_file",
+            "cuts",
+            "edits",
+            "purpose_record",
+            "purpose_answers",
+            "timeline",
+            "made",
+            "clarity"
+          ]
+        }
+      ]
+    },
+    {
+      "step": "edit#again",
+      "original_step_sha256": "ba885dbae7a2578be5ab65ff3fe83ab95ec6deaa5b843e0ddb918b8931fc570e",
+      "corrected_step_sha256": "95e4faa2fdb3e093b58971487fb0a6cac09ab278c478b61dfc273c8f28cb2fef",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "e source context, consent and speech. [record:library:yt24:UJv74u8Mob8:retain-face-when-its-performance-is-the-evidence]",
+          "text_after": "e source context, consent and speech. [record:library:yt24:UJv74u8Mob8:retain-face-when-its-performance-is-the-evidence] Per part (each beat, shot, scene, line picture or cover panel), first answer WHAT IS THIS PART ABOUT, read from the piece's own row or brief and its script words, never from a plan, another chat or an instruction anyone gave. Then ask IS IT DEMONSTRABLY CLEAR ENOUGH WHAT POINT IS BEING MADE: a viewer who sees the part once with no sound can say which side is right and what to look at. Read the clarity_technique rows (the owner's things where kind = 'clarity_technique', placed by the owner's where_each_kind_lives row; each has makes_clear, fits_when, per_medium, parameters, made_by and sources), pick 1 to 10 whose fits_when matches what the part is about, apply them with the tool each row's made_by names, and say which aspect of the part's about answer each one serves. Check every edit instruction for the part (a slow-down, a freeze, a crop, a mark, a cut) against the about answer the same way, whoever gave it (the person, a lead, a builder, a plan): one that serves something the part is not about is refused and replaced by the instruction that serves what it is about (a part about how a whole swing is done is slowed from preparation to follow-through for both swings, never only around contact; slowing or freezing at one instant fits only a part about that instant). Answer clarity: one entry per part {part, about, about_from, point, techniques: [{technique: the row's id, serves, parameters}], instructions_checked: [{instruction, by, verdict: kept or corrected, corrected_to}]}. A technique whose made_by says not yet is named with what it needs; no technique is invented outside the rows."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "clarity"
+          ],
+          "value_after": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": [
+                "part",
+                "about",
+                "about_from",
+                "point",
+                "techniques",
+                "instructions_checked"
+              ],
+              "properties": {
+                "part": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "about": {
+                  "type": "string",
+                  "minLength": 3
+                },
+                "about_from": {
+                  "type": "string",
+                  "minLength": 3
+                },
+                "point": {
+                  "type": "string",
+                  "minLength": 3
+                },
+                "techniques": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 10,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "technique",
+                      "serves",
+                      "parameters"
+                    ],
+                    "properties": {
+                      "technique": {
+                        "type": "string",
+                        "pattern": "^thing:[a-z0-9_]+:clarity_technique:[a-z0-9-]+$"
+                      },
+                      "serves": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "parameters": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                },
+                "instructions_checked": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "instruction",
+                      "by",
+                      "verdict"
+                    ],
+                    "properties": {
+                      "instruction": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "by": {
+                        "type": "string",
+                        "minLength": 2
+                      },
+                      "verdict": {
+                        "enum": [
+                          "kept",
+                          "corrected"
+                        ]
+                      },
+                      "corrected_to": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "required"
+          ],
+          "value_before": [
+            "plan_file",
+            "cuts",
+            "edits",
+            "purpose_record",
+            "purpose_answers",
+            "timeline",
+            "made"
+          ],
+          "value_after": [
+            "plan_file",
+            "cuts",
+            "edits",
+            "purpose_record",
+            "purpose_answers",
+            "timeline",
+            "made",
+            "clarity"
+          ]
+        }
+      ]
+    },
+    {
+      "step": "edit#continue",
+      "original_step_sha256": "a69db9329d95b7f0ee1eb46d48a46fd28b61e65e34a28445199a0cd2f8e9f1fb",
+      "corrected_step_sha256": "e1474b5c4be1f265d6315276fdae755ea8f3d3bbf595e8a164499cfcb41b25f4",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "ord (standing_rule:published-words-never-carry-the-makers-notes). Whoever answers this step does not answer edit:review.",
+          "text_after": "ord (standing_rule:published-words-never-carry-the-makers-notes). Whoever answers this step does not answer edit:review. Per part (each beat, shot, scene, line picture or cover panel), first answer WHAT IS THIS PART ABOUT, read from the piece's own row or brief and its script words, never from a plan, another chat or an instruction anyone gave. Then ask IS IT DEMONSTRABLY CLEAR ENOUGH WHAT POINT IS BEING MADE: a viewer who sees the part once with no sound can say which side is right and what to look at. Read the clarity_technique rows (the owner's things where kind = 'clarity_technique', placed by the owner's where_each_kind_lives row; each has makes_clear, fits_when, per_medium, parameters, made_by and sources), pick 1 to 10 whose fits_when matches what the part is about, apply them with the tool each row's made_by names, and say which aspect of the part's about answer each one serves. Check every edit instruction for the part (a slow-down, a freeze, a crop, a mark, a cut) against the about answer the same way, whoever gave it (the person, a lead, a builder, a plan): one that serves something the part is not about is refused and replaced by the instruction that serves what it is about (a part about how a whole swing is done is slowed from preparation to follow-through for both swings, never only around contact; slowing or freezing at one instant fits only a part about that instant). Answer clarity: one entry per part {part, about, about_from, point, techniques: [{technique: the row's id, serves, parameters}], instructions_checked: [{instruction, by, verdict: kept or corrected, corrected_to}]}. A technique whose made_by says not yet is named with what it needs; no technique is invented outside the rows."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "clarity"
+          ],
+          "value_after": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": [
+                "part",
+                "about",
+                "about_from",
+                "point",
+                "techniques",
+                "instructions_checked"
+              ],
+              "properties": {
+                "part": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "about": {
+                  "type": "string",
+                  "minLength": 3
+                },
+                "about_from": {
+                  "type": "string",
+                  "minLength": 3
+                },
+                "point": {
+                  "type": "string",
+                  "minLength": 3
+                },
+                "techniques": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 10,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "technique",
+                      "serves",
+                      "parameters"
+                    ],
+                    "properties": {
+                      "technique": {
+                        "type": "string",
+                        "pattern": "^thing:[a-z0-9_]+:clarity_technique:[a-z0-9-]+$"
+                      },
+                      "serves": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "parameters": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                },
+                "instructions_checked": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "instruction",
+                      "by",
+                      "verdict"
+                    ],
+                    "properties": {
+                      "instruction": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "by": {
+                        "type": "string",
+                        "minLength": 2
+                      },
+                      "verdict": {
+                        "enum": [
+                          "kept",
+                          "corrected"
+                        ]
+                      },
+                      "corrected_to": {
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "required"
+          ],
+          "value_before": [
+            "made",
+            "cuts",
+            "edit",
+            "timeline",
+            "plan_file",
+            "receipt",
+            "edits",
+            "purpose_record",
+            "purpose_answers"
+          ],
+          "value_after": [
+            "made",
+            "cuts",
+            "edit",
+            "timeline",
+            "plan_file",
+            "receipt",
+            "edits",
+            "purpose_record",
+            "purpose_answers",
+            "clarity"
+          ]
+        }
+      ]
+    }
+  ]
+}

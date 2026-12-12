@@ -182,7 +182,7 @@ export async function startFakeDoor({ signingKeys = {}, throttleFirst = 0, retry
       const lanes = new Map();
       for (const record of found) lanes.set(record.type, [...(lanes.get(record.type) ?? []), record]);
       const results = [...lanes.values()].flatMap(lane => lane.map((record, at) => ({ id: `record:${record.id}`, source: 'trillion', type: record.type,
-        record: record.id, found_in: ['written'], address: { resource: '@own-records', operation: 'records:read', input: { id: record.id, type: record.type } },
+        record: record.id, found_in: ['written'], address: { address: '@own-records', method: 'records:read', input: { id: record.id, type: record.type } },
         score: 1 / (60 + at + 1) }))).sort((a, b) => b.score - a.score || (a.record < b.record ? -1 : 1)).slice(0, limit);
       return { structuredContent: { question, terms, results, unavailable: [], pending: [] } };
     },
@@ -237,7 +237,7 @@ export async function startFakeDoor({ signingKeys = {}, throttleFirst = 0, retry
       const terms = [...new Set(String(question ?? '').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])].filter(word => word.length >= 2);
       const named = name => { const words = name.split('/').at(-1).toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []; return terms.every(term => words.some(word => word.startsWith(term))); };
       const results = (terms.length ? Object.keys(files).filter(named).sort() : []).slice(0, limit).map((path, at) => ({ id: `file:${path}`, source: 'files',
-        name: path.split('/').at(-1), path, found_in: ['name'], address: { resource: FILES_RESOURCE, operation: 'find_file', input: { name_or_identity: path } },
+        name: path.split('/').at(-1), path, found_in: ['name'], address: { address: FILES_RESOURCE, method: 'find_file', input: { name_or_identity: path } },
         score: 0.8 / (60 + at + 1) }));
       return { structuredContent: { question, terms, results, unavailable: [], pending: [] } };
     },

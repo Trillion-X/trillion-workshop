@@ -5,7 +5,7 @@
 // whose authored rows are src/workspace/examples.json and whose capability ideas are read from the current pursuit
 // or exact offered tool). "Do this for me" hands the reconstructed example to the person's AI.
 import type { ExampleItem, ExamplesStripWords } from '../../../../ui/show/examples-strip';
-import { postJson, readJson } from './api';
+import { postJson, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 
 type Unmount = () => void;
 type Examples = { heading: string; count_words: string; words: ExamplesStripWords; examples: ExampleItem[]; capabilities_unavailable?: boolean };

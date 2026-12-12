@@ -24,3 +24,7 @@ Setting the days, deleting, archiving and putting back also arm the account's al
 ## Dependencies
 
 **Depends on:** `tools/records-door`.
+
+## Packages the rows lay
+
+The rows of this tool no longer lay tldts and tldts-core: since commit e5e71992e the workflow code they import reads recipe-definition.mjs instead of write-a-job-done-in-several-steps-have/read-data/workflows.mjs, and tools/http-client/do-work/same-origin.mjs, the only importer of tldts, is no longer reached. package-files.json follows the imports a row's programs make, so a row that reaches same-origin.mjs again lays them again.

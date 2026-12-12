@@ -3,6 +3,7 @@
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
+import { ownAsk } from '../../../test-helpers/tool-closures.mjs';
 import { accountToolSourcesFromTask } from '../do-work/sources.mjs';
 
 const kinds = { openapi: { label: 'OpenAPI description', becomes: 'tool rows', source: { kind: 'tool-row-source', list: { url: 'x' }, row: { id_prefix: 'x.', placements: ['placement:your-computer'] } } } };
@@ -75,5 +76,5 @@ test('the tool holds no records door and no row names a records operation', () =
   assert.doesNotMatch(source, /door\.|readRecord|records:/);
   const rows = JSON.parse(readFileSync(new URL('../what-this-tool-does-and-how-to-run-it.json', import.meta.url), 'utf8')).records.map(one => one.payload);
   assert.equal(JSON.stringify(rows).includes('"records:'), false, 'no row names a records operation');
-  assert.equal(JSON.stringify(rows).includes('records-door'), false, 'no row mounts the records door');
+  assert.equal(JSON.stringify(rows.map(ownAsk)).includes('records-door'), false, 'no row mounts the records door');
 });

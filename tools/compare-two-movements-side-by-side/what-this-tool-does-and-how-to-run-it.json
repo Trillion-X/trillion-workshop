@@ -5,7 +5,13 @@
   "records": [
     {
       "payload": {
-        "uses_tools": [],
+        "uses_tools": [
+          "trillion-workshop/content-identity",
+          "trillion-workshop/media-playback",
+          "trillion-workshop/run-sql-in-my-database",
+          "trillion-workshop/screen-look",
+          "trillion-workshop/ui"
+        ],
         "kind": "ai-tool-descriptor",
         "id": "tool:read-movement-pairs",
         "label": "Read the pairs of movements side by side",

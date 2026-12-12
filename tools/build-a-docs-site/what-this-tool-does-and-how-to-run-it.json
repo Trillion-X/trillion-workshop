@@ -11,6 +11,9 @@
         "published-record"
       ],
       "payload": {
+        "uses_tools": [
+          "trillion-workshop/workflows"
+        ],
         "kind": "ai-tool-descriptor",
         "status": "active",
         "id": "tool:build-docs-site",

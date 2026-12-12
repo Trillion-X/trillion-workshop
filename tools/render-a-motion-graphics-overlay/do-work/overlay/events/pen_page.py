@@ -35,6 +35,8 @@ from overlay import kit
 from overlay import look, stage
 from overlay.helpers import paper_pieces as K
 from overlay.helpers import slide_pieces as C
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[4] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 # writing passages in that recording (seconds), measured by RMS over 0.1 s windows (-30 to -50 dBFS while the marker moves)
 PASSAGES = [(4.9, 5.8), (9.1, 9.9), (11.9, 13.4), (20.5, 21.6), (28.0, 29.5), (0.2, 0.8)]
@@ -223,7 +225,7 @@ def marker_track(self, kind, t0, spans):
     """One wav from t0: for each (start, seconds) a different writing passage of the marker recording, softened to a felt
     tip (FELT), cut to that length with 30 ms fades (synthetic-99c2095c6735)."""
     sr = 48000
-    raw = subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-i', look.asset(look.section('pen_page')['marker_sound']), '-af', FELT, '-ac', '2', '-ar', str(sr), '-f', 's16le', '-'],
+    raw = subprocess.run([FFMPEG, '-nostdin', '-v', 'error', '-i', look.asset(look.section('pen_page')['marker_sound']), '-af', FELT, '-ac', '2', '-ar', str(sr), '-f', 's16le', '-'],
                          capture_output=True, check=True).stdout
     y = np.frombuffer(raw, np.int16).astype(np.float32).reshape(-1, 2) / 32768.0
     n = int((max(a + d for a, d in spans) - t0 + 0.5) * sr)

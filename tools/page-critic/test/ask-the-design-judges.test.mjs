@@ -58,6 +58,55 @@ async function judged(path, rubrics) {
   }
 }
 
+test('a measured list rule reads visible dividers and compares only the controls that belong together', { timeout: 120000 }, async () => {
+  const page = bad => `<!doctype html><title>List controls</title><style>
+    .row { display: flex; align-items: center; gap: 8px; }
+    button, .badge { box-sizing: border-box; height: 42px; width: 100px; }
+    .row > button+button { width: ${bad ? 110 : 100}px; }
+    .badge { height: ${bad ? 26 : 42}px; }
+    .list > .row:last-child { border-bottom: 1px solid ${bad ? 'black' : 'transparent'}; }
+    .separate-list button { width: 140px; }
+    .wrapped { display: block; } .wrapped button { display: block; height: 30px; }
+  </style>
+    <div class="list">
+      <div class="row"><span class="badge">Here</span><button>Other</button><button>End</button></div>
+      <div class="row"><button>End</button></div>
+    </div>
+    <div class="separate-list"><div class="row"><button>End</button></div></div>
+    <div class="row wrapped"><span class="badge">Wrapped</span><button>Wrap</button></div>`;
+  const sizing = metric => ({
+    id: metric, reads: { kind: 'elements', selectors: ['button', '.badge'],
+      control_sizes: { within_row: '.row', within_list: '.list, .separate-list' } },
+    state: `{text} {${metric}}`, says: 'Controls differ in size.',
+    fails_when: [{ value: metric, op: 'gt', than: 1 }],
+    calibration: [{ values: { [metric]: 10 }, expect: true }, { values: { [metric]: 0 }, expect: false }],
+  });
+  const rubrics = [sizing('row_height_delta'), sizing('repeated_width_delta'), {
+    id: 'divider', reads: { kind: 'elements', selectors: ['.list > .row:last-child'], bottom_border: true },
+    state: '{bottom_border}', says: 'The last row has a divider.',
+    fails_when: [{ value: 'bottom_border', op: 'gt', than: 0 }],
+    calibration: [{ values: { bottom_border: 1 }, expect: true }, { values: { bottom_border: 0 }, expect: false }],
+  }];
+  const server = createServer((request, response) => response.writeHead(200, { 'content-type': 'text/html' }).end(page(request.url === '/broken')));
+  await new Promise(done => server.listen(0, '127.0.0.1', done));
+  const check = path => askTheDesignJudges({ url: `http://127.0.0.1:${server.address().port}${path}`,
+    rubrics, widths: WIDTHS, settle_ms: 200, browser: chromium.executablePath() });
+  try {
+    const broken = await check('/broken');
+    const findings = id => broken.findings.filter(finding => finding.rubric === id).map(finding => finding.state).sort();
+    assert.deepEqual(findings('row_height_delta'), ['End 16', 'Here 16', 'Other 16']);
+    assert.deepEqual(findings('repeated_width_delta'), ['End 10', 'End 10']);
+    assert.deepEqual(findings('divider'), ['1']);
+    const kept = await check('/kept');
+    assert.deepEqual(kept.findings, []);
+    assert.deepEqual(kept.refused, []);
+    assert.deepEqual(kept.not_read, []);
+    assert.ok(kept.calibration.every(score => score.passed));
+  } finally {
+    server.close();
+  }
+});
+
 test('each measured defect on the broken page is a finding, and the kept page has none', { timeout: 120000 }, async () => {
   const broken = await judged('/broken', RULES);
   assert.deepEqual([...new Set(broken.findings.map(finding => finding.rule ?? finding.rubric))].sort(), ['body', 'colour', 'nav', 'ring', 'size']);

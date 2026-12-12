@@ -13,6 +13,8 @@ import subprocess
 import sys
 
 import numpy as np
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 SR = 22050
 HOP = 0.25
@@ -22,7 +24,7 @@ ARC = OPEN = LIFT = SWELL = None   # the brief's arc and its open, lift and swel
 
 
 def decode(path):
-    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-ac', '1', '-ar', str(SR), '-f', 'f32le', '-'],
+    raw = subprocess.run([FFMPEG, '-v', 'error', '-i', path, '-ac', '1', '-ar', str(SR), '-f', 'f32le', '-'],
                          check=True, capture_output=True).stdout
     return np.frombuffer(raw, dtype=np.float32)
 
@@ -81,7 +83,7 @@ def main(paths):
         sc, start, info = best
         name = os.path.splitext(os.path.basename(p))[0]
         exc = os.path.join(ROOT, 'music', 'excerpts', f'{name}@{start:.0f}.wav')
-        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', f'{start:.3f}', '-t', f'{LEN}', '-i', p,
+        subprocess.run([FFMPEG, '-v', 'error', '-y', '-ss', f'{start:.3f}', '-t', f'{LEN}', '-i', p,
                         '-ar', '48000', '-ac', '2', exc], check=True)
         out.append(dict(track=os.path.abspath(p), name=name, start_s=start, end_s=start + LEN,
                         arc_score=round(sc, 3), excerpt=exc, **info))

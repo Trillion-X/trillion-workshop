@@ -3,5 +3,5 @@
     "tools/measure-graphics-on-the-person",
     "tools/decide-with-a-method"
   ],
-  "public": ["do-work/sql_here.py"]
+  "public": ["do-work/sql_here.py", "do-work/sql-reader.mjs", "do-work/through-the-run-proxy.mjs"]
 }

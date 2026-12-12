@@ -34,9 +34,11 @@ import { curveOf, shareExpr, staysAtStart } from './keyframe-curve.mjs';
 import { resolveRenderDimensions } from './resolve-render-dimensions.mjs';
 import { channelStats, computeColorTransfer, colorMatchFilter } from './color-match.mjs';
 import { floorArgs, floorOfLevels, loudnessArgs, measureFloor, measureLoudness, readLoudnessSummary } from './measure-loudness.mjs';
-import { createStageHashSession, markStage, reusable, stageIdentity, stageInputChunks } from './stage-reuse.mjs';
+import { createStageHashSession, reusable, stageBinding, stageInputChunks } from './stage-reuse.mjs';
+import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 import { makeHashCodeHexFromChunks } from '../../content-identity/read-data/identity.mjs';
 import { encodedAs, withMatrices } from './recording-colour.mjs';
+import { placementZone } from './safe-zone.mjs';
 
 import { createKeyframeEffects, resolveEffectFragment, createTransitionRenderers, resolveTemplateEffect, VIZ_PRODUCERS, createEffectProducers, createComputeEffects, createPulseEffects, createStabilizeEffect, resolveLookStack } from './effect-registry.mjs';
 
@@ -153,6 +155,10 @@ const { width: W, height: H } = resolveRenderDimensions(
   enc,
   enc.resolution === 'source' ? probeFirstSpineFrameDimensions() : undefined,
 );
+// The rectangle every full-frame text and graphic is held inside (safe-zone.mjs): the edit's safe_zone in this render's pixels,
+// null for a picture as wide as it is tall or wider that names none; a taller picture that lays text or graphics must name one.
+// It places only what is laid over the picture; the picture keeps filling the whole W x H frame.
+const SAFE = placementZone(edl, W, H);
 const FPS = enc.fps ?? '24000/1001';
 // FPS may be a fraction string ('24000/1001') that ffmpeg accepts verbatim in filters/-r,
 // but arithmetic (e.g. transition cut-floor) needs a real number. Parse num/den or plain number,
@@ -222,8 +228,10 @@ const DET_FILTER_ARGS = DETERMINISTIC ? ['-filter_threads', '1'] : [];
 // A web address input (a Namespace read link) is read in ranges: ffmpeg must reopen it where a response ends, or the
 // stream stops early ("Stream ends prematurely"). These flags make it reconnect at that point.
 const RECONNECT_ARGS = ['-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_at_eof', '1', '-reconnect_delay_max', '2'];
+// The local Files stream (127.0.0.1) answers whole bodies with their length, so a read that reaches the end of a file has ended. -reconnect_at_eof there reconnected at the end of any input read to its end (a sound shorter than the picture) until ffmpeg failed with "Input/output error", which failed every lay preview (space-and-editing T11, Dec 9 2026): a local address is read without it.
+const LOCAL_RECONNECT_ARGS = ["-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "2"];
 function withReconnect(ffArgs) {
-  return ffArgs.flatMap((arg, at) => (arg === '-i' && /^https?:\/\//.test(ffArgs[at + 1] ?? '') ? [...RECONNECT_ARGS, arg] : [arg]));
+  return ffArgs.flatMap((arg, at) => (arg === "-i" && /^https?:[/][/]/.test(ffArgs[at + 1] ?? "") ? [...(/^http:[/][/]127[.]0[.]0[.]1[:/]/.test(ffArgs[at + 1]) ? LOCAL_RECONNECT_ARGS : RECONNECT_ARGS), arg] : [arg]));
 }
 
 // Pieces made once ever (edl.segment_store: {argv}, a command the caller gives): before a piece that reads a Files stream is
@@ -266,17 +274,16 @@ function ff(ffArgs0, stage) {
     }
   }
   // Invalidate the sidecar first, so a run that fails midway cannot leave a sidecar vouching for a clobbered output.
-  if (sidecarOk) markStage(out, null);
-  const identity = stageIdentity(fullArgs, STAGE_HASHES);
+  const binding = stageBinding(fullArgs, STAGE_HASHES);
   const startedMs = Date.now();
   try {
-    execFileSync('ffmpeg', fullArgs, { encoding: 'utf8' });
+    // the runner records what this stage was made from, with the binding taken here through the render's digest cache
+    execFileSync(FFMPEG, fullArgs, { encoding: 'utf8', env: { ...process.env, MADE_FROM_BINDING: JSON.stringify(binding) } });
   } catch (error) {
     throw new Error(`[video.compose] ffmpeg failed at ${stage}: ${error.stderr?.toString().slice(-400) ?? error.message}`);
   } finally {
     stepTook(stage, startedMs);
   }
-  if (sidecarOk) markStage(out, identity);
   if (kept) toSegmentStore(out, fullArgs);
 }
 
@@ -292,9 +299,9 @@ function ffLater(ffArgs, stage) {
   if (heldRenders) heldRenders.push({ ffArgs, stage });
   else ff(ffArgs, stage);
 }
-function spawned(command, args, input = null, whole = false) {
+function spawned(command, args, input = null, whole = false, env = {}) {
   return new Promise((resolve) => {
-    const child = spawn(command, args, { stdio: [input === null ? 'ignore' : 'pipe', whole ? 'pipe' : 'ignore', 'pipe'] });
+    const child = spawn(command, args, { stdio: [input === null ? 'ignore' : 'pipe', whole ? 'pipe' : 'ignore', 'pipe'], env: { ...process.env, ...env } });
     let said = '';
     let out = '';
     child.stderr.on('data', (d) => { said = whole ? said + d : (said + d).slice(-4000); });
@@ -328,13 +335,11 @@ async function ffAsync(ffArgs0, stage) {
       return;
     }
   }
-  if (sidecarOk) markStage(out, null);
-  const identity = stageIdentity(fullArgs, STAGE_HASHES);
+  const binding = stageBinding(fullArgs, STAGE_HASHES);
   const startedMs = Date.now();
-  const made = await spawned('ffmpeg', fullArgs);
+  const made = await spawned(FFMPEG, fullArgs, null, false, { MADE_FROM_BINDING: JSON.stringify(binding) });
   stepTook(stage, startedMs);
   if (made.code !== 0) throw new Error(`[video.compose] ffmpeg failed at ${stage}: ${made.said.slice(-400)}`);
-  if (sidecarOk) markStage(out, identity);
   if (kept) toSegmentStore(out, fullArgs);
 }
 /** The held renders, SEGMENTS_AT_ONCE at a time; every one is run, then the first failure (in spine order) is thrown. */
@@ -579,7 +584,7 @@ async function measureStretchesAtOnce(nar, files) {
     while (next < jobs.length) {
       const [key, { what, file, from, seconds }] = jobs[next++];
       const startedMs = Date.now();
-      const heard = await spawned('ffmpeg', (what === 'lufs' ? loudnessArgs : floorArgs)(file, { from, seconds, channels: 2 }), null, true);
+      const heard = await spawned(FFMPEG, (what === 'lufs' ? loudnessArgs : floorArgs)(file, { from, seconds, channels: 2 }), null, true);
       stepTook(`measure ${what} at once`, startedMs);
       if (heard.code !== 0) continue; // left for the one-at-a-time road, which says why
       if (what === 'lufs') measures.set(key, readLoudnessSummary(heard.said).integrated_lufs);
@@ -1776,7 +1781,7 @@ function buildClip(segment) {
   if (segment.label && segment.label.text) {
     const lf = join(T, `label-${segment.id}.txt`);
     writeFileSync(lf, translateText(String(segment.label.text), segment.label.translate));
-    vParts.push(drawtextFilter({ ...segment.label, textfile: lf }, H));
+    vParts.push(drawtextFilter({ ...segment.label, textfile: lf }, H, SAFE));
   }
 
   // ---- audio chain ----
@@ -2205,7 +2210,10 @@ function buildSplit(segment) {
     fc += `;${audioSources.map((a) => `[${a.i}:a]`).join('')}amix=inputs=${audioSources.length}:duration=longest:normalize=0[aout]`;
     audioMap = '[aout]';
   } else {
-    inputs.push('-f', 'lavfi', ...(exactFrames ? ['-t', String(exactFrames / fpsNum)] : []), '-i', 'anullsrc=r=48000:cl=stereo');
+    // The silence lasts as long as the picture. Unbounded, -shortest let it run on: a muted 0.6 s cut-away split (18 frames)
+    // came out with 0.98 s of silence, and the joined cut grew from 35.20 to 35.57 s (Dec 9 2026).
+    const silence = exactFrames ? exactFrames / fpsNum : Number.isFinite(timing[0]?.seconds) ? timing[0].seconds : null;
+    inputs.push('-f', 'lavfi', ...(silence ? ['-t', String(+silence.toFixed(6))] : []), '-i', 'anullsrc=r=48000:cl=stereo');
     audioMap = `${sources.length}:a`;
   }
   ff([...inputs, '-filter_complex', fc, '-map', '[vcolour]', '-map', audioMap,
@@ -2285,12 +2293,33 @@ function pictureSeconds(file) {
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
+/** Whether `file` holds a sound stream. */
+function holdsSound(file) {
+  return execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'a', '-show_entries', 'stream=index', '-of', 'csv=p=0', file], { encoding: 'utf8' }).trim() !== '';
+}
+
+/**
+ * A placement whose file holds no sound stream (a picture placed with its sound off, such as an original shown beside the cut) is
+ * silence for its stretch: its chain starts from anullsrc, so every mix (plain, ducked, sound-only) is made, and its level is not
+ * measured (there is nothing to measure). Why (Dec 12 2026): `[k:a]` matched no streams and the whole mix failed, in the preview's
+ * stems and its ducked full mix alike.
+ * A placement that starts inside its file is opened a second before its `in` (`-ss` before `-i`) and cut after decoding, so the
+ * file is read from about the span it plays, never from its start (a streamed recording is read in byte ranges by its index), and
+ * its samples are the same, bit for bit: the second before lets a compressed sound decode its first frame with the one before it.
+ * Why (Dec 12 2026): Ethos Part 1's 34 short pieces of one camera recording's sound (`in` up to 188 s) each read it from 0 to
+ * their `in`, 459 MB from Files to make 45 stems.
+ */
+const OPEN_BEFORE_SECONDS = 1;
 function narrationGraph(nar, narFiles, spineSeconds = null) {
-  const narInputs = narFiles.flatMap((f) => ['-i', f]);
+  // only a trimmed stretch (`out` after `in`) is opened early; a placement with no `out` plays its file as it always has
+  const startOf = (n) => (Number.isFinite(n.in) && n.in > OPEN_BEFORE_SECONDS && Number.isFinite(n.out) && n.out > n.in ? round3(n.in - OPEN_BEFORE_SECONDS) : 0);
+  const narInputs = narFiles.flatMap((f, k) => (startOf(nar[k]) > 0 ? ['-ss', String(startOf(nar[k])), '-i', f] : ['-i', f]));
   const chains = nar.map((n, k) => {
     const inS = Number.isFinite(n.in) ? n.in : 0;
     const outS = Number.isFinite(n.out) && n.out > inS ? n.out : undefined;
-    const trim = outS !== undefined ? `atrim=${round3(inS)}:${round3(outS)},` : '';
+    const sounding = holdsSound(narFiles[k]);
+    // the input is opened at startOf(n), so the stretch is cut at the same times less that
+    const trim = outS !== undefined ? `atrim=${round3(round3(inS) - startOf(n))}:${round3(round3(outS) - startOf(n))},` : '';
     const delayMs = Math.max(0, Math.round((Number(n.start) || 0) * 1000));
     const vol = Number.isFinite(n.volume) ? n.volume : 1;
     // Edge fades (DATA `fade_in` / `fade_out` seconds) on the placed stretch, before it is delayed into place; the
@@ -2302,10 +2331,11 @@ function narrationGraph(nar, narFiles, spineSeconds = null) {
     // `level: {lufs, gain_db: [lowest, highest]}` brings the placed stretch to `lufs` integrated loudness, measured on
     // that stretch as heard (stereo), the gain held between the two dB bounds. `audio_filters` is an opaque ffmpeg
     // audio chain (a limiter, an EQ) run after the level and before the fades.
-    const level = narrationLevel(n, narFiles[k], inS, length, k);
+    const level = sounding ? narrationLevel(n, narFiles[k], inS, length, k) : '';
     const filters = typeof n.audio_filters === 'string' && n.audio_filters.trim() ? `${n.audio_filters.trim()},` : '';
     // input 0 is `mixed`, so narration input k is at ffmpeg index k+1
-    return `[${k + 1}:a]${trim}asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,${level}${filters}${fadeIn}${fadeOut}adelay=${delayMs}|${delayMs},volume=${round3(vol)}[n${k}]`;
+    const head = sounding ? `[${k + 1}:a]${trim}` : `anullsrc=r=48000:cl=stereo,atrim=0:${round3(Math.max(length, 0.001))},`;
+    return `${head}asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,${level}${filters}${fadeIn}${fadeOut}adelay=${delayMs}|${delayMs},volume=${round3(vol)}[n${k}]`;
   });
   // Ducking (DATA `duck` on a placement, `true` or {threshold, ratio, attack, release}): a ducked placement is
   // sidechain-compressed, KEYED by everything heard that does not duck (the program so far and every other
@@ -2348,6 +2378,23 @@ const renderedSegs = [];
 // is rendered, so a level or loudness refusal comes in about a minute instead of after the picture; the final master starts from
 // the gain and ceiling found here. Its file is only measured, never delivered.
 let preflight = null;
+// `sound_only: true` (with `sound_seconds`): only the narration mix, from this same chain (narrationFiles, the stretches' levels,
+// narrationGraph), unmastered, in the length asked, written lossless to --out; no picture is rendered. A placement of the player's
+// preview sound is made this way once and kept by its own key, then the player sums them (play-an-edit-from-its-recipe).
+if (edl.sound_only === true) {
+  const nar = audio.narration;
+  if (!Array.isArray(nar) || nar.length === 0 || Object.keys(audio).some((name) => name !== 'narration') || !(Number(edl.sound_seconds) > 0)) {
+    throw new Error('[video.compose] sound_only needs sound_seconds and an audio_graph of narration placements only');
+  }
+  const files = narrationFiles(nar);
+  await measureStretchesAtOnce(nar, files);
+  const base = join(T, 'sound-only-base.wav');
+  ff(['-f', 'lavfi', '-t', String(round3(Number(edl.sound_seconds))), '-i', 'anullsrc=r=48000:cl=stereo', base], 'sound-only silence');
+  const { narInputs, filter } = narrationGraph(nar, files);
+  ff(['-i', base, ...narInputs, '-filter_complex', filter, '-map', '[a]', '-c:a', 'flac', '-ar', '48000', '-ac', '2', OUT], 'sound-only mix');
+  console.log(JSON.stringify({ result: { sound_only: true, seconds: Number(edl.sound_seconds), placements: nar.length } }));
+  process.exit(0);
+}
 if (edl.master_loudnorm_linear === true && typeof edl.master_loudnorm === 'number' && Array.isArray(audio.narration) && audio.narration.length > 0
   && !audio.music_bed && !audio.replace_audio && audio.narration.every((n) => n.artifact)
   && edl.spine.segments.every((sg) => sg.kind === 'clip' && (sg.muted === true || sg.still) && splitEditOffset(sg) === null)) {
@@ -2605,7 +2652,7 @@ if (textOverlays.length > 0) {
       y_expr: yNorm ? undefined : (tYe ? `(${tYe})*h-text_h/2` : undefined),
       x_norm_expr: xNorm ?? undefined,
       y_norm_expr: yNorm ?? undefined,
-    }, H);
+    }, H, SAFE);
     // Alpha is ONE piecewiseExpr path: an explicit alpha envelope, else fade_in/fade_out expanded to
     // a trapezoid envelope (0->1 over fade_in, hold, 1->0 over fade_out), else full opacity (no alpha).
     const fi = Number.isFinite(o.fade_in) && o.fade_in > 0 ? o.fade_in : 0;
@@ -2668,8 +2715,11 @@ if (imageOverlays.length > 0) {
     // become the normalized-track expression centered on the overlay (`*W-w/2`). Else a static expr.
     const txExpr = o.track ? trackNormExpr(o.track, 'x') : null;
     const tyExpr = o.track ? trackNormExpr(o.track, 'y') : null;
-    const x = txExpr ? `(${txExpr})*W-w/2` : (o.x !== undefined && o.x !== null ? String(o.x) : '(W-w)/2');
-    const y = tyExpr ? `(${tyExpr})*H-h/2` : (o.y !== undefined && o.y !== null ? String(o.y) : '(H-h)/2');
+    const xAsked = txExpr ? `(${txExpr})*W-w/2` : (o.x !== undefined && o.x !== null ? String(o.x) : '(W-w)/2');
+    const yAsked = tyExpr ? `(${tyExpr})*H-h/2` : (o.y !== undefined && o.y !== null ? String(o.y) : '(H-h)/2');
+    // held inside the safe zone: an image asked for under the platforms' interface is moved just far enough to clear it
+    const x = SAFE ? heldInside(xAsked, SAFE.x0, SAFE.x1, 'w') : xAsked;
+    const y = SAFE ? heldInside(yAsked, SAFE.y0, SAFE.y1, 'h') : yAsked;
     const start = Number.isFinite(o.start) ? Math.max(0, o.start) : 0;
     const end = Number.isFinite(o.end) ? o.end : 1e9;
     const out = i === imageOverlays.length - 1 ? '[ov]' : `[b${i}]`;
@@ -2689,8 +2739,14 @@ const videoOverlays = (batch.kind === 'video' ? batch.items : [])
 if (videoOverlays.length > 0) {
   const vided = join(T, `vided-${batchIndex}.mp4`);
   // The overlay graph over `mixed`, every input read from `shift` seconds on (a chunk of the picture) and every gate moved by it.
-  const overlayGraph = (shift) => {
+  // `lead` (seconds, a slice only): each overlay is read that much earlier and its clock moved back by it, so the overlay filter
+  // already holds an overlay frame when the slice's first picture frame arrives, and every later frame pairs as in one pass
+  // (Dec 8 2026: an overlay read from the slice's own start began just after the picture's first frame, and the first frame of
+  // every slice after the first came out with no overlay: a caption blank for one frame at 24.27 s of a 1092-frame cut).
+  const overlayGraph = (shift, lead = 0) => {
   const seekArgs = shift > 0 ? ['-ss', String(round3(shift))] : [];
+  const overlaySeek = shift > 0 ? ['-ss', String(round3(Math.max(0, shift - lead)))] : [];
+  const leadBack = shift > 0 ? round3(shift) - round3(Math.max(0, shift - lead)) : 0;
   const inputs = [...seekArgs, '-i', mixed];
   const chains = [];
   let cur = '0:v';
@@ -2700,7 +2756,7 @@ if (videoOverlays.length > 0) {
     const timedSource = o.in !== undefined || o.out !== undefined;
     if (timedSource && (!Number.isFinite(o.in) || !Number.isFinite(o.out) || o.in < 0 || o.out <= o.in)) throw Error('A video overlay needs valid source in/out points.');
     const trimArgs = timedSource ? ['-ss', String(o.in), '-t', String(o.out - o.in)] : [];
-    inputs.push(...(timedSource ? trimArgs : seekArgs), '-i', src);
+    inputs.push(...(timedSource ? trimArgs : overlaySeek), '-i', src);
     const srcIdx = inIdx++;
     // ALPHA SOURCE: three ways to make the overlay transparent, all producing the same rgba.
     //  1. a MATTE video (grayscale alpha from segmentation or any producer): alphamerge the matte
@@ -2713,7 +2769,7 @@ if (videoOverlays.length > 0) {
     // A `matte` producer key (e.g. 'person') generates the matte from the source at render time.
     if (!matteSrc && typeof o.matte === 'string' && o.matte.trim()) matteSrc = matteProduce(src, o.matte.trim());
     if (matteSrc) {
-      inputs.push(...(timedSource ? trimArgs : seekArgs), '-i', matteSrc);
+      inputs.push(...(timedSource ? trimArgs : overlaySeek), '-i', matteSrc);
       const matteIdx = inIdx++;
       chains.push(`[${srcIdx}:v]format=rgba[bsrc${i}]`);
       chains.push(`[${matteIdx}:v]format=gray[bmat${i}]`);
@@ -2733,6 +2789,7 @@ if (videoOverlays.length > 0) {
     // scale / opacity / fades on the keyed (rgba) source
     const post = [];
     if (timedSource) post.push(`setpts=PTS-STARTPTS+${Number.isFinite(o.start) ? Math.max(0, o.start) : 0}/TB`);
+    else if (leadBack > 0) post.push(`setpts=PTS-${leadBack}/TB`);
     if (blendMode) post.push(`scale=${W}:${H}`);
     else if (Number.isFinite(o.width)) post.push(`scale=${Math.round(o.width)}:-1`);
     else if (Number.isFinite(o.scale) && o.scale > 0) post.push(`scale=iw*${o.scale}:-1`);
@@ -2773,10 +2830,11 @@ if (videoOverlays.length > 0) {
       const frames = Math.min(per, totalFrames - first);
       const part = join(T, `vided-${batchIndex}-part${k}.mp4`);
       parts[k] = part;
-      const { inputs: ins, chains: ch } = overlayGraph(first / fpsNum);
+      // each overlay of a slice is read one frame early (see overlayGraph's lead), so the slice's first frame has its overlay
+      const { inputs: ins, chains: ch } = overlayGraph(first / fpsNum, 1 / fpsNum);
       const argv = ['-hide_banner', '-loglevel', 'error', '-y', ...DET_FILTER_ARGS, ...withReconnect([...ins, '-filter_complex', ch.join(';'), '-map', '[vov]',
         '-frames:v', String(frames), '-an', ...V, part])];
-      const child = spawn('ffmpeg', argv, { stdio: ['ignore', 'ignore', 'pipe'] });
+      const child = spawn(FFMPEG, argv, { stdio: ['ignore', 'ignore', 'pipe'] });
       let err = '';
       child.stderr.on('data', (d) => { err += d; });
       child.on('close', (code) => (code === 0 ? resolve() : reject(new Error(`[video.compose] ffmpeg failed at video overlays slice ${k}: ${err.slice(-400)}`))));
@@ -2914,7 +2972,7 @@ if (adjustmentLayers.length > 0) {
 // The integrated loudness (LUFS) and true peak (dBTP) of a file's sound as ebur128 measures them on the decoded, encoded audio.
 function loudnessOf(file) {
   const startedMs = Date.now();
-  const run = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-i', file, '-vn', '-af', 'ebur128=peak=true', '-f', 'null', '-'], { encoding: 'utf8', maxBuffer: 1 << 26 });
+  const run = spawnSync(FFMPEG, ['-hide_banner', '-nostats', '-i', file, '-vn', '-af', 'ebur128=peak=true', '-f', 'null', '-'], { encoding: 'utf8', maxBuffer: 1 << 26 });
   const said = run.stderr ?? '';
   const summary = said.slice(said.lastIndexOf('Summary:'));
   const value = label => { const m = summary.match(new RegExp(`${label}:\\s+(-?[\\d.]+|-inf)`)); return m ? (m[1] === '-inf' ? -Infinity : Number(m[1])) : NaN; };
@@ -3133,6 +3191,8 @@ writeFileSync(args.get('result') ?? `${OUT}.result.json`, JSON.stringify(result)
 //       compositor has checked that every cell still comes out the same length, which
 //       keeps the stack from desyncing. Identity when absent.
 
+import { heldInside } from './safe-zone.mjs';
+
 /**
  * Build the video filter graph for a split.
  * @param {{count:number, layout?:string, weights?:number[], width:number, height:number, fps:string|number, speed?:number, sources?:SourceTransform[], pixelFormat?:string}} spec
@@ -3284,7 +3344,9 @@ function safeColor(value, fallback) {
   return typeof value === 'string' && /^#?[0-9a-zA-Z]+(@[0-9.]+)?$/.test(value) ? value : fallback;
 }
 
-function drawtextFilter(label, ch) {
+// `zone` (a full-frame text only, safe-zone.mjs): the rectangle the text box is held inside, or null; a split cell's own label is
+// drawn at the cell's size and takes none.
+function drawtextFilter(label, ch, zone = null) {
   const pad = Number.isFinite(label.pad) ? Math.max(0, Math.round(label.pad)) : Math.round(ch * 0.03);
   // Size is bounded to [8, ch]: a caption can never be smaller than legible nor taller
   // than the frame (a NaN/negative/absurd DATA value can't corrupt the graph or explode).
@@ -3309,12 +3371,14 @@ function drawtextFilter(label, ch) {
   // envelope) that rides the SAME pad->pixel mapping as a static x/y, so the pad math stays in one place.
   const mapX = (e) => `${pad}+(w-text_w-${2 * pad})*(${e})`;
   const mapY = (e) => `${pad}+(h-text_h-${2 * pad})*(${e})`;
-  const x = typeof label.x_expr === 'string' && label.x_expr ? label.x_expr
+  const xAsked = typeof label.x_expr === 'string' && label.x_expr ? label.x_expr
     : typeof label.x_norm_expr === 'string' && label.x_norm_expr ? mapX(label.x_norm_expr)
     : mapX(String(fx));
-  const y = typeof label.y_expr === 'string' && label.y_expr ? label.y_expr
+  const yAsked = typeof label.y_expr === 'string' && label.y_expr ? label.y_expr
     : typeof label.y_norm_expr === 'string' && label.y_norm_expr ? mapY(label.y_norm_expr)
     : mapY(String(fy));
+  const x = zone ? heldInside(xAsked, zone.x0, zone.x1, 'text_w') : xAsked;
+  const y = zone ? heldInside(yAsked, zone.y0, zone.y1, 'text_h') : yAsked;
   const parts = [
     `textfile='${label.textfile}'`,
     'expansion=none',

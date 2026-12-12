@@ -29,9 +29,7 @@ class KineticContrast(Base):
     BOX = [{'id': 'q', 't0': 0.0, 'box': [210, 310, 690, 390]}]
 
     def test_the_string_is_linted_and_the_block_is_read_from_the_timeline(self):
-        for kind in ('box_j', 'box_k'):
-            self.assertIn(kind, limits()['text']['fields'])
-            self.assertIn(kind, limits()['text']['timeline_box_types'])
+        self.assertNotIn('timeline_box_types', limits()['text'], 'where an event is drawn is read from the timeline, never from a list of types')
         self.assertEqual(len(text.strings(self.ctx((255, 255, 255), self.BOX))), 1)
         self.assertEqual(len(text._direct_boxes(self.ctx((255, 255, 255), self.BOX))), 1)
 
@@ -56,7 +54,8 @@ class KineticContrast(Base):
         self.assertTrue(all(t <= 1.0 + 1e-6 for t in replaced), replaced)
         alone = self.contrast_times([{'id': 'q', 't0': 0.0, 'box': [210, 310, 690, 390]}])
         self.assertGreaterEqual(max(alone), 1.5)
-        self.assertEqual(text._box_spans(self.ctx((0, 0, 0), self.BOX), 'q')[0][1:], (0.0, None))
+        c = self.ctx((0, 0, 0), self.BOX)
+        self.assertEqual(text._box_spans(c, 'q', text._boxes_by_event(c))[0][1:], (0.0, None))
 
     def test_no_recorded_box_means_nothing_is_measured_not_a_pass_by_guess(self):
         c = self.ctx((0, 0, 0), [])

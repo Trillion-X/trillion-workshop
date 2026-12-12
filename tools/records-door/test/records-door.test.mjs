@@ -493,28 +493,19 @@ test('a throttled door (429) is asked again with the same key after a jittered w
   } finally { await door.close(); }
 });
 
+// A read is asked again at the dispatch limit; an effect is not (test/original-result.test.mjs).
 test('a door at its dispatch limit (503) is asked again after a jittered wait, not on a fixed schedule', async () => {
-  const door = await startFakeDoor({ rights: [{ kind: 'note', operations: ALL }], busyFirst: 3, eventStream: true });
+  const door = await startFakeDoor({ rights: [{ kind: 'note', operations: ALL }], records: [{ id: 'note:a', type: 'note', value: { n: 1 } }], busyFirst: 3, eventStream: true });
   const waits = [];
   try {
     const client = openRecordsDoor({ descriptor: door.descriptor, wait: ms => { waits.push(ms); return Promise.resolve(); } });
-    await client.write([{ id: 'note:a', type: 'note', value: { n: 1 } }], { key: 'write-note-busy-jitter' });
+    assert.deepEqual(await client.read('note', 'note:a'), { n: 1 });
     assert.equal(waits.length, 3, 'three busy answers, three waits');
     assert.notDeepEqual(waits, [200, 400, 800], 'the waits are jittered, not the fixed 200, 400, 800 schedule');
     for (const ms of waits) assert.ok(ms > 0 && ms <= 30000, `each wait is bounded: ${ms}`);
   } finally { await door.close(); }
 });
 
-test('a busy account is asked again, and the same write key answers the saved receipt', async () => {
-  const door = await startFakeDoor({ rights: [{ kind: 'note', operations: ALL }], busyFirst: 2, eventStream: true });
-  try {
-    const client = openRecordsDoor({ descriptor: door.descriptor, wait: noWait });
-    const first = await client.write([{ id: 'note:a', type: 'note', value: { n: 1 } }], { key: 'write-note-a' });
-    const again = await client.write([{ id: 'note:a', type: 'note', value: { n: 1 } }], { key: 'write-note-a' });
-    assert.deepEqual(again, first);
-    assert.equal(door.calls.filter(call => call.key === 'write-note-a').length, 4, 'two busy answers, then the write, then the repeat');
-  } finally { await door.close(); }
-});
 
 test('an explicitly not-started busy account is asked again with the same write key and body', async () => {
   const door = await startFakeDoor({ rights: [{ kind: 'note', operations: ALL }], eventStream: true });
@@ -585,14 +576,6 @@ test('a busy write the engine answers as its source unavailable, before anything
   } finally { await door.close(); }
 });
 
-test('a write whose outcome is unknown is sent again with the same key and answers the receipt it made', async () => {
-  const door = await startFakeDoor({ rights: [{ kind: 'note', operations: ALL }], unknownFirst: 1 });
-  try {
-    const client = openRecordsDoor({ descriptor: door.descriptor, wait: noWait });
-    assert.deepEqual(await client.write([{ id: 'note:u', type: 'note', value: { n: 1 } }], { key: 'write-note-u' }), { changed: 1, write_count: 1 });
-    assert.deepEqual(door.calls.map(call => call.key), ['write-note-u', 'write-note-u']);
-  } finally { await door.close(); }
-});
 
 test('a record too big for one message is read as pages of its own bytes, joined and checked against its BLAKE3', async () => {
   const long = { id: 'note:long', type: 'note', value: { words: 'flour, water, salt and time; '.repeat(40) } };

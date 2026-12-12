@@ -310,9 +310,10 @@ function useReveals(actions: GuideAction[] = []) {
   return { reveal, keepFor, hide };
 }
 
-const BUTTON_VARIANT: Record<string, 'default' | 'outline' | 'ghost' | 'destructive-outline'> = { primary: 'default', quiet: 'outline', danger: 'destructive-outline', plain: 'ghost', 'plain-danger': 'ghost' };
+const BUTTON_VARIANT: Record<string, 'default' | 'outline' | 'ghost' | 'destructive-outline' | 'danger-hover'> = { primary: 'default', quiet: 'outline', danger: 'destructive-outline', plain: 'ghost', 'plain-danger': 'ghost', 'danger-hover': 'danger-hover' };
+const isDestructive = (tone?: string) => tone === 'danger' || tone === 'plain-danger' || tone === 'danger-hover';
 // The yes of a confirm wears red only when the action itself is destructive; confirming any other change is the strong action.
-const confirmTone = (tone?: string) => (tone === 'danger' || tone === 'plain-danger' ? 'danger' : 'primary');
+const confirmTone = (tone?: string) => isDestructive(tone) ? 'danger' : 'primary';
 
 function Status({ status, className }: { status: { label: string; tone?: GuideTone }; className: string }) {
   const tone = status.tone ?? 'quiet';
@@ -1021,7 +1022,7 @@ function catalogActions(rows: GuideRow[], onAction: GuideActionHandler, openRow:
       id: `guide-action:${label}`,
       label,
       icon: first.icon ?? (first.href ? 'ExternalLink' : 'ArrowRight'),
-      tone: first.tone === 'danger' || first.tone === 'plain-danger' ? 'destructive' : undefined,
+      tone: isDestructive(first.tone) ? 'destructive' : undefined,
       lead: true,
       appliesTo: (row: GuideRow) => Boolean(actionOf(row)),
       run: (ids: string[]) => {

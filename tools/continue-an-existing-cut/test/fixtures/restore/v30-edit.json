@@ -1,0 +1,1323 @@
+{
+  "encode": {
+    "width": 1080,
+    "height": 1920,
+    "fps": "30/1",
+    "audio_bitrate": "192k",
+    "video_encoder": "h264_videotoolbox",
+    "deterministic": false,
+    "target_bitrate": "40M"
+  },
+  "spine": {
+    "segments": [
+      {
+        "id": "v23-opening-a:stacked",
+        "kind": "split",
+        "layout": "v",
+        "duration": 3,
+        "sources": [
+          {
+            "source": "/Users/brianakhtar/dev/ai-command-center/.git/scratch/v25-edit-1796769923/img-2867-26.5-29.5-bt709.mp4",
+            "identity": "1f:0acc0394287525acdd9362c5f3bec7d76f0f6fd7cf041b55c655566b600d0214",
+            "in": 1.05,
+            "out": 2.55,
+            "crop": {
+              "w": 855,
+              "h": 760,
+              "x": 572,
+              "y": 300
+            },
+            "grade": "hue=h=12,hue=s=0"
+          },
+          {
+            "source": "assets/generated/v23/crop-opening.mp4",
+            "in": 0.4,
+            "out": 1.9,
+            "crop": {
+              "w": 1080,
+              "h": 960,
+              "x": 0,
+              "y": 520
+            },
+            "grade": "format=gbrp16le,lut3d=file=src/rebuild/continued-original/grade/00.before-look.cube,lut3d=file=src/rebuild/continued-original/grade/original-final.cube,lut3d=file=src/rebuild/continued-original/grade/00.cube,lut3d=file=src/rebuild/ep1-v23/grade/current-green-balance.cube"
+          }
+        ],
+        "stacked_on": "v23-opening-a",
+        "muted": true,
+        "frames": 90,
+        "speed": 0.5
+      },
+      {
+        "id": "v23-opening-a:after",
+        "kind": "clip",
+        "source": "assets/generated/v23/crop-opening.mp4",
+        "in": 1.9,
+        "out": 3.9666667,
+        "frames": 62,
+        "muted": true,
+        "framing": {
+          "layout": "crop-to-fill",
+          "scope": "window",
+          "recording": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "source_in": 69.4,
+          "source_crop_px": [
+            590,
+            0,
+            608,
+            1080
+          ],
+          "why": "The actual used swing window was measured independently at every output frame; the portrait asset retains the player and swing with the unchanged four-percent crop margin. It does not inherit the superseded walk-in anchor.",
+          "geometry_evidence": "src/rebuild/ep1-v23/evidence/corrected-crop-geometry.json"
+        },
+        "reframe": {
+          "aspect_w": 1080,
+          "aspect_h": 1920
+        },
+        "grade": "format=gbrp16le,lut3d=file=src/rebuild/continued-original/grade/00.before-look.cube,lut3d=file=src/rebuild/continued-original/grade/original-final.cube,lut3d=file=src/rebuild/continued-original/grade/00.cube,lut3d=file=src/rebuild/ep1-v23/grade/current-green-balance.cube",
+        "transfer": "s-log3",
+        "gamut": "s-gamut3.cine",
+        "matrix": "bt709",
+        "range": "tv",
+        "bits": 8
+      },
+      {
+        "id": "v23-opening-b",
+        "kind": "clip",
+        "source": "assets/generated/v23/crop-07b.mp4",
+        "in": 0.6666667,
+        "out": 2.4,
+        "frames": 52,
+        "muted": true,
+        "framing": {
+          "layout": "crop-to-fill",
+          "scope": "window",
+          "recording": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "source_in": 112.2,
+          "source_crop_px": [
+            578,
+            0,
+            608,
+            1080
+          ],
+          "why": "The actual used swing window was measured independently at every output frame; the portrait asset retains the player and swing with the unchanged four-percent crop margin. It does not inherit the superseded walk-in anchor.",
+          "geometry_evidence": "src/rebuild/ep1-v23/evidence/corrected-crop-geometry.json"
+        },
+        "reframe": {
+          "aspect_w": 1080,
+          "aspect_h": 1920
+        },
+        "grade": "format=gbrp16le,lut3d=file=src/rebuild/continued-original/grade/00.before-look.cube,lut3d=file=src/rebuild/continued-original/grade/original-final.cube,lut3d=file=src/rebuild/continued-original/grade/00.cube,lut3d=file=src/rebuild/ep1-v23/grade/current-green-balance.cube",
+        "transfer": "s-log3",
+        "gamut": "s-gamut3.cine",
+        "matrix": "bt709",
+        "range": "tv",
+        "bits": 8
+      },
+      {
+        "id": "02:before",
+        "kind": "clip",
+        "source": "assets/generated/continued-original/clean-comparison.mp4",
+        "in": 0,
+        "out": 2.9,
+        "frames": 87,
+        "muted": true,
+        "reframe": {
+          "fill_dim": 0.45,
+          "fill_blur": 40,
+          "fill_mode": "blur"
+        },
+        "bits": 8
+      },
+      {
+        "id": "02:cut-away",
+        "kind": "clip",
+        "source": "assets/generated/continued-original/clean-comparison.mp4",
+        "in": 2.9,
+        "out": 5.033333333333333,
+        "frames": 64,
+        "muted": true,
+        "reframe": {
+          "fill_dim": 0.45,
+          "fill_blur": 40,
+          "fill_mode": "blur"
+        },
+        "bits": 8,
+        "crop": {
+          "w": 1080,
+          "h": 960,
+          "x": 0,
+          "y": 960
+        }
+      },
+      {
+        "id": "03:before",
+        "kind": "clip",
+        "source": "/Users/brianakhtar/dev/ai-command-center/.git/scratch/v25-edit-1796769923/out-26/crop-03-whole.mp4",
+        "in": 0,
+        "out": 4.433333333333334,
+        "frames": 133,
+        "muted": true,
+        "framing": {
+          "layout": "crop-to-fill",
+          "scope": "window",
+          "recording": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "source_in": 12.055,
+          "source_crop_px": [
+            648,
+            0,
+            608,
+            1080
+          ],
+          "why": "The actual used swing window was measured independently at every output frame; the portrait asset retains the player and swing with the unchanged four-percent crop margin. It does not inherit the superseded walk-in anchor.",
+          "geometry_evidence": "src/rebuild/ep1-v23/evidence/corrected-crop-geometry.json"
+        },
+        "reframe": {
+          "aspect_w": 1080,
+          "aspect_h": 1920
+        },
+        "grade": "format=gbrp16le,lut3d=file=src/rebuild/continued-original/grade/00.before-look.cube,lut3d=file=src/rebuild/continued-original/grade/original-final.cube,lut3d=file=src/rebuild/continued-original/grade/00.cube,lut3d=file=src/rebuild/ep1-v23/grade/current-green-balance.cube",
+        "transfer": "s-log3",
+        "gamut": "s-gamut3.cine",
+        "matrix": "bt709",
+        "range": "tv",
+        "bits": 8
+      },
+      {
+        "id": "05:after",
+        "kind": "clip",
+        "source": "/Users/brianakhtar/dev/ai-command-center/.git/scratch/v25-edit-1796769923/out-26/crop-05-whole.mp4",
+        "in": 0.3,
+        "out": 7.9,
+        "frames": 228,
+        "muted": true,
+        "framing": {
+          "layout": "crop-to-fill",
+          "scope": "window",
+          "recording": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "source_in": 19.3,
+          "source_crop_px": [
+            648,
+            0,
+            608,
+            1080
+          ],
+          "why": "The actual used swing window was measured independently at every output frame; the portrait asset retains the player and swing with the unchanged four-percent crop margin. It does not inherit the superseded walk-in anchor.",
+          "geometry_evidence": "src/rebuild/ep1-v23/evidence/corrected-crop-geometry.json"
+        },
+        "reframe": {
+          "aspect_w": 1080,
+          "aspect_h": 1920
+        },
+        "grade": "format=gbrp16le,lut3d=file=src/rebuild/continued-original/grade/00.before-look.cube,lut3d=file=src/rebuild/continued-original/grade/original-final.cube,lut3d=file=src/rebuild/continued-original/grade/00.cube,lut3d=file=src/rebuild/ep1-v23/grade/current-green-balance.cube",
+        "transfer": "s-log3",
+        "gamut": "s-gamut3.cine",
+        "matrix": "bt709",
+        "range": "tv",
+        "bits": 8
+      },
+      {
+        "id": "06",
+        "kind": "clip",
+        "source": "assets/generated/v23/crop-06.mp4",
+        "in": 0,
+        "out": 5.13333333,
+        "frames": 154,
+        "muted": true,
+        "framing": {
+          "layout": "crop-to-fill",
+          "scope": "window",
+          "recording": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "source_in": 28.075,
+          "source_crop_px": [
+            648,
+            0,
+            608,
+            1080
+          ],
+          "why": "The actual used swing window was measured independently at every output frame; the portrait asset retains the player and swing with the unchanged four-percent crop margin. It does not inherit the superseded walk-in anchor.",
+          "geometry_evidence": "src/rebuild/ep1-v23/evidence/corrected-crop-geometry.json"
+        },
+        "reframe": {
+          "aspect_w": 1080,
+          "aspect_h": 1920
+        },
+        "grade": "format=gbrp16le,lut3d=file=src/rebuild/continued-original/grade/00.before-look.cube,lut3d=file=src/rebuild/continued-original/grade/original-final.cube,lut3d=file=src/rebuild/continued-original/grade/00.cube,lut3d=file=src/rebuild/ep1-v23/grade/current-green-balance.cube",
+        "transfer": "s-log3",
+        "gamut": "s-gamut3.cine",
+        "matrix": "bt709",
+        "range": "tv",
+        "bits": 8
+      },
+      {
+        "id": "07",
+        "kind": "clip",
+        "source": "assets/generated/v23/crop-07.mp4",
+        "in": 0,
+        "out": 2.4,
+        "frames": 72,
+        "muted": true,
+        "framing": {
+          "layout": "crop-to-fill",
+          "scope": "window",
+          "recording": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "source_in": 18.5,
+          "source_crop_px": [
+            648,
+            0,
+            608,
+            1080
+          ],
+          "why": "The actual used swing window was measured independently at every output frame; the portrait asset retains the player and swing with the unchanged four-percent crop margin. It does not inherit the superseded walk-in anchor.",
+          "geometry_evidence": "src/rebuild/ep1-v23/evidence/corrected-crop-geometry.json"
+        },
+        "reframe": {
+          "aspect_w": 1080,
+          "aspect_h": 1920
+        },
+        "grade": "format=gbrp16le,lut3d=file=src/rebuild/continued-original/grade/00.before-look.cube,lut3d=file=src/rebuild/continued-original/grade/original-final.cube,lut3d=file=src/rebuild/continued-original/grade/00.cube,lut3d=file=src/rebuild/ep1-v23/grade/current-green-balance.cube",
+        "transfer": "s-log3",
+        "gamut": "s-gamut3.cine",
+        "matrix": "bt709",
+        "range": "tv",
+        "bits": 8
+      },
+      {
+        "id": "07b",
+        "kind": "clip",
+        "source": "assets/generated/v23/crop-07b-deblocked.mp4",
+        "in": 0,
+        "out": 2.1,
+        "frames": 63,
+        "muted": true,
+        "framing": {
+          "layout": "crop-to-fill",
+          "scope": "window",
+          "recording": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "source_in": 112.2,
+          "source_crop_px": [
+            578,
+            0,
+            608,
+            1080
+          ],
+          "why": "The actual used swing window was measured independently at every output frame; the portrait asset retains the player and swing with the unchanged four-percent crop margin. It does not inherit the superseded walk-in anchor.",
+          "geometry_evidence": "src/rebuild/ep1-v23/evidence/corrected-crop-geometry.json"
+        },
+        "reframe": {
+          "aspect_w": 1080,
+          "aspect_h": 1920
+        },
+        "grade": "format=gbrp16le,lut3d=file=src/rebuild/continued-original/grade/00.before-look.cube,lut3d=file=src/rebuild/continued-original/grade/original-final.cube,lut3d=file=src/rebuild/continued-original/grade/00.cube,lut3d=file=src/rebuild/ep1-v23/grade/current-green-balance.cube",
+        "transfer": "s-log3",
+        "gamut": "s-gamut3.cine",
+        "matrix": "bt709",
+        "range": "tv",
+        "bits": 8
+      }
+    ]
+  },
+  "audio_graph": {
+    "narration": [
+      {
+        "artifact": "/Users/brianakhtar/dev/ai-command-center/.git/scratch/v25-edit-1796769923/assets/generated/ming/said-line-1-8d71b59b.wav",
+        "start": 0.12,
+        "level": {
+          "lufs": -16,
+          "gain_db": [
+            -12,
+            14
+          ],
+          "tolerance_lu": 1
+        },
+        "name": "Do you swing super hard and not get a lot of power?",
+        "audio_filters": "alimiter=limit=0.79:level=false",
+        "artifact_identity": "1f:8d71b59b0ae81bb0fe64f39bfe69b67beb2d8e51d0da6c8dab49d3f0cb365f4d",
+        "in": 0.15,
+        "out": 2.96
+      },
+      {
+        "artifact": "/Users/brianakhtar/dev/ai-command-center/.git/scratch/v25-edit-1796769923/assets/generated/ming/said-line-2-e9050f94.wav",
+        "start": 3,
+        "level": {
+          "lufs": -16,
+          "gain_db": [
+            -12,
+            14
+          ],
+          "tolerance_lu": 1
+        },
+        "name": "How I hit effortlessly powerful forehands. Part 1.",
+        "audio_filters": "alimiter=limit=0.79:level=false",
+        "artifact_identity": "1f:e9050f94ac64bc063366c3acc12cf757d6cfa69540c3422f12c3fe97300e6b54",
+        "in": 0.27,
+        "out": 4
+      },
+      {
+        "artifact": "/Users/brianakhtar/dev/ai-command-center/.git/scratch/v25-edit-1796769923/voice/ming-federer-line.wav",
+        "start": 6.8,
+        "level": {
+          "lufs": -16,
+          "gain_db": [
+            -12,
+            14
+          ],
+          "tolerance_lu": 1
+        },
+        "name": "Look at Federer up top, his arm gets pulled by the hips and what I really feel is",
+        "audio_filters": "alimiter=limit=0.79:level=false",
+        "artifact_identity": "1f:ca8b815920ce16ca9622202806c6e21c1154324d906727f82557c653f58a3841"
+      },
+      {
+        "artifact": "assets/imported/continued-original/original-comparison.mp4",
+        "start": 6.8,
+        "in": 0,
+        "out": 4.7,
+        "fade_in": 0.04,
+        "fade_out": 0.06,
+        "audio_filters": "volume=volume=0.1259:enable='between(t,0,4.400)'"
+      },
+      {
+        "artifact": "/Users/brianakhtar/dev/ai-command-center/.git/scratch/v25-edit-1796769923/assets/imported/continued-original/audio/C2979_12.20_16.65.wav",
+        "start": 11.8333,
+        "fade_in": 0.04,
+        "fade_out": 0.06,
+        "level": {
+          "lufs": -16,
+          "gain_db": [
+            -12,
+            14
+          ],
+          "tolerance_lu": 1
+        },
+        "name": "hips tug, the arm, the arm tugs, the racket tip, and the racket tip drags",
+        "audio_filters": "alimiter=limit=0.79:level=false",
+        "recording": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 12.055
+        },
+        "artifact_identity": "1f:417fa2f615f221e400d161a5e8005fd68409d9e28480869f732844c754036618",
+        "in": 0.005,
+        "out": 4.42
+      },
+      {
+        "artifact": "/Users/brianakhtar/dev/ai-command-center/.git/scratch/v25-edit-1796769923/assets/imported/continued-original/audio/C2979_19.45_26.95.wav",
+        "start": 16.2667,
+        "fade_in": 0.04,
+        "fade_out": 0.15,
+        "level": {
+          "lufs": -16,
+          "gain_db": [
+            -12,
+            14
+          ],
+          "tolerance_lu": 1
+        },
+        "name": "so then in the forward swing, the arm is going to come a little bit with the hips",
+        "audio_filters": "alimiter=limit=0.79:level=false",
+        "recording": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 19.3
+        },
+        "artifact_identity": "1f:34fc76359ce82c1b56d2fcebf5e0155e9025ecf18734c3299a5a2b158616690f",
+        "in": 0.3,
+        "out": 7.8
+      },
+      {
+        "artifact": "/Users/brianakhtar/dev/ai-command-center/.git/scratch/v25-edit-1796769923/assets/imported/continued-original/audio/C2979_28.15_33.05.wav",
+        "start": 24.09,
+        "fade_in": 0.15,
+        "fade_out": 0.06,
+        "level": {
+          "lufs": -16,
+          "gain_db": [
+            -12,
+            14
+          ],
+          "tolerance_lu": 1
+        },
+        "name": "before it hits the ball, and that is going to give it that nice extra whippy looking effect",
+        "audio_filters": "alimiter=limit=0.79:level=false,afade=t=out:st=4.738:d=0.100:curve=qsin",
+        "recording": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 28
+        },
+        "artifact_identity": "1f:10536c613cf3420cafba846cf4c8d868df88580034849b4869270ba69017a41f",
+        "in": 0.3,
+        "out": 4.56
+      },
+      {
+        "artifact": "/Users/brianakhtar/dev/ai-command-center/.git/scratch/v25-edit-1796769923/voice/ming-follow-line.wav",
+        "start": 29,
+        "level": {
+          "lufs": -16,
+          "gain_db": [
+            -12,
+            14
+          ],
+          "tolerance_lu": 1
+        },
+        "name": "Follow for part 2 if you want to learn more about how I hit effortlessly powerful forehands.",
+        "audio_filters": "alimiter=limit=0.79:level=false,afade=t=in:st=0.220:d=0.100:curve=qsin",
+        "artifact_identity": "1f:3ec16938d8ddae9c273d9865a69f1d0cb96c81e264c3f9c217384a5949699bf8"
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 23.7917,
+        "in": 10.51,
+        "out": 11.21,
+        "name": "room bridge at 30.692 s, from C2979, piece 1 of 11",
+        "audio_filters": "volume=30.231dB,afade=t=in:d=0.15:curve=qsin,afade=t=out:st=0.62:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 10.51,
+          "out": 11.21
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 24.4117,
+        "in": 56.88,
+        "out": 57.55,
+        "name": "room bridge at 30.692 s, from C2979, piece 2 of 11",
+        "audio_filters": "volume=28.971dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.59:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 56.88,
+          "out": 57.55
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 25.0017,
+        "in": 188.19,
+        "out": 188.85,
+        "name": "room bridge at 30.692 s, from C2979, piece 3 of 11",
+        "audio_filters": "volume=27.661dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.58:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 188.19,
+          "out": 188.85
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 25.5817,
+        "in": 0,
+        "out": 0.59,
+        "name": "room bridge at 30.692 s, from C2979, piece 4 of 11",
+        "audio_filters": "volume=27.411dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.51:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 0,
+          "out": 0.59
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 26.0917,
+        "in": 76.76,
+        "out": 77.31,
+        "name": "room bridge at 30.692 s, from C2979, piece 5 of 11",
+        "audio_filters": "volume=28.591dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.47:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 76.76,
+          "out": 77.31
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 26.5617,
+        "in": 33.71,
+        "out": 34.24,
+        "name": "room bridge at 30.692 s, from C2979, piece 6 of 11",
+        "audio_filters": "volume=29.921dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.45:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 33.71,
+          "out": 34.24
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 27.0117,
+        "in": 70.11,
+        "out": 70.64,
+        "name": "room bridge at 30.692 s, from C2979, piece 7 of 11",
+        "audio_filters": "volume=29.691dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.45:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 70.11,
+          "out": 70.64
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 27.4617,
+        "in": 72.6,
+        "out": 73.12,
+        "name": "room bridge at 30.692 s, from C2979, piece 8 of 11",
+        "audio_filters": "volume=28.981dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.44:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 72.6,
+          "out": 73.12
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 27.9017,
+        "in": 47.05,
+        "out": 47.57,
+        "name": "room bridge at 30.692 s, from C2979, piece 9 of 11",
+        "audio_filters": "volume=28.071dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.44:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 47.05,
+          "out": 47.57
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 28.3417,
+        "in": 184.87,
+        "out": 185.36,
+        "name": "room bridge at 30.692 s, from C2979, piece 10 of 11",
+        "audio_filters": "volume=25.221dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.41:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 184.87,
+          "out": 185.36
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 28.7517,
+        "in": 7.31,
+        "out": 7.55,
+        "name": "room bridge at 30.692 s, from C2979, piece 11 of 11",
+        "audio_filters": "volume=29.501dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.18:d=0.06:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 7.31,
+          "out": 7.55
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 0,
+        "in": 10.51,
+        "out": 11.21,
+        "name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 1 of 31",
+        "audio_filters": "volume=28.544dB,afade=t=in:d=0.04:curve=qsin,afade=t=out:st=0.62:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 10.51,
+          "out": 11.21
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 0.62,
+        "in": 56.88,
+        "out": 57.55,
+        "name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 2 of 31",
+        "audio_filters": "volume=27.284dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.59:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 56.88,
+          "out": 57.55
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 1.21,
+        "in": 188.19,
+        "out": 188.85,
+        "name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 3 of 31",
+        "audio_filters": "volume=25.974dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.58:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 188.19,
+          "out": 188.85
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 1.79,
+        "in": 0,
+        "out": 0.59,
+        "name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 4 of 31",
+        "audio_filters": "volume=25.724dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.51:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 0,
+          "out": 0.59
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 2.3,
+        "in": 76.76,
+        "out": 77.31,
+        "name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 5 of 31",
+        "audio_filters": "volume=26.904dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.47:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 76.76,
+          "out": 77.31
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 2.77,
+        "in": 33.71,
+        "out": 34.24,
+        "name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 6 of 31",
+        "audio_filters": "volume=28.234dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.45:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 33.71,
+          "out": 34.24
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 3.22,
+        "in": 70.11,
+        "out": 70.64,
+        "name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 7 of 31",
+        "audio_filters": "volume=28.004dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.45:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 70.11,
+          "out": 70.64
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 3.67,
+        "in": 72.6,
+        "out": 73.12,
+        "name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 8 of 31",
+        "audio_filters": "volume=27.294dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.44:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 72.6,
+          "out": 73.12
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 4.11,
+        "in": 47.05,
+        "out": 47.57,
+        "name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 9 of 31",
+        "audio_filters": "volume=26.384dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.44:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 47.05,
+          "out": 47.57
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 4.55,
+        "in": 184.87,
+        "out": 185.36,
+        "name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 10 of 31",
+        "audio_filters": "volume=23.534dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.41:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 184.87,
+          "out": 185.36
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 4.96,
+        "in": 7.31,
+        "out": 7.8,
+        "name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 11 of 31",
+        "audio_filters": "volume=27.814dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.41:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 7.31,
+          "out": 7.8
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 5.37,
+        "in": 60.19,
+        "out": 60.67,
+        "name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 12 of 31",
+        "audio_filters": "volume=27.894dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.4:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 60.19,
+          "out": 60.67
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 5.77,
+        "in": 43.71,
+        "out": 44.19,
+        "name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 13 of 31",
+        "audio_filters": "volume=28.524dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.4:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 43.71,
+          "out": 44.19
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 6.17,
+        "in": 63.52,
+        "out": 63.99,
+        "name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 14 of 31",
+        "audio_filters": "volume=25.394dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.39:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 63.52,
+          "out": 63.99
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 6.56,
+        "in": 109.87,
+        "out": 110.33,
+        "name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 15 of 31",
+        "audio_filters": "volume=27.334dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.38:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 109.87,
+          "out": 110.33
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 6.94,
+        "in": 37.13,
+        "out": 37.58,
+        "name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 16 of 31",
+        "audio_filters": "volume=28.654dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.37:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 37.13,
+          "out": 37.58
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 7.31,
+        "in": 186.77,
+        "out": 187.21,
+        "name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 17 of 31",
+        "audio_filters": "volume=26.974dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.36:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 186.77,
+          "out": 187.21
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 7.67,
+        "in": 0.74,
+        "out": 1.16,
+        "name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 18 of 31",
+        "audio_filters": "volume=26.554dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.34:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 0.74,
+          "out": 1.16
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 8.01,
+        "in": 9.63,
+        "out": 10.02,
+        "name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 19 of 31",
+        "audio_filters": "volume=24.694dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.31:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 9.63,
+          "out": 10.02
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 8.32,
+        "in": 144.8,
+        "out": 145.19,
+        "name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 20 of 31",
+        "audio_filters": "volume=26.884dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.31:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 144.8,
+          "out": 145.19
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 8.63,
+        "in": 159.68,
+        "out": 160.07,
+        "name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 21 of 31",
+        "audio_filters": "volume=25.084dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.31:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 159.68,
+          "out": 160.07
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 8.94,
+        "in": 20.46,
+        "out": 20.84,
+        "name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 22 of 31",
+        "audio_filters": "volume=28.704dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.3:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 20.46,
+          "out": 20.84
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 9.24,
+        "in": 73.45,
+        "out": 73.83,
+        "name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 23 of 31",
+        "audio_filters": "volume=27.314dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.3:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 73.45,
+          "out": 73.83
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 9.54,
+        "in": 96.75,
+        "out": 97.13,
+        "name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 24 of 31",
+        "audio_filters": "volume=25.924dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.3:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 96.75,
+          "out": 97.13
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 9.84,
+        "in": 27.69,
+        "out": 28.06,
+        "name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 25 of 31",
+        "audio_filters": "volume=28.274dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.29:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 27.69,
+          "out": 28.06
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 10.13,
+        "in": 80.26,
+        "out": 80.63,
+        "name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 26 of 31",
+        "audio_filters": "volume=24.654dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.29:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 80.26,
+          "out": 80.63
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 10.42,
+        "in": 136.36,
+        "out": 136.73,
+        "name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 27 of 31",
+        "audio_filters": "volume=25.474dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.29:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 136.36,
+          "out": 136.73
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 10.71,
+        "in": 185.98,
+        "out": 186.34,
+        "name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 28 of 31",
+        "audio_filters": "volume=25.664dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.28:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 185.98,
+          "out": 186.34
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 10.99,
+        "in": 108.3,
+        "out": 108.66,
+        "name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 29 of 31",
+        "audio_filters": "volume=24.384dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.28:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 108.3,
+          "out": 108.66
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 11.27,
+        "in": 11.45,
+        "out": 11.8,
+        "name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 30 of 31",
+        "audio_filters": "volume=24.584dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.27:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 11.45,
+          "out": 11.8
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 11.54,
+        "in": 83.56,
+        "out": 83.893,
+        "name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 31 of 31",
+        "audio_filters": "volume=25.084dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.293:d=0.04:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 83.56,
+          "out": 83.893
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 16.6083,
+        "in": 0,
+        "out": 0.284,
+        "name": "room bridge at 18.818 s, from C2979_12.20_16.65, piece 4 of 4",
+        "audio_filters": "volume=25.724dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.244:d=0.04:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 0,
+          "out": 0.284
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/audio/C2979_19.45_26.95.wav",
+        "start": 23.6167,
+        "in": 1.16,
+        "out": 1.335,
+        "name": "room bridge at 30.517 s, from C2979_19.45_26.95",
+        "level": {
+          "lufs": -16,
+          "gain_db": [
+            -12,
+            14
+          ],
+          "tolerance_lu": 1,
+          "like": {
+            "in": 0,
+            "out": 7.8
+          }
+        },
+        "audio_filters": "afade=t=in:d=0.0875:curve=qsin,afade=t=out:st=0.15:d=0.025:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 20.46,
+          "out": 20.635
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/audio/C2979_28.15_33.05.wav",
+        "start": 23.7667,
+        "in": 2.53,
+        "out": 2.705,
+        "name": "room bridge at 30.667 s, from C2979_28.15_33.05",
+        "level": {
+          "lufs": -16,
+          "gain_db": [
+            -12,
+            14
+          ],
+          "tolerance_lu": 1,
+          "like": {
+            "in": 0,
+            "out": 5.2
+          }
+        },
+        "audio_filters": "afade=t=in:d=0.025:curve=qsin,afade=t=out:st=0.0875:d=0.0875:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 30.53,
+          "out": 30.705
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 28.9317,
+        "in": 10.51,
+        "out": 11.21,
+        "name": "room bridge at 35.832 s, from C2979_28.15_33.05, piece 1 of 16",
+        "audio_filters": "volume=18.138dB,afade=t=in:d=0.06:curve=qsin,afade=t=out:st=0.62:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 10.51,
+          "out": 11.21
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 29.5517,
+        "in": 56.88,
+        "out": 57.55,
+        "name": "room bridge at 35.832 s, from C2979_28.15_33.05, piece 2 of 16",
+        "audio_filters": "volume=16.878dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.59:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 56.88,
+          "out": 57.55
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 30.1417,
+        "in": 188.19,
+        "out": 188.85,
+        "name": "room bridge at 35.832 s, from C2979_28.15_33.05, piece 3 of 16",
+        "audio_filters": "volume=15.568dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.58:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 188.19,
+          "out": 188.85
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 30.7217,
+        "in": 0,
+        "out": 0.59,
+        "name": "room bridge at 35.832 s, from C2979_28.15_33.05, piece 4 of 16",
+        "audio_filters": "volume=15.318dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.51:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 0,
+          "out": 0.59
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 31.2317,
+        "in": 76.76,
+        "out": 77.31,
+        "name": "room bridge at 35.832 s, from C2979_28.15_33.05, piece 5 of 16",
+        "audio_filters": "volume=16.498dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.47:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 76.76,
+          "out": 77.31
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 31.7017,
+        "in": 33.71,
+        "out": 34.24,
+        "name": "room bridge at 35.832 s, from C2979_28.15_33.05, piece 6 of 16",
+        "audio_filters": "volume=17.828dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.45:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 33.71,
+          "out": 34.24
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 32.1517,
+        "in": 70.11,
+        "out": 70.64,
+        "name": "room bridge at 35.832 s, from C2979_28.15_33.05, piece 7 of 16",
+        "audio_filters": "volume=17.598dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.45:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 70.11,
+          "out": 70.64
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 32.6017,
+        "in": 72.6,
+        "out": 73.12,
+        "name": "room bridge at 35.832 s, from C2979_28.15_33.05, piece 8 of 16",
+        "audio_filters": "volume=16.888dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.44:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 72.6,
+          "out": 73.12
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 33.0417,
+        "in": 47.05,
+        "out": 47.57,
+        "name": "room bridge at 35.832 s, from C2979_28.15_33.05, piece 9 of 16",
+        "audio_filters": "volume=15.978dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.44:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 47.05,
+          "out": 47.57
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 33.4817,
+        "in": 184.87,
+        "out": 185.36,
+        "name": "room bridge at 35.832 s, from C2979_28.15_33.05, piece 10 of 16",
+        "audio_filters": "volume=13.128dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.41:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 184.87,
+          "out": 185.36
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 33.8917,
+        "in": 7.31,
+        "out": 7.8,
+        "name": "room bridge at 35.832 s, from C2979_28.15_33.05, piece 11 of 16",
+        "audio_filters": "volume=17.408dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.41:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 7.31,
+          "out": 7.8
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 34.3017,
+        "in": 60.19,
+        "out": 60.67,
+        "name": "room bridge at 35.832 s, from C2979_28.15_33.05, piece 12 of 16",
+        "audio_filters": "volume=17.488dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.4:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 60.19,
+          "out": 60.67
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 34.7017,
+        "in": 43.71,
+        "out": 44.19,
+        "name": "room bridge at 35.832 s, from C2979_28.15_33.05, piece 13 of 16",
+        "audio_filters": "volume=18.118dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.4:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 43.71,
+          "out": 44.19
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 35.1017,
+        "in": 63.52,
+        "out": 63.99,
+        "name": "room bridge at 35.832 s, from C2979_28.15_33.05, piece 14 of 16",
+        "audio_filters": "volume=14.988dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.39:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 63.52,
+          "out": 63.99
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 35.4917,
+        "in": 109.87,
+        "out": 110.33,
+        "name": "room bridge at 35.832 s, from C2979_28.15_33.05, piece 15 of 16",
+        "audio_filters": "volume=16.928dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.38:d=0.08:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 109.87,
+          "out": 110.33
+        }
+      },
+      {
+        "artifact": "assets/imported/continued-original/C2979-audio.mp4",
+        "start": 35.8717,
+        "in": 37.13,
+        "out": 37.558,
+        "name": "room bridge at 35.832 s, from C2979_28.15_33.05, piece 16 of 16",
+        "audio_filters": "volume=18.248dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.368:d=0.06:curve=qsin",
+        "ambient_from": {
+          "identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+          "in": 37.13,
+          "out": 37.558
+        }
+      }
+    ]
+  },
+  "video_overlays": [
+    {
+      "source_path": "/Users/brianakhtar/dev/ethos-school-of-tennis/.git/scratch/1796865044-84914933443000-workflow_make-one-piece-edit/replayed/a942171c-zmVA5D/forward/overlay-6/drawn/overlay.mov",
+      "start": 0
+    }
+  ],
+  "master_loudnorm": -16,
+  "master_true_peak_dbfs": -2,
+  "master_loudness_range": 11,
+  "master_loudnorm_linear": true,
+  "image_overlays": [
+    {
+      "image_path": "/Users/brianakhtar/dev/ai-command-center/.git/scratch/v25-edit-1796769923/out-26/marks/cross.png",
+      "x": 60,
+      "y": 300,
+      "width": 130,
+      "start": 0,
+      "end": 3
+    },
+    {
+      "image_path": "/Users/brianakhtar/dev/ai-command-center/.git/scratch/v25-edit-1796769923/out-26/marks/check.png",
+      "x": 60,
+      "y": 1000,
+      "width": 130,
+      "start": 0,
+      "end": 3
+    }
+  ],
+  "safe_zone": {
+    "x0": 120,
+    "x1": 780,
+    "y0": 288,
+    "y1": 1130,
+    "frame": {
+      "width": 1080,
+      "height": 1920
+    },
+    "rows": [
+      "thing:trillion_x_pursuits:safe_zone:all-vertical-platforms"
+    ]
+  }
+}

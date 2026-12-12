@@ -137,7 +137,8 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(out['result']['DUR'], 9.0)
         retired = {**row, 'value': {**row['value'], 'status': 'retired'}}
         self.assertIn('retired', ask({'cue_sheet': SHEET, 'settings_record': retired})[1]['error'])
-        self.assertIn('run-with-settings', ask({'cue_sheet': SHEET, 'settings_record': rid})[1]['error'])
+        # The reader takes its rows from its input since 707855d4c6 (Nov 19 2026); the refusal says to hand the row in.
+        self.assertIn('hand it in stored.records', ask({'cue_sheet': SHEET, 'settings_record': rid})[1]['error'])
 
     def test_the_settings_from_the_wrapper_are_named_in_the_answer(self):
         code, out = ask({'cue_sheet': SHEET, 'settings_from': {'id': 'record:setting:motion-film-template~film~sample-film'}})

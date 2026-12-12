@@ -1,0 +1,170 @@
+{
+  "version": 1,
+  "recipe": "workflow:make-one-piece-film",
+  "why": "The speech this step makes or keeps is checked against the owner's spoken-output grade rules (grade_rule:one-voice-model-is-ming-tiny-with-sound-tags: every speech file is made by Ming-3.0-TTS Tiny BF16, so the voice_model its row records is mlx-community/Ming-3.0-tts-tiny-bf16), Dec 9 2026. The rule reads facts.voice_model of kept speech rows, which tool:say-with-a-voice-model now answers beside its engine; the step carries the same judge-database-rules check the film step carries for what it made or kept, so a take made with any other model refuses the step.",
+  "source_key": "film_checks_the_spoken_output_rules",
+  "steps": [
+    {
+      "step": "film",
+      "original_step_sha256": "1529708f9253af73848f13b9a288bec7b19f8fc5ede691c9db96ac2e70432737",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "checks"
+          ],
+          "value_before": [
+            "Every recording answers a card",
+            "The owner's active grade_rule rows judged by media file, kept thing or repository (chosen by each row's reads.kind and run through the Workshop's judge-database-rules) report no finding and no refused rule for what this step made or kept"
+          ],
+          "value_after": [
+            "Every recording answers a card",
+            "The owner's active grade_rule rows judged by media file, kept thing or repository (chosen by each row's reads.kind and run through the Workshop's judge-database-rules) report no finding and no refused rule for what this step made or kept",
+            "The owner's active grade_rule rows for spoken output (a row whose reads.sql names a database, such as grade_rule:one-voice-model-is-ming-tiny-with-sound-tags, which reads the voice_model every kept speech take records), run through the Workshop's judge-database-rules over the owner's database, report no finding and no refused rule for the speech this step made or kept; a take that records any other voice model is a finding and refuses this step"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "checks"
+          ],
+          "value_before": [
+            {
+              "of": [
+                "steps",
+                "shoot-sheet#answer",
+                "cards",
+                "*",
+                "for"
+              ],
+              "kind": "subset-of",
+              "path": [
+                "this",
+                "recordings",
+                "*",
+                "for"
+              ],
+              "says": "Every recording answers a card"
+            },
+            "The owner's active grade_rule rows judged by media file, kept thing or repository (chosen by each row's reads.kind and run through the Workshop's judge-database-rules) report no finding and no refused rule for what this step made or kept"
+          ],
+          "value_after": [
+            {
+              "of": [
+                "steps",
+                "shoot-sheet#answer",
+                "cards",
+                "*",
+                "for"
+              ],
+              "kind": "subset-of",
+              "path": [
+                "this",
+                "recordings",
+                "*",
+                "for"
+              ],
+              "says": "Every recording answers a card"
+            },
+            "The owner's active grade_rule rows judged by media file, kept thing or repository (chosen by each row's reads.kind and run through the Workshop's judge-database-rules) report no finding and no refused rule for what this step made or kept",
+            "The owner's active grade_rule rows for spoken output (a row whose reads.sql names a database, such as grade_rule:one-voice-model-is-ming-tiny-with-sound-tags, which reads the voice_model every kept speech take records), run through the Workshop's judge-database-rules over the owner's database, report no finding and no refused rule for the speech this step made or kept; a take that records any other voice model is a finding and refuses this step"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "voice",
+            "keep_as"
+          ],
+          "text_before": "named as keep-clips names it",
+          "text_after": "named as keep-clips names it, with facts.voice_model, facts.engine and facts.produced_by exactly as the said line carries them (voice_model is the model id the grade rule reads)"
+        }
+      ],
+      "corrected_step_sha256": "70e906c0ce467077e8de8c428f71a66c4116910c08033ea19372372ddcc53b53"
+    },
+    {
+      "step": "film#again",
+      "original_step_sha256": "20da36de63b02fc5319e9e77483642240808211b5c2cb07fc79411e1df3733d1",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "checks"
+          ],
+          "value_before": [
+            "Every recording answers a card",
+            "The owner's active grade_rule rows judged by media file, kept thing or repository (chosen by each row's reads.kind and run through the Workshop's judge-database-rules) report no finding and no refused rule for what this step made or kept"
+          ],
+          "value_after": [
+            "Every recording answers a card",
+            "The owner's active grade_rule rows judged by media file, kept thing or repository (chosen by each row's reads.kind and run through the Workshop's judge-database-rules) report no finding and no refused rule for what this step made or kept",
+            "The owner's active grade_rule rows for spoken output (a row whose reads.sql names a database, such as grade_rule:one-voice-model-is-ming-tiny-with-sound-tags, which reads the voice_model every kept speech take records), run through the Workshop's judge-database-rules over the owner's database, report no finding and no refused rule for the speech this step made or kept; a take that records any other voice model is a finding and refuses this step"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "checks"
+          ],
+          "value_before": [
+            {
+              "of": [
+                "steps",
+                "shoot-sheet#answer",
+                "cards",
+                "*",
+                "for"
+              ],
+              "kind": "subset-of",
+              "path": [
+                "this",
+                "recordings",
+                "*",
+                "for"
+              ],
+              "says": "Every recording answers a card"
+            },
+            "The owner's active grade_rule rows judged by media file, kept thing or repository (chosen by each row's reads.kind and run through the Workshop's judge-database-rules) report no finding and no refused rule for what this step made or kept"
+          ],
+          "value_after": [
+            {
+              "of": [
+                "steps",
+                "shoot-sheet#answer",
+                "cards",
+                "*",
+                "for"
+              ],
+              "kind": "subset-of",
+              "path": [
+                "this",
+                "recordings",
+                "*",
+                "for"
+              ],
+              "says": "Every recording answers a card"
+            },
+            "The owner's active grade_rule rows judged by media file, kept thing or repository (chosen by each row's reads.kind and run through the Workshop's judge-database-rules) report no finding and no refused rule for what this step made or kept",
+            "The owner's active grade_rule rows for spoken output (a row whose reads.sql names a database, such as grade_rule:one-voice-model-is-ming-tiny-with-sound-tags, which reads the voice_model every kept speech take records), run through the Workshop's judge-database-rules over the owner's database, report no finding and no refused rule for the speech this step made or kept; a take that records any other voice model is a finding and refuses this step"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "voice",
+            "keep_as"
+          ],
+          "text_before": "named as keep-clips names it",
+          "text_after": "named as keep-clips names it, with facts.voice_model, facts.engine and facts.produced_by exactly as the said line carries them (voice_model is the model id the grade rule reads)"
+        }
+      ],
+      "corrected_step_sha256": "d0feb859fee11c8a435138fd5b3b072a8e4bb725b25e7c89a4b54b3b6183ec64"
+    }
+  ]
+}

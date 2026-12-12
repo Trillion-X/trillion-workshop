@@ -1,5 +1,5 @@
 // tools/settings: the row that read a setting through the records door was deleted; its job is the keep-tool-settings recipe
-// (tools/workflows/recipes/keep-tool-settings.json), which the person's AI runs against its own store. No row here names a
+// (marketplace/published-workflows/recipes/keep-tool-settings.json), which the person's AI runs against its own store. No row here names a
 // records method any more.
 import test from 'node:test';
 import assert from 'node:assert/strict';

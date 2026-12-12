@@ -1,0 +1,37 @@
+{
+  "drafted_from": "do-work/play-an-edit-from-its-recipe programs, README.md and test/recipe.test.mjs",
+  "start_here": "Say to your AI: \"Show me the newest cut of effortless-forehands-series-part-1 and swap to each new version as it is recorded.\" It starts the player on the piece's main ref, and the page follows the head.",
+  "lists": [],
+  "no_lists_because": "It reads an edit file and writes preview files into a cache folder; it names no list of yours.",
+  "workflows": [
+    "workflow:do-a-thing-on-the-macs-screen"
+  ],
+  "tools": [
+    "tool:play-an-edit-from-its-recipe",
+    "tool:preview-an-edit-by-its-changed-segments"
+  ],
+  "instructions": [
+    "1. Name the piece, the held database that keeps its versions, and a cache folder for the film; make sure a lead has released the Files read label play-an-edit-from-its-recipe:PIECE.",
+    "2. Start the player with --piece, --database and --cache; read the first line for the url and for prepared.rendered, the segments made for this head.",
+    "3. From the workflow's person-sees step, after the checks stamp passes, put the url on the person's screen; do not open it earlier.",
+    "4. When the ref moves, the workflow whose fires_when matches that piece's ref move calls POST /head on the url; the page swaps within seconds and names the operations that landed."
+  ],
+  "worked_examples": [
+    {
+      "title": "Play a new iteration without exporting it",
+      "ask": "Show me the newest cut of effortless-forehands-series-part-1.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:list",
+          "input": {
+            "tool": "tool:play-an-edit-from-its-recipe"
+          }
+        }
+      },
+      "given": "A piece whose main ref is at generation 21, an edit of 10 segments and 35.2 seconds, a caption layer, two label images and the narration.",
+      "hands_back": "A url such as http://127.0.0.1:8766/, head 1f:92d5fada..., generation 21, segments 10, seconds 35.2 and prepared.rendered naming the segments made for this head."
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "steps": [
+    {
+      "id": "install-locked-dependencies",
+      "run": [
+        "npm",
+        "ci",
+        "--ignore-scripts",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "seconds": 180
+    },
+    {
+      "id": "verify-saved-tool-export",
+      "run": [
+        "node",
+        "--experimental-strip-types",
+        "--test",
+        "tools/list-and-run-my-tools-for-any-ai/test/export-saved-tool.test.mjs"
+      ],
+      "seconds": 60
+    }
+  ]
+}

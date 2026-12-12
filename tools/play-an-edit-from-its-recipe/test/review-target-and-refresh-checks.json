@@ -1,0 +1,62 @@
+{
+  "_what": "Focused existing-owner review correction and freshness checks. The native checker runs this exact committed source in its isolated checkout. Tests exercise actual page handlers, real feedback SQL, the existing HTTP handler and mounted React polling. No app service or user comment is written by these tests.",
+  "steps": [
+    {
+      "id": "install-root-dependencies",
+      "run": [
+        "npm",
+        "ci",
+        "--ignore-scripts",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "seconds": 900
+    },
+    {
+      "id": "install-task-page-test-dependencies",
+      "run": [
+        "npm",
+        "ci",
+        "--prefix",
+        "tools/see-what-is-being-worked-on",
+        "--ignore-scripts",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "seconds": 900
+    },
+    {
+      "id": "comment-target-and-database-retry",
+      "run": [
+        "node",
+        "--test",
+        "tools/play-an-edit-from-its-recipe/test/comment-target-retry.test.mjs",
+        "tools/play-an-edit-from-its-recipe/test/feedback-retry-sql.test.mjs"
+      ],
+      "seconds": 240
+    },
+    {
+      "id": "feedback-http-boundary",
+      "run": [
+        "node",
+        "--test",
+        "--test-name-pattern",
+        "comment|behind a door|page script",
+        "tools/play-an-edit-from-its-recipe/test/head.test.mjs"
+      ],
+      "seconds": 240
+    },
+    {
+      "id": "mounted-task-refresh",
+      "run": [
+        "npm",
+        "--prefix",
+        "tools/see-what-is-being-worked-on",
+        "run",
+        "test:refresh"
+      ],
+      "seconds": 240
+    }
+  ]
+}
+

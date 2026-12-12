@@ -18,7 +18,7 @@
       "ask": "Check the citation example-repo/tools/git-changes/show/mount-git-worktree.tsx:21@434ee11fd0, quote mountReactSurface.",
       "mcp": {
         "server": "{cli}",
-        "tool": "run_resource_operation",
+        "tool": "do_one_thing_in_my_account",
         "input": {
           "method": "tools:run",
           "input": {

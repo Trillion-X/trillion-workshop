@@ -14,6 +14,9 @@
 from __future__ import annotations
 import argparse, subprocess, sys
 from pathlib import Path
+import sys
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[4] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 
 def log(m): print(f"[render.crop] {m}", file=sys.stderr, flush=True)
@@ -31,7 +34,7 @@ def main() -> int:
     if a.srt and Path(a.srt).exists():
         esc = a.srt.replace(":", "\\:").replace(",", "\\,")
         vf += f",subtitles='{esc}':force_style='Alignment=2,FontSize=22,PrimaryColour=&H00FFFFFF,BorderStyle=3,BackColour=&H80000000'"
-    cmd = ["ffmpeg", "-y", "-i", a.inp]
+    cmd = [FFMPEG, "-y", "-i", a.inp]
     if a.voiceover and Path(a.voiceover).exists():
         cmd += ["-i", a.voiceover]
     cmd += ["-vf", vf, "-c:v", "libx264", "-pix_fmt", "yuv420p"]

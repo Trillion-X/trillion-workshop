@@ -2,8 +2,8 @@
   "private": true,
   "type": "module",
   "imports": {
-    "#workspace-records": "./src/workspace/records.ts",
+    "#workspace-records": "../../records-door/show/records.ts",
     "#workspace/*": "./src/workspace/*",
-    "#workspace-list-rules": "./src/workspace/list-rules.ts"
+    "#workspace-list-rules": "../../keep-lists-of-rows/show/workspace/list-rules.ts"
   }
 }

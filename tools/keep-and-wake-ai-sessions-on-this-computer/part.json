@@ -93,7 +93,10 @@
     "your-records": "src/your-records.mjs"
   },
   "public": [
-    "src/tar-gz.mjs"
+    "src/tar-gz.mjs",
+    "src/responses.mjs",
+    "src/namespace-preview.mjs",
+    "src/reactions.json"
   ],
   "imported_by": [
     "Trillion-X/trillion-apps"

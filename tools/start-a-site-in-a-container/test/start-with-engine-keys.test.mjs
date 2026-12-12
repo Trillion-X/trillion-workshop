@@ -37,7 +37,7 @@ const ask = (port, path, { method = 'GET', headers = {}, body } = {}) => new Pro
 });
 
 // Lays a site folder with keys.json, starts the starter on a free port and waits until it joins: { port, stop, log }.
-async function start(keys, { engine, lay = () => {} } = {}) {
+async function start(keys, { engine, lay = () => {}, env = {} } = {}) {
   const folder = mkdtempSync(join(realpathSync(tmpdir()), 'starter-site-'));
   mkdirSync(join(folder, 'site-data'));
   lay(folder);
@@ -46,13 +46,17 @@ async function start(keys, { engine, lay = () => {} } = {}) {
   const port = await free();
   const child = spawn(process.execPath, [STARTER, 'site-data/keys.json'], {
     cwd: folder,
-    env: { ...process.env, PORT: String(port), SITE_SOCKET: join(folder, 'site.sock'), CREDENTIALS_FOLDER: join(folder, 'held'), ENGINE_PERSON: 'person-1', ...(engine ? { ENGINE_SOCKET: engine } : {}) },
+    env: { ...process.env, PORT: String(port), SITE_SOCKET: join(folder, 'site.sock'), CREDENTIALS_FOLDER: join(folder, 'held'), ENGINE_PERSON: 'person-1', ...(engine ? { ENGINE_SOCKET: engine } : {}), ...env },
   });
   let log = '';
   child.stdout.on('data', part => { log += part; });
   child.stderr.on('data', part => { log += part; });
   for (let tries = 0; !/joining port/.test(log); tries += 1) {
-    if (tries > 100 || child.exitCode !== null) throw new Error(`the starter did not join: ${log}`);
+    if (tries > 100 || child.exitCode !== null) {
+      // A starter that did not join is stopped here: no test holds it to stop, and left running it outlived the test run.
+      child.kill('SIGTERM');
+      throw new Error(`the starter did not join: ${log}`);
+    }
     await new Promise(done => setTimeout(done, 50));
   }
   return { port, log: () => log, stop: () => new Promise(done => { child.once('exit', done); child.kill('SIGTERM'); }) };
@@ -78,6 +82,22 @@ test('held values come from the engine socket into the site, and the port is joi
     assert.doesNotMatch(site.log(), /made-up-held-value/);
     assert.doesNotMatch(site.log(), /request by request/);
   } finally { await site.stop(); vault.close(); }
+});
+
+test('with no vault socket, held values come through the engine\'s signed reader; a name it does not hold stops the start', async () => {
+  const folder = mkdtempSync(join(realpathSync(tmpdir()), 'starter-reader-'));
+  const reader = join(folder, 'reader.sh');
+  // A stand-in for the engine's signed reader (read-a-held-value.sh): `read NAME` writes the value, exit 3 when not held.
+  writeFileSync(reader, '#!/bin/sh\necho "reader line on stderr" >&2\nif [ "$1" = read ] && [ "$2" = site-api-key ]; then printf made-up-held-value; exit 0; fi\nexit 3\n', { mode: 0o755 });
+  const site = await start({ keys: { API_KEY: 'site-api-key' } }, { env: { ENGINE_READER: reader } });
+  try {
+    const answer = await ask(site.port, '/page');
+    assert.equal(JSON.parse(answer.body).held, 'made-up-held-value');
+    assert.match(site.log(), /held 1 values from the engine/);
+    assert.doesNotMatch(site.log(), /made-up-held-value|reader line on stderr/);
+  } finally { await site.stop(); }
+  await assert.rejects(start({ keys: { API_KEY: 'not-held-name' } }, { env: { ENGINE_READER: reader } }), /the vault does not hold not-held-name/);
+  await assert.rejects(start({ keys: { API_KEY: 'site-api-key' } }), /ENGINE_SOCKET .* or ENGINE_READER/);
 });
 
 test('a redirect host is answered 308 to its origin with the same path; other hosts reach the site', async () => {

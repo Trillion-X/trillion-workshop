@@ -1,6 +1,6 @@
 # tools/see-what-my-business-took-in-this-month/
 
-Business: what this account's business took in this month on the payment services it connected (money in, the service's fees, money returned, net and how many payments, per currency), read with the person's own connection. The screen is the catalogue row `tool:business` in `tools/show-my-screens-from-a-catalogue-of-reads-and-layouts`, which the engine's generic screen host answers at `GET /work/api/screens/business`; its one read is this folder's `tool:read-business`.
+Business: what this account's business took in this month on the payment services it connected (money in, the service's fees, money returned, net and how many payments, per currency), read with the person's own connection. Its read is this folder's `tool:read-business`. The catalogue screen that drew it (`tool:business` in `tools/show-my-screens-from-a-catalogue-of-reads-and-layouts`) was retired in e7c1b48831 (Nov 20 2026) with its layout; the read and its facts stay.
 
 Ported from old trillion `src/business-screen.mjs` (Trillion-X/trillion before 4ffa1dc4a2), its catalogue rows `tool:business` and `tool:read-business` (records/marketplace-screens.json) and its test `test/business-screen.test.mjs` with the golden `test/fixtures/business-descriptions.json`. `ports/business-screen.json` is the port contract.
 
@@ -25,7 +25,5 @@ Read as the old service read it (`connectionsNow`, the held-values operation `li
 |------|---------|
 | `do-work/business-screen.mjs` | The facts (`readBusiness`, `businessFacts`) and the row's entry (`readBusinessForScreen`). |
 | `what-this-tool-does-and-how-to-run-it.json` | The two rows. |
-| `test/business-screen.test.mjs` | The old test, ported; the golden draws the old layout through the formula engine as the screen host does. |
-| `test/draw-catalogue-screen.mjs` | Old `src/screen-layout.mjs` drawLayout and the old test helper `drawCatalogueScreen`. |
-| `test/fixtures/business-descriptions.json` | The old golden, unchanged. |
+| `test/business-screen.test.mjs` | The old test, ported; it reads the facts the read answers (the layout and its golden went with the screen). |
 | `ports/business-screen.json` | The port contract. |

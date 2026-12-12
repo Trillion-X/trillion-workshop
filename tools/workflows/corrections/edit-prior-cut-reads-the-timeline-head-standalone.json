@@ -1,0 +1,33 @@
+{
+  "recipe": "workflow:make-one-piece-edit",
+  "source_key": "edit_prior_cut_reads_the_timeline_head",
+  "why": "edit#prior-cut took \"latest kept cut\" (v23) and the 0.3 s room bridges of v24 came back: the cut rows are not a timeline, and the project_folder main ref sat at v23. A piece with a timeline now continues from its head (T20-10, Dec 9 2026).",
+  "steps": [
+    {
+      "step": "edit#prior-cut",
+      "original_step_sha256": "e20d7f8fcc30acfc661dfbeea7af1df35059ddd7f0d93dd74cb3d70622ed0820",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "g = json.load(sys.stdin)\nif g.get(\"prior_cut\"):",
+          "text_after": "g = json.load(sys.stdin)\n# The piece's one timeline: the head of its project_folder main ref (things.head, moved only by a record that names its parent).\n# A piece that has a head continues from it; \"latest kept cut\" and a predecessor run are read only for a piece with no timeline.\ndatabase = g.get(\"database\")\nif database and g.get(\"piece_id\"):\n    sys.path.insert(0, \"/Users/brianakhtar/dev/trillion-workshop/tools/run-sql-in-my-database/do-work\")\n    from sql_here import connect\n    conn = connect(database + \"-connection\")\n    try:\n        cur = conn.cursor()\n        cur.execute(\"select t.head, v.content->'files'->>'src/rebuild/timeline/edit.json' from public.things t join public.versions v on v.thing = t.id and v.id = t.head where t.id = %s\", [\"project_folder:\" + g[\"piece_id\"]])\n        found = cur.fetchone()\n    finally:\n        conn.close()\n    if found and found[1]:\n        print(json.dumps({\"prior\": {\"cut_identity\": None, \"edl\": None, \"edl_identity\": found[1], \"piece\": g[\"piece_id\"], \"kind\": \"Video\", \"head\": found[0], \"timeline\": \"project_folder:\" + g[\"piece_id\"], \"from_step\": \"the piece timeline head\"}, \"from\": \"timeline head\"})); sys.exit(0)\nif g.get(\"prior_cut\"):"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "Find the cut this piece already has, run directly on this computer: input.prior_cut when given;",
+          "text_after": "Find the cut this piece already has, run directly on this computer: the head of the piece's timeline (things.head of project_folder:PIECE_ID, its saved edit by identity) when the piece has one, never the latest kept cut; else input.prior_cut when given;"
+        }
+      ],
+      "corrected_step_sha256": "ca49459827ae8d63604a84b8ea46559dc2d776b3ef71d7cdb93d785254df7298"
+    }
+  ]
+}

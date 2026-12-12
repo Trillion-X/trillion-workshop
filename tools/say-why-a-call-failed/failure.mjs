@@ -1,1 +1,1 @@
-export * from '../workspace-screens/web/src/failure.mjs';
+export * from '../tweak-live-controls/failure.mjs';

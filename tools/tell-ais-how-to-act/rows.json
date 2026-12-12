@@ -21,7 +21,7 @@
         "read": {
           "resource": "@own-records",
           "operation": "instructions:read",
-          "more": "The rest of these instructions: do_one_thing_in_my_account with resource @own-records, operation instructions:read and input {\"after\": {order}} (request_key any unique text); repeat with the answer's `next` until it is null."
+          "more": "The rest of these instructions: do_one_thing_in_my_account with method instructions:read, address @own-records and input {\"after\": {order}} (request_key any unique text); repeat with the answer's `next` until it is null."
         }
       }
     },

@@ -1,0 +1,63 @@
+{
+  "recipe": "workflow:keep-a-thing",
+  "source_key": "keep_passes_the_versions_set_and_expected",
+  "why": "A piece's project thing holds its timeline as a map of files (content.files), not as the row a keep writes, so a keep of it must say which place of that map it changes: facts.version_set ({dotted path: value}, the record's `set`) and may name the told number it read (facts.version_expected, the record's `expected`). Both reach the record beside ref, parent and note; a keep that gives neither behaves as before (T20-10, Dec 9 2026).",
+  "steps": [
+    {
+      "step": "keep",
+      "original_step_sha256": "56b88792f0ffba0e7d9cbac4b16750b8131ca5065765ade4ced6804b833e989d",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "statements",
+            "0",
+            "sql"
+          ],
+          "text_before": "case when c.x->'facts' ? 'version_note' then jsonb_build_object('note', c.x->'facts'->'version_note') else '{}'::jsonb end) as one",
+          "text_after": "case when c.x->'facts' ? 'version_note' then jsonb_build_object('note', c.x->'facts'->'version_note') else '{}'::jsonb end || case when c.x->'facts' ? 'version_set' then jsonb_build_object('set', c.x->'facts'->'version_set') else '{}'::jsonb end || case when c.x->'facts' ? 'version_expected' then jsonb_build_object('expected', c.x->'facts'->'version_expected') else '{}'::jsonb end) as one"
+        }
+      ],
+      "corrected_step_sha256": "442de1aa825c525182b5470885c8c0a8a8ebf05dddf27c5bbee2b48e61b88792"
+    },
+    {
+      "inside": "workflow:keep-a-thing:record-one",
+      "step": "record",
+      "original_step_sha256": "a4f32624aaf958e6e78adca45b8aadca1e34016d7d2f29f4f48aa7eec4d30109",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "set"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "loop",
+              "path": "rec.set"
+            },
+            "omit_if_missing": true
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "expected"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "loop",
+              "path": "rec.expected"
+            },
+            "omit_if_missing": true
+          }
+        }
+      ],
+      "corrected_step_sha256": "7fa212a7f18ab35ddfa9512f10de1ee2c394644b810311684b2b1a51489e9276"
+    }
+  ]
+}

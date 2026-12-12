@@ -7,8 +7,9 @@
 // up, would throw "Cannot read properties of null (reading 'useRef')" and show no error at all. One resolver sends every import of
 // react and react-dom, from any folder, to this tool's copy.
 import { build } from 'esbuild';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { buttonFaceCss } from '../ui/show/button/button-face-css.mjs';
 
 const here = new URL('.', import.meta.url);
 
@@ -43,7 +44,13 @@ export const options = {
   outfile: 'pages/assets/sign-in.js',
 };
 
-if (startedAsThisProgram()) await build(options);
+// The host's look supplies the inherited values. This asset compiles only the shared control styles.
+export const accountButtonCss = () => buttonFaceCss({ lookCss: ':root{}' });
+
+if (startedAsThisProgram()) {
+  await build(options);
+  writeFileSync(new URL('pages/assets/account-buttons.css', here), await accountButtonCss());
+}
 
 // Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
 // its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.

@@ -5,6 +5,9 @@
   "records": [
     {
       "payload": {
+        "uses_tools": [
+          "trillion-workshop/run-sql-in-my-database"
+        ],
         "kind": "ai-tool-descriptor",
         "id": "tool:copy-rows-between-databases",
         "label": "Copy rows between my databases",

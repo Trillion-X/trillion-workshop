@@ -1,0 +1,386 @@
+{
+ "version": 1,
+ "recipe": "workflow:make-one-piece-checks",
+ "source_key": "checks_measure_the_version_given_as_cut",
+ "why": "Brian, 9:32 PM CST Dec 9 2026 (\"like premiere pro, for every edit I ... am not seeing a million different exported shit\"): a cut is a version of the piece's timeline, never an exported file, so a check has no picture unless one is made from the version. checks#gather read the cut only as a file identity of the edit step's answer and refused a version (run 1796967496-31793931576000, Dec 10 2026: \"answer.cut: is null null, but must be string\", \"no kept cut for None\"). A new step checks#version-preview makes the version's 540p preview with the existing player program (play-an-edit.mjs --serve false, Workshop #783), in the work place's own preview cache, only the segments whose recipe changed, and checks#gather measures that file: its complete BLAKE3 read is the cut identity and the made-from record beside it, written by the player program, names the version. The cut is the edit step's file when it handed one, else the version (the edit step's cuts.0.version, else the run's input cut), and the database is the run's input database when no earlier step read one.",
+ "steps": [
+  {
+   "step": "checks#version-preview",
+   "added_step": {
+    "id": "checks#version-preview",
+    "kind": "ask",
+    "config": {
+     "context": {
+      "step_id": "checks#version-preview",
+      "do": "Make the one 540p preview of the version this run measures (the cut handed in as a version of the piece's timeline, never an exported file), with the existing player program play-an-edit.mjs --serve false in the work place's own preview cache; only segments whose recipe changed since a preview already made are rendered. Its made-from record names the version. checks#gather measures that preview.",
+      "title": "Make the preview of the version the checks measure"
+     },
+     "name": "python3",
+     "input": {
+      "argv": [
+       "-I",
+       "-c",
+       "\"\"\"checks#version-preview of workflow:make-one-piece-checks, run directly on this computer (stdin = {file?, version?, piece?, database?}).\nThe cut a check measures may be handed in as a version of the piece's timeline, never an exported file (Brian, 9:32 PM CST Dec 9 2026:\n\"like premiere pro, for every edit I ... am not seeing a million different exported shit\"). This step makes that version's one\n540p preview with the existing player program, play-an-edit-from-its-recipe's play-an-edit.mjs --serve false (only the segments whose\nrecipe changed since a preview already made are rendered; the rest is read from the segment cache), in the work place's own declared\npreview cache for the piece, and answers it for checks#gather. The player program writes the preview's made-from record beside it:\nthe record names the version, so nobody declares what made the file.\n- the edit handed a file (file): nothing to make, answers skipped.\n- no version, piece or database to read the version from: answers skipped with the missing names.\nPrints {skipped} or {cut, version_preview: {path, identity, bytes, version, piece, ref, seconds, local_only, prepared, timing_ms}}.\nA version the piece does not hold, or a preview that cannot be made, exits 1 with the player program's own words.\"\"\"\nimport json, os, subprocess, sys\n\ngiven = json.load(sys.stdin)\nif given.get('file'):\n    print(json.dumps({'skipped': 'the edit handed in a file, not a version: no preview to make'}))\n    sys.exit(0)\nmissing = [name for name in ('version', 'piece', 'database') if not given.get(name)]\nif missing:\n    print(json.dumps({'skipped': 'no ' + ', '.join(missing) + ' to read the version from'}))\n    sys.exit(0)\nworkshop, place = os.environ.get('WF_WORKSHOP_PLACE'), os.environ.get('WF_WORK_PLACE')\nif not workshop or not place:\n    print(json.dumps({'error': 'the run names no Workshop place or work place (WF_WORKSHOP_PLACE, WF_WORK_PLACE)'}))\n    sys.exit(1)\npiece = str(given['piece'])\npiece = piece[len('project_folder:'):] if piece.startswith('project_folder:') else piece\ncache = os.path.join(place, '.git', 'scratch', piece, 'preview-cache')\nplayer = os.path.join(workshop, 'tools', 'play-an-edit-from-its-recipe', 'do-work', 'play-an-edit.mjs')\ndone = subprocess.run(['node', player, '--piece', piece, '--database', str(given['database']), '--cache', cache,\n                       '--ref', str(given['version']), '--serve', 'false'],\n                      capture_output=True, text=True, timeout=1800)\nline = next((l for l in reversed(done.stdout.splitlines()) if l.strip().startswith('{')), '')\ntry:\n    answer = json.loads(line)\nexcept ValueError:\n    answer = {'error': (done.stderr or done.stdout or 'the player program answered nothing')[-600:]}\nif done.returncode != 0 or 'result' not in answer:\n    print(json.dumps({'error': str(answer.get('error') or answer)[:600]}))\n    sys.exit(1)\nmade = answer['result']\nprint(json.dumps({'cut': made['identity'], 'version_preview': {\n    'path': made['preview'], 'identity': made['identity'], 'bytes': made['bytes'], 'version': made['version'], 'piece': made['piece'],\n    'ref': made['ref'], 'seconds': made['seconds'], 'local_only': made.get('local_only') or [], 'prepared': made.get('prepared'),\n    'timing_ms': made.get('timing_ms')}}))\n"
+      ],
+      "do": "Make the one 540p preview of the version this run measures (the cut handed in as a version of the piece's timeline, never an exported file), with the existing player program play-an-edit.mjs --serve false in the work place's own preview cache; only segments whose recipe changed since a preview already made are rendered. Its made-from record names the version. checks#gather measures that preview.",
+      "stdin": {
+       "$kind": "binding",
+       "resolve_nested_bindings": true,
+       "select": {
+        "from": "literal",
+        "value": 0
+       },
+       "transform": [
+        {
+         "args": {
+          "values": [
+           {
+            "database": {
+             "$kind": "binding",
+             "omit_if_missing": true,
+             "select": {
+              "from": "input",
+              "path": "database"
+             }
+            },
+            "file": {
+             "$kind": "binding",
+             "omit_if_missing": true,
+             "select": {
+              "from": "steps",
+              "key": "edit#answer",
+              "path": "output.cuts.0.file"
+             }
+            },
+            "piece": {
+             "$kind": "binding",
+             "omit_if_missing": true,
+             "select": {
+              "from": "input",
+              "path": "piece"
+             }
+            },
+            "version": {
+             "$kind": "binding",
+             "resolve_nested_bindings": true,
+             "select": {
+              "from": "literal",
+              "value": null
+             },
+             "transform": [
+              {
+               "args": {
+                "values": [
+                 {
+                  "$kind": "binding",
+                  "omit_if_missing": true,
+                  "select": {
+                   "from": "steps",
+                   "key": "edit#answer",
+                   "path": "output.cuts.0.version"
+                  }
+                 },
+                 {
+                  "$kind": "binding",
+                  "omit_if_missing": true,
+                  "select": {
+                   "from": "input",
+                   "path": "cut"
+                  }
+                 }
+                ]
+               },
+               "op": "op:core.coalesce"
+              }
+             ]
+            }
+           }
+          ]
+         },
+         "op": "op:core.coalesce"
+        }
+       ]
+      },
+      "submit": {
+       "type": "object",
+       "properties": {
+        "skipped": {
+         "type": "string"
+        },
+        "cut": {
+         "type": "string",
+         "pattern": "^1f:[0-9a-f]{64}$",
+         "description": "The identity of the version's preview file"
+        },
+        "version_preview": {
+         "type": "object",
+         "required": [
+          "path",
+          "identity",
+          "bytes",
+          "version",
+          "piece"
+         ],
+         "properties": {
+          "path": {
+           "type": "string"
+          },
+          "identity": {
+           "type": "string",
+           "pattern": "^1f:[0-9a-f]{64}$"
+          },
+          "bytes": {
+           "type": "integer"
+          },
+          "version": {
+           "type": "string",
+           "pattern": "^1f:[0-9a-f]{64}$"
+          },
+          "piece": {
+           "type": "string"
+          },
+          "ref": {
+           "type": "string"
+          },
+          "seconds": {
+           "type": "number"
+          },
+          "local_only": {
+           "type": "array"
+          },
+          "prepared": {},
+          "timing_ms": {}
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "corrected_step_sha256": "17fcd839cfa4e6471c731aa4806848fbda6f83e08daafb74522709e98ac782d9"
+  },
+  {
+   "step": "checks#gather",
+   "original_step_sha256": "f06a62f02b6c748db0c8e49f1b8b9466223eeecb561133104f411855ccac257f",
+   "changes": [
+    {
+     "path": [
+      "config",
+      "input",
+      "stdin",
+      "transform",
+      "0",
+      "args",
+      "values",
+      "0",
+      "cut"
+     ],
+     "value_before": {
+      "$kind": "binding",
+      "select": {
+       "from": "steps",
+       "key": "edit#answer",
+       "path": "output.cuts.0.file"
+      }
+     },
+     "value_after": {
+      "$kind": "binding",
+      "resolve_nested_bindings": true,
+      "select": {
+       "from": "literal",
+       "value": null
+      },
+      "transform": [
+       {
+        "args": {
+         "values": [
+          {
+           "$kind": "binding",
+           "omit_if_missing": true,
+           "select": {
+            "from": "steps",
+            "key": "edit#answer",
+            "path": "output.cuts.0.file"
+           }
+          },
+          {
+           "$kind": "binding",
+           "omit_if_missing": true,
+           "select": {
+            "from": "steps",
+            "key": "checks#version-preview",
+            "path": "output.cut"
+           }
+          }
+         ]
+        },
+        "op": "op:core.coalesce"
+       }
+      ]
+     }
+    },
+    {
+     "path": [
+      "config",
+      "input",
+      "stdin",
+      "transform",
+      "0",
+      "args",
+      "values",
+      "0",
+      "database"
+     ],
+     "value_before": {
+      "$kind": "binding",
+      "select": {
+       "from": "steps",
+       "key": "read-records#rows",
+       "path": "output.database"
+      }
+     },
+     "value_after": {
+      "$kind": "binding",
+      "resolve_nested_bindings": true,
+      "select": {
+       "from": "literal",
+       "value": null
+      },
+      "transform": [
+       {
+        "args": {
+         "values": [
+          {
+           "$kind": "binding",
+           "omit_if_missing": true,
+           "select": {
+            "from": "steps",
+            "key": "read-records#rows",
+            "path": "output.database"
+           }
+          },
+          {
+           "$kind": "binding",
+           "omit_if_missing": true,
+           "select": {
+            "from": "input",
+            "path": "database"
+           }
+          }
+         ]
+        },
+        "op": "op:core.coalesce"
+       }
+      ]
+     }
+    },
+    {
+     "path": [
+      "config",
+      "input",
+      "stdin",
+      "transform",
+      "0",
+      "args",
+      "values",
+      "0",
+      "version_preview"
+     ],
+     "value_after": {
+      "$kind": "binding",
+      "omit_if_missing": true,
+      "select": {
+       "from": "steps",
+       "key": "checks#version-preview",
+       "path": "output.version_preview"
+      }
+     }
+    },
+    {
+     "path": [
+      "config",
+      "input",
+      "argv",
+      "2"
+     ],
+     "text_before": "    ok, why_made, current_kept_rows = made_by_this_run(given['cut'], given.get('run'))\n",
+     "text_after": "    version_preview = given.get('version_preview')\n    if version_preview:\n        # the cut is the preview of a version, made by checks#version-preview of this run with the player program (its made-from record names the version)\n        ok, why_made, current_kept_rows = True, 'preview of version ' + str(version_preview.get('version')) + ' made by checks#version-preview of this run', []\n    else:\n        ok, why_made, current_kept_rows = made_by_this_run(given['cut'], given.get('run'))\n"
+    },
+    {
+     "path": [
+      "config",
+      "input",
+      "argv",
+      "2"
+     ],
+     "text_before": "# A hint is read only from the same current-run kept cut.",
+     "text_after": "def verify_version_preview(preview, cut):\n    \"\"\"The preview the player program made of a version: the complete BLAKE3 read of the file is the cut identity, and the made-from record\n    the program wrote beside it names this version and these bytes.\"\"\"\n    path, version = preview.get('path'), preview.get('version')\n    if not isinstance(path, str) or not os.path.isabs(path) or '\\x00' in path:\n        _copy_refuse('version-preview-path-invalid', 'the version preview needs an absolute local file path')\n    proof = _hash_producer_copy({'path': path, 'bytes': preview.get('bytes'), 'sha256': None}, cut)\n    try:\n        with open(path + '.made-from.json', encoding='utf-8') as handle:\n            record = json.load(handle)\n    except (OSError, ValueError) as error:\n        _copy_refuse('version-preview-record-missing', 'no made-from record beside the version preview: ' + str(error)[:160])\n    if (not isinstance(record, dict) or record.get('tool') != 'tool:play-an-edit-from-its-recipe' or record.get('version') != version\n            or record.get('recipe') != version or record.get('output') != cut or record.get('bytes') != proof['bytes']):\n        _copy_refuse('version-preview-record-mismatch', 'the made-from record beside the version preview does not name this version and these bytes')\n    return dict(proof, kind='version-preview', version=version, piece=preview.get('piece'), made_from=path + '.made-from.json')\n\n\n# A hint is read only from the same current-run kept cut."
+    },
+    {
+     "path": [
+      "config",
+      "input",
+      "argv",
+      "2"
+     ],
+     "text_before": "    verified_local_copy = verify_current_producer_copy(given['cut'], given.get('run'), current_kept_rows)\n",
+     "text_after": "    verified_local_copy = (verify_version_preview(version_preview, given['cut']) if version_preview\n                           else verify_current_producer_copy(given['cut'], given.get('run'), current_kept_rows))\n"
+    }
+   ],
+   "corrected_step_sha256": "9975f0f12d8c3e94bc59e539c30688d1fac212c092a2566b366ee7dc5c98e04c"
+  },
+  {
+   "edges_changed": [
+    {
+     "before": {
+      "config": {
+       "$kind": "binding",
+       "select": {
+        "from": "input",
+        "path": "output.complete"
+       },
+       "transform": [
+        {
+         "args": {
+          "value": true
+         },
+         "op": "op:core.eq"
+        }
+       ]
+      },
+      "from": "checks#buyer-words",
+      "kind": "on_result",
+      "to": "checks#gather"
+     },
+     "after": {
+      "config": {
+       "$kind": "binding",
+       "select": {
+        "from": "input",
+        "path": "output.complete"
+       },
+       "transform": [
+        {
+         "args": {
+          "value": true
+         },
+         "op": "op:core.eq"
+        }
+       ]
+      },
+      "from": "checks#buyer-words",
+      "kind": "on_result",
+      "to": "checks#version-preview"
+     }
+    },
+    {
+     "after": {
+      "from": "checks#version-preview",
+      "kind": "always",
+      "to": "checks#gather"
+     }
+    }
+   ]
+  }
+ ]
+}

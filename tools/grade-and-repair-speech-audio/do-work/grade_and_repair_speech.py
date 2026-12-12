@@ -27,6 +27,8 @@ import shutil
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -76,7 +78,7 @@ def level_to_target(src, dst, t):
     lufs = measure.loudness(pre)["lufs"]
     gain = t["remaster_target_lufs"] - lufs if -70 < lufs < 0 else 0.0
     limit = 10 ** (t["remaster_true_peak_db"] / 20)
-    sh(["ffmpeg", "-y", "-loglevel", "error", "-i", pre, "-af",
+    sh([FFMPEG, "-y", "-loglevel", "error", "-i", pre, "-af",
         f"volume={gain:.3f}dB,aresample=192000,alimiter=limit={limit:.6f}:level=false:attack=1:release=50:latency=true,aresample=48000",
         "-ar", "48000", "-ac", "1", "-c:a", "pcm_s24le", dst])
 
@@ -98,7 +100,7 @@ def cut(s, sid, work, t):
                 print(sid, f"sound read whole ({e})", flush=True)
                 source = s["whole_source"]
         try:
-            sh(["ffmpeg", "-y", "-loglevel", "error", "-ss", str(start), "-t", str(s["to"] - start + h), "-i", source,
+            sh([FFMPEG, "-y", "-loglevel", "error", "-ss", str(start), "-t", str(s["to"] - start + h), "-i", source,
                 "-vn", "-ac", "1", "-ar", "48000", *handle_quiet(s, start), "-c:a", "pcm_s24le", dst])
         finally:
             if held:
@@ -185,7 +187,7 @@ def candidates(sid, unique, state, work, t, with_dfn, plain=False):
         wav = os.path.join(d, f"{sid}.{name}.final.wav")
         if shape:
             shaped = os.path.join(d, f"{sid}.{name}.shaped.wav")
-            sh(["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-af", shape_filter(t), "-ar", "48000", "-ac", "1", "-c:a", "pcm_f32le", shaped])
+            sh([FFMPEG, "-y", "-loglevel", "error", "-i", src, "-af", shape_filter(t), "-ar", "48000", "-ac", "1", "-c:a", "pcm_f32le", shaped])
             src = shaped
         level_to_target(src, wav, t)
         heard = reading.cached_read(wav, t, reads_dir(work, sid))
@@ -203,17 +205,17 @@ def remaster(sids, unique, state, work, t, dfn_python, reads_at_once=1):
     for sid in sids:
         raw = state[sid]["raw"]
         if grade_rules.level_only(state[sid].get("reasons", [])):
-            sh(["ffmpeg", "-y", "-loglevel", "error", "-i", os.path.join(work, "raw", f"{sid}.wav"), "-ar", "48000", "-c:a", "pcm_f32le",
+            sh([FFMPEG, "-y", "-loglevel", "error", "-i", os.path.join(work, "raw", f"{sid}.wav"), "-ar", "48000", "-c:a", "pcm_f32le",
                 os.path.join(d, f"{sid}.in.wav")])
             continue
         pre = f"highpass=f={t['highpass_hz']}"
         if raw["hum_prominence_db"] >= t["hum_prominence_db_max"]:
             for k in (1, 2, 3):
                 pre += f",equalizer=f={raw['hum_hz'] * k}:width_type=q:w={t['hum_notch_q']}:g={t['hum_notch_gain_db']}"
-        sh(["ffmpeg", "-y", "-loglevel", "error", "-i", os.path.join(work, "raw", f"{sid}.wav"), "-af", pre,
+        sh([FFMPEG, "-y", "-loglevel", "error", "-i", os.path.join(work, "raw", f"{sid}.wav"), "-af", pre,
             "-ar", "48000", "-c:a", "pcm_f32le", os.path.join(d, f"{sid}.in.wav")])
         for name, reduction in (("afftdn", t["denoise_reduction_db"]), ("afftdn.soft", t["denoise_soft_limit_db"])):
-            sh(["ffmpeg", "-y", "-loglevel", "error", "-i", os.path.join(d, f"{sid}.in.wav"), "-af",
+            sh([FFMPEG, "-y", "-loglevel", "error", "-i", os.path.join(d, f"{sid}.in.wav"), "-af",
                 f"afftdn=nr={reduction}:nf={max(-80, raw['noise_floor_dbfs'])}:tn=1", "-c:a", "pcm_f32le",
                 os.path.join(d, f"{sid}.{name}.wav")])
         jobs += [os.path.join(d, f"{sid}.in.wav"), os.path.join(d, f"{sid}.dfn.wav")]

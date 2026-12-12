@@ -37,7 +37,6 @@
   "directive": {"quote":"Proceed genuine source-first original active mechanisms and single shared validator in ai-tool-catalog, preserving actual old source behavior and all current native/CAS/secret checks.","message_multihash":"1f:1d31256499e53462dd85c01916c19e73c346d618ad35baf33151bf2137ce2a94","identity_scope":"Exact parent coordinator message containing this quote; no original human-message identity is claimed.","source_id":"source:bGVhZC02NiAyMDI2LTExLTAzIDIxOjAwIE1TVDogcmVzdG9yZSBsYW5lcyBhZnRlciB0aGUgYWNjb3VudCByZXN0b3JlIChvbmUgZGVjaXNpb24tZW5naW5lIHRyZWUsIHZvaWNlLCBtZW1vcmllcywgbG9zdCBsaXN0cyk"},
   "targets": [
     {"path":"tools/ai-tool-catalog/do-work/account-live-sources.mjs"},
-    {"path":"tools/ai-tool-catalog/read-data/live-source-problems.mjs"},
     {"path":"tools/ai-tool-catalog/read-data/account-live-source-reads.json"},
     {"path":"tools/ai-tool-catalog/read-data/live-source-tool-row.json"},
     {"path":"tools/ai-tool-catalog/read-data/derive-source-tool-row.json"}
@@ -77,7 +76,7 @@
   "proof": {
     "minimum_meaningful_line_retention": 0.6,
     "test_refs": ["tools/ai-tool-catalog/test/account-live-sources.test.mjs","tools/ai-tool-catalog/test/derive-tool-rows-cli-boundary.test.mjs"],
-    "required_mechanisms": ["export function liveSourceProblems(source, kinds", "function fromSource(template, values)", "export function rowSourceOf(source, kinds)", "export function rowsOf(reads)", "export function unavailableIn(reads)", "async function fetched(", "async function listOf(", "async function withinBudget(", "rowsFromList", "openapiEntries", "toolServerSession", "postWithFetch", "definition_identity", "if-none-match"]
+    "required_mechanisms": ["function fromSource(template, values)", "export function rowSourceOf(source, kinds)", "export function rowsOf(reads)", "export function unavailableIn(reads)", "async function fetched(", "async function listOf(", "async function withinBudget(", "rowsFromList", "openapiEntries", "toolServerSession", "postWithFetch", "definition_identity", "if-none-match"]
   },
   "banned_substitutions": ["Retired SQL or runtime routing revived behind a compatibility adapter", "An archival baseline, unused function or comment-only copy counted as an active primitive", "Cached executable descriptors or customer-supplied source/list/planner authority", "Invented baseline commits or whole-file source-retention claims"],
   "actual_review": {

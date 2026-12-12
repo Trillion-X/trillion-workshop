@@ -24,7 +24,7 @@ import {
   capturedProcessFdText,
   decodeProcessResultWireShape,
   processExitedCode,
-} from '../../workspace-screens/web/src/workspace/process-result';
+} from '../show/workspace/process-result';
 import type { BoardOutputRoute } from '../read-data/board-output-targets.ts';
 import { decodeWorkflowRunReply } from '#workspace-records';
 import { saveLocalFileCopy } from '../../local-files/do-work/save-local-file-copy';

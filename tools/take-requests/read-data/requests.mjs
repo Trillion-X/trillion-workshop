@@ -5,7 +5,7 @@
 // the owner's request; they read no store and write none. The caller reads the rows they need from the person's own
 // store and gives them as `records` ({ id, type, value }, as the store returned them); what this run makes comes back as
 // `keep` ({ id, type, value }) for the caller to write there. Recording the owner's receipt is a recipe now:
-// workflow:keep-the-owners-receipt (tools/workflows/recipes).
+// workflow:keep-the-owners-receipt (the workflow_recipes rows).
 // Nothing here names an owner, an action, an origin or a disposition: which origins count as a person asking, who the
 // owners are, what the owner is asked to run and how a request was decided are the person's records and the caller's
 // words.

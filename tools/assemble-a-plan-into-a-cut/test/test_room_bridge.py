@@ -2,6 +2,7 @@
 import copy
 import json
 import os
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -13,6 +14,7 @@ from fixture_world import ffmpeg, request, run_tool
 from test_assemble import cut, pair_words, pair_world
 
 import measure_a_cut
+import test_kept_facts
 
 
 class RoomBridge(unittest.TestCase):
@@ -31,10 +33,10 @@ class RoomBridge(unittest.TestCase):
                     ffmpeg('-f', 'lavfi', '-i', signal, '-t', '1', str(path))
                     lay['srcs']['owner'] = str(path)
                     with self.assertRaisesRegex(cut.Refused, 'does not contain steady, audible room'):
-                        cut.selected_room_donor(plan, lay, spec)
+                        cut.room_donors(plan, lay, spec)
                 plan.clip_words = lambda _: [{'start': 0.614, 'end': 0.7}]
                 with self.assertRaisesRegex(cut.Refused, 'overlaps a saved word or its guard'):
-                    cut.selected_room_donor(plan, lay, spec)
+                    cut.room_donors(plan, lay, spec)
 
     def test_recordings_with_different_rooms_are_brought_to_the_cuts_room_within_the_cap(self):
         def sound(room_db):
@@ -67,13 +69,14 @@ class RoomBridge(unittest.TestCase):
             words = [{'start': 2.0, 'end': 3.9, 'text': 'speech'}]
             plan = SimpleNamespace(slug='room', clip_words=lambda _: words, source=lambda _: 'test-owner-source')
             with patch.object(cut.streams, 'exact_sound', side_effect=lambda source, *_: source):
-                donor = cut.found_room_donor(plan, lay, spec, {})
-                self.assertEqual(donor['clip'], 'owner')
-                self.assertLessEqual(donor['to'], 2.0 - spec['clear_s'] + 1e-6, 'a stretch clear of the first word')
-                self.assertGreaterEqual(donor['to'] - donor['from'], 0.3)
+                donors = cut.room_donors(plan, lay, spec)
+                self.assertEqual(list(donors), ['owner'])
+                found = donors['owner']['stretches']
+                self.assertTrue(all(b <= 2.0 - spec['clear_s'] + 1e-6 for _, b, _ in found), 'room clear of the first word')
+                self.assertGreaterEqual(max(b - a for a, b, _ in found), 1.5, 'the whole run of room before the first word, not one short sample')
                 words[0] = {'start': 0.05, 'end': 3.95, 'text': 'speech'}
                 with self.assertRaisesRegex(cut.Refused, 'no recording in the edit has 0.3 s of steady, audible room'):
-                    cut.found_room_donor(plan, lay, spec, {})
+                    cut.room_donors(plan, lay, spec)
 
     def test_measured_room_bridges_silent_pauses_and_a_replaced_moving_span(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -89,17 +92,18 @@ class RoomBridge(unittest.TestCase):
             take.with_suffix('.words.json').write_text(json.dumps({'words': [
                 {'text': word, 'start': 0.16 + 0.08 * i, 'end': 0.23 + 0.08 * i} for i, word in enumerate(text.split())
             ]}))
-            # The speech recordings have at most 0.72 s of clear room. The quieter background recording provides a longer
-            # donor outside its shown interval, so this exercises the explicit donor and its gain match.
+            # The speech recordings have at most 0.72 s of clear room. The quieter background recording provides a donor outside
+            # its shown interval long enough for every stretch the cut fills (room is never looped), so this exercises the
+            # explicit donor and its gain match.
             donor = world['media'] / 'room.mp4'
-            ffmpeg('-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=24000/1001:duration=3',
-                   '-f', 'lavfi', '-i', 'anoisesrc=r=48000:d=3:a=0.00043:s=23',
+            ffmpeg('-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=24000/1001:duration=9',
+                   '-f', 'lavfi', '-i', 'anoisesrc=r=48000:d=9:a=0.00043:s=23',
                    '-c:v', 'libx264', '-preset', 'ultrafast', '-c:a', 'aac', '-b:a', '256k', str(donor))
             identity = '1f:' + blake3(donor.read_bytes()).hexdigest()
             identity_file = world['media'] / 'identities.json'
             identity_file.write_text(json.dumps({**json.loads(identity_file.read_text()), identity: str(donor)}))
             (world['words'] / 'room.words.json').write_text(json.dumps({'source': identity, 'words': [
-                {'text': 'outside', 'start': 2.85, 'end': 2.95}
+                {'text': 'outside', 'start': 8.85, 'end': 8.95}
             ]}))
             first, second, _ = plan['segments']
             words = pair_words()
@@ -109,8 +113,11 @@ class RoomBridge(unittest.TestCase):
                                                                                  'own_sound': 'replace'}}, second]
             plan_path.write_text(json.dumps(plan))
             req = request(world)
+            store = root / 'store.py'
+            store.write_text(test_kept_facts.STORE)
+            req['facts'] = {'sql': [sys.executable, '-I', str(store), str(root / 'facts.json')], 'database': 'x', 'table': 'recording_facts'}
             req['rows'] = {'format': {'breath_min': 0.3, 'room_join_max_db': 3, 'bridge_joins': True},
-                           'room': {'donor': {'clip': 'room', 'from': 1.5, 'to': 2.6}}}
+                           'room': {'donor': {'clip': 'room', 'from': 1.5, 'to': 8.6}}}
             req['rules'] = {'edges': {'breath_s': {'row': 'format.breath_min'}},
                             'audio': {'room_bed': {'bridge_joins': {'row': 'format.bridge_joins'}, 'min_gap_s': 0.8,
                                                     'donor': {'row': 'room.donor'}}}}
@@ -152,8 +159,10 @@ class RoomBridge(unittest.TestCase):
             beds = [row for row in timeline_audio(after) if row.get('ambient_from')]
             self.assertTrue(beds, 'the bridge records its original source interval')
             for bed in beds:
-                self.assertEqual((bed['ambient_from']['in'], bed['ambient_from']['out']), (1.5, 2.6))
+                self.assertGreaterEqual(bed['ambient_from']['in'], 1.5, 'a slice of the named donor')
+                self.assertLessEqual(bed['ambient_from']['out'], 8.6, 'a slice of the named donor')
                 self.assertIn('volume=', bed['audio_filters'])
+                self.assertNotIn('aloop', bed['audio_filters'], 'room is never looped')
                 self.assertNotIn('recording', bed)
                 self.assertNotIn('converted_voice', bed)
             keys = ('name', 'start', 'in', 'out', 'recording', 'converted_voice', 'original', 'picture_over')

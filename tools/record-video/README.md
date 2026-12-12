@@ -42,3 +42,9 @@ That rebase supersedes the old `recorded_file` and June 16 `captured-media-sourc
 ## In Trillion
 
 Ported from `<checkout>/packages/record-video`; every difference is listed in `scripts/port-sources.json`. `RecordVideoPanel` is Trillion's Record video screen (`src/workspace/record-video-screen.tsx`). Its owner actions and the file it stages are answered by `src/workspace/recordings.ts`: the take is kept in the person's Files by day with the words heard beside it, and handed to their AIs. Trillion adds to the panel the words heard over the picture, the waveform under it, a Video or Voice choice and the screen's own actions beside the title; a Formats script reaches the panel as a recording session through `do-work/recording-session-from-presentation-plan.mjs` (the conversion the command-line script now calls).
+
+## How its tests run
+
+`package.json` names this tool's own test command, `npm test` here (the Workshop's `npm test` runs it in this folder,
+test-helpers/run-each-tools-tests.mjs). Its `.test.ts` files that import `vitest` run with vitest: its `vitest` field names them
+(test-helpers/vitest-config.mjs reads it), and `package-lock.json` pins vitest; its other tests run with `node --test`, as the script names them.

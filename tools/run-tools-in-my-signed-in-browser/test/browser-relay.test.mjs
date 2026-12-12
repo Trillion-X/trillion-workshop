@@ -11,6 +11,9 @@ import { createServer, request } from 'node:http';
 import { generateKeyPairSync, sign as edSign } from 'node:crypto';
 import config from '../browser-relay.json' with { type: 'json' };
 import rows from '../what-this-tool-does-and-how-to-run-it.json' with { type: 'json' };
+// The tools that run through the relay (ask-my-browser.mjs). The card also holds read-a-page-in-a-scriptable-browser
+// (584717c21f, Nov 21 2026), which drives a scriptable browser on the computer and reaches no relay.
+const relayedRows = rows.records.filter(row => row.payload.invoke.run[1].endsWith('/ask-my-browser.mjs'));
 import { makeRelay } from '../browser-relay.mjs';
 import { askMyBrowser, signWithVault } from '../ask-my-browser.mjs';
 import { makeComputerRelay } from '../computer-relay.mjs';
@@ -214,6 +217,7 @@ test('a nonce is good once and only for its seconds, and a door with no key set 
 
 test('a computer that reports no port for the door opens nothing, and a run given no port is refused in words', async () => {
   assert.equal(Object.hasOwn(config, 'port'), false, 'the number has one home: the computer\'s report');
+  assert.deepEqual(relayedRows.map(row => row.payload.invoke.run[2]), ['tool:read-a-page-in-my-browser', 'tool:act-in-my-browser', 'tool:drive-my-browser']);
   let asked = 0;
   for (const reported of [null, undefined, 0, 80, 70000, '47813', 1.5]) {
     const relay = makeRelay({ config, send: () => {}, readPort: () => reported, readPublicKey: async () => { asked += 1; return PUBLIC_HEX; } });
@@ -224,7 +228,7 @@ test('a computer that reports no port for the door opens nothing, and a run give
   for (const port of [undefined, '', 'null', '0', '80', '70000', '4781x'])
     assert.deepEqual(await askMyBrowser('tool:read-a-page-in-my-browser', {}, { port, fetcher: async () => assert.fail('nothing is reached') }),
       { error: config.words.no_port.replaceAll('{name}', config.port_name) });
-  for (const row of rows.records) {
+  for (const row of relayedRows) {
     assert.ok(row.payload.invoke.local_doors.includes(config.port_name));
     assert.deepEqual(row.payload.invoke.run.at(-1), { fill: { from: 'computer', field: `local_ports.${config.port_name}` } });
   }
@@ -249,7 +253,7 @@ test('the run proves itself by the vault: its door signs the nonce, and the tool
   assert.equal(calls[0].address, '@secrets');
   assert.equal(calls[0].method, 'secrets:sign');
   assert.equal(calls[0].input.name, config.key_name);
-  for (const row of rows.records) assert.deepEqual(row.payload.invoke.records, { fd: 3, rights: [{ at: '@secrets', id: config.key_name, operations: ['secrets:sign'] }] });
+  for (const row of relayedRows) assert.deepEqual(row.payload.invoke.records, { fd: 3, rights: [{ at: '@secrets', id: config.key_name, operations: ['secrets:sign'] }] });
   close();
 });
 

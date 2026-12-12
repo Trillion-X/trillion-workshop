@@ -1,0 +1,53 @@
+{
+  "recipe": "workflow:make-one-piece-edit",
+  "source_key": "edit_prior_cut_reads_the_timeline_the_piece_names",
+  "why": "edit#prior-cut built the timeline id as project_folder:+piece_id, while piece-format needs the piece row id thing:<pursuit>:piece:SLUG; a run with the real piece id read project_folder:thing:ethos:piece:effortless-forehands-series-part-1 (no such thing) and never read the head v29 of project_folder:effortless-forehands-series-part-1 (run 1796858058, Dec 9 2026 5:14 PM CST). Now the piece row names its timeline in facts.timeline and the step reads that fact. grade_rule:a-piece-names-its-timeline-as-a-fact measures it. Made by workflow:make-a-correction-hold-everywhere run 1796858148-54217485523000.",
+  "steps": [
+    {
+      "step": "edit#prior-cut",
+      "original_step_sha256": "ca49459827ae8d63604a84b8ea46559dc2d776b3ef71d7cdb93d785254df7298",
+      "corrected_step_sha256": "9f0eea8d6dce6772354042dcbf7f6cc6037929c6bad20b079c5bcd7b71178304",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "# The piece's one timeline: the head of its project_folder main ref (things.head, moved only by a record that names its parent).",
+          "text_after": "# The piece's one timeline: the thing its piece row names in facts.timeline, and the head of that thing's main ref (things.head, moved only by a record that names its parent)."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "cur.execute(\"select t.head, v.content->'files'->>'src/rebuild/timeline/edit.json' from public.things t join public.versions v on v.thing = t.id and v.id = t.head where t.id = %s\", [\"project_folder:\" + g[\"piece_id\"]])",
+          "text_after": "cur.execute(\"select p.facts->>'timeline', t.head, v.content->'files'->>'src/rebuild/timeline/edit.json' from public.things p left join public.things t on t.id = p.facts->>'timeline' left join public.versions v on v.thing = t.id and v.id = t.head where p.id = %s\", [g[\"piece_id\"]])"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "    if found and found[1]:\n        print(json.dumps({\"prior\": {\"cut_identity\": None, \"edl\": None, \"edl_identity\": found[1], \"piece\": g[\"piece_id\"], \"kind\": \"Video\", \"head\": found[0], \"timeline\": \"project_folder:\" + g[\"piece_id\"], \"from_step\": \"the piece timeline head\"}, \"from\": \"timeline head\"})); sys.exit(0)",
+          "text_after": "    if found and found[0] and found[2]:\n        print(json.dumps({\"prior\": {\"cut_identity\": None, \"edl\": None, \"edl_identity\": found[2], \"piece\": g[\"piece_id\"], \"kind\": \"Video\", \"head\": found[1], \"timeline\": found[0], \"from_step\": \"the piece timeline head\"}, \"from\": \"timeline head\"})); sys.exit(0)"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "(things.head of project_folder:PIECE_ID, its saved edit by identity)",
+          "text_after": "(things.head of the thing the piece row names in facts.timeline, its saved edit by identity; the timeline id is that fact, never built from the piece id)"
+        }
+      ]
+    }
+  ]
+}

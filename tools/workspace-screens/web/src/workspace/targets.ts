@@ -12,10 +12,10 @@
 
 import initArrangement, { arrange_screen } from 'screen-arrangement-in-the-page';
 import { applyGroupMutationTarget, loadGroupGraphTarget } from '../../../../organize-the-sidebar/do-work/group-membership-actions';
-import { answerTarget } from './records';
+import { answerTarget } from '../../../../records-door/show/records';
 import { keepBackgroundPicture, readBackgroundPicture } from './backgrounds';
 import { answerListTargets } from './list-targets';
-import { runAddressedResourceAction } from './resource-target';
+import { runAddressedResourceAction } from '../../../../screens/web/src/workspace/resource-target';
 // The arrangement's compiled bytes, served under their content name (scripts/build-workspace.mjs).
 import arrangementBytesAddress from 'screen-arrangement-bytes';
 

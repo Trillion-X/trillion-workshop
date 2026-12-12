@@ -26,8 +26,8 @@ import tray from './calendar-task-tray.json';
 import screenData from './shared-calendar.json';
 import { durationWords, instantOf, inList, localDay, moveTarget, nowDay, snoozeDay } from '../calendar-task-views.mjs';
 import { fill, localInput, type Task, type TaskCollection } from './calendar-screen-core';
-import { KEYMAP, currentRows } from './keymap-runtime';
-import { parseChord } from './keymap.mjs';
+import { KEYMAP, currentRows } from '../../../../settings/web/src/workspace/keymap-runtime';
+import { parseChord } from '../../../../settings/web/src/workspace/keymap.mjs';
 
 /** The verb every tray row of keymap.json (scope `tasks`) names; the row's `with.action` says which todo verb or movement it is. */
 export const TASK_KEY = 'task-key';

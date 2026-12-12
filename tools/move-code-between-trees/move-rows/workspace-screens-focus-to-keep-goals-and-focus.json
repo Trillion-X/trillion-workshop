@@ -1,0 +1,23 @@
+{
+  "id": "move:workspace-screens-focus-to-keep-goals-and-focus",
+  "about": "The person's Focus (scope-focus.ts, with focus.json, space-kinds.json and pursuit-list.mjs) moves from the retired workspace app to tool:keep-goals-and-focus, whose job is the goals and focus, each named public there; the tool screen that reads it can then leave for tool:screens (dec8-d7, Dec 9 2026).",
+  "moves": [
+    {
+      "from": "tools/workspace-screens/web/src/workspace/scope-focus.ts",
+      "to": "tools/keep-goals-and-focus/web/src/workspace/scope-focus.ts"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/focus.json",
+      "to": "tools/keep-goals-and-focus/web/src/workspace/focus.json"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/space-kinds.json",
+      "to": "tools/keep-goals-and-focus/web/src/workspace/space-kinds.json"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/pursuit-list.mjs",
+      "to": "tools/keep-goals-and-focus/web/src/workspace/pursuit-list.mjs"
+    }
+  ],
+  "replaces": []
+}

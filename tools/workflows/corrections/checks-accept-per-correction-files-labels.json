@@ -1,0 +1,18 @@
+{
+  "recipe": "workflow:make-one-piece-checks",
+  "step": "checks#gather",
+  "why": "A run's own released Files label and each label wf releases for one of its corrections (<prefix>-<run>-c<N>, workflow-host release_files_reads_again) belong to the run; the gather refused every corrected run's label, so lip sync, clip quality and measurement never ran after a correction. Every other label stays refused and the label is passed on as given.",
+  "source_key": "checks_files_label_per_correction",
+  "files_read": {
+    "cap_bytes": 170000000,
+    "prefix": "checks"
+  },
+  "original_step_sha256": "aa2bc6a53a2d1b458a91945a9d56863ccd74737dd4cad9702c6e29a008350161",
+  "corrected_step_sha256": "daf1ea631b4fcb1f24d4d4abce5b67f42350757ef80385bfe08fe5507cc8a861",
+  "replacements": [
+    {
+      "before": "    caller = (value.get('files_labels') or {}).get(prefix)\n    if caller != prefix + '-' + short_run:\n        raise ValueError('the released Files label does not belong to this workflow run')\n",
+      "after": "    caller = (value.get('files_labels') or {}).get(prefix)\n    # wf releases <prefix>-<run> when the run starts and a new <prefix>-<run>-c<N> at each correction of it\n    # (workflow-host release_files_reads_again): those labels belong to this run, and no other label does.\n    own = prefix + '-' + short_run\n    if not isinstance(caller, str) or not (caller == own or re.fullmatch(re.escape(own) + r'-c[0-9]+', caller)):\n        raise ValueError('the released Files label does not belong to this workflow run')\n"
+    }
+  ]
+}

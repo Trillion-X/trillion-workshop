@@ -12,6 +12,19 @@ require "fileutils"
 require "shellwords"
 require "tempfile"
 require "tmpdir"
+require "etc"
+
+# XcodeGen reads USER to name its project user-data directory. A GUI-started
+# release may omit that nonsecret value. Scope the actual OS account fallback to
+# this command, retaining a caller's value and restoring absence even on failure.
+def run_xcodegen(*arguments, **options)
+  previous = ENV["USER"]
+  ENV["USER"] = Etc.getpwuid(Process.euid).name if previous.nil? || previous.empty?
+  sh("xcodegen", *arguments, **options)
+ensure
+  previous.nil? ? ENV.delete("USER") : ENV["USER"] = previous
+end
+
 
 # npm ci removes its old dependency tree first. Move that generated tree out of
 # its way atomically: late metadata writes in the retired tree cannot interrupt
@@ -113,16 +126,16 @@ platform :mac do
     flags = "-allowProvisioningUpdates"
     if keychain
       options = release.fetch("export_options").merge("signingCertificate" => identity)
-      data = JSON.parse(sh("xcodegen", "dump", "--spec", spec, "--project-root", macos, "--type", "parsed-json", log: false))
+      data = JSON.parse(run_xcodegen("dump", "--spec", spec, "--project-root", macos, "--type", "parsed-json", log: false))
       Tempfile.create([".distribution-signing-", ".json"], macos) do |configured|
         configured.write(JSON.generate(use_mac_distribution_signing(without_nulls(data), options, identity)))
         configured.flush
-        sh("xcodegen", "generate", "--spec", configured.path, "--project-root", macos, "--project", macos)
+        run_xcodegen("generate", "--spec", configured.path, "--project-root", macos, "--project", macos)
       end
       export = { export_options: options }
       flags = Shellwords.escape("OTHER_CODE_SIGN_FLAGS=--keychain #{keychain.shellescape}")
     else
-      sh("xcodegen", "generate", "--spec", spec, "--project-root", macos, "--project", macos)
+      run_xcodegen("generate", "--spec", spec, "--project-root", macos, "--project", macos)
     end
     project = Dir[File.join(macos, "*.xcodeproj")].first
     path = build_mac_app(project: project, scheme: o.fetch(:scheme), configuration: "Release",

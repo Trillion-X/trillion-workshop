@@ -24,6 +24,17 @@ It answers:
 
 Instead of reading, `rows: [{place, recipe, definition}]` judges the given definitions.
 
+## Checking named rows (`recipes`)
+
+`recipes: ["workflow:the-row"]` lists, fetches and judges only the rows it names. The database filters each listing page and each fetch by md5, so a check of one stored row costs that row's read, not the table's.
+
+Why: on Dec 9 2026 (9:24 AM CST) the check of the stored `workflow:reach-check-from-elestio` never answered. Its attempts ran past their time limit (the last, reference `reach-check-stored-row-9am-2`, was stopped after 159 s). `wf check` judges that row, with its 8 kind steps, in about 10 ms, so the steps were never the cost. The cost was the read of the whole database it lives in: 15,576 rows and 52 MB. Cold, that is about 15 listing pages (the listing runs one page after another, each taking 5 to 15 s through `tools:run` at Elestio, because every page computes md5 and JSON size over all rows after its cursor) and then about 175 fetches by md5 at 300,000 bytes each, before one row is judged. A longer limit would only have waited for a read the question does not need.
+
+With `recipes`:
+- The kept roads (`roads.json`) are neither read nor written, because a database with no named row would drop out of them. So `roads_kept_hours` is refused beside it.
+- `connections` still names which databases to look in; without it every held connection of each computer is listed first.
+- `save_triggers` saves only the named rows, since it saves the rows the listing found.
+
 ## The database's own save-time rules (`save_triggers: true`)
 
 A database keeps rules for `workflow_recipes` as BEFORE INSERT / UPDATE triggers (one edge per pair of steps, one start step, an edge reads only its step's own answer, the native graph, the words-go-out voice step, an operator that fits its field). They run when a row is saved, so a row kept before a trigger was made fails the next time anyone saves it. With `save_triggers`, each stored row of each place is saved again as a new row (same columns, recipe `save-check/` + its recipe), each in its own savepoint of a call that always ends in a rollback. A row the triggers refuse fails under the label `the database save triggers`, with the database's own words (the copy's name is put back to the row's). The place answers `save_triggers: {road, judged, refused, unjudged, not_judged?}`.

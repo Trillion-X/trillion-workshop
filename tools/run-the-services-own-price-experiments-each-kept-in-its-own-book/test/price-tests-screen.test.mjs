@@ -87,7 +87,9 @@ const find = (value, id) => (Array.isArray(value) ? value.map(item => find(item,
 
 test('the Price tests screen opens from the sidebar and reads its own address', () => {
   const row = find(listViews, 'tool:screen-price-tests');
-  assert.equal(row.screen.entry, 'record-set');
+  // The record-set screen is read-a-list-view's own module since 5ee6908b34 (Nov 20 2026), not an app entry.
+  assert.equal(row.screen.kind, 'module');
+  assert.deepEqual(row.screen.module, { package: 'read-a-list-view', entry: 'show/record-set-mount.tsx' });
   assert.equal(row.screen.surface.surface_input.records_url, '/work/api/price-tests');
   assert.deepEqual(row.screen.surface.route_paths, ['/price-tests']);
   assert.ok(row.screen.surface.sidebar_collection);

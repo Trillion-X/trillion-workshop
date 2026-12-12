@@ -10,6 +10,8 @@ One row per fact, in a table of the pursuit's own database (job.facts.table; the
                recording     the recording's summary: people, date, playing hand, the forehand side its swings agree on
                length        the file's length in seconds (a fact of its bytes: no fingerprint)
                contact-mark  a person's mark of a contact (part = the seconds)
+               stroke-mark   a person's word of which stroke a swing is (part = the seconds; value {seconds, stroke, said_by,
+                             words}): match takes it over the stroke reading for the window that holds it
                verdict       a person's verdict
   part         '' | the window index | the marked seconds | the verdict's own key
   fingerprint  the BLAKE3 identity of the canonical JSON of the settings it was measured with; '' for a person's fact
@@ -216,3 +218,12 @@ def marks_of(rows):
         if r["fact"] == "contact-mark":
             marks.setdefault(r["identity"], []).append(float(r["value"]["seconds"]))
     return {k: sorted(v) for k, v in marks.items()}
+
+
+def stroke_marks_of(rows):
+    """{identity: [{seconds, stroke, ...}, ...]} from the stroke-mark rows (a person saying which stroke a swing is)."""
+    marks = {}
+    for r in rows:
+        if r["fact"] == "stroke-mark":
+            marks.setdefault(r["identity"], []).append({**r["value"], "seconds": float(r["value"]["seconds"])})
+    return {k: sorted(v, key=lambda m: m["seconds"]) for k, v in marks.items()}

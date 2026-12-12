@@ -1,0 +1,296 @@
+{
+  "recipe": "workflow:make-one-piece-edit",
+  "source_key": "edit_review_by_the_person_marks_the_version_accepted",
+  "why": "Brian, Dec 10 2026 ~12:2x AM CST (relayed by team-lead, after-edit cascade plan): one seed \"is supposed to go down many branches and leaves ... automatically triggered ... no one is triggering these things manually\". A piece made by standalone edit runs (the Ethos forehand short, v30 to v33) is accepted at review, where the person's own words count as their review (team-lead 12:10 AM CST Dec 10: Brian accepted v32, \"the video is good it can now be exported.\"), and nothing marked it: Ethos held no release/accepted ref, so nothing after the edit started. review#accept now marks the version the person passed, the same release/accepted/<8 hex> mark the content workflow's accept step makes, and the leaf workflows start from that row.",
+  "steps": [
+    {
+      "step": "review#accept",
+      "added_step": {
+        "id": "review#accept",
+        "kind": "ask",
+        "config": {
+          "name": "tool:merge-changes-from-branches",
+          "context": {
+            "step_id": "review#accept",
+            "title": "Mark the version the person accepted",
+            "do": "When the person the run acts for passed a version in their own words at review (a passing review with said, read back by the review gate), mark that version accepted on the piece's one history: tool:merge-changes-from-branches {op: branch, database, thing: project_folder:PIECE_ID, from: that version id, names: [release/accepted/ and the 8 hex after 1f: of that id]}, the same mark workflow:make-one-piece-of-content-from-audience-to-publish makes at its accept step. ref_rule:*:release-accepted-is-frozen lets nobody move it afterwards; an answer refused because the ref already exists means that version was accepted before. The mark is the seed of everything after the edit: its statements row reaches the pursuit's row_changes and every workflow row whose fires_when matches a release/accepted ref made starts its own run (Brian, Dec 10 2026: one seed \"is supposed to go down many branches and leaves ... automatically triggered ... no one is triggering these things manually\")."
+          },
+          "input": {
+            "op": "branch",
+            "database": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "database"
+              }
+            },
+            "thing": {
+              "$kind": "binding",
+              "select": {
+                "from": "literal",
+                "value": null
+              },
+              "transform": [
+                {
+                  "op": "op:core.concat",
+                  "args": {
+                    "values": [
+                      "project_folder:",
+                      {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "input",
+                          "path": "piece_id"
+                        }
+                      }
+                    ]
+                  }
+                }
+              ],
+              "resolve_nested_bindings": true
+            },
+            "from": {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "review",
+                "path": "output"
+              },
+              "transform": [
+                {
+                  "op": "op:core.filter_where",
+                  "args": {
+                    "predicate": [
+                      {
+                        "op": "op:core.get_path",
+                        "args": {
+                          "path": "passed"
+                        }
+                      },
+                      {
+                        "op": "op:core.equals",
+                        "args": {
+                          "value": true
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "op": "op:core.filter_where",
+                  "args": {
+                    "predicate": [
+                      {
+                        "op": "op:core.get_path",
+                        "args": {
+                          "path": "said"
+                        }
+                      },
+                      {
+                        "op": "op:core.is_not_null"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "op": "op:core.first"
+                },
+                {
+                  "op": "op:core.get_path",
+                  "args": {
+                    "path": "version"
+                  }
+                }
+              ]
+            },
+            "names": [
+              {
+                "$kind": "binding",
+                "select": {
+                  "from": "literal",
+                  "value": null
+                },
+                "transform": [
+                  {
+                    "op": "op:core.concat",
+                    "args": {
+                      "values": [
+                        "release/accepted/",
+                        {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "steps",
+                            "key": "review",
+                            "path": "output"
+                          },
+                          "transform": [
+                            {
+                              "op": "op:core.filter_where",
+                              "args": {
+                                "predicate": [
+                                  {
+                                    "op": "op:core.get_path",
+                                    "args": {
+                                      "path": "passed"
+                                    }
+                                  },
+                                  {
+                                    "op": "op:core.equals",
+                                    "args": {
+                                      "value": true
+                                    }
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "op": "op:core.filter_where",
+                              "args": {
+                                "predicate": [
+                                  {
+                                    "op": "op:core.get_path",
+                                    "args": {
+                                      "path": "said"
+                                    }
+                                  },
+                                  {
+                                    "op": "op:core.is_not_null"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "op": "op:core.first"
+                            },
+                            {
+                              "op": "op:core.get_path",
+                              "args": {
+                                "path": "version"
+                              }
+                            },
+                            {
+                              "op": "op:core.text_regex_replace",
+                              "args": {
+                                "pattern": "^1f:",
+                                "replacement": ""
+                              }
+                            },
+                            {
+                              "op": "op:core.left",
+                              "args": {
+                                "count": 8
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                ],
+                "resolve_nested_bindings": true
+              }
+            ],
+            "by": {
+              "$kind": "binding",
+              "select": {
+                "from": "literal",
+                "value": null
+              },
+              "transform": [
+                {
+                  "op": "op:core.concat",
+                  "args": {
+                    "values": [
+                      "workflow:make-one-piece-edit run ",
+                      {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "start",
+                          "path": "start_id"
+                        }
+                      },
+                      " review by the person"
+                    ]
+                  }
+                }
+              ],
+              "resolve_nested_bindings": true
+            },
+            "run": {
+              "$kind": "binding",
+              "select": {
+                "from": "start",
+                "path": "start_id"
+              }
+            }
+          }
+        }
+      },
+      "corrected_step_sha256": "2bd7024f4e71f40c5789522e91a29c9fca4ff8aef5ae2dfa7046a840b6ad67ce"
+    },
+    {
+      "edges_changed": [
+        {
+          "after": {
+            "from": "review",
+            "kind": "on_result",
+            "to": "review#accept",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output"
+              },
+              "transform": [
+                {
+                  "op": "op:core.filter_where",
+                  "args": {
+                    "predicate": [
+                      {
+                        "op": "op:core.get_path",
+                        "args": {
+                          "path": "passed"
+                        }
+                      },
+                      {
+                        "op": "op:core.equals",
+                        "args": {
+                          "value": true
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "op": "op:core.filter_where",
+                  "args": {
+                    "predicate": [
+                      {
+                        "op": "op:core.get_path",
+                        "args": {
+                          "path": "said"
+                        }
+                      },
+                      {
+                        "op": "op:core.is_not_null"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "op": "op:core.array_length"
+                },
+                {
+                  "op": "op:core.gte",
+                  "args": {
+                    "value": 1
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "invoke": {
+    "pages": {
+      "package": "records-door",
+      "folder": "show"
+    }
+  },
+  "records": []
+}

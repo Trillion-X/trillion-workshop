@@ -16,7 +16,7 @@
 
 import owner from './media-library-owner.json' with { type: 'json' };
 import { filesRead } from './media-door';
-import { pass } from '../../../../workspace-screens/web/src/workspace/account-pass';
+import { pass } from '../../../../sign-in/show/workspace/account-pass';
 import { readRawSpan } from './media-raw-span';
 
 type Span = { byte_length: number; bytes_returned: number; content: string };

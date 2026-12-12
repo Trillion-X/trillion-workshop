@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { catalogueRows } from '../web/src/workspace/tool-catalogue-rows.mjs';
-import { sidebarCollections } from '../web/src/workspace/sidebar-lists.ts';
+import { sidebarCollections } from '../../organize-the-sidebar/show/workspace/sidebar-lists.ts';
 
 const ELSEWHERE = 'elsewhere/tool:hello-from-elsewhere';
 const listRow = { id: ELSEWHERE, label: 'Hello from elsewhere', job: 'Say hello from another computer.' };

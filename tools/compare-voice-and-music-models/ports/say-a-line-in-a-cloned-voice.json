@@ -46,7 +46,7 @@
  ],
  "preserve": [
   "each unit is made N times; the take kept has the fewest whisper word errors against the unit's words, then the length nearest the median of the N",
-  "the clone takes the reference audio, and its exact words for an engine that wants them (qwen3)",
+  "the clone takes the reference audio, and its exact words for an engine that wants them (ming)",
   "the same units, pauses and inner-pause cap as the Kokoro take (kt.join, kt.trim)",
   "the per-unit log (text, kept_errors, all_errors, seconds, heard) is printed and written to <take>.units.json"
  ],

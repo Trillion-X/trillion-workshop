@@ -64,7 +64,7 @@
               "keep": true,
               "sizes": [
                 240,
-                160,
+                240,
                 320,
                 420,
                 320,
@@ -587,6 +587,56 @@
           "tour": "home"
         }
       }
+    },
+    {
+      "kind": "ai-tool-descriptor",
+      "id": "tool:screen-progress",
+      "listed_on": "2026-09-27T11:11:57Z",
+      "label": "Progress",
+      "job": "What is waiting for your answer, what you are working toward, and what helped.",
+      "description": "What is waiting for your answer, what you are working toward, and what helped.",
+      "status": "active",
+      "maker": "maker:trillion",
+      "licence_class": "licence:maker-own",
+      "screen": {
+        "kind": "app-entry",
+        "entry": "guide",
+        "icon": "TrendingUp",
+        "surface": {
+          "id": "trillion.progress",
+          "opens_kinds": [
+            "pursuit"
+          ],
+          "surface_id": "trillion.progress",
+          "control": "screens.progress",
+          "kind": "placeable-surface",
+          "sidebar_collection": "pursuits",
+          "order": 30,
+          "surface_input": {
+            "screen": "progress"
+          },
+          "placement_labels": [
+            "trillion"
+          ],
+          "placement_order_key": "000000030:trillion.progress",
+          "wrap_material": false,
+          "material_target": "component:trillion-guide",
+          "route_paths": [
+            "/progress"
+          ],
+          "route_prefix": "/pursuits/",
+          "route_input": "pursuit",
+          "actions": []
+        }
+      }
     }
+  ],
+  "public": [
+    "web/src/workspace/scope-focus.ts",
+    "web/src/workspace/focus.json",
+    "web/src/workspace/space-kinds.json",
+    "web/src/workspace/pursuit-list.mjs",
+    "web/src/workspace/pursuit-parts.ts",
+    "web/src/workspace/pursuit-navigation-rows.mjs"
   ]
 }

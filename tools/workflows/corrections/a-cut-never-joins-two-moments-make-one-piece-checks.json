@@ -1,0 +1,39 @@
+{
+  "recipe": "workflow:make-one-piece-checks",
+  "source_key": "a_cut_never_joins_two_moments_make_one_piece_checks",
+  "why": "Brian, Dec 9 2026 ~2:27 PM CST: \"they did two different swings merged together if that was on purpose for some other reason to purposely show something in between fine but in this case no it wasn't\". The generic question of standing_rule:a-cut-never-joins-two-moments-into-one-action goes into the step that places footage; the check is grade_rule:a-cut-never-joins-two-moments-into-one-action (cut-placement of tool:check-a-rendered-video).",
+  "steps": [
+    {
+      "step": "checks",
+      "original_step_sha256": "59ee4a9381d840377555c3cb24a18290c632dacf468c36fc84147c2457d7c801",
+      "corrected_step_sha256": "54a65b4f809c3e7468b388f661d272a9f9637d1b6839d1fefea7599b9d59ed39",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "efuses the piece while any required check has no passing verdict by a non-maker.",
+          "text_after": "efuses the piece while any required check has no passing verdict by a non-maker. Judge every join of the cut: does each shot show one continuous action from one real moment (standing_rule:a-cut-never-joins-two-moments-into-one-action)? A join of two different moments that read as one action, with no `shows_between` reason on the plan, is a failed check (cut-placement of tool:check-a-rendered-video); the fix is to remove the joined footage and tighten the words, never to pad or stretch footage."
+        }
+      ]
+    },
+    {
+      "step": "checks#again",
+      "original_step_sha256": "d24648a63b1e34777340500e050fb3577727886a996772a8771e93dd1b3540a7",
+      "corrected_step_sha256": "e120ef7c24389619afa99adade6b4888541e5ec247d755f35017f6c61daa1a0d",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "efuses the piece while any required check has no passing verdict by a non-maker.",
+          "text_after": "efuses the piece while any required check has no passing verdict by a non-maker. Judge every join of the cut: does each shot show one continuous action from one real moment (standing_rule:a-cut-never-joins-two-moments-into-one-action)? A join of two different moments that read as one action, with no `shows_between` reason on the plan, is a failed check (cut-placement of tool:check-a-rendered-video); the fix is to remove the joined footage and tighten the words, never to pad or stretch footage."
+        }
+      ]
+    }
+  ]
+}

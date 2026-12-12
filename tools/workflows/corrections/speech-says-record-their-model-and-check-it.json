@@ -1,0 +1,286 @@
+{
+  "version": 1,
+  "recipe": "workflow:say-a-script-in-his-own-voice",
+  "why": "A speech file's row records the model that made it (voice_model), and the speech workflows check it against the owner's spoken-output grade rules (grade_rule:one-voice-model-is-ming-tiny-with-sound-tags), Dec 9 2026. Before this, the said line of workflow:say-a-script-in-his-own-voice came out of its per-line steps with only its file, text, timing and read-back: the engine, the voice and the model that made it were dropped, so every kept clip's row had to be written by hand and the rule read nothing. The per-line steps now hand the tool's engine, voice_model, produced_by, voice and made_on on, the join of a line said in parts keeps them, and the keep step names the check.",
+  "source_key": "speech_records_its_model_and_checks_it",
+  "steps": [
+    {
+      "step": "line-kept",
+      "inside": "workflow:say-a-script-in-his-own-voice:say-one",
+      "original_step_sha256": "1d8313e9beadce5a65f977eee383fadcce0cce6e22342695d6e0da888d4977db",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "engine"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "loop",
+              "path": "line.engine"
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "value",
+            "voice"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "loop",
+              "path": "line.voice"
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "value",
+            "voice_model"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "loop",
+              "path": "line.voice_model"
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "value",
+            "produced_by"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "loop",
+              "path": "line.produced_by"
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "value",
+            "made_on"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "loop",
+              "path": "line.made_on"
+            }
+          }
+        }
+      ],
+      "corrected_step_sha256": "b7bfe02af92692ad6d8b5e50707f31dbeb06b2eb3fd15a30bb464ef1d78881df"
+    },
+    {
+      "step": "line-kept-again",
+      "inside": "workflow:say-a-script-in-his-own-voice:say-one",
+      "original_step_sha256": "e411fff8a44553a8a790169aacf16e10b9ea27eef6298e036d838e9acaeefea9",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "engine"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "loop",
+              "path": "line.engine"
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "value",
+            "voice"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "loop",
+              "path": "line.voice"
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "value",
+            "voice_model"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "loop",
+              "path": "line.voice_model"
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "value",
+            "produced_by"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "loop",
+              "path": "line.produced_by"
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "value",
+            "made_on"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "loop",
+              "path": "line.made_on"
+            }
+          }
+        }
+      ],
+      "corrected_step_sha256": "428967b7d348dbe60c0aed5de7858c66fa30055193c8442845865b29a59635ef"
+    },
+    {
+      "step": "line-kept-again2",
+      "inside": "workflow:say-a-script-in-his-own-voice:say-one",
+      "original_step_sha256": "00a89295f21ade0ff66ebffeeccca657bcb54ed9b58e8ca28679fc06336574fb",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "engine"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "loop",
+              "path": "line.engine"
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "value",
+            "voice"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "loop",
+              "path": "line.voice"
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "value",
+            "voice_model"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "loop",
+              "path": "line.voice_model"
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "value",
+            "produced_by"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "loop",
+              "path": "line.produced_by"
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "value",
+            "made_on"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "loop",
+              "path": "line.made_on"
+            }
+          }
+        }
+      ],
+      "corrected_step_sha256": "1d31f29756005f657dcdc53755d5ad85924055db02ac1698b7082be2d66335eb"
+    },
+    {
+      "step": "join",
+      "original_step_sha256": "e947c3bc0ef3444e999ed85d734833bbc42937b2682e221a75c6de3aa5bf2ccc",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "'engine': first.get('engine'), 'voice': first.get('voice'),",
+          "text_after": "'engine': first.get('engine'), 'voice': first.get('voice'), 'voice_model': first.get('voice_model'),"
+        }
+      ],
+      "corrected_step_sha256": "a46babd358f879e31fa73e6eabd037957def98798a7eb6778f422573aa5a4f20"
+    },
+    {
+      "step": "keep-clips",
+      "original_step_sha256": "a07501b9e3999e1811c5b5e49a4a5d117a641fb4d7ba18d1eb181ad86958f9a3",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "checks"
+          ],
+          "value_after": [
+            "Every clip kept here carries the voice_model its said line recorded, and the owner's active grade_rule rows for spoken output (such as grade_rule:one-voice-model-is-ming-tiny-with-sound-tags, which allows only mlx-community/Ming-3.0-tts-tiny-bf16) find no clip whose model they refuse, run through the Workshop's judge-database-rules once the clips are kept as rows; a clip with no voice_model or another model is a finding and refuses this step"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "checks"
+          ],
+          "value_after": [
+            "Every clip kept here carries the voice_model its said line recorded, and the owner's active grade_rule rows for spoken output (such as grade_rule:one-voice-model-is-ming-tiny-with-sound-tags, which allows only mlx-community/Ming-3.0-tts-tiny-bf16) find no clip whose model they refuse, run through the Workshop's judge-database-rules once the clips are kept as rows; a clip with no voice_model or another model is a finding and refuses this step"
+          ]
+        }
+      ],
+      "corrected_step_sha256": "8426ffe4f518b7f1872d71bc8fb2056aceaa572bd4f3aeba3c168e49a861325b"
+    }
+  ]
+}

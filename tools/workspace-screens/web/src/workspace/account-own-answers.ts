@@ -7,7 +7,7 @@
 //   that owner answers for every tool the account did not save, and a named saved context is gone (410), as it answers
 //   for one it cannot find. Every other address goes on to the account's door (account-door.ts).
 
-import type { PageAnswer } from './api';
+import type { PageAnswer } from '../../../../send-requests-to-an-engine/show/workspace/api';
 
 const SCREEN_CONTEXT = '/work/api/workshop/screen-context';
 

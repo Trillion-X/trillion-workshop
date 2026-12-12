@@ -2,12 +2,13 @@
 // changes which workflow runs, with nothing else changed. Made-up values only.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { definitionsOf } from '../../workflows/read-data/workflow-rows.mjs';
+import { reachedDefinitions } from '../../workflows/read-data/workflow-rows.mjs';
 import { workflowEngine } from '../read-data/run-a-workflow.mjs';
 import { makeWorkflowDefinitionRunner } from '../../run-a-workflow-definition-on-the-workflow-engine-in-one-call/src/workflow-definition-runner.mjs';
 import { RUN_ACTOR } from '../read-data/workflows.mjs';
 
-const definitions = definitionsOf('workflow:set-up-from-a-saved-list');
+// The row is the person's; where it cannot be read, each test is skipped with the reason (dec8-g10 lead's rule c).
+const { definitions, skip } = reachedDefinitions('workflow:set-up-from-a-saved-list');
 // Example key shapes a caller keeps as its own rows; the workflow names none of them.
 const exampleShapes = [
   { says: 'payment key', pattern: 'sk_(live|test)_[A-Za-z0-9]{20,}' },
@@ -33,24 +34,24 @@ const saved = [
   { job: 'keep data', definition_id: 'workflow:made-up-make-the-databases', input: { extension: 'vector' } },
 ];
 
-test('the saved list runs the workflow its first choice names and pauses at that workflow’s question', async () => {
+test('the saved list runs the workflow its first choice names and pauses at that workflow’s question', { skip }, async () => {
   const result = await run(saved);
   assert.equal(result.status, 'paused');
   assert.match(waitingOn(result), /made-up-rent-a-computer/);
 });
 
-test('changing one choice runs the other workflow, with nothing else changed', async () => {
+test('changing one choice runs the other workflow, with nothing else changed', { skip }, async () => {
   const result = await run([{ ...saved[0], definition_id: 'workflow:made-up-use-a-computer-i-have' }, saved[1]]);
   assert.equal(result.status, 'paused');
   assert.match(waitingOn(result), /made-up-use-a-computer-i-have/);
   assert.doesNotMatch(waitingOn(result), /made-up-rent-a-computer/);
 });
 
-test('an empty list sets up nothing and finishes', async () => {
+test('an empty list sets up nothing and finishes', { skip }, async () => {
   assert.equal((await run([])).status, 'completed');
 });
 
-test('a choice naming a workflow that does not exist is refused in the words of its job', async () => {
+test('a choice naming a workflow that does not exist is refused in the words of its job', { skip }, async () => {
   const result = await run([saved[0], { job: 'keep the notes somewhere safe', definition_id: 'workflow:made-up-missing', input: {} }]);
   assert.equal(result.status, 'failed');
   assert.match(result.error_message, /keep the notes somewhere safe/);
@@ -68,7 +69,7 @@ const keyed = {
 const withValue = value => [{ ...saved[0], input: { provider: 'made-up-cloud', token: value } }, saved[1]];
 
 for (const [name, value] of Object.entries(keyed)) {
-  test(`shapes handed in catch a ${name}-shaped value before anything runs`, async () => {
+  test(`shapes handed in catch a ${name}-shaped value before anything runs`, { skip }, async () => {
     const result = await run(withValue(value));
     assert.equal(result.status, 'failed');
     assert.match(result.error_message, /vault names only/);
@@ -79,7 +80,7 @@ for (const [name, value] of Object.entries(keyed)) {
 }
 
 for (const [label, shapes] of [['missing', null], ['empty', []]]) {
-  test(`${label} secret shapes are refused, never treated as nothing to check`, async () => {
+  test(`${label} secret shapes are refused, never treated as nothing to check`, { skip }, async () => {
     const result = await run(saved, shapes);
     assert.equal(result.status, 'failed');
     assert.match(result.error_message, /No secret shapes were handed in; nothing is checked, so nothing runs/);
@@ -87,13 +88,13 @@ for (const [label, shapes] of [['missing', null], ['empty', []]]) {
   });
 }
 
-test('a clean list with shapes handed in runs; a vault name is not a secret value', async () => {
+test('a clean list with shapes handed in runs; a vault name is not a secret value', { skip }, async () => {
   const result = await run([{ ...saved[0], input: { provider: 'made-up-cloud', key_name: 'made-up-cloud-api-key' } }]);
   assert.equal(result.status, 'paused');
   assert.match(waitingOn(result), /made-up-rent-a-computer/);
 });
 
-test('a shape nobody named before works with no change to the definition', async () => {
+test('a shape nobody named before works with no change to the definition', { skip }, async () => {
   const acme = [{ says: 'acme key', pattern: 'acme-[a-z0-9]{12,}' }];
   const result = await run(withValue('acme-q1w2e3r4t5y6u7'), acme);
   assert.equal(result.status, 'failed');

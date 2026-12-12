@@ -222,6 +222,9 @@
       "says": "{platform} has no credits left for this post, so it stays queued and goes when they return."
     }
   ],
+  "limit_words": {
+    "used_up": "{platform} has used all {total} posts it takes in {hours} hours, so this one stays queued and goes on the first send after the count resets."
+  },
   "outcome_fallback": "{platform} did not publish it: {detail}",
   "not_known_words": "It is not known whether {platform} took the post. Look on {platform}; if it is not there, send it to this account again with resend: true."
 }

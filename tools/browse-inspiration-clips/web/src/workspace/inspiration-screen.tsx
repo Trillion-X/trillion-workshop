@@ -21,12 +21,12 @@ import { mountCardLayouts, type CardAction, type LayoutCard } from '../../../../
 import { mediaPreviewContent } from '../../../../ui/show/media-preview';
 import { notify } from '../../../../ui/show/coss/notifications';
 import { PLACEABLE_SURFACE_MIME } from '../../../../ui/show/placeable-surface-intent/placeable-surface-intent';
-import { filePicture } from './file-picture';
-import { readJson } from './api';
+import { filePicture } from '../../../../show-any-file-as-itself/web/src/workspace/file-picture';
+import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { loadScreen } from '../../../../ui/show/screen-state';
-import { refusal } from './failure';
-import { readWorkspacePreference, writeWorkspacePreference } from './records';
-import { runWorkshopTool } from './workshop-tool-api';
+import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
+import { readWorkspacePreference, writeWorkspacePreference } from '../../../../records-door/show/records';
+import { runWorkshopTool } from '../../../../send-requests-to-an-engine/show/workspace/workshop-tool-api';
 
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 type Card = { id: string; source: string; title?: string; detail?: string; summary?: string; file?: string; bytes?: string; media_type?: string; media_kind?: string; duration?: number; at?: number | string; picture?: string; opens: { screen?: string; input?: Record<string, unknown>; link?: string }; edit?: boolean };

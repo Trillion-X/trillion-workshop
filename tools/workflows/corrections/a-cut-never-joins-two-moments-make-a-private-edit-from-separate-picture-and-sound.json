@@ -1,0 +1,23 @@
+{
+  "recipe": "workflow:make-a-private-edit-from-separate-picture-and-sound",
+  "source_key": "a_cut_never_joins_two_moments_make_a_private_edit_from_separate_picture_and_sound",
+  "why": "Brian, Dec 9 2026 ~2:27 PM CST: \"they did two different swings merged together if that was on purpose for some other reason to purposely show something in between fine but in this case no it wasn't\". The generic question of standing_rule:a-cut-never-joins-two-moments-into-one-action goes into the step that places footage; the check is grade_rule:a-cut-never-joins-two-moments-into-one-action (cut-placement of tool:check-a-rendered-video).",
+  "steps": [
+    {
+      "step": "lay-out-and-render",
+      "original_step_sha256": "65f9b49bb5466131408fe79a4fc0d672c807c36f5d17d664563923050a698dcb",
+      "corrected_step_sha256": "08c0d5f95515d74097154981e8c6a676b03500d23b4936af3b7e3f7d6a4429ab",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "xport private and hand in its Files and timeline identities, not a presentation.",
+          "text_after": "xport private and hand in its Files and timeline identities, not a presentation. Ask of every shot you place (standing_rule:a-cut-never-joins-two-moments-into-one-action): does it show one continuous action from one real moment? Where two different moments are joined so they read as one action, name the reason to show something in between as `shows_between` on the plan; with no reason, remove the joined footage and tighten the words, never pad or stretch footage. Apply the client's own answer from the standing rules handed to this step."
+        }
+      ]
+    }
+  ]
+}

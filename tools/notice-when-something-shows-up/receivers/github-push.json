@@ -21,7 +21,7 @@
     "before": "before",
     "after": "repository.full_name"
   },
-  "where": "github:registry-of-tools-we-use-from-trillion",
+  "where": "github:tool-registry",
   "kind": "something-changed",
   "body_byte_ceiling": 262144,
   "door": "http://127.0.0.1:7190"

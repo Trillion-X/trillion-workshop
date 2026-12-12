@@ -94,6 +94,24 @@ test('a verified key is handed a short pass signed with the sign-in\'s own keys:
   assert.equal((await post(`${ORIGIN}${settings.internal.pass_path}`, { key: made.key })).status, 404, 'the public listener never answers it');
 });
 
+test('a session cookie is turned into its person\'s session pass on the internal listener alone, for the front door to pass on', async () => {
+  const asked = await fetch(`http://127.0.0.1:${internal}${settings.internal.session_pass_path}`, { headers: { cookie } });
+  assert.equal(asked.status, 200);
+  const [scheme, pass] = (asked.headers.get('authorization') ?? '').split(' ');
+  assert.equal(scheme, 'Bearer', 'the pass is in Authorization, where the front door copies it from');
+  const { createLocalJWKSet, jwtVerify } = await import('jose');
+  const keys = createLocalJWKSet(await (await fetch(`${ORIGIN}/api/auth/jwks`)).json());
+  const { payload } = await jwtVerify(pass, keys, { issuer: settings.issuer, audience: settings.audience });
+  assert.equal(payload.sub, user.id, 'the session pass of the person the cookie signs in, checked as every computer checks it');
+  assert.equal(await asked.text(), '{}', 'the pass is never in the body');
+  const none = await fetch(`http://127.0.0.1:${internal}${settings.internal.session_pass_path}`);
+  assert.equal(none.status, 401, 'no session, no pass');
+  assert.equal(none.headers.get('authorization'), null);
+  assert.equal((await fetch(`http://127.0.0.1:${internal}${settings.internal.session_pass_path}`, { headers: { cookie: 'better-auth.session_token=forged.value' } })).status, 401, 'a forged cookie gets no pass');
+  assert.equal((await fetch(`${ORIGIN}${settings.internal.session_pass_path}`, { headers: { cookie } })).status, 404, 'the public listener never answers it');
+  assert.equal((await fetch(`${ORIGIN}/api/auth/session-pass`, { headers: { cookie } })).status, 404, 'the endpoint is server-only');
+});
+
 test('a key pass stands while its key does and is its user\'s; a URL client id is kept whole', async () => {
   const { credentialStands } = await import('../credential-standing.mjs');
   const standing = settings.credential_standing;

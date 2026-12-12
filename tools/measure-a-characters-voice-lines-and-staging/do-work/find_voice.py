@@ -15,6 +15,9 @@ The settings (settings_record: the person's row of list:settings, read by tools/
 the seeds and its pitch gates; read-data/settings-keys.json says what each key means. HF_HUB_OFFLINE=1 keeps the model
 local."""
 import os, sys, json, subprocess, numpy as np
+import sys
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 os.environ.setdefault('HF_HUB_OFFLINE', '1')
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'read-data'))
 import shared  # noqa: E402
@@ -28,7 +31,7 @@ TAU = 0.4                  # voice_cosine_min
 NEEDS = ['character_label', 'embed_min_pitch_hz', 'embed_pitch_ratio', 'gate_pitch_ratio', 'gate_max_hz', 'voice_cosine_min']
 
 def load(path):
-    raw = subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-i', path, '-ac', '1', '-ar', str(SR), '-f', 's16le', '-'],
+    raw = subprocess.run([FFMPEG, '-nostdin', '-v', 'error', '-i', path, '-ac', '1', '-ar', str(SR), '-f', 's16le', '-'],
                          capture_output=True, check=True).stdout
     return np.frombuffer(raw, np.int16).astype(np.float32) / 32768
 

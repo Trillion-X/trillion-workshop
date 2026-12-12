@@ -14,6 +14,7 @@
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { realpathSync } from 'node:fs';
+import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 
 const clampInt = (n, lo, hi, d) => { const v = Math.round(Number.isFinite(Number(n)) ? Number(n) : d); return Math.max(lo, Math.min(hi, v)); };
 
@@ -42,7 +43,7 @@ export function detectCrop(file, opts = {}) {
   const limit = clampInt(opts.limit, 0, 255, 24);
   const round = clampInt(opts.round, 2, 16, 2);
   const frames = clampInt(opts.frames, 1, 240, 16);
-  const res = spawnSync('ffmpeg', ['-hide_banner', '-i', file, '-vf', `cropdetect=limit=${limit}:round=${round}:reset=0`, '-frames:v', String(frames), '-f', 'null', '-'],
+  const res = spawnSync(FFMPEG, ['-hide_banner', '-i', file, '-vf', `cropdetect=limit=${limit}:round=${round}:reset=0`, '-frames:v', String(frames), '-f', 'null', '-'],
     { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
   const rect = parseCropDetect(`${res.stdout ?? ''}${res.stderr ?? ''}`);
   const source = sourceDimensions(file);

@@ -99,11 +99,18 @@ class KeepingSettings(WithSettings):
         self.assertEqual(sql_here.rules()["connect_tries"], 5)
         self.assertEqual(oct(os.stat(self.settings_path).st_mode & 0o777), "0o600")
 
+    def test_the_identity_cache_is_kept_as_its_folder_and_budget(self):
+        kept = sql_here.keep_settings({"identity_cache": {"dir": "/work/identity-cache", "budget_mb": 200}})
+        self.assertEqual(kept["identity_cache"], {"dir": "/work/identity-cache", "budget_mb": 200})
+        self.assertEqual(kept["engine_operation_command"], ["/bin/false"], "a setting not given stays")
+
     def test_an_unknown_or_misshapen_setting_is_refused_and_nothing_is_written(self):
         with open(self.settings_path, encoding="utf-8") as handle:
             before = handle.read()
         for given in ({"sql_reader": ["sh"]}, {"direct_connections": {"most_from_this_mac": 9}}, {"held_value_reader": "sh -c x"},
-                      {"engine_operation_command": []}, {"direct_connections": []}, {}, []):
+                      {"engine_operation_command": []}, {"direct_connections": []}, {}, [],
+                      {"identity_cache": {"dir": "relative", "budget_mb": 5}}, {"identity_cache": {"dir": "/c", "budget_mb": 0}},
+                      {"identity_cache": {"dir": "/c"}}, {"identity_cache": "/c"}, {"identity_cache": {"dir": "/c", "budget_mb": True}}):
             with self.subTest(given=given), self.assertRaises(sql_here.HeldDatabaseError):
                 sql_here.keep_settings(given)
         with open(self.settings_path, encoding="utf-8") as handle:
@@ -348,6 +355,56 @@ class KeptConnections(WithSettings):
                 sql_here._open("made-up-connection", {})
         self.assertEqual(sql_here.slots_in_use(sql_here.rules()), 1)  # `made` still holds its slot; the refused one freed its
         os.close(made.slot)
+
+
+class ReadOnlySessions(unittest.TestCase):
+    """A read that asks for read_only runs without BEGIN and COMMIT around it (one round trip, not three), but only on a database
+    that holds no page words, which is decided once for the connection (Dec 10 2026)."""
+
+    class Conn:
+        autocommit = False
+        closed = False
+
+        def __init__(self):
+            self.calls = []
+            self.info = mock.Mock(transaction_status=0)  # TRANSACTION_STATUS_IDLE
+
+        def set_session(self, **kwargs):
+            self.calls.append(("set_session", kwargs))
+
+        def rollback(self):
+            self.calls.append(("rollback",))
+
+    def test_a_database_without_page_words_gets_a_read_only_autocommit_session_and_is_asked_once(self):
+        conn = self.Conn()
+        asked = []
+        with mock.patch.object(sql_here, "_holds_page_words", side_effect=lambda c: asked.append(1) or False), \
+             mock.patch.object(sql_here, "_set_autocommit", side_effect=lambda c, v: c.calls.append(("autocommit", v))):
+            self.assertTrue(sql_here._read_only_session(conn))
+            sql_here._end_read_only_session(conn)
+            self.assertTrue(sql_here._read_only_session(conn))
+            sql_here._end_read_only_session(conn)
+        self.assertEqual(len(asked), 1, "whether the database holds page words is decided once for the connection")
+        self.assertEqual([call for call in conn.calls if call[0] != "rollback"],
+                         [("set_session", {"readonly": True}), ("autocommit", True), ("autocommit", False), ("set_session", {"readonly": False})] * 2)
+
+    def test_a_database_that_holds_page_words_or_cannot_be_asked_keeps_the_gates_road(self):
+        for outcome in (True, RuntimeError("cannot ask")):
+            conn = self.Conn()
+            with mock.patch.object(sql_here, "_holds_page_words", side_effect=[outcome] if outcome is True else outcome), \
+                 mock.patch.object(sql_here, "_set_autocommit") as autocommit:
+                self.assertFalse(sql_here._read_only_session(conn))
+                self.assertFalse(sql_here._read_only_session(conn), "the answer stays with the connection")
+            autocommit.assert_not_called()
+            self.assertNotIn(("set_session", {"readonly": True}), conn.calls)
+
+    def test_a_connection_already_in_autocommit_or_a_transaction_is_left_as_it_is(self):
+        conn = self.Conn()
+        conn.autocommit = True
+        self.assertFalse(sql_here._read_only_session(conn))
+        conn = self.Conn()
+        conn.info = mock.Mock(transaction_status=2)  # in a transaction
+        self.assertFalse(sql_here._read_only_session(conn))
 
 
 class TheSettingsLiveInTheAccountsHome(unittest.TestCase):

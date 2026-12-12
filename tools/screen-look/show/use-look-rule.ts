@@ -12,7 +12,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useWorkspacePreference } from '#workspace-records';
-import { loadRowFilterNow } from '#workspace/record-filter.ts';
+import { loadRowFilterNow } from '../../formula-engine/show/record-filter.ts';
 import { LOOK_RULES_RECORD, deviceKindOf, hostOf, lookForFacts, readLookRules, type LookFacts, type LookRuleAnswer } from '../read-data/where-looks-apply';
 
 type Filter = Awaited<ReturnType<typeof loadRowFilterNow>>;

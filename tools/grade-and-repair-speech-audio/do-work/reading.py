@@ -9,6 +9,8 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 TOOLS = Path(__file__).resolve().parents[2]
 HEARING_QUEUE = TOOLS / "audio-transcription" / "batch" / "hearing_queue.py"
@@ -65,7 +67,7 @@ def hear(wav16, model, language):
 def read(wav, settings, tmp):
     """Read the part of `wav` between its handles, through the scratch file `tmp`."""
     h = settings["handle_seconds"]
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", wav, "-ss", str(h), "-af",
+    subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-i", wav, "-ss", str(h), "-af",
                     f"areverse,atrim=start={h},areverse", "-ar", "16000", "-ac", "1", tmp], check=True)
     return hear(tmp, road_model(settings["read_model"]), settings["language"])
 

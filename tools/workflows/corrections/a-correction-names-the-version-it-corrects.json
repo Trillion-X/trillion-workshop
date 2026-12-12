@@ -1,0 +1,120 @@
+{
+  "recipe": "workflow:make-a-correction-hold-everywhere",
+  "source_key": "a_correction_names_the_version_it_corrects",
+  "why": "A correction named where the person saw the problem in words, never which version of the thing, so the fix could be made on an older version (v25 reopened v23). Each rule's bad case now names the version id they saw, or null when their case is not a kept thing (One History plan V4, Dec 9 2026).",
+  "steps": [
+    {
+      "step": "say-each-rule",
+      "original_step_sha256": "a36327e9838bca4d2d1885b55ff2b34984acf647dd3adbd21d0f691a105c07fd",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "text_before": "saw it. Name every kind of output the rule governs and say what it covers; narrow it only where his own words narrow it.",
+          "text_after": "saw it. Name every kind of output the rule governs and say what it covers; narrow it only where his own words narrow it. When the person's case is a thing that has a history (a cut or piece, a plan, a page or any thing kept in tool:merge-changes-from-branches), bad.version is the version id they saw (the version they were shown, else the head of its main ref, things.head, when they said it), so the correction names the version it corrects and the fix is made on top of that version; bad.version is null only when their case is not a kept thing."
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "submit",
+            "properties",
+            "rules",
+            "items",
+            "properties",
+            "bad",
+            "required"
+          ],
+          "value_before": [
+            "where",
+            "shows"
+          ],
+          "value_after": [
+            "where",
+            "shows",
+            "version"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "submit",
+            "properties",
+            "rules",
+            "items",
+            "properties",
+            "bad",
+            "properties",
+            "version"
+          ],
+          "value_after": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^1f:[0-9a-f]{64}$",
+            "description": "The version id of the thing the person saw, or null when their case is not a kept thing"
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "saw it. Name every kind of output the rule governs and say what it covers; narrow it only where his own words narrow it.",
+          "text_after": "saw it. Name every kind of output the rule governs and say what it covers; narrow it only where his own words narrow it. When the person's case is a thing that has a history (a cut or piece, a plan, a page or any thing kept in tool:merge-changes-from-branches), bad.version is the version id they saw (the version they were shown, else the head of its main ref, things.head, when they said it), so the correction names the version it corrects and the fix is made on top of that version; bad.version is null only when their case is not a kept thing."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "rules",
+            "items",
+            "properties",
+            "bad",
+            "required"
+          ],
+          "value_before": [
+            "where",
+            "shows"
+          ],
+          "value_after": [
+            "where",
+            "shows",
+            "version"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "rules",
+            "items",
+            "properties",
+            "bad",
+            "properties",
+            "version"
+          ],
+          "value_after": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^1f:[0-9a-f]{64}$",
+            "description": "The version id of the thing the person saw, or null when their case is not a kept thing"
+          }
+        }
+      ],
+      "corrected_step_sha256": "3b4ef96c2330158b45bd9f7a16dac2148506f4016a79690997a1d90b7b60e1aa"
+    }
+  ]
+}

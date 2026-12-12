@@ -1,5 +1,8 @@
 {
-  "public": [],
+  "public": [
+    "web/src/workspace/share-outbox.ts",
+    "web/src/workspace/tray.ts"
+  ],
   "offers": [
     {
       "kind": "ai-tool-descriptor",

@@ -13,6 +13,8 @@ import json
 import os
 import subprocess
 import sys
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "read-data"))
@@ -26,7 +28,7 @@ def probe(spans_path, out):
     result = {}
     for sid, s in spans_file.load_spans(spans_path).items():
         wav = os.path.join(out, f"{sid}.wav")
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", str(s["from"]), "-t", str(s["to"] - s["from"]),
+        subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-ss", str(s["from"]), "-t", str(s["to"] - s["from"]),
                         "-i", s["source"], "-vn", "-c:a", "pcm_s16le", wav], check=True)
         words = spans_file.span_words(s.get("words"), s)
         result[sid] = measure.measure(wav, words) | {"n_words": len(words)}
