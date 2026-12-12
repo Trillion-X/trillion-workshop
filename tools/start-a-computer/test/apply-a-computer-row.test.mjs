@@ -300,7 +300,7 @@ test('differences refuses stale requests, unsupported renderers and unreadable a
     deps.holdRow = async () => { throw new Error('no hold'); };
     deps.checkApplyProtocol = async () => fault === 'renderer' ? {} : { computerRowDifferences: () => {} };
     deps.runApply = async ({ operation }) => { assert.equal(operation, 'differences');return { exit: fault === 'exit' ? 1 : 0, receipt: fault === 'malformed' ? {} : { differences: [] } }; };
-    const wanted = request();if (fault === 'stale') wanted.edits[0].from = NEW;
+    const wanted = structuredClone(request());if (fault === 'stale') wanted.edits[0].from = NEW;
     await assert.rejects(applyARow(wanted, { differences: true }, deps));
     assert.deepEqual([seen.writes.length, seen.probes.length], [0, 0]);
   }

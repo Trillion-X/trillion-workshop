@@ -1597,7 +1597,7 @@ test('a build whose container does not hold the row\'s value fails the apply, an
 // The `then` of the override, run for real in a folder with a Dockerfile and a stand-in `docker`: the Dockerfile copy it builds from
 // holds no default for the row's arguments, and an argument the Dockerfile does not declare stops it before any build.
 const runThen = (dockerfile, build = engineBuild) => {
-  const folder = mkdtempSync(join(tmpdir(), 'engine-build-'));
+  const folder = mkdtempSync('/tmp/engine-build-');
   const bin = join(folder, 'bin'), log = join(folder, 'docker.log'), checkout = join(folder, 'checkout');
   mkdirSync(bin); mkdirSync(checkout);
   writeFileSync(join(checkout, 'Dockerfile'), dockerfile);
