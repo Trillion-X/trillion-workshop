@@ -139,6 +139,9 @@ export function passChecker({ keys, issuer = null, audience = null }, readKeys =
     return typeof person === 'string' && person ? { person, subject: payload.sub } : null;
   };
 }
+/** The file a plan's layer address names: `m/<id>` as the page reads it (relative to the page, so a front door may serve it under a
+ *  path), or `/m/<id>` as plans written before Dec 11 2026 named it; a remote address is itself. Null when no file is served by that id. */
+export const servedFileOf = (files, address) => (/^https?:\/\//.test(address) ? address : files.get(String(address).replace(/^\/?m\//, '')) ?? null);
 const hexOf = identity => identity.replace(':', '-');
 const CAPTION_REQUEST_PATH = 'src/rebuild/timeline/caption-request.json';
 const alphaPreviewEncoding = ['-c:v', 'libvpx-vp9', '-pix_fmt', 'yuva420p', '-b:v', '0', '-crf', '38',
@@ -309,12 +312,24 @@ export async function openVersion({ database, piece, ref, cache, filesCaller }, 
   };
   const dir = join(cache, 'heads', hexOf(head.head));
   const editFile = join(dir, 'edit.json');
-  await keepOnce(editFile, head.editIdentity, readSmall);
+  const edits = [head.editIdentity, head.parentEditIdentity].filter(value => typeof value === 'string' && IDENTITY.test(value));
+  await keepOnce(editFile, head.editIdentity, async identity => {
+    try { return await readSmall(identity); } catch (engineRoad) {
+      // A computer with no engine command (a server running the player on its own) reads the edit through the stream instead, opened
+      // for the two edits first (Dec 12 2026, Elestio: "Files did not answer"); the stream is the Files road every player has.
+      if (stream || !reads.readSmallFromStream || !edits.includes(identity)) throw engineRoad;
+      stream = await reads.startStream(edits, label);
+      return readSmall(identity);
+    }
+  });
   const edit = JSON.parse(readFileSync(editFile, 'utf8'));
   const names = [...allStrings(edit), ...tableNames(edit)];
   if (edit.video_overlays?.length) names.push(CAPTION_REQUEST_PATH);
   head.files = head.readFiles ? await head.readFiles(names) : head.files ?? {};
-  const held = [...new Set([head.editIdentity, head.parentEditIdentity, ...Object.values(head.files)].filter(value => typeof value === 'string' && IDENTITY.test(value)))];
+  const held = [...new Set([...edits, ...Object.values(head.files)].filter(value => typeof value === 'string' && IDENTITY.test(value)))];
+  // The stream for every file of the head: the player's own stream of this label takes the new names; a stream started for the
+  // edits alone by a caller that keeps none is ended first, so one head holds one stream.
+  if (stream && !stream.shared) stream.stop();
   stream = held.length ? await reads.startStream(held, label) : null;
   const streamOpened = Date.now();
   let parentFile = null;
@@ -490,7 +505,7 @@ export async function previewOfVersion({ database, piece, ref, cache, filesCalle
         const kept = typeof name === 'string' ? state.recipe.resolveFile.identityOf?.(name) : null;
         if (at && kept) held.set(at, kept);
       }
-      const media = id => (/^https?:\/\//.test(id) ? id : state.files.get(id.replace(/^\/m\//, '')) ?? null);
+      const media = address => servedFileOf(state.files, address);
       const identityOf = file => held.get(file) ?? makeHashCodeHexFromBytes(readFileSync(file));
       const made = compositeOfVersion({ flat: state.preview, flatIdentity: identity, plan: state.plan, media, out: resolve(checksOut), identityOf });
       recordMadeFrom(made.file, { tool: 'tool:play-an-edit-from-its-recipe', recipe: state.head, inputs: [{ identity }, { identity: state.plan.edit_identity }], output: made.identity,

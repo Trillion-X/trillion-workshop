@@ -224,7 +224,9 @@ def segment_plan(frames, segment_frames, overlap):
             start = 0
         else:
             length = min(segment_frames, at_least(frames - made + overlap), at_most(frames))
-            start = max(0, min(made - overlap, frames - length))
+            # A short clip may have fewer usable frames than the requested overlap.
+            # Keep at most length - 1 old frames so every iteration makes progress.
+            start = max(0, min(max(made - overlap, made - length + 1), frames - length))
         plan.append((start, length, made - start))
         made = start + length
     return plan
@@ -307,6 +309,20 @@ def probe(video):
     return int(s["width"]), int(s["height"]), s["r_frame_rate"], int(s["nb_read_frames"])
 
 
+def require_single_source_video(video):
+    """A file digest alone cannot bind a pose track to one of several video streams."""
+    try:
+        streams = json.loads(subprocess.run(
+            ["ffprobe", "-v", "error", "-select_streams", "v", "-show_entries",
+             "stream=index", "-of", "json", str(video)],
+            capture_output=True, text=True, check=True
+        ).stdout)["streams"]
+    except (subprocess.CalledProcessError, ValueError, KeyError, TypeError) as error:
+        raise Refusal("cannot verify source video stream inventory") from error
+    if not isinstance(streams, list) or len(streams) != 1:
+        raise Refusal("source must contain exactly one video stream; select the intended stream and measure its pose again")
+
+
 # One tenth of a millisecond allows container timestamp rounding but not a retimed frame.
 FRAME_GRID_TOLERANCE_S = 0.0001
 
@@ -376,9 +392,24 @@ def decode(video, folder):
     folder.mkdir(parents=True, exist_ok=True)
     for old in folder.glob("*.png"):
         old.unlink()
-    subprocess.run([FFMPEG, "-v", "error", "-y", "-i", str(video), "-fps_mode", "passthrough",
+    subprocess.run([FFMPEG, "-v", "error", "-y", "-i", str(video), "-map", "0:v:0", "-fps_mode", "passthrough",
                     str(folder / "%05d.png")], check=True)
     return sorted(folder.glob("[0-9]*.png"))
+
+
+def check_decoded_frames(frames, source_size, count):
+    """Refuse decoded pictures that do not share the measured pose coordinate grid."""
+    from PIL import Image
+    if len(frames) != count:
+        raise Refusal(f"decoded {len(frames)} frames but the stream says {count}")
+    for i, path in enumerate(frames):
+        try:
+            with Image.open(path) as frame:
+                if frame.size != source_size:
+                    raise Refusal(f"decoded frame {i} has size {frame.size}, expected {source_size}")
+                frame.verify()
+        except OSError as error:
+            raise Refusal(f"decoded frame {i} is unreadable") from error
 
 
 def encode(folder, rate, out, *, verify=None):
@@ -581,11 +612,11 @@ def run(request):
     person = pick_track(track, request.get("track_id"))
     started = time.time()
     fw, fh, rate, nframes = probe(source)
+    require_single_source_video(source)
     source_grid = checked_frame_grid(source, (fw, fh, rate, nframes))
     pose_frames = checked_pose_frames(track, person, source_grid)
     frames = decode(source, work / "source-frames")
-    if len(frames) != nframes:
-        raise Refusal(f"decoded {len(frames)} frames but the stream says {nframes}")
+    check_decoded_frames(frames, (fw, fh), nframes)
     if s["max_frames"]:
         frames = frames[: int(s["max_frames"])]
     n = len(frames)

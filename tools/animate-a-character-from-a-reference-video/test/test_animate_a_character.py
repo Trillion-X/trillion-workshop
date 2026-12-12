@@ -174,6 +174,27 @@ class CharacterTransformTests(unittest.TestCase):
                     made.extend(range(start + keep, start + seg))
                 assert made == list(range(frames))
 
+    def test_short_clip_with_large_overlap_still_makes_progress(self):
+        self.assertEqual(a.segment_plan(6, 21, 8), [(0, 5, 0), (1, 5, 4)])
+        self.assertEqual(a.segment_plan(10, 21, 12), [(0, 9, 0), (1, 9, 8)])
+
+    def test_segment_progress_and_coverage_for_short_and_long_clips(self):
+        for frames in range(5, 121):
+            for length in range(9, 50, 4):
+                for overlap in range(1, length - 4):
+                    made = 0
+                    for start, count, keep in a.segment_plan(frames, length, overlap):
+                        self.assertGreaterEqual(start, 0)
+                        self.assertLessEqual(start + count, frames)
+                        self.assertEqual((count - 1) % 4, 0)
+                        self.assertTrue(5 <= count <= length)
+                        self.assertTrue(0 <= keep < count)
+                        self.assertEqual(start + keep, made)
+                        if made:
+                            self.assertGreaterEqual(keep, 1)
+                        made = start + count
+                    self.assertEqual(made, frames)
+
     def test_the_forehand_clip_is_two_segments(self):
         assert a.segment_plan(96, 81, 8) == [(0, 81, 0), (71, 25, 10)]
 
@@ -406,6 +427,43 @@ class CharacterTransformTests(unittest.TestCase):
             self.assertEqual(a.probe(shifted)[3], source_meta[3])
             with self.assertRaisesRegex(a.Refusal, "output metadata"):
                 a.check_encoded_grid(shifted, grid, source_meta)
+
+    def test_source_stream_inventory_refuses_ambiguous_video_but_accepts_audio(self):
+        import subprocess
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            multi, single = root / "multiple.mp4", root / "single.mp4"
+            first = ["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+                     "testsrc2=size=64x48:rate=24:duration=0.5"]
+            subprocess.run(first + ["-f", "lavfi", "-i",
+                                    "testsrc2=size=128x96:rate=24:duration=0.5",
+                                    "-map", "0:v", "-map", "1:v", "-c:v", "libx264",
+                                    "-pix_fmt", "yuv420p", str(multi)], check=True)
+            with self.assertRaisesRegex(a.Refusal, "exactly one video stream"):
+                a.require_single_source_video(multi)
+            subprocess.run(first + ["-f", "lavfi", "-i", "sine=frequency=440:duration=0.5",
+                                    "-c:v", "libx264", "-c:a", "aac", "-shortest",
+                                    "-pix_fmt", "yuv420p", str(single)], check=True)
+            a.require_single_source_video(single)
+            # Even the lower-level decoder explicitly selects the probed first video.
+            frames = a.decode(multi, root / "decoded")
+            a.check_decoded_frames(frames, (64, 48), 12)
+
+    def test_decoded_frame_grid_refuses_wrong_size_count_and_unreadable(self):
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as directory:
+            first, second = (Path(directory) / name for name in ("1.png", "2.png"))
+            Image.new("RGB", (64, 48)).save(first)
+            Image.new("RGB", (64, 48)).save(second)
+            a.check_decoded_frames([first, second], (64, 48), 2)
+            with self.assertRaisesRegex(a.Refusal, "decoded 1 frames"):
+                a.check_decoded_frames([first], (64, 48), 2)
+            Image.new("RGB", (48, 64)).save(second)
+            with self.assertRaisesRegex(a.Refusal, "frame 1 has size"):
+                a.check_decoded_frames([first, second], (64, 48), 2)
+            second.write_bytes(b"not a picture")
+            with self.assertRaisesRegex(a.Refusal, "frame 1 is unreadable"):
+                a.check_decoded_frames([first, second], (64, 48), 2)
 
     def test_character_output_rejects_audio_even_on_exact_frame_grid(self):
         import subprocess

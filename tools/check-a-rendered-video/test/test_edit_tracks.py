@@ -99,6 +99,20 @@ class EditOpensAsTracks(unittest.TestCase):
         with self.assertRaises(edit_tracks.Unmeasurable):
             edit_tracks.edit_opens_as_tracks({'spine': {'segments': []}})
 
+    def test_a_graded_and_cropped_edit_fails_until_the_export_carries_its_looks(self):
+        """the owner's words were about the edit opening as the edit, looks included: an export that drops the grade and the crop is not that"""
+        looked = copy.deepcopy(edit())
+        looked['spine']['segments'][1].update({'grade': 'lut3d=file=${LUT}', 'grade_lut_ref': IDENTITY, 'crop': {'x': 0, 'y': 10, 'w': 1080, 'h': 1500}})
+        count, detail = edit_tracks.edit_opens_as_tracks(looked)
+        self.assertEqual({(p['what'], p['look']) for p in detail['problems']}, {('look not exported', 'grade'), ('look not exported', 'grade_lut_ref'), ('look not exported', 'crop')})
+        with tempfile.TemporaryDirectory() as folder:
+            otio, _ = edit_tracks.make_export(looked, folder)
+            entry = otio['tracks']['children'][0]['children'][1]
+            entry['metadata']['trillion']['looks'] = {k: looked['spine']['segments'][1][k] for k in ('grade', 'grade_lut_ref', 'crop')}
+            path = Path(folder) / 'looked.otio'
+            path.write_text(json.dumps(otio))
+            self.assertEqual(edit_tracks.edit_opens_as_tracks(looked, str(path))[0], 0)
+
 
 if __name__ == '__main__':
     unittest.main()
