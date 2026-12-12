@@ -1,0 +1,22 @@
+{
+  "steps": [
+    {
+      "id": "typed-original-answer",
+      "run": [
+        "node",
+        "--test",
+        "tools/read-an-original-workflow-context/test/answer-step.test.mjs"
+      ],
+      "seconds": 120
+    },
+    {
+      "id": "original-read-only-context",
+      "run": [
+        "node",
+        "--test",
+        "tools/read-an-original-workflow-context/test/adapter.test.mjs"
+      ],
+      "seconds": 120
+    }
+  ]
+}
