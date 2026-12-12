@@ -35,8 +35,21 @@ test('each system the engine is released for has one pinned wf, and every system
   assert.equal(new Set(pinned.map(pin => pin.version)).size, 1, 'one wf commit for every system: a woken run behaves the same on each');
 });
 
-test('the pinned wf is not older than the wf that records a woken run\'s work place and tool pins', { skip: !process.env.WF_SOURCE_CHECKOUT || !existsSync(process.env.WF_SOURCE_CHECKOUT) }, () => {
+// The wf commit where a program step that names its computer (config.computer) waits for that computer, and one this computer
+// lacks fails by name (trillion-x PR 104). Dec 11 2026: Elestio's row moved to 4d8c4f6 while this card still pinned 1d7cf5c, and a
+// run the engine wakes uses the card's wf, so carry-kept-rows-to-their-schema's pinned step failed on Elestio at 8:54 PM CST in the
+// old words "only a tool step or a door operation is sent to another computer".
+const PROGRAM_STEPS_WAIT_FOR_THEIR_COMPUTER_FROM = '4d8c4f6ad8f4c075b3a61865453284f2bfc6aa4c';
+// Each commit the pinned wf must hold, and what a run it wakes loses without it.
+const THE_PINNED_WF_HOLDS = [
+  [RECORDS_A_WOKEN_RUN_FROM, 'a run it wakes would leave wf_runs.workshop_tree empty'],
+  [PROGRAM_STEPS_WAIT_FOR_THEIR_COMPUTER_FROM, 'a program step that names its computer would be refused instead of waiting for it'],
+];
+
+test('the pinned wf holds every commit a woken run needs', { skip: !process.env.WF_SOURCE_CHECKOUT || !existsSync(process.env.WF_SOURCE_CHECKOUT) }, () => {
   const commit = wf.fetch[SYSTEMS[0]].version.split('-').at(-1);
-  const holds = () => { try { execFileSync('git', ['-C', process.env.WF_SOURCE_CHECKOUT, 'merge-base', '--is-ancestor', RECORDS_A_WOKEN_RUN_FROM, commit], { stdio: 'ignore' }); return true; } catch { return false; } };
-  assert.ok(holds(), `wf ${commit} does not hold ${RECORDS_A_WOKEN_RUN_FROM.slice(0, 7)}: a run it wakes would leave wf_runs.workshop_tree empty`);
+  for (const [needed, without] of THE_PINNED_WF_HOLDS) {
+    const holds = () => { try { execFileSync('git', ['-C', process.env.WF_SOURCE_CHECKOUT, 'merge-base', '--is-ancestor', needed, commit], { stdio: 'ignore' }); return true; } catch { return false; } };
+    assert.ok(holds(), `wf ${commit} does not hold ${needed.slice(0, 7)}: ${without}`);
+  }
 });

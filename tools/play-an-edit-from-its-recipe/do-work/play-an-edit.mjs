@@ -305,12 +305,24 @@ export async function openVersion({ database, piece, ref, cache, filesCaller }, 
   };
   const dir = join(cache, 'heads', hexOf(head.head));
   const editFile = join(dir, 'edit.json');
-  await keepOnce(editFile, head.editIdentity, readSmall);
+  const edits = [head.editIdentity, head.parentEditIdentity].filter(value => typeof value === 'string' && IDENTITY.test(value));
+  await keepOnce(editFile, head.editIdentity, async identity => {
+    try { return await readSmall(identity); } catch (engineRoad) {
+      // A computer with no engine command (a server running the player on its own) reads the edit through the stream instead, opened
+      // for the two edits first (Dec 12 2026, Elestio: "Files did not answer"); the stream is the Files road every player has.
+      if (stream || !reads.readSmallFromStream || !edits.includes(identity)) throw engineRoad;
+      stream = await reads.startStream(edits, label);
+      return readSmall(identity);
+    }
+  });
   const edit = JSON.parse(readFileSync(editFile, 'utf8'));
   const names = [...allStrings(edit), ...tableNames(edit)];
   if (edit.video_overlays?.length) names.push(CAPTION_REQUEST_PATH);
   head.files = head.readFiles ? await head.readFiles(names) : head.files ?? {};
-  const held = [...new Set([head.editIdentity, head.parentEditIdentity, ...Object.values(head.files)].filter(value => typeof value === 'string' && IDENTITY.test(value)))];
+  const held = [...new Set([...edits, ...Object.values(head.files)].filter(value => typeof value === 'string' && IDENTITY.test(value)))];
+  // The stream for every file of the head: the player's own stream of this label takes the new names; a stream started for the
+  // edits alone by a caller that keeps none is ended first, so one head holds one stream.
+  if (stream && !stream.shared) stream.stop();
   stream = held.length ? await reads.startStream(held, label) : null;
   const streamOpened = Date.now();
   let parentFile = null;

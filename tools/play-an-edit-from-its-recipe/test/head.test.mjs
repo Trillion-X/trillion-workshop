@@ -818,3 +818,22 @@ test('the page script parses: one name declared twice in a view stops the whole 
   // The module's own top-level awaits are taken out; the rest is compiled as one async function body, as the browser compiles it.
   assert.doesNotThrow(() => new Function(`return async () => {${script.replace(/^if \(named\.piece[^\n]*$/m, '')}}`));
 });
+
+test('on a computer with no engine command the edit is read through the Files stream, opened for the two edits first', async () => {
+  const cache = mkdtempSync(join(tmpdir(), 'player-no-engine-'));
+  const opened = [];
+  const reads = {
+    readHead: ({ ref }) => ({ thing: 'project_folder:p', ref, head: hex('a'), generation: 1, parent: null, parentEditIdentity: null, files: {}, editIdentity: identityOf(editA) }),
+    readSmall: () => { throw new Error('Files did not answer: '); },
+    readSmallFromStream: async identity => Buffer.from(identity === identityOf(editA) ? editA : ''),
+    startStream: async identities => { opened.push(identities); return { address: identity => identity, stop() {} }; },
+    previewSegments: async () => { const file = join(cache, `${Math.random()}.mp4`); writeFileSync(file, 'x'); return { out: file, segments: 2, segments_reused: 2, rendered: [], flat_reused: true, bytes: 1, mbps: 0.1 }; },
+    ask: async () => [], listen: () => ({ stop() {} }),
+  };
+  const { server, url } = await startPlayer({ database: 'd', piece: 'p', ref: 'main', cache }, reads);
+  try {
+    const plan = await (await fetch(`${url}plan.json`)).json();
+    assert.equal(plan.head, hex('a'));
+    assert.deepEqual(opened[0], [identityOf(editA)], 'the first stream is opened for the edit alone');
+  } finally { server.closeAllConnections(); server.close(); }
+});
