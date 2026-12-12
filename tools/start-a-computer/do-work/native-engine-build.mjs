@@ -3,7 +3,7 @@
 import { spawn, execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFile, writeFile, mkdtemp, realpath } from 'node:fs/promises';
-import { homedir, tmpdir } from 'node:os';
+import { userInfo, tmpdir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isDeepStrictEqual, promisify } from 'node:util';
@@ -176,22 +176,23 @@ async function nativeOwner(source, folder, targets, connection, operation, reque
   const args = [join(source, 'tools/start-a-computer/do-work/apply-a-computer-row.mjs'), ...(operation === 'apply' ? [] : [`--${operation}`]), '--targets', targetPath, requestPath];
   const result = await new Promise((resolve, reject) => {
     const child = spawn(process.execPath, args, { cwd: source, stdio: ['ignore', 'pipe', 'pipe', 'pipe'] });
-    const out = [], err = []; let bytes = 0;
+    const out = [], err = []; let bytes = 0, errBytes = 0;
     child.stdout.on('data', chunk => { bytes += chunk.length; if (bytes <= 64 * 1024 * 1024) out.push(chunk); });
-    child.stderr.on('data', chunk => { if (Buffer.concat(err).length < 8 * 1024 * 1024) err.push(chunk); });
+    child.stderr.on('data', chunk => { errBytes += chunk.length; if (errBytes <= 8 * 1024 * 1024) err.push(chunk); });
     child.once('error', reject);
     child.once('close', (exit, signal) => resolve({ exit, signal, out: Buffer.concat(out), err: Buffer.concat(err), truncated: bytes > 64 * 1024 * 1024 }));
     child.stdio[3].on('error', () => {}).end(connection);
   });
   // Never expose the held connection, including in an unexpected child error.
-  await writeFile(outPath, result.out.toString().replaceAll(connection, '[private connection]'), { mode: 0o600 });
+  const publicOut = result.out.toString().replaceAll(connection, '[private connection]');
+  await writeFile(outPath, publicOut, { mode: 0o600 });
   await writeFile(errPath, result.err.toString().replaceAll(connection, '[private connection]'), { mode: 0o600 });
   let receipt;
-  if (!result.truncated) { try { receipt = JSON.parse(result.out); } catch { /* Unknown is not success. */ } }
+  if (!result.truncated) { try { receipt = JSON.parse(publicOut); } catch { /* Unknown is not success. */ } }
   return { exit: result.exit, signal: result.signal, receipt, logs: { stdout: outPath, stderr: errPath, transport_truncated: result.truncated } };
 }
 
-export function realDependencies(source, home = homedir()) {
+export function realDependencies(source, home = userInfo().homedir) {
   if (!absolute(source)) refuse('The installed Workshop source tree was not supplied by the tool owner.');
   return {
     readRequest: path => readFile(path),
@@ -209,7 +210,8 @@ export function realDependencies(source, home = homedir()) {
       return { commit: input.commit, folder, archive_blake3: archiveHash, binary_blake3: binaryHash, binary_sha256: digest(bytes) };
     },
     async prepare(input) {
-      const settings = JSON.parse(await readFile(join(home, '.config/run-sql-in-my-database/settings.json'), 'utf8'));
+      const { settingsPath } = await import(pathToFileURL(join(source, 'tools/run-sql-in-my-database/do-work/sql-reader.mjs')).href);
+      const settings = JSON.parse(await readFile(settingsPath(home), 'utf8'));
       const targetData = JSON.parse(await readFile(input.targets_file, 'utf8'));
       const targets = nativeTargets(settings, targetData, input.actor, home);
       let connection;
