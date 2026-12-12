@@ -29,7 +29,8 @@ def main():
         try:
             heard = whisper_here.hear(job['wav'], MODEL, job.get('language'), work_dir=os.path.dirname(os.path.abspath(job['out'])))
             with open(job['out'], 'w') as out:
-                json.dump({k: heard.get(k) for k in ('text', 'language', 'model', 'engine', 'segments')}, out)
+                json.dump({**{k: heard.get(k) for k in ('text', 'language', 'model', 'engine', 'segments')},
+                           **{k: heard[k] for k in ('duration', 'range', 'heard_whole') if k in heard}}, out)
             print(json.dumps({'out': job['out'], 'seconds': round(time.time() - began, 1)}), flush=True)
         except BaseException as error:  # one bad recording never stops the queue (the road stops by raising its own error)
             if isinstance(error, KeyboardInterrupt):

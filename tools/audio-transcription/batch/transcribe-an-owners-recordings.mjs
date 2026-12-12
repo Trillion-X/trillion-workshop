@@ -37,6 +37,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { askThroughTheEngine, contentKindOf, contentKindStatement } from './content-kind.mjs';
+import { checkHeardSegments } from './check-heard-segments.mjs';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { refuseAProgramInTheInput, sqlReader, throughTheReader } from '../../run-sql-in-my-database/do-work/sql-reader.mjs';
@@ -163,6 +164,51 @@ export function sqlRoad({ cli, computer, home }) {
   return { requestSql, sql };
 }
 
+// A worker exit or broken response must fail every waiting recording, not leave lanes waiting forever.
+// The existing individual hearing tool has a 20-minute run limit; use that same bound for one active queue job.
+export function hearingWorkerRequests(worker, { timeoutMs = 1_200_000 } = {}) {
+  let pending = null, stopped = null, chain = Promise.resolve();
+  const stop = error => {
+    if (stopped) return;
+    stopped = error;
+    const job = pending;
+    pending = null;
+    if (job) clearTimeout(job.timer);
+    job?.reject(error);
+  };
+  worker.once('error', stop);
+  worker.once('close', (code, signal) => stop(new Error(`Hearing worker closed before a further result (code ${code}, signal ${signal}).`)));
+  worker.stdin.on('error', stop);
+  worker.stdout.on('error', stop);
+  createInterface({ input: worker.stdout }).on('error', stop).on('line', line => {
+    if (stopped) return;
+    let result;
+    try { result = JSON.parse(line); } catch { stop(new Error('Invalid hearing worker response.')); return; }
+    if (!pending || result?.out !== pending.out) { stop(new Error('Unexpected hearing worker result path.')); return; }
+    const job = pending;
+    pending = null;
+    clearTimeout(job.timer);
+    if (result.error) job.reject(new Error(result.error));
+    else job.resolve(result);
+  });
+  return (wav, out) => {
+    const task = chain.then(() => new Promise((resolve, reject) => {
+      if (stopped) { reject(stopped); return; }
+      const job = pending = { out, resolve, reject };
+      job.timer = setTimeout(() => {
+        if (pending !== job || stopped) return;
+        stop(new Error(`Hearing worker deadline exceeded (${timeoutMs} ms).`));
+        // This is the exact child spawned for this batch. Do not send another job to it or wait for cooperation.
+        worker.kill('SIGKILL');
+      }, timeoutMs);
+      try { worker.stdin.write(JSON.stringify({ wav, out }) + '\n', error => { if (error) stop(error); }); }
+      catch (error) { stop(error); }
+    }));
+    chain = task.catch(() => {});
+    return task;
+  };
+}
+
 export async function transcribeRecordings(input, deps = {}) {
   refuseAProgramInTheInput(input);
   const { jobs, keep, state, computer, cli, videos_at_once: atOnce = 4, read_budget_bytes: budget = Infinity, keep_sound: keepSound,
@@ -228,11 +274,11 @@ export async function transcribeRecordings(input, deps = {}) {
   let worker;
   if (!hear) {
     worker = spawn(python, [`${HERE}hearing_queue.py`, model], { stdio: ['pipe', 'pipe', 'inherit'] });
-    const waiting = new Map();
-    createInterface({ input: worker.stdout }).on('line', line => { const r = JSON.parse(line); waiting.get(r.out)?.(r); waiting.delete(r.out); });
-    let chain = Promise.resolve();
-    hear = (wav, out) => (chain = chain.then(() => new Promise(resolve => { waiting.set(out, resolve); worker.stdin.write(JSON.stringify({ wav, out }) + '\n'); })))
-      .then(r => { if (r.error) throw new Error(r.error); return { ...JSON.parse(readFileSync(out, 'utf8')), seconds: r.seconds }; });
+    const requestHearing = hearingWorkerRequests(worker);
+    hear = async (wav, out) => {
+      const r = await requestHearing(wav, out);
+      return { ...JSON.parse(readFileSync(out, 'utf8')), seconds: r.seconds };
+    };
   }
   const source = `the hearing road (tools/audio-transcription hearing/, model ${model}) over the recording's sound read through the Files stream's sound-only file (transcribe-an-owners-recordings)`;
   const counts = { done: 0, failed: 0, skipped: 0, damaged: 0, read_bytes: 0, sounds_kept: 0, sounds_not_smaller: 0, sounds_not_kept: 0 };
@@ -307,10 +353,23 @@ export async function transcribeRecordings(input, deps = {}) {
         let readBytes, audioSeconds = null;
         if (kept?.identity) {
           const found = await read.call('find_file', { name_or_identity: kept.identity });
+          // The range reader verifies identity and offset, but it can return a shorter range at its reported EOF.
+          // Bind every range's total and length to the held file's exact length before creating or compacting the audio.
+          const expectedBytes = found?.byte_length;
+          if (!Number.isSafeInteger(expectedBytes) || expectedBytes <= 0) {
+            throw new Error('Invalid kept sound length; existing transcript left unchanged.');
+          }
           const parts = [];
-          for (let at = 0; at < found.byte_length; at += 32 << 20) parts.push((await read(kept.identity, at, Math.min(32 << 20, found.byte_length - at))).bytes);
+          for (let at = 0; at < expectedBytes; at += 32 << 20) {
+            const length = Math.min(32 << 20, expectedBytes - at);
+            const span = await read(kept.identity, at, length);
+            if (span?.total !== expectedBytes || !Buffer.isBuffer(span.bytes) || span.bytes.length !== length) {
+              throw new Error('Kept sound range does not match held file length; existing transcript left unchanged.');
+            }
+            parts.push(span.bytes);
+          }
           (await import('node:fs')).writeFileSync(wav, Buffer.concat(parts));
-          readBytes = found.byte_length;
+          readBytes = expectedBytes;
           audioSeconds = kept.facts?.seconds ?? null;
           // A sound kept before the compact form (a WAV) is kept again compact, under the same thing; its old name is reported.
           const f = kept.facts ?? {};
@@ -341,10 +400,8 @@ export async function transcribeRecordings(input, deps = {}) {
           }
         }
         const heard = await hear(wav, out);
-        // each segment keeps its words' own seconds (in the recording's time) when the shape names a words column
-        const segments = heard.segments.map(s => ({ start: s.start, end: s.end, text: String(s.text).trim(),
-          words: (s.words ?? []).filter(w => Number.isFinite(w.start) && Number.isFinite(w.end) && String(w.word ?? w.text ?? '').trim())
-            .map(w => ({ text: String(w.word ?? w.text).trim(), start: w.start, end: w.end, probability: w.probability ?? null, ...(w.type === 'filler' ? { filler: true } : {}), ...(w.bounded ? { bounded: true } : {}) })) })).filter(s => s.text);
+        // Validate before content classification, any transcript replacement or a done receipt.
+        const segments = checkHeardSegments(heard, Boolean(shape.segment.words));
         // What the recording is (DATA `content_kind`): measured, judged through tool:ask-a-model, written onto its things row in the
         // same transaction as its keep; a shape with segment.only_when reads it, or the kind its row already has.
         let kind = null, kindStatement = null;

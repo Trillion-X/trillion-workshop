@@ -4,12 +4,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { compactArgs, dayOf, embedIndexIds, keepStatements, soundThingStatement, timedSegmentQuery, transcribeRecordings as transcribeWithDeps } from '../batch/transcribe-an-owners-recordings.mjs';
+import { hearingWorkerRequests, compactArgs, dayOf, embedIndexIds, keepStatements, soundThingStatement, timedSegmentQuery, transcribeRecordings as transcribeWithDeps } from '../batch/transcribe-an-owners-recordings.mjs';
 import { requestOneRecording, settledKeys, untimedFootageQuery } from '../batch/request-one-recording.mjs';
 
 // This computer's own run-sql settings never reach these tests: each call is given a home of the test's own (deps.home), with
@@ -54,7 +54,7 @@ test('a shape that names a words column keeps each segment\'s words with their o
     const sql = async (db, statements) => (/recording_sound/.test(statements[0].sql) ? { rows: [{ rows: [] }] } : (written.push(statements), { rows: [] }));
     await transcribeRecordings({ cli: 'x', state, keep: { a_db: WORDS }, jobs: [{ identity: ID(7), name: '/d/C1.MP4', owner_db: 'a_db' }] },
       { skipEmbed: true, read, sql, makeSound: async () => ({ read_bytes: 1 }),
-        hear: async () => ({ seconds: 0.1, segments: [{ start: 1, end: 2, text: ' hi you ', words: [{ word: ' hi', start: 1, end: 1.4, probability: 0.7 }, { word: ' ', start: 1.4, end: 1.5 }, { word: ' you', start: 1.5, end: 2 }] }] }) });
+        hear: async () => ({ duration: 2, seconds: 0.1, segments: [{ start: 1, end: 2, text: ' hi you ', words: [{ word: ' hi', start: 1, end: 1.4, probability: 0.7 }, { word: ' ', start: 1.4, end: 1.5 }, { word: ' you', start: 1.5, end: 2 }] }] }) });
     const insert = written[0].at(-1);
     assert.deepEqual(JSON.parse(insert.params[5][0]), [{ text: 'hi', start: 1, end: 1.4, probability: 0.7 }, { text: 'you', start: 1.5, end: 2, probability: null }]);
   } finally { rmSync(state, { recursive: true, force: true }); }
@@ -72,7 +72,7 @@ test('kept sound is read, no sound is skipped, done is not redone', async () => 
       : (written.push({ db, statements }), { rows: [] }));
     const answer = await transcribeRecordings({ cli: 'x', state, videos_at_once: 2, keep: { a_db: ROWS },
       jobs: [ID(3), ID(4), ID(5), ID(6)].map(identity => ({ identity, name: `/d/${identity.slice(3, 6)}.MP4`, owner_db: 'a_db' })) },
-    { skipEmbed: true, read, sql, makeSound: async (identity) => { made.push(identity); return { read_bytes: 100 }; }, hear: async () => ({ segments: [{ start: 0, end: 1, text: 'hi' }], seconds: 0.1 }) });
+    { skipEmbed: true, read, sql, makeSound: async (identity) => { made.push(identity); return { read_bytes: 100 }; }, hear: async () => ({ duration: 2, segments: [{ start: 0, end: 1, text: 'hi' }], seconds: 0.1 }) });
     assert.deepEqual({ done: answer.done, skipped: answer.skipped, failed: answer.failed, before: answer.before }, { done: 2, skipped: 1, failed: 0, before: 1 });
     assert.deepEqual(made, [ID(6)], 'only the recording with no kept sound is extracted');
     assert.equal(written.length, 2);
@@ -123,6 +123,36 @@ test('confirmed missing sound settles the requested recording for the automatic 
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
+test('a kept sound with an invalid length or mismatched range never reaches hearing or a writer', async () => {
+  const cases = [
+    { length: 0, total: 0, bytes: 0 },
+    { length: 40, total: 20, bytes: 20 },
+    { length: 40, total: 40, bytes: 20 },
+    { length: 40, total: 41, bytes: 40 },
+  ];
+  for (const example of cases) {
+    const state = mkdtempSync(join(tmpdir(), 'transcribe-incomplete-kept-sound-'));
+    try {
+      let heard = 0, compacted = 0, writes = 0;
+      const read = async () => ({ total: example.total, bytes: Buffer.alloc(example.bytes) });
+      read.call = async op => op === 'find_file' ? { byte_length: example.length } : { results: [] };
+      const sql = async (db, statements, then) => {
+        if (then === 'rollback') return { rows: [{ rows: [{ identity: ID(9), facts: { format: 'wav' } }] }, { rows: [] }] };
+        writes++;
+        return { rows: [] };
+      };
+      const answer = await transcribeRecordings({ cli: 'x', state, keep: { a_db: ROWS },
+        keep_sound: { made_by: 'tester' }, jobs: [{ identity: ID(1), name: 'A.MP4', owner_db: 'a_db' }] },
+      { skipEmbed: true, read, sql, makeSound: async () => { throw new Error('kept sound must not be replaced'); },
+        compact: async () => { compacted++; return 1; },
+        hear: async () => { heard++; return { duration: 2, segments: [{ start: 0, end: 1, text: 'hi' }] }; } });
+      assert.deepEqual([answer.done, answer.failed, heard, compacted, writes], [0, 1, 0, 0, 0]);
+      assert.match(readFileSync(join(state, 'failed.jsonl'), 'utf8'), /Invalid kept sound length|Kept sound range does not match/);
+      assert.throws(() => readFileSync(join(state, 'done.jsonl'), 'utf8'), { code: 'ENOENT' });
+    } finally { rmSync(state, { recursive: true, force: true }); }
+  }
+});
+
 test('a run with nothing left to do opens no reader', async () => {
   const state = mkdtempSync(join(tmpdir(), 'transcribe-'));
   try {
@@ -146,7 +176,7 @@ test('a sound made here is kept once and compact, one keep at a time, as the own
     const sound = { start_s: 0.02, seconds: 30, sample_rate: 48000, channels: 2, codec: 'twos', read_bytes: 900, file_bytes: 60000 };
     const answer = await transcribeRecordings({ cli: 'x', state, videos_at_once: 3, keep: { a_for_who_runs_it: ROWS }, keep_sound: { made_by: 'tester', run: 'r1' },
       jobs: [ID(1), ID(2), ID(3)].map(identity => ({ identity, name: `/2026-08-28/${identity.slice(3, 6)}.MP4`, owner_db: 'a_for_who_runs_it' })) },
-    { skipEmbed: true, read, sql, keepFile, compact, makeSound: async () => sound, hear: async () => ({ segments: [{ start: 0, end: 1, text: 'hi' }], seconds: 0.1 }) });
+    { skipEmbed: true, read, sql, keepFile, compact, makeSound: async () => sound, hear: async () => ({ duration: 2, segments: [{ start: 0, end: 1, text: 'hi' }], seconds: 0.1 }) });
     assert.deepEqual({ done: answer.done, kept: answer.sounds_kept, not_smaller: answer.sounds_not_smaller, not: answer.sounds_not_kept }, { done: 3, kept: 2, not_smaller: 1, not: 0 });
     assert.equal(most, 1, 'one keep at a time');
     assert.deepEqual(rates, [22050, 22050, 22050], '22,050 Hz unless keep_sound names a rate');
@@ -172,7 +202,7 @@ test('the read budget starts no recording once it is reached and lets the ones r
     const sql = async (db, statements) => (/recording_sound/.test(statements[0].sql) ? { rows: [{ rows: [{ identity: ID(9), facts: {} }] }] } : { rows: [] });
     const answer = await transcribeRecordings({ cli: 'x', state, videos_at_once: 1, read_budget_bytes: 100, keep: { a_db: ROWS },
       jobs: [ID(1), ID(2), ID(3), ID(4)].map(identity => ({ identity, name: `/d/${identity.slice(3, 6)}.MP4`, owner_db: 'a_db' })) },
-    { skipEmbed: true, read, sql, hear: async () => ({ segments: [], seconds: 0 }) });
+    { skipEmbed: true, read, sql, hear: async () => ({ duration: 2, segments: [{ start: 0, end: 1, text: 'hi' }], seconds: 0 }) });
     assert.deepEqual({ done: answer.done, failed: answer.failed, bytes: answer.files_bytes_read, reached: answer.budget_reached },
       { done: 3, failed: 0, bytes: 120, reached: true });
   } finally { rmSync(state, { recursive: true, force: true }); }
@@ -199,7 +229,7 @@ test('hard budget uses one bounded reader, reserves retries before sending them,
     const input = { cli: 'x', state, videos_at_once: 2, read_budget_bytes: 65, hard_read_budget: true, keep: { a_db: ROWS },
       jobs: [ID(1), ID(2), ID(3)].map(identity => ({ identity, name: '/d/a.MP4', owner_db: 'a_db' })) };
     const answer = await transcribeRecordings(input,
-      { files, skipEmbed: true, sql, makeSound: async () => { throw new Error('must use kept sound'); }, hear: async () => ({ segments: [], seconds: 0 }) });
+      { files, skipEmbed: true, sql, makeSound: async () => { throw new Error('must use kept sound'); }, hear: async () => ({ duration: 2, segments: [{ start: 0, end: 1, text: 'hi' }], seconds: 0 }) });
     assert.deepEqual(sent, [ID(1), ID(2)]);
     assert.deepEqual({ done: answer.done, failed: answer.failed, bytes: answer.files_bytes_read,
       reserved: answer.files_bytes_reserved, reached: answer.budget_reached },
@@ -258,7 +288,7 @@ test('a configured native SQL reader takes both lookup and keep without calling 
     writeFileSync(join(state, '.config', 'run-sql-in-my-database', 'settings.json'), JSON.stringify({ local_reader: [process.execPath, '-e', command, calls] }));
     const answer = await transcribeRecordings({ cli: '/missing-door', state, keep: { a_db: ROWS },
       jobs: [{ identity: ID(1), name: '/d/a.MP4', owner_db: 'a_db' }] },
-    { read, home: state, skipEmbed: true, makeSound: async () => { throw new Error('kept sound was ignored'); }, hear: async () => ({ segments: [], seconds: 0 }) });
+    { read, home: state, skipEmbed: true, makeSound: async () => { throw new Error('kept sound was ignored'); }, hear: async () => ({ duration: 2, segments: [{ start: 0, end: 1, text: 'hi' }], seconds: 0 }) });
     await assert.rejects(transcribeRecordings({ cli: 'x', state, keep: {}, jobs: [], sql_reader: { argv: ['/bin/sh'] } }, { read }),
       /sql_reader is not an input/);
     const [lookup, keep] = readFileSync(calls, 'utf8').trim().split('\n').map(JSON.parse);
@@ -280,7 +310,7 @@ test('a sound kept before the compact form is read once and kept again compact u
     await transcribeRecordings({ cli: 'x', state, videos_at_once: 1, keep: { a_for_who_runs_it: ROWS }, keep_sound: { made_by: 'tester' },
       jobs: [{ identity: ID(1), name: '/2026-09-23/X.MP4', owner_db: 'a_for_who_runs_it' }] },
     { skipEmbed: true, read, sql, compact: async () => 80, keepFile: async () => ({ identity: ID(7), name: '/2026-09-23/X.flac', bytes: 80 }),
-      hear: async () => ({ segments: [{ start: 0, end: 1, text: 'hi' }], seconds: 0 }) });
+      hear: async () => ({ duration: 2, segments: [{ start: 0, end: 1, text: 'hi' }], seconds: 0 }) });
     const line = JSON.parse(readFileSync(join(state, 'done.jsonl'), 'utf8').trim());
     assert.deepEqual(line.sound_kept.replaced, { identity: ID(9), name: '/2026-09-23/X.wav' });
     assert.equal(things.length, 1);
@@ -297,7 +327,7 @@ test('a pause file starts no new recording and lets the one reading finish', asy
     read.call = async (op) => op === 'read_file_results' ? { results: [] } : { byte_length: 40 };
     const sql = async (db, statements) => (/recording_sound/.test(statements[0].sql) ? { rows: [{ rows: [{ identity: ID(9), facts: { format: 'flac' } }] }] } : { rows: [] });
     // The first recording's hearing writes the pause: it finishes, the other three never start.
-    const hear = async () => { writeFileSync(join(state, 'pause'), ''); return { segments: [], seconds: 0 }; };
+    const hear = async () => { writeFileSync(join(state, 'pause'), ''); return { duration: 2, segments: [{ start: 0, end: 1, text: 'hi' }], seconds: 0 }; };
     const answer = await transcribeRecordings({ cli: 'x', state, videos_at_once: 1, keep: { a_db: ROWS },
       jobs: [ID(1), ID(2), ID(3), ID(4)].map(identity => ({ identity, name: `/d/${identity.slice(3, 6)}.MP4`, owner_db: 'a_db' })) },
     { skipEmbed: true, read, sql, hear });
@@ -315,7 +345,7 @@ test('a recording its owner marked damaged is skipped and never read', async () 
       ? { rows: [{ rows: [] }, { rows: statements[1].params[0] === ID(1) ? [{ damaged: { reason: 'no moov box' } }] : [] }] } : { rows: [] });
     const answer = await transcribeRecordings({ cli: 'x', state, videos_at_once: 1, keep: { a_db: ROWS },
       jobs: [ID(1), ID(2)].map(identity => ({ identity, name: `/d/${identity.slice(3, 6)}.MP4`, owner_db: 'a_db' })) },
-    { skipEmbed: true, read, sql, makeSound: async (identity) => { made.push(identity); return { read_bytes: 1 }; }, hear: async () => ({ segments: [], seconds: 0 }) });
+    { skipEmbed: true, read, sql, makeSound: async (identity) => { made.push(identity); return { read_bytes: 1 }; }, hear: async () => ({ duration: 2, segments: [{ start: 0, end: 1, text: 'hi' }], seconds: 0 }) });
     assert.deepEqual({ damaged: answer.damaged, done: answer.done, failed: answer.failed }, { damaged: 1, done: 1, failed: 0 });
     assert.deepEqual(made, [ID(2)]);
   } finally { rmSync(state, { recursive: true, force: true }); }
@@ -353,6 +383,84 @@ test('the workflow handback envelope reads the same batch request as bare stdin'
     };
     assert.deepEqual(call(JSON.stringify({ request })), call(input));
   } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+test('unproven hearing neither replaces existing transcript rows nor records completion', async () => {
+  const WORDS = { ...ENTRY, segment: { ...ENTRY.segment, words: 'words' } };
+  const valid = { start: 0, end: 1, text: 'hi', words: [{word:'hi',start:0,end:1}] };
+  const invalid = [
+    {duration:2,segments:[]}, {duration:2,segments:[{...valid,text:'  '}]}, {heard_whole:false,duration:2,segments:[valid]},
+    {duration:2,segments:[{...valid,end:-1}]}, {duration:2,segments:[{...valid,words:[]}]},
+    {duration:2,segments:[{...valid,words:[{word:'hi',start:1,end:0}]}]},
+    {segments:[valid]}, {duration:2,segments:[{...valid,text:'hi again'}]},
+    {duration:2,segments:[{...valid,text:'  '},{start:1,end:2,text:'kept',words:[{word:'kept',start:1,end:2}]}]},
+  ];
+  for (const heard of invalid) {
+    const state = mkdtempSync(join(tmpdir(), 'transcribe-unproven-'));
+    try {
+      const writes = [];
+      const read = async () => ({ total:0, bytes:Buffer.alloc(0) });
+      read.call = async () => ({ results: [] });
+      const sql = async (db, statements, then) => {
+        if (then === 'rollback') return {rows:[{rows:[]},{rows:[]}]};
+        writes.push(statements);
+        return {rows:[]};
+      };
+      const answer = await transcribeRecordings({cli:'x',state,keep:{a_db:WORDS},jobs:[{identity:ID(1),name:'A.MP4',owner_db:'a_db'}]},
+        {skipEmbed:true,read,sql,makeSound:async()=>({read_bytes:1}),hear:async()=>({...heard,seconds:0.1})});
+      assert.deepEqual([answer.done,answer.failed,writes.length],[0,1,0]);
+      const failures = readFileSync(join(state,'failed.jsonl'),'utf8');
+      assert.match(failures,/existing transcript left unchanged/);
+      assert.throws(()=>readFileSync(join(state,'done.jsonl'),'utf8'),{code:'ENOENT'});
+    } finally {rmSync(state,{recursive:true,force:true});}
+  }
+});
+
+const hearingFixture = script => spawn(process.execPath, ['-e', script], {stdio:['pipe','pipe','ignore']});
+const hearingFixtureQueue = `require('node:readline').createInterface({input:process.stdin}).on('line', l=>{const j=JSON.parse(l);`;
+test('a live but unresponsive hearing worker has a bounded active request and fails queued recordings', {timeout:3000}, async () => {
+  const child=hearingFixture('process.stdin.resume(); setInterval(()=>{},1000);');
+  const closed=new Promise(resolve=>child.once('close',(code,signal)=>resolve({code,signal})));
+  try {
+    const hear=hearingWorkerRequests(child,{timeoutMs:100});
+    const results=await Promise.allSettled([hear('a','a'),hear('b','b')]);
+    assert.ok(results.every(r=>r.status==='rejected' && /deadline exceeded/.test(r.reason.message)));
+    assert.deepEqual(await closed,{code:null,signal:'SIGKILL'});
+    await assert.rejects(hear('c','c'),/deadline exceeded/);
+  } finally {if (child.exitCode===null && child.signalCode===null) child.kill('SIGKILL');}
+});
+test('a completed hearing request cancels its timer and the next request receives a fresh deadline', {timeout:5000}, async () => {
+  const child=hearingFixture(hearingFixtureQueue+`console.log(JSON.stringify({out:j.out,seconds:1}));});`);
+  try {
+    const hear=hearingWorkerRequests(child,{timeoutMs:1000});
+    assert.deepEqual(await hear('a','a'),{out:'a',seconds:1});
+    await new Promise(resolve=>setTimeout(resolve,1100));
+    assert.deepEqual(await hear('b','b'),{out:'b',seconds:1});
+  } finally {child.stdin.end();}
+});
+test('a dead hearing worker rejects current and queued recordings instead of leaving them hanging', {timeout:3000}, async () => {
+  const child=hearingFixture('process.exit(7)'); const hear=hearingWorkerRequests(child);
+  const results=await Promise.allSettled([hear('a','a'),hear('b','b')]);
+  assert.ok(results.every(r=>r.status==='rejected'));
+});
+test('a per-recording model error does not poison the next queued recording', {timeout:3000}, async () => {
+  const child=hearingFixture(hearingFixtureQueue+`console.log(JSON.stringify(j.wav==='bad'?{out:j.out,error:'model error'}:{out:j.out,seconds:1}));});`);
+  try {
+    const hear=hearingWorkerRequests(child);
+    const results=await Promise.allSettled([hear('bad','a'),hear('good','b')]);
+    assert.equal(results[0].status,'rejected');
+    assert.deepEqual(results[1],{status:'fulfilled',value:{out:'b',seconds:1}});
+  } finally {child.stdin.end();}
+});
+test('malformed and foreign hearing output fail without accepting a different recording', {timeout:3000}, async () => {
+  for(const line of ['not json','{"out":"foreign"}']) {
+    const child=hearingFixture(hearingFixtureQueue+`console.log(${JSON.stringify(line)});});`);
+    try {
+      const hear=hearingWorkerRequests(child);
+      await assert.rejects(hear('a','a'),/Invalid|Unexpected/);
+      await assert.rejects(hear('b','b'),/Invalid|Unexpected/);
+    } finally {child.stdin.end();}
+  }
 });
 
 test('the timed-segment query finds a recording by its entry reference or by its media and replace_where, and counts only non-empty words when the shape keeps them', () => {
@@ -449,11 +557,38 @@ test('only the vector indexes the keep shape names are made after a recording is
       read.call = async () => ({ results: [{ value: null }] });
       const sql = async (db, statements) => (/recording_sound/.test(statements[0].sql) ? { rows: [{ rows: [] }] } : { rows: [] });
       return await transcribeRecordings({ cli: 'x', computer: 'a-pin', state, keep, jobs: [{ identity: ID(7), name: '/d/C1.MP4', owner_db: 'a_db' }] },
-        { read, sql, makeSound: async () => ({ read_bytes: 1 }), hear: async () => ({ seconds: 0.1, segments: [{ start: 1, end: 2, text: 'hi' }] }),
+        { read, sql, makeSound: async () => ({ read_bytes: 1 }), hear: async () => ({ duration: 2, seconds: 0.1, segments: [{ start: 1, end: 2, text: 'hi' }] }),
           keepVectors: async input => { asked.push(input); return { database: input.database, embedded: 1 }; } });
     } finally { rmSync(state, { recursive: true, force: true }); }
   };
   await run({ a_db: { ...ROWS, embed_index_ids: ['idx:a'] } });
   await run({ a_db: ROWS });
   assert.deepEqual(asked, [{ cli: 'x', database: 'a_db', computer: 'a-pin', index_ids: ['idx:a'] }, { cli: 'x', database: 'a_db', computer: 'a-pin' }]);
+});
+
+test('a decoder-reported corrupt PCM packet cannot become a successful aligned sound', async t => {
+  for (const program of ['ffmpeg', 'ffprobe']) {
+    if (spawnSync(program, ['-version'], { stdio: 'ignore' }).status !== 0) {
+      t.skip(program + ' is not installed'); return;
+    }
+  }
+  const { alignedSoundOfAVideo } = await import('../do-work/aligned-sound-of-a-video.mjs');
+  const folder = mkdtempSync(join(tmpdir(), 'aligned-sound-corrupt-packet-'));
+  try {
+    // A two-second, mono, 16 kHz, signed 16-bit PCM WAV, with a truncated
+    // variant whose declared payload ends mid-sample. No account media is read.
+    const wav = Buffer.alloc(44 + 64000);
+    wav.write('RIFF', 0); wav.writeUInt32LE(wav.length - 8, 4);
+    wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16);
+    wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22);
+    wav.writeUInt32LE(16000, 24); wav.writeUInt32LE(32000, 28);
+    wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34);
+    wav.write('data', 36); wav.writeUInt32LE(64000, 40);
+    for (let at = 44; at < wav.length; at += 2) wav.writeInt16LE(1000, at);
+    const valid = join(folder, 'valid.wav'), corrupt = join(folder, 'corrupt.wav');
+    writeFileSync(valid, wav); writeFileSync(corrupt, wav.subarray(0, 20001));
+    const result = await alignedSoundOfAVideo(valid, join(folder, 'valid-output.wav'));
+    assert.equal(result.seconds, 2);
+    await assert.rejects(alignedSoundOfAVideo(corrupt, join(folder, 'corrupt-output.wav')), /ffmpeg.*failed/i);
+  } finally { rmSync(folder, { recursive: true, force: true }); }
 });
