@@ -6,6 +6,11 @@
    "seconds": 600
   },
   {
+   "id": "canonical-package-map",
+   "run": ["node", "--test", "--test-reporter=tap", "--test-reporter-destination={out}/package-files.tap", "test/package-files.test.mjs"],
+   "seconds": 300
+  },
+  {
    "id": "keeper-check-and-guarded-correction",
    "run": ["node", "--test", "--test-reporter=tap", "--test-reporter-destination={out}/keeper-check.tap", "tools/page-critic/test/check-kept-work-place.test.mjs"],
    "seconds": 120
