@@ -92,6 +92,7 @@ A run joins the tree only when a row names it with the piece. `wf_runs` keeps a 
 
 A comment on the version on the screen, at a given second, also sits on the scrub bar at that second (`/progress.json`, `progressOf`).
 Each progress read keeps the viewed head and duration it was requested for. Only the latest request for the still-viewed head may update the scrub markers, so a delayed response from an earlier head cannot erase the newer version's feedback.
+An exact saved-comment acknowledgment refreshes that same owner-backed progress view. Uncertain or mismatched acknowledgments do not trigger a refresh, and a failed progress read cannot turn an already confirmed save into an uncertain comment. The current viewed head selects the markers, so a comment confirmed after a head change remains on its original version.
 
 ## One look, from Screen Look
 
