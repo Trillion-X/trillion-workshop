@@ -176,6 +176,15 @@ class ThroughMeasureACut(unittest.TestCase):
         self.assertEqual(self.measured('good-grade', checks, edit=good)['grade']['passed'], True)
         self.assertIsNone(self.measured('no-edit', checks)['grade']['passed'])
 
+    def test_the_file_map_the_player_wrote_beside_the_edit_is_read_when_the_request_gives_none(self):
+        """the player writes <preview>.edit.json and <preview>.files.json together; the check's request names the edit path only"""
+        edit = self.folder / 'v.mp4.edit.json'
+        edit.write_text(json.dumps({'spine': {'segments': [{'id': '01', 'grade': 'lut3d=file=grade/look.cube'}]}}))
+        checks = [{'id': 'grade', 'measure': 'grade_files_not_held_by_identity', 'identity': IDENTITY, 'at_most': 0}]
+        self.assertEqual(self.measured('no-files', checks, edit=str(edit))['grade']['passed'], False)
+        (self.folder / 'v.mp4.files.json').write_text(json.dumps({'grade/look.cube': str(self.folder / 'cache' / 'look.cube')}))
+        self.assertEqual(self.measured('beside-files', checks, edit=str(edit))['grade']['passed'], True)
+
     def test_an_edit_that_exports_to_its_tracks_is_met_and_a_missing_export_is_not(self):
         import test_edit_tracks
         checks = [{'id': 'tracks', 'measure': 'edit_opens_as_tracks', 'at_most': 0}]
