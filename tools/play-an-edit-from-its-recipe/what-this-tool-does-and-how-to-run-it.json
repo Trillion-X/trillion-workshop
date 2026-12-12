@@ -116,6 +116,7 @@
           "trillion-workshop/media-composition",
           "trillion-workshop/plan-tasks-and-todo-lists",
           "trillion-workshop/run-sql-in-my-database",
+          "trillion-workshop/see-what-is-being-worked-on",
           "trillion-workshop/use-your-tools-from-a-shell"
         ],
         "kind": "ai-tool-descriptor",
