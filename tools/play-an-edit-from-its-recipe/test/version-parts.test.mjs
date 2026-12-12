@@ -151,3 +151,16 @@ test('a version whose layer the player serves itself (m/<id>, the address the pl
   const pixel = (at, x, y) => execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-ss', String(at), '-i', made.file, '-frames:v', '1', '-vf', `format=gray,crop=2:2:${x}:${y}`, '-f', 'rawvideo', '-pix_fmt', 'gray', '-'])[0];
   assert.ok(pixel(1.0, 20, 88) > 200, 'the served layer is burned in');
 });
+
+test('a computer without a face the caption recipe names draws the open-licence face its --faces map names, everywhere the recipe names it', async () => {
+  const { withFaces } = await import('../do-work/play-an-edit.mjs');
+  const settings = { look: { fonts: { display_bold: '/Library/Fonts/A-Mac-Face-Bold.otf', text_semibold: '/Library/Fonts/A-Mac-Face-Semibold.otf' } },
+    recipe: { faces: ['/Library/Fonts/A-Mac-Face-Bold.otf', { file: '/Library/Fonts/A-Mac-Face-Semibold.otf', weight: 600 }] }, frame: [1080, 1920] };
+  const faces = { '/Library/Fonts/A-Mac-Face-Bold.otf': '/usr/share/fonts/inter/Inter-Bold.otf', '/Library/Fonts/A-Mac-Face-Semibold.otf': '/usr/share/fonts/inter/Inter-SemiBold.otf' };
+  const drawn = withFaces(settings, faces);
+  assert.deepEqual(drawn.look.fonts, { display_bold: '/usr/share/fonts/inter/Inter-Bold.otf', text_semibold: '/usr/share/fonts/inter/Inter-SemiBold.otf' });
+  assert.deepEqual(drawn.recipe.faces, ['/usr/share/fonts/inter/Inter-Bold.otf', { file: '/usr/share/fonts/inter/Inter-SemiBold.otf', weight: 600 }]);
+  assert.deepEqual(drawn.frame, [1080, 1920]);
+  assert.equal(settings.look.fonts.display_bold, '/Library/Fonts/A-Mac-Face-Bold.otf', 'the recipe itself is not changed');
+  assert.equal(withFaces(settings, null), settings);
+});
