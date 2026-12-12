@@ -3,12 +3,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { setTimeout as wait } from 'node:timers/promises';
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
-import { recoverOwnedRuns, restAi, resultFileOf, runPass, spawnAfterReceipt, startedRecords } from '../harness/take-open-work.mjs';
+import { limitResetAt, plan, recoverOwnedRuns, restAi, resultFileOf, runPass, spawnAfterReceipt, startedRecords } from '../harness/take-open-work.mjs';
 import settingsFile from '../harness/take-open-work.json' with { type: 'json' };
 
 const MODULE = new URL('../harness/take-open-work.mjs', import.meta.url).href;
@@ -18,6 +18,11 @@ const ID = 'record:calendar-task:interrupted-coordinator';
 const ME = 'ai:take-open-work-fixture';
 const original = { handoff_id: ID, mode: 'claim', agent_id: ME, request_key: 'original-take-key',
   started_at: NOW, attempt: 2, executor_starts: 2, taken_at: NOW };
+const QUOTA = JSON.stringify({ type: 'error', message: 'You’ve hit your usage limit. Try again at Dec 10th, 2026 1:50 AM.' });
+const outputBoundary = (path, from = 0) => {
+  const file = statSync(path, { bigint: true });
+  return { path, from, device: String(file.dev), inode: String(file.ino) };
+};
 const world = t => {
   const folder = tempFolder(join(tmpdir(), 'task-receipt-crash-'));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
@@ -47,6 +52,35 @@ const duringPart = `
     }
     return write(path, data, options);
   };`;
+
+test('a lost accepted release retains its real interruption cause and records readback time after the account wait', async t => {
+  for (const [flags, words] of [
+    [{ stopped_timeout: true }, settingsFile.words.released_recorded_deadline],
+    [{ lost: true }, settingsFile.words.released_disappeared],
+    [{ stopped_busy: true }, settingsFile.words.released_busy],
+  ]) {
+    const { folder, records } = world(t);
+    records.claim({ ...original, ended_at: NOW, code: 143, release_pending: true, ...flags });
+    let stamp = NOW, state = 'taken', releases = 0;
+    const later = '2026-12-04T07:27:00.000Z';
+    const call = Object.assign(async (path, body) => {
+      if (path === '/handoffs/read') return { handoff: { state, taken_by: ME, taken_at: NOW } };
+      assert.equal(path, '/handoffs/release');
+      assert.equal(body.because, words);
+      assert.equal(records.one(ID).recovery_because, words, 'the reason must outlive this uncertain reply');
+      releases += 1; state = 'open'; stamp = later;
+      throw new Error('The accepted exact release reply was lost.');
+    }, { tasks: true });
+    const args = { settings: { ...settingsFile, state_folder: folder }, call, now: () => new Date(stamp) };
+    await recoverOwnedRuns(args);
+    assert.equal(records.one(ID).release_pending, true);
+    await recoverOwnedRuns(args);
+    assert.equal(releases, 1, 'an accepted release is read back, never sent as another effect');
+    assert.equal(records.one(ID).released_at, later);
+    assert.equal(records.one(ID).recovery_because, words);
+    assert.equal(records.one(ID).executor_starts, original.executor_starts);
+  }
+});
 
 test('an interrupted initial claim publishes no partial receipt, and a successor can win exactly once', t => {
   const { folder, records } = world(t);
@@ -464,7 +498,8 @@ test('a full pass cannot release unresolved original consumer progress after rec
   assert.equal(records.one(ID).progress_pending, true);
 });
 
-test('a normal successful original turn retains its exact claim when consumer progress readback fails', async t => {
+for (const ending of [{ name: 'successful', code: 0 }, { name: 'nonzero', code: 143 }, { name: 'timed-out', timeout: true }])
+test(`a normal ${ending.name} original turn retains its exact claim when consumer progress readback fails`, async t => {
   const { folder, records } = world(t);
   let task = { handoff_id: ID, task: true, state: 'open', status: 'To do', assignees: [ME],
     source: { kind: 'chat', ref: 'fixture:new' }, description: 'Finish the original outcome against its real consumer.',
@@ -479,10 +514,12 @@ test('a normal successful original turn retains its exact claim when consumer pr
     if (path === '/handoffs/keep-progress') throw new Error('Original consumer readback temporarily unavailable.');
     return { handoff: task };
   }, { tasks: true });
+  const command = [process.execPath, '-e', ending.timeout ? 'setTimeout(() => {}, 60000)' : `process.exit(${ending.code})`];
   const settings = { ...settingsFile, state_folder: folder, tasks_store: 'fixture-store', use_ai: 'codex', ai_order: ['codex'],
-    ais: [{ id: 'codex', label: 'fixture', command: [process.execPath, '-e', 'process.exit(0)'] }],
+    ...(ending.timeout ? { run_timeout_minutes: 0.001 } : {}),
+    ais: [{ id: 'codex', label: 'fixture', command }],
     chats: [{ id: 'fixture', ai: 'codex', source_prefix: 'fixture:',
-      turn: { start: [process.execPath, '-e', 'process.exit(0)'], task_context: true } }],
+      turn: { start: command, task_context: true } }],
     work_mcp: null, triage: null, ai_auth: undefined, working_folder: folder };
   const pass = await runPass({ settings, call, computer: 'Fixture', now: () => new Date(NOW),
     locate: () => process.execPath, measure: () => ({ load_per_core: 0, free_memory_bytes: Infinity }) });
@@ -497,4 +534,225 @@ test('a normal successful original turn retains its exact claim when consumer pr
   assert.equal(records.one(ID).progress_pending, true);
   assert.equal(records.one(ID).taken_at, NOW);
   assert.equal(records.one(ID).executor_starts, 1);
+  if (ending.timeout) assert.equal(records.one(ID).stopped_timeout, true);
+  else assert.equal(records.one(ID).code, ending.code);
+});
+
+for (const boundary of ['before exit publication', 'after exit publication'])
+test(`a real quota child and coordinator killed ${boundary} retain the original login cooldown`, async t => {
+  const { folder, records } = world(t), database = join(folder, 'quota-original.json');
+  killed(folder, `
+    let task = { handoff_id:id, task:true, state:'open', status:'To do', assignees:[${JSON.stringify(ME)}],
+      description:'Continue the same original authorized outcome.', input:{}, priority:4 };
+    const call = Object.assign(async (path, body) => {
+      if (path === '/handoffs/open-page') return {work:[task],agents:[],next_after:null};
+      if (path === '/handoffs/take') {
+        task={...task,state:'taken',status:'In progress',taken_by:${JSON.stringify(ME)},taken_at:${JSON.stringify(NOW)}};
+        fs.writeFileSync(${JSON.stringify(database)}, JSON.stringify(task));
+      }
+      if (path === '/handoffs/release') throw new Error('The coordinator must die before releasing.');
+      return {handoff:task};
+    }, {tasks:true});
+    const command=[process.execPath,'-e',${JSON.stringify(`process.stdout.write(${JSON.stringify(QUOTA)});process.exit(17);`)}];
+    const settings={...settingsFile,state_folder:folder,use_ai:'codex',ai_order:['codex'],
+      ais:[{id:'codex',label:'fixture',command}],work_mcp:null,triage:null,ai_auth:undefined,working_folder:folder};
+    const pass=await runPass({settings,call,computer:'Fixture',now:()=>new Date(${JSON.stringify(NOW)}),
+      locate:()=>process.execPath,measure:()=>({load_per_core:0,free_memory_bytes:Infinity})});
+    await Promise.all(pass.runs);
+  `, `
+    const rename = fs.renameSync;
+    fs.renameSync = (...args) => {
+      const attempt = String(args[1]).endsWith(encodeURIComponent(id) + '.json');
+      const kept = attempt ? JSON.parse(fs.readFileSync(args[0], 'utf8')) : null;
+      if (${JSON.stringify(boundary)} === 'before exit publication' && kept?.ended_at && kept.code === 17)
+        process.kill(process.pid, 'SIGKILL');
+      rename(...args);
+      if (kept?.ended_at && kept.code === 17) process.kill(process.pid, 'SIGKILL');
+    };`);
+  const originalReceipt = records.one(ID);
+  assert.equal(originalReceipt.ai_id, 'codex');
+  assert.equal(originalReceipt.rests_as, 'codex');
+  assert.deepEqual(originalReceipt.provider_outputs, [outputBoundary(originalReceipt.log)]);
+  assert.match(readFileSync(originalReceipt.log, 'utf8'), /usage limit/);
+  let releases = 0;
+  const call = Object.assign(async (path, body) => {
+    const task = JSON.parse(readFileSync(database, 'utf8'));
+    if (path === '/handoffs/release') {
+      assert.equal(body.taken_at, originalReceipt.taken_at);
+      assert.equal(records.one(ID).provider_failure_applied, true, 'cooldown and its waiver precede the responsibility release');
+      task.state = 'open'; task.status = 'To do'; releases += 1;
+      writeFileSync(database, JSON.stringify(task));
+    }
+    return { handoff: task };
+  }, { tasks: true });
+  const settings = { ...settingsFile, state_folder: folder, use_ai: 'claude', ai_order: ['codex', 'claude'] };
+  const recover = () => recoverOwnedRuns({ settings, call, now: () => new Date(NOW) });
+  await recover();
+  const expected = limitResetAt(settings, QUOTA, Date.parse(NOW));
+  assert.equal(JSON.parse(readFileSync(join(folder, 'resting.json'), 'utf8')).codex.until, expected);
+  assert.equal(settings.resting.codex, expected, 'the same pass sees the durable cooldown before planning');
+  assert.equal(settings.resting.claude, undefined, 'a changed current provider is never substituted for the original');
+  assert.equal(records.one(ID).executor_starts, 1);
+  assert.equal(records.one(ID).execution_ceiling, settings.tasks.max_attempts + 1);
+  assert.equal(records.one(ID).request_key, originalReceipt.request_key);
+  assert.equal(records.one(ID).taken_at, originalReceipt.taken_at);
+  await recover();
+  assert.equal(releases, 1);
+  assert.equal(records.one(ID).executor_starts, 1);
+  assert.equal(records.one(ID).execution_allowances.length, 1);
+  const task = JSON.parse(readFileSync(database, 'utf8'));
+  const next = plan({ settings, open: [task], agents: [], started: new Map(), chats: new Map(),
+    headroom: { load_per_core: 0, free_memory_bytes: Infinity }, agent_id: ME, computer: 'Fixture', now: NOW });
+  assert.equal(next.start[0].ai_id, 'claude', 'only the existing configured alternate can take the remaining original');
+});
+
+for (const boundary of ['failure receipt', 'cooldown publication'])
+test(`a second coordinator killed at ${boundary} neither loses nor extends the original quota reset`, async t => {
+  const { folder, records } = world(t), log = join(folder, 'quota.log');
+  writeFileSync(log, QUOTA);
+  records.claim({ ...original, pid: 2_000_000_000, ended_at: NOW, code: 17, log, provider_outputs: [outputBoundary(log)], ai_id: 'codex', rests_as: 'original-login' });
+  killed(folder, `
+    const call=Object.assign(async()=>{throw new Error('No account effect may precede the durable cooldown.');},{tasks:true});
+    await recoverOwnedRuns({settings:{...settingsFile,state_folder:folder},call,now:()=>new Date(${JSON.stringify(NOW)})});
+  `, `
+    const rename=fs.renameSync;
+    fs.renameSync=(...args)=>{
+      rename(...args);
+      if (${JSON.stringify(boundary)} === 'cooldown publication' && String(args[1]).endsWith('/resting.json'))
+        process.kill(process.pid,'SIGKILL');
+      if (${JSON.stringify(boundary)} === 'failure receipt' && String(args[1]).endsWith(encodeURIComponent(id)+'.json')) {
+        const kept=JSON.parse(fs.readFileSync(args[1],'utf8'));
+        if(kept.provider_failure_pending) process.kill(process.pid,'SIGKILL');
+      }
+    };`);
+  const refused = records.one(ID).provider_failure;
+  assert.equal(refused.until, limitResetAt(settingsFile, QUOTA, Date.parse(NOW)));
+  let releases = 0;
+  const call = Object.assign(async (path, body) => {
+    if (path === '/handoffs/release') { releases += 1; assert.equal(body.taken_at, original.taken_at); }
+    return { handoff: { state: releases ? 'open' : 'taken', taken_by: ME, taken_at: original.taken_at } };
+  }, { tasks: true });
+  const settings = { ...settingsFile, state_folder: folder };
+  const later = new Date(Date.parse(NOW) + 3_600_000);
+  await recoverOwnedRuns({ settings, call, now: () => later });
+  await recoverOwnedRuns({ settings, call, now: () => later });
+  assert.equal(JSON.parse(readFileSync(join(folder, 'resting.json'), 'utf8'))['original-login'].until, refused.until);
+  assert.equal(records.one(ID).executor_starts, original.executor_starts);
+  assert.equal(records.one(ID).execution_allowances.length, 1);
+  assert.equal(records.one(ID).not_a_task_attempt, true);
+  assert.equal(releases, 1);
+});
+
+test('an unreadable cooldown keeps the exact claim pending; repair replays the same refusal without another attempt', async t => {
+  const { folder, records } = world(t), log = join(folder, 'quota.log');
+  writeFileSync(log, QUOTA);
+  writeFileSync(join(folder, 'resting.json'), '{');
+  records.claim({ ...original, pid: 2_000_000_000, ended_at: NOW, code: 17, log, provider_outputs: [outputBoundary(log)], ai_id: 'codex', rests_as: 'original-login' });
+  let releases = 0;
+  const call = Object.assign(async (path, body) => {
+    assert.equal(records.one(ID).provider_failure_pending, false, 'no account effect while cooldown is unconfirmed');
+    if (path === '/handoffs/release') { releases += 1; assert.equal(body.taken_at, original.taken_at); }
+    return { handoff: { state: releases ? 'open' : 'taken', taken_by: ME, taken_at: original.taken_at } };
+  }, { tasks: true });
+  const settings = { ...settingsFile, state_folder: folder };
+  await recoverOwnedRuns({ settings, call, now: () => new Date(NOW) });
+  assert.equal(records.one(ID).provider_failure_pending, true);
+  assert.equal(records.one(ID).executor_starts, original.executor_starts);
+  assert.equal(releases, 0);
+  assert.ok(settings.resting['original-login'], 'the current pass cannot reuse the known refused login');
+  writeFileSync(join(folder, 'resting.json'), JSON.stringify({ other: { until: '2027-01-01T00:00:00.000Z' } }));
+  await recoverOwnedRuns({ settings, call, now: () => new Date(NOW) });
+  assert.equal(records.one(ID).provider_failure_pending, false);
+  assert.equal(records.one(ID).executor_starts, original.executor_starts);
+  assert.equal(records.one(ID).execution_allowances.length, 1);
+  assert.equal(releases, 1);
+  assert.equal(JSON.parse(readFileSync(join(folder, 'resting.json'), 'utf8')).other.until, '2027-01-01T00:00:00.000Z');
+});
+
+test('a service owner502, quoted quota or absent original provider identity never rests the current provider', async t => {
+  for (const [index, sample] of [
+    { output: JSON.stringify({ type: 'turn.failed', error: { message: 'unexpected status502 Bad Gateway: Previous response owner account is unavailable; retry later.', codex_error_info: { http_connection_failed: { http_status_code: 502 } } } }) },
+    { output: JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text: QUOTA } }) },
+    { output: QUOTA, identity: false },
+    { output: QUOTA, boundary: false },
+  ].entries()) {
+    const folder = tempFolder(join(tmpdir(), `provider-negative-${index}-`));
+    t.after(() => rmSync(folder, { recursive: true, force: true }));
+    const records = startedRecords(folder), log = join(folder, 'failure.log');
+    writeFileSync(log, sample.output);
+    records.claim({ ...original, pid: 2_000_000_000, ended_at: NOW, code: 17, log,
+      ...(sample.boundary === false ? {} : { provider_outputs: [outputBoundary(log)] }),
+      ...(sample.identity === false ? {} : { ai_id: 'codex', rests_as: 'original-login' }) });
+    let releases = 0;
+    const call = Object.assign(async path => {
+      if (path === '/handoffs/release') releases += 1;
+      return { handoff: { state: releases ? 'open' : 'taken', taken_by: ME, taken_at: original.taken_at } };
+    }, { tasks: true });
+    await recoverOwnedRuns({ settings: { ...settingsFile, state_folder: folder, use_ai: 'claude' }, call, now: () => new Date(NOW) });
+    assert.equal(existsSync(join(folder, 'resting.json')), false);
+    assert.equal(records.one(ID).executor_starts, original.executor_starts);
+    assert.equal(releases, 1);
+  }
+});
+
+test('replaying a known quota never shortens a later cooldown from disk or the effective login settings', async t => {
+  for (const source of ['disk', 'settings']) {
+    const folder = tempFolder(join(tmpdir(), `later-provider-rest-${source}-`));
+    t.after(() => rmSync(folder, { recursive: true, force: true }));
+    const records = startedRecords(folder), log = join(folder, 'quota.log'), later = '2027-01-01T00:00:00.000Z';
+    writeFileSync(log, QUOTA);
+    records.claim({ ...original, pid: 2_000_000_000, ended_at: NOW, code: 17, log, provider_outputs: [outputBoundary(log)], ai_id: 'codex', rests_as: 'original-login' });
+    const settings = { ...settingsFile, state_folder: folder,
+      ...(source === 'settings' ? { resting: { 'original-login': later }, resting_because: { 'original-login': 'A later confirmed refusal.' } } : {}) };
+    if (source === 'disk') restAi(settings, 'original-login', later, 'A later confirmed refusal.');
+    const call = Object.assign(async () => ({ handoff: { state: 'open' } }), { tasks: true });
+    await recoverOwnedRuns({ settings, call, now: () => new Date(NOW) });
+    const kept = JSON.parse(readFileSync(join(folder, 'resting.json'), 'utf8'))['original-login'];
+    assert.equal(kept.until, later);
+    assert.equal(settings.resting['original-login'], later);
+    assert.equal(kept.because, 'A later confirmed refusal.');
+  }
+});
+
+test('late recovery uses the original reset and never starts a fresh cooldown after that reset passed', async t => {
+  const { folder, records } = world(t), log = join(folder, 'quota.log');
+  writeFileSync(log, QUOTA);
+  records.claim({ ...original, pid: 2_000_000_000, ended_at: NOW, code: 17, log, provider_outputs: [outputBoundary(log)], ai_id: 'codex', rests_as: 'original-login' });
+  const settings = { ...settingsFile, state_folder: folder };
+  const call = Object.assign(async () => ({ handoff: { state: 'open' } }), { tasks: true });
+  const later = new Date('2026-12-11T00:00:00.000Z');
+  await recoverOwnedRuns({ settings, call, now: () => later });
+  const kept = JSON.parse(readFileSync(join(folder, 'resting.json'), 'utf8'))['original-login'];
+  assert.equal(kept.until, limitResetAt(settings, QUOTA, Date.parse(NOW)));
+  assert.ok(Date.parse(kept.until) < later.getTime());
+  assert.equal(records.one(ID).executor_starts, original.executor_starts);
+  assert.equal(records.one(ID).execution_allowances.length, 1);
+});
+
+test('recovery excludes an earlier attempt quota, a replaced file, a truncation and a cropped assistant envelope', async t => {
+  for (const shape of ['earlier attempt', 'replaced file', 'truncated file', 'cropped quotation']) {
+    const folder = tempFolder(join(tmpdir(), 'provider-output-boundary-'));
+    t.after(() => rmSync(folder, { recursive: true, force: true }));
+    const records = startedRecords(folder), log = join(folder, 'attempt.log');
+    const prior = `${QUOTA}\n${'earlier output '.repeat(30)}\n`;
+    writeFileSync(log, prior);
+    const boundary = outputBoundary(log, Buffer.byteLength(prior));
+    if (shape === 'earlier attempt') writeFileSync(log, `${prior}${JSON.stringify({ type: 'error', message: 'A different service failed.' })}\n`);
+    if (shape === 'replaced file') { writeFileSync(`${log}.replacement`, `${'unrelated '.repeat(100)}\n${QUOTA}`); renameSync(`${log}.replacement`, log); }
+    if (shape === 'truncated file') writeFileSync(log, QUOTA);
+    if (shape === 'cropped quotation') writeFileSync(log, prior + JSON.stringify({ type: 'item.completed', item: {
+      type: 'agent_message', text: 'An old refusal, quoted as data: ' + 'x'.repeat(21000) + QUOTA,
+    } }));
+    records.claim({ ...original, pid: 2_000_000_000, ended_at: NOW, code: 17, log,
+      provider_outputs: [boundary], ai_id: 'claude', rests_as: 'current-login' });
+    let releases = 0;
+    const call = Object.assign(async path => {
+      if (path === '/handoffs/release') releases += 1;
+      return { handoff: { state: releases ? 'open' : 'taken', taken_by: ME, taken_at: original.taken_at } };
+    }, { tasks: true });
+    await recoverOwnedRuns({ settings: { ...settingsFile, state_folder: folder }, call, now: () => new Date(NOW) });
+    assert.equal(existsSync(join(folder, 'resting.json')), false, shape);
+    assert.equal(records.one(ID).executor_starts, original.executor_starts, shape);
+    assert.equal(releases, 1, shape);
+  }
 });

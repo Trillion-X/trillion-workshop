@@ -115,8 +115,9 @@ test('a run that hits its limit rests the login it used, gives the work back nam
   assert.deepEqual(Object.keys(kept), ['login-5']);
   assert.equal(kept['login-5'].until, LATER);
   assert.match(calls.find(([path]) => path === '/handoffs/release')[1].because, new RegExp(`login-5 reached its usage limit and rests until ${LATER}`));
-  // A run that only met a spent limit did no work: it is not one of the task's attempts, and the work is not parked.
-  assert.equal(startedRecords(folder).all().get('h1').executor_starts, 0);
+  // The actual start remains; the exact provider refusal grants a separate logical allowance.
+  assert.equal(startedRecords(folder).all().get('h1').executor_starts, 1);
+  assert.equal(startedRecords(folder).all().get('h1').execution_allowances.length, 1);
   assert.equal(calls.find(([path]) => path === '/handoffs/release')[1].park, undefined);
   // The given-back work is tried again after its retry wait (retry_unfinished_minutes), on the login that is not resting.
   const retryAt = new Date(Date.parse(NOW) + (settings.retry_unfinished_minutes[1] + 1) * 60_000);
@@ -222,7 +223,7 @@ test('a login its provider refuses rests at once, keeps one board finding and ru
   const scoped = { ...settings, state_folder: folder, resting: {}, resting_because: {}, tasks: { ...settings.tasks, take_unassigned_when: [{}] }, ai_auth: { claude: { ...POOL, claude_token_names: ['login-5'] } } };
   const pass = await runPass({ locate: located, settings: scoped, call, computer: 'MacBook Pro (3)', spawnRun, now: () => new Date(NOW) });
   await Promise.all(pass.runs);
-  // The one login is rested for login_refused.rest_hours, the task goes back without counting an attempt, and one finding is kept.
+  // The one login rests for login_refused.rest_hours, its actual start remains, and one finding is kept.
   const kept = JSON.parse(readFileSync(join(folder, 'resting.json'), 'utf8'));
   assert.equal(kept['login-5'].until, new Date(Date.parse(NOW) + settingsFile.login_refused.rest_hours * 3_600_000).toISOString());
   assert.match(kept['login-5'].because ?? JSON.stringify(kept), /disabled Claude subscription access/);
@@ -231,7 +232,8 @@ test('a login its provider refuses rests at once, keeps one board finding and ru
   assert.equal(findings[0].id, 'finding-ai-login-refused-macbook-pro-3-login-5');
   assert.deepEqual(findings[0].labels, ['finding', 'ai-login-refused', 'take-given-tasks-on-this-computer']);
   assert.match(calls.find(([path]) => path === '/handoffs/release')[1].because, /refused the login login-5 itself/);
-  assert.equal(startedRecords(folder).all().get('t1').executor_starts, 0, 'a refused login is not one of the task\'s attempts');
+  assert.equal(startedRecords(folder).all().get('t1').executor_starts, 1, 'the actual refused process remains in the execution history');
+  assert.equal(startedRecords(folder).all().get('t1').execution_allowances.length, 1);
   // The next pass finds the only login resting and starts nothing: no task after task on a refused login.
   const next = await runPass({ locate: located, settings: { ...scoped, resting: { 'login-5': kept['login-5'].until } }, call, computer: 'MacBook Pro (3)', spawnRun, now: () => new Date(Date.parse(NOW) + 120_000) });
   await Promise.all(next.runs);
