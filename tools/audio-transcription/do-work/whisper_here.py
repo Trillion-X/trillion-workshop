@@ -67,7 +67,7 @@ def segments_of(words):
     for w in words:
         if w.get("type", "word") not in ("word", "filler"):
             continue
-        tok = {"word": w["text"], "start": w["start"], "end": w["end"], "probability": w.get("confidence"), "type": w.get("type", "word"),
+        tok = {"word": w["text"], "start": w["start"], "end": w["end"], "probability": w.get("conf", w.get("confidence")), "type": w.get("type", "word"),
                "bounded": True}
         if not out or w["start"] - out[-1]["end"] >= PAUSE_S:
             out.append({"id": len(out), "start": w["start"], "end": w["end"], "text": "", "words": []})
