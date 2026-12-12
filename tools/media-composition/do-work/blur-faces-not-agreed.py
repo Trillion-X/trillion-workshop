@@ -36,13 +36,15 @@ import math
 import os
 import subprocess
 import sys
+import tempfile
+from fractions import Fraction
 from pathlib import Path
 
 import numpy as np
 import onnxruntime as ort
 from PIL import Image, ImageFilter
 sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
-from made_from import FFMPEG, IDENTITY, identity_of_file_bytes, record_made_from  # noqa: E402
+from made_from import FFMPEG, IDENTITY, identity_of_file_bytes, record_made_from, made_from_of  # noqa: E402
 
 ort.set_default_logger_severity(3)
 
@@ -232,13 +234,15 @@ def speech_regions(voices, audio, longest=None):
     return regions
 
 
-def silenced_stretches(video, agreed_voices, voice_match, model=None):
+def silenced_stretches(video, agreed_voices, voice_match, model=None, *, stream_index=None):
     """(from, to) seconds of speech in the video by no one who agreed, judged against their recordings. Speakers can
     follow each other with no pause, so each half second of speech is scored by the 1.5 s windows that cover it and
     takes the lowest of their scores: a boundary between someone who agreed and someone who did not is silenced."""
     voices = voices_module()
     rate = voices.RATE
-    audio = voices.audio_from(video, 4 * 3600)
+    audio = voices.audio_from(video, 4 * 3600, stream_index=stream_index)
+    if len(audio) >= rate * 4 * 3600:
+        raise ValueError('The video reaches the four-hour speech analysis limit; the whole sound was not proved analyzed, so no copy was made.')
     if not agreed_voices:
         # Nobody agreed to be matched, so every stretch of speech is silenced and the speaker model is not needed.
         return [(first / rate, last / rate) for first, last in speech_regions(voices, audio)], 0
@@ -273,9 +277,138 @@ def silenced_stretches(video, agreed_voices, voice_match, model=None):
     return silenced, int(len(agreed))
 
 
-def has_sound(path):
-    answer = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'a', '-show_entries', 'stream=index', '-of', 'csv=p=0', path], capture_output=True, check=True, text=True)
-    return bool(answer.stdout.strip())
+def audio_stream(path):
+    """One explicit analyzed audio stream; one track's speech decisions must never be applied to other tracks."""
+    answer = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'a', '-show_entries',
+        'stream=index,codec_name,sample_fmt,sample_rate,channels,channel_layout,time_base,start_pts,duration_ts', '-of', 'json', path],
+        capture_output=True, check=True, text=True, timeout=120)
+    if answer.stderr.strip():
+        raise ValueError('The source audio streams could not be read without errors.')
+    streams = json.loads(answer.stdout).get('streams', [])
+    if len(streams) > 1:
+        raise ValueError('Multiple audio streams need separate voice decisions; one stream cannot authorize or silence the others. No copy was made.')
+    return streams[0] if streams else None
+
+
+def audio_clock(path, stream):
+    """Bind concatenated decoded samples to one continuous presentation clock before changing sound.
+
+    Container timestamps may round to their own tick (e.g. Matroska milliseconds). Larger gaps, missing timestamps,
+    rate/format changes and unknown layouts are refused rather than flattened or guessed. No samples are resampled.
+    """
+    try:
+        rate = int(stream['sample_rate'])
+        tick = Fraction(stream['time_base'])
+        channels = int(stream['channels'])
+        layout = stream.get('channel_layout') or {1: 'mono', 2: 'stereo'}.get(channels)
+        sample_format = stream['sample_fmt'].removesuffix('p')
+        codec = {'u8': 'pcm_s16le', 's16': 'pcm_s16le', 's32': 'pcm_s32le',
+                 'flt': 'pcm_f32le', 'dbl': 'pcm_f64le'}[sample_format]
+        if rate <= 0 or tick <= 0 or layout not in ('mono', 'stereo') or channels != {'mono': 1, 'stereo': 2}[layout]:
+            raise ValueError('unsupported clock or channel layout')
+    except (KeyError, TypeError, ValueError, ZeroDivisionError) as error:
+        raise ValueError('Silencing needs a known mono/stereo sample format and audio clock; this input cannot be preserved exactly.') from error
+    answer = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', str(stream['index']), '-show_frames',
+        '-show_entries', 'frame=stream_index,best_effort_timestamp,nb_samples,sample_fmt,channels,channel_layout',
+        '-of', 'json', path], capture_output=True, check=True, text=True, timeout=120)
+    if answer.stderr.strip():
+        raise ValueError('The source audio could not be fully decoded without errors.')
+    frames = json.loads(answer.stdout).get('frames', [])
+    samples, first, previous = 0, None, None
+    tolerance = tick if tick > Fraction(1, rate) else Fraction(0)
+    try:
+        for frame in frames:
+            stamp = int(frame['best_effort_timestamp']) * tick
+            count = int(frame['nb_samples'])
+            if (frame['stream_index'] != stream['index'] or count <= 0
+                    or frame['sample_fmt'] != stream['sample_fmt'] or frame['channels'] != channels
+                    or (frame.get('channel_layout') or layout) != layout):
+                raise ValueError('audio format changes')
+            if first is None:
+                first = stamp
+            if ((previous is not None and stamp <= previous)
+                    or abs(stamp - first - Fraction(samples, rate)) > tolerance):
+                raise ValueError('audio timestamp gap or overlap')
+            samples += count
+            previous = stamp
+            if samples > rate * 4 * 3600:
+                raise ValueError('audio exceeds the existing four-hour speech analysis limit')
+        if first is None or not samples:
+            raise ValueError('no decoded audio samples')
+    except (KeyError, TypeError, ValueError) as error:
+        raise ValueError('The audio sample clock is not continuous and fully supported; no silence copy was made: ' + str(error)) from error
+    decoded_samples = samples
+    if 'start_pts' in stream and 'duration_ts' in stream:
+        presented = ((int(stream['start_pts']) + int(stream['duration_ts'])) * tick - first) * rate
+        if presented.denominator != 1 or not 0 < presented <= decoded_samples:
+            raise ValueError('The declared audio end cannot be bound to complete decoded samples; no copy was made.')
+        samples = int(presented)
+    elif not stream['codec_name'].startswith('pcm_') and stream['codec_name'] not in ('flac', 'alac'):
+        raise ValueError('This compressed stream has no exact presented sample bound; codec padding cannot be guessed.')
+    return {'rate': rate, 'samples': samples, 'decoded_samples': decoded_samples, 'first': first, 'tick': tick, 'channels': channels,
+            'layout': layout, 'sample_format': sample_format, 'codec': codec}
+
+
+def silence_audio_options(silenced, clock, analysis_rate):
+    """Half-open decoded-sample masks, with at most one native sample of outward boundary rounding.
+
+    aeval's n counts decoded samples, independent of stream/container PTS. PCM keeps zero samples zero and preserves
+    the native precision outside each mask; a new lossy AAC encode can leak across a boundary or alter adjacent sound.
+    """
+    spans = []
+    for first, last in silenced:
+        if not (math.isfinite(first) and math.isfinite(last) and 0 <= first < last):
+            raise ValueError('A speech decision has an invalid sample interval.')
+        begin, end = round(first * analysis_rate), round(last * analysis_rate)
+        if abs(first - begin / analysis_rate) > 1e-6 or abs(last - end / analysis_rate) > 1e-6:
+            raise ValueError('A speech decision is not bound to the analyzed sample grid.')
+        start = begin * clock['rate'] // analysis_rate
+        stop = (end * clock['rate'] + analysis_rate - 1) // analysis_rate
+        if start >= clock['decoded_samples'] or stop > clock['decoded_samples'] + math.ceil(clock['rate'] / analysis_rate):
+            raise ValueError('A speech decision extends beyond the decoded source sound.')
+        if start < clock['samples']:
+            spans.append((start, min(stop, clock['samples'])))
+    joined = []
+    for start, stop in sorted(spans):
+        if joined and start <= joined[-1][1]:
+            joined[-1] = (joined[-1][0], max(stop, joined[-1][1]))
+        else:
+            joined.append((start, stop))
+    selected = '+'.join(f'gte(n,{start})*lt(n,{stop})' for start, stop in joined) or '0'
+    # A decoded AAC frame can include samples after the MP4 presentation end. They are padding, not adjacent speech.
+    return ['-af', f"atrim=end_sample={clock['samples']},aeval='if({selected},0,val(ch))':c=same", '-c:a', clock['codec']]
+
+
+def video_output_clock(grid, audio_rate=None):
+    origin = grid['container_start_s']
+    if origin is None or grid['first_timestamp_s'] < origin:
+        raise ValueError('The source video/container timing origin cannot be preserved. Use an exact bounded camera window and keep its original audio in the existing timeline.')
+    start = grid['first_timestamp_s'] - origin
+    rate_numerator = grid['fps_numerator'] // math.gcd(grid['fps_numerator'], grid['fps_denominator'])
+    clock_scale = math.lcm(rate_numerator, 1000000, audio_rate or 1)
+    if clock_scale > 2147483647:
+        raise ValueError('The source frame rate cannot share an exact supported packet clock with its timing origin.')
+    options = ['-fps_mode', 'passthrough']
+    if start:
+        # Raw pictures begin at zero. Preserve their original offset from the second input's untouched audio clock.
+        shift = f'{start:.9f}'
+        options += ['-bsf:v', f'setts=pts=(PTS*TB+{shift})/TB_OUT:dts=(DTS*TB+{shift})/TB_OUT:duration=DURATION*TB/TB_OUT:time_base=1/{clock_scale}']
+    if audio_rate:
+        # The default millisecond MP4 edit-list clock can move an otherwise exact audio boundary by many samples.
+        options += ['-movie_timescale', str(clock_scale)]
+    return start, options
+
+
+def check_silenced_output(path, source_clock, source_grid):
+    stream = audio_stream(path)
+    if not stream or stream['codec_name'] != source_clock['codec']:
+        raise ValueError('The encoded silence copy did not preserve the selected lossless sample representation.')
+    made = audio_clock(path, stream)
+    if any(made[key] != source_clock[key] for key in ('rate', 'samples', 'channels', 'layout')):
+        raise ValueError('The encoded silence copy changed the source audio sample count, rate or layout.')
+    wanted = source_clock['first'] - Fraction(str(source_grid['container_start_s']))
+    if abs(made['first'] - wanted) > Fraction(1, source_clock['rate']) + Fraction(1, 1000000):
+        raise ValueError('The encoded silence copy changed the relative audio/video clock.')
 
 
 def probe(path):
@@ -377,21 +510,7 @@ class PersonTracks:
         from read_videos_shape import probe_frame_grid
         self.video, self.source_identity, self.source_stamp = video, *checked_identity(video)
         self.grid = probe_frame_grid(video, .001)
-        origin = self.grid['container_start_s']
-        if origin is None or self.grid['first_timestamp_s'] < origin:
-            raise ValueError('The source video/container timing origin cannot be preserved. Use an exact bounded camera window and keep its original audio in the existing timeline.')
-        self.output_video_start = self.grid['first_timestamp_s'] - origin
-        rate_numerator = self.grid['fps_numerator'] // math.gcd(self.grid['fps_numerator'], self.grid['fps_denominator'])
-        clock_scale = math.lcm(rate_numerator, 1000000)
-        if clock_scale > 2147483647:
-            raise ValueError('The source frame rate cannot share an exact supported packet clock with its timing origin.')
-        self.output_clock = ['-fps_mode', 'passthrough']
-        if self.output_video_start:
-            # Raw frames start at zero; the untouched second input's audio keeps FFmpeg's container-relative clock.
-            # Shift encoded video packets onto that same clock. Keep the encoder's normal frame durations, and rescale
-            # packet PTS, DTS and duration together; a video filter alone can quantize this offset to a whole frame.
-            shift = f'{self.output_video_start:.9f}'
-            self.output_clock += ['-bsf:v', f'setts=pts=(PTS*TB+{shift})/TB_OUT:dts=(DTS*TB+{shift})/TB_OUT:duration=DURATION*TB/TB_OUT:time_base=1/{clock_scale}']
+        self.output_video_start, self.output_clock = video_output_clock(self.grid)
         self.items = []
         self.applied = 0
         self.inputs = [{'path': video, 'identity': self.source_identity}]
@@ -509,7 +628,10 @@ def main():
     asked = json.load(sys.stdin)
     models = {**MODELS, **(asked.get('models') or {})}
     out = asked.get('out') or OUT
+    if same_file(out, asked['video']):
+        raise ValueError('The masked copy must not overwrite its source video.')
     person_tracks = PersonTracks(asked['video'], asked['person_tracks'], out) if asked.get('person_tracks') else None
+    selected_audio = audio_stream(asked['video'])
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     faces = Faces(models['detector'], models['recognizer'])
     match = float(asked.get('match') or 0.363)
@@ -517,18 +639,45 @@ def main():
     agreed, without = agreed_prints(faces, asked.get('agreed') or [])
 
     agreed_voices = asked.get('agreed_voices') or []
-    silenced, voices_used = silenced_stretches(asked['video'], agreed_voices, float(asked.get('voice_match') or 0.5), models.get('voice')) if has_sound(asked['video']) else ([], 0)
-    sound = ['-c:a', 'copy'] if not silenced else [
-        '-af', 'volume=0:enable=' + "'" + '+'.join(f'between(t,{first:.3f},{last:.3f})' for first, last in silenced) + "'", '-c:a', 'aac', '-b:a', '192k']
+    silenced, voices_used = silenced_stretches(asked['video'], agreed_voices, float(asked.get('voice_match') or 0.5),
+        models.get('voice'), stream_index=selected_audio['index']) if selected_audio else ([], 0)
+    sound = ['-c:a', 'copy']
+    grid = person_tracks.grid if person_tracks else None
+    output_clock = person_tracks.output_clock if person_tracks else []
+    clock = None
+    if silenced:
+        clock = audio_clock(asked['video'], selected_audio)
+        sound = silence_audio_options(silenced, clock, voices_module().RATE)
+        if grid is None:
+            sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'read-a-videos-shape' / 'do-work'))
+            from read_videos_shape import probe_frame_grid
+            grid = probe_frame_grid(asked['video'], .001)
+        _, output_clock = video_output_clock(grid, clock['rate'])
 
     width, height, fps, seconds = probe(asked['video'])
     size = width * height * 3
-    source_grid = ['-map', '0:v:0', '-vsync', '0'] if person_tracks else []
-    output_clock = person_tracks.output_clock if person_tracks else []
-    reader = subprocess.Popen([FFMPEG, '-v', 'error', '-i', asked['video'], *source_grid, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE)
-    writer = subprocess.Popen([FFMPEG, '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{width}x{height}', '-r', f'{fps}', '-i', '-',
-                               '-i', asked['video'], '-map', '0:v', '-map', '1:a?', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20',
-                               '-pix_fmt', 'yuv420p', *sound, *output_clock, '-movflags', '+faststart', out], stdin=subprocess.PIPE)
+    source_grid = ['-map', '0:v:0', '-vsync', '0'] if grid else []
+    sound_map = ['-map', f"1:{selected_audio['index']}"] if silenced else ['-map', '1:a?']
+    written = out
+    if silenced:
+        # The declared output only appears after the encoded clock is verified. A refused copy is never published.
+        handle, written = tempfile.mkstemp(prefix='mask-audio-', suffix='.mp4', dir=os.path.dirname(os.path.abspath(out)))
+        os.close(handle)
+    reader = None
+    try:
+        reader = subprocess.Popen([FFMPEG, '-v', 'error', '-i', asked['video'], *source_grid, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE)
+        writer = subprocess.Popen([FFMPEG, '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{width}x{height}', '-r', f'{fps}', '-i', '-',
+                                   '-i', asked['video'], '-map', '0:v', *sound_map, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20',
+                                   '-pix_fmt', 'yuv420p', *sound, *output_clock, '-movflags', '+faststart', written], stdin=subprocess.PIPE)
+    except OSError:
+        if reader is not None:
+            reader.stdout.close()
+            reader.terminate()
+            reader.wait()
+        if silenced:
+            Path(written).unlink(missing_ok=True)
+            made_from_of(written).unlink(missing_ok=True)
+        raise
 
     tracks = []  # each: box, kept (agreed), last frame seen, last frame recognized, id
     seen_ids, blurred_ids, kept_ids = set(), set(), set()
@@ -537,6 +686,7 @@ def main():
     # detector misses is never shown. A frame counts as blurred when it has a blurred face or sits in one of these spans.
     unknown = [(float(first), float(last)) for first, last in asked.get('unknown_spans') or []]
     blurred_at = []
+    complete = False
     try:
         while True:
             raw = reader.stdout.read(size)
@@ -577,17 +727,36 @@ def main():
             raise ValueError('The source video could not be fully decoded.')
         if person_tracks:
             person_tracks.finish(frames)
+        if grid and frames != grid['frames']:
+            raise ValueError('The decoded video frame count changed while preserving the source audio clock.')
+        complete = True
     finally:
         reader.stdout.close()
         if reader.poll() is None:
             reader.terminate()
             reader.wait()
-        writer.stdin.close()
+        try:
+            writer.stdin.close()
+        except BrokenPipeError:
+            pass  # The actual nonzero writer result below owns this failure and prevents publication.
         writer_code = writer.wait()
         if person_tracks:
             person_tracks.close()
+        if silenced and (not complete or writer_code != 0):
+            Path(written).unlink(missing_ok=True)
+            made_from_of(written).unlink(missing_ok=True)
     if writer_code != 0:
         raise SystemExit('The blurred copy could not be written.')
+    if silenced:
+        try:
+            check_silenced_output(written, clock, grid)
+            if not made_from_of(written).is_file():
+                raise ValueError('The verified silence copy has no writer provenance.')
+            os.replace(written, out)
+            os.replace(made_from_of(written), made_from_of(out))
+        finally:
+            Path(written).unlink(missing_ok=True)
+            made_from_of(written).unlink(missing_ok=True)
     if person_tracks:
         person_tracks.record_output(out)
     print(json.dumps({'result': {
