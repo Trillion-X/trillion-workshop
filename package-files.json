@@ -1354,6 +1354,15 @@
    "at": "/opt/shared-code"
   }
  ],
+ "tool:answer-an-original-workflow-step": [
+  {
+   "package": "read-an-original-workflow-context",
+   "paths": [
+    "do-work"
+   ],
+   "at": "/opt/read-an-original-workflow-context"
+  }
+ ],
  "tool:answer-in-a-community": [
   {
    "package": "form-groups-and-matches",
@@ -3578,6 +3587,15 @@
     "do-work/serve-sql-calls.mjs"
    ],
    "at": "/opt/run-sql-in-my-database"
+  }
+ ],
+ "tool:apply-a-native-engine-build": [
+  {
+   "package": "start-a-computer",
+   "paths": [
+    "do-work/native-engine-build.mjs"
+   ],
+   "at": "/opt/start-a-computer"
   }
  ],
  "tool:apply-a-pair-state-message": [
@@ -24266,37 +24284,38 @@
  ],
  "tool:hear-a-recording": [
   {
+   "at": "/opt/run-on-a-persons-computer",
    "package": "run-on-a-persons-computer",
    "paths": [
     "confined-run.mjs",
     "confined-run.json"
-   ],
-   "at": "/opt/run-on-a-persons-computer"
+   ]
   },
   {
+   "at": "/opt/audio-transcription",
    "package": "audio-transcription",
    "paths": [
     "do-work",
     "read-data"
-   ],
-   "at": "/opt/audio-transcription"
+   ]
   },
   {
+   "at": "/opt/workflows",
    "package": "workflows",
    "paths": [
     "do-work/run-a-function.mjs",
     "read-data/host-actions.mjs"
-   ],
-   "at": "/opt/workflows"
+   ]
   },
   {
+   "at": "/opt/computer-programs",
    "package": "computer-programs",
    "paths": [
     "read-data"
-   ],
-   "at": "/opt/computer-programs"
+   ]
   },
   {
+   "at": "/opt/node_modules/@noble/hashes",
    "packages": [
     "node_modules/@noble/hashes"
    ],
@@ -24309,10 +24328,10 @@
     "_md.js",
     "_u64.js",
     "utils.js"
-   ],
-   "at": "/opt/node_modules/@noble/hashes"
+   ]
   },
   {
+   "at": "/opt/audio-transcription",
    "package": "audio-transcription",
    "paths": [
     "hearing/lib/hearing/__init__.py",
@@ -24340,20 +24359,20 @@
     "hearing/lib/hearing/review_mode.py",
     "show/AudioTranscriptionPanel.tsx",
     "things-to-store-and-run.json"
-   ],
-   "at": "/opt/audio-transcription"
+   ]
   },
   {
+   "at": "/opt/browse-and-upload-my-files",
    "package": "browse-and-upload-my-files",
    "paths": [
     "do-work/send-a-file-to-a-namespace.mjs",
     "do-work/send-retry.mjs",
     "do-work/send-window.mjs",
     "send-settings.json"
-   ],
-   "at": "/opt/browse-and-upload-my-files"
+   ]
   },
   {
+   "at": "/opt/content-identity",
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
@@ -24361,33 +24380,33 @@
     "read-data/ffmpeg.mjs",
     "read-data/identity.mjs",
     "read-data/made-from.mjs"
-   ],
-   "at": "/opt/content-identity"
+   ]
   },
   {
+   "at": "/opt/content-media-evidence",
    "package": "content-media-evidence",
    "paths": [
     "do-work/content-media-work-loop.ts"
-   ],
-   "at": "/opt/content-media-evidence"
+   ]
   },
   {
+   "at": "/opt/records-door",
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
     "read-data/raw-pieces.mjs"
-   ],
-   "at": "/opt/records-door"
+   ]
   },
   {
+   "at": "/opt/workflows",
    "package": "workflows",
    "paths": [
     "read-data/large-file.json",
     "read-data/whole-file.mjs"
-   ],
-   "at": "/opt/workflows"
+   ]
   },
   {
+   "at": "/opt/audio-transcription/hearing/lib/hearing/footage",
    "packages": [
     "blake3",
     "coloredlogs",
@@ -24399,8 +24418,20 @@
     "packaging",
     "protobuf",
     "sympy"
-   ],
-   "at": "/opt/audio-transcription/hearing/lib/hearing/footage"
+   ]
+  },
+  {
+   "at": "/opt/content-identity",
+   "package": "content-identity",
+   "paths": [
+    "read-data/made_from.py"
+   ]
+  },
+  {
+   "at": "/opt/content-identity/read-data",
+   "packages": [
+    "blake3"
+   ]
   }
  ],
  "tool:hear-for-a-device": [
@@ -60053,6 +60084,23 @@
    "at": "/opt/workflows"
   }
  ],
+ "tool:release-a-mac-app-from-published-source": [
+  {
+   "package": "build-xcode-artifacts",
+   "paths": [
+    "build/release-a-mac-app.mjs",
+    "build/mac-release-places.json"
+   ],
+   "at": "/opt/build-xcode-artifacts"
+  },
+  {
+   "package": "build-a-linux-engine-archive",
+   "paths": [
+    "do-work/build-engine-archive.mjs"
+   ],
+   "at": "/opt/build-a-linux-engine-archive"
+  }
+ ],
  "tool:remove-a-file-files-holds-from-a-card": [
   {
    "package": "work-on-connected-drives",
@@ -61627,6 +61675,15 @@
     "node_modules/@noble/hashes"
    ],
    "at": "/opt/node_modules/@noble/hashes"
+  }
+ ],
+ "tool:resume-an-original-workflow-after-repair": [
+  {
+   "package": "read-an-original-workflow-context",
+   "paths": [
+    "do-work"
+   ],
+   "at": "/opt/read-an-original-workflow-context"
   }
  ],
  "tool:resume-importing-my-conversations": [
@@ -73359,6 +73416,15 @@
    "at": "/opt/workflows"
   }
  ],
+ "tool:take-a-stored-task": [
+  {
+   "package": "plan-tasks-and-todo-lists",
+   "paths": [
+    "do-work/take-a-stored-task.mjs"
+   ],
+   "at": "/opt/plan-tasks-and-todo-lists"
+  }
+ ],
  "tool:take-a-task": [
   {
    "package": "plan-tasks-and-todo-lists",
@@ -74275,14 +74341,15 @@
  "tool:transcribe-audio-and-repair-whisper-loops": [],
  "tool:transcribe-file": [
   {
+   "at": "/opt/run-on-a-persons-computer",
    "package": "run-on-a-persons-computer",
    "paths": [
     "confined-run.mjs",
     "confined-run.json"
-   ],
-   "at": "/opt/run-on-a-persons-computer"
+   ]
   },
   {
+   "at": "/opt/audio-transcription",
    "package": "audio-transcription",
    "paths": [
     "do-work",
@@ -74292,25 +74359,25 @@
     "hearing/setup/fillers.json",
     "hearing/setup/setup.py",
     "hearing/LICENSE"
-   ],
-   "at": "/opt/audio-transcription"
+   ]
   },
   {
+   "at": "/opt/workflows",
    "package": "workflows",
    "paths": [
     "do-work/run-a-function.mjs",
     "read-data/host-actions.mjs"
-   ],
-   "at": "/opt/workflows"
+   ]
   },
   {
+   "at": "/opt/computer-programs",
    "package": "computer-programs",
    "paths": [
     "read-data"
-   ],
-   "at": "/opt/computer-programs"
+   ]
   },
   {
+   "at": "/opt/node_modules/@noble/hashes",
    "packages": [
     "node_modules/@noble/hashes"
    ],
@@ -74323,28 +74390,28 @@
     "_md.js",
     "_u64.js",
     "utils.js"
-   ],
-   "at": "/opt/node_modules/@noble/hashes"
+   ]
   },
   {
+   "at": "/opt/audio-transcription",
    "package": "audio-transcription",
    "paths": [
     "show/AudioTranscriptionPanel.tsx",
     "things-to-store-and-run.json"
-   ],
-   "at": "/opt/audio-transcription"
+   ]
   },
   {
+   "at": "/opt/browse-and-upload-my-files",
    "package": "browse-and-upload-my-files",
    "paths": [
     "do-work/send-a-file-to-a-namespace.mjs",
     "do-work/send-retry.mjs",
     "do-work/send-window.mjs",
     "send-settings.json"
-   ],
-   "at": "/opt/browse-and-upload-my-files"
+   ]
   },
   {
+   "at": "/opt/content-identity",
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
@@ -74352,33 +74419,33 @@
     "read-data/ffmpeg.mjs",
     "read-data/identity.mjs",
     "read-data/made-from.mjs"
-   ],
-   "at": "/opt/content-identity"
+   ]
   },
   {
+   "at": "/opt/content-media-evidence",
    "package": "content-media-evidence",
    "paths": [
     "do-work/content-media-work-loop.ts"
-   ],
-   "at": "/opt/content-media-evidence"
+   ]
   },
   {
+   "at": "/opt/records-door",
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
     "read-data/raw-pieces.mjs"
-   ],
-   "at": "/opt/records-door"
+   ]
   },
   {
+   "at": "/opt/workflows",
    "package": "workflows",
    "paths": [
     "read-data/large-file.json",
     "read-data/whole-file.mjs"
-   ],
-   "at": "/opt/workflows"
+   ]
   },
   {
+   "at": "/opt/audio-transcription/hearing/lib/hearing/footage",
    "packages": [
     "blake3",
     "coloredlogs",
@@ -74390,8 +74457,20 @@
     "packaging",
     "protobuf",
     "sympy"
-   ],
-   "at": "/opt/audio-transcription/hearing/lib/hearing/footage"
+   ]
+  },
+  {
+   "at": "/opt/content-identity",
+   "package": "content-identity",
+   "paths": [
+    "read-data/made_from.py"
+   ]
+  },
+  {
+   "at": "/opt/content-identity/read-data",
+   "packages": [
+    "blake3"
+   ]
   }
  ],
  "tool:trash-a-conversation": [

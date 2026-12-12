@@ -449,6 +449,42 @@ class CharacterTransformTests(unittest.TestCase):
             frames = a.decode(multi, root / "decoded")
             a.check_decoded_frames(frames, (64, 48), 12)
 
+    def test_existing_generated_workspace_is_never_erased(self):
+        for name in ("source-frames", "control", "out-frames"):
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as directory:
+                work = Path(directory) / "work"
+                existing = work / name
+                existing.mkdir(parents=True)
+                proof = existing / "00001.png"
+                proof.write_bytes(b"prior evidence")
+                with self.assertRaisesRegex(a.Refusal, "choose a fresh work folder"):
+                    a.reserve_output_frame_folders(work)
+                self.assertEqual(proof.read_bytes(), b"prior evidence")
+                self.assertEqual(list(work.iterdir()), [existing])
+                with patch.object(a.subprocess, "run") as runner:
+                    with self.assertRaisesRegex(a.Refusal, "choose a fresh work folder"):
+                        a.decode("source.mp4", existing)
+                    runner.assert_not_called()
+                self.assertEqual(proof.read_bytes(), b"prior evidence")
+
+    def test_fresh_workspace_reservation_refuses_reuse_and_symlinks(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            work = root / "work"
+            a.reserve_output_frame_folders(work)
+            self.assertTrue((work / "control").is_dir())
+            self.assertTrue((work / "out-frames").is_dir())
+            a.fresh_frame_folder(work / "source-frames")
+            with self.assertRaisesRegex(a.Refusal, "choose a fresh work folder"):
+                a.reserve_output_frame_folders(work)
+            other = root / "other"
+            other.mkdir()
+            (other / "control").symlink_to(root / "missing", target_is_directory=True)
+            with self.assertRaisesRegex(a.Refusal, "choose a fresh work folder"):
+                a.reserve_output_frame_folders(other)
+            self.assertTrue((other / "control").is_symlink())
+            self.assertFalse((other / "out-frames").exists())
+
     def test_decoded_frame_grid_refuses_wrong_size_count_and_unreadable(self):
         from PIL import Image
         with tempfile.TemporaryDirectory() as directory:

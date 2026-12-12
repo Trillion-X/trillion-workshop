@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { readMadeFrom } from '../../content-identity/read-data/made-from.mjs';
-import { cacheOfPiece, checkState, newestPreviewOf, stillFilterOf, stillOfVersion, keptPreviewOf, progressOf, runIdOf, sourceMessagesOf, timeOfUuid7, labelOfPiece, nameOfPiece, notePreviewOf, openVersion, piecesOfRows, previewOfVersion, startPlayer, readLabel } from '../do-work/play-an-edit.mjs';
+import { cacheOfPiece, checkState, stagesOf, STATUS_OF, newestPreviewOf, stillFilterOf, stillOfVersion, keptPreviewOf, progressOf, runIdOf, sourceMessagesOf, timeOfUuid7, labelOfPiece, nameOfPiece, notePreviewOf, openVersion, piecesOfRows, previewOfVersion, startPlayer, readLabel } from '../do-work/play-an-edit.mjs';
 import { EDIT_PATH, readHead } from '../do-work/head.mjs';
 import { startStream } from '../do-work/files-road.mjs';
 
@@ -692,7 +692,7 @@ test('a comment is kept as one seed naming the front door\'s person, the piece, 
     previewSegments: async () => { const file = join(cache, `${Math.random()}.mp4`); writeFileSync(file, 'x'); return { out: file, segments: 2, segments_reused: 2, rendered: [], flat_reused: true, bytes: 1, mbps: 0.1 }; },
     ask: async () => [],
     listen: () => ({ stop() {} }),
-    write: async (database, sql, params) => { written.push({ database, sql, params }); return [{ id: params[0], kept_at: '2026-12-11 17:00:00+00' }]; },
+    write: async (database, sql, params) => { written.push({ database, sql, params }); return [{ id: params[0], kept_at: '2026-12-11 17:00:00+00', matches: true }]; },
   };
   const send = (url, body, headers = {}) => fetch(`${url}feedback`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
   const comment = { client_id: '0f8e2c4a-1111-4b6e-9c3d-222233334444', piece: 'p', ref: 'main', version: hex('a'), seconds: 12.3456, words: '  the second swing is late  ' };
@@ -727,6 +727,14 @@ test('a comment is kept as one seed naming the front door\'s person, the piece, 
     assert.equal(cameFrom.version, hex('a'));
     assert.equal(cameFrom.seconds, 12.346);
     assert.equal(cameFrom.at, params[3]);
+    reads.write = async (_database, _sql, values) => [{ id: values[0], kept_at: 'earlier', matches: false }];
+    const conflict = await send(url, { ...comment, words: 'different words under the same id' }, { 'X-Signed-In-Email': 'reviewer-one' });
+    assert.equal(conflict.status, 409, 'an existing id is not acknowledgment of different words');
+    assert.match((await conflict.json()).error, /different words/);
+    reads.write = async (_database, _sql, values) => [{ id: values[0], kept_at: 'earlier' }];
+    assert.equal((await send(url, comment, { 'X-Signed-In-Email': 'reviewer-one' })).status, 502, 'an unproved match is not success');
+    reads.write = async () => [{ id: 'review:a-different-comment', kept_at: 'earlier', matches: true }];
+    assert.equal((await send(url, comment, { 'X-Signed-In-Email': 'reviewer-one' })).status, 502, 'a different row cannot confirm this request');
   } finally { server.closeAllConnections(); server.close(); }
 });
 
@@ -761,7 +769,7 @@ test('behind a door on another computer every request needs a session pass the s
     startStream: async () => ({ address: identity => identity, stop() {} }),
     previewSegments: async () => { const file = join(cache, `${Math.random()}.mp4`); writeFileSync(file, 'x'); return { out: file, segments: 2, segments_reused: 2, rendered: [], flat_reused: true, bytes: 1, mbps: 0.1 }; },
     ask: async () => [], listen: () => ({ stop() {} }),
-    write: async (database, sql, params) => { written.push(params); return [{ id: params[0], kept_at: 'now' }]; },
+    write: async (database, sql, params) => { written.push(params); return [{ id: params[0], kept_at: 'now', matches: true }]; },
   };
   const { server, url } = await startPlayer({ database: 'd', piece: 'p', ref: 'main', cache, feedbackDatabase: 'owners_own_database', passCheck: check }, stand);
   try {
@@ -862,3 +870,37 @@ test('on a computer with no engine command the edit is read through the Files st
     assert.deepEqual(opened[0], [identityOf(editA)], 'the first stream is opened for the edit alone');
   } finally { server.closeAllConnections(); server.close(); }
 });
+
+test('a piece\'s making as task-page data: the piece, its runs with their steps, the checks of the version and the comments', async () => {
+  const asked = [];
+  const ask = async (database, sql, params) => {
+    asked.push(database);
+    if (/select distinct r from/.test(sql)) return [{ r: '/x/runs/1-2-workflow_make-one-piece-edit' }];
+    if (/from versions v where v.thing/.test(sql)) return [{ id: hex('b'), piece_id: 'thing:ethos:piece:p', note: {}, made_at: '2026-12-11T18:00:00Z' }];
+    if (/piece_required_checks/.test(sql)) return [{ check_id: 'breath-between-cuts', passed: true, at: '2026-12-11T19:00:00Z' }, { check_id: 'voice-in-sync', passed: null }];
+    if (/with named as/.test(sql)) {
+      assert.deepEqual(params, [['1-2-workflow_make-one-piece-edit'], 'thing:ethos:piece:p', 'project_folder:p']);
+      return [{ data: {
+        runs: [{ run_id: '1-2-workflow_make-one-piece-edit', workflow: 'workflow:make-one-piece-edit', status: 'paused', started_at: '2026-12-11T17:00:00Z', updated_at: '2026-12-11T17:30:00Z' }],
+        steps: [{ id: 'record:calendar-task:step-wf-1-2-workflow_make-one-piece-edit:edit#clock', title: 'Say what sets the clock', status: 'Done', made_at: '2026-12-11T17:01:00Z' }],
+        changes: [{ task_id: 'record:calendar-task:step-wf-1-2-workflow_make-one-piece-edit:edit#clock', at: '2026-12-11T17:05:00Z', kind: 'status', status: 'Done' }],
+        statuses: [{ name: 'Done', mark: 'done', tone: null, counts_as_done: true, closed: true, place: 1 }],
+      } }];
+    }
+    if (/from seeds/.test(sql)) return [{ id: 'review:abc12345', words: 'slow the swing here', at: '2026-12-11T20:00:00Z' }];
+    throw new Error(`unexpected ${sql}`);
+  };
+  const data = await stagesOf({ database: 'ethos', runsDatabase: 'runs', feedbackDatabase: 'runs', piece: 'p', version: hex('b') }, ask);
+  const byId = new Map(data.tasks.map(task => [task.id, task]));
+  assert.equal(byId.get('piece:p').parent, null);
+  assert.deepEqual([byId.get('run:1-2-workflow_make-one-piece-edit').parent, byId.get('run:1-2-workflow_make-one-piece-edit').status], ['piece:p', STATUS_OF.run.paused]);
+  assert.equal(byId.get('record:calendar-task:step-wf-1-2-workflow_make-one-piece-edit:edit#clock').parent, 'run:1-2-workflow_make-one-piece-edit', 'a run\'s step rows sit under it');
+  assert.equal(byId.get('record:calendar-task:step-wf-1-2-workflow_make-one-piece-edit:edit#clock').plain_title, 'edit, clock', 'a step with no plain title is named by its step');
+  assert.deepEqual([`check:${hex('b')}:breath-between-cuts`, `check:${hex('b')}:voice-in-sync`].map(id => byId.get(id).status), ['Done', 'Not started']);
+  assert.equal(byId.get('comment:review:abc12345').title, 'slow the swing here');
+  assert.ok(data.tasks.every(task => data.changes.some(change => change.task === task.id)), 'every task is made by a change, so both views draw it');
+  assert.deepEqual(data.changes.map(change => change.at), [...data.changes.map(change => change.at)].sort());
+  assert.deepEqual(asked, ['ethos', 'ethos', 'ethos', 'runs', 'runs'], 'each database is read in its own turn, the runs database once for all its rows');
+  assert.deepEqual((await stagesOf({ database: 'ethos', piece: 'p', version: hex('b') }, ask)).tasks, [], 'with no runs database there is nothing to draw');
+});
+
