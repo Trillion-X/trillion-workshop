@@ -1,0 +1,39 @@
+{
+  "steps": [
+    {
+      "id": "install-pinned-dependencies",
+      "run": [
+        "npm",
+        "ci",
+        "--ignore-scripts",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "seconds": 300
+    },
+    {
+      "id": "combined-trial-route-and-measured-media",
+      "run": [
+        "node",
+        "--test",
+        "--test-concurrency=1",
+        "tools/social-posts/test/trial-settings.test.mjs",
+        "tools/social-posts/test/trial-send-boundary.test.mjs",
+        "tools/social-posts/test/format-route-boundary.test.mjs",
+        "tools/social-posts/test/platform-technical-facts.test.mjs"
+      ],
+      "seconds": 120
+    },
+    {
+      "id": "retained-actual-sdk-privacy-holds-and-unknown-retries",
+      "run": [
+        "node",
+        "--test",
+        "--test-concurrency=1",
+        "tools/social-posts/test/settings-at-send-boundary.test.mjs",
+        "tools/social-posts/test/send-a-post.test.mjs"
+      ],
+      "seconds": 180
+    }
+  ]
+}
