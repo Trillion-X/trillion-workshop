@@ -181,3 +181,28 @@ test('exact child script URLs carry source and imports without promoting child e
   assert.deepEqual(row.programReferences.uses,[]);
   assert.ok(!row.programReferences.refs.some(ref=>ref.source==='tools/child/do-work/entry.mjs'));
 });
+
+test('an explicit direct runner must match the shared pin exactly before source projection', () => {
+  const repo=fixture();
+  const file=join(repo,'tools/user/what-this-tool-does-and-how-to-run-it.json');
+  const data=JSON.parse(readFileSync(file,'utf8'));
+  const manifest=JSON.parse(readFileSync(join(repo,'pinned-files.json'),'utf8'));
+  const shared=manifest.programs.node;
+  const base=data.records.find(row=>row.payload.id==='tool:commonjs');
+  for (const [id, programs] of [
+    ['same-direct',{node:{...shared}}],
+    ['different-direct',{node:{...shared,search:'different'}}],
+    ['changed-arguments',{node:{...shared,fixed_arguments:['--eval','0']}}],
+    ['same-explicit-child',{node:{...shared},'common-probe':manifest.programs['common-probe']}],
+  ]) data.records.push({...base,payload:{...base.payload,id:'tool:'+id,invoke:{...base.payload.invoke,programs}}});
+  writeFileSync(file,JSON.stringify(data));
+  const git=args=>execFileSync('git',['-C',repo,...args],{env:{...process.env,GIT_AUTHOR_NAME:'check',GIT_AUTHOR_EMAIL:'check@example.test',GIT_COMMITTER_NAME:'check',GIT_COMMITTER_EMAIL:'check@example.test'}});
+  git(['add',file]); git(['commit','-qm','explicit runner evidence']);
+  const result=toolRowFindings({repo,discoverPrograms:true}).results;
+  const row=id=>result.find(row=>row.id==='tool:'+id).programReferences;
+  assert.deepEqual(row('same-direct'),row('commonjs'));
+  assert.deepEqual(row('different-direct'),{refs:[],uses:[]});
+  assert.deepEqual(row('changed-arguments'),{refs:[],uses:[]});
+  assert.deepEqual(row('same-explicit-child').uses,[]);
+  assert.ok(row('same-explicit-child').refs.some(ref=>ref.name==='common-probe' && ref.deferred===null));
+});
