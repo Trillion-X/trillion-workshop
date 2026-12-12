@@ -21,7 +21,7 @@ function snapshots() {
 }
 const makeRequest = snapshot => ({ machine: { address: snapshot.after.address }, computer_row: structuredClone(snapshot.after), scope: engineScopeForEdit(snapshot.before, snapshot.after, publicScope) });
 
-function world(t, { gate = true, inspection = false, forged = false, stale = false } = {}) {
+function world(t, { gate = true, inspection = false, forged = false, stale = false, expiresWhileVerifying = false } = {}) {
   const folder = mkdtempSync(join(realpathSync(tmpdir()), 'contained-worker-test-')); t.after(() => rmSync(folder, { recursive: true, force: true }));
   const tree = join(folder, 'tree'), entry = join(tree, 'tools/start-a-computer/do-work/start-a-computer.mjs'); mkdirSync(dirname(entry), { recursive: true });
   const canonical = new URL('../do-work/start-a-computer.mjs', import.meta.url).href, slots = new URL('../do-work/render-what-a-computer-runs.mjs', import.meta.url).href;
@@ -42,7 +42,8 @@ export async function applyAComputerRow(request,{run}) { await run(request.machi
   if (inspection) snapshot.after = structuredClone(snapshot.before);
   const request = inspection ? { machine: { address: snapshot.after.address }, computer_row: structuredClone(snapshot.after),
     scope: { kind: 'engine-slot', unit: publicScope.unit, rollback: snapshot.before.runs.units[0].source } } : makeRequest(snapshot);
-  const start = { session_id: 'synthetic-deployment-0001', session_deadline_ms: Date.now() + 60000, source_bundle: '/native/source.bundle', source_identity: sourceIdentity,
+  let clock = Date.now();
+  const start = { session_id: 'synthetic-deployment-0001', session_deadline_ms: clock + (expiresWhileVerifying ? 5 : 60000), source_bundle: '/native/source.bundle', source_identity: sourceIdentity,
     renderer_commit: renderer, baseline_commit: baseline, artifact, artifact_identity: artifactIdentity,
     host: { address: '192.0.2.7', ssh_port: 22, admin_user: 'root', host_key: 'ssh-ed25519 AAAA' }, credential_name: 'synthetic-row-connection', ssh_credential_name: 'synthetic-ssh-key',
     computer: 'example-box', holder_nonce: 'd'.repeat(64), before_identity: makeHashCodeHexFromJson(snapshot.before), after_identity: makeHashCodeHexFromJson(snapshot.after),
@@ -51,15 +52,16 @@ export async function applyAComputerRow(request,{run}) { await run(request.machi
   const observations = [], commands = [];
   const door = { run: async (tool, input, options) => {
     observations.push({ tool, input, options });
+    if (expiresWhileVerifying) { assert.equal(input.deadline_ms, start.session_deadline_ms); clock = start.session_deadline_ms + 1; }
     if (input.operation === 'snapshot') {
       assert.equal(tool, 'tool:verify-a-computer-row-hold'); assert.equal(Object.hasOwn(input, 'holder_nonce'), false);
       assert.equal(input.site_identity, makeHashCodeHexFromJson(null));
-      return { read_only: true, row_matches: gate && !stale && input.row_identity === canonicalIdentity, checked_at: new Date().toISOString() };
+      return { read_only: true, row_matches: gate && !stale && input.row_identity === canonicalIdentity, checked_at: new Date(expiresWhileVerifying ? clock : Date.now()).toISOString() };
     }
     const wanted = commands.includes('fixed-read') && input.row_identity === start.after_identity ? start.after_identity : start.before_identity;
     assert.equal(tool, 'tool:verify-a-computer-row-hold'); assert.equal(input.site_identity, makeHashCodeHexFromJson(null));
     assert.ok([start.before_identity, start.after_identity].includes(input.row_identity));
-    return { held: gate, row_matches: gate && input.row_identity === wanted, checked_at: new Date().toISOString() };
+    return { held: gate, row_matches: gate && input.row_identity === wanted, checked_at: new Date(expiresWhileVerifying ? clock : Date.now()).toISOString() };
   } };
   const loadSource = async () => ({ folder, archive: async (_pin, destination) => { assert.equal(destination, join(folder, 'renderer')); await import('node:fs').then(fs => fs.symlinkSync(tree, destination, 'dir')); } });
   const runFactory = (_host, actualKey, _known, options) => {
@@ -82,7 +84,7 @@ export async function applyAComputerRow(request,{run}) { await run(request.machi
       return '';
     };
   };
-  const worker = createWorker(start, { keyFile: key, door, loadSource, runFactory });
+  const worker = createWorker(start, { keyFile: key, door, loadSource, runFactory, now: () => expiresWhileVerifying ? clock : Date.now() });
   const call = (phase, call_id, change = {}) => ({ ...start, source_bundle: sourceIdentity, ...(start.artifact && { artifact: artifactIdentity }), phase, call_id, request, ...change });
   return { start, request, worker, call, commands, observations };
 }
@@ -101,6 +103,15 @@ test('caller-consistent forged file paths and stale direct-helper snapshots are 
     assert.equal(w.start.after_identity, makeHashCodeHexFromJson(w.start.snapshots.after));
     await assert.rejects(w.worker(w.call('inspect', 'inspect')), /current canonical row snapshot/);
     assert.equal(w.commands.length, 0); assert.equal(w.observations.length, 1);
+  });
+});
+
+test('a fresh otherwise-valid proof returned after the absolute session deadline never launches SSH', async t => {
+  for (const inspection of [true, false]) await t.test(inspection ? 'snapshot' : 'hold', async t => {
+    const w = world(t, { inspection, expiresWhileVerifying: true });
+    await assert.rejects(w.worker(w.call(inspection ? 'inspect' : 'prepare', 'deadline')), /deadline passed while verifying/);
+    assert.equal(w.commands.length, 0); assert.equal(w.observations.length, 1);
+    assert.equal(w.observations[0].input.deadline_ms, w.start.session_deadline_ms);
   });
 });
 

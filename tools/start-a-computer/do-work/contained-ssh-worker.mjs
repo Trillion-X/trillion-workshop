@@ -131,20 +131,22 @@ export function createWorker(start, { keyFile, door, loadSource = openSource, ru
         if (!door) throw refuse('Inspection needs the canonical row verifier before SSH.');
         const proof = await door.run('tool:verify-a-computer-row-hold', {
           operation: 'snapshot', computer: start.computer, credential_name: start.credential_name,
-          row_identity: start.before_identity, site_identity: makeHashCodeHexFromJson(siteSetting), deadline_ms: now() + 10000,
+          row_identity: start.before_identity, site_identity: makeHashCodeHexFromJson(siteSetting), deadline_ms: Math.min(start.session_deadline_ms, now() + 10000),
         }, { key: `${start.session_id}:snapshot:${++command}` });
         if (proof?.read_only !== true || proof.row_matches !== true || !Number.isFinite(Date.parse(proof.checked_at)) || Math.abs(now() - Date.parse(proof.checked_at)) > 10000) {
           throw refuse('The current canonical row snapshot was not verified immediately before inspection SSH.');
         }
+        if (now() >= start.session_deadline_ms) throw refuse('The worker deadline passed while verifying the inspection snapshot; no SSH command was started.');
         return;
       }
       if (!door || !start.holder_nonce || !IDENTITY.test(start.before_identity ?? '') || !IDENTITY.test(start.after_identity ?? '')) throw refuse('A mutating phase needs the live canonical row hold.');
       const proof = await door.run('tool:verify-a-computer-row-hold', {
         computer: start.computer, holder_nonce: start.holder_nonce, credential_name: start.credential_name,
         row_identity: phase === 'apply' ? start.after_identity : start.before_identity,
-        site_identity: makeHashCodeHexFromJson(siteSetting), deadline_ms: now() + 10000,
+        site_identity: makeHashCodeHexFromJson(siteSetting), deadline_ms: Math.min(start.session_deadline_ms, now() + 10000),
       }, { key: `${start.session_id}:hold:${phase}:${++command}` });
       if (proof?.held !== true || proof.row_matches !== true || !Number.isFinite(Date.parse(proof.checked_at)) || Math.abs(now() - Date.parse(proof.checked_at)) > 10000) throw refuse('The live row hold was not confirmed immediately before SSH.');
+      if (now() >= start.session_deadline_ms) throw refuse('The worker deadline passed while verifying the row hold; no SSH command was started.');
     } });
     return { renderer, withSlots, run, store, folder };
   };
