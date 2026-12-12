@@ -40598,100 +40598,6 @@
    "at": "/opt/workflows"
   }
  ],
- "tool:name_site": [
-  {
-   "package": "publish-a-site-at-its-own-address",
-   "paths": [
-    "read-data"
-   ],
-   "at": "/opt/publish-a-site-at-its-own-address"
-  },
-  {
-   "package": "workflows",
-   "paths": [
-    "do-work/run-a-function.mjs",
-    "read-data/host-actions.mjs",
-    "read-data/whole-file.mjs",
-    "read-data/large-file.json"
-   ],
-   "at": "/opt/workflows"
-  },
-  {
-   "package": "shared-code",
-   "paths": [
-    "src/public-app-files.mjs"
-   ],
-   "at": "/opt/shared-code"
-  },
-  {
-   "package": "choose-which-site-pages-ai-may-show",
-   "paths": [
-    "src/public-app-ai-pages.mjs",
-    "src/public-app-ai-app.json"
-   ],
-   "at": "/opt/choose-which-site-pages-ai-may-show"
-  },
-  {
-   "package": "browse-public-page",
-   "paths": [
-    "do-work/page-facts.mjs",
-    "do-work/page-conventions.json"
-   ],
-   "at": "/opt/browse-public-page"
-  },
-  {
-   "package": "content-identity",
-   "paths": [
-    "read-data"
-   ],
-   "at": "/opt/content-identity"
-  },
-  {
-   "packages": [
-    "node_modules/@noble/hashes"
-   ],
-   "paths": [
-    "LICENSE",
-    "package.json",
-    "blake3.js",
-    "blake2.js",
-    "_blake.js",
-    "_md.js",
-    "_u64.js",
-    "utils.js"
-   ],
-   "at": "/opt/node_modules/@noble/hashes"
-  },
-  {
-   "package": "browse-and-upload-my-files",
-   "paths": [
-    "built-stored-bytes/content-chunks/content_chunks.js",
-    "do-work/content-chunks.mjs",
-    "do-work/namespace-client.mjs",
-    "do-work/send-a-file-to-a-namespace.mjs",
-    "do-work/send-retry.mjs",
-    "do-work/send-window.mjs",
-    "do-work/shared-file-reference.mjs",
-    "send-settings.json"
-   ],
-   "at": "/opt/browse-and-upload-my-files"
-  },
-  {
-   "package": "browse-and-upload-my-files",
-   "paths": [
-    "built-stored-bytes/content-chunks/content_chunks_bg.wasm"
-   ],
-   "at": "/opt/browse-and-upload-my-files"
-  },
-  {
-   "package": "records-door",
-   "paths": [
-    "read-data/large-file.json",
-    "read-data/raw-pieces.mjs"
-   ],
-   "at": "/opt/records-door"
-  }
- ],
  "tool:name-a-heard-voice": [
   {
    "package": "listen-for-a-while",
@@ -41224,6 +41130,100 @@
     "read-data/whole-file.mjs"
    ],
    "at": "/opt/workflows"
+  }
+ ],
+ "tool:name_site": [
+  {
+   "package": "publish-a-site-at-its-own-address",
+   "paths": [
+    "read-data"
+   ],
+   "at": "/opt/publish-a-site-at-its-own-address"
+  },
+  {
+   "package": "workflows",
+   "paths": [
+    "do-work/run-a-function.mjs",
+    "read-data/host-actions.mjs",
+    "read-data/whole-file.mjs",
+    "read-data/large-file.json"
+   ],
+   "at": "/opt/workflows"
+  },
+  {
+   "package": "shared-code",
+   "paths": [
+    "src/public-app-files.mjs"
+   ],
+   "at": "/opt/shared-code"
+  },
+  {
+   "package": "choose-which-site-pages-ai-may-show",
+   "paths": [
+    "src/public-app-ai-pages.mjs",
+    "src/public-app-ai-app.json"
+   ],
+   "at": "/opt/choose-which-site-pages-ai-may-show"
+  },
+  {
+   "package": "browse-public-page",
+   "paths": [
+    "do-work/page-facts.mjs",
+    "do-work/page-conventions.json"
+   ],
+   "at": "/opt/browse-public-page"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "paths": [
+    "LICENSE",
+    "package.json",
+    "blake3.js",
+    "blake2.js",
+    "_blake.js",
+    "_md.js",
+    "_u64.js",
+    "utils.js"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "package": "browse-and-upload-my-files",
+   "paths": [
+    "built-stored-bytes/content-chunks/content_chunks.js",
+    "do-work/content-chunks.mjs",
+    "do-work/namespace-client.mjs",
+    "do-work/send-a-file-to-a-namespace.mjs",
+    "do-work/send-retry.mjs",
+    "do-work/send-window.mjs",
+    "do-work/shared-file-reference.mjs",
+    "send-settings.json"
+   ],
+   "at": "/opt/browse-and-upload-my-files"
+  },
+  {
+   "package": "browse-and-upload-my-files",
+   "paths": [
+    "built-stored-bytes/content-chunks/content_chunks_bg.wasm"
+   ],
+   "at": "/opt/browse-and-upload-my-files"
+  },
+  {
+   "package": "records-door",
+   "paths": [
+    "read-data/large-file.json",
+    "read-data/raw-pieces.mjs"
+   ],
+   "at": "/opt/records-door"
   }
  ],
  "tool:network-profile": [
@@ -46578,100 +46578,6 @@
   }
  ],
  "tool:project-a-packaging-ledger-into-template-source": [],
- "tool:publish_site": [
-  {
-   "package": "publish-a-site-at-its-own-address",
-   "paths": [
-    "read-data"
-   ],
-   "at": "/opt/publish-a-site-at-its-own-address"
-  },
-  {
-   "package": "workflows",
-   "paths": [
-    "do-work/run-a-function.mjs",
-    "read-data/host-actions.mjs",
-    "read-data/whole-file.mjs",
-    "read-data/large-file.json"
-   ],
-   "at": "/opt/workflows"
-  },
-  {
-   "package": "shared-code",
-   "paths": [
-    "src/public-app-files.mjs"
-   ],
-   "at": "/opt/shared-code"
-  },
-  {
-   "package": "choose-which-site-pages-ai-may-show",
-   "paths": [
-    "src/public-app-ai-pages.mjs",
-    "src/public-app-ai-app.json"
-   ],
-   "at": "/opt/choose-which-site-pages-ai-may-show"
-  },
-  {
-   "package": "browse-public-page",
-   "paths": [
-    "do-work/page-facts.mjs",
-    "do-work/page-conventions.json"
-   ],
-   "at": "/opt/browse-public-page"
-  },
-  {
-   "package": "content-identity",
-   "paths": [
-    "read-data"
-   ],
-   "at": "/opt/content-identity"
-  },
-  {
-   "packages": [
-    "node_modules/@noble/hashes"
-   ],
-   "paths": [
-    "LICENSE",
-    "package.json",
-    "blake3.js",
-    "blake2.js",
-    "_blake.js",
-    "_md.js",
-    "_u64.js",
-    "utils.js"
-   ],
-   "at": "/opt/node_modules/@noble/hashes"
-  },
-  {
-   "package": "browse-and-upload-my-files",
-   "paths": [
-    "built-stored-bytes/content-chunks/content_chunks.js",
-    "do-work/content-chunks.mjs",
-    "do-work/namespace-client.mjs",
-    "do-work/send-a-file-to-a-namespace.mjs",
-    "do-work/send-retry.mjs",
-    "do-work/send-window.mjs",
-    "do-work/shared-file-reference.mjs",
-    "send-settings.json"
-   ],
-   "at": "/opt/browse-and-upload-my-files"
-  },
-  {
-   "package": "browse-and-upload-my-files",
-   "paths": [
-    "built-stored-bytes/content-chunks/content_chunks_bg.wasm"
-   ],
-   "at": "/opt/browse-and-upload-my-files"
-  },
-  {
-   "package": "records-door",
-   "paths": [
-    "read-data/large-file.json",
-    "read-data/raw-pieces.mjs"
-   ],
-   "at": "/opt/records-door"
-  }
- ],
  "tool:publish-a-checked-filmcraft-preview": [
   {
    "package": "put-picked-options-into-a-filmcraft-project",
@@ -47146,6 +47052,100 @@
     "what-this-tool-does-and-how-to-run-it.json"
    ],
    "at": "/opt/run-sql-in-my-database"
+  }
+ ],
+ "tool:publish_site": [
+  {
+   "package": "publish-a-site-at-its-own-address",
+   "paths": [
+    "read-data"
+   ],
+   "at": "/opt/publish-a-site-at-its-own-address"
+  },
+  {
+   "package": "workflows",
+   "paths": [
+    "do-work/run-a-function.mjs",
+    "read-data/host-actions.mjs",
+    "read-data/whole-file.mjs",
+    "read-data/large-file.json"
+   ],
+   "at": "/opt/workflows"
+  },
+  {
+   "package": "shared-code",
+   "paths": [
+    "src/public-app-files.mjs"
+   ],
+   "at": "/opt/shared-code"
+  },
+  {
+   "package": "choose-which-site-pages-ai-may-show",
+   "paths": [
+    "src/public-app-ai-pages.mjs",
+    "src/public-app-ai-app.json"
+   ],
+   "at": "/opt/choose-which-site-pages-ai-may-show"
+  },
+  {
+   "package": "browse-public-page",
+   "paths": [
+    "do-work/page-facts.mjs",
+    "do-work/page-conventions.json"
+   ],
+   "at": "/opt/browse-public-page"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "paths": [
+    "LICENSE",
+    "package.json",
+    "blake3.js",
+    "blake2.js",
+    "_blake.js",
+    "_md.js",
+    "_u64.js",
+    "utils.js"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "package": "browse-and-upload-my-files",
+   "paths": [
+    "built-stored-bytes/content-chunks/content_chunks.js",
+    "do-work/content-chunks.mjs",
+    "do-work/namespace-client.mjs",
+    "do-work/send-a-file-to-a-namespace.mjs",
+    "do-work/send-retry.mjs",
+    "do-work/send-window.mjs",
+    "do-work/shared-file-reference.mjs",
+    "send-settings.json"
+   ],
+   "at": "/opt/browse-and-upload-my-files"
+  },
+  {
+   "package": "browse-and-upload-my-files",
+   "paths": [
+    "built-stored-bytes/content-chunks/content_chunks_bg.wasm"
+   ],
+   "at": "/opt/browse-and-upload-my-files"
+  },
+  {
+   "package": "records-door",
+   "paths": [
+    "read-data/large-file.json",
+    "read-data/raw-pieces.mjs"
+   ],
+   "at": "/opt/records-door"
   }
  ],
  "tool:pull-a-page-in-arc": [
