@@ -761,6 +761,15 @@ test('behind a door on another computer every request needs a session pass the s
   assert.equal(await check(undefined), null);
   assert.equal(reads, 1);
 
+  // A sign-in anyone may join: only the admitted addresses, and only once the address is proven.
+  const only = passChecker({ keys: 'https://door.example.test/api/auth/jwks', issuer: 'https://door.example.test', audience: 'https://door.example.test', admit: ['Owner@Example.test'] }, async () => ({ keys: [jwk] }));
+  const owner = { ...good, email: 'owner@example.test' };
+  assert.deepEqual(await only(pass({ ...owner, emailVerified: true })), { person: 'owner@example.test', subject: 'u1' });
+  assert.deepEqual(await only(pass({ ...owner, email_verified: true })), { person: 'owner@example.test', subject: 'u1' });
+  assert.equal(await only(pass({ ...owner, emailVerified: false })), null, 'an address typed but never proven');
+  assert.equal(await only(pass(owner)), null);
+  assert.equal(await only(pass({ ...good, email: 'stranger@example.test', emailVerified: true })), null, 'a proven address not admitted');
+
   const cache = mkdtempSync(join(tmpdir(), 'player-pass-'));
   const written = [];
   const stand = {
