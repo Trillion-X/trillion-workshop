@@ -1,0 +1,20 @@
+{
+  "_what": "Run the committed player client-access boundary against actual HTTP handlers, signed Ed25519 passes and PostgreSQL-compatible comment SQL, then preserve existing access/comment/progress behavior. No live membership or customer data is changed.",
+  "steps": [
+    {
+      "id": "install-root-dependencies",
+      "run": ["npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"],
+      "seconds": 900
+    },
+    {
+      "id": "client-access-and-scoped-feedback",
+      "run": ["node", "--test", "tools/play-an-edit-from-its-recipe/test/client-access.test.mjs", "tools/play-an-edit-from-its-recipe/test/feedback-retry-sql.test.mjs"],
+      "seconds": 240
+    },
+    {
+      "id": "existing-access-feedback-progress",
+      "run": ["node", "--test", "--test-name-pattern", "comment|behind a door|where a version|making as|stage|page script", "tools/play-an-edit-from-its-recipe/test/head.test.mjs"],
+      "seconds": 240
+    }
+  ]
+}
