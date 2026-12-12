@@ -25,6 +25,52 @@ ensure
   previous.nil? ? ENV.delete("USER") : ENV["USER"] = previous
 end
 
+# macOS cannot add SwiftPM's manifest sandbox inside the enforced tool sandbox.
+# Apple's own process test identifies that case; uncertainty leaves the inner
+# sandbox enabled. Nothing here changes the host profile or its grants.
+def mac_release_inside_sandbox?
+  return false unless RUBY_PLATFORM.include?("darwin")
+  require "open3"
+  # The release already needs system Python for admission. Its standard ctypes
+  # can query the inherited sandbox without adding a gem to Fastlane's isolated
+  # Ruby environment. This fixed child reads only its own process state.
+  query = <<~PYTHON
+    import ctypes, os
+    check = ctypes.CDLL("/usr/lib/system/libsystem_sandbox.dylib").sandbox_check
+    check.argtypes = [ctypes.c_int, ctypes.c_void_p, ctypes.c_int]
+    check.restype = ctypes.c_int
+    print(check(os.getpid(), None, 0))
+  PYTHON
+  output, status = Open3.capture2e("/usr/bin/python3", "-I", "-S", "-B", "-c", query)
+  status.success? && output == "1\n"
+rescue SystemCallError, IOError
+  false
+end
+
+# Fastlane 2.241.2's resolver and build-settings read do not take xcargs. Their
+# shared parameter owner also supplies the archive command, so scope the one
+# upstream Xcode option here, without a PATH wrapper or a global preference.
+module MacReleaseManifestArguments
+  def xcodebuild_parameters
+    arguments = super
+    return arguments unless Thread.current[:mac_release_inside_sandbox]
+    arguments + ["-IDEPackageSupportDisableManifestSandbox=YES"]
+  end
+end
+
+def with_mac_release_manifest_support
+  return yield unless mac_release_inside_sandbox?
+  require "fastlane_core/project"
+  FastlaneCore::Project.prepend(MacReleaseManifestArguments) unless FastlaneCore::Project < MacReleaseManifestArguments
+  previous = Thread.current[:mac_release_inside_sandbox]
+  Thread.current[:mac_release_inside_sandbox] = true
+  begin
+    yield
+  ensure
+    Thread.current[:mac_release_inside_sandbox] = previous
+  end
+end
+
 
 # npm ci removes its old dependency tree first. Move that generated tree out of
 # its way atomically: late metadata writes in the retired tree cannot interrupt
@@ -138,9 +184,11 @@ platform :mac do
       run_xcodegen("generate", "--spec", spec, "--project-root", macos, "--project", macos)
     end
     project = Dir[File.join(macos, "*.xcodeproj")].first
-    path = build_mac_app(project: project, scheme: o.fetch(:scheme), configuration: "Release",
-                         export_method: "developer-id", output_directory: out, clean: true,
-                         xcargs: "CURRENT_PROJECT_VERSION=#{number}#{archs} #{flags}", **export)
+    path = with_mac_release_manifest_support do
+      build_mac_app(project: project, scheme: o.fetch(:scheme), configuration: "Release",
+                    export_method: "developer-id", output_directory: out, clean: true,
+                    xcargs: "CURRENT_PROJECT_VERSION=#{number}#{archs} #{flags}", **export)
+    end
 
     notarize = lambda do |artifact|
       if signing
