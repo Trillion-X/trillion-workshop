@@ -108,3 +108,33 @@ adapter tests and the workflow-host task_sync/answer tests remain their owners'
 proof. A real original run and canonical task readback are required before
 claiming this bridge is live.
 
+# Continuing after a program repair
+
+`tool:resume-an-original-workflow-after-repair` continues the same failed native
+parent with the host's fixed `show` verb. It takes the original accepted step,
+its immutable Files answer, actual actor, original Done task, fresh snapshot,
+reviewed host build, and exact failed step. It does not submit that answer again.
+The current workflow owner's `starts_only_inside` semantics and current task
+claim are read through the existing configured SQL reader before continuation.
+Original definition, input and starter fingerprints, accepted value and its
+author/time, and the human answer-history files are compared after the walk.
+Its result names the actual next waiting or failed state; it does not approve
+content or report an entire delivery complete.
+
+The first real audience answer was accepted under its original claim, then its
+pinned keeper invoked bare `python3 -I`, which resolved a Python without
+`certifi`. The SQL owner already configured the interpreter with `certifi` and
+`psycopg2`. The execution boundary now reuses `sqlReader()` from that owner, makes
+one private temporary `python3` symlink, and probes that exact interpreter under
+`-I`, including creation of a default TLS context from its certificate bundle.
+Only native `answer` and `show` inherit that private PATH prefix; the other PATH
+entries remain unchanged. The private directory is removed when the native
+child finishes. There is no global install, caller-supplied program or PATH,
+changed pinned definition, or weakened certificate verification.
+
+The committed native check includes real configured-interpreter imports through
+the exact `/usr/bin/env python3 -I` boundary, current-claim and original-evidence
+resume refusal cases, both published entry layouts, and the existing reader and
+answer tests. A successful test is still separate from a successful continuation
+of a person's original run.
+

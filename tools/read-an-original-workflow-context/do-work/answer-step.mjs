@@ -5,6 +5,7 @@ import { spawn } from 'node:child_process';
 import { isAbsolute, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
+import { nativeWithConfiguredPython } from './configured-native-runtime.mjs';
 
 const IDENTITY = /^1f:[0-9a-f]{64}$/;
 const NATIVE_HASH = /^(?:1f:)?[0-9a-f]{64}$/;
@@ -29,7 +30,7 @@ export function checkedInput(input) {
   return input;
 }
 
-function safeNumbers(value) {
+export function safeNumbers(value) {
   if (typeof value === 'number' && (!Number.isFinite(value) || (Number.isInteger(value) && !Number.isSafeInteger(value)))) {
     throw new Error('The answer contains a number this JSON transport cannot compare exactly; preserve it through an exact-number owner before submitting.');
   }
@@ -37,14 +38,14 @@ function safeNumbers(value) {
   else if (value && typeof value === 'object') Object.values(value).forEach(safeNumbers);
 }
 
-function jsonOf(result, operation) {
+export function jsonOf(result, operation) {
   if (!result || result.code !== 0 || result.stdout_truncated) {
     throw new Error(operation + ' did not return a complete successful native answer: ' + (result?.stderr || result?.signal || result?.code || 'no answer'));
   }
   try { return JSON.parse(result.stdout); } catch { throw new Error(operation + ' did not return JSON.'); }
 }
 
-function contextOf(value) {
+export function contextOf(value) {
   if (value?.protocol !== 'native-workflow-context/1' || value.read_only !== true || !text(value.run, 4096) || !value.original || !value.answers?.selected) {
     throw new Error('The installed host did not return the original native context protocol.');
   }
@@ -54,14 +55,14 @@ function contextOf(value) {
   return value;
 }
 
-const selected = (context, step) => context.answers.selected[step] ?? { present: false };
-const summary = context => ({
+export const selected = (context, step) => context.answers.selected[step] ?? { present: false };
+export const summary = context => ({
   run: context.run, folder: context.folder, workflow: context.workflow, original: context.original,
   snapshot: context.snapshot, files: context.files, status: context.state?.status ?? context.status,
   waiting: (context.state?.waiting ?? []).map(row => ({ step: row.step, for: row.for })),
   failed: context.state?.failed ?? [], stale: context.state?.stale ?? [],
 });
-const sameOriginal = (before, after) => before.run === after.run && before.workflow === after.workflow
+export const sameOriginal = (before, after) => before.run === after.run && before.workflow === after.workflow
   && before.folder === after.folder && isDeepStrictEqual(before.original, after.original)
   && ORIGINAL_FILES.every(name => Object.hasOwn(before.files ?? {}, name) && Object.hasOwn(after.files ?? {}, name)
     && (before.files[name] === null ? !['definition.json', 'input.json'].includes(name) : IDENTITY.test(before.files[name]?.identity ?? ''))
@@ -120,6 +121,7 @@ export async function answerOriginalStep(input, { readBytes, runHost }) {
   receipt.native_signal = command.signal ?? null;
   receipt.native_said = command.stderr ?? '';
   receipt.native_said_truncated = command.stderr_truncated === true;
+  if (command.native_environment) receipt.native_environment = command.native_environment;
   let after;
   try {
     after = contextOf(jsonOf(await runHost(['context', request.run, '-'], options, request.actor), 'wf context after'));
@@ -161,9 +163,9 @@ export async function answerOriginalStep(input, { readBytes, runHost }) {
 }
 
 // Fixed native program, fixed verbs chosen above, no shell or caller environment.
-export function runNativeHost(args, stdin, actor) {
+export function runNativeHost(args, stdin, actor, nativeEnvironment = {}) {
   return new Promise(resolve => {
-    const child = spawn('wf', args, { shell: false, env: { ...process.env, WF_ACTOR: actor }, stdio: ['pipe', 'pipe', 'pipe'] });
+    const child = spawn('wf', args, { shell: false, env: { ...process.env, ...nativeEnvironment, WF_ACTOR: actor }, stdio: ['pipe', 'pipe', 'pipe'] });
     const out = [], err = [];
     let started = false, outBytes = 0, errBytes = 0, outKept = 0, errKept = 0;
     child.once('spawn', () => { started = true; });
@@ -182,7 +184,7 @@ export async function ownerDependencies() {
   const source = process.env.WORKSHOP_SOURCE;
   if (!source || !isAbsolute(source)) throw new Error('The tool needs its installed Workshop source_tree; no caller path is substituted.');
   const { keptBytesHere } = await import(pathToFileURL(join(source, 'tools/live-namespace/do-work/kept-bytes-on-this-computer.mjs')).href);
-  return { readBytes: keptBytesHere().readBytes, runHost: runNativeHost };
+  return { readBytes: keptBytesHere().readBytes, runHost: nativeWithConfiguredPython(runNativeHost, source) };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
