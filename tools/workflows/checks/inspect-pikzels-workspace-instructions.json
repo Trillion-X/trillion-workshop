@@ -7,7 +7,7 @@
     },
     {
       "id": "read-only-current-recipe-and-claim-inspection",
-      "run": ["node", "tools/workflows/test/native-correction-inspection.mjs", "{commit}", "{out}/native-inspection.json"],
+      "run": ["node", "tools/workflows/test/native-correction-direct-clock.mjs", "{commit}", "{out}/native-inspection.json"],
       "seconds": 180
     }
   ]

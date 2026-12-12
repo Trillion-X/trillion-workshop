@@ -20,6 +20,10 @@ assert.equal(git(['status', '--porcelain', '--untracked-files=all', '--', ...hel
 source.files.push(...helpers.map(path => ({ path, git_blob: git(['rev-parse', `${commit}:${path}`]) })));
 const ask = nativeAsk();
 const before = await runCorrection('inspect', request, { source, ask });
+let staleClaimRefused = false;
+try { await runCorrection('inspect', { ...request, claim_key: request.claim_key + '-stale' }, { source, ask }); }
+catch (error) { staleClaimRefused = error.code === 'current_claim_refused'; }
+assert.equal(staleClaimRefused, true, 'The actual database must refuse a stale expected claim before any owner statement.');
 const reader = sqlReader();
 const scriptAt = reader?.findIndex(word => /(?:^|\/)sql_here\.py$/.test(word)) ?? -1;
 let direct;
@@ -38,7 +42,8 @@ assert.equal(after.before_definition_sha256, before.before_definition_sha256);
 assert.equal(after.before_input_schema_sha256, before.before_input_schema_sha256);
 assert.equal(after.before_source_sha256, before.before_source_sha256);
 const proof = { protocol: 'native-direct-sql-clock-inspection/1', ok: direct.ok === true, read_only: true, before, direct,
-  unchanged_after: true, scope: 'Existing SQL owner direct API; sequential credential admission, two actual open backends, bounded owned row lock, synthetic SELECT-only heartbeat. No production apply or canonical value change.' };
+  stale_claim_refused: staleClaimRefused, unchanged_after: true,
+  scope: 'Existing SQL owner direct API; sequential credential admission, two actual open backends, bounded owned row lock, synthetic SELECT-only heartbeat. No production apply or canonical value change.' };
 writeFileSync(output, JSON.stringify(proof, null, 2) + '\n', { flag: 'wx' });
 process.stdout.write(JSON.stringify(proof) + '\n');
 if (!proof.ok) process.exitCode = 1;
