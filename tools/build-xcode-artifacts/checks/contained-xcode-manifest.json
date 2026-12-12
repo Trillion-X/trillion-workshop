@@ -1,0 +1,21 @@
+{
+  "steps": [
+    {
+      "id": "contained-xcode-manifest-with-actual-admission",
+      "run": [
+        "node",
+        "--test",
+        "--test-reporter=spec",
+        "--test-reporter-destination={out}/contained-xcode-manifest.log",
+        "tools/build-xcode-artifacts/test/contained-xcode-manifest.test.mjs",
+        "tools/build-xcode-artifacts/test/xcodegen-user.test.mjs",
+        "tools/build-xcode-artifacts/test/without-nulls.test.mjs",
+        "tools/build-xcode-artifacts/test/fresh-node-dependencies.test.mjs"
+      ],
+      "seconds": 1200,
+      "env": {
+        "TRILLION_CONTAINED_MANIFEST_PROOF": "{out}/contained-xcode-manifest-proof.json"
+      }
+    }
+  ]
+}
