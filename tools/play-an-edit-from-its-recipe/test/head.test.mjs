@@ -761,6 +761,15 @@ test('behind a door on another computer every request needs a session pass the s
   assert.equal(await check(undefined), null);
   assert.equal(reads, 1);
 
+  // A sign-in anyone may join: only the admitted addresses, and only once the address is proven.
+  const only = passChecker({ keys: 'https://door.example.test/api/auth/jwks', issuer: 'https://door.example.test', audience: 'https://door.example.test', admit: ['Owner@Example.test'] }, async () => ({ keys: [jwk] }));
+  const owner = { ...good, email: 'owner@example.test' };
+  assert.deepEqual(await only(pass({ ...owner, emailVerified: true })), { person: 'owner@example.test', subject: 'u1' });
+  assert.deepEqual(await only(pass({ ...owner, email_verified: true })), { person: 'owner@example.test', subject: 'u1' });
+  assert.equal(await only(pass({ ...owner, emailVerified: false })), null, 'an address typed but never proven');
+  assert.equal(await only(pass(owner)), null);
+  assert.equal(await only(pass({ ...good, email: 'stranger@example.test', emailVerified: true })), null, 'a proven address not admitted');
+
   const cache = mkdtempSync(join(tmpdir(), 'player-pass-'));
   const written = [];
   const stand = {
@@ -871,19 +880,25 @@ test('on a computer with no engine command the edit is read through the Files st
   } finally { server.closeAllConnections(); server.close(); }
 });
 
-test('a piece\'s making as task-page data: the piece, its runs with their steps, the checks of the version and the comments', async () => {
+test('a piece\'s making as task-page data: the content run with its stages, the edit run under its edit stage, the checks and the comments', async () => {
   const asked = [];
+  const content = '7-8-workflow_make-one-piece-of-content', edit = '1-2-workflow_make-one-piece-edit';
   const ask = async (database, sql, params) => {
     asked.push(database);
-    if (/select distinct r from/.test(sql)) return [{ r: '/x/runs/1-2-workflow_make-one-piece-edit' }];
+    if (/select distinct r from/.test(sql)) return [{ r: `/x/runs/${edit}` }];
     if (/from versions v where v.thing/.test(sql)) return [{ id: hex('b'), piece_id: 'thing:ethos:piece:p', note: {}, made_at: '2026-12-11T18:00:00Z' }];
     if (/piece_required_checks/.test(sql)) return [{ check_id: 'breath-between-cuts', passed: true, at: '2026-12-11T19:00:00Z' }, { check_id: 'voice-in-sync', passed: null }];
     if (/with named as/.test(sql)) {
-      assert.deepEqual(params, [['1-2-workflow_make-one-piece-edit'], 'thing:ethos:piece:p', 'project_folder:p']);
+      assert.deepEqual(params, [[edit], 'thing:ethos:piece:p', 'project_folder:p']);
+      assert.match(sql, /select run_id from wf_runs where piece in \(\$2, \$3\)/, 'runs that keep their piece are found by it');
       return [{ data: {
-        runs: [{ run_id: '1-2-workflow_make-one-piece-edit', workflow: 'workflow:make-one-piece-edit', status: 'paused', started_at: '2026-12-11T17:00:00Z', updated_at: '2026-12-11T17:30:00Z' }],
-        steps: [{ id: 'record:calendar-task:step-wf-1-2-workflow_make-one-piece-edit:edit#clock', title: 'Say what sets the clock', status: 'Done', made_at: '2026-12-11T17:01:00Z' }],
-        changes: [{ task_id: 'record:calendar-task:step-wf-1-2-workflow_make-one-piece-edit:edit#clock', at: '2026-12-11T17:05:00Z', kind: 'status', status: 'Done' }],
+        runs: [
+          { run_id: edit, workflow: 'workflow:make-one-piece-edit', status: 'paused', waiting: ['edit#layers_iter_3/decide'], started_at: '2026-12-11T17:00:00Z', updated_at: '2026-12-11T17:30:00Z' },
+          { run_id: content, workflow: 'workflow:make-one-piece-of-content', status: 'paused', waiting: ['script'], started_at: '2026-12-12T08:00:00Z', updated_at: '2026-12-12T08:30:00Z' }],
+        definitions: [
+          { recipe: 'workflow:make-one-piece-of-content', steps: [{ id: 'audience' }, { id: 'audience#goal' }, { id: 'script' }, { id: 'edit', config: { definition_id: 'workflow:make-one-piece-edit' } }, { id: 'checks' }] },
+          { recipe: 'workflow:make-one-piece-edit', steps: [{ id: 'edit#clock' }, { id: 'edit' }, { id: 'review' }] }],
+        answered: [{ run: content, step: 'audience#goal', at: '2026-12-12T08:05:00Z' }, { run: edit, step: 'edit#clock', at: '2026-12-11T17:05:00Z' }],
         statuses: [{ name: 'Done', mark: 'done', tone: null, counts_as_done: true, closed: true, place: 1 }],
       } }];
     }
@@ -893,14 +908,34 @@ test('a piece\'s making as task-page data: the piece, its runs with their steps,
   const data = await stagesOf({ database: 'ethos', runsDatabase: 'runs', feedbackDatabase: 'runs', piece: 'p', version: hex('b') }, ask);
   const byId = new Map(data.tasks.map(task => [task.id, task]));
   assert.equal(byId.get('piece:p').parent, null);
-  assert.deepEqual([byId.get('run:1-2-workflow_make-one-piece-edit').parent, byId.get('run:1-2-workflow_make-one-piece-edit').status], ['piece:p', STATUS_OF.run.paused]);
-  assert.equal(byId.get('record:calendar-task:step-wf-1-2-workflow_make-one-piece-edit:edit#clock').parent, 'run:1-2-workflow_make-one-piece-edit', 'a run\'s step rows sit under it');
-  assert.equal(byId.get('record:calendar-task:step-wf-1-2-workflow_make-one-piece-edit:edit#clock').plain_title, 'edit, clock', 'a step with no plain title is named by its step');
+  assert.deepEqual([byId.get(`run:${content}`).parent, byId.get(`run:${content}`).status], ['piece:p', STATUS_OF.run.paused]);
+  assert.deepEqual(data.tasks.filter(task => task.parent === `run:${content}`).map(task => [task.title, task.status]),
+    [['audience', 'Done'], ['script', 'Waiting'], ['edit', 'Not started'], ['checks', 'Not started']], 'the content run\'s stages in its order, from its kept definition and the steps it answered');
+  assert.equal(byId.get(`run:${edit}`).parent, `stage:${content}:edit`, 'the edit run sits under the content run\'s edit stage, whose step names its workflow');
+  assert.deepEqual(data.tasks.filter(task => task.parent === `run:${edit}`).map(task => [task.title, task.status]), [['edit', 'Waiting'], ['review', 'Not started']]);
   assert.deepEqual([`check:${hex('b')}:breath-between-cuts`, `check:${hex('b')}:voice-in-sync`].map(id => byId.get(id).status), ['Done', 'Not started']);
   assert.equal(byId.get('comment:review:abc12345').title, 'slow the swing here');
   assert.ok(data.tasks.every(task => data.changes.some(change => change.task === task.id)), 'every task is made by a change, so both views draw it');
+  assert.ok(data.tasks.every(task => task.parent === null || byId.has(task.parent)), 'every parent is in the tree');
   assert.deepEqual(data.changes.map(change => change.at), [...data.changes.map(change => change.at)].sort());
   assert.deepEqual(asked, ['ethos', 'ethos', 'ethos', 'runs', 'runs'], 'each database is read in its own turn, the runs database once for all its rows');
   assert.deepEqual((await stagesOf({ database: 'ethos', piece: 'p', version: hex('b') }, ask)).tasks, [], 'with no runs database there is nothing to draw');
+});
+
+test('a runs database whose wf_runs keeps no piece yet is read by the runs\' requests alone, learnt once', async () => {
+  const sent = [];
+  const ask = async (database, sql) => {
+    if (database === 'ethos') return /from versions v where v.thing/.test(sql) ? [{ id: hex('b'), piece_id: 'thing:ethos:piece:p', note: {}, made_at: '2026-12-11T18:00:00Z' }] : [];
+    sent.push(sql);
+    if (/from wf_runs where piece in/.test(sql)) throw new Error('old-runs could not be read: column "piece" does not exist');
+    return [{ data: { runs: [
+      { run_id: '3-4-workflow_x', workflow: 'workflow:x', status: 'completed', waiting: [], started_at: '2026-12-11T17:00:00Z', request: 'Part (thing:ethos:piece:p) enters' },
+      { run_id: '5-6-workflow_x', workflow: 'workflow:x', status: 'completed', waiting: [], started_at: '2026-12-11T17:00:00Z', request: 'Another (thing:ethos:piece:p-30) enters' }],
+      definitions: [], answered: [], statuses: [] } }];
+  };
+  const first = await stagesOf({ database: 'ethos', runsDatabase: 'old-runs', piece: 'p', version: hex('b') }, ask);
+  assert.deepEqual(first.tasks.filter(task => task.id.startsWith('run:')).map(task => task.id), ['run:3-4-workflow_x'], 'a request naming p-30 is not p\'s');
+  await stagesOf({ database: 'ethos', runsDatabase: 'old-runs', piece: 'p', version: hex('b') }, ask);
+  assert.deepEqual(sent.map(sql => /from wf_runs where piece in/.test(sql)), [true, false, false], 'the missing column is learnt once');
 });
 

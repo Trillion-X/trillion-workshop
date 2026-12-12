@@ -24331,6 +24331,13 @@
    "at": "/opt/node_modules/@noble/hashes"
   },
   {
+   "package": "content-identity",
+   "paths": [
+    "read-data/made_from.py"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
    "package": "audio-transcription",
    "paths": [
     "hearing/lib/hearing/__init__.py",
@@ -24419,6 +24426,12 @@
     "sympy"
    ],
    "at": "/opt/audio-transcription/hearing/lib/hearing/footage"
+  },
+  {
+   "packages": [
+    "blake3"
+   ],
+   "at": "/opt/content-identity/read-data"
   }
  ],
  "tool:hear-for-a-device": [
@@ -40051,6 +40064,15 @@
     "read-data/whole-file.mjs"
    ],
    "at": "/opt/workflows"
+  }
+ ],
+ "tool:move-a-stored-task": [
+  {
+   "package": "plan-tasks-and-todo-lists",
+   "paths": [
+    "do-work/move-a-stored-task.mjs"
+   ],
+   "at": "/opt/plan-tasks-and-todo-lists"
   }
  ],
  "tool:move-code-between-trees": [
@@ -74371,6 +74393,13 @@
    "at": "/opt/node_modules/@noble/hashes"
   },
   {
+   "package": "content-identity",
+   "paths": [
+    "read-data/made_from.py"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
    "package": "audio-transcription",
    "paths": [
     "show/AudioTranscriptionPanel.tsx",
@@ -74436,6 +74465,12 @@
     "sympy"
    ],
    "at": "/opt/audio-transcription/hearing/lib/hearing/footage"
+  },
+  {
+   "packages": [
+    "blake3"
+   ],
+   "at": "/opt/content-identity/read-data"
   }
  ],
  "tool:trash-a-conversation": [

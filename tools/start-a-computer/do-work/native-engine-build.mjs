@@ -26,7 +26,7 @@ export function checkInput(input) {
   if (!object(input)) refuse('The input must be one object.');
   const allowed = ['operation', 'computer', 'computer_name', 'actor', 'workshop_commit', 'commit', 'archive_blake3', 'binary_blake3', 'artifact_folder', 'targets_file', 'request_file', 'request_sha256', 'expected_plan_sha256', 'review_player_commit'];
   if (Object.keys(input).some(key => !allowed.includes(key))) refuse('The input contains an unsupported field.');
-  if (!['artifact', 'make', 'plan', 'apply'].includes(input.operation)) refuse('Say artifact, make, plan or apply.');
+  if (!['artifact', 'make', 'plan', 'differences', 'apply'].includes(input.operation)) refuse('Say artifact, make, plan, differences or apply.');
   for (const key of ['commit']) if (!COMMIT.test(input[key] ?? '')) refuse(`${key} must be a full commit.`);
   for (const key of ['archive_blake3', 'binary_blake3']) if (!HASH.test(input[key] ?? '')) refuse(`${key} must be a full BLAKE3 digest.`);
   if (input.review_player_commit !== undefined && !COMMIT.test(input.review_player_commit)) refuse('review_player_commit must be a full reviewed Workshop commit.');
@@ -36,7 +36,7 @@ export function checkInput(input) {
     if (!COMMIT.test(input.workshop_commit ?? '')) refuse('workshop_commit must be a full commit.');
     if (!absolute(input.targets_file)) refuse('targets_file must name the existing native SSH target DATA.');
   }
-  if (['plan', 'apply'].includes(input.operation) && (!absolute(input.request_file) || !HASH.test(input.request_sha256 ?? ''))) refuse('Plan and apply need the exact made request file and its SHA256.');
+  if (['plan', 'differences', 'apply'].includes(input.operation) && (!absolute(input.request_file) || !HASH.test(input.request_sha256 ?? ''))) refuse('Plan, differences and apply need the exact made request file and its SHA256.');
   if (input.operation === 'apply' && !HASH.test(input.expected_plan_sha256 ?? '')) refuse('Apply needs the reviewed plan SHA256.');
   if (['artifact', 'make'].includes(input.operation) && (input.request_file !== undefined || input.request_sha256 !== undefined || input.expected_plan_sha256 !== undefined)) refuse('Only plan/apply consume a made request.');
   return input;
@@ -167,6 +167,11 @@ export async function runNativeEngine(raw, deps) {
   const requestBytes = await deps.readRequest(input.request_file);
   if (digest(requestBytes) !== input.request_sha256) refuse('The made request bytes changed; make and review it again.');
   const request = checkMadeRequest(JSON.parse(requestBytes), input, candidate);
+  if (input.operation === 'differences') {
+    const read = await session.owner('differences', request);
+    if (read.exit !== 0 || read.receipt?.read_only !== true || read.receipt?.operation !== 'differences' || !Array.isArray(read.receipt?.differences)) return { protocol: ID, operation: 'differences', submitted: false, outcome: 'native-differences-unconfirmed', owner: publicOwner(read.receipt), exit: read.exit, logs: read.logs };
+    return { protocol: ID, operation: 'differences', submitted: false, candidate, request_sha256: input.request_sha256, owner: publicOwner(read.receipt), logs: read.logs };
+  }
   const planned = await session.owner('plan', request);
   if (planned.exit !== 0) return { protocol: ID, operation: input.operation, submitted: false, outcome: 'native-plan-refused', owner: publicOwner(planned.receipt), exit: planned.exit, logs: planned.logs };
   const projection = planProjection(planned.receipt), planSha = digest(json(projection));

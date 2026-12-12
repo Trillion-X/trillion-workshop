@@ -167,9 +167,10 @@ export function refusedWhileMade(before, after) {
   return null;
 }
 
-/** The loudest sample of `file` between `from` and `to` seconds, in dB (-Infinity for digital silence). */
+/** The loudest sample of `file` between `from` and `to` seconds (to its end when `to` is null), in dB (-Infinity for digital silence). */
 export function peakDbOf(file, from, to) {
-  const heard = spawnSync(FFMPEG, ['-hide_banner', '-nostats', '-i', file, '-af', `atrim=${from}:${to},astats=metadata=0:reset=0`, '-f', 'null', '-'], { encoding: 'utf8' }).stderr;
+  const span = to === null ? `atrim=start=${from}` : `atrim=${from}:${to}`;
+  const heard = spawnSync(FFMPEG, ['-hide_banner', '-nostats', '-i', file, '-af', `${span},astats=metadata=0:reset=0`, '-f', 'null', '-'], { encoding: 'utf8' }).stderr;
   const peak = [...heard.matchAll(/Peak level dB:\s*(-?inf|-?[\d.]+)/g)].at(-1)?.[1];
   if (peak === undefined) throw new Error(`The sound of ${basename(file)} could not be measured.`);
   return /inf/.test(peak) ? -Infinity : Number(peak);
@@ -183,19 +184,52 @@ export function playedSpan(row, seconds) {
   return { from, to: Math.min(seconds, length === null ? seconds : from + length) };
 }
 
+/** The address a placement's sound is read from: the stream's address as video-compose was given it, else the local file's path. */
+export const sourceAddress = (artifact, resolveFile) => (typeof artifact !== 'string' ? null : /^https?:\/\//.test(artifact) ? artifact : resolveFile(artifact));
+
+/** Whether `source` holds a sound stream: true or false, or null when it can not be read (or none is named). */
+export function holdsSound(source) {
+  if (!source) return null;
+  try {
+    return execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'a', '-show_entries', 'stream=index', '-of', 'csv=p=0', source], { encoding: 'utf8' }).trim() !== '';
+  } catch { return null; }
+}
+
 /**
- * Whether a kept stem holds sound where its placement plays, measured once and kept beside it (`<stem>.heard.json`): a stem that
- * is digital silence over all of that span (a placement at volume 0 aside) was made from a read that never arrived, and is made
- * again. Every later head reads the kept answer.
+ * Why the source a placement plays is silent of itself, or null when it sounds or can not be told: it has no sound stream
+ * (`source-has-no-sound`), or its sound is digital silence over the span the placement takes from it (`source-is-silent`).
+ * `source` is the address the stem was made from (a stream's sound-only address, or a local path). A source that can not be read
+ * is never called silent: its stem stays refused, as a read that never arrived.
  */
-export function stemIsHeard(file, row, seconds) {
+export function sourceSilence(source, row) {
+  const holds = holdsSound(source);
+  if (holds === null) return null;
+  if (!holds) return 'source-has-no-sound';
+  try {
+    const inS = Number.isFinite(row.in) ? row.in : 0;
+    const outS = Number.isFinite(row.out) && row.out > inS ? row.out : null;
+    return peakDbOf(source, inS, outS) === -Infinity ? 'source-is-silent' : null;
+  } catch { return null; }
+}
+
+/**
+ * Whether a kept stem holds sound where its placement plays, measured once and kept beside it (`<stem>.heard.json`). A placement
+ * silent on purpose is heard as it is meant: muted, at volume 0, playing for no time, or taking its sound from a source that is
+ * silent of itself (sourceSilence of `source`, the address the stem was made from; asked only when the stem is silent). Any other
+ * stem that is digital silence over all of that span was made from a read that never arrived, and is made again. Every later
+ * head reads the kept answer.
+ * Why (Dec 12 2026): Ethos Part 1's approved head shows a muted original beside the cut (original-comparison.mp4); its stem is
+ * silent because the original holds no sound, and the player refused the whole head as a read that never arrived.
+ */
+export function stemIsHeard(file, row, seconds, source = null) {
   const record = `${file}.heard.json`;
   if (existsSync(record)) return JSON.parse(readFileSync(record, 'utf8')).heard === true;
   const { from, to } = playedSpan(row, seconds);
-  const silentOnPurpose = row.volume === 0 || !(to > from);
-  const peak = silentOnPurpose ? null : peakDbOf(file, from, to);
-  const heard = silentOnPurpose || peak > -Infinity;
-  if (heard) writeFileSync(record, `${JSON.stringify({ heard, peak_db: peak, from_s: from, to_s: to })}\n`);
+  const meant = row.muted === true ? 'muted' : row.volume === 0 ? 'volume-0' : !(to > from) ? 'plays-for-no-time' : null;
+  const peak = meant ? null : peakDbOf(file, from, to);
+  const silentOnPurpose = meant ?? (peak === -Infinity ? sourceSilence(source, row) : null);
+  const heard = silentOnPurpose !== null || peak > -Infinity;
+  if (heard) writeFileSync(record, `${JSON.stringify({ heard, peak_db: peak, from_s: from, to_s: to, ...(silentOnPurpose ? { silent_on_purpose: silentOnPurpose } : {}) })}\n`);
   return heard;
 }
 
@@ -232,14 +266,16 @@ async function composeSound({ edl, graph, master, seconds, resolveFile, root, ca
 /**
  * One placement's unmastered sound, lossless, `seconds` long: video-compose's own narration chain with no picture (sound_only).
  * It is kept only when no read was refused while it was made and it holds sound where its placement plays; otherwise it is
- * refused by name and nothing is kept.
+ * refused by name and nothing is kept. A placement whose source holds no sound stream is mixed as silence by video-compose and
+ * kept as silent on purpose (stemIsHeard, `source-has-no-sound`).
  */
 async function composeStem({ edl, graph, seconds, resolveFile, root, work, out }) {
   mkdirSync(join(work, 'pieces'), { recursive: true });
   const one = { encode: { width: 64, height: 112, fps: edl.encode.fps ?? framesPerSecond(edl.encode) }, sound_only: true, sound_seconds: seconds, spine: { segments: [] }, audio_graph: await withSoundAddresses(graph, resolveFile) };
+  const source = sourceAddress(one.audio_graph.narration[0].artifact, resolveFile);
+  const part = `${out}.part.flac`;
   const stream = streamOf(resolveFile);
   const before = stream ? await streamState(stream) : null;
-  const part = `${out}.part.flac`;
   await new Promise((done, fail) => {
     const child = spawn(process.execPath, [COMPOSE, '--edl', JSON.stringify(one), '--out', part, '--workdir', join(work, 'pieces')], { cwd: root, stdio: ['ignore', 'ignore', 'pipe'] });
     let said = '';
@@ -248,7 +284,7 @@ async function composeStem({ edl, graph, seconds, resolveFile, root, work, out }
   });
   const [row] = graph.narration;
   const refused = refusedWhileMade(before, stream ? await streamState(stream) : null);
-  const heard = !refused && stemIsHeard(part, row, seconds);
+  const heard = !refused && stemIsHeard(part, row, seconds, source);
   if (refused || !heard) {
     rmSync(part, { force: true });
     rmSync(`${part}.heard.json`, { force: true });
@@ -278,7 +314,8 @@ async function soundFromStems({ edl, graph, master, seconds, resolveFile, root, 
   // sound where they play (stemIsHeard: measured once per stem; a silent one kept before this check is made again).
   const present = stems.filter(stem => existsSync(stem.file));
   const checked = await probeAll(present.map(stem => stem.file));
-  const valid = new Set(present.filter((stem, at) => checked[at] && stemIsHeard(stem.file, stem.row, seconds)).map(stem => stem.file));
+  const sources = await Promise.all(present.map(async stem => sourceAddress((await withSoundAddresses({ narration: [stem.row] }, resolveFile)).narration[0].artifact, resolveFile)));
+  const valid = new Set(present.filter((stem, at) => checked[at] && stemIsHeard(stem.file, stem.row, seconds, sources[at])).map(stem => stem.file));
   await inParallel(stems.map((stem, at) => async () => {
     if (valid.has(stem.file)) return;
     const folder = join(work, `stem-${at}`);

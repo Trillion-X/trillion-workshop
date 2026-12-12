@@ -1,0 +1,28 @@
+{
+  "steps": [
+    {
+      "id": "locked-install",
+      "run": [
+        "npm",
+        "ci",
+        "--ignore-scripts",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "seconds": 600
+    },
+    {
+      "id": "stored-task-claim",
+      "run": [
+        "node",
+        "--test",
+        "--test-reporter=tap",
+        "--test-reporter-destination={out}/stored-task-claim.tap",
+        "tools/plan-tasks-and-todo-lists/test/move-a-stored-task.test.mjs",
+        "tools/plan-tasks-and-todo-lists/test/run-a-task-move.test.mjs",
+        "tools/plan-tasks-and-todo-lists/test/records-in-tables.test.mjs"
+      ],
+      "seconds": 300
+    }
+  ]
+}

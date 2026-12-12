@@ -10,13 +10,13 @@ const candidate = () => candidateOf(input(), '5'.repeat(64));
 const row = () => ({ name:'test-server',address:'192.0.2.1',os:'linux',arch:'x86_64',libc:'gnu',_what:'test fixture',runs:{rendered_from_workshop:'1'.repeat(40),engine_build:{engine_commit:'a'.repeat(40),engine_archive_blake3:'b'.repeat(64),engine_binary_blake3:'c'.repeat(64),engine_sha256:'d'.repeat(64),wf_revision:'unchanged',service:'engine'},units:[{unit:'keep-me.service'}]}});
 const review = () => ({unit:'review-player.service',repository:'https://github.com/Trillion-X/trillion-workshop.git',program:'tools/play-an-edit-from-its-recipe/do-work/play-an-edit.mjs',workshop_commit:'e'.repeat(40),arguments:'unchanged'});
 const planned = () => ({plan:true,written:['compose.yml'],restarted:['engine'],removed:[],not_run:['docker build']});
-function fixture({ changePlan=false, apply={}, make={}, withReview=false }={}) {
+function fixture({ changePlan=false, apply={}, make={}, differences={}, withReview=false }={}) {
   const before=row(),asked=input();
   if(withReview){before.runs.units.push(review());asked.review_player_commit='f'.repeat(40);}
   const calls = [], kept = {}, request = wantedFromRow(before,asked,candidate());
   const session = {
     readRow:async()=>before,
-    owner:async(operation,value)=>{calls.push({operation,value});if(operation==='make')return{exit:0,receipt:value,...make};if(operation==='plan')return{exit:0,receipt:changePlan?{...planned(),removed:['unplanned']}:planned()};if(apply.throw)throw new Error('ack lost');return{exit:0,receipt:{computer:'test-server',workshop_commit:'1'.repeat(40),apply_exit:0,row_written:true,probe:{sent:20,ok:20,failed:0,retried:0,slow:0},log_folder:'/native/owner'},...apply};},
+    owner:async(operation,value)=>{calls.push({operation,value});if(operation==='make')return{exit:0,receipt:value,...make};if(operation==='plan')return{exit:0,receipt:changePlan?{...planned(),removed:['unplanned']}:planned()};if(operation==='differences')return{exit:0,receipt:{operation:'differences',read_only:true,differences:[{path:'/etc/extra',reason:'existing drift'}]},...differences};if(apply.throw)throw new Error('ack lost');return{exit:0,receipt:{computer:'test-server',workshop_commit:'1'.repeat(40),apply_exit:0,row_written:true,probe:{sent:20,ok:20,failed:0,retried:0,slow:0},log_folder:'/native/owner'},...apply};},
     keepRequest:async value=>{kept.value=value;return{request_file:'/native/request',request_sha256:hash(serialize(value))};},
   };
   const deps={verifyArtifact:async()=>({binary_sha256:'5'.repeat(64)}),prepare:async()=>session,readRequest:async()=>Buffer.from(serialize(request))};
@@ -94,6 +94,19 @@ test('changed made bytes refuse before even the native plan',async()=>{
 test('plan is read only and reports the native plan for review',async()=>{
   const f=fixture(),result=await runNativeEngine({...f.applyInput,operation:'plan',expected_plan_sha256:undefined},f.deps);
   assert.equal(result.submitted,false);assert.deepEqual(f.calls.map(c=>c.operation),['plan']);assert.deepEqual(result.plan,planProjection(planned()));
+});
+test('differences returns the same owner read without invoking plan, apply or changing the request',async()=>{
+  const f=fixture(),before=structuredClone(f.request);
+  const result=await runNativeEngine({...f.applyInput,operation:'differences',expected_plan_sha256:undefined},f.deps);
+  assert.equal(result.submitted,false);assert.deepEqual(f.calls.map(c=>c.operation),['differences']);
+  assert.deepEqual(result.owner.differences,[{path:'/etc/extra',reason:'existing drift'}]);assert.deepEqual(f.request,before);
+});
+test('a failed, malformed or non-read-only difference receipt remains unconfirmed',async()=>{
+  for(const differences of [{exit:1},{receipt:null},{receipt:{differences:[]}},{receipt:{operation:'differences',read_only:true,differences:null}}]){
+    const f=fixture({differences}),result=await runNativeEngine({...f.applyInput,operation:'differences'},f.deps);
+    assert.equal(result.outcome,'native-differences-unconfirmed');assert.equal(result.submitted,false);
+    assert.deepEqual(f.calls.map(c=>c.operation),['differences']);
+  }
 });
 test('a changed or refused plan never reaches the native apply',async()=>{
   const f=fixture({changePlan:true}),result=await runNativeEngine(f.applyInput,f.deps);assert.equal(result.outcome,'plan-changed');assert.equal(result.submitted,false);assert.deepEqual(f.calls.map(c=>c.operation),['plan']);

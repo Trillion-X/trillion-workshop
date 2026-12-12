@@ -26,6 +26,38 @@ def ask(folder, **override):
     return [item for key, value in values.items() for item in (f"--{key}", str(value))]
 
 
+def tracker():
+    spec = importlib.util.spec_from_file_location("track_selected_object", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class TheCleanup(unittest.TestCase):
+    def test_frames_with_their_made_from_records_are_removed_with_their_folder(self):
+        # made_from.FFMPEG writes <frame>.made-from.json beside each extracted frame (Dec 12 2026: the cleanup left these and
+        # rmdir failed with "Directory not empty: source-frames" after every real run).
+        with tempfile.TemporaryDirectory() as folder:
+            frames_dir = Path(folder) / "source-frames"
+            frames_dir.mkdir()
+            files = [frames_dir / f"{i:05d}.png" for i in range(3)]
+            for file in files:
+                file.write_bytes(b"frame")
+                Path(str(file) + ".made-from.json").write_text("{}")
+            tracker().forget_extracted_frames(frames_dir, files)
+            self.assertFalse(frames_dir.exists())
+
+    def test_a_file_this_run_did_not_make_is_never_removed(self):
+        with tempfile.TemporaryDirectory() as folder:
+            frames_dir = Path(folder) / "source-frames"
+            frames_dir.mkdir()
+            (frames_dir / "00000.png").write_bytes(b"frame")
+            (frames_dir / "someone-elses.txt").write_text("kept")
+            with self.assertRaises(OSError):
+                tracker().forget_extracted_frames(frames_dir, [frames_dir / "00000.png"])
+            self.assertTrue((frames_dir / "someone-elses.txt").exists())
+
+
 class TheRefusals(unittest.TestCase):
     def check(self, message_part, **override):
         with tempfile.TemporaryDirectory() as folder:
