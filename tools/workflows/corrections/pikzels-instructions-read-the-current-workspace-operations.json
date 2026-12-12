@@ -1,0 +1,87 @@
+{
+  "version": 1,
+  "recipe": "workflow:make-one-piece-of-content-from-audience-to-publish",
+  "source_key": "pikzels_instructions_read_the_current_workspace_operations",
+  "why": "The automatic Pikzels credits gate was corrected in PR943, but the same titles-and-hooks step still told its answerer to call removed standalone account_get, persona_list, style_list and prompt_enhance tools. Current connected account_get and chat_list reproduce UNAVAILABLE. The existing authenticated engine route at https://api.pikzels.com/mcp exposes workspace_read with request.operation and returned real account credits and chats on 2026-12-12. This correction updates only the two instruction strings, preserves the automatic budget gate, limits, credit accounting, provider generation receipts, title/cover/approval rules and all other step fields, and directs receipt recovery through the current catalog. It does not claim complete automatic AI-provider failover.",
+  "steps": [
+    {
+      "step": "titles-and-hooks",
+      "original_step_sha256": "66fb49c3eff7b7aed9bb1913b5c0aea3a96e4e1ef6185cbd01145c7ae57a39d2",
+      "corrected_step_sha256": "b09a5c6fa79965b16ed6f0db5edeb9d08fe5693d09ce859428cc758426823b86",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "(persona_list, style_list)",
+          "text_after": "(workspace_read with request.operation persona_list or style_list)"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "prompt_enhance first when the idea is rough.",
+          "text_after": "workspace_read with request.operation prompt_enhance first when the idea is rough."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "and call account_get;",
+          "text_after": "and call workspace_read with input {\"request\":{\"operation\":\"account_get\"}};"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "(OAuth is held; never reconnect).",
+          "text_after": "(OAuth is held; never reconnect). Read the current tool schema at that same provider address before calling it. Account, project, chat, persona and style reads, and prompt enhancement, are workspace_read operations, with input {request: {operation: the operation name, ...its fields}}. To recover earlier generation receipts, use workspace_read with request.operation chat_list and then the current chat_get tool. Use this existing authenticated engine route when a connected app still advertises a removed standalone read tool; unavailable discovery is not a measured credit balance."
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "text_before": "(persona_list, style_list)",
+          "text_after": "(workspace_read with request.operation persona_list or style_list)"
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "text_before": "prompt_enhance first when the idea is rough.",
+          "text_after": "workspace_read with request.operation prompt_enhance first when the idea is rough."
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "text_before": "and call account_get;",
+          "text_after": "and call workspace_read with input {\"request\":{\"operation\":\"account_get\"}};"
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "text_before": "(OAuth is held; never reconnect).",
+          "text_after": "(OAuth is held; never reconnect). Read the current tool schema at that same provider address before calling it. Account, project, chat, persona and style reads, and prompt enhancement, are workspace_read operations, with input {request: {operation: the operation name, ...its fields}}. To recover earlier generation receipts, use workspace_read with request.operation chat_list and then the current chat_get tool. Use this existing authenticated engine route when a connected app still advertises a removed standalone read tool; unavailable discovery is not a measured credit balance."
+        }
+      ]
+    }
+  ]
+}
