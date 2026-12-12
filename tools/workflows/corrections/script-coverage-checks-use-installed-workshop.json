@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "recipe": "workflow:judge-script-coverage",
+  "source_key": "script_coverage_checks_use_installed_workshop",
+  "why": "Existing program-step router finding (December 11, 2026) refuses executable paths under the retired .trillion/places tree. The deterministic stdin-only checks use the current workflow host's existing WF_WORKSHOP_PLACE shell route. Require that environment variable; preserve all inputs, output schemas, decisions and edges. This correction does not change a database reader, grant, active run snapshot or publication effect. Apply through the existing workflow owner after native tests.",
+  "steps": [
+    {
+      "step": "align",
+      "original_step_sha256": "f2fc9583958958b93b1d22aa1657d59ae55f9ba0491160e7fb9fd8933c9cc24f",
+      "corrected_step_sha256": "8b07955b1548fc5f13252aa7fdf67572a46a5f493bdf0535c9f16e18ab6902d2",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "name"
+          ],
+          "value_before": "python3",
+          "value_after": "sh"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "argv"
+          ],
+          "value_before": [
+            "-I",
+            "/Users/brianakhtar/.trillion/places/trillion-workshop/tools/judge-script-coverage/do-work/judge_script_coverage.py"
+          ],
+          "value_after": [
+            "-c",
+            "exec python3 -I \"${WF_WORKSHOP_PLACE:?WF_WORKSHOP_PLACE is required}/tools/judge-script-coverage/do-work/judge_script_coverage.py\""
+          ]
+        }
+      ]
+    },
+    {
+      "step": "verdicts",
+      "original_step_sha256": "8b67ade76cb5b5ab011c724a251dd214628c7f8c38c11d1b975db4a3dca40c03",
+      "corrected_step_sha256": "51219475447bf01866db2aa06e6ce819ced122121ddc5b54554cfdd998b60283",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "name"
+          ],
+          "value_before": "python3",
+          "value_after": "sh"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "argv"
+          ],
+          "value_before": [
+            "-I",
+            "/Users/brianakhtar/.trillion/places/trillion-workshop/tools/judge-script-coverage/do-work/judge_script_coverage.py"
+          ],
+          "value_after": [
+            "-c",
+            "exec python3 -I \"${WF_WORKSHOP_PLACE:?WF_WORKSHOP_PLACE is required}/tools/judge-script-coverage/do-work/judge_script_coverage.py\""
+          ]
+        }
+      ]
+    }
+  ]
+}
