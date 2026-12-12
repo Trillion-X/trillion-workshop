@@ -345,10 +345,23 @@ export async function transcribeRecordings(input, deps = {}) {
         let readBytes, audioSeconds = null;
         if (kept?.identity) {
           const found = await read.call('find_file', { name_or_identity: kept.identity });
+          // The range reader verifies identity and offset, but it can return a shorter range at its reported EOF.
+          // Bind every range's total and length to the held file's exact length before creating or compacting the audio.
+          const expectedBytes = found?.byte_length;
+          if (!Number.isSafeInteger(expectedBytes) || expectedBytes <= 0) {
+            throw new Error('Invalid kept sound length; existing transcript left unchanged.');
+          }
           const parts = [];
-          for (let at = 0; at < found.byte_length; at += 32 << 20) parts.push((await read(kept.identity, at, Math.min(32 << 20, found.byte_length - at))).bytes);
+          for (let at = 0; at < expectedBytes; at += 32 << 20) {
+            const length = Math.min(32 << 20, expectedBytes - at);
+            const span = await read(kept.identity, at, length);
+            if (span?.total !== expectedBytes || !Buffer.isBuffer(span.bytes) || span.bytes.length !== length) {
+              throw new Error('Kept sound range does not match held file length; existing transcript left unchanged.');
+            }
+            parts.push(span.bytes);
+          }
           (await import('node:fs')).writeFileSync(wav, Buffer.concat(parts));
-          readBytes = found.byte_length;
+          readBytes = expectedBytes;
           audioSeconds = kept.facts?.seconds ?? null;
           // A sound kept before the compact form (a WAV) is kept again compact, under the same thing; its old name is reported.
           const f = kept.facts ?? {};
