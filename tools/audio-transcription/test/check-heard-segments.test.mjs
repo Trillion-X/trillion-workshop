@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { checkHeardSegments } from '../batch/check-heard-segments.mjs';
 const segment = { start: 0.25, end: 1.5, text: ' hello ', words: [{word:' hello', start:0.25, end:1.5, probability:0.8, bounded:true}] };
 test('empty and whitespace-only hearing never authorizes a replacement', () => {
-  for (const segments of [[], [{...segment,text:'  '}]]) assert.throws(() => checkHeardSegments({duration:2,segments}), /no spoken segments/);
+  for (const segments of [[], [{...segment,text:'  ',words:[]}]]) assert.throws(() => checkHeardSegments({duration:2,segments}), /no spoken segments/);
 });
 test('explicitly incomplete results and absent arrays are refused', () => {
   for (const heard of [{heard_whole:false,duration:2,segments:[segment]}, {heard_whole:null,duration:2,segments:[segment]}, {heard_whole:'true',duration:2,segments:[segment]}, {}, null]) assert.throws(() => checkHeardSegments(heard), /Incomplete hearing result/);
@@ -53,4 +53,15 @@ test('required measured words must account for the segment text, without changin
   const result = checkHeardSegments({duration:2,segments:[{...segment,text:' hello  world ',words}]},true);
   assert.equal(result[0].text,'hello  world');
   assert.deepEqual(result[0].words.map(w=>w.text),['hello','world']);
+});
+
+test('blank segment text cannot silently discard measured lexical words or malformed word data', () => {
+  const kept = {...segment, start:1.5, end:2, text:'kept', words:[{word:'kept',start:1.5,end:2}]};
+  for (const requireWords of [false,true]) {
+    for (const words of [[{word:'lost',start:0.25,end:1}], [{word:5}], [null], {}]) {
+      assert.throws(() => checkHeardSegments({duration:2,segments:[{...segment,text:' ',words},kept]},requireWords), /unaccounted word data/);
+    }
+    const blank = {...segment,text:' ',words:[{word:' ',start:0.25,end:1.5}]};
+    assert.equal(checkHeardSegments({duration:2,segments:[blank,kept]},requireWords).length,1);
+  }
 });
