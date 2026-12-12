@@ -12,12 +12,21 @@
       "seconds": 300
     },
     {
+      "id": "stored-task-adapter-regression",
+      "run": [
+        "node",
+        "--test",
+        "--test-reporter=tap",
+        "tools/plan-tasks-and-todo-lists/test/move-a-stored-task.test.mjs"
+      ],
+      "seconds": 300
+    },
+    {
       "id": "native-workflow-identity-regression",
       "run": [
         "node",
         "--test",
-        "tools/plan-tasks-and-todo-lists/test/task-moves.test.mjs",
-        "tools/plan-tasks-and-todo-lists/test/move-a-stored-task.test.mjs"
+        "tools/plan-tasks-and-todo-lists/test/task-moves.test.mjs"
       ],
       "seconds": 300
     }
