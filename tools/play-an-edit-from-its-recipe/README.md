@@ -80,11 +80,11 @@ The tree:
   - the render things made from its versions (`made_by_run`);
   - its check verdicts;
   - the runs database's `idea_resolutions`, `piece_gate_decisions` and `packaging_candidates` rows of the piece.
-- **Steps:** under each run, its own step rows (`record:calendar-task:step-wf-<run>:...` in the runs database's `calendar_tasks`, with their `task_changes`). Each is named by its step; an opened row shows the instruction.
+- **Steps:** under each run, its own step rows (`record:calendar-task:step-wf-<run>:...` in the runs database's `calendar_tasks`, with their `task_changes`). The existing task-page reader carries the original IDs, current status, claimant, assignees, wait, evidence, shows and facts. Native parent links are retained within the permitted tasks; a task without a retained parent stays in its known run. A published task replaces its synthetic workflow stage, so a workflow waiting for that answer cannot hide an actual task already in progress. Unmaterialized stages retain the existing definition/answer view.
 - **Checks:** each required check of the version on the screen, with its verdict's status and time.
 - **Comments:** each comment on the piece (the feedback database's seeds that name it), at the time it was made.
 
-Statuses are the runs database's `task_statuses` rows. A run's or a check's state is said by one of their names (`STATUS_OF`). The runs database is read once per answer, in one statement (`runsOfPieceSql`). An answer is kept for 15 s, and the page asks every 15 s.
+Statuses are the runs database's `task_statuses` rows. A run's or a check's state is said by one of their names (`STATUS_OF`). The runs are read first (`runsOfPieceSql`); after the existing piece/client filter, one scoped SELECT uses the shared `taskPageSql`/`taskPageFrom` reader for those runs' tasks and their actual recorded changes. Task, history, show and fact rows are constrained in SQL before they are returned; a similar run ID is not a match. No task transition is invented from a run's update time. An answer is kept for 15 s, and the page asks every 15 s.
 
 A run joins the tree only when a row names it with the piece. `wf_runs` keeps a run's request words, not its input. So an edit run that has not yet made a render or a verdict of the piece is not shown, until the runs record the piece they work on.
 

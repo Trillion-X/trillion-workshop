@@ -261,6 +261,7 @@ test('client progress includes only runs named by that client database, not anot
     if (sql === VERSION_SQL) return [{ id: identity('a'), note: {}, made_at: '2026-01-01T00:00:00Z' }];
     if (sql === ALL_VERSION_RUNS_SQL) return [{ r: '1-2-workflow_make-a-piece' }];
     if (sql.startsWith('with named as')) return [{ data: { runs: [run('1-2-workflow_make-a-piece'), run('3-4-workflow_make-a-piece')], statuses: [], definitions: [], answered: [] } }];
+    if (sql.startsWith('with scoped_tasks')) return [{ data: { tasks: [] } }];
     return [];
   };
   const own = await stagesOf({ database: 'client_a', runsDatabase: 'shared_runs', piece: 'p', version: identity('a'), clientAccess: binding }, ask);

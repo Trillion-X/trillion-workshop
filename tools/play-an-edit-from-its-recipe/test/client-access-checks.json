@@ -8,12 +8,12 @@
     },
     {
       "id": "client-access-and-scoped-feedback",
-      "run": ["node", "--test", "tools/play-an-edit-from-its-recipe/test/client-access.test.mjs", "tools/play-an-edit-from-its-recipe/test/feedback-retry-sql.test.mjs"],
+      "run": ["node", "--test", "tools/play-an-edit-from-its-recipe/test/client-access.test.mjs", "tools/play-an-edit-from-its-recipe/test/feedback-retry-sql.test.mjs", "tools/play-an-edit-from-its-recipe/test/task-progress-owner.test.mjs", "tools/see-what-is-being-worked-on/task-page/test/read-task-page.test.mjs"],
       "seconds": 240
     },
     {
       "id": "existing-access-feedback-progress",
-      "run": ["node", "--test", "--test-name-pattern", "comment|behind a door|where a version|making as|stage|page script", "tools/play-an-edit-from-its-recipe/test/head.test.mjs"],
+      "run": ["node", "--test", "--test-name-pattern", "comment|behind a door|where a version|making as|stage|page script|runs database", "tools/play-an-edit-from-its-recipe/test/head.test.mjs"],
       "seconds": 240
     }
   ]
