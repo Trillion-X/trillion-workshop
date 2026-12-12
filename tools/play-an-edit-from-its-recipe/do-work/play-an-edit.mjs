@@ -736,30 +736,57 @@ export async function progressOf({ database, runsDatabase = null, feedbackDataba
 export const STATUS_OF = Object.freeze({
   run: { completed: 'Done', failed: 'Broken', cancelled: 'Not needed', paused: 'Waiting', waiting: 'Waiting', running: 'In progress' },
   check: { passed: 'Done', failed: 'Broken', 'not-run': 'Blocked', 'not-reached': 'Not started' },
+  stage: { done: 'Done', waiting: 'Waiting', reached: 'Not started' },
 });
 export const ALL_VERSION_RUNS_SQL = `select distinct r from (
   select facts->'made_by_run'->>'run' as r from things where kind = 'render' and exists (select 1 from versions v where v.thing = $1 and jsonb_exists(coalesce(facts->'recipe_of', '[]'::jsonb), v.id))
   union select value #>> '{}' from versions v, jsonb_each(coalesce(v.note, '{}'::jsonb)) where v.thing = $1 and key ~ '_run$' and jsonb_typeof(value) = 'string'
   union select run from piece_check_verdicts where piece = $2) runs where r is not null`;
-/** Everything the runs database holds for the runs of a piece, in one read: the runs the owners' rows name ($1) and the ones its
- *  own rows name with the piece ($2, $3), their wf_runs rows, their step task rows and those rows' changes, and the statuses. */
-export const RUNS_OF_PIECE_SQL = `with named as (select unnest($1::text[]) as run
+/** Everything the runs database holds for the runs of a piece, in one read: the runs the owners' rows name ($1), the ones its
+ *  own rows name with the piece ($2, $3), the runs that record the piece they work on (wf_runs.piece, set at start from the
+ *  run's input; `pieceColumn` false for a wf_runs made before runs kept it) and the runs whose request names it (runs started
+ *  before wf kept their piece); their wf_runs rows, their workflows' steps (each step's id and the workflows of these runs it
+ *  names, from the kept definition), the steps they answered (answers_by_closure) and the statuses. */
+export const runsOfPieceSql = ({ pieceColumn = true } = {}) => `with named as (select unnest($1::text[]) as run
     union select run from idea_resolutions where piece in ($2, $3) and run is not null
     union select run from piece_gate_decisions where piece in ($2, $3) and run is not null
-    union select run from packaging_candidates where piece in ($2, $3) and run is not null),
-  runs as (select run_id, workflow, status, started_at, updated_at from wf_runs where run_id in (select run from named)),
-  steps as (select id, title, plain_title, status, coalesce(made_at, changed_at) as made_at from calendar_tasks c
-    where c.id like 'record:calendar-task:step-wf-%' and exists (select 1 from runs r where c.id like 'record:calendar-task:step-wf-' || r.run_id || ':%')),
-  changes as (select task_id, at, kind, status, id from task_changes where task_id in (select id from steps))
-select json_build_object('runs', (select json_agg(runs order by started_at) from runs), 'steps', (select json_agg(steps order by made_at, id) from steps),
-  'changes', (select json_agg(changes order by at, id) from changes),
+    union select run from packaging_candidates where piece in ($2, $3) and run is not null
+    ${pieceColumn ? 'union select run_id from wf_runs where piece in ($2, $3)' : ''}
+    union select run_id from wf_runs where strpos(request, $2) > 0 or strpos(request, $3) > 0),
+  runs as (select run_id, workflow, status, waiting, started_at, updated_at, request from wf_runs where run_id in (select run from named)),
+  definitions as (select recipe, (select jsonb_agg(jsonb_build_object('id', s->>'id', 'names', (select coalesce(jsonb_agg(distinct m[1]), '[]'::jsonb)
+      from regexp_matches(s::text, '"(workflow:[A-Za-z0-9._-]+)"', 'g') m where m[1] in (select workflow from runs))) order by n)
+      from jsonb_array_elements(definition->'steps') with ordinality as t(s, n)) as steps
+    from workflow_recipes where recipe in (select workflow from runs)),
+  answered as (select run, step, max(at) as at from answers_by_closure where run in (select run_id from runs) group by run, step)
+select json_build_object('runs', (select json_agg(runs order by started_at) from runs), 'definitions', (select json_agg(definitions) from definitions),
+  'answered', (select json_agg(answered order by at) from answered),
   'statuses', (select json_agg(s order by place) from (select name, mark, tone, counts_as_done, closed, place from task_statuses) s)) as data`;
+/** Whether each runs database's wf_runs keeps the piece column, learnt once from its first answer. */
+const piecesKept = new Map();
+async function runsOfPiece(ask, runsDatabase, params) {
+  if (piecesKept.get(runsDatabase) !== false) {
+    try { const rows = await ask(runsDatabase, runsOfPieceSql({ pieceColumn: true }), params); piecesKept.set(runsDatabase, true); return rows; }
+    catch (error) { if (!/column "?piece"? does not exist/.test(error.message)) throw error; piecesKept.set(runsDatabase, false); }
+  }
+  return ask(runsDatabase, runsOfPieceSql({ pieceColumn: false }), params);
+}
 export const COMMENTS_OF_PIECE_SQL = "select id, words, at from seeds where came_from->>'piece' = $1 order by at";
 const spokenRun = workflow => String(workflow ?? '').replace(/^workflow[:_]/, '').replace(/[-_]+/g, ' ');
 const iso = value => (value ? new Date(value).toISOString() : null);
-/** A step row's step, spoken: record:calendar-task:step-wf-<run>:edit#layers_iter_3/decide is "edit, layer 4, decide". */
-export const stepName = id => String(id).replace(/^.*?:step-wf-[^:]+:/, '').replace(/_iter_(\d+)/g, (_, at) => ` ${Number(at) + 1}`)
-  .replace(/s (\d+)/g, ' $1').split(/[#/]/).map(part => part.replace(/[-_]+/g, ' ').trim()).filter(Boolean).join(', ');
+/** A step's stage: the part of its id before the first #, the step a workflow's own sub-steps hang from. */
+const stageOf = step => String(step ?? '').split('#')[0];
+/** A workflow's stages in the order its definition lists them, each with the steps under it (their definitions). */
+export function stagesOfDefinition(steps) {
+  const stages = new Map();
+  for (const step of Array.isArray(steps) ? steps : []) {
+    const name = stageOf(step?.id);
+    if (!name) continue;
+    if (!stages.has(name)) stages.set(name, []);
+    stages.get(name).push(step);
+  }
+  return stages;
+}
 
 export async function stagesOf({ database, runsDatabase = null, feedbackDatabase = null, piece, version }, ask) {
   if (!runsDatabase) return { tasks: [], statuses: [], shows: [], changes: [], unread: [{ ids: [piece], label: piece, error: 'no runs database is named (--runs-database)' }] };
@@ -770,8 +797,12 @@ export async function stagesOf({ database, runsDatabase = null, feedbackDatabase
   const pieceThing = row.piece_id ?? `thing:${piece}`;
   const checks = (row.piece_id ? await ask(database, CHECKS_SQL, [VIDEO_CHECK_KIND, row.piece_id, version]) : []).map(item => ({ check: item.check_id, state: checkState(item), at: item.at ?? null }));
   const named = (await ask(database, ALL_VERSION_RUNS_SQL, [thing, pieceThing])).map(item => runIdOf(item.r)).filter(Boolean);
-  const [{ data } = {}] = await ask(runsDatabase, RUNS_OF_PIECE_SQL, [[...new Set(named)], pieceThing, thing]);
-  const runs = data?.runs ?? [], steps = data?.steps ?? [], stepChanges = data?.changes ?? [], statuses = data?.statuses ?? [];
+  const [{ data } = {}] = await runsOfPiece(ask, runsDatabase, [[...new Set(named)], pieceThing, thing]);
+  // A request that names the piece only inside a longer name (part-3 in part-30) is not the piece's.
+  const namesWhole = (text, name) => new RegExp(`(^|[^A-Za-z0-9_-])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^A-Za-z0-9_-])`).test(text ?? '');
+  const runs = (data?.runs ?? []).filter(run => named.includes(run.run_id) || !run.request || namesWhole(run.request, pieceThing) || namesWhole(run.request, thing) || !(String(run.request).includes(pieceThing) || String(run.request).includes(thing)));
+  const answered = data?.answered ?? [], statuses = data?.statuses ?? [];
+  const stagesOfWorkflow = new Map((data?.definitions ?? []).map(item => [item.recipe, stagesOfDefinition(item.steps)]));
   const comments = feedbackDatabase ? await ask(feedbackDatabase, COMMENTS_OF_PIECE_SQL, [piece]) : [];
   const made = { made_at: row.made_at, checks };
   const root = `piece:${piece}`, checksNode = `checks:${version}`, commentsNode = `comments:${piece}`;
@@ -779,19 +810,31 @@ export async function stagesOf({ database, runsDatabase = null, feedbackDatabase
   const tasks = [], changes = [];
   const add = (task, at, status) => { tasks.push({ plain_title: null, plain_detail: null, waiting_on: null, evidence: null, assignees: [], taken_by: null, ...task }); changes.push({ task: task.id, at, kind: 'made', status }); };
   add({ id: root, title: nameOfPiece({ piece, title: null }), parent: null, status: 'In progress' }, firstAt, 'In progress');
+  // A run sits under the stage of another run of the piece whose steps name its workflow (the content run's edit stage names
+  // the edit workflow), the earliest such run; any other run sits under the piece.
+  const stageNaming = (outer, workflow) => [...(stagesOfWorkflow.get(outer.workflow) ?? new Map())].find(([, steps]) => JSON.stringify(steps).includes(`"${workflow}"`))?.[0];
+  const parentOf = run => {
+    const outer = runs.filter(item => item.run_id !== run.run_id && item.workflow !== run.workflow && stageNaming(item, run.workflow))
+      .sort((a, b) => String(a.started_at).localeCompare(String(b.started_at)))[0];
+    return outer ? `stage:${outer.run_id}:${stageNaming(outer, run.workflow)}` : root;
+  };
   for (const run of runs) {
     const status = STATUS_OF.run[run.status] ?? 'Unknown';
-    add({ id: `run:${run.run_id}`, title: spokenRun(run.workflow), parent: root, status }, iso(run.started_at), 'In progress');
+    const startedAt = iso(run.started_at) ?? firstAt;
+    add({ id: `run:${run.run_id}`, title: spokenRun(run.workflow), parent: parentOf(run), status }, startedAt, 'In progress');
     if (run.updated_at && status !== 'In progress') changes.push({ task: `run:${run.run_id}`, at: iso(run.updated_at), kind: 'status', status });
-  }
-  const runOfStep = id => runs.find(item => id.startsWith(`record:calendar-task:step-wf-${item.run_id}:`))?.run_id;
-  for (const step of steps) {
-    const own = stepChanges.filter(item => item.task_id === step.id);
-    // A step row's title (and its plain title) is the step's whole instruction; in the tree it is named by its step
-    // (edit#layers_iter_3/decide: "edit, layer 4, decide"), and the instruction is what an opened row shows.
-    tasks.push({ id: step.id, title: step.title ?? '', plain_title: stepName(step.id), plain_detail: step.plain_title ?? step.title ?? null, parent: `run:${runOfStep(step.id)}`, status: step.status ?? 'Unknown', waiting_on: null, evidence: null, assignees: [], taken_by: null });
-    changes.push({ task: step.id, at: iso(step.made_at) ?? firstAt, kind: 'made', status: own[0]?.status ?? step.status ?? null });
-    for (const change of own) changes.push({ task: step.id, at: iso(change.at), kind: change.kind ?? 'status', status: change.status ?? null });
+    // Its stages: the workflow's own, in its order (or, with no kept definition, the ones it answered), each done when a step
+    // of it was answered, waiting when the run waits on it, else not started.
+    const own = answered.filter(item => item.run === run.run_id);
+    const waiting = new Set((Array.isArray(run.waiting) ? run.waiting : []).map(stageOf));
+    const names = [...(stagesOfWorkflow.get(run.workflow)?.keys() ?? new Set(own.map(item => stageOf(item.step))))];
+    for (const name of names) {
+      const done = own.filter(item => stageOf(item.step) === name).map(item => iso(item.at)).sort().pop();
+      const state = waiting.has(name) ? STATUS_OF.stage.waiting : done ? STATUS_OF.stage.done : STATUS_OF.stage.reached;
+      const id = `stage:${run.run_id}:${name}`;
+      add({ id, title: name.replace(/[-_]+/g, ' '), parent: `run:${run.run_id}`, status: state }, startedAt, STATUS_OF.stage.reached);
+      if (done || waiting.has(name)) changes.push({ task: id, at: done ?? iso(run.updated_at) ?? startedAt, kind: 'status', status: state });
+    }
   }
   if (made.checks.length) {
     add({ id: checksNode, title: 'Checks', parent: root, status: made.checks.every(item => item.state === 'passed') ? 'Done' : 'In progress' }, iso(made.made_at) ?? firstAt, 'In progress');
