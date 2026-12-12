@@ -21,7 +21,8 @@
         "tools/start-a-computer/test/native-engine-build.test.mjs",
         "tools/start-a-computer/test/native-engine-owner.test.mjs",
         "tools/start-a-computer/test/native-engine-packaging.test.mjs",
-        "tools/start-a-computer/test/native-engine-cli.test.mjs"
+        "tools/start-a-computer/test/native-engine-cli.test.mjs",
+        "tools/start-a-computer/test/engine-build-rollback.test.mjs"
       ],
       "seconds": 300
     },
@@ -34,7 +35,8 @@
         "--test-reporter-destination={out}/existing-row-owner.tap",
         "tools/start-a-computer/test/apply-a-computer-row.test.mjs",
         "tools/start-a-computer/test/plan-an-apply.test.mjs",
-        "tools/start-a-computer/test/hold-a-computer-row.test.mjs"
+        "tools/start-a-computer/test/hold-a-computer-row.test.mjs",
+        "tools/start-a-computer/test/apply-what-a-computer-runs.test.mjs"
       ],
       "seconds": 300
     }

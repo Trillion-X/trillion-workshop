@@ -50,3 +50,13 @@ A task is settled (Done, Broken or Not needed) only when:
 - its `source_id` is `workflow:<slug>`, and that workflow's latest run verdict has passed (the capability-check row `workflow-run-<slug>` in `everything-still-working`).
 
 A task's steps are not a gate. Steps and the time slices a task is planned into are both child rows (`parent_id`); the share of settled steps is the task's `progress`, which the Lists owner works out on every read. The lane-job link (`job_link`) and the list's `needs_linked_records_to_set` mark were removed with the AI job concept: the mark was not implemented by the engine on trillion-rust origin/main, so it refused nothing.
+
+## Taking an existing task with large evidence
+
+`tool:take-a-stored-task` takes `{ database, as, id, claim_key }` on the person's computer. Its full-computer grant uses the already configured local SQL reader; callers cannot choose a reader, SQL text, credential, record bytes, or an `acting_for` alias. The engine supplies the installed Workshop source tree.
+
+The existing `readFor` and `recordsInTables` owners read the complete task and actual registered actor. The existing `takeATask` function runs in the same process, and `runTaskMove` keeps its full-record conditional write with both original-task and actor guards. The original before/after records are recorded in the existing `task_changes` history in that same database statement. There is no second task store or replacement claim rule.
+
+A bounded reply is emitted only after reading the same current claim back. It includes the actual claimant, claim time, logical request key and evidence digests, but no full task or asks. `claimed: false` is not ownership. Reuse `claim_key` unchanged after an uncertain reply and reread the canonical row; the pure owner recognizes its exact held take without adding another claim or history entry. A race remains `kept: false, reason: changed`. No task answer or completion is performed by taking it.
+
+The actual regression uses an original task with more than 3 MB of evidence, verifies exact preservation, races the task and actor guards, verifies lost-reply replay, preserves explicit stops and assignments, and checks the staged native package. The committed check recipe is `test/stored-task-claim-checks.json`.
