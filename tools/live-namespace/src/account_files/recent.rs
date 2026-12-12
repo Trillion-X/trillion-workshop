@@ -143,10 +143,96 @@ fn request_key(what: &str, id: &str, at: &str) -> String {
     format!("files-recent:{}", blake3::hash(format!("{what}\0{id}\0{at}").as_bytes()).to_hex())
 }
 
+/// Evidence of this attempt only, never another store or a reason to retry a mutation. A successful file operation
+/// can be followed by a refused recent-index cleanup. Keep the producer's cause and the exact attempted CAS beside
+/// that warning, without copying a record value, a file's bytes, or a credential into the answer or the session log.
+#[derive(Default)]
+struct RecentTrace {
+    stage: &'static str,
+    mutation: Option<Value>,
+    index_write_acknowledged: bool,
+}
+
+impl RecentTrace {
+    fn reading(&mut self, stage: &'static str) {
+        self.stage = stage;
+        self.mutation = None;
+    }
+
+    fn changing(&mut self, stage: &'static str, scope: &str, mutation: &Mutation) {
+        self.stage = stage;
+        // An order read from an old row need not be well formed. Only bounded, printable identifiers cross as
+        // text; an oversized or escaped identifier is identified by its bytes' hash, explicitly, not truncated.
+        let mut summary = json!({"scope": scope, "expected_version": mutation.expected_version,
+            "request_key": mutation.request_key, "deleted": mutation.deleted});
+        if mutation.id.len() <= 96 && mutation.id.is_ascii() && !mutation.id.bytes().any(|byte| byte.is_ascii_control() || matches!(byte, b'"' | b'\\')) {
+            summary["id"] = json!(mutation.id);
+        } else {
+            summary["id_blake3"] = json!(format!("1f:{}", blake3::hash(mutation.id.as_bytes()).to_hex()));
+            summary["id_bytes"] = json!(mutation.id.len());
+        }
+        self.mutation = Some(summary);
+    }
+
+    fn failure(&self, error: &AccountFilesError) -> Value {
+        let cause = error.cause().id();
+        let mut failure = json!({"stage": self.stage, "index_write_acknowledged": self.index_write_acknowledged});
+        // The cause owner's wire parser accepts bounded compiler coordinates, not arbitrary foreign messages.
+        // Keep an unrepresentable producer identity by digest only, so this new diagnostic never prints a value
+        // embedded in an old dynamic error's detail.
+        if crate::refusal_cause::Cause::from_wire(&cause).is_some() {
+            failure["cause"] = json!(cause);
+        } else {
+            failure["cause_blake3"] = json!(format!("1f:{}", blake3::hash(cause.as_bytes()).to_hex()));
+            failure["cause_bytes"] = json!(cause.len());
+            failure["cause_not_wire_identity"] = json!(true);
+        }
+        if let Some(mutation) = &self.mutation {
+            failure["mutation"] = mutation.clone();
+        }
+        failure
+    }
+}
+
+/// The old warning and byte selection stay unchanged. Optional evidence must fit the caller's actual complete
+/// envelope, including its keys and escaping; no extra read reserve is taken. Outside an envelope it is still
+/// bounded by the cause owner's 1 KiB contract plus 512 bytes for the fixed stage and bounded CAS identifiers.
+/// The existing session keeps the complete safe evidence before an answer selects a smaller representation.
+fn failure_fitting(answer: &Value, mut failure: Value, envelope: Option<&dyn Fn(&Value) -> bool>) -> Option<Value> {
+    let most = crate::refusal_cause::wire_bytes().saturating_add(512);
+    let fits = |failure: &Value| failure.to_string().len() <= most && envelope.is_none_or(|fits| {
+        let mut candidate = answer.clone();
+        candidate["recent_use_failure"] = failure.clone();
+        fits(&candidate)
+    });
+    if fits(&failure) { return Some(failure); }
+    if let Some(cause) = failure.get("cause").and_then(Value::as_str).map(str::to_owned) {
+        failure.as_object_mut().unwrap().remove("cause");
+        failure["cause_blake3"] = json!(format!("1f:{}", blake3::hash(cause.as_bytes()).to_hex()));
+        failure["cause_bytes"] = json!(cause.len());
+        failure["details_in_session"] = json!(true);
+    }
+    if fits(&failure) { return Some(failure); }
+    if failure.as_object_mut().unwrap().remove("mutation").is_some() {
+        failure["mutation_in_session"] = json!(true);
+        failure["details_in_session"] = json!(true);
+    }
+    if fits(&failure) { return Some(failure); }
+    // Never reduce or refuse successful bytes to make room for optional evidence. If even this locator cannot
+    // fit, retain the original answer and warning; the full safe evidence is already in the owning session.
+    let minimal = json!({"stage": failure["stage"], "index_write_acknowledged": failure["index_write_acknowledged"], "details_in_session": true});
+    fits(&minimal).then_some(minimal)
+}
+
 impl AccountFiles {
     /// `record_file_use`: keep that `file` (a name starting with / or an identity) was used as `kind`, now. Answers
     /// {recorded, file: its row} (old src/recent-files.mjs:62 `record`).
     pub fn record_file_use(&mut self, file: &str, kind: &str) -> Answer<Value> {
+        self.record_file_use_traced(file, kind, &mut RecentTrace::default())
+    }
+
+    fn record_file_use_traced(&mut self, file: &str, kind: &str, trace: &mut RecentTrace) -> Answer<Value> {
+        trace.reading("validate_recent_use");
         let recent = settings()?.recent();
         let file = file.trim();
         if file.is_empty() || file.chars().count() > MOST_FILE_CHARS {
@@ -157,15 +243,18 @@ impl AccountFiles {
         if !pattern.is_match(kind) {
             return Err(AccountFilesError::Invalid("say what happened in one short word, such as opened, watched or edited", crate::cause!()));
         }
+        trace.reading("resolve_recent_file");
         let identity = self.resolve(file)?.file.id;
         // `last_at` is the account-files clock at its declared millisecond precision. The
         // order tick is a per-scope hybrid clock: advance past the current newest row when
         // the wall clock ties or moves backwards. This keeps the existing inverted-millisecond
         // key format and lets existing pages continue across old and new rows.
+        trace.reading("read_recent_clock");
         let now_ms = i64::try_from(self.now_ms()).map_err(|error| crate::carry_cause!(Error::Unavailable, error))?;
         let now = chrono::DateTime::from_timestamp_millis(now_ms).ok_or(crate::cause!(Error::Unavailable))?;
         let at = now.to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
         let order_ms = now_ms.clamp(0, LAST_MS);
+        trace.reading("read_newest_order");
         let newest = self.store.list_page(RECENT_ORDER, "", 1)?.items;
         let previous_tick = newest.first()
             .and_then(|row| row.id.split_once(':').map(|(inverted, _)| inverted))
@@ -179,32 +268,44 @@ impl AccountFiles {
             return Err(crate::cause!(Error::Unavailable).into());
         }
         let order = format!("{:013}:{identity}", LAST_MS - order_tick);
+        trace.reading("read_recent_index");
         let (version, held) = self.held(RECENT_FILES, &identity)?;
         let mut kinds = held.as_ref().and_then(|row| row.value.get("kinds")).and_then(Value::as_object).cloned().unwrap_or_default();
         kinds.insert(kind.to_owned(), json!(at));
         let previous = held.as_ref().and_then(|row| row.value.get("order")).and_then(Value::as_str).map(str::to_owned);
         // The new order row first, then the file's row naming it, then the old order row goes.
+        trace.reading("read_next_order");
         let (order_version, _) = self.held(RECENT_ORDER, &order)?;
-        self.mutate(RECENT_ORDER, Mutation { id: order.clone(), expected_version: order_version, request_key: request_key("order", &order, &at),
+        self.change_recent(trace, "keep_recent_order", RECENT_ORDER, Mutation { id: order.clone(), expected_version: order_version, request_key: request_key("order", &order, &at),
             deleted: false, value: json!({"kind": RECENT_ORDER_KIND, "identity": identity, "last_at": at}) })?;
         let value = json!({"kind": RECENT_KIND, "identity": identity, "last_at": at, "last_kind": kind, "kinds": kinds, "order": order});
-        self.mutate(RECENT_FILES, Mutation { id: identity.clone(), expected_version: version, request_key: request_key("file", &identity, &order_tick.to_string()),
+        self.change_recent(trace, "keep_recent_index", RECENT_FILES, Mutation { id: identity.clone(), expected_version: version, request_key: request_key("file", &identity, &order_tick.to_string()),
             deleted: false, value })?;
+        trace.index_write_acknowledged = true;
         if let Some(previous) = previous.filter(|previous| *previous != order) {
-            self.forget_order(&previous, &at)?;
+            self.forget_order(&previous, &at, trace, "forget_previous_order")?;
         }
         if held.is_none() {
-            self.trim_recent(recent.keep, &at)?;
+            self.trim_recent(recent.keep, &at, trace)?;
         }
+        trace.reading("read_recent_result");
         let row = self.recent_row(&identity, &at, kind, &Value::Object(kinds))?;
         Ok(json!({"recorded": true, "file": row}))
     }
 
+    /// Preserve the attempted guard before the existing mutation owner runs it. Do not catch, retry or recast its
+    /// refusal: even OutcomeUnknown retains its original request key and producer cause.
+    fn change_recent(&mut self, trace: &mut RecentTrace, stage: &'static str, scope: &str, mutation: Mutation) -> Answer<crate::store::Change> {
+        trace.changing(stage, scope, &mutation);
+        self.mutate(scope, mutation)
+    }
+
     /// Remove one order row, when it is still there.
-    fn forget_order(&mut self, order: &str, at: &str) -> Answer<()> {
+    fn forget_order(&mut self, order: &str, at: &str, trace: &mut RecentTrace, stage: &'static str) -> Answer<()> {
+        trace.reading(stage);
         let (version, held) = self.held(RECENT_ORDER, order)?;
         if held.is_some() {
-            self.mutate(RECENT_ORDER, Mutation { id: order.to_owned(), expected_version: version, request_key: request_key("forget", order, at),
+            self.change_recent(trace, stage, RECENT_ORDER, Mutation { id: order.to_owned(), expected_version: version, request_key: request_key("forget", order, at),
                 deleted: true, value: Value::Null })?;
         }
         Ok(())
@@ -212,11 +313,12 @@ impl AccountFiles {
 
     /// Past `keep` order rows (newest first), each row and the file's row it names go: the file used longest ago
     /// leaves first (old src/recent-files.mjs:42 `trim`).
-    fn trim_recent(&mut self, keep: usize, at: &str) -> Answer<()> {
+    fn trim_recent(&mut self, keep: usize, at: &str, trace: &mut RecentTrace) -> Answer<()> {
         let mut seen = 0usize;
         let mut after: Option<String> = None;
         let mut past = Vec::new();
         loop {
+            trace.reading("list_recent_orders");
             let (ids, next) = self.store.ids(RECENT_ORDER, after.as_deref(), MAX_PAGE_ITEMS)?;
             for id in ids {
                 seen += 1;
@@ -231,12 +333,13 @@ impl AccountFiles {
         }
         for order in past {
             let identity = order.split_once(':').map(|(_, identity)| identity.to_owned()).unwrap_or_default();
+            trace.reading("read_trimmed_index");
             let (version, held) = self.held(RECENT_FILES, &identity)?;
             if held.as_ref().and_then(|row| row.value.get("order")).and_then(Value::as_str) == Some(order.as_str()) {
-                self.mutate(RECENT_FILES, Mutation { id: identity.clone(), expected_version: version, request_key: request_key("trim", &identity, at),
+                self.change_recent(trace, "trim_recent_index", RECENT_FILES, Mutation { id: identity.clone(), expected_version: version, request_key: request_key("trim", &identity, at),
                     deleted: true, value: Value::Null })?;
             }
-            self.forget_order(&order, at)?;
+            self.forget_order(&order, at, trace, "trim_recent_order")?;
         }
         Ok(())
     }
@@ -291,14 +394,59 @@ impl AccountFiles {
 
     /// The use an operation keeps when it answered (DATA `recent.uses`): the answer, with
     /// `recent_use_not_kept` saying why when the use could not be kept (the operation's own effect stands).
-    pub(super) fn keep_use(&mut self, operation: &str, input: &Value, mut answer: Value) -> Value {
+    pub(super) fn keep_use(&mut self, operation: &str, input: &Value, answer: Value) -> Value {
+        self.keep_use_fitting(operation, input, answer, None)
+    }
+
+    pub(super) fn keep_use_fitting(&mut self, operation: &str, input: &Value, mut answer: Value, fits: Option<&dyn Fn(&Value) -> bool>) -> Value {
         let Ok(files) = settings() else { return answer };
         let Some((file, kind)) = files.recent().use_of(operation, input) else { return answer };
-        if let Err(error) = self.record_file_use(file, kind) {
-            if let Some(fields) = answer.as_object_mut() {
-                fields.insert("recent_use_not_kept".into(), json!(error.to_string()));
+        let mut trace = RecentTrace::default();
+        if let Err(error) = self.record_file_use_traced(file, kind, &mut trace) {
+            let failure = trace.failure(&error);
+            // The complete cause is a compiler source identity, bounded by the cause owner's wire contract.
+            // No row values or held inputs are printed. tools:read on this existing session recovers an answer's
+            // explicit details_in_session fallback without replaying the successful file operation.
+            crate::quiet_eprintln!("files-recent-failure {}", failure);
+            if answer.is_object() {
+                answer["recent_use_not_kept"] = json!(error.to_string());
+                if let Some(failure) = failure_fitting(&answer, failure, fits) {
+                    answer["recent_use_failure"] = failure;
+                }
             }
         }
         answer
+    }
+}
+
+#[cfg(test)]
+mod diagnostic_tests {
+    use super::*;
+
+    #[test]
+    fn recent_failure_bounds_long_causes_and_escaped_identifiers_without_copying_record_values() {
+        let cause_text = format!("live_namespace::fixture@src/{}.rs:1:1:Conflict", "a".repeat(850));
+        let cause = crate::refusal_cause::Cause::from_wire(&cause_text).unwrap();
+        let error: AccountFilesError = Error::Conflict(cause).into();
+        let id = "\n\"é".repeat(300);
+        let mutation = Mutation { id: id.clone(), expected_version: i64::MAX,
+            request_key: request_key("fixture", &id, "2000-01-01T00:00:00.000Z"), deleted: false,
+            value: json!({"credential": "fixture-held-value-must-not-cross"}) };
+        let mut trace = RecentTrace::default();
+        trace.changing("keep_recent_index", RECENT_FILES, &mutation);
+        let complete = trace.failure(&error);
+        assert_eq!(complete["cause"], cause_text, "the safe full source identity remains available to the original session");
+        assert_eq!(complete["mutation"]["id_blake3"], format!("1f:{}", blake3::hash(id.as_bytes()).to_hex()));
+        assert_eq!(complete["mutation"]["id_bytes"], id.len());
+        assert!(complete["mutation"].get("id").is_none());
+        assert!(complete["mutation"].get("value").is_none());
+        assert!(!complete.to_string().contains("fixture-held-value"));
+        let answer = json!({"recent_use_not_kept": error.to_string()});
+        let fits = |candidate: &Value| candidate.to_string().len() <= 700;
+        let selected = failure_fitting(&answer, complete, Some(&fits)).unwrap();
+        assert!(selected.get("cause").is_none(), "a prefix must not impersonate the producer identity");
+        assert_eq!(selected["cause_blake3"], format!("1f:{}", blake3::hash(cause_text.as_bytes()).to_hex()));
+        assert_eq!(selected["details_in_session"], true);
+        assert!(fits(&json!({"recent_use_not_kept": error.to_string(), "recent_use_failure": selected})));
     }
 }
