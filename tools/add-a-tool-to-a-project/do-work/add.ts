@@ -373,9 +373,15 @@ export async function add(input: AddInput, { reuseHeldDependencies = false } = {
         // Adding a new tool does not upgrade a dependency the project already maintains. A later source commit may
         // still hold exactly the same runtime files. Reuse that clean copy only after checking its whole non-test file
         // set against the fetched source, its source location and its trustworthy baseline; otherwise it needs a sync.
-        if (!same && clean && wanted !== root && line.synced && line.files && line.copied_at_files_blake3
+        // A byte digest deliberately does not include Git's executable bit. At a
+        // different commit, verify the retained execution modes as well as bytes
+        // before reusing a copy; otherwise a newly executable file (or a removed
+        // executable bit) would silently keep the old runtime behavior.
+        const verifyModes = same && line.copied_at_commit !== wanted.commit;
+        const compatibleDependency = !same && wanted !== root && line.synced && line.files && line.copied_at_files_blake3
           && identityOfDigests(line.files) === line.copied_at_files_blake3
-          && line.source?.repo === source.repo && line.source?.path === source.path) {
+          && line.source?.repo === source.repo && line.source?.path === source.path;
+        if (!held && clean && (verifyModes || compatibleDependency)) {
           let fetched: Fetched;
           try { fetched = fetchFolder(wanted); } catch (error) { refused.push(fetchRefusal(wanted.folder, error)); continue; }
           if (wanted.files_blake3 !== null && fetched.files_blake3 !== wanted.files_blake3) {
@@ -383,7 +389,15 @@ export async function add(input: AddInput, { reuseHeldDependencies = false } = {
             continue;
           }
           const runtime = (files: Record<string, string>) => Object.fromEntries(Object.entries(files).filter(([path]) => !isTestFile(path)));
-          same = canonicalJson(runtime(line.files)) === canonicalJson(runtime(fetched.digests));
+          if (!same) same = canonicalJson(runtime(line.files!)) === canonicalJson(runtime(fetched.digests));
+          if (same) {
+            const modes = new Map(fetched.files.map(([path, , executable]) => [path, executable]));
+            const retained = Object.keys(line.files ?? {}).filter(path => wanted === root || !isTestFile(path));
+            // Older records without a mode baseline must use the existing sync
+            // owner, which recovers original Git modes, rather than guess.
+            same = line.files !== undefined && line.executable_files !== undefined &&
+              retained.every(path => modes.get(path) === line.executable_files!.includes(path));
+          }
         }
         if (same && clean) {
           already.push(wanted.folder);
