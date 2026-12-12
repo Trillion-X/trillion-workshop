@@ -1,6 +1,11 @@
 {
   "steps": [
     {
+      "id": "locked-node-dependencies",
+      "run": ["npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"],
+      "seconds": 600
+    },
+    {
       "id": "typed-original-answer",
       "run": [
         "node",
@@ -14,6 +19,8 @@
       "run": [
         "node",
         "--test",
+        "--test-reporter=tap",
+        "--test-reporter-destination={out}/original-context.tap",
         "tools/read-an-original-workflow-context/test/adapter.test.mjs"
       ],
       "seconds": 120
