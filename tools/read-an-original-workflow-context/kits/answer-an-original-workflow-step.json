@@ -1,0 +1,47 @@
+{
+  "draft": true,
+  "start_here": "Say to your AI: \"Continue the original waiting edit step from its reviewed immutable answer and actual canonical claim.\" Use the real owner evidence; the worked example is synthetic and must not be submitted as-is.",
+  "lists": [],
+  "no_lists_because": "This adapter uses existing owner records and receipts rather than introducing a list.",
+  "workflows": [],
+  "tools": [
+    "tool:answer-an-original-workflow-step",
+    "tool:read-an-original-workflow-context"
+  ],
+  "instructions": [
+    "1. Read the original context, exact waiting step, current canonical claim and installed host commit; use the actual registered claimant.",
+    "2. Verify the immutable Files answer and fresh snapshot; replace every synthetic value with evidence from that original run. Do not create a claim or answer merely to try the example.",
+    "3. Submit once through the authorized native adapter and reconcile the stable request key on unknown results; never replace an already-held answer.",
+    "4. Independently read original context and task projection; leave native task completion and review gates intact."
+  ],
+  "worked_examples": [
+    {
+      "title": "Synthetic input contract; not a live run",
+      "ask": "Continue the original waiting edit step from its reviewed immutable answer and actual canonical claim.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:answer-an-original-workflow-step",
+            "input": {
+              "run": "/example/native-runs/original-run",
+              "step": "edit",
+              "actor": "ai:example-claimant",
+              "task_id": "record:calendar-task:example-edit",
+              "answer_file": "1f:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "expected_snapshot": "1f:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "expected_host_commit": "cccccccccccccccccccccccccccccccccccccccc",
+              "computer": {
+                "use-this-computer-as-you": {}
+              }
+            }
+          },
+          "request_key": "replace-with-stable-actual-request-key"
+        }
+      },
+      "hands_back": "Unexecuted illustrative input. The actual owner must verify evidence and authority before work; no observed live result is claimed."
+    }
+  ]
+}
