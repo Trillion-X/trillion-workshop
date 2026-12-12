@@ -24,11 +24,12 @@ const absolute = value => typeof value === 'string' && isAbsolute(value) && !val
 
 export function checkInput(input) {
   if (!object(input)) refuse('The input must be one object.');
-  const allowed = ['operation', 'computer', 'computer_name', 'actor', 'workshop_commit', 'commit', 'archive_blake3', 'binary_blake3', 'artifact_folder', 'targets_file', 'request_file', 'request_sha256', 'expected_plan_sha256'];
+  const allowed = ['operation', 'computer', 'computer_name', 'actor', 'workshop_commit', 'commit', 'archive_blake3', 'binary_blake3', 'artifact_folder', 'targets_file', 'request_file', 'request_sha256', 'expected_plan_sha256', 'review_player_commit'];
   if (Object.keys(input).some(key => !allowed.includes(key))) refuse('The input contains an unsupported field.');
   if (!['artifact', 'make', 'plan', 'apply'].includes(input.operation)) refuse('Say artifact, make, plan or apply.');
   for (const key of ['commit']) if (!COMMIT.test(input[key] ?? '')) refuse(`${key} must be a full commit.`);
   for (const key of ['archive_blake3', 'binary_blake3']) if (!HASH.test(input[key] ?? '')) refuse(`${key} must be a full BLAKE3 digest.`);
+  if (input.review_player_commit !== undefined && !COMMIT.test(input.review_player_commit)) refuse('review_player_commit must be a full reviewed Workshop commit.');
   if (!absolute(input.artifact_folder)) refuse('artifact_folder must be an absolute existing archive folder.');
   if (input.operation !== 'artifact') {
     for (const key of ['computer_name', 'actor']) if (!NAME.test(input[key] ?? '')) refuse(`${key} must name the actual computer or caller.`);
@@ -46,15 +47,28 @@ export function candidateOf(input, sha256) {
   return { engine_commit: input.commit, engine_archive_blake3: input.archive_blake3, engine_binary_blake3: input.binary_blake3, engine_sha256: sha256 };
 }
 
+export function runsWithWantedPins(before, input, candidate) {
+  const after = structuredClone(before);
+  Object.assign(after.engine_build, candidate);
+  if (input.review_player_commit !== undefined) {
+    const matches = Array.isArray(after.units) ? after.units.filter(unit => unit.unit === 'review-player.service') : [];
+    if (matches.length !== 1) refuse('The optional review update needs exactly one existing review-player.service.');
+    const unit = matches[0];
+    if (!COMMIT.test(unit.workshop_commit ?? '') || unit.repository !== 'https://github.com/Trillion-X/trillion-workshop.git' || unit.program !== 'tools/play-an-edit-from-its-recipe/do-work/play-an-edit.mjs') refuse('The existing review-player unit is not the declared Workshop player owner.');
+    unit.workshop_commit = input.review_player_commit;
+  }
+  return after;
+}
+
 // Bind the existing owner's compare-and-set to the complete rendered row, rather
 // than accepting unrelated row changes between a read-only plan and its apply.
-// Only the four engine pins differ. All other edits are the owner's no-op CAS.
+// Only the four engine pins and, when asked, the existing review-player pin
+// differ. All other edits are the owner's no-op CAS.
 export function wantedFromRow(row, input, candidate) {
   if (!object(row.runs?.engine_build) || row.os !== 'linux' || row.arch !== 'x86_64' || row.libc !== 'gnu') refuse('This entry changes an existing Linux x86_64 GNU Docker engine_build only.');
   if (row.name !== input.computer_name) refuse('The row is not the requested computer.');
   for (const field of PINS) if (typeof row.runs.engine_build[field] !== 'string') refuse(`The existing engine_build has no ${field}.`);
-  const after = structuredClone(row.runs);
-  Object.assign(after.engine_build, candidate);
+  const after = runsWithWantedPins(row.runs, input, candidate);
   return {
     computer: row.name, workshop_commit: input.workshop_commit,
     edits: [
@@ -75,9 +89,8 @@ export function checkMadeRequest(request, input, candidate) {
       if (!isDeepStrictEqual(edit.from, edit.to)) refuse('Routing and machine fields may only be unchanged compare-and-set edits.');
     } else if (edit.at === 'runs') {
       if (!object(edit.from?.engine_build) || !object(edit.to?.engine_build)) refuse('The made request has no Docker engine snapshot.');
-      const expected = structuredClone(edit.from);
-      Object.assign(expected.engine_build, candidate);
-      if (!isDeepStrictEqual(expected, edit.to)) refuse('Only the four verified engine pin fields may change.');
+      const expected = runsWithWantedPins(edit.from, input, candidate);
+      if (!isDeepStrictEqual(expected, edit.to)) refuse('Only the four verified engine pins and explicitly requested existing review-player pin may change.');
       before = edit.from;
     } else refuse('This entry does not accept other row edits.');
   }
@@ -149,7 +162,7 @@ export async function runNativeEngine(raw, deps) {
     if (made.exit !== 0 || !object(made.receipt)) return { protocol: ID, operation: 'make', submitted: false, outcome: 'native-make-refused', owner: publicOwner(made.receipt), exit: made.exit, logs: made.logs };
     checkMadeRequest(made.receipt, input, candidate);
     const kept = await session.keepRequest(made.receipt);
-    return { protocol: ID, operation: 'make', submitted: false, candidate, artifact, ...kept, row_last_render: row.runs.rendered_from_workshop, computer: row.name, workshop_commit: input.workshop_commit };
+    return { protocol: ID, operation: 'make', submitted: false, candidate, artifact, ...(input.review_player_commit && { review_player_commit: input.review_player_commit }), ...kept, row_last_render: row.runs.rendered_from_workshop, computer: row.name, workshop_commit: input.workshop_commit };
   }
   const requestBytes = await deps.readRequest(input.request_file);
   if (digest(requestBytes) !== input.request_sha256) refuse('The made request bytes changed; make and review it again.');
@@ -157,7 +170,7 @@ export async function runNativeEngine(raw, deps) {
   const planned = await session.owner('plan', request);
   if (planned.exit !== 0) return { protocol: ID, operation: input.operation, submitted: false, outcome: 'native-plan-refused', owner: publicOwner(planned.receipt), exit: planned.exit, logs: planned.logs };
   const projection = planProjection(planned.receipt), planSha = digest(json(projection));
-  if (input.operation === 'plan') return { protocol: ID, operation: 'plan', submitted: false, candidate, plan: projection, plan_sha256: planSha, owner: publicOwner(planned.receipt), logs: planned.logs };
+  if (input.operation === 'plan') return { protocol: ID, operation: 'plan', submitted: false, candidate, ...(input.review_player_commit && { review_player_commit: input.review_player_commit }), plan: projection, plan_sha256: planSha, owner: publicOwner(planned.receipt), logs: planned.logs };
   if (planSha !== input.expected_plan_sha256) return { protocol: ID, operation: 'apply', submitted: false, outcome: 'plan-changed', plan: projection, plan_sha256: planSha, logs: planned.logs };
   // This invokes the one existing owner. Its advisory hold, row CAS, native probe,
   // apply receipt and uncertain-outcome behavior remain solely that owner's.

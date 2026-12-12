@@ -191,8 +191,8 @@ computer-row connection is passed privately on descriptor 3.
 
 Artifact reads verify both BLAKE3 identities and the real binary's embedded
 commit, then derive its SHA256. Make calls the original owner and keeps the
-exact request with a SHA256. Its only semantic changes are the four engine
-pins. The existing owner's compare-and-set binds the complete rendered row and
+exact request with a SHA256. Its semantic changes are the four engine
+pins and, only when explicitly requested, the existing review-player pin. The existing owner's compare-and-set binds the complete rendered row and
 machine routing snapshot, so another lane's changes cannot be silently folded
 into a previously reviewed request. Plan returns the original native plan,
 including the affected files, units, removals and unsent commands. Apply takes
@@ -211,3 +211,11 @@ The committed gate is `test/native-engine-checks.json`. It checks the typed
 entry, the real row owner's stale-snapshot refusal, the generated installed
 package closure and staged real artifact-reader entry, and existing plan, hold
 and apply tests. A real native deployment is still required after those tests.
+
+`review_player_commit` optionally includes one reviewed UI version in the same
+row change. It changes only `workshop_commit` on exactly one already-existing
+`review-player.service` owned by the Workshop player. Missing, duplicate or
+different owners are refused, and no unit can be created or otherwise changed.
+Omitting it retains the engine-only behavior. The complete row CAS and reviewed
+plan still bind one apply; installed engine proof and user-visible review-player
+proof remain separate outcomes, even when deployed in the same window.

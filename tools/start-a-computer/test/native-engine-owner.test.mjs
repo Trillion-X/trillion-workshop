@@ -21,3 +21,13 @@ test('the real row owner refuses a concurrent unrelated row change before editin
     assert.deepEqual(moved,untouched);
   }
 });
+test('the same real owner applies the explicit existing UI pin with engine pins in one exact row edit',()=>{
+  const original=structuredClone(before);
+  original.runs.units.push({unit:'review-player.service',repository:'https://github.com/Trillion-X/trillion-workshop.git',program:'tools/play-an-edit-from-its-recipe/do-work/play-an-edit.mjs',workshop_commit:'e'.repeat(40)});
+  const combined={...input,review_player_commit:'f'.repeat(40)};
+  const request=requestFromRow(original,wantedFromRow(original,combined,candidate));
+  const expected=structuredClone(original);Object.assign(expected.runs.engine_build,candidate);expected.runs.units[1].workshop_commit=combined.review_player_commit;
+  assert.deepEqual(applyEdits(original,request.edits).row,expected);
+  const peer=structuredClone(original);peer.runs.units[1].workshop_commit='9'.repeat(40);
+  assert.throws(()=>applyEdits(peer,request.edits),/row changed|request is stale/);
+});

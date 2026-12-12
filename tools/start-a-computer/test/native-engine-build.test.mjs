@@ -8,16 +8,19 @@ const serialize = value => `${JSON.stringify(value, null, 1)}\n`;
 const input = () => ({ operation:'make', computer_name:'test-server', actor:'ai:actual-owner', workshop_commit:'1'.repeat(40), commit:'2'.repeat(40), archive_blake3:'3'.repeat(64), binary_blake3:'4'.repeat(64), artifact_folder:'/kept/archive', targets_file:'/person/targets.json' });
 const candidate = () => candidateOf(input(), '5'.repeat(64));
 const row = () => ({ name:'test-server',address:'192.0.2.1',os:'linux',arch:'x86_64',libc:'gnu',_what:'test fixture',runs:{rendered_from_workshop:'1'.repeat(40),engine_build:{engine_commit:'a'.repeat(40),engine_archive_blake3:'b'.repeat(64),engine_binary_blake3:'c'.repeat(64),engine_sha256:'d'.repeat(64),wf_revision:'unchanged',service:'engine'},units:[{unit:'keep-me.service'}]}});
+const review = () => ({unit:'review-player.service',repository:'https://github.com/Trillion-X/trillion-workshop.git',program:'tools/play-an-edit-from-its-recipe/do-work/play-an-edit.mjs',workshop_commit:'e'.repeat(40),arguments:'unchanged'});
 const planned = () => ({plan:true,written:['compose.yml'],restarted:['engine'],removed:[],not_run:['docker build']});
-function fixture({ changePlan=false, apply={}, make={} }={}) {
-  const calls = [], kept = {}, request = wantedFromRow(row(),input(),candidate());
+function fixture({ changePlan=false, apply={}, make={}, withReview=false }={}) {
+  const before=row(),asked=input();
+  if(withReview){before.runs.units.push(review());asked.review_player_commit='f'.repeat(40);}
+  const calls = [], kept = {}, request = wantedFromRow(before,asked,candidate());
   const session = {
-    readRow:async()=>row(),
+    readRow:async()=>before,
     owner:async(operation,value)=>{calls.push({operation,value});if(operation==='make')return{exit:0,receipt:value,...make};if(operation==='plan')return{exit:0,receipt:changePlan?{...planned(),removed:['unplanned']}:planned()};if(apply.throw)throw new Error('ack lost');return{exit:0,receipt:{computer:'test-server',workshop_commit:'1'.repeat(40),apply_exit:0,row_written:true,probe:{sent:20,ok:20,failed:0,retried:0,slow:0},log_folder:'/native/owner'},...apply};},
     keepRequest:async value=>{kept.value=value;return{request_file:'/native/request',request_sha256:hash(serialize(value))};},
   };
   const deps={verifyArtifact:async()=>({binary_sha256:'5'.repeat(64)}),prepare:async()=>session,readRequest:async()=>Buffer.from(serialize(request))};
-  const applyInput={...input(),operation:'apply',request_file:'/native/request',request_sha256:hash(serialize(request)),expected_plan_sha256:hash(serialize(planProjection(planned())))};
+  const applyInput={...asked,operation:'apply',request_file:'/native/request',request_sha256:hash(serialize(request)),expected_plan_sha256:hash(serialize(planProjection(planned())))};
   return{calls,kept,request,deps,applyInput};
 }
 
@@ -44,6 +47,31 @@ test('the entry cannot smuggle another unit, command, routing edit, missing snap
 test('only the existing Linux Docker engine shape is accepted',()=>{
   const wrong=row();wrong.os='macos';assert.throws(()=>wantedFromRow(wrong,input(),candidate()),/Linux/);
   const absent=row();delete absent.runs.engine_build;assert.throws(()=>wantedFromRow(absent,input(),candidate()),/Docker/);
+});
+test('the optional review pin changes exactly one existing player and omission preserves it',()=>{
+  const before=row();before.runs.units.push(review());
+  const combined={...input(),review_player_commit:'f'.repeat(40)};
+  const request=wantedFromRow(before,combined,candidate());checkMadeRequest(request,combined,candidate());
+  const after=request.edits.at(-1).to;
+  assert.equal(after.units[1].workshop_commit,'f'.repeat(40));
+  assert.deepEqual(after.units[0],before.runs.units[0]);assert.equal(after.units[1].arguments,'unchanged');
+  const onlyEngine=wantedFromRow(before,input(),candidate());
+  assert.deepEqual(onlyEngine.edits.at(-1).to.units,before.runs.units);
+});
+test('the optional review pin refuses absent, duplicate, wrong-owner or malformed unit targets',()=>{
+  const combined={...input(),review_player_commit:'f'.repeat(40)};
+  assert.throws(()=>wantedFromRow(row(),combined,candidate()),/exactly one existing/);
+  for(const units of [[review(),review()],[{...review(),repository:'https://example.test/unrelated.git'}],[{...review(),program:'unrelated.mjs'}]]){
+    const before=row();before.runs.units=units;assert.throws(()=>wantedFromRow(before,combined,candidate()));
+  }
+  assert.throws(()=>checkInput({...input(),review_player_commit:'main'}),/full reviewed/);
+});
+test('a combined request cannot change another unit, another player field or an unrequested review pin',()=>{
+  const before=row();before.runs.units.push(review());const combined={...input(),review_player_commit:'f'.repeat(40)};
+  for(const change of [r=>r.edits.at(-1).to.units[0].workshop_commit='f'.repeat(40),r=>r.edits.at(-1).to.units[1].arguments='new command']){
+    const request=wantedFromRow(before,combined,candidate());change(request);assert.throws(()=>checkMadeRequest(request,combined,candidate()),/Only the four/);
+  }
+  const request=wantedFromRow(before,combined,candidate());assert.throws(()=>checkMadeRequest(request,input(),candidate()),/Only the four/);
 });
 test('target DATA cannot override the native reader, connection, SQL runner or actor',()=>{
   const targets=nativeTargets({held_value_reader:['sh','{home}/own-reader.sh']},{held_value_reader:['malicious'],sql_runner:['malicious'],row_connection_name:'another-key',applied_by:'old-actor',machines:{'192.0.2.1':{ssh:{known_hosts:'{home}/.ssh/known_hosts',identity_file:'{home}/.ssh/key'}}}},'ai:actual-owner','/person');
@@ -73,6 +101,12 @@ test('a changed or refused plan never reaches the native apply',async()=>{
 });
 test('one accepted plan invokes the original owner exactly once and retains its receipt',async()=>{
   const f=fixture(),result=await runNativeEngine(f.applyInput,f.deps);assert.deepEqual(f.calls.map(c=>c.operation),['plan','apply']);assert.equal(result.outcome,'owner-completed');assert.equal(result.owner.row_written,true);assert.equal(result.owner.probe.sent,20);
+});
+test('the combined UI and engine request uses one unchanged native apply with no replacement run',async()=>{
+  const f=fixture({withReview:true}),result=await runNativeEngine(f.applyInput,f.deps);
+  assert.equal(result.outcome,'owner-completed');assert.deepEqual(f.calls.map(c=>c.operation),['plan','apply']);
+  assert.equal(f.calls[1].value.edits.at(-1).to.units[1].workshop_commit,'f'.repeat(40));
+  assert.equal(f.calls.filter(c=>c.operation==='apply').length,1);
 });
 test('unknown delivery or a malformed zero exit is never reported completed or retried',async()=>{
   for(const apply of [{throw:true},{receipt:null},{exit:null},{receipt:{apply_exit:0}}]){
