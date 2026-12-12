@@ -1,6 +1,14 @@
 {
   "steps": [
     {
+      "id": "install",
+      "run": [
+        "npm",
+        "ci"
+      ],
+      "seconds": 1800
+    },
+    {
       "id": "check-heard-segments-and-batch",
       "run": [
         "node",
@@ -16,7 +24,8 @@
         "python3",
         "tools/audio-transcription/test/test_hearing_queue.py",
         "HearingQueue.test_hear_preserves_source_coverage_fields_without_inventing_them",
-        "HearingQueue.test_queue_preserves_source_coverage_fields_without_inventing_them"
+        "HearingQueue.test_queue_preserves_source_coverage_fields_without_inventing_them",
+        "HearingQueue.test_measured_confidence_survives_the_hearing_adapter"
       ],
       "seconds": 30
     }
