@@ -237,14 +237,18 @@ export function sendFile(request, response, path) {
 }
 
 /** Answer one request for a file the Files stream serves, passing the Range asked for and the stream's answer through as they are. */
-export async function relayRange(request, response, address) {
+/**
+ * `immutable`: the address names a file by its identity, so a page may keep the bytes and play them again (a looping tile) without
+ * asking again; every read that reaches the stream counts against the piece's read allowance.
+ */
+export async function relayRange(request, response, address, { immutable = false } = {}) {
   const asked = /^bytes=\d*-\d*$/.test(request.headers.range ?? '') ? { range: request.headers.range } : {};
   // A page that seeks or leaves closes its request; the read from the stream stops with it, so no byte is read for nobody.
   const leaving = new AbortController();
   response.on('close', () => leaving.abort());
   try {
     const answer = await fetch(address, { headers: asked, signal: leaving.signal });
-    const headers = { 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store' };
+    const headers = { 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes', 'Cache-Control': immutable && answer.ok ? 'private, max-age=31536000, immutable' : 'no-store' };
     for (const name of ['content-length', 'content-range', 'x-files-refusal']) if (answer.headers.get(name)) headers[name] = answer.headers.get(name);
     response.writeHead(answer.status, headers);
     if (!answer.body) { response.end(); return; }
@@ -567,6 +571,60 @@ export function keptPreviewOf(folder, head) {
   return null;
 }
 
+/** The newest preview a piece's cache holds of any of its versions, or null (a still is taken from it when the head's cannot be). */
+export function newestPreviewOf(folder) {
+  if (!existsSync(folder)) return null;
+  const flats = readdirSync(folder).filter(name => FLAT_NAME.test(name)).map(name => join(folder, name));
+  return flats.sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)[0] ?? null;
+}
+const stillName = head => `still-${hexOf(head)}.jpg`;
+/** Put a still made under its pending name in place; the ffmpeg wrapper's own record of the pending file gives way to the still's. */
+const placeStill = (pending, out) => { renameSync(pending, out); rmSync(`${pending}${SIDECAR}`, { force: true }); };
+const STILL_HEIGHT = 540;
+const ffmpegStill = (args, cwd) => new Promise((done, failed) => {
+  execFile(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', ...args], { cwd, timeout: 90000 }, (error, stdout, stderr) => (error ? failed(new Error(`ffmpeg could not take the still: ${String(stderr).trim() || error.message}`)) : done()));
+});
+/** The ffmpeg picture filter of one clip of an edit for its still: its crop, its grade, and the still's height. */
+export function stillFilterOf(segment) {
+  const crop = segment.crop && ['w', 'h', 'x', 'y'].every(key => Number.isFinite(segment.crop[key])) ? [`crop=${segment.crop.w}:${segment.crop.h}:${segment.crop.x}:${segment.crop.y}`] : [];
+  const grade = typeof segment.grade === 'string' && segment.grade.trim() ? [segment.grade.trim()] : [];
+  return [...crop, ...grade, `scale=-2:${STILL_HEIGHT}`, 'format=yuvj420p'].join(',');
+}
+/**
+ * One still of a version for a home tile that has no preview of that version yet: the first frame of the edit's first clip, with
+ * its crop and grade, read by byte range from Files through the version's stream (openVersion), never the whole recording. It is
+ * made once per version and kept in the piece's cache as still-<version>.jpg with its made-from record. When the clip cannot be
+ * read (no read allowance left for the piece), the still is the first frame of the newest preview the cache holds of an earlier
+ * version, made from local bytes; with neither, there is no still.
+ */
+export async function stillOfVersion(request, reads) {
+  const { cache, ref: head } = request;
+  if (!IDENTITY.test(head ?? '')) refuse('A still is of a version: 1f: and 64 hex digits.');
+  const out = join(cache, stillName(head));
+  if (existsSync(out)) return out;
+  mkdirSync(cache, { recursive: true });
+  const pending = `${out}.${process.pid}.jpg`;
+  let opened = null;
+  try { opened = await openVersion(request, reads); } catch (error) { opened = { error }; }
+  const clip = opened.edit?.spine?.segments?.find(segment => typeof segment?.source === 'string' && opened.remote?.get(segment.source)?.url);
+  let failed = opened.error ?? null;
+  if (clip) {
+    const source = opened.remote.get(clip.source);
+    try {
+      await ffmpegStill(['-ss', String(Number(clip.in) || 0), '-i', source.url, '-frames:v', '1', '-vf', stillFilterOf(clip), '-q:v', '4', pending], opened.root);
+      placeStill(pending, out);
+      recordMadeFrom(out, { tool: 'tool:play-an-edit-from-its-recipe', recipe: head, inputs: [{ identity: source.identity }, { identity: opened.head.editIdentity }], made_as: 'home tile still: first frame of the first clip' });
+      return out;
+    } catch (error) { failed = error; }
+  }
+  const earlier = newestPreviewOf(cache);
+  if (!earlier) throw failed ?? new Error(`${head} has no clip to take a still from, and its piece's cache holds no preview.`);
+  await ffmpegStill(['-i', earlier, '-frames:v', '1', '-vf', `scale=-2:${STILL_HEIGHT},format=yuvj420p`, '-q:v', '4', pending], cache);
+  placeStill(pending, out);
+  recordMadeFrom(out, { tool: 'tool:play-an-edit-from-its-recipe', recipe: head, inputs: [earlier], made_as: 'home tile still: first frame of an earlier version\'s preview' });
+  return out;
+}
+
 /**
  * What the home view shows of every piece, newest first: its name, its stage, the head its main is at, and its final when it has
  * one: the newest deliverable render the pursuit keeps in Files that is the head's own (the head's note names its identity, or the
@@ -824,6 +882,7 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
   // A request a front door on this computer passes on also comes from the loopback, so one it forwarded (X-Forwarded-For) is not this computer's own.
   const thisComputer = request => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(request.socket.remoteAddress) && request.headers['x-forwarded-for'] === undefined;
   const progressRead = new Map();
+  const stills = new Map();
   const PROGRESS_KEPT_MS = 60 * 1000;
   const json = (response, status, value) => { response.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); response.end(JSON.stringify(value)); };
 
@@ -908,7 +967,7 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
         const final = (await readPieces()).find(item => item.piece === of)?.final;
         if (!final) { response.writeHead(404, { 'Cache-Control': 'no-store' }); response.end(); return; }
         const stream = await streamOf([final], labelOfPiece(of, filesCaller));
-        await relayRange(request, response, stream.address(final));
+        await relayRange(request, response, stream.address(final), { immutable: url.searchParams.get('final') === final });
       } else if (url.pathname === '/tile.mp4') {
         // A home tile plays only a preview already made for the head; it never renders and never reads Files.
         const of = pieceOf(url);
@@ -916,6 +975,13 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
         if (!kept) { response.writeHead(404, { 'Cache-Control': 'no-store' }); response.end(); return; }
         touchPlayed([kept]);
         sendFile(request, response, kept);
+      } else if (url.pathname === '/still.jpg') {
+        // A tile with no preview of its head shows this still instead (stillOfVersion), made once per version, one at a time.
+        const of = pieceOf(url), head = url.searchParams.get('head') ?? '';
+        if (!IDENTITY.test(head)) { json(response, 400, { error: 'head is the version on the tile, 1f: and 64 hex digits.' }); return; }
+        const key = `${of} ${head}`;
+        if (!stills.has(key)) stills.set(key, inTurn(() => stillOfVersion({ database, piece: of, ref: head, cache: cacheOfPiece({ piece, cache }, of), filesCaller: labelOfPiece(of, filesCaller) }, readers)).catch(error => { stills.delete(key); throw error; }));
+        sendFile(request, response, await stills.get(key));
       } else if (url.pathname === '/preview.mp4') {
         const shown = await stateOf(pieceOf(url), refOf(url));
         touchPlayed([shown.preview]);
