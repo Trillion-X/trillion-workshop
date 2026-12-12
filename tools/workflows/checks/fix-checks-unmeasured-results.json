@@ -1,0 +1,32 @@
+{
+  "_what": "Test exact source-only failure classifiers against synthetic result data matching privately retained observed status shapes and disposable malformed/legitimate states. Execute only their pure functions. Do not run routing, native media, database writes, approvals, release decisions or publication. Uses existing PR970 original recipe fixtures and the current corrector; no alternate corrector is shipped.",
+  "steps": [
+    {
+      "id": "node-version",
+      "run": [
+        "node",
+        "--version"
+      ],
+      "seconds": 30
+    },
+    {
+      "id": "python-version",
+      "run": [
+        "python3",
+        "--version"
+      ],
+      "seconds": 30
+    },
+    {
+      "id": "unmeasured-results-remain-unresolved",
+      "run": [
+        "node",
+        "--test",
+        "--test-reporter-destination={out}/fix-checks-unmeasured-results.tap",
+        "--test-reporter=tap",
+        "tools/workflows/test/fix-checks-keep-unmeasured-results.test.mjs"
+      ],
+      "seconds": 120
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "scope": "Minimal public fixtures reproduce the same passed, failed and unmeasured states observed in a privately retained production receipt. Identities, content and evidence text here are synthetic. This fixture is not a native execution or reviewer-identity attestation.",
+  "results": [
+    {
+      "by": "fixture:checker",
+      "check": "fixture-failed-check",
+      "cut": "1f:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "evidence": "A fixture check failed.",
+      "status": "failed"
+    },
+    {
+      "by": "fixture:checker",
+      "check": "fixture-passed-check",
+      "cut": "1f:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "evidence": "A fixture check passed.",
+      "status": "passed"
+    },
+    {
+      "by": "fixture:measurer",
+      "check": "final-words-match-the-outline",
+      "cut": "1f:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "evidence": "No boolean measurement result was produced.",
+      "status": "not-run"
+    }
+  ],
+  "measurements": [
+    {
+      "id": "final-words-match-the-outline",
+      "passed": null,
+      "not_run": "The required input is absent."
+    },
+    {
+      "id": "no-long-stretch-without-speech",
+      "passed": null,
+      "not_run": "The required setting is absent."
+    },
+    {
+      "id": "fixture-passed-check",
+      "passed": true,
+      "value": 0,
+      "limit": 0
+    },
+    {
+      "id": "fixture-failed-check",
+      "passed": false,
+      "value": 2,
+      "limit": 0
+    }
+  ]
+}

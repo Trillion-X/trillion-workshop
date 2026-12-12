@@ -1,0 +1,17 @@
+# Keep unmeasured check results unresolved through a fix pass
+
+Original task: `record:calendar-task:plan-one-piece-one-history:finding-required-checks-with-no-measurer`.
+
+The current `workflow:make-one-piece-checks-fix-once` embeds a pure `failing` classifier in both `fix#failures` and `fix#route`. Each selected only result status `failed` and raw measurement `passed is False`. An explicit result status `not-run`, a raw null verdict with `not_run`, or a returned error without a recognized component verdict disappeared from the unresolved set. `fix#route` subsequently treats an empty set as done. The main workflow already distinguishes not-run from a passing check, so dropping that state inside the fix pass loses actual evidence.
+
+The correction changes only those two classifier function bodies. It preserves explicit failed and not-run result objects, classifies received unknown/missing result states as not-run while retaining their observed state, and keeps raw null/unknown/nonboolean results unresolved. A tool's explicit not_run also takes precedence over a contradictory positive boolean. The existing mappings for returned lip-sync and clip-quality errors remain `voice-and-mouth-in-sync` and `no-upscaled-low-quality-sources`. Successful results, including a producer's valid empty set, keep their previous behavior. No actor identity or threshold is invented.
+
+The surrounding input bindings, budgets, routing, personal-rule choices, approval handling, required declarations, verdict writers and release decisions are byte-for-byte unchanged. The test compiles each complete inline program for syntax, then executes only its extracted pure classifier. It never executes routing, SQL, media, approval or publication code. Held native Wrist result rows reproduce the original omission and verify the correction; separately labeled disposable cases cover missing, null, failed, unknown and successful states.
+
+This is a bounded classification repair. It does not establish that every required ID was produced. In particular, absent optional containers carry no check IDs, and both SQL keepers' `no_result` arrays are not consumed by this correction. The full parent and fix-loop coverage task therefore remains open. An empty classified set is not by itself coverage or release evidence.
+
+The tests reuse PR970's immutable original fix recipe fixture at `abb0eb88c5829ca6c3fb1d69f67e9833950caa19`: `tools/workflows/test/fixtures/make-one-piece-checks-fix-once-before-measured-spans.json`, blob `8e09ecbc679a627cb08c283d81f8009d70ea69a4`. The current main corrector supports the pure transformation. Production application must follow the existing guarded correction owner and installed guard compatibility, with a fresh original read token; do not add another corrector.
+
+The source-only candidate requires distinct review and the existing native validation route before activation. Preserve the earlier approval-boundary rejection, and do not use this test as authority to execute such a boundary. Do not change protected Part1 v36 or Part4, rerender their media, manufacture missing measurements or alter intended publishing schedules.
+
+The public test fixture uses synthetic identities and evidence text with the same pass/fail/not-run/null shapes. The original held production receipt and its unchanged-source reproduction remain private in the canonical Files proof. No transcript, media content, production run identity or private local path is published in this fixture.
