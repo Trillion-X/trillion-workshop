@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { applyEditOperations, carriedOver, continueByOperations, deriveRevision, identityOfEntry, identityOfFile, planCompanions, prepareRevision, refuseWhatThePersonDidNotAsk, renderFinalOfRevision, renderFinalOfVersion, revisionCompanions, timelineOfEdit } from '../do-work/prepare-revision.mjs';
+import { applyEditOperations, carriedOver, continueByOperations, deriveRevision, identityOfEntry, identityOfFile, makeVersionFromHead, planCompanions, prepareRevision, refuseWhatThePersonDidNotAsk, renderFinalOfRevision, renderFinalOfVersion, revisionCompanions, timelineOfEdit } from '../do-work/prepare-revision.mjs';
 import { jsonDigest, prepare } from '../do-work/continue-cut.mjs';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { readMadeFrom, recordMadeFrom } from '../../content-identity/read-data/made-from.mjs';
@@ -1405,4 +1405,41 @@ test('restoring a span puts back the approved segment of the same length; a cite
   assert.throws(() => applyEditOperations(changed, [{ op: 'restore', from, why: 'w' }]), /either rows .* or span/);
   const mixed = [{ op: 'restore', from, span: '03', why: 'back' }, { op: 'change-framing', span: '04', reframe: { aspect_w: 1080, aspect_h: 1920 }, why: 'unasked too' }];
   assert.throws(() => refuseWhatThePersonDidNotAsk(undefined, mixed, applyEditOperations(changed, mixed).changes), /operations.said must be/);
+});
+
+test('make-a-version branches, applies, keeps and records each correction at once, then merges every try ref into main once (Dec 12 2026)', async t => {
+  const at = opsFolder(t), music = media(at, 'bed.mp3', 'bed bytes');
+  const carried = ['one.wav', 'two.wav', 'overlay.mov'].map(name => media(at, name, `${name} bytes`));
+  const one = batch(at, [{ op: 'change-framing', span: '03', framing: { layout: 'crop-to-fill', source_crop_px: [560, 0, 608, 1080] }, why: 'Keep the racket in frame.' }]);
+  const second = join(at, 'ops-bed.json');
+  writeFileSync(second, JSON.stringify(askedFor({ version: 1, piece: 'ep1', kind: 'Video', base: { edl: one.baseFile, edl_identity: one.identity }, render: { workshop: '/nowhere' },
+    ops: [{ op: 'add-placement', role: 'music', start: 0, in: 0, out: 2, volume: 0.12, artifact: music.path, artifact_identity: music.identity, why: 'A quiet bed.' }] })));
+  const calls = [], kept = [];
+  const merge = async request => { calls.push(request); return { status: 'done', version: `1f:${request.op}-${request.ref ?? request.into ?? request.names[0]}`, fast_forward: request.op === 'merge' ? false : undefined }; };
+  const keeper = { keepBytes: async bytes => { const identity = makeHashCodeHexFromBytes(bytes); kept.push(identity); return identity; } };
+  const answer = await makeVersionFromHead({ out: join(at, 'version'), request: { database: 'owner_db', piece: 'thing:owner:piece:ep1', head: '1f:head', run: 'run-1', by: 'tester',
+    rules_from: ['rules_db'], corrections: [{ name: 'framing', operations: one.file }, { name: 'bed', operations: second }] } },
+  { keeper, merge, toolCall: ['account', 'run-a-tool'], heldInFiles: heldByFiles });
+  assert.deepEqual(calls.filter(c => c.op === 'branch').map(c => [c.from, c.names[0], c.thing]).sort(), [['1f:head', 'try/bed', 'project_folder:ep1'], ['1f:head', 'try/framing', 'project_folder:ep1']]);
+  const records = calls.filter(c => c.op === 'record');
+  assert.equal(records.length, 2);
+  const bed = records.find(c => c.ref === 'try/bed');
+  assert.equal(bed.parent, '1f:head');
+  assert.equal(bed.set['files["assets/kept/bed.mp3"]'], music.identity, 'a brought-in file is recorded by the identity its operation gave it');
+  const recordedBed = JSON.parse(readFileSync(join(at, 'version', 'bed', 'edit.json'), 'utf8'));
+  assert.ok(recordedBed.audio_graph.narration.some(row => row.artifact === 'assets/kept/bed.mp3'), 'an absolute path is recorded under assets/kept');
+  assert.equal(bed.set['files["src/rebuild/timeline/edit.json"]'], makeHashCodeHexFromBytes(readFileSync(join(at, 'version', 'bed', 'edit.json'))));
+  assert.ok(bed.set['files["src/rebuild/timeline/plans/try/bed.json"]']);
+  assert.ok(!kept.includes(music.identity), 'a file the operations named by identity is not sent again');
+  for (const file of carried) assert.ok(kept.includes(file.identity), `a carried file named by its absolute path (${file.path}) is kept and recorded by its identity`);
+  assert.equal(bed.set['files["assets/kept/overlay.mov"]'], carried[2].identity);
+  const merges = calls.filter(c => c.op === 'merge');
+  assert.equal(merges.length, 1);
+  assert.deepEqual(merges[0].required.sort(), ['try/bed', 'try/framing']);
+  assert.deepEqual(merges[0].rules_from, ['rules_db']);
+  assert.equal(answer.version, '1f:merge-main');
+  assert.equal(answer.edit, null, 'two corrections hand in the merged version, not one side\'s edit');
+  assert.ok(!JSON.parse(readFileSync(join(at, 'version', 'bed', 'operations.json'), 'utf8')).render, 'nothing is rendered');
+  await assert.rejects(makeVersionFromHead({ out: join(at, 'again'), request: { database: 'owner_db', piece: 'thing:owner:piece:ep1', head: '1f:head', run: 'run-1', by: 'tester', corrections: [] } },
+    { keeper, merge, toolCall: ['account'] }), /rules_from/);
 });

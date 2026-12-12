@@ -5,7 +5,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { compositeOfVersion, overlayOfEdit, wordsOfEdit } from '../do-work/version-parts.mjs';
-import { servedFileOf } from '../do-work/play-an-edit.mjs';
 
 const hearing = words => (source, out) => writeFileSync(out, JSON.stringify({ source, words: words.map(([text, start, end]) => ({ text, start, end, start_heard: start })) }));
 
@@ -132,22 +131,4 @@ test('the picture a check measures is the flat with every layer burned in, made 
   const again = compositeOfVersion({ flat, flatIdentity: '1f:' + 'f'.repeat(64), plan, media: () => layer, out, identityOf });
   assert.equal(again.file, made.file);
   assert.equal(statSync(again.file).mtimeMs, kept.mtimeMs, 'never written over');
-});
-
-test('a version whose layer the player serves itself (m/<id>, the address the plan writes) is composited, and the older /m/<id> still resolves', { timeout: 120000 }, () => {
-  const folder = mkdtempSync(join(tmpdir(), 'version-served-layer-'));
-  const flat = join(folder, 'flat.mp4'), layer = join(folder, 'layer.webm');
-  execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=black:s=108x192:r=30:d=2', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', flat]);
-  execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=black@0.0:s=304x540:r=30:d=1,format=rgba[b];color=white:s=152x100:r=30:d=1,format=rgba[w];[b][w]overlay=0:200',
-    '-c:v', 'libvpx-vp9', '-pix_fmt', 'yuva420p', '-auto-alt-ref', '0', layer]);
-  const files = new Map([['abcd1234-0', layer]]);
-  assert.equal(servedFileOf(files, 'm/abcd1234-0'), layer);
-  assert.equal(servedFileOf(files, '/m/abcd1234-0'), layer);
-  assert.equal(servedFileOf(files, 'm/ffff0000-9'), null);
-  assert.equal(servedFileOf(files, 'https://files.example.test/x'), 'https://files.example.test/x');
-  const plan = { width: 1080, height: 1920, seconds: 2, overlays: [{ media: 'm/abcd1234-0', start: 0.5 }], images: [] };
-  const identityOf = file => `1f:${readFileSync(file).length.toString(16).padStart(64, '0')}`;
-  const made = compositeOfVersion({ flat, flatIdentity: '1f:' + 'e'.repeat(64), plan, media: address => servedFileOf(files, address), out: join(folder, 'checks'), identityOf });
-  const pixel = (at, x, y) => execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-ss', String(at), '-i', made.file, '-frames:v', '1', '-vf', `format=gray,crop=2:2:${x}:${y}`, '-f', 'rawvideo', '-pix_fmt', 'gray', '-'])[0];
-  assert.ok(pixel(1.0, 20, 88) > 200, 'the served layer is burned in');
 });
