@@ -5,9 +5,11 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, readFileSync, existsSync, mkdirSync, utimesSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { acquireAiAuth } from '../harness/ai-auth.mjs';
+import { acquireAiAuth, recoverAiAuth } from '../harness/ai-auth.mjs';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import { readVaultValue, writeVaultValue } from '../harness/vault-value.mjs';
-import { mergeSettings } from '../harness/take-open-work.mjs';
+import { mergeSettings, recoverOwnedRuns, startedRecords } from '../harness/take-open-work.mjs';
 
 const FAKE_VAULT = `
 const fs = require('node:fs');
@@ -23,6 +25,7 @@ if (verb === 'read') {
 } else if (verb === 'put') {
   if (process.env.FAKE_PUT_FAILS) { process.stderr.write('put refused\\n'); process.exit(4); }
   fs.copyFileSync(file, kept);
+  if (process.env.FAKE_PUT_REPLY_LOST) { process.stderr.write('reply lost after put\\n'); process.exit(7); }
 }
 `;
 
@@ -156,7 +159,7 @@ test('one Codex login is used by one run at a time, and a failed write-back keep
   } finally { f.cleanup(); }
 });
 
-test('a lock left by a run that never ended is taken back once it is stale', () => {
+test('an old legacy lock without worker/writeback evidence remains held rather than guessed abandoned from its age', () => {
   const f = fixture({ values: { 'codex-subscription-auth-1': '{"n":1}' } });
   try {
     const vault = vaultOf(f);
@@ -165,9 +168,106 @@ test('a lock left by a run that never ended is taken back once it is stale', () 
     const old = new Date(Date.now() - 3600_000);
     utimesSync(lock, old, old);
     const auth = acquireAiAuth({ codex_login: 'codex-subscription-auth-1' }, { folder: f.state, runId: 'after', vault, staleMs: 60000 });
-    assert.ok(auth, 'the stale lock is taken back');
-    auth.done();
+    assert.equal(auth, null, 'age cannot establish that the worker ended or its refreshed login was kept');
+    assert.deepEqual(recoverAiAuth({ folder: f.state, vault }), []);
+    assert.equal(existsSync(lock), true);
   } finally { f.cleanup(); }
+});
+
+test('an old login remains exclusive while its recorded worker survives a killed coordinator, then its refresh is recovered before reuse', async t => {
+  const f = fixture({ values: { 'codex-subscription-auth-1': '{"n":"original"}' } });
+  t.after(f.cleanup);
+  const worker = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
+  t.after(() => { try { worker.kill('SIGKILL'); } catch {} });
+  const module = new URL('../harness/ai-auth.mjs', import.meta.url).href;
+  const vault = vaultOf(f), login = { codex_login: 'codex-subscription-auth-1' };
+  const coordinator = spawnSync(process.execPath, ['--input-type=module', '-e', `
+    import { acquireAiAuth } from ${JSON.stringify(module)};
+    import { writeFileSync } from 'node:fs';
+    const auth = acquireAiAuth(${JSON.stringify(login)}, {folder:${JSON.stringify(f.state)},runId:'killed-owner',vault:${JSON.stringify(vault)}});
+    auth.started(${worker.pid});
+    writeFileSync(auth.env.CODEX_HOME+'/auth.json', '{"n":"refreshed"}');
+    process.kill(process.pid,'SIGKILL');
+  `], { encoding: 'utf8', timeout: 15_000 });
+  assert.equal(coordinator.signal, 'SIGKILL', coordinator.stderr);
+  const lock = join(f.state, 'auth-locks', 'codex-subscription-auth-1');
+  const old = new Date(Date.now() - 86400_000); utimesSync(lock, old, old);
+  assert.deepEqual(recoverAiAuth({ folder: f.state, vault }), []);
+  assert.equal(acquireAiAuth(login, { folder: f.state, runId: 'must-not-steal', vault, staleMs: 1 }), null);
+  assert.equal(readFileSync(join(f.store, 'codex-subscription-auth-1'), 'utf8'), '{"n":"original"}');
+  const exited = once(worker, 'close'); worker.kill('SIGTERM'); await exited;
+  assert.deepEqual(recoverAiAuth({ folder: f.state, vault }), ['killed-owner']);
+  assert.equal(readFileSync(join(f.store, 'codex-subscription-auth-1'), 'utf8'), '{"n":"refreshed"}');
+  const next = acquireAiAuth(login, { folder: f.state, runId: 'after-recovery', vault });
+  assert.equal(readFileSync(join(next.env.CODEX_HOME, 'auth.json'), 'utf8'), '{"n":"refreshed"}');
+  next.done();
+});
+
+test('an ended durable receipt recovers failed login writeback without waiting for the still-live coordinator to disappear', () => {
+  const f = fixture({ values: { 'codex-subscription-auth-1': '{"n":1}' } });
+  try {
+    const vault = vaultOf(f), login = { codex_login: 'codex-subscription-auth-1' };
+    const auth = acquireAiAuth(login, { folder: f.state, runId: 'writeback-pending', vault });
+    writeFileSync(join(auth.env.CODEX_HOME, 'auth.json'), '{"n":2}');
+    const record = { auth_use: auth.receipt, ended_at: '2026-12-04T12:00:00Z' };
+    process.env.FAKE_PUT_FAILS = '1';
+    try {
+      assert.throws(() => auth.done(), /did not keep/);
+      assert.deepEqual(recoverAiAuth({ folder: f.state, vault, records: [record] }), []);
+      assert.equal(acquireAiAuth(login, { folder: f.state, runId: 'blocked', vault }), null);
+    } finally { delete process.env.FAKE_PUT_FAILS; }
+    assert.deepEqual(recoverAiAuth({ folder: f.state, vault, records: [record] }), ['writeback-pending']);
+    assert.equal(readFileSync(join(f.store, 'codex-subscription-auth-1'), 'utf8'), '{"n":2}');
+    const next = acquireAiAuth(login, { folder: f.state, runId: 'successor', vault });
+    assert.throws(() => auth.done(), /owner changed/);
+    assert.equal(acquireAiAuth(login, { folder: f.state, runId: 'still-exclusive', vault }), null);
+    next.done();
+  } finally { f.cleanup(); }
+});
+
+test('a lost accepted login-writeback reply retains and replays the same refresh before another use', () => {
+  const f = fixture({ values: { 'codex-subscription-auth-1': '{"n":1}' } });
+  try {
+    const vault = vaultOf(f), login = { codex_login: 'codex-subscription-auth-1' };
+    const auth = acquireAiAuth(login, { folder: f.state, runId: 'lost-put', vault });
+    writeFileSync(join(auth.env.CODEX_HOME, 'auth.json'), '{"n":2}');
+    process.env.FAKE_PUT_REPLY_LOST = '1';
+    try { assert.throws(() => auth.done(), /reply lost after put/); }
+    finally { delete process.env.FAKE_PUT_REPLY_LOST; }
+    assert.equal(readFileSync(join(f.store, 'codex-subscription-auth-1'), 'utf8'), '{"n":2}');
+    assert.equal(acquireAiAuth(login, { folder: f.state, runId: 'must-wait', vault }), null);
+    assert.deepEqual(recoverAiAuth({ folder: f.state, vault, records: [{ auth_use: auth.receipt, ended_at: '2026-12-04T12:00:00Z' }] }), ['lost-put']);
+    assert.equal(readFileSync(join(f.store, 'codex-subscription-auth-1'), 'utf8'), '{"n":2}');
+    assert.equal(existsSync(auth.env.CODEX_HOME), false);
+  } finally { f.cleanup(); }
+});
+
+test('the existing recovery pass settles the exact original login obligation and clears only its pending receipt', async t => {
+  const f = fixture({ values: { 'codex-subscription-auth-1': '{"n":1}' } });
+  t.after(f.cleanup);
+  const vault = vaultOf(f), pool = { codex_login: 'codex-subscription-auth-1' };
+  const auth = acquireAiAuth(pool, { folder: f.state, runId: 'pending-original', vault });
+  writeFileSync(join(auth.env.CODEX_HOME, 'auth.json'), '{"n":2}');
+  const records = startedRecords(f.state), id = 'record:calendar-task:inert-login-obligation';
+  records.claim({ handoff_id: id, auth_use: auth.receipt, ended_at: '2026-12-04T12:00:00Z',
+    login_write_pending: true, login_finished: false });
+  const call = async () => { throw new Error('No task ownership or account call is needed to settle this login.'); };
+  process.env.FAKE_PUT_FAILS = '1';
+  try {
+    await recoverOwnedRuns({ settings: { state_folder: f.state, vault }, call });
+    assert.equal(records.one(id).login_write_pending, true);
+    assert.equal(records.one(id).login_finished, false);
+    assert.equal(acquireAiAuth(pool, { folder: f.state, runId: 'must-wait', vault }), null);
+  } finally { delete process.env.FAKE_PUT_FAILS; }
+  await recoverOwnedRuns({ settings: { state_folder: f.state, vault }, call });
+  assert.equal(records.one(id).auth_use.run_id, 'pending-original');
+  assert.equal(records.one(id).login_write_pending, false);
+  assert.equal(records.one(id).login_finished, true);
+  assert.equal(readFileSync(join(f.store, 'codex-subscription-auth-1'), 'utf8'), '{"n":2}');
+  assert.equal(existsSync(auth.env.CODEX_HOME), false);
+  const successor = acquireAiAuth(pool, { folder: f.state, runId: 'following', vault });
+  assert.equal(readFileSync(join(successor.env.CODEX_HOME, 'auth.json'), 'utf8'), '{"n":2}');
+  successor.done();
 });
 
 test('a vault that does not answer names its status and the line that says why (not its startup event), and takes nothing', () => {
