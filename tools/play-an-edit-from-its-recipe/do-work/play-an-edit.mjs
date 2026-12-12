@@ -840,7 +840,7 @@ export function stagesOfDefinition(steps) {
 }
 
 export async function stagesOf({ database, runsDatabase = null, feedbackDatabase = null, piece, version, clientAccess = null }, ask) {
-  if (!runsDatabase) return { tasks: [], statuses: [], shows: [], changes: [], unread: [{ ids: [piece], label: piece, error: 'no runs database is named (--runs-database)' }] };
+  if (!runsDatabase) return { tasks: [], statuses: [], shows: [], changes: [], unread: [{ ids: [piece], label: piece, error: 'The workflow progress source has not been configured' }] };
   // Each database is read in its own turn (the reads share one kept connection, one statement at a time).
   const thing = `project_folder:${piece}`;
   const [row] = await ask(database, VERSION_SQL, [thing, version]);

@@ -4,6 +4,8 @@
 // Before anything is drawn, a failed ask says why in words and is asked again on the same interval (the list of choices too).
 // Once drawn, a failed refresh visibly keeps the last observation and its actual read time; a successful read clears that
 // notice even when the rows did not change. An old choice's outstanding answer cannot replace the newly selected work.
+// A source reported as unread is not an empty successful read: keep earlier useful work if none could be read, and
+// show the unavailable source alongside any partial answer without discarding the work that did answer.
 // With `choices`, the host offers several sets of work (pursuits, teams): their list is asked of `choices.url`
 // ([{ id, label }], in the host's order), the page draws them as one control above Now and History (with `every`, one
 // more choice that means all of them), the chosen ids are kept in the address (?<param>=) and every data ask names them
@@ -22,6 +24,7 @@ const EVERY = '*';
 const DEFAULT_INTERVAL_MS = 5000;
 const DEFAULT_SEEN_KEY = 'task-page-last-seen-change';
 const fetchText: Ask = url => fetch(url, { cache: 'no-store', credentials: 'same-origin' }).then(reply => (reply.ok ? reply.text() : Promise.reject(new Error(String(reply.status)))));
+const unreadReason = (unread: NonNullable<Joined['unread']>) => unread.map(one => `${one.label}: ${one.error.replace(/[.!?]+$/, '')}`).join('; ');
 
 function Live({ dataUrl, intervalMs, seenKey, choices, ask }: Required<Omit<TaskPageProps, 'choices'>> & { choices?: Choices }) {
   const [loaded, setLoaded] = useState<{ asked: string; value: Joined } | null>(null);
@@ -66,10 +69,11 @@ function Live({ dataUrl, intervalMs, seenKey, choices, ask }: Required<Omit<Task
       try {
         const text = await ask(asked);
         if (!active) return;
-        const parsed = text === last ? null : JSON.parse(text);
+        const parsed: Joined | null = text === last ? null : JSON.parse(text);
+        if (parsed?.unread?.length && !parsed.tasks.length && !parsed.changes.length) throw new Error(unreadReason(parsed.unread));
         lastRead.current = { asked, at: Date.now() };
         setReadFailure(null);
-        if (text !== last) { last = text; setLoaded({ asked, value: parsed }); }
+        if (parsed !== null) { last = text; setLoaded({ asked, value: parsed }); }
       } catch (error) {
         if (active) setReadFailure({ asked, message: String((error as Error)?.message ?? error) });
       } finally { reading = false; }
@@ -85,7 +89,10 @@ function Live({ dataUrl, intervalMs, seenKey, choices, ask }: Required<Omit<Task
   const checked = lastRead.current?.asked === asked ? lastRead.current.at : null;
   return <>
     {failed && <p role="status" className="m-0 px-6 pt-7 text-center text-[15px]">
-      This view could not refresh. {checked !== null && <>The work was last read at <time dateTime={new Date(checked).toISOString()}>{new Date(checked).toLocaleTimeString()}</time>. </>}It will try again.
+      This view could not refresh. {failed}. {checked !== null && <>The work was last read at <time dateTime={new Date(checked).toISOString()}>{new Date(checked).toLocaleTimeString()}</time>. </>}It will try again.
+    </p>}
+    {!!data.unread?.length && <p role="status" className="m-0 px-6 pt-7 text-center text-[15px]">
+      Some work could not be read. {unreadReason(data.unread)}. It will try again.
     </p>}
     {data.changes.length
     ? <TaskPage key={value} data={data} seenKey={key} seenBefore={seenBefore} choice={choice} />
