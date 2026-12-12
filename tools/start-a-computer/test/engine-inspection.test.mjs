@@ -21,15 +21,17 @@ const row = () => ({ name: 'example-box', address: '192.0.2.7', runs: { rendered
 ] } });
 const request = () => ({ machine: { address: '192.0.2.7' }, computer_row: row(), scope: { ...publicScope, rollback: { commit: old, prebuilt: { blake3: hash } } } });
 
-function host({ both = false, none = false, badHash = false, drift = false, fileDrift = false, fileMissing = false, fileUnreadable = false } = {}) {
+function host({ both = false, none = false, badHash = false, drift = false, fileDrift = false, fileMissing = false, fileUnreadable = false, fileDriftDuring = false, fileUnreadableDuring = false } = {}) {
   const commands = [], reads = new Map();
+  let fileReads = 0;
   const run = async (_machine, command, input) => {
     commands.push(command);
     if (command === 'while IFS= read -r p; do if [ -f "$p" ]; then sha256sum -- "$p"; fi; done') {
       assert.equal(input, '/etc/example/product-settings.json\n');
-      if (fileUnreadable) throw new Error('synthetic file read refusal');
+      fileReads++;
+      if (fileUnreadable || (fileUnreadableDuring && fileReads > 1)) throw new Error('synthetic file read refusal');
       if (fileMissing) return '';
-      return `${createHash('sha256').update(fileDrift ? 'different' : row().runs.units[0].files[0].text).digest('hex')}  /etc/example/product-settings.json\n`;
+      return `${createHash('sha256').update(fileDrift || (fileDriftDuring && fileReads > 1) ? 'different' : row().runs.units[0].files[0].text).digest('hex')}  /etc/example/product-settings.json\n`;
     }
     const unit = /'([^']+\.service)'$/.exec(command)?.[1];
     if (command.startsWith('systemctl show ') && unit) {
@@ -58,12 +60,16 @@ test('read-only discovery returns the observed incumbent and hashes both residen
 });
 
 test('owned-file drift, absence and read failure cannot produce a discovered incumbent', async t => {
-  for (const option of [{ fileDrift: true }, { fileMissing: true }]) await t.test(JSON.stringify(option), async () => {
+  for (const option of [{ fileDrift: true }, { fileMissing: true }, { fileDriftDuring: true }]) await t.test(JSON.stringify(option), async () => {
     const h = host(option), result = await inspectEngine(request(), { renderer, withSlots, run: h.run });
     assert.equal(result.files.matches, false); assert.equal(result.matches, false); assert.equal(result.incumbent, null);
   });
   await t.test('unreadable', async () => {
     const h = host({ fileUnreadable: true });
+    await assert.rejects(inspectEngine(request(), { renderer, withSlots, run: h.run }), /file read refusal/);
+  });
+  await t.test('unreadable during observation', async () => {
+    const h = host({ fileUnreadableDuring: true });
     await assert.rejects(inspectEngine(request(), { renderer, withSlots, run: h.run }), /file read refusal/);
   });
 });

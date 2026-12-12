@@ -21,14 +21,14 @@ function snapshots() {
 }
 const makeRequest = snapshot => ({ machine: { address: snapshot.after.address }, computer_row: structuredClone(snapshot.after), scope: engineScopeForEdit(snapshot.before, snapshot.after, publicScope) });
 
-function world(t, { gate = true } = {}) {
+function world(t, { gate = true, inspection = false, forged = false, stale = false } = {}) {
   const folder = mkdtempSync(join(realpathSync(tmpdir()), 'contained-worker-test-')); t.after(() => rmSync(folder, { recursive: true, force: true }));
   const tree = join(folder, 'tree'), entry = join(tree, 'tools/start-a-computer/do-work/start-a-computer.mjs'); mkdirSync(dirname(entry), { recursive: true });
   const canonical = new URL('../do-work/start-a-computer.mjs', import.meta.url).href, slots = new URL('../do-work/render-what-a-computer-runs.mjs', import.meta.url).href;
   // The approved renderer boundary is injected by trusted test code. The actual
   // canonical row/scope/hydration functions still reject arbitrary row changes.
   writeFileSync(entry, `import { readFileSync } from 'node:fs';
-export { readEngineScope, engineScopeForEdit, engineScopeSiteFile, readRequest, computerRowApplyExit, computerRowApplyReceipt, computerRowApplyFailure } from ${JSON.stringify(canonical)};
+export { readEngineScope, readEngineInspectionScope, engineScopeForEdit, engineScopeSiteFile, sourceOf, readRequest, computerRowApplyExit, computerRowApplyReceipt, computerRowApplyFailure } from ${JSON.stringify(canonical)};
 export const ROW_APPLY_RESULT_PROTOCOL=1,ROW_ENGINE_SCOPE_PROTOCOL=1,ROW_ENGINE_PREBUILT_PROTOCOL=1;
 const proof = request => ({protocol:1,incumbent:{...request.scope.incumbent,commit:request.scope.rollback.commit,blake3:request.scope.rollback.prebuilt.blake3},candidate:{unit:'engine-b.service',pid:0,invocation:'00000000000000000000000000000000',commit:request.computer_row.runs.units[0].source.commit,blake3:request.computer_row.runs.units[0].source.prebuilt.blake3},previous_selection:null});
 export async function prepareScopedEngine(request,{run,store}) { const hash=request.computer_row.runs.units[0].source.prebuilt.blake3; if(readFileSync(store+'/'+hash,'utf8')!==${JSON.stringify(bytes.toString())})throw new Error('artifact missing from canonical store'); await run(request.machine,'fixed-prepare'); return proof(request); }
@@ -37,15 +37,25 @@ export async function applyAComputerRow(request,{run}) { await run(request.machi
 `);
   writeFileSync(join(dirname(entry), 'render-what-a-computer-runs.mjs'), `export { withSlots } from ${JSON.stringify(slots)};\n`);
   const artifact = join(folder, 'artifact'), key = join(folder, 'key'); writeFileSync(artifact, bytes); writeFileSync(key, 'synthetic-key\n');
-  const snapshot = snapshots(), request = makeRequest(snapshot);
+  const snapshot = snapshots(), canonicalIdentity = makeHashCodeHexFromJson(snapshot.before);
+  if (forged) snapshot.before.runs.units[0].files = [{ path: '/etc/shadow', text: 'caller guess' }];
+  if (inspection) snapshot.after = structuredClone(snapshot.before);
+  const request = inspection ? { machine: { address: snapshot.after.address }, computer_row: structuredClone(snapshot.after),
+    scope: { kind: 'engine-slot', unit: publicScope.unit, rollback: snapshot.before.runs.units[0].source } } : makeRequest(snapshot);
   const start = { session_id: 'synthetic-deployment-0001', session_deadline_ms: Date.now() + 60000, source_bundle: '/native/source.bundle', source_identity: sourceIdentity,
     renderer_commit: renderer, baseline_commit: baseline, artifact, artifact_identity: artifactIdentity,
     host: { address: '192.0.2.7', ssh_port: 22, admin_user: 'root', host_key: 'ssh-ed25519 AAAA' }, credential_name: 'synthetic-row-connection', ssh_credential_name: 'synthetic-ssh-key',
     computer: 'example-box', holder_nonce: 'd'.repeat(64), before_identity: makeHashCodeHexFromJson(snapshot.before), after_identity: makeHashCodeHexFromJson(snapshot.after),
     request_identity: requestIdentity(request), snapshots: snapshot };
+  if (inspection) { delete start.artifact; delete start.artifact_identity; delete start.holder_nonce; }
   const observations = [], commands = [];
   const door = { run: async (tool, input, options) => {
     observations.push({ tool, input, options });
+    if (input.operation === 'snapshot') {
+      assert.equal(tool, 'tool:verify-a-computer-row-hold'); assert.equal(Object.hasOwn(input, 'holder_nonce'), false);
+      assert.equal(input.site_identity, makeHashCodeHexFromJson(null));
+      return { read_only: true, row_matches: gate && !stale && input.row_identity === canonicalIdentity, checked_at: new Date().toISOString() };
+    }
     const wanted = commands.includes('fixed-read') && input.row_identity === start.after_identity ? start.after_identity : start.before_identity;
     assert.equal(tool, 'tool:verify-a-computer-row-hold'); assert.equal(input.site_identity, makeHashCodeHexFromJson(null));
     assert.ok([start.before_identity, start.after_identity].includes(input.row_identity));
@@ -54,12 +64,45 @@ export async function applyAComputerRow(request,{run}) { await run(request.machi
   const loadSource = async () => ({ folder, archive: async (_pin, destination) => { assert.equal(destination, join(folder, 'renderer')); await import('node:fs').then(fs => fs.symlinkSync(tree, destination, 'dir')); } });
   const runFactory = (_host, actualKey, _known, options) => {
     assert.equal(actualKey, key);
-    return async (_machine, command) => { await options.before(); commands.push(command); return ''; };
+    return async (_machine, command) => {
+      await options.before(); commands.push(command);
+      if (inspection) {
+        const unit = /'([^']+\.service)'$/.exec(command)?.[1];
+        if (command.startsWith('systemctl show ') && unit) {
+          const active = unit === 'engine-a.service';
+          return Object.entries({ Id: unit, LoadState: 'loaded', ActiveState: active ? 'active' : 'inactive', SubState: active ? 'running' : 'dead',
+            UnitFileState: active ? 'enabled' : 'disabled', MainPID: active ? 21 : 0, InvocationID: active ? 'a'.repeat(32) : '', NeedDaemonReload: 'no', Job: 0 })
+            .map(([key, value]) => `${key}=${value}`).join('\n');
+        }
+        if (command.startsWith('readlink -- ')) return old;
+        if (command.startsWith('test -x ') && command.includes('b3sum')) return oldHash;
+        if (command === 'readlink -f -- /proc/21/exe') return `/srv/engine/builds/${old}/engine`;
+        assert.fail(`unexpected inspection command: ${command}`);
+      }
+      return '';
+    };
   };
   const worker = createWorker(start, { keyFile: key, door, loadSource, runFactory });
-  const call = (phase, call_id, change = {}) => ({ ...start, source_bundle: sourceIdentity, artifact: artifactIdentity, phase, call_id, request, ...change });
+  const call = (phase, call_id, change = {}) => ({ ...start, source_bundle: sourceIdentity, ...(start.artifact && { artifact: artifactIdentity }), phase, call_id, request, ...change });
   return { start, request, worker, call, commands, observations };
 }
+
+test('direct inspection proves the current canonical snapshot before every host read without claiming a hold', async t => {
+  const w = world(t, { inspection: true }), result = await w.worker(w.call('inspect', 'inspect'));
+  assert.equal(result.matches, true); assert.equal(result.incumbent.pid, 21);
+  assert.equal(w.observations.length, w.commands.length); assert.ok(w.observations.every(x => x.input.operation === 'snapshot'));
+  assert.equal(new Set(w.observations.map(x => x.options.key)).size, w.observations.length);
+});
+
+test('caller-consistent forged file paths and stale direct-helper snapshots are refused before SSH', async t => {
+  for (const option of [{ forged: true }, { stale: true }]) await t.test(JSON.stringify(option), async t => {
+    const w = world(t, { inspection: true, ...option });
+    assert.equal(w.start.before_identity, makeHashCodeHexFromJson(w.start.snapshots.before));
+    assert.equal(w.start.after_identity, makeHashCodeHexFromJson(w.start.snapshots.after));
+    await assert.rejects(w.worker(w.call('inspect', 'inspect')), /current canonical row snapshot/);
+    assert.equal(w.commands.length, 0); assert.equal(w.observations.length, 1);
+  });
+});
 
 test('each phase command proves the live row hold afresh, with row identity switched only for apply', async t => {
   const w = world(t), preparation = await w.worker(w.call('prepare', 'prepare'));

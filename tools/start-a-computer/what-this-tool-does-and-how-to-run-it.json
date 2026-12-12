@@ -1726,7 +1726,7 @@
         "id": "tool:run-a-held-engine-phase",
         "label": "Run a held engine phase",
         "job": "Carry out one fixed engine phase for the computer row owner",
-        "description": "Internal helper of tool:apply-a-computer-row. A bounded native calls session receives only the SSH credential and immutable materialized source/artifact files. It retains original native admission and accepts no replacement account context. It reconstructs its canonical request from raw row snapshots and their identities. Before every SSH command in prepare, preflight or apply, tool:verify-a-computer-row-hold confirms the actual canonical lock, fresh holder nonce, exact current row and site setting. Absolute deadlines survive restart, phase keys cannot be rebound and a replacement worker cannot apply without its own preparation and preflight. inspect is read-only. No command or script is input.",
+        "description": "Internal helper of tool:apply-a-computer-row. A bounded native calls session receives only the SSH credential and immutable materialized source/artifact files. It retains original native admission and accepts no replacement account context. It reconstructs its canonical request from raw row snapshots and their identities. Before every SSH command in prepare, preflight or apply, tool:verify-a-computer-row-hold confirms the actual canonical lock, fresh holder nonce, exact current row and site setting. Absolute deadlines survive restart, phase keys cannot be rebound and a replacement worker cannot apply without its own preparation and preflight. inspect is read-only. No command or script is input. Before each inspect SSH command, the same fixed verifier must prove both snapshot identities against the current canonical database row. Caller-consistent hashes alone never authorize host reads.",
         "status": "active",
         "input_schema": {
           "type": "object",
@@ -2535,7 +2535,7 @@
         "id": "tool:verify-a-computer-row-hold",
         "label": "Verify a computer row hold",
         "job": "Verify the live canonical row hold immediately before one engine command",
-        "description": "Fixed read-only DB helper of tool:run-a-held-engine-phase. One fixed query must observe the canonical exclusive advisory lock, current holder nonce, exact current computer-row identity and optional exact site-setting identity. It neither takes nor extends a lock. Each proof must finish within its absolute deadline of at most ten seconds and is an observation, never a lease. No SQL, relation name, connection value, row contents or holder marker is returned. The canonical hold cannot fence arbitrary unrelated host writers.",
+        "description": "Fixed read-only DB helper of tool:run-a-held-engine-phase. One fixed query must observe the canonical exclusive advisory lock, current holder nonce, exact current computer-row identity and optional exact site-setting identity. It neither takes nor extends a lock. Each proof must finish within its absolute deadline of at most ten seconds and is an observation, never a lease. No SQL, relation name, connection value, row contents or holder marker is returned. The canonical hold cannot fence arbitrary unrelated host writers. The explicit snapshot operation reads the same canonical computer and site identities without claiming a hold; it refuses holder nonces and proves inspection origin. The mutation path still requires the existing exclusive hold and nonce.",
         "status": "active",
         "input_schema": {
           "type": "object",
@@ -2543,7 +2543,8 @@
           "properties": {
             "operation": {
               "enum": [
-                "contract"
+                "contract",
+                "snapshot"
               ]
             },
             "computer": {
@@ -2583,6 +2584,13 @@
             {
               "required": [
                 "held",
+                "row_matches",
+                "checked_at"
+              ]
+            },
+            {
+              "required": [
+                "read_only",
                 "row_matches",
                 "checked_at"
               ]
