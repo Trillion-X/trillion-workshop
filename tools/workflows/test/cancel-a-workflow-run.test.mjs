@@ -46,7 +46,6 @@ function account({ status, startedBy = 'me', tasks = [] }) {
   const state = { row: status ? { status, started_by: startedBy, waiting: ['audience'], failed: [] } : null, tasks: tasks.map(task => ({ ...task })), writes: [] };
   const sql = (text, params) => {
     if (text.includes('from calendar_tasks t')) return tasks.length ? [{ run: { run: RUN, actor: 'acct', started_by: startedBy } }] : [];
-    if (text.startsWith('insert into task_statuses')) { state.writes.push('status'); return []; }
     if (text.includes("set status = 'Withdrawn'")) {
       const open = state.tasks.filter(task => !['Done', 'Withdrawn', 'Not needed'].includes(task.status));
       for (const task of open) task.status = 'Withdrawn';
@@ -113,12 +112,9 @@ test('a run with tasks but no wf_runs row answers no-row, and a run known to nei
   await assert.rejects(cancel(account({ status: null }).fake), /no waiting task belongs/);
 });
 
-test('the Withdrawn status is kept in the person\'s task_statuses before any task is withdrawn, once and without overwriting', async () => {
+test('the tool keeps no status of its own: every statement it sends is a read or a change of this run', async () => {
   const { fake } = account({ status: 'paused', tasks: [{ id: 't1', status: 'To do' }] });
   await cancel(fake);
   const sqls = fake.calls.filter(call => call.input?.input?.sql).map(call => call.input.input.sql);
-  const status = sqls.findIndex(text => text.startsWith('insert into task_statuses'));
-  const withdraw = sqls.findIndex(text => text.includes("set status = 'Withdrawn'"));
-  assert.ok(status >= 0 && status < withdraw);
-  assert.match(sqls[status], /'Withdrawn'.*on conflict \(name\) do nothing/s);
+  assert.equal(sqls.some(text => /task_statuses/.test(text)), false);
 });
