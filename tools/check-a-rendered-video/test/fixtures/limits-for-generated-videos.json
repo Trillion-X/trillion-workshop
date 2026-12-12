@@ -1155,6 +1155,15 @@
     "tolerance_px": 1,
     "row_pad_px": 4
   },
+  "caption_size": {
+    "_why": "The person's correction, Dec 9 2026: the forehand short's captions were drawn massively larger than the caption style in the preview. A caption is drawn at the style's kept box height for the canvas, scaled with the frame (grade_rule:captions-stay-at-their-kept-size).",
+    "types": ["boxed_words"],
+    "alpha_threshold": 230,
+    "style_box_height_px": 96,
+    "reference_height": 1920,
+    "tolerance_frac": 0.1,
+    "row_pad_px": 4
+  },
   "caption_in_bars": {
     "_why": "Jibran, Dec 11 2026: on a shot fitted with bars the caption goes into a bar, not over the picture (\"once u p ut i thoriital and had thhose bars and had teh space to mvoe the captiosn there then do it otherwise its blocksings whas the viewing area\").",
     "types": ["boxed_words"],
