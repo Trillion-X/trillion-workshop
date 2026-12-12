@@ -111,9 +111,12 @@ export function feedbackRow(asked, { person, at = new Date(), host = '' }) {
 // the door's sign-in hands each request the person's session pass in Authorization (Bearer, an EdDSA JWT its sign-in signs, the
 // same pass the door gives a signed-in engine page), and the server answers only a pass its keys sign, for its issuer and audience,
 // not yet expired. The person is the pass's email, else its subject. Keys are read from the sign-in's public key list once, and
-// again when a pass names a key not yet read (at most once a minute).
+// again when a pass names a key not yet read (at most once a minute). With `admit` (email addresses), a sign-in anyone may join
+// admits only those people: the pass must name one of them as its email and say that address is proven (Better Auth's
+// `emailVerified`, or OIDC's `email_verified`), so an account made with someone's address but never proven is refused.
 const fromBase64Url = text => Buffer.from(text.replace(/-/g, '+').replace(/_/g, '/'), 'base64');
-export function passChecker({ keys, issuer = null, audience = null }, readKeys = async url => (await fetch(url)).json(), now = () => Date.now()) {
+export function passChecker({ keys, issuer = null, audience = null, admit = null }, readKeys = async url => (await fetch(url)).json(), now = () => Date.now()) {
+  const admitted = admit === null ? null : new Set(admit.map(address => address.toLowerCase()));
   const known = new Map();
   let readAt = -Infinity;
   const read = async () => {
@@ -137,6 +140,8 @@ export function passChecker({ keys, issuer = null, audience = null }, readKeys =
     if (typeof payload.exp !== 'number' || payload.exp * 1000 <= now()) return null;
     if (issuer !== null && payload.iss !== issuer) return null;
     if (audience !== null && ![payload.aud].flat().includes(audience)) return null;
+    if (admitted !== null && !(typeof payload.email === 'string' && admitted.has(payload.email.toLowerCase())
+      && (payload.emailVerified === true || payload.email_verified === true))) return null;
     const person = typeof payload.email === 'string' && payload.email ? payload.email : payload.sub;
     return typeof person === 'string' && person ? { person, subject: payload.sub } : null;
   };
@@ -1191,7 +1196,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const args = new Map();
   for (let at = 2; at < process.argv.length; at += 2) args.set(process.argv[at].replace(/^--/, ''), process.argv[at + 1]);
   try {
-    for (const name of ['piece', 'database', 'cache']) if (!args.get(name)) refuse('usage: play-an-edit.mjs --piece PIECE --database DB --cache DIR [--ref main|VERSION_ID] [--port N] [--budget-mb N] [--serve false [--checks-out DIR]] [--feedback-database DB (--pass-keys URL [--pass-issuer I --pass-audience A] | --person-header NAME)] [--runs-database DB]');
+    for (const name of ['piece', 'database', 'cache']) if (!args.get(name)) refuse('usage: play-an-edit.mjs --piece PIECE --database DB --cache DIR [--ref main|VERSION_ID] [--port N] [--budget-mb N] [--serve false [--checks-out DIR]] [--feedback-database DB (--pass-keys URL [--pass-issuer I --pass-audience A] [--pass-admit EMAILS] | --person-header NAME)] [--runs-database DB]');
     const serve = args.get('serve') ?? 'true';
     const filesCaller = args.get('files-caller');
     for (const label of String(filesCaller ?? '').split(',').map(item => item.trim()).filter(Boolean)) {
@@ -1218,7 +1223,12 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     if (personHeader !== null && !/^[A-Za-z0-9-]+$/.test(personHeader)) refuse('--person-header is the name of the header the front door sets after sign-in.');
     const runsDatabase = args.get('runs-database') ?? null;
     if (runsDatabase !== null && !/^[a-z0-9_]+$/.test(runsDatabase)) refuse('--runs-database is the held name of the database whose wf_runs table keeps the workflow runs.');
-    const passCheck = passKeys === null ? null : passChecker({ keys: passKeys, issuer: args.get('pass-issuer') ?? null, audience: args.get('pass-audience') ?? null });
+    const admit = args.get('pass-admit') ?? null;
+    const admitList = admit === null ? null : admit.split(',');
+    if (admitList !== null && (passKeys === null || admitList.some(address => !/^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(address)))) {
+      refuse('--pass-admit is the comma-separated email addresses a pass must name (proven), with --pass-keys.');
+    }
+    const passCheck = passKeys === null ? null : passChecker({ keys: passKeys, issuer: args.get('pass-issuer') ?? null, audience: args.get('pass-audience') ?? null, admit: admitList });
     const { url, state, server } = await startPlayer({ database, piece, ref, cache, port: Number(args.get('port') ?? 0), budgetBytes: budget === undefined ? null : Number(budget) * 1e6, filesCaller, feedbackDatabase, personHeader, passCheck, runsDatabase });
     if (ref === 'main' && cache.endsWith(`/${piece}/preview-cache`)) {
       const registration = join(cache, 'player.json');
