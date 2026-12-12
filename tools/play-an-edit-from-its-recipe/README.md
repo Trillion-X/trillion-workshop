@@ -84,7 +84,7 @@ The tree:
 - **Checks:** each required check of the version on the screen, with its verdict's status and time.
 - **Comments:** each comment on the piece (the feedback database's seeds that name it), at the time it was made.
 
-Statuses are the runs database's `task_statuses` rows. A run's or a check's state is said by one of their names (`STATUS_OF`). The runs database is read once per answer, in one statement (`RUNS_OF_PIECE_SQL`). An answer is kept for 15 s, and the page asks every 15 s.
+Statuses are the runs database's `task_statuses` rows. A run's or a check's state is said by one of their names (`STATUS_OF`). The runs database is read once per answer, in one statement (`runsOfPieceSql`). An answer is kept for 15 s, and the page asks every 15 s.
 
 A run joins the tree only when a row names it with the piece. `wf_runs` keeps a run's request words, not its input. So an edit run that has not yet made a render or a verdict of the piece is not shown, until the runs record the piece they work on.
 

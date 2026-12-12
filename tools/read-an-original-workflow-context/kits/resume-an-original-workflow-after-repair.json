@@ -1,48 +1,79 @@
 {
-  "draft": true,
-  "start_here": "Say to your AI: \"Resume the original failed parent after its dependency repair without replacing its accepted answer.\" Use the real owner evidence; the worked example is synthetic and must not be submitted as-is.",
+  "drafted_from": "tool row in tools/read-an-original-workflow-context/what-this-tool-does-and-how-to-run-it.json, do-work/resume-run.mjs and test/resume-run.test.mjs (run: node --test tools/read-an-original-workflow-context/test/resume-run.test.mjs gave 8 tests, 8 pass, 0 fail)",
+  "start_here": "Say to your AI: \"The environment of the original run /sample/original-parent is repaired. Resume it after its accepted step audience, which failed later at audience#keep, as ai:actual-successor.\"",
   "lists": [],
-  "no_lists_because": "This adapter uses existing owner records and receipts rather than introducing a list.",
+  "no_lists_because": "It keeps no list: it asks the native workflow host to walk one failed original run again from the answers it already kept.",
   "workflows": [],
   "tools": [
     "tool:resume-an-original-workflow-after-repair",
     "tool:read-an-original-workflow-context"
   ],
   "instructions": [
-    "1. Read original parent context and prove the exact dependency repair, failed step, and current owner permission for standalone continuation.",
-    "2. Verify accepted answer bytes, author, actual Done task claim witness, fresh snapshot and reviewed installed host. Replace every synthetic value with real evidence.",
-    "3. Invoke the authorized fixed adapter once with a stable key; never start a replacement parent or rewrite the accepted answer.",
-    "4. Reconcile unknown receipts and read actual next waiting or failed state; continuation is not approval."
+    "1. Repair the cause first (a program dependency of the host's python). Then read the original run with tool:read-an-original-workflow-context and note the run folder, the accepted step, the failed step name, the claimed task id, the snapshot and the host commit.",
+    "2. Make sure the accepted answer is the one kept in Files (its identity 1f: and 64 hex characters) and that the Done task is still claimed by your actor.",
+    "3. Say the line in start_here. Your AI runs tools:run with tool:resume-an-original-workflow-after-repair, giving run, step, actor, task_id, answer_file, expected_snapshot, expected_host_commit and failed_step. It calls the native show on the same run; no new run, answer or forced task completion happens.",
+    "4. Read outcome, original_preserved and accepted_answer_preserved, and after for the next waiting or failed step. A continued run is not content approval: answer the next step through its own step."
   ],
   "worked_examples": [
     {
-      "title": "Synthetic input contract; not a live run",
-      "ask": "Resume the original failed parent after its dependency repair without replacing its accepted answer.",
+      "title": "A failed parent is walked again through native show and keeps its answer, author and claim",
+      "ask": "I repaired the environment. Continue the original run.",
       "mcp": {
         "server": "{cli}",
         "tool": "do_one_thing_in_my_account",
         "input": {
+          "address": "@tools",
           "method": "tools:run",
           "input": {
             "tool": "tool:resume-an-original-workflow-after-repair",
             "input": {
-              "run": "/example/native-runs/original-run",
-              "step": "edit",
-              "actor": "ai:example-claimant",
-              "task_id": "record:calendar-task:example-edit",
+              "run": "/sample/original-parent",
+              "step": "audience",
+              "actor": "ai:actual-successor",
+              "task_id": "record:calendar-task:step-wf-sample:audience",
               "answer_file": "1f:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-              "expected_snapshot": "1f:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-              "expected_host_commit": "cccccccccccccccccccccccccccccccccccccccc",
+              "expected_snapshot": "1f:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+              "expected_host_commit": "dddddddddddddddddddddddddddddddddddddddd",
+              "failed_step": "audience#keep",
               "computer": {
                 "use-this-computer-as-you": {}
-              },
-              "failed_step": "render"
+              }
             }
-          },
-          "request_key": "replace-with-stable-actual-request-key"
+          }
         }
       },
-      "hands_back": "Unexecuted illustrative input. The actual owner must verify evidence and authority before work; no observed live result is claimed."
+      "given": "From tools/read-an-original-workflow-context/test/resume-run.test.mjs, run on this tree (8 pass, 0 fail), test 'the original top-level failed parent resumes through native show and preserves actual answer, author, claim and original files'. The failed step is audience#keep; the accepted answer's author and the native claim belong to the caller.",
+      "hands_back": "outcome original-run-waiting, original_preserved true and accepted_answer_preserved true, with after.waiting naming the next step (idea). The native calls were build-info, context, show and context, and show was called once with the run folder; no answer, start or --apply call was made."
+    },
+    {
+      "title": "Stale or foreign evidence is refused before the run is walked",
+      "ask": "Resume the run even though someone else answered the step.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "address": "@tools",
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:resume-an-original-workflow-after-repair",
+            "input": {
+              "run": "/sample/original-parent",
+              "step": "audience",
+              "actor": "ai:actual-successor",
+              "task_id": "record:calendar-task:step-wf-sample:audience",
+              "answer_file": "1f:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "expected_snapshot": "1f:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+              "expected_host_commit": "dddddddddddddddddddddddddddddddddddddddd",
+              "failed_step": "audience#keep",
+              "computer": {
+                "use-this-computer-as-you": {}
+              }
+            }
+          }
+        }
+      },
+      "given": "From the same real run: test 'changed snapshot, cancellation, another failed step, stale evidence and an already continued parent never rewalk' and test 'foreign authorship, missing claim hashes and changed canonical task claims cannot authorize a resume' each change one fact and find that show is never called.",
+      "hands_back": "The call is refused (the fixture's errors are thrown, no outcome object) with its reason, and show is called 0 times (shows.length 0). Examples of the reason are a changed snapshot, a cancelled run, another failed step, an answer written by ai:someone-else or a claim that moved); the run is not walked and nothing is written."
     }
   ]
 }

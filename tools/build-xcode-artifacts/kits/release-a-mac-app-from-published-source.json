@@ -1,8 +1,8 @@
 {
-  "draft": true,
-  "start_here": "Say to your AI: \"Plan the existing Mac app release from exact reviewed published engine, app and Workshop commits.\" Use the real owner evidence; the worked example is synthetic and must not be submitted as-is.",
+  "drafted_from": "tool row in tools/build-xcode-artifacts/what-this-tool-does-and-how-to-run-it.json, README.md, build/release-a-mac-app.mjs and test/published-mac-release.test.mjs (run: node --test tools/build-xcode-artifacts/test/published-mac-release.test.mjs gave 11 tests, 9 pass, 2 skipped, 0 fail)",
+  "start_here": "Say to your AI: \"Plan the Mac app release for app commit 1111111111111111111111111111111111111111, engine commit 2222222222222222222222222222222222222222 and Workshop commit 3333333333333333333333333333333333333333 as ai:my-release-ai, and show me what it would read before it builds anything.\"",
   "lists": [],
-  "no_lists_because": "This adapter uses existing owner records and receipts rather than introducing a list.",
+  "no_lists_because": "It keeps no list: it reads three published commits, writes receipt files in its own release folder and starts the native release workflow.",
   "workflows": [
     "workflow:release-a-mac-app-with-apples-own-tools"
   ],
@@ -10,15 +10,15 @@
     "tool:release-a-mac-app-from-published-source"
   ],
   "instructions": [
-    "1. Identify exact published commits, actual registered actor and authorized Mac; replace all synthetic example values.",
-    "2. Run plan first and inspect source and owner readiness; no signing, publication or staging of an unreviewed release.",
-    "3. For an admitted release follow prepare-engine and release through the original native workflow; retain exact inputs and reconcile the original receipt before advancing.",
-    "4. Inspect native accepted check and exact carried engine and product settings before stage; independently verify quiet updater installation and health, not merely staging."
+    "1. Pick the three exact published 40-character commits (app, engine, Workshop) and your registered actor, written ai:NAME. A branch name, a short commit, a command, a script, a path or a secret is refused.",
+    "2. Say the line in start_here. Your AI runs the operation plan first: it reads the sources and the owner's readiness and builds and signs nothing. Then it runs prepare-engine, then release, which calls the native workflow workflow:release-a-mac-app-with-apples-own-tools (a kept native workflow started with wf start, not an item the Workshop offers) with the same commits and actor.",
+    "3. Read the answer: operation, workflow, sources, receipts and run. Use inspect to read a candidate's receipt files at any time; it changes nothing. Use stage only after the native check passed for this exact app and engine; stage hands the checked candidate to the app's quiet updater and never claims installed.",
+    "4. If a call ends uncertain, call again with the identical request: a second call observes the prior attempt instead of building or starting another run."
   ],
   "worked_examples": [
     {
-      "title": "Synthetic input contract; not a live run",
-      "ask": "Plan the existing Mac app release from exact reviewed published engine, app and Workshop commits.",
+      "title": "Plan a release from three exact commits, with nothing built",
+      "ask": "Plan the Mac app release for these three commits and tell me what it would read.",
       "mcp": {
         "server": "{cli}",
         "tool": "do_one_thing_in_my_account",
@@ -28,20 +28,47 @@
             "tool": "tool:release-a-mac-app-from-published-source",
             "input": {
               "operation": "plan",
-              "engine_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-              "app_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-              "workshop_commit": "cccccccccccccccccccccccccccccccccccccccc",
-              "actor": "ai:example-release-actor",
+              "app_commit": "1111111111111111111111111111111111111111",
+              "engine_commit": "2222222222222222222222222222222222222222",
+              "workshop_commit": "3333333333333333333333333333333333333333",
+              "actor": "ai:my-release-ai",
               "computer": {
                 "use-this-computer-as-you": {},
                 "read-processes": {}
               }
             }
-          },
-          "request_key": "replace-with-stable-actual-request-key"
+          }
         }
       },
-      "hands_back": "Unexecuted illustrative input. The actual owner must verify evidence and authority before work; no observed live result is claimed."
+      "given": "From tools/build-xcode-artifacts/test/published-mac-release.test.mjs, run on this tree with node --test (9 pass, 2 skipped, 0 fail). Its request is operation plan with the commits repeated as 40 a, 40 b and 40 c characters, actor ai:test-release and prior_run prior-native-run. The test 'remote input selects exact published commits' accepts that request and refuses every addition (command, script, wf, app_repository, env) and every short or non-hex commit. The live proof, resolving the real sources, is skipped here unless TRILLION_PROVE_MAC_RELEASE_INPUT holds a real request.",
+      "hands_back": "For a plan the answer (from build/release-a-mac-app.mjs) holds operation plan, workflow workflow:release-a-mac-app-with-apples-own-tools, sources (the published commit found for each of app, engine and workshop), work (the release-owned folder), admission (the heavy-work loader path), signing_owner scripts/macos-keychain-state.mjs held-release and installs false; no build, signature or run is made. A request with a branch name such as main, a 39-character commit, an actor like person:jibran or an extra field such as command is refused before anything is read."
+    },
+    {
+      "title": "Inspect reads receipts and changes nothing; another platform is refused before a build",
+      "ask": "Show me what the last release candidate left behind.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:release-a-mac-app-from-published-source",
+            "input": {
+              "operation": "inspect",
+              "app_commit": "1111111111111111111111111111111111111111",
+              "engine_commit": "2222222222222222222222222222222222222222",
+              "workshop_commit": "3333333333333333333333333333333333333333",
+              "actor": "ai:my-release-ai",
+              "computer": {
+                "use-this-computer-as-you": {},
+                "read-processes": {}
+              }
+            }
+          }
+        }
+      },
+      "given": "From the same real run, test 'inspect has no release side effects and a different platform is refused before a build': on a fresh home, platform linux is refused with a message naming macOS, and inspect on darwin returns receipts equal to {} and writes nothing.",
+      "hands_back": "{\"operation\":\"inspect\",\"work\":\"<the release-owned folder>\",\"receipts\":{}} when this candidate has left no receipt files yet. On a computer that is not a Mac the call stops with the macOS refusal before any build."
     }
   ]
 }

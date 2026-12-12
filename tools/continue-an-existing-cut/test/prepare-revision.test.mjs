@@ -1443,3 +1443,18 @@ test('make-a-version branches, applies, keeps and records each correction at onc
   await assert.rejects(makeVersionFromHead({ out: join(at, 'again'), request: { database: 'owner_db', piece: 'thing:owner:piece:ep1', head: '1f:head', run: 'run-1', by: 'tester', corrections: [] } },
     { keeper, merge, toolCall: ['account'] }), /rules_from/);
 });
+
+test('make-a-version with merge false leaves main where it is: the correction is its own version on its try ref (Dec 12 2026)', async t => {
+  const at = opsFolder(t);
+  for (const name of ['one.wav', 'two.wav', 'overlay.mov']) media(at, name, `${name} bytes`);
+  const one = batch(at, [{ op: 'change-framing', span: '03', framing: { layout: 'crop-to-fill', source_crop_px: [560, 0, 608, 1080] }, why: 'Keep the racket in frame.' }]);
+  const calls = [];
+  const merge = async request => { calls.push(request); return { status: 'done', version: `1f:${request.op}-${request.ref ?? request.names?.[0]}` }; };
+  const keeper = { keepBytes: async bytes => makeHashCodeHexFromBytes(bytes) };
+  const answer = await makeVersionFromHead({ out: join(at, 'version'), request: { database: 'owner_db', piece: 'thing:owner:piece:ep1', head: '1f:head', run: 'run-1', by: 'tester',
+    rules_from: ['rules_db'], merge: false, corrections: [{ name: 'framing', operations: one.file }] } }, { keeper, merge, toolCall: ['account'], heldInFiles: heldByFiles });
+  assert.deepEqual(calls.map(call => call.op), ['branch', 'record']);
+  assert.equal(answer.ref, 'try/framing');
+  assert.equal(answer.version, '1f:record-try/framing');
+  assert.equal(answer.status, 'versions_made_on_try_refs');
+});
