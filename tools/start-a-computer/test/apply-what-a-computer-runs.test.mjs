@@ -1448,6 +1448,38 @@ const engineBuild = {
   wf_blake3: 'd6bb72c3a2d37e08bf557f60918cf7acde1201493669ab23c888c3f38181f1b6', wf_sha256: '3c5bf54714cfe0bbd730ac9b9f309e7ad9a4ea5b48c4a5867b7afc686667fd43',
 };
 
+test('the actual apply restores the prior engine identity after a later unit boot check fails', async () => {
+  const prior={...runs,engine_build:engineBuild};
+  const candidate={...prior,engine_build:{...engineBuild,wf_revision:'a'.repeat(40),wf_sha256:'b'.repeat(64)},units:prior.units.map(unit=>({...unit,description:'changed fixture',check_command:'false'}))};
+  const original=Object.fromEntries(renderWhatItRuns(prior).map(({path,text})=>[path,text]));
+  const live={...original}, base=computer(live), sent=[];
+  let binary=engineBuild.wf_sha256;
+  const run=async(m,command,input)=>{
+    sent.push(command);
+    if(command.startsWith("docker exec 'trillion-engine-engine-1' 'sha256sum'")) return `${binary}  /usr/local/bin/wf\n`;
+    const copy=command.match(/^cp -p '([^']+)' '([^']+)'$/);
+    if(copy){live[copy[2]]=live[copy[1]];return '';}
+    const put=command.match(/^mv -f '([^']+)' '([^']+)'$/);
+    if(put){live[put[2]]=live[put[1]];delete live[put[1]];return '';}
+    const write=command.match(/mv -f "\$t" '([^']+)'$/);
+    if(write){live[write[1]]=input;return '';}
+    if(command.startsWith("'sh' '-c'")&&command.includes('docker compose up -d --build')){
+      binary=live['/opt/app/trillion-engine/docker-compose.override.yml'].includes('a'.repeat(40))?'b'.repeat(64):engineBuild.wf_sha256;
+      assert.ok(command.includes(binary),'each build checks the bytes its active Compose file selects');return '';
+    }
+    if(command==='false')throw Object.assign(new Error('forced downstream unit failure'),{code:3});
+    return base.run(m,command,input);
+  };
+  let failure;
+  try{await applyWhatItRuns(machine,candidate,run,{}, {wait:async()=>{}});}catch(error){failure=error;}
+  assert.ok(failure?.apply_checked?.length);assert.equal(failure.rolled_back.failed,undefined);
+  assert.equal(failure.put_back,true);assert.equal(binary,engineBuild.wf_sha256);
+  assert.equal(live['/opt/app/trillion-engine/docker-compose.override.yml'],original['/opt/app/trillion-engine/docker-compose.override.yml']);
+  assert.equal(live['/etc/systemd/system/example-place.service'],original['/etc/systemd/system/example-place.service']);
+  assert.equal(sent.filter(command=>command.startsWith("'sh' '-c'")&&command.includes('docker compose up -d --build')).length,2);
+  assert.ok(sent.findIndex(command=>command.startsWith('docker exec '))<sent.findIndex(command=>command.startsWith('cp -p ')),'the old binary was read before the first write');
+});
+
 test('the row\'s engine_build renders the compose override that gives the image its build arguments, and a build with a check', () => {
   const file = renderWhatItRuns({ ...runs, engine_build: engineBuild }).find(({ path }) => path.endsWith('docker-compose.override.yml'));
   assert.equal(file.path, '/opt/app/trillion-engine/docker-compose.override.yml');
@@ -1565,7 +1597,7 @@ test('a build whose container does not hold the row\'s value fails the apply, an
 // The `then` of the override, run for real in a folder with a Dockerfile and a stand-in `docker`: the Dockerfile copy it builds from
 // holds no default for the row's arguments, and an argument the Dockerfile does not declare stops it before any build.
 const runThen = (dockerfile, build = engineBuild) => {
-  const folder = mkdtempSync(join(tmpdir(), 'engine-build-'));
+  const folder = mkdtempSync('/tmp/engine-build-');
   const bin = join(folder, 'bin'), log = join(folder, 'docker.log'), checkout = join(folder, 'checkout');
   mkdirSync(bin); mkdirSync(checkout);
   writeFileSync(join(checkout, 'Dockerfile'), dockerfile);

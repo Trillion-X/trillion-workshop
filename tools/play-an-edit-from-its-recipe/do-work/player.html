@@ -178,6 +178,115 @@ function exportAction({ piece, head }) {
   return action;
 }
 
+// Following a head is a media handoff, not a plan assignment. No new comment can name a pending picture. A newer event
+// supersedes an older fetch/load, and every overlapping handoff keeps the last displayed playback position. Only after
+// metadata and seek restoration does commit publish the new plan/head. An already composed comment keeps its own target.
+function followHeads({ main, head, read, preview, commit, availability, landed }) {
+  let displayed = head, changing = false, sourceChanged = false, generation = 0, position = 0, playing = false;
+  const waitFor = kind => {
+    let stop;
+    const promise = new Promise((resolve, reject) => {
+      const done = () => { stop(); resolve(); };
+      const failed = () => { stop(); reject(new Error(main.error?.message ?? 'The video could not be loaded.')); };
+      stop = () => { main.removeEventListener(kind, done); main.removeEventListener('error', failed); };
+      main.addEventListener(kind, done); main.addEventListener('error', failed);
+    });
+    return { promise, stop: () => stop() };
+  };
+  return {
+    version: () => changing ? null : displayed,
+    async change(event) {
+      if (event.head === displayed && !changing) return;
+      if (!changing) { position = main.currentTime; playing = !main.paused; sourceChanged = false; }
+      const mine = ++generation;
+      changing = true; availability();
+      try {
+        const next = await read();
+        if (mine !== generation) return;
+        const loaded = waitFor('loadedmetadata');
+        try { sourceChanged = true; main.src = preview(next.head); await loaded.promise; } finally { loaded.stop(); }
+        if (mine !== generation) return;
+        const moved = waitFor('seeked');
+        try {
+          main.currentTime = Math.min(position, Math.max(0, main.duration - 0.05));
+          if (main.seeking) await moved.promise;
+        } finally { moved.stop(); }
+        if (mine !== generation) return;
+        commit(next);
+        displayed = next.head; changing = false; sourceChanged = false;
+        availability();
+        if (playing) main.play().catch(() => {});
+        landed({ head: displayed, server_at: event.at });
+      } catch (error) {
+        // A failed fetch before touching the picture leaves the old displayed target valid. After changing src, no
+        // picture is certified until a later successful handoff; do not relabel the loading/error frame as the old head.
+        if (mine === generation) { changing = sourceChanged; availability(); }
+      }
+    },
+  };
+}
+
+// One comment keeps the target the person was viewing when they began it. A newer head may arrive while they type; it
+// never changes that target. Once a send has an unknown result, its words and client id are kept together for the retry.
+// The server checks that an existing id means the same payload before acknowledging it. A lost response is not a refusal.
+async function enableComments({ main, piece, ref, version }) {
+  const comment = $('comment'), say = $('say'), words = $('words'), form = say.querySelector('form');
+  const send = form.querySelector('button[type="submit"]');
+  if (!(await fetch('feedback.json').then(answer => answer.json()).catch(() => ({}))).on) return;
+  comment.hidden = false;
+  let target = null, pending = null, sending = false;
+  const showing = (state, spoken) => { comment.dataset.state = state; comment.setAttribute('aria-label', spoken); };
+  const refresh = () => {
+    comment.disabled = sending || (!target && !version());
+    if (!sending && !target && !version()) comment.setAttribute('aria-label', 'The video is updating.');
+    else if (comment.getAttribute('aria-label') === 'The video is updating.') comment.setAttribute('aria-label', 'Comment on this moment');
+  };
+  comment.addEventListener('click', () => {
+    if (sending) return;
+    const displayed = version();
+    if (!target && !displayed) { refresh(); return; }
+    main.pause();
+    target ??= Object.freeze({ piece, ref, version: displayed, seconds: main.currentTime });
+    words.readOnly = Boolean(pending);
+    if (pending) words.value = pending.words;
+    send.setAttribute('aria-label', pending ? 'Retry saving this comment' : 'Send');
+    showing('ready', pending ? 'Retry saving this comment' : 'Comment on this moment');
+    say.showModal();
+    words.focus();
+  });
+  say.addEventListener('close', () => { if (!pending && !words.value.trim()) { target = null; refresh(); } });
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (sending) return;
+    const typed = words.value.trim();
+    if (!typed && !pending) { target = null; say.close(); return; }
+    if (!target) return;
+    if (pending && typed !== pending.words) {
+      words.value = pending.words;
+      showing('failed', 'The earlier comment is still being confirmed. Retry its original words.');
+      return;
+    }
+    pending ??= Object.freeze({ client_id: crypto.randomUUID(), ...target, words: typed });
+    const submitted = pending;
+    sending = true; comment.disabled = true; words.readOnly = true; send.disabled = true;
+    say.close();
+    showing('busy', 'Sending the comment');
+    try {
+      const sent = await fetch('feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(submitted) });
+      const answer = await sent.json();
+      if (!sent.ok) throw new Error(answer.error ?? `the server answered ${sent.status}`);
+      if (answer.id !== `review:${submitted.client_id}` || typeof answer.kept_at !== 'string' || !answer.kept_at) throw new Error('the reply did not confirm this comment');
+      pending = null; target = null; words.value = ''; words.readOnly = false;
+      showing('kept', 'The comment was kept');
+      window.__comment = answer;
+    } catch (error) {
+      showing('failed', `The comment has not been confirmed. Retry the same comment: ${error.message}`);
+    } finally { sending = false; send.disabled = false; refresh(); }
+  });
+  refresh();
+  return { refresh };
+}
+
 // Home: every piece at once. Each tile plays the preview already made for its main head, muted and looping, while it is on the screen.
 async function home() {
   $('home').hidden = false;
@@ -326,57 +435,21 @@ async function full() {
 
   // A new head arrives over server-sent events: the page swaps to it and keeps its play position and its play or pause. A final
   // is not a head that moves, and following one would load (and might render) the head, so a final's page does not follow.
-  let shownHead = plan.head;
-  if (!finalVideo) new EventSource(at('events')).addEventListener('head', async event => {
-    const landed = JSON.parse(event.data);
-    if (landed.head === shownHead) return;
-    const position = main.currentTime, playing = !main.paused;
-    plan = await (await fetch(at('plan.json'))).json();
-    shownHead = plan.head;
-    main.src = at('preview.mp4', `head=${encodeURIComponent(plan.head)}`);
-    await new Promise(done => main.addEventListener('loadedmetadata', done, { once: true }));
-    total = main.duration;
-    scrub.max = String(Math.round(total * 1000));
-    drawLayers();
-    main.currentTime = Math.min(position, Math.max(0, total - 0.05));
-    await new Promise(done => { if (!main.seeking) done(); else main.addEventListener('seeked', done, { once: true }); });
-    if (playing) main.play().catch(() => {});
-    showExport();
-    showMaking();
-    window.__landed = { head: plan.head, at: performance.timeOrigin + performance.now(), server_at: landed.at };
+  let comments = null, unmountStages = null;
+  const following = followHeads({
+    main, head: plan.head,
+    read: async () => { const response = await fetch(at('plan.json')); if (!response.ok) throw new Error(String(response.status)); return response.json(); },
+    preview: head => at('preview.mp4', `head=${encodeURIComponent(head)}`),
+    commit: next => { plan = next; total = main.duration; scrub.max = String(Math.round(total * 1000)); drawLayers(); showExport(); showMaking(); },
+    availability: () => comments?.refresh(),
+    landed: detail => { window.__landed = { ...detail, at: performance.timeOrigin + performance.now() }; },
   });
+  if (!finalVideo) new EventSource(at('events')).addEventListener('head', event => following.change(JSON.parse(event.data)));
 
   // Comment: the icon pauses the video and opens the sheet at that second; Send keeps the words as a seed with the piece, the
   // version on the screen and that second. The person is the one the front door signed in, which the server reads itself.
-  const comment = $('comment'), say = $('say'), words = $('words');
-  if ((await fetch('feedback.json').then(answer => answer.json()).catch(() => ({}))).on) {
-    comment.hidden = false;
-    let moment = 0;
-    const showing = (state, spoken) => { comment.dataset.state = state; comment.setAttribute('aria-label', spoken); };
-    comment.addEventListener('click', () => {
-      main.pause();
-      moment = main.currentTime;
-      showing('ready', 'Comment on this moment');
-      say.showModal();
-      words.focus();
-    });
-    say.querySelector('form').addEventListener('submit', async event => {
-      event.preventDefault();
-      const typed = words.value.trim();
-      if (!typed) { say.close(); return; }
-      say.close();
-      showing('busy', 'Sending the comment');
-      try {
-        const sent = await fetch('feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
-          client_id: crypto.randomUUID(), piece, ref: named.ref ?? 'main', version: plan.head, seconds: moment, words: typed }) });
-        const answer = await sent.json();
-        if (!sent.ok) throw new Error(answer.error ?? `the server answered ${sent.status}`);
-        words.value = '';
-        showing('kept', 'The comment was kept');
-        window.__comment = answer;
-      } catch (error) { showing('failed', `The comment was not kept: ${error.message}`); }
-    });
-  }
+  const say = $('say');
+  comments = await enableComments({ main, piece, ref: named.ref ?? 'main', version: following.version });
 
   const toggle = () => { if (main.paused) { if (main.ended) main.currentTime = 0; main.play().catch(() => {}); } else main.pause(); };
   playButton.addEventListener('click', toggle);
@@ -392,7 +465,6 @@ async function full() {
   });
   // The comments made on this version at a second, as marks on the scrub bar; and the stages of the piece's making under the
   // video, drawn by the task page's own mount (window.mountStages, pages/stages.js) over /stages.json.
-  let unmountStages = null;
   async function showMaking() {
     unmountStages?.();
     unmountStages = window.mountStages?.($('stages-view'), { dataUrl: at('stages.json', `version=${encodeURIComponent(plan.head)}`), seenKey: `stages-${piece}`, intervalMs: 15000 }) ?? null;
@@ -417,3 +489,4 @@ if (named.piece || named.ref) await full(); else await home();
 </script>
 </body>
 </html>
+

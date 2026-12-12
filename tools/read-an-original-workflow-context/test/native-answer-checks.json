@@ -1,0 +1,59 @@
+{
+  "steps": [
+    {
+      "id": "locked-node-dependencies",
+      "run": [
+        "npm",
+        "ci",
+        "--ignore-scripts",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "seconds": 600
+    },
+    {
+      "id": "configured-isolated-python",
+      "run": [
+        "node",
+        "--test",
+        "--test-reporter=tap",
+        "--test-reporter-destination={out}/configured-python.tap",
+        "tools/read-an-original-workflow-context/test/configured-native-runtime-live.test.mjs"
+      ],
+      "seconds": 120
+    },
+    {
+      "id": "published-answer-layout",
+      "run": [
+        "node",
+        "--test",
+        "--test-reporter=tap",
+        "--test-reporter-destination={out}/packaged-answer.tap",
+        "tools/read-an-original-workflow-context/test/packaged-answer.test.mjs"
+      ],
+      "seconds": 240
+    },
+    {
+      "id": "typed-original-answer",
+      "run": [
+        "node",
+        "--test",
+        "tools/read-an-original-workflow-context/test/answer-step.test.mjs",
+        "tools/read-an-original-workflow-context/test/configured-native-runtime.test.mjs",
+        "tools/read-an-original-workflow-context/test/resume-run.test.mjs"
+      ],
+      "seconds": 120
+    },
+    {
+      "id": "original-read-only-context",
+      "run": [
+        "node",
+        "--test",
+        "--test-reporter=tap",
+        "--test-reporter-destination={out}/original-context.tap",
+        "tools/read-an-original-workflow-context/test/adapter.test.mjs"
+      ],
+      "seconds": 120
+    }
+  ]
+}

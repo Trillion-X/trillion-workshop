@@ -3,13 +3,14 @@
 	# holds only its session cookie, so the sign-in's own loopback listener (signed_in_pass_door, at signed_in_pass_path:
 	# better-auth-official internal-verify.mjs) turns the cookie into the person's pass, which goes on to the engine in
 	# Authorization and never back to the browser; a request with no session is refused there with 401, given to the browser.
+	# The trailing ? clears the query on the auth request. The destination still receives the original query.
 	@engine_signed_in {
 		method GET HEAD
 		path {engine_signed_in_paths}
 	}
 	handle @engine_signed_in {
 		forward_auth {signed_in_pass_door} {
-			uri {signed_in_pass_path}
+			uri {signed_in_pass_path}?
 			copy_headers Authorization
 		}
 		{engine_proxy}
@@ -22,7 +23,7 @@
 	redir {signed_in_program_path} {signed_in_program_path}/ 308
 	handle_path {signed_in_program_path}/* {
 		forward_auth {signed_in_pass_door} {
-			uri {signed_in_pass_path}
+			uri {signed_in_pass_path}?
 			copy_headers Authorization
 		}
 		reverse_proxy {signed_in_program_origin} {

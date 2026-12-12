@@ -56,7 +56,8 @@ One server serves every piece. Each piece reads Files under its own label (`--fi
 
 Started with `--feedback-database DB --person-header NAME`, the full view shows one more icon, a speech bubble. It pauses the video and opens a sheet with a box for the words and a send icon. Send posts `POST /feedback` `{client_id, piece, ref, version, seconds, words}`. The server keeps it as one row of DB's `seeds` table (`FEEDBACK_SQL`): the same table and columns the shared composer keeps a message in (messages-screen `send-to-seeds.json`) and a chat message is kept in. Whatever acts on seeds takes it from there; this tool routes nothing.
 
-- `id` is `review:<client_id>`. The page makes one client id for each comment, so the same comment sent again answers the row already held.
+- `id` is `review:<client_id>`. The page captures the viewed version, ref and playback moment when the comment begins. A newer head cannot rebind the draft. Once submitted, a comment keeps one client id and an immutable payload through an uncertain response; retry sends those same bytes, with the words read-only until the original request is confirmed. A second submit while delivery is active starts nothing. The page accepts only an acknowledgment of that exact comment id.
+- The server acknowledges an existing id only when the words, target and signed-in person match. The later received time and proxy host do not change that meaning. A different payload under an existing id returns 409 and changes no seed; an incomplete storage acknowledgment returns 502 and remains uncertain. This is the same seeds owner and existing atomic insert, with no new feedback store.
 - `came_from` is `{source: "review-player", channel: "web", sender, at, thing, piece, ref, version, seconds, host}`. `version` is the version on the screen and `seconds` the moment the icon was pressed.
 - `sender` is the value of the header NAME, which the front door sets after sign-in. It is never read from the body. A request without it is answered 401 and keeps nothing. The server listens on this computer only (127.0.0.1), so that header can come from nowhere but the front door in front of it.
 - Without both options, `/feedback` answers 404, `/feedback.json` answers `{on: false}` and the icon stays hidden.
@@ -174,3 +175,4 @@ The dry run, on the forehand short (Dec 9 2026): out-28 against out-30 named the
 The preview:
 
 On the v25 and v26 edits of the Ethos forehand short (Dec 9 2026): v26 previewed with 5 of 12 segments rendered; the page played all 35.2 seconds with no backward jump and no frame gap over 35 ms; the sound matched the real v25 cut's within 10 ms at each onset and within 0.1 dB at seven windows.
+

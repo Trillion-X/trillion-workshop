@@ -1,0 +1,30 @@
+{
+  "_what": "The existing Trillion Mac release places on this connected Mac, resolved relative to its actual home. Callers select only reviewed source commits, never these executable or repository paths. No username is embedded.",
+  "app": {
+    "home": "dev/trillion-apps",
+    "repository": "Trillion-X/trillion-apps",
+    "clone": "trillion-apps"
+  },
+  "engine": {
+    "home": "dev/trillion-x",
+    "repository": "Trillion-X/trillion-x",
+    "clone": "trillion-x"
+  },
+  "workshop": {
+    "home": "dev/trillion-workshop",
+    "repository": "Trillion-X/trillion-workshop",
+    "clone": "trillion-workshop"
+  },
+  "work": "Library/Developer/Trillion/published-mac-release",
+  "builder": "Library/Developer/Trillion/build-from-main",
+  "admission": "dev/ai-command-center/.claude/hooks/native-heavy-work.py",
+  "wf": ".local/bin/wf",
+  "wf_config": ".local/bin/wf.json",
+  "scheme": "TrillionMac",
+  "lane": "tools/build-xcode-artifacts/fastlane",
+  "expect_entitlements": {
+    "Contents/Helpers/trillion": [
+      "com.apple.security.cs.allow-unsigned-executable-memory"
+    ]
+  }
+}
