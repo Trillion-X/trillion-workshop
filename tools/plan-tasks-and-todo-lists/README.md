@@ -53,7 +53,7 @@ A task's steps are not a gate. Steps and the time slices a task is planned into 
 
 ## Taking an existing task with large evidence
 
-`tool:take-a-stored-task` takes `{ database, as, id, claim_key }` on the person's computer. Its full-computer grant uses the already configured local SQL reader; callers cannot choose a reader, SQL text, credential, record bytes, or an `acting_for` alias. The engine supplies the installed Workshop source tree.
+`tool:move-a-stored-task` moves one stored task (`action` is any action of task-moves.json, `take` when absent): `{ database, as, id, claim_key, action, ...the move's fields }` on the person's computer. Its full-computer grant uses the already configured local SQL reader; callers cannot choose a reader, SQL text, credential, record bytes, or an `acting_for` alias. The engine supplies the installed Workshop source tree.
 
 The existing `readFor` and `recordsInTables` owners read the complete task and actual registered actor. The existing `takeATask` function runs in the same process, and `runTaskMove` keeps its full-record conditional write with both original-task and actor guards. The original before/after records are recorded in the existing `task_changes` history in that same database statement. There is no second task store or replacement claim rule.
 
