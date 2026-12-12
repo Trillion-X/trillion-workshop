@@ -740,3 +740,280 @@ test('acceptance correction refuses drift without altering the definition',()=>{
  assert.throws(()=>correctedDefinition(changed,acceptanceRule),/step_changed/);
  assert.deepEqual(changed,saved);
 });
+
+
+/* Exact live deterministic check steps read 2026-12-12. The fixed route must execute
+ * the same checked-in program, with stdin unchanged and no retired path fallback. */
+import {fileURLToPath as installedCheckURLToPath} from 'node:url';
+const installedCheckRoot=installedCheckURLToPath(new URL('../../../',import.meta.url));
+const installedCheckFixtures=[
+  {
+    "recipe": "workflow:judge-script-coverage",
+    "path": "tools/judge-script-coverage/do-work/judge_script_coverage.py",
+    "step": {
+      "config": {
+        "context": {
+          "step_id": "align",
+          "title": "Each script line matched to its best take and measured: words in order, dropped, added, restarts, fillers, pause, pace"
+        },
+        "input": {
+          "argv": [
+            "-I",
+            "/Users/brianakhtar/.trillion/places/trillion-workshop/tools/judge-script-coverage/do-work/judge_script_coverage.py"
+          ],
+          "do": "Match every script line to the words the recordings hold and measure each take (deterministic).",
+          "stdin": {
+            "$kind": "binding",
+            "resolve_nested_bindings": true,
+            "select": {
+              "from": "literal",
+              "value": 0
+            },
+            "transform": [
+              {
+                "args": {
+                  "values": [
+                    {
+                      "examples": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "read-takes",
+                          "path": "output.examples"
+                        }
+                      },
+                      "lines": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "read-takes",
+                          "path": "output.lines"
+                        }
+                      },
+                      "mode": "align",
+                      "recordings": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "read-takes",
+                          "path": "output.recordings"
+                        }
+                      },
+                      "rubric": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "read-takes",
+                          "path": "output.rubric"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "op": "op:core.coalesce"
+              }
+            ]
+          },
+          "submit": {
+            "required": [
+              "passed",
+              "rows"
+            ],
+            "type": "object"
+          }
+        },
+        "name": "python3"
+      },
+      "id": "align",
+      "kind": "ask"
+    }
+  },
+  {
+    "recipe": "workflow:judge-script-coverage",
+    "path": "tools/judge-script-coverage/do-work/judge_script_coverage.py",
+    "step": {
+      "config": {
+        "context": {
+          "step_id": "verdicts",
+          "title": "Per line: good take, redo or missing; the card lists the redo and missing lines in script order"
+        },
+        "input": {
+          "argv": [
+            "-I",
+            "/Users/brianakhtar/.trillion/places/trillion-workshop/tools/judge-script-coverage/do-work/judge_script_coverage.py"
+          ],
+          "do": "Fold the delivery verdicts into the per-line rows and make the re-record card (deterministic).",
+          "stdin": {
+            "$kind": "binding",
+            "resolve_nested_bindings": true,
+            "select": {
+              "from": "literal",
+              "value": 0
+            },
+            "transform": [
+              {
+                "args": {
+                  "values": [
+                    {
+                      "aligned": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "align",
+                          "path": "output"
+                        }
+                      },
+                      "mode": "verdicts",
+                      "model": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "judge-delivery",
+                          "path": "output"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "op": "op:core.coalesce"
+              }
+            ]
+          },
+          "submit": {
+            "required": [
+              "passed",
+              "rows",
+              "card",
+              "clone",
+              "counts"
+            ],
+            "type": "object"
+          }
+        },
+        "name": "python3"
+      },
+      "id": "verdicts",
+      "kind": "ask"
+    }
+  },
+  {
+    "recipe": "workflow:make-one-piece-of-content-from-audience-to-publish",
+    "path": "tools/check-a-script-teaches-one-topic/do-work/check_a_script_teaches_one_topic.py",
+    "step": {
+      "config": {
+        "context": {
+          "step_id": "script#one-topic",
+          "title": "The piece teaches one topic, the one format#answer marks 'this'"
+        },
+        "input": {
+          "argv": [
+            "-I",
+            "/Users/brianakhtar/.trillion/places/trillion-workshop/tools/check-a-script-teaches-one-topic/do-work/check_a_script_teaches_one_topic.py"
+          ],
+          "do": "Check that the script teaches exactly one topic: the one format#answer's topics marks piece 'this', named by the script and by every beat. Runs tool:check-a-script-teaches-one-topic (Workshop 52b4df8f2, placed) directly on this computer; no AI turn.",
+          "name": "python3",
+          "stdin": {
+            "$kind": "binding",
+            "resolve_nested_bindings": true,
+            "select": {
+              "from": "literal",
+              "value": 0
+            },
+            "transform": [
+              {
+                "args": {
+                  "values": [
+                    {
+                      "answer": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "script#answer",
+                          "path": "output"
+                        }
+                      },
+                      "format": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "format#answer",
+                          "path": "output"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "op": "op:core.coalesce"
+              }
+            ]
+          },
+          "submit": {
+            "properties": {
+              "beats": {
+                "type": "integer"
+              },
+              "problems": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "topic": {},
+              "topics": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "problems"
+            ],
+            "type": "object"
+          }
+        },
+        "name": "python3"
+      },
+      "id": "script#one-topic",
+      "kind": "ask"
+    }
+  }
+];
+for(const [recipe,ruleName] of [["workflow:judge-script-coverage","script-coverage-checks-use-installed-workshop"],["workflow:make-one-piece-of-content-from-audience-to-publish","one-topic-check-uses-installed-workshop"]]){
+ const rule=correction(ruleName);
+ const rows=installedCheckFixtures.filter(x=>x.recipe===recipe);
+ const before={steps:rows.map(x=>structuredClone(x.step)),edges:[]};
+ const {definition}=correctedDefinition(before,rule);
+ test(ruleName+' preserves every input binding and check result schema',()=>{
+   for(const [i,row] of rows.entries()){
+     const actual=definition.steps[i], expected=structuredClone(row.step);
+     expected.config.name='sh';
+     expected.config.input.argv=actual.config.input.argv;
+     if(Object.hasOwn(expected.config.input,'name'))expected.config.input.name='sh';
+     assert.deepEqual(actual,expected);
+     assert.equal(hash(actual),rule.steps[i].corrected_step_sha256);
+     assert.ok(!JSON.stringify(actual.config.input.argv).includes('/.trillion/places/'));
+   }
+   assert.equal(correctedDefinition(definition,rule).changed,false);
+   const drift=structuredClone(before);drift.steps[0].config.input.do+=' changed';
+   assert.throws(()=>correctedDefinition(drift,rule),/step_changed/);
+ });
+ for(const [i,row] of rows.entries()){
+   const step=definition.steps[i];
+   const good={answer:{topic:'timing',beats:[{id:'a',topic:'timing'}]},format:{topics:[{topic:'timing',piece:'this'}]}};
+   const bad={answer:{topic:'timing',beats:[{id:'a',topic:'power'}]},format:good.format};
+   const inputs=row.step.id==='align'?[{mode:'align',lines:[{id:'a',text:'hello world'}],recordings:[{identity:'fixture',words:[{text:'hello',start:0,end:.4},{text:'world',start:.4,end:.8}]}]},{mode:'align',lines:[],recordings:[]}]:row.step.id==='verdicts'?[{mode:'verdicts',aligned:{rows:[{id:'a',say:'hello',verdict:'judge'}]},model:{verdicts:[{id:'a',verdict:'pass'}]}},{mode:'verdicts',aligned:{rows:[]}}]:[good,bad];
+   const invoke=(env,input)=>spawnSync(step.config.name,step.config.input.argv,{env,input:JSON.stringify(input),encoding:'utf8',timeout:10000});
+   test(row.step.id+' installed route returns identical actual checker results',()=>{
+     for(const input of inputs){
+       const expected=spawnSync('python3',['-I',installedCheckRoot+row.path],{input:JSON.stringify(input),encoding:'utf8',timeout:10000});
+       const actual=invoke({...process.env,WF_WORKSHOP_PLACE:installedCheckRoot},input);
+       assert.equal(expected.status,0,expected.stderr);
+       assert.equal(actual.status,0,actual.stderr);
+       assert.deepEqual(JSON.parse(actual.stdout),JSON.parse(expected.stdout));
+     }
+   });
+   test(row.step.id+' refuses absent or unavailable installed Workshop',()=>{
+     const env={...process.env};delete env.WF_WORKSHOP_PLACE;
+     assert.notEqual(invoke(env,inputs[0]).status,0);
+     assert.notEqual(invoke({...env,WF_WORKSHOP_PLACE:'/no-such-preserve-verify-workshop'},inputs[0]).status,0);
+   });
+ }
+}
