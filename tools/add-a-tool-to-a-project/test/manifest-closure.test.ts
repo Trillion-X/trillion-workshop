@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { add } from '../do-work/add.ts';
-import { manifestRequestsIn } from '../../move-code-between-trees/read-data/manifest-requests.mjs';
+import { manifestRequestsIn, omittedInheritedWorkspace, omittedWorkspaceManifest } from '../../move-code-between-trees/read-data/manifest-requests.mjs';
 import { emptyProject, makeRepo, makeRegistry, standInTool } from './fixtures.ts';
 
 const crate=(name,body='')=>`[package]\nname="${name}"\nversion="0.1.0"\nedition="2021"\n${body}\n`;
@@ -491,4 +491,18 @@ test('selected Cargo build roots retain their exact pinned lock without requirin
     assert.equal(existsSync(join(project,'root','unrelated.txt')),false);
     assert.deepEqual((await add(complete)).added,[]);
   }
+});
+
+test('the existing workspace reader remains loadable and preserves its scope during the pinned-reader transition', () => {
+  const file='member/Cargo.toml';
+  const member=crate('member');
+  const inherited='[package]\nname="member"\nversion.workspace=true\n';
+  const workspace='[workspace]\nmembers=["member"]\n[workspace.package]\nversion="0.1.0"\n';
+  const paths=new Set(['Cargo.toml',file]);
+  const omitted=()=>undefined;
+  assert.equal(omittedInheritedWorkspace(file,member,paths,omitted),undefined);
+  assert.equal(omittedInheritedWorkspace(file,inherited,paths,omitted),'Cargo.toml');
+  assert.equal(omittedInheritedWorkspace(file,inherited,paths,p=>p==='Cargo.toml'?workspace:undefined),undefined);
+  assert.equal(omittedWorkspaceManifest(file,member,paths,omitted,p=>p==='Cargo.toml'?workspace:undefined),'Cargo.toml');
+  assert.equal(omittedWorkspaceManifest(file,member,paths,omitted,p=>p==='Cargo.toml'?crate('unrelated'):undefined),undefined);
 });
