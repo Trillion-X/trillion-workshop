@@ -18,7 +18,7 @@
         "--test",
         "--test-reporter=tap",
         "--test-reporter-destination={out}/stored-task-claim.tap",
-        "tools/plan-tasks-and-todo-lists/test/take-a-stored-task.test.mjs",
+        "tools/plan-tasks-and-todo-lists/test/move-a-stored-task.test.mjs",
         "tools/plan-tasks-and-todo-lists/test/run-a-task-move.test.mjs",
         "tools/plan-tasks-and-todo-lists/test/records-in-tables.test.mjs"
       ],

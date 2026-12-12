@@ -283,7 +283,7 @@ Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `no
 | `pin-files-by-content` | `tool:check-prose-against-its-writing-rules`, `tool:check-quotes-against-their-source-bytes`, `tool:pin-files-by-content` |
 | `plan-a-pieces-disclosure-and-end-screen` | `tool:plan-a-pieces-disclosure-and-end-screen` |
 | `plan-my-time` | `tool:plan-my-time` |
-| `plan-tasks-and-todo-lists` | `tool:change-a-task`, `tool:finish-a-task`, `tool:give-a-task`, `tool:see-tasks`, `tool:see-who-can-take-work`, `tool:sort-mail-into-built-in-task-lists`, `tool:take-a-stored-task`, `tool:take-a-task` |
+| `plan-tasks-and-todo-lists` | `tool:change-a-task`, `tool:finish-a-task`, `tool:give-a-task`, `tool:move-a-stored-task`, `tool:see-tasks`, `tool:see-who-can-take-work`, `tool:sort-mail-into-built-in-task-lists`, `tool:take-a-task` |
 | `plan-trips` | `tool:measure-a-checklist`, `tool:rank-open-trip-things` |
 | `play-an-edit-from-its-recipe` | `tool:play-an-edit-from-its-recipe`, `tool:preview-an-edit-by-its-changed-segments` |
 | `pointillist-film` | `tool:render-a-pointillist-frame`, `tool:render-a-pointillist-target-animation`, `tool:render-pointillist-frames-over-time` |
