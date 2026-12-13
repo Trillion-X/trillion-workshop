@@ -209,7 +209,13 @@ test('only the taker finishes or fails a task, with a result and a check; anyone
   } finally { await fake.close(); }
 });
 
-test('a taker gives a task back or says what blocks it; another AI may give back or take one held past the stale time', async () => {
+// The stale-take time a take of whatever is next uses: the taken_minutes value of the In progress take row.
+const staleMinutes = () => {
+  const find = node => node.field === 'taken_minutes' ? node.params.value : (node.rules ?? []).map(find).find(value => value !== undefined);
+  return find(RULES.transitions.find(edge => edge.action === 'take' && edge.from === 'In progress').when);
+};
+
+test('a taker gives a task back or says what blocks it; a take of whatever is next takes only work held past the stale time, and a take naming the task takes it at any age', async () => {
   const { fake, store } = await account();
   const id = `${TASK}inbox`;
   try {
@@ -221,8 +227,7 @@ test('a taker gives a task back or says what blocks it; another AI may give back
     await move({ input: { as: 'ai:north', id, action: 'unstuck' } }, { store: store(), now: at(3) });
     assert.equal('stuck' in task(fake, id), false);
 
-    await assert.rejects(move({ input: { as: 'ai:south', id, action: 'release' } }, { store: store(), now: at(60) }), /does not hold for ai:south/);
-    assert.equal((await take({ input: { as: 'ai:south' } }, { store: store(), now: at(60) })).taken, null, 'a fresh take is not taken over');
+    assert.equal((await take({ input: { as: 'ai:south' } }, { store: store(), now: at(60) })).taken, null, 'a take of whatever is next never pulls live work from its holder');
     const back = await move({ input: { as: 'ai:north', id, action: 'release', because: 'Out of time' } }, { store: store(), now: at(61) });
     assert.equal(back.to, 'To do');
     assert.deepEqual(task(fake, id).released, { by: 'ai:north', at: '2026-11-01T21:01:00.000Z', words: 'Out of time' });
@@ -231,11 +236,17 @@ test('a taker gives a task back or says what blocks it; another AI may give back
     const retaken = await take({ input: { as: 'ai:north' } }, { store: store(), now: at(62) });
     assert.equal(retaken.taken.id, id);
     assert.equal('released' in task(fake, id), false, 'a new take clears the earlier give-back');
-    const stale = 62 + RULES.transitions.find(edge => edge.action === 'take' && edge.from === 'In progress').when.rules[1].params.value;
+    const stale = 62 + staleMinutes();
     const takenOver = await take({ input: { as: 'ai:south' } }, { store: store(), now: at(stale) });
-    assert.equal(takenOver.taken.taken_by, 'ai:south', 'a task held past the stale time may be taken by another AI');
-    await move({ input: { as: 'ai:north', id, action: 'release' } }, { store: store(), now: at(stale + 1) }).then(
+    assert.equal(takenOver.taken.taken_by, 'ai:south', 'a task held past the stale time may be taken by a take of whatever is next');
+    await move({ input: { as: 'ai:north', id, action: 'finish', result: 'Sorted' } }, { store: store(), now: at(stale + 1) }).then(
       () => assert.fail('north no longer holds it'), error => assert.match(error.message, /does not hold for ai:north/));
+
+    const named = await take({ input: { as: 'ai:north', id } }, { store: store(), now: at(stale + 2) });
+    assert.equal(named.taken.taken_by, 'ai:north', 'a take naming the task takes it from a holder of one minute');
+    const given = await move({ input: { as: 'ai:south', id, action: 'release', because: 'Giving it back' } }, { store: store(), now: at(stale + 3) });
+    assert.equal(given.to, 'To do', 'anyone may release a held task');
+    assert.equal('taken_by' in task(fake, id), false);
   } finally { await fake.close(); }
 });
 
@@ -547,16 +558,19 @@ test('a task asks for its outcome, else its description when that is words, else
   assert.equal(requestedOutcome({ description: [] }), undefined);
 });
 
-test('two lane tasks, each named to its own lane, are each taken, planned and finished by that lane, and no lane takes the other\'s', async () => {
+test('two lane tasks, each named to its own lane, are each taken, planned and finished by that lane, and no lane takes the other\'s waiting task', async () => {
   const lanes = ['ai:dig-1-lane', 'ai:dig-2-lane'];
   const laneTask = (lane, outcome) => ({ id: `${TASK}run:dig:${lane.slice(3)}`, type: 'calendar-task', value: { title: `Run: Dig, lane ${lane}`, status: 'To do', assignees: [lane], sent_by: 'ai:east', priority: 'medium', sent_at: '2026-11-01T20:00:00.000Z', description: `Run: Dig, lane ${lane}`, ...(outcome ? { outcome } : {}) } });
   const { fake, store } = await account([...AIS, ...lanes.map(lane => ai(lane, { can: ['any'], order: 9 })), laneTask(lanes[0], `Run: Dig, lane ${lanes[0]}`), laneTask(lanes[1], null)]);
   try {
+    // While both wait, neither lane may take the other's. (Once one is held, anyone may take it by name: task-moves.json.)
+    for (const [index, lane] of lanes.entries()) {
+      const other = `${TASK}run:dig:${lanes[1 - index].slice(3)}`;
+      await assert.rejects(take({ input: { as: lane, id: other } }, { store: store(), now: at(1) }), /does not hold/, `${lane} may not take the other lane's waiting task`);
+    }
     const taken = [];
     for (const [index, lane] of lanes.entries()) {
       const id = `${TASK}run:dig:${lane.slice(3)}`;
-      const other = `${TASK}run:dig:${lanes[1 - index].slice(3)}`;
-      await assert.rejects(take({ input: { as: lane, id: other } }, { store: store(), now: at(1 + index) }), /does not hold/, `${lane} may not take the other lane's task`);
       taken.push({ lane, id, taken_at: (await take({ input: { as: lane, id } }, { store: store(), now: at(1 + index) })).taken.taken_at });
     }
     for (const { lane, id, taken_at } of taken.reverse()) {
