@@ -122,7 +122,11 @@
         "transcripts",
         "recording_moments",
         "course_lessons"
-      ]
+      ],
+      "not_read_by_words": {
+        "_what": "Mapped tables that hold no words, by name, with why the words lane does not read them (rowsOfRecordings names each in unread with this reason). Dec 12 2026: recording_facts rows are measurements (swing, perception, shot look, length, people), read as seen rows.",
+        "recording_facts": "holds measurements, not words: read by the seen lane (filmed-points seen_rows), not the words lane"
+      }
     }
   }
 }
