@@ -2565,7 +2565,7 @@
         },
         "label": "Move one existing task by its stored identity",
         "job": "Take, release, hand on, finish or otherwise move one existing task without resending its full original evidence through HTTP",
-        "description": "Reads the complete original calendar task and actual actor through this computer's configured SQL owner; a hand-on also reads each named recipient with its actual stored record type. It then applies one move of task-moves.json in process: action take (the default when action is absent) calls the existing take-a-task rule; every other action (release, hand-on, withdraw, finish, ...) calls the existing change-a-task rule with the move fields because, result, summary, check, assignees, taken_at, continuation and words. The original task, actor and read recipient records guard one whole-record conditional write and the existing task_changes history (kind = the action), saved together. A readback must verify the same task before moved or claimed is true. The move rules decide who may do it: for example anyone may take a task someone else holds or that is addressed to someone else, or release a held task, at any age, and the history row then names the former holder as taken_from and the addressees as addressed_to; a refused move writes nothing. Reuse claim_key unchanged after an uncertain reply. No task answer, status override or acting-for alias is accepted; hand-on changes assignees only through the existing move rules. It requires the person's full computer reach because the existing private SQL reader runs in their OS account. The caller supplies no SQL, connection, reader program, settings path or record bytes.",
+        "description": "Reads the complete original calendar task and actual actor through this computer's configured SQL owner; a hand-on also reads each named recipient with its actual stored record type. It then applies one move of task-moves.json in process: action take (the default when action is absent) calls the existing take-a-task rule; every other action (release, hand-on, withdraw, finish, ...) calls the existing change-a-task rule with the move fields because, result, summary, outcome, check, assignees, acceptance, taken_at, continuation and words. The original task, actor and read recipient records guard one whole-record conditional write and the existing task_changes history (kind = the action), saved together. A readback must verify the same task before moved or claimed is true. The move rules decide who may do it: for example anyone may take a task someone else holds or that is addressed to someone else, or release a held task, at any age, and the history row then names the former holder as taken_from and the addressees as addressed_to; a refused move writes nothing. Reuse claim_key unchanged after an uncertain reply. No task answer, status override or acting-for alias is accepted; hand-on changes assignees only through the existing move rules. It requires the person's full computer reach because the existing private SQL reader runs in their OS account. The caller supplies no SQL, connection, reader program, settings path or record bytes.",
         "uses_tools": [
           "trillion-workshop/run-sql-in-my-database",
           "trillion-workshop/plan-tasks-and-todo-lists"
@@ -2637,6 +2637,12 @@
               "maxLength": 4000,
               "description": "A move field read by the action's row in task-moves.json (one line)."
             },
+            "outcome": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000,
+              "description": "The outcome an edit sets on a waiting task, in one line of words."
+            },
             "result": {
               "type": "string",
               "minLength": 1,
@@ -2672,6 +2678,10 @@
             "assignees": {
               "type": "array",
               "description": "The assignees a hand-on sets (at most 8 KiB)."
+            },
+            "acceptance": {
+              "type": "object",
+              "description": "The acceptance a plan saves or an edit replaces: the saved outcome, the record that shows it and the rules that record must meet (at most 8 KiB)."
             }
           }
         },

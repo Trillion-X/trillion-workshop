@@ -10,8 +10,8 @@ const TAKE = 'tool:take-a-task';
 const CHANGE = 'tool:change-a-task';
 const INPUTS = new Set(['computer', 'database', 'as', 'id', 'claim_key', 'action']);
 // The fields the move rows of task-moves.json read from the caller, each bounded: words up to 4000 characters, structures up to 8 KiB.
-const MOVE_WORDS = ['because', 'result', 'summary', 'words', 'taken_at'];
-const MOVE_STRUCTURES = ['check', 'continuation', 'assignees'];
+const MOVE_WORDS = ['because', 'result', 'summary', 'words', 'taken_at', 'outcome'];
+const MOVE_STRUCTURES = ['check', 'continuation', 'assignees', 'acceptance'];
 for (const field of [...MOVE_WORDS, ...MOVE_STRUCTURES]) INPUTS.add(field);
 const word = (value, max) => typeof value === 'string' && value.length > 0 && value.length <= max && !/[\0\r\n]/.test(value);
 const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');

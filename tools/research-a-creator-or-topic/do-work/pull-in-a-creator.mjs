@@ -287,6 +287,25 @@ export async function pullInACreator(args, world = realWorld()) {
     return text ? { origin: `remote transcript via treg ${s.endpoint} (untimed)`, lines: [[0, text]] } : null;
   }
 
+  // A channel's flat list gives no views for Shorts. Each of the newest `candidates_within_newest` of a form with no views is asked
+  // its views of its own page (the only ones the bar can use), as many at once as the site allows.
+  async function readMissingViews(all) {
+    const counted = {};
+    const wanted = all.filter(it => {
+      if (it.platform !== 'youtube' || it.views != null) return false;
+      const form = formOf(it);
+      counted[form] = (counted[form] ?? 0) + 1;
+      return counted[form] <= settings.outliers.candidates_within_newest;
+    });
+    await Promise.all(wanted.map(it => settleWithRefusals(async () => {
+      const done = await run('yt-dlp', ['--skip-download', '--print', '%(view_count)s', it.url], 120_000);
+      if (new RegExp(settings.refusal.pattern, 'i').test(`${done.stderr}`)) throw new Refused(`yt-dlp was refused for ${it.id}: ${done.stderr.slice(-200)}`, Number(/retry[- ]after\D{0,5}(\d+)/i.exec(done.stderr)?.[1]) || null);
+      const views = Number(done.stdout.trim());
+      if (done.stdout.trim() !== '' && Number.isFinite(views)) it.views = views;
+    })));
+    say('views read from the pages of', wanted.length, 'items the list gave none for');
+  }
+
   let items = [], listed = null, date = today();
   const keepFile = async (name, lines) => {
     const kept = await files.write(`/${date}/${name}`, lines.map(l => JSON.stringify(l)).join('\n') + '\n');
@@ -306,6 +325,7 @@ export async function pullInACreator(args, world = realWorld()) {
     }
     const seen = new Set();
     items = items.filter(it => !seen.has(`${it.platform}:${it.id}`) && seen.add(`${it.platform}:${it.id}`));
+    await readMissingViews(items);
     listed = await keepFile(`items-${creator.slug}${tag}.jsonl`, items);
     say('listed', items.length);
   }
