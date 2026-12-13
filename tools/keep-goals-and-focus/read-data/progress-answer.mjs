@@ -59,6 +59,14 @@ export function targetOn(rows, today) {
   return { value: chosen.value, at: chosen.at, by: chosen.at > today ? chosen.at : null, milestones: dated.filter(row => row.at > today) };
 }
 
+/** How a reading's rows become its one figure, named by the row's `figure`: sum (days or keys add up), latest (each
+ *  day holds a running total, so the latest day stands), most (the largest value, such as the oldest wait). */
+const FIGURES = {
+  sum: (rows, totals) => totals.total,
+  latest: (rows, totals) => totals.latest,
+  most: rows => (rows.length ? Math.max(...rows.map(row => row.value)) : null),
+};
+
 const targetShown = (target, today) => {
   if (!target) return null;
   if (target.state !== 'read') return { state: target.state, why: target.why, source: target.source };
@@ -75,7 +83,8 @@ function readingOf(row, answer, today) {
   if (!answer || answer.error !== undefined) return { ...base, state: 'failed', why: answer?.error ?? 'not run' };
   const rows = rowsOf(answer.result);
   const totals = totalsOf(rows);
-  return { ...base, state: 'read', rows, ...totals, today: totals.days[today] ?? 0 };
+  const figure = (FIGURES[row.figure] ?? FIGURES.sum)(rows, totals);
+  return { ...base, state: 'read', rows, ...totals, figure, today: totals.days[today] ?? 0 };
 }
 
 /** The whole answer. `readings` are the owner's rows; `answers` maps a reading id to { result } (what its statement
@@ -97,7 +106,7 @@ export function progressAnswer({ readings, answers, today, read_at }) {
     let previous = null;
     for (const reading of list) {
       if (reading.unit !== 'people' || reading.state !== 'read') continue;
-      if (previous) reading.kept_from = { id: previous.id, share: previous.total > 0 ? reading.total / previous.total : null };
+      if (previous) reading.kept_from = { id: previous.id, share: previous.figure > 0 ? reading.figure / previous.figure : null };
       previous = reading;
     }
   }
