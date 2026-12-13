@@ -574,3 +574,5 @@ owner. `test/keep-projects-only-recorded-versions.test.mjs` executes the observe
 SQL against the merge owner's database fixture, including read/write races, failed receipts,
 branch isolation and canonical fields missing from a drifted projection. The observed steps are
 a test fixture, not a competing workflow definition.
+
+`update-step-names-the-rule-rows.json` makes the update step of `workflow:make-a-correction-hold-everywhere` ask for one line naming the rule's standing_rule and grade_rule rows in a row-generated place, nothing in a hand-kept file, and a `names_rows` list on each update (Jibran, Dec 12 2026: one source of truth; grade_rule:a-rule-lives-once-as-its-rows). Its test is `test/update-step-names-the-rule-rows.test.mjs`.
