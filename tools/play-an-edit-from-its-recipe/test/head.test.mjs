@@ -890,7 +890,6 @@ test('a piece\'s making as task-page data: the content run with its stages, the 
     if (/piece_required_checks/.test(sql)) return [{ check_id: 'breath-between-cuts', passed: true, at: '2026-12-11T19:00:00Z' }, { check_id: 'voice-in-sync', passed: null }];
     if (/with named as/.test(sql)) {
       assert.deepEqual(params, [[edit], 'thing:ethos:piece:p', 'project_folder:p']);
-      assert.match(sql, /select run_id from wf_runs where piece in \(\$2, \$3\)/, 'runs that keep their piece are found by it');
       return [{ data: {
         runs: [
           { run_id: edit, workflow: 'workflow:make-one-piece-edit', status: 'paused', waiting: ['edit#layers_iter_3/decide'], started_at: '2026-12-11T17:00:00Z', updated_at: '2026-12-11T17:30:00Z' },
@@ -927,13 +926,12 @@ test('a piece\'s making as task-page data: the content run with its stages, the 
   assert.equal(asked.length, readCount, 'a missing runs owner is reported without guessing or reading another database');
 });
 
-test('a runs database whose wf_runs keeps no piece yet is read by the runs\' requests alone, learnt once', async () => {
+test('a runs database retains exact legacy request discovery across repeated reads', async () => {
   const sent = [];
   const ask = async (database, sql) => {
     if (database === 'ethos') return /from versions v where v.thing/.test(sql) ? [{ id: hex('b'), piece_id: 'thing:ethos:piece:p', note: {}, made_at: '2026-12-11T18:00:00Z' }] : [];
     if (sql.startsWith('with scoped_tasks')) return [{ data: { tasks: [] } }];
     sent.push(sql);
-    if (/from wf_runs where piece in/.test(sql)) throw new Error('old-runs could not be read: column "piece" does not exist');
     return [{ data: { runs: [
       { run_id: '3-4-workflow_x', workflow: 'workflow:x', status: 'completed', waiting: [], started_at: '2026-12-11T17:00:00Z', request: 'Part (thing:ethos:piece:p) enters' },
       { run_id: '5-6-workflow_x', workflow: 'workflow:x', status: 'completed', waiting: [], started_at: '2026-12-11T17:00:00Z', request: 'Another (thing:ethos:piece:p-30) enters' }],
@@ -941,8 +939,9 @@ test('a runs database whose wf_runs keeps no piece yet is read by the runs\' req
   };
   const first = await stagesOf({ database: 'ethos', runsDatabase: 'old-runs', piece: 'p', version: hex('b') }, ask);
   assert.deepEqual(first.tasks.filter(task => task.id.startsWith('run:')).map(task => task.id), ['run:3-4-workflow_x'], 'a request naming p-30 is not p\'s');
-  await stagesOf({ database: 'ethos', runsDatabase: 'old-runs', piece: 'p', version: hex('b') }, ask);
-  assert.deepEqual(sent.map(sql => /from wf_runs where piece in/.test(sql)), [true, false, false], 'the missing column is learnt once');
+  const second = await stagesOf({ database: 'ethos', runsDatabase: 'old-runs', piece: 'p', version: hex('b') }, ask);
+  assert.deepEqual(second.tasks.filter(task => task.id.startsWith('run:')).map(task => task.id), ['run:3-4-workflow_x']);
+  assert.equal(sent.length, 2, 'each read uses the schema-compatible projection without a failed missing-column probe');
 });
 
 
