@@ -166,6 +166,9 @@ function conditionalEdge(node, key) {
     (node.type === 'LogicalExpression' && key === 'right') ||
     (node.type === 'AssignmentExpression' && ['&&=', '||=', '??='].includes(node.operator) && key === 'right') ||
     (node.type === 'SwitchCase' && key === 'consequent') ||
+    // A caught failure may be the intended fallback (including a missing executable).
+    // Eager admission would prevent the source from ever entering that handler.
+    (node.type === 'TryStatement' && key === 'block' && node.handler != null) ||
     (node.type === 'CatchClause' && key === 'body') ||
     (['ForStatement', 'ForInStatement', 'ForOfStatement', 'WhileStatement', 'DoWhileStatement'].includes(node.type) &&
       (key === 'body' || key === 'update')) ||
