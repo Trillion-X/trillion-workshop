@@ -58,7 +58,22 @@ export async function moveStoredTask(input, { runSql, recordsInTables, readFor, 
   const actor = records.find(record => record.id === as && record.type === 'user');
   if (!original?.value) throw new Error('The original task does not exist in this database.');
   if (!actor?.value) throw new Error('The actual actor has no registered record in this database.');
-  const guards = [original, actor];
+  // The pure hand-on rule checks every named recipient in its input snapshot. Read each
+  // existing record through the same owner; its table supplies its type, never the caller.
+  // Invalid or duplicate assignees remain the pure rule's responsibility.
+  const seen = new Set(records.map(record => record.id));
+  if (action === 'hand-on' && Array.isArray(request.assignees)) for (const recipient of request.assignees) {
+    if (!word(recipient, 200) || seen.has(recipient)) continue;
+    seen.add(recipient);
+    const found = await resource('@own-records', 'records:read', { id: recipient, with_type: true });
+    if (found === null || found === undefined) continue;
+    if (typeof found.type !== 'string' || !found.type || !found.value || typeof found.value !== 'object') {
+      throw new Error('The record owner did not identify this hand-on recipient; no move is asserted.');
+    }
+    records.push({ id: recipient, type: found.type, value: found.value });
+  }
+  // Registration and heartbeat changes must fence the transfer as well as the original task.
+  const guards = [...records];
   const history = { by: as, kind: action, request_key: key, tool: 'tool:move-a-stored-task' };
   const prepared = { tool: TOOL, key, input: { ...given, records }, guards, history };
   const moved = await runTaskMove(resource, { tool: TOOL, input: given, key, guards, history, prepared });

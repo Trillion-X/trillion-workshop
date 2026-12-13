@@ -71,6 +71,28 @@ def with_mac_release_manifest_support
   end
 end
 
+# Fastlane's own build-settings reader defaults to 3/6/12/24-second attempts.
+# The retained Mac proof took 171 seconds for a successful settings read, and
+# the real release exhausted every default attempt. Keep one bounded call in
+# this lane, restoring the caller's environment on success and failure. The
+# existing native admission owner still limits the whole release.
+def with_mac_release_build_settings_budget
+  budget = JSON.parse(File.read(File.join(File.dirname(__FILE__), "mac-release-build-settings.json")))
+  timeout = budget.fetch("timeout_seconds")
+  retries = budget.fetch("retries")
+  raise "The Mac build-settings deadline must be a positive integer" unless timeout.is_a?(Integer) && timeout.positive?
+  raise "The Mac build-settings retries must be a nonnegative integer" unless retries.is_a?(Integer) && retries >= 0
+  values = { "FASTLANE_XCODEBUILD_SETTINGS_TIMEOUT" => timeout.to_s,
+             "FASTLANE_XCODEBUILD_SETTINGS_RETRIES" => retries.to_s }
+  previous = values.to_h { |key, _| [key, ENV[key]] }
+  begin
+    values.each { |key, value| ENV[key] = value }
+    yield
+  ensure
+    previous.each { |key, value| value.nil? ? ENV.delete(key) : ENV[key] = value }
+  end
+end
+
 
 # npm ci removes its old dependency tree first. Move that generated tree out of
 # its way atomically: late metadata writes in the retired tree cannot interrupt
@@ -184,10 +206,12 @@ platform :mac do
       run_xcodegen("generate", "--spec", spec, "--project-root", macos, "--project", macos)
     end
     project = Dir[File.join(macos, "*.xcodeproj")].first
-    path = with_mac_release_manifest_support do
-      build_mac_app(project: project, scheme: o.fetch(:scheme), configuration: "Release",
-                    export_method: "developer-id", output_directory: out, clean: true,
-                    xcargs: "CURRENT_PROJECT_VERSION=#{number}#{archs} #{flags}", **export)
+    path = with_mac_release_build_settings_budget do
+      with_mac_release_manifest_support do
+        build_mac_app(project: project, scheme: o.fetch(:scheme), configuration: "Release",
+                      export_method: "developer-id", output_directory: out, clean: true,
+                      xcargs: "CURRENT_PROJECT_VERSION=#{number}#{archs} #{flags}", **export)
+      end
     end
 
     notarize = lambda do |artifact|
