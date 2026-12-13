@@ -726,7 +726,7 @@ export function piecesOfRows(rows) {
 export const VIDEO_CHECK_KIND = 'Video';
 export const VERSION_SQL = "select v.id, v.note->>'piece_id' as piece_id, v.note as note, v.made_at from versions v where v.thing = $1 and v.id = $2";
 export const VERSIONS_SQL = 'select id, generation, made_at, note from versions where thing = $1 order by made_at';
-export const CHECKS_SQL = `select r.check_id, c.passed, c.run, c.at, c.evidence->'result'->>'status' as status
+export const CHECKS_SQL = `select r.check_id, c.passed, c.run, c.at, c.evidence->'result'->>'status' as status, c.evidence->'spans' as spans
 from piece_required_checks r left join lateral (select passed, run, at, evidence from piece_check_verdicts c
   where c.check_id = r.check_id and c.piece = $2 and c.file_identity = $3 order by at desc, passed asc limit 1) c on true
 where r.kind = $1 and r.required order by r.check_id`;
@@ -763,7 +763,15 @@ export async function progressOf({ database, runsDatabase = null, feedbackDataba
   const cited = versions.flatMap(item => sourceMessagesOf(item.note).map(id => ({ id, at: timeOfUuid7(id), version: item.id, seconds: null }))).filter(item => item.at);
   return {
     piece, version, made_at: row.made_at,
-    checks: checks.map(item => ({ check: item.check_id, state: checkState(item), at: item.at ?? null })),
+    checks: checks.map(item => {
+      const state = checkState(item);
+      // The verdict keeper owns measured interval provenance. Only its typed failed intervals leave that owner; raw
+      // evidence, source paths, prose and point-only locations are never a second source of timeline coordinates.
+      const spans = state === 'failed' && Array.isArray(item.spans) ? item.spans
+        .filter(span => span?.passed === false && Number.isFinite(span.start_s) && Number.isFinite(span.end_s) && span.start_s >= 0 && span.end_s > span.start_s)
+        .map(({ start_s, end_s }) => ({ start_s, end_s, passed: false })) : [];
+      return { check: item.check_id, state, at: item.at ?? null, ...(spans.length ? { spans } : {}) };
+    }),
     runs: runs.map(item => ({ run: item.run_id, workflow: item.workflow, status: item.status, started_at: item.started_at, updated_at: item.updated_at })),
     versions: versions.map(item => ({ id: item.id, generation: Number(item.generation), made_at: item.made_at })),
     feedback: [...comments.map(item => ({ id: item.id, at: item.at, version: item.version ?? null, seconds: item.seconds === null || item.seconds === undefined ? null : Number(item.seconds) })), ...cited]

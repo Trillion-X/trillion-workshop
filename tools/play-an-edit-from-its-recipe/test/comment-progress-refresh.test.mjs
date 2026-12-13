@@ -50,7 +50,7 @@ async function page({ post, failProgress = false } = {}) {
       if (url.startsWith('progress.json?')) {
         h.reads.push(url);
         if (failProgress) throw new Error('progress read unavailable');
-        return { json: async () => ({ feedback: [...h.stored.values()] }) };
+        return { ok: true, json: async () => ({ piece: 'forehand', version: new URLSearchParams(url.split('?')[1]).get('version'), feedback: [...h.stored.values()] }) };
       }
       throw new Error('Unexpected read: ' + url);
     },

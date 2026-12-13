@@ -465,9 +465,17 @@ test('an unreachable database is still refused within the run\'s limit, with not
   assert.ok(Date.now() - started < 5000, 'a refused connect answers at once, not at the end of the run');
   const silent = connectionPools(() => new Promise(() => {}));
   const quiet = Date.now();
+  let connectionWaitMs;
   await assert.rejects(answerCall(silent, { credential_name: 'held-connection', sql: 'SELECT 1', statement_timeout_ms: 5000 },
-    { held: { 3: 'postgres://nobody:made-up-pw@192.0.2.1:5432/postgres' } }, undefined, {}, usedMs => 300 - usedMs),
-  /no connection to this database came free within the run's 300 ms.*nothing was run/);
+    { held: { 3: 'postgres://nobody:made-up-pw@192.0.2.1:5432/postgres' } }, undefined, {}, usedMs => (connectionWaitMs = 300 - usedMs)),
+  error => {
+    const refusedWithin = error.message.match(/no connection to this database came free within the run's (\d+) ms.*nothing was run/);
+    assert.ok(refusedWithin, error.message);
+    assert.ok(Number.isInteger(connectionWaitMs) && connectionWaitMs > 0 && connectionWaitMs <= 300,
+      `the connection gets only the run's remaining time (${connectionWaitMs} ms)`);
+    assert.equal(Number(refusedWithin[1]), connectionWaitMs, 'the refusal reports the remaining time it was given');
+    return true;
+  });
   assert.ok(Date.now() - quiet < 1000, 'a connect that never answers is refused when the run\'s time ends');
 });
 
