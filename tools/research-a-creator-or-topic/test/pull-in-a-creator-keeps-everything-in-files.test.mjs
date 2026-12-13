@@ -13,15 +13,18 @@ const DAY = 86_400;
 const NOW = (1_700_000_000 + 200 * DAY) * 1000;
 
 // Videos v1 (newest) to vN, one a day older each. `views(n)` gives the views of vN.
-function world({ dated = true, videos = 40, views = n => (n === 5 ? 30_000 : n === 9 ? 120_000 : n === 12 ? 24_000 : 3000), captioned = id => id !== 'v9', delayMs = 0, refuse = () => false, failWrite = () => false } = {}) {
+function world({ dated = true, videos = 40, views = n => (n === 5 ? 30_000 : n === 9 ? 120_000 : n === 12 ? 24_000 : 3000), captioned = id => id !== 'v9', delayMs = 0, refuse = () => false, failWrite = () => false, shorts = 0, shortViews = n => (n === 3 ? 90_000 : 2000) } = {}) {
   const kept = new Map();
   const calls = [];
   const flight = { now: 0, most: 0, refused: 0 };
   const lines = Array.from({ length: videos }, (_, i) => JSON.stringify({ id: `v${i + 1}`, title: `Video ${i + 1}`, description: 'd', duration: 60, view_count: views(i + 1), ...(dated ? { timestamp: 1_700_000_000 - i * DAY } : {}) }));
+  // A flat Shorts list carries no view count, as YouTube's own channel list gives none.
+  const shortLines = Array.from({ length: shorts }, (_, i) => JSON.stringify({ id: `s${i + 1}`, title: `Short ${i + 1}`, duration: 30, view_count: null, timestamp: 1_700_000_000 - i * DAY }));
   const run = async (cmd, argv) => {
     calls.push([cmd, ...argv]);
+    if (cmd === 'yt-dlp' && argv.includes('%(view_count)s')) return { stdout: `${shortViews(Number(/v=s(\d+)/.exec(argv.at(-1))?.[1]))}\n`, stderr: '', status: 0 };
     if (cmd === 'yt-dlp' && argv.includes('--print')) { const n = Number(/v=v(\d+)/.exec(argv.at(-1))?.[1]); return { stdout: new Date((1_700_000_000 - (n - 1) * DAY) * 1000).toISOString().slice(0, 10).replaceAll('-', '') + '\n', stderr: '', status: 0 }; }
-    if (cmd === 'yt-dlp') return { stdout: argv.at(-1).endsWith('/shorts') ? '' : lines.join('\n'), stderr: '', status: 0 };
+    if (cmd === 'yt-dlp') return { stdout: argv.at(-1).endsWith('/shorts') ? shortLines.join('\n') : lines.join('\n'), stderr: '', status: 0 };
     if (cmd === 'treg') {
       const id = /v=(v\d+)/.exec(argv.join(' '))?.[1];
       flight.now++; flight.most = Math.max(flight.most, flight.now);
@@ -226,4 +229,22 @@ test('a flat list has views and no dates: each outlier\'s upload day is asked of
   const five = rowsOf(w, answer).find(r => r.row.id === 'record:inspiration-videos:yt-v5').row;
   assert.equal(five.published.slice(0, 10), '2023-11-10');
   assert.equal(JSON.parse(five.extra).outlier.age_days, 204);
+});
+
+test('Shorts have no views in a flat list: each of the newest 100 Shorts is asked its views from its own page, so a Short outlier is found', async () => {
+  const w = world({ videos: 40, views: () => 3000, shorts: 24 });
+  const answer = await pullInACreator({ creator: CREATOR }, w);
+  assert.equal(answer.result.forms['youtube:shorts'].median, 2000, 'the Shorts median is read, not 0');
+  const outliers = JSON.parse(w.kept.get(answer.result.outliers_file.identity).text).outliers.filter(o => o.form === 'youtube:shorts');
+  assert.deepEqual(outliers.map(o => [o.id, o.tier]), [['s3', '30x']]);
+  assert.equal(outliers[0].id, 's3');
+  assert.equal(outliers[0].views, 90_000);
+  const asked = w.calls.filter(([cmd, ...argv]) => cmd === 'yt-dlp' && argv.includes('%(view_count)s'));
+  assert.equal(asked.length, 24, 'one page read per Short');
+});
+
+test('only the newest 100 Shorts are asked their views, and a long-form video that already has views is never asked', async () => {
+  const w = world({ videos: 40, views: () => 3000, shorts: 130 });
+  await pullInACreator({ creator: CREATOR, only: 'list' }, w);
+  assert.equal(w.calls.filter(([cmd, ...argv]) => cmd === 'yt-dlp' && argv.includes('%(view_count)s')).length, 100);
 });
