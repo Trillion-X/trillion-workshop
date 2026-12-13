@@ -529,6 +529,16 @@ export function documentRowSources({ files, evaluateBinding = null } = {}) {
     if (source?.require_atomic && files.capabilities?.atomic_confined_publication !== true) {
       throw say('not_written', { what: 'The selected files owner cannot provide atomic confined publication; no filesystem effect was started.' });
     }
+    for (const row of rows) {
+      if (row?.private_file !== undefined && typeof row.private_file !== 'boolean') throw say('bad_input', { what: 'private_file is a boolean.' });
+      if (row?.private_file === true) {
+        if (files.capabilities?.private_file_creation !== true) throw say('not_written', { what: 'The selected files owner cannot create an owner-only private file; no filesystem effect was started.' });
+        if (!Object.hasOwn(row, 'if_identity') || row.if_identity !== null || typeof row.text !== 'string' || Object.keys(row.values ?? {}).length ||
+            row.text.includes('\u0000') || new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(new TextEncoder().encode(row.text)) !== row.text) {
+          throw say('bad_input', { what: 'A private_file write needs whole UTF-8 text, no note properties and if_identity null for a new file.' });
+        }
+      }
+    }
     const folder = sourceFolder(source);
     const selection = await documentSelection(files, source);
     const matches = globTest(selection.match);
@@ -568,6 +578,7 @@ export function documentRowSources({ files, evaluateBinding = null } = {}) {
     const kept = [], removed = [];
     for (const row of rows) {
       const name = await named(row?.id);
+      if (row.private_file === true && !explicitlySelected(name)) throw say('bad_input', { what: 'A private_file write needs an exact positive path selection.' });
       if (!isDocument(name) && (typeof row.text !== 'string' || Object.keys(row.values ?? {}).length || row.text.includes('\u0000') ||
           new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(new TextEncoder().encode(row.text)) !== row.text)) {
         throw say('bad_input', { what: 'An explicitly selected text file needs a whole text write without note properties and with its read identity.' });
@@ -586,7 +597,7 @@ export function documentRowSources({ files, evaluateBinding = null } = {}) {
         if (typeof row.text !== 'string') throw say('bad_input', { what: `The text of ${name} is a string.` });
         const expected = readIdentity(row, 'whole document');
         const text = Object.keys(set).length || gone.length ? writeFrontmatter(row.text, { set, remove: gone }) : row.text;
-        const written = await files.writeIfUnchanged(name, text, expected, isDocument(name) ? 'text/markdown; charset=utf-8' : 'text/plain; charset=utf-8', { require_atomic: source?.require_atomic === true });
+        const written = await files.writeIfUnchanged(name, text, expected, isDocument(name) ? 'text/markdown; charset=utf-8' : 'text/plain; charset=utf-8', { require_atomic: source?.require_atomic === true, private_file: row.private_file === true });
         if (written.conflict) throw say('document_changed', { document: name, expected: expected ?? 'nothing', current: written.current ?? 'nothing' });
         kept.push({ name, identity: written.identity });
         continue;
@@ -613,7 +624,8 @@ export function documentRowSources({ files, evaluateBinding = null } = {}) {
     }
     // What each changed document now says, read back once for all of them, by name: a folder that holds far more
     // (a home folder, a whole repository) is never walked for it.
-    const after = new Map(kept.length ? (await read({ source: { ...source, paths: kept.map(row => row.name) }, row_ids: kept.map(row => row.name) })).rows.map(row => [row.id, row.values]) : []);
+    const { paths_file: _readCatalogue, ...readbackSource } = selection;
+    const after = new Map(kept.length ? (await read({ source: { ...readbackSource, paths: kept.map(row => row.name) }, row_ids: kept.map(row => row.name) })).rows.map(row => [row.id, row.values]) : []);
     return { kept: kept.map(row => ({ id: row.name, values: after.get(row.name) ?? {}, identity: row.identity })), removed };
   };
   return { sources: { [data.source]: read } };
