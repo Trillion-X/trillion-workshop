@@ -86,7 +86,7 @@ export function manifestRequestsIn(file, text, { workspacePatterns = false, buil
  *  filesystem. This covers implicit build.rs, library and modern binary targets.
  *  An inherited edition is read from the selected workspace manifest of the same pinned
  *  source, never the host's workspace. Cross-source inheritance remains unresolved here. */
-export function implicitBuildTargetsIn(file, text, sourcePaths, manifestText = () => undefined) {
+export function implicitBuildTargetsIn(file, text, sourcePaths, manifestText = () => undefined, sourceManifestText = manifestText) {
   if (!isManifest(file)) return [];
   const ast = parseTOML(text, {tomlVersion:'1.0.0'});
   const config = new Map();
@@ -128,7 +128,8 @@ export function implicitBuildTargetsIn(file, text, sourcePaths, manifestText = (
   // Do not require member-local locks: Cargo resolves members using the workspace
   // root lock, and dependency crates do not independently select their versions.
   if (data.workspace !== undefined ||
-      (file === 'Cargo.toml' && data.package && typeof data.package.workspace !== 'string')) {
+      (data.package && typeof data.package.workspace !== 'string' &&
+       !enclosingWorkspace(file, data, sourcePaths, manifestText, sourceManifestText))) {
     keep('Cargo.lock');
   }
   if (typeof config.get('package.name') !== 'string') return [...found].sort();
@@ -190,30 +191,43 @@ function omittedWorkspace(file, text, sourcePaths, manifestText, sourceManifestT
   if (!isManifest(file)) return undefined;
   const data = getStaticTOMLValue(parseTOML(text, {tomlVersion:'1.0.0'}));
   if (!data.package || data.workspace !== undefined || typeof data.package.workspace === 'string') return undefined;
+  if (inheritanceOnly && !inheritsWorkspace(data)) return undefined;
+  const context = enclosingWorkspace(file, data, sourcePaths, manifestText, sourceManifestText);
+  return context && !context.retained ? context.candidate : undefined;
+}
+
+function inheritsWorkspace(data) {
   const inherited = value => value !== null && typeof value === 'object' && value.workspace === true;
   const inheritedDependencies = table => [...dependencyTables].some(key =>
     Object.values(table?.[key] ?? {}).some(inherited));
-  const inherits = Object.entries(data.package).some(([key,value]) => key !== 'metadata' && inherited(value)) ||
+  return Object.entries(data.package ?? {}).some(([key,value]) => key !== 'metadata' && inherited(value)) ||
       inherited(data.lints) || inheritedDependencies(data) ||
       Object.values(data.target ?? {}).some(inheritedDependencies);
-  if (inheritanceOnly && !inherits) return undefined;
+}
+
+/** Resolve the nearest enclosing workspace from the same pinned source names
+ *  and manifest bytes. A nested standalone crate owns its own Cargo.lock; a
+ *  workspace member does not. An unreadable ancestor remains an unresolved
+ *  workspace context and the existing missing-manifest check refuses it.
+ *  Never use a host ancestor or silently replace the pinned lock. */
+function enclosingWorkspace(file, data, sourcePaths, manifestText, sourceManifestText) {
   const directory = posix.dirname(file);
   if (directory === '.') return undefined;
+  const inherits = inheritsWorkspace(data);
   for (let at = posix.dirname(directory); ; at = posix.dirname(at)) {
     const candidate = posix.join(at, 'Cargo.toml');
     if (sourcePaths.has(candidate)) {
-      const retained = manifestText(candidate);
-      const parent = typeof retained === 'string' ? retained : sourceManifestText(candidate);
-      if (typeof parent !== 'string') return candidate;
+      const kept = manifestText(candidate);
+      const retained = typeof kept === 'string';
+      const parent = retained ? kept : sourceManifestText(candidate);
+      if (typeof parent !== 'string') return {candidate, retained:false};
       const workspace = getStaticTOMLValue(parseTOML(parent, {tomlVersion:'1.0.0'})).workspace;
       if (workspace !== undefined) {
-        // A literal exclusion of this exact directory is enough to prove a
-        // non-inheriting package is independent. Do not guess wildcard exclusions.
         const member = posix.relative(at, directory);
         const excluded = !inherits && Array.isArray(workspace.exclude) &&
           workspace.exclude.some(path => typeof path === 'string' &&
             !/[*?\[\]]/u.test(path) && posix.normalize(path) === member);
-        return excluded || typeof retained === 'string' ? undefined : candidate;
+        return excluded ? undefined : {candidate, retained};
       }
     }
     if (at === '.') return undefined;
