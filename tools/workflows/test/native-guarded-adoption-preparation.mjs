@@ -18,6 +18,7 @@ const report = { scope: 'Read-only preparation of the exact canonical correction
   canonical_mutations: false, temporary_fixture_mutations: true, business_steps_executed: false,
   capacity: { logical_cores: cpus().length, load_average: loadavg(), free_memory_bytes: freemem(), total_memory_bytes: totalmem() }, node: process.version };
 let failure;
+let boundedFailure = () => ({ category: 'native_preparation_not_confirmed' });
 try {
   const pkg = JSON.parse(readFileSync(join(dependencyRoot, '@noble', 'hashes', 'package.json'), 'utf8'));
   assert.equal(pkg.name, '@noble/hashes'); assert.equal(pkg.version, '2.4.0');
@@ -32,6 +33,7 @@ try {
   report.dependency_resolution = verifyPreparedHashResolution(root, dependencyRoot);
   const owner = await import('../do-work/correct-a-stored-step-on-this-computer.mjs');
   const adoption = await import('../do-work/adopt-reviewed-correction-with-backup.mjs');
+  boundedFailure = adoption.boundedAdoptionFailure;
   const { hash } = await import('../do-work/correct-checks-read-bindings.mjs');
   const { syntheticPostgresFixtures } = await import('./guarded-adoption-postgres-fixtures.mjs');
   const { keptReader, sqlReader } = await import('../../run-sql-in-my-database/do-work/sql-reader.mjs');
@@ -132,7 +134,9 @@ try {
     assert.equal(cleanup.exit_code, 0);
     const afterCleanup = await shared({ database, sql: "SELECT to_regclass('pg_temp.ws3_adoption_same_connection_fixture')::text AS fixture" });
     assert.equal(afterCleanup.exit_code, 0); assert.equal(afterCleanup.result.rows[0].fixture, null);
-    report.same_connection_rollback = { before, failed, restored, same_backend: true, changed_transaction: true,
+    report.same_connection_rollback = { before,
+      failed: { exit_code: failed.exit_code, refusal: 'sql_statement_refused', statements: adoption.boundedSqlStatements(failed.result?.statements) },
+      restored, same_backend: true, changed_transaction: true,
       write_restored: true, later_statement_not_executed: true, cleanup_confirmed: true };
   } finally { await shared.close(); }
 
@@ -142,7 +146,7 @@ try {
     const result = native(input);
     report.native_calls.push({ database: input.database, sql_sha256: input.sql ? hash(input.sql) : null,
       statement_sql_sha256: input.statements?.map(s => hash(s.sql)) ?? null,
-      input_bytes: Buffer.byteLength(JSON.stringify(input)), error: result?.error ?? null,
+      input_bytes: Buffer.byteLength(JSON.stringify(input)), refusal: result?.error ? 'sql_owner_refused' : null,
       statements_answered: result?.result?.statements?.length ?? null });
     return result;
   };
@@ -151,7 +155,7 @@ try {
   assert.equal(plan.summary.mutation_attempted, false); assert.equal(plan.summary.read_only, true);
   assert.equal(plan.summary.owner_completed, false); assert.equal(plan.summary.owner_stopped_before_mutation, true);
   assert.equal(plan.summary.planned_definition_sha256, payload.request.reviewed_head.corrected_definition_sha256);
-  assert.equal(plan.statements[2].sql, plan.mutation.sql); assert.deepEqual(plan.statements[2].params, plan.mutation.params);
+  assert.equal(plan.statements[3].sql, plan.mutation.sql); assert.deepEqual(plan.statements[3].params, plan.mutation.params);
   report.preparation = plan.summary;
   for (const key of ['claim_key', 'claim_signature']) assert.equal(Object.hasOwn(report.preparation, key), false);
   assert.equal(JSON.stringify(report).includes(payload.request.claim_key), false);
@@ -172,8 +176,12 @@ try {
     for (const statement of item.input.statements) if (statement.params)
       statement.params = statement.params.map(value => value === 'ACTUAL_POSTGRES_ROW_MD5' ? fixtureMd5 : value);
     const result = ask(item.input);
-    rawCases.push({ name: item.name, expected: item.expected, request: item.input, result });
     const statements = result?.result?.statements;
+    const receiptFields = ['verified_exact_receipt', 'transaction_id', 'history_transaction_id', 'backup_id', 'history_position', 'read_kept_at', 'row_md5', 'definition_md5', 'source_md5'];
+    const receipt = statements?.[item.receipt_index]?.rows?.[0];
+    rawCases.push({ name: item.name, expected: item.expected, request: item.input,
+      reply: { refusal: result?.error ? 'sql_owner_refused' : null, statements: adoption.boundedSqlStatements(statements),
+        receipt: receipt ? Object.fromEntries(receiptFields.filter(key => Object.hasOwn(receipt, key)).map(key => [key, receipt[key]])) : null } });
     assert.ok(Array.isArray(statements));
     const fullOriginal = statements[item.full_original_index].rows[0];
     assert.equal(typeof fullOriginal.row_before_text, 'string');
@@ -211,7 +219,7 @@ try {
   assert.equal(JSON.stringify(report).includes(payload.request.claim_key), false);
   assert.equal(JSON.stringify(report).includes(plan.original.claim_signature), false);
 } catch (error) {
-  failure = error; report.error = { code: error.code ?? null, message: error.message };
+  failure = error; report.error = boundedFailure(error);
 } finally {
   report.finished_at = new Date().toISOString();
   writeFileSync(join(out, 'adoption-preparation.json'), JSON.stringify(report, null, 2) + '\n', { flag: 'wx' });

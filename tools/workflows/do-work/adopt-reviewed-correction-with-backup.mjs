@@ -67,6 +67,28 @@ export const STOP_ON_ERROR_PROBE = [
 ];
 export const TERMINAL_ROLLBACK = { sql: 'select 1/0 as deliberate_rollback_after_exact_receipt' };
 
+// The existing refresh trigger can update recipes that embed this definition. This operation owns
+// one reviewed row only. Hold a lock that conflicts with every recipe writer before checking that
+// dependency set; concurrent insert/update/delete cannot add an embedding row after the check.
+export const RECIPE_SCOPE_LOCK = 'lock table public.workflow_recipes in share row exclusive mode';
+
+// Driver diagnostics can include private row values in DETAIL or CONTEXT. Keep them in memory for
+// classification only; public CLI and native proof output use this closed set of categories.
+export function boundedAdoptionFailure(error) {
+  const categories = new Set(['reader_outcome_unknown', 'direct_owner_refused_before_send',
+    'native_sql_owner_stop_on_first_error_not_proved', 'reviewed_direct_sql_owner_configuration_required']);
+  const category = categories.has(error?.code) ? error.code : categories.has(error?.message) ? error.message : 'adoption_not_confirmed';
+  return { category };
+}
+
+export function boundedSqlStatements(statements) {
+  return Array.isArray(statements) ? statements.map(s => ({
+    statement: Number.isSafeInteger(s?.statement) ? s.statement : null,
+    refusal: s?.error ? 'sql_statement_refused' : null,
+    row_count: Array.isArray(s?.rows) ? s.rows.length : null,
+  })) : null;
+}
+
 export function qualifyTransactionOwner(database, ask) {
   // The actual reader's commit policy rolls back and returns immediately on an error. Its diagnostic
   // rollback policy intentionally continues behind savepoints and must never carry this application.
@@ -93,6 +115,16 @@ export const BACK_UP_ORIGINAL = `with exact_original as materialized (
  select r.* from public.workflow_recipes r join public.calendar_tasks t on t.id=$4
  where r.recipe=$1 and to_jsonb(r)=$2::jsonb and md5(to_jsonb(r)::text)=$5
    and r.kept_at=$6::timestamptz and t.details#>>'{take_request,signature}'=$7
+   and exists (select 1 from pg_locks l where l.pid=pg_backend_pid()
+     and l.relation='public.workflow_recipes'::regclass and l.mode='ShareRowExclusiveLock' and l.granted)
+   and not exists (
+     select 1 from public.workflow_recipes w
+     where w.recipe<>r.recipe and exists (
+       select 1 from jsonb_array_elements(case when jsonb_typeof(w.definition->'uses')='array'
+         then w.definition->'uses' else '[]'::jsonb end) u
+       where u->>'id'=r.recipe and u is distinct from $8::jsonb
+     )
+   )
  for update of r
 ), made as (
  insert into public.workflow_recipe_backups (recipe,backed_up_at,reason,definition,row_before)
@@ -228,15 +260,17 @@ export async function prepareAdoption(input, { source, ask, loadRule } = {}) {
   const schemaParam = mutation.params[5] === null ? mutation.params[6] : mutation.params[5];
   const receiptParams = [rule.recipe, original.row_before_text, mutation.params[0], reason, mutation.params[1], schemaParam, null];
   const statements = [
+    { sql: RECIPE_SCOPE_LOCK },
     { sql: REVIEWED_CLAIM_GUARD, params: [request.task_id, request.by, request.taken_at, request.claim_key, rule.recipe, request.reviewed_head.original_row_md5] },
-    { sql: BACK_UP_ORIGINAL, params: [rule.recipe, receiptParams[1], reason, request.task_id, request.reviewed_head.original_row_md5, original.read_kept_at, original.claim_signature] },
+    { sql: BACK_UP_ORIGINAL, params: [rule.recipe, receiptParams[1], reason, request.task_id, request.reviewed_head.original_row_md5, original.read_kept_at, original.claim_signature, mutation.params[0]] },
     mutation,
     { sql: EXACT_RECEIPT, params: receiptParams },
   ];
   return { request, original, mutation, receiptParams, statements,
     summary: { ...summary, planned_source_sha256: hash(JSON.parse(mutation.params[1])), backup_reason: reason,
+      application_scope: 'one reviewed recipe; refuse embedding refresh under a recipe-writer lock',
       owner_mutation_sql_sha256: hash(mutation.sql), owner_mutation_params_sha256: hash(mutation.params),
-      transaction_statements: statements.map((s, index) => ({ index, sql_sha256: hash(s.sql), params_sha256: hash(s.params) })) } };
+      transaction_statements: statements.map((s, index) => ({ index, sql_sha256: hash(s.sql), params_sha256: hash(s.params ?? []) })) } };
 }
 
 const nextAction = 'Read the same canonical recipe, backup, row history and original task. Preserve this operation; do not automatically repeat or reset an application.';
@@ -259,7 +293,7 @@ export async function runAdoption(mode, input, deps, transactionEnd) {
     if (error.code === 'direct_owner_refused_before_send') return { ...base, confirmed: false,
       mutation_attempted: false, owner_mutation_reached: false, outcome: 'refused_before_owner_mutation',
       error: 'The exact reviewed direct SQL owner changed before this application was sent.', next_action: nextAction };
-    return { ...base, confirmed: false, outcome: 'outcome_unknown', error: String(error.message).slice(0, 1000), next_action: nextAction };
+    return { ...base, confirmed: false, outcome: 'outcome_unknown', error: boundedAdoptionFailure(error), next_action: nextAction };
   }
   if (deps.ask.direct_owner && response?.exit === 3 && /^not held:/i.test(response.error ?? ''))
     return { ...base, confirmed: false, mutation_attempted: false, owner_mutation_reached: false,
@@ -268,35 +302,35 @@ export async function runAdoption(mode, input, deps, transactionEnd) {
   const errorAt = Array.isArray(statements) ? statements.findIndex(s => s.error) : -1;
   const stoppedRefusal = response?.error && errorAt >= 0 && statements.length === errorAt + 1
     && statements.every((s, i) => s.statement === i);
-  const terminalRollback = transactionEnd === 'rollback' && stoppedRefusal && errorAt === 4
-    && /division by zero/i.test(statements[4].error ?? '');
+  const terminalRollback = transactionEnd === 'rollback' && stoppedRefusal && errorAt === 5
+    && /division by zero/i.test(statements[5].error ?? '');
   if (stoppedRefusal && !terminalRollback) {
     const refused = { ...base, confirmed: false,
-      statements: statements.map(s => ({ statement: s.statement, error: s.error ?? null, row_count: s.rows?.length ?? null })), next_action: nextAction };
-    if (errorAt === 0) return { ...refused, outcome: 'refused_before_owner_mutation', owner_mutation_reached: false };
-    const backup = statements[1]?.rows?.[0];
-    if (errorAt > 1 && (backup?.verified_backup !== 1 || !/^\d+$/.test(backup.backup_id ?? '') || !/^\d+$/.test(backup.transaction_id ?? '')))
+      statements: boundedSqlStatements(statements), next_action: nextAction };
+    if (errorAt <= 1) return { ...refused, outcome: 'refused_before_owner_mutation', owner_mutation_reached: false };
+    const backup = statements[2]?.rows?.[0];
+    if (errorAt > 2 && (backup?.verified_backup !== 1 || !/^\d+$/.test(backup.backup_id ?? '') || !/^\d+$/.test(backup.transaction_id ?? '')))
       return { ...refused, outcome: 'outcome_unknown', error: 'The refusal has no complete prior backup and transaction receipt.' };
     try {
       const restored = oneRow(deps.ask({ database: plan.request.database,
-        sql: errorAt === 1 ? BEFORE_OWNER_ROLLBACK_RECEIPT : REFUSED_ROLLBACK_RECEIPT,
+        sql: errorAt === 2 ? BEFORE_OWNER_ROLLBACK_RECEIPT : REFUSED_ROLLBACK_RECEIPT,
         params: [plan.summary.recipe, plan.original.row_before_text, plan.request.reviewed_head.original_row_md5,
-          ...(errorAt === 1 ? [plan.summary.backup_reason, plan.original.backup_count] : [backup.backup_id, backup.transaction_id])] }));
-      if (!restored || restored.original_restored !== true || (errorAt === 1 ? restored.backup_count_restored !== true
+          ...(errorAt === 2 ? [plan.summary.backup_reason, plan.original.backup_count] : [backup.backup_id, backup.transaction_id])] }));
+      if (!restored || restored.original_restored !== true || (errorAt === 2 ? restored.backup_count_restored !== true
           : restored.backup_rolled_back !== true || restored.history_transaction_rolled_back !== true))
         throw new Error('The refused application exact original, backup or history restoration was not confirmed.');
-      return { ...refused, outcome: 'refused_rolled_back', owner_mutation_reached: errorAt > 1,
-        ...(errorAt > 1 ? { attempted_transaction_id: backup.transaction_id, attempted_backup_id: backup.backup_id } : { owner_history_not_attempted: true }),
+      return { ...refused, outcome: 'refused_rolled_back', owner_mutation_reached: errorAt > 2,
+        ...(errorAt > 2 ? { attempted_transaction_id: backup.transaction_id, attempted_backup_id: backup.backup_id } : { owner_history_not_attempted: true }),
         after_rollback: restored };
-    } catch (error) { return { ...refused, outcome: 'rolled_back_readback_failed', error: String(error.message).slice(0, 1000) }; }
+    } catch (error) { return { ...refused, outcome: 'rolled_back_readback_failed', error: boundedAdoptionFailure(error) }; }
   }
-  const last = statements?.[3]?.rows?.[0];
-  const valid = Array.isArray(statements) && (transactionEnd === 'rollback' ? terminalRollback : !response?.error && statements.length === 4)
-    && statements.slice(0, 4).every((s, i) => s.statement === i && !s.error && Array.isArray(s.rows) && s.rows.length === 1)
-    && statements[0].rows[0].verified_claim === 1 && statements[1].rows[0].verified_backup === 1
-    && statements[2].rows[0].recipe === plan.summary.recipe
-    && last?.verified_exact_receipt === 1 && last.backup_id === statements[1].rows[0].backup_id
-    && last.transaction_id === statements[1].rows[0].transaction_id
+  const last = statements?.[4]?.rows?.[0];
+  const valid = Array.isArray(statements) && (transactionEnd === 'rollback' ? terminalRollback : !response?.error && statements.length === 5)
+    && statements.slice(0, 5).every((s, i) => s.statement === i && !s.error && Array.isArray(s.rows) && s.rows.length === (i === 0 ? 0 : 1))
+    && statements[1].rows[0].verified_claim === 1 && statements[2].rows[0].verified_backup === 1
+    && statements[3].rows[0].recipe === plan.summary.recipe
+    && last?.verified_exact_receipt === 1 && last.backup_id === statements[2].rows[0].backup_id
+    && last.transaction_id === statements[2].rows[0].transaction_id
     && /^\d+$/.test(last.backup_id ?? '') && /^\d+$/.test(last.history_position ?? '')
     && /^\d+$/.test(last.transaction_id ?? '') && last.history_transaction_id === last.transaction_id
     && (response.result.then === undefined || response.result.then === 'commit');
@@ -318,7 +352,7 @@ export async function runAdoption(mode, input, deps, transactionEnd) {
     return { ...base, confirmed: true, outcome: 'verified_committed', transaction_receipt: last, independent_readback: after };
   } catch (error) { return { ...base, confirmed: false,
     outcome: transactionEnd === 'commit' ? 'committed_readback_failed' : 'rolled_back_readback_failed',
-    transaction_receipt: last, error: String(error.message).slice(0, 1000), next_action: nextAction }; }
+    transaction_receipt: last, error: boundedAdoptionFailure(error), next_action: nextAction }; }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -333,7 +367,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     process.stdout.write(JSON.stringify(result) + '\n');
     if (!result.confirmed) process.exitCode = 1;
   } catch (error) {
-    process.stderr.write(JSON.stringify({ error: String(error.message).slice(0, 1500), mutation_not_confirmed: true, next_action: nextAction }) + '\n');
+    process.stderr.write(JSON.stringify({ error: boundedAdoptionFailure(error), mutation_not_confirmed: true, next_action: nextAction }) + '\n');
     process.exitCode = 1;
   }
 }

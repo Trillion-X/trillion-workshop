@@ -6,7 +6,8 @@ import { readFileSync } from 'node:fs';
 import { applyCorrection, correctedDefinition, hash } from '../do-work/correct-checks-read-bindings.mjs';
 import { reviewedPartHashes, REVIEWED_CLAIM_GUARD } from '../do-work/correct-a-stored-step-on-this-computer.mjs';
 import { BACK_UP_ORIGINAL, EXACT_RECEIPT, FULL_ORIGINAL, prepareAdoption, ROLLBACK_RECEIPT, REFUSED_ROLLBACK_RECEIPT, STOP_ON_ERROR_PROBE, TERMINAL_ROLLBACK,
-  runAdoption, nativeAdoptionAsk, ADOPTION_SQL_OWNER_SHA256, BEFORE_OWNER_ROLLBACK_RECEIPT } from '../do-work/adopt-reviewed-correction-with-backup.mjs';
+  runAdoption, nativeAdoptionAsk, ADOPTION_SQL_OWNER_SHA256, BEFORE_OWNER_ROLLBACK_RECEIPT,
+  RECIPE_SCOPE_LOCK, boundedAdoptionFailure, boundedSqlStatements } from '../do-work/adopt-reviewed-correction-with-backup.mjs';
 
 const fixtureMd5 = value => createHash('md5').update(typeof value === 'string' ? value : JSON.stringify(value)).digest('hex');
 const SELF = 'tools/workflows/do-work/adopt-reviewed-correction-with-backup.mjs';
@@ -42,7 +43,7 @@ function fixture(options = {}) {
     calls.push(structuredClone(input));
     if (input.sql) {
       assert.equal(applications, 1, 'Post-application readback is a separate real read, not a held answer.');
-      if (options.readbackLost) throw new Error('lost post-application readback');
+      if (options.readbackLost) throw new Error(options.privateError ?? 'lost post-application readback');
       if (input.sql === ROLLBACK_RECEIPT) return { result: { rows: [{ original_restored: !options.restorationMismatch, backup_rolled_back: true, history_rolled_back: true }] } };
       if (input.sql === BEFORE_OWNER_ROLLBACK_RECEIPT) return { result: { rows: [{ original_restored: !options.restorationMismatch, backup_count_restored: true }] } };
       if (input.sql === REFUSED_ROLLBACK_RECEIPT) {
@@ -62,9 +63,9 @@ function fixture(options = {}) {
         ...(options.continuesAfterError ? [{ statement: 1, rows: [{ continuation: 'was incorrectly run' }] }] : []),
       ] } };
     }
-    assert.equal(statements[0].sql, REVIEWED_CLAIM_GUARD);
-    assert.equal(statements[0].params[5], request.reviewed_head.original_row_md5);
     if (statements.length === 2) {
+      assert.equal(statements[0].sql, REVIEWED_CLAIM_GUARD);
+      assert.equal(statements[0].params[5], request.reviewed_head.original_row_md5);
       if (options.noClaim) return { error: 'guard refused', result: { statements: [{ statement: 0, error: 'division by zero' }] } };
       let rows;
       if (statements[1].sql === FULL_ORIGINAL) rows = [{ row_before: structuredClone(row), row_before_text: options.corruptOriginalText ? originalText + ' ' : originalText,
@@ -80,30 +81,35 @@ function fixture(options = {}) {
       }
       return { result: { statements: [{ statement: 0, rows: [{ verified_claim: 1 }] }, { statement: 1, rows }] } };
     }
-    assert.ok(statements.length === 4 || statements.length === 5); applications++;
+    assert.ok(statements.length === 5 || statements.length === 6); applications++;
+    assert.equal(statements[0].sql, RECIPE_SCOPE_LOCK);
+    assert.equal(statements[1].sql, REVIEWED_CLAIM_GUARD);
+    assert.equal(statements[1].params[5], request.reviewed_head.original_row_md5);
     assert.equal(input.then, 'commit');
-    if (statements.length === 5) assert.deepEqual(statements[4], TERMINAL_ROLLBACK);
-    assert.equal(statements[1].sql, BACK_UP_ORIGINAL); assert.equal(statements[3].sql, EXACT_RECEIPT);
-    assert.equal(statements[1].params[1], originalText);
-    assert.equal(statements[1].params[6], '1f:' + '1'.repeat(64));
-    assert.match(statements[2].sql, /^update public\.workflow_recipes/);
-    emittedMutation = structuredClone(statements[2]);
-    if (options.transportLost) throw Object.assign(new Error('native reader terminated after the transaction was sent'), { code: 'reader_outcome_unknown' });
-    if (options.refuseAt !== undefined) return { error: 'SQL owner refused and rolled back', result: { statements: statements.slice(0, options.refuseAt + 1).map((s, i) => ({ statement: i, ...(i === options.refuseAt ? { error: 'division by zero' } : { rows: [i === 1 ? {
+    if (statements.length === 6) assert.deepEqual(statements[5], TERMINAL_ROLLBACK);
+    assert.equal(statements[2].sql, BACK_UP_ORIGINAL); assert.equal(statements[4].sql, EXACT_RECEIPT);
+    assert.equal(statements[2].params[1], originalText);
+    assert.equal(statements[2].params[6], '1f:' + '1'.repeat(64));
+    assert.equal(statements[2].params[7], statements[3].params[0]);
+    assert.match(statements[3].sql, /^update public\.workflow_recipes/);
+    emittedMutation = structuredClone(statements[3]);
+    if (options.transportLost) throw Object.assign(new Error(options.privateError ?? 'native reader terminated after the transaction was sent'), { code: 'reader_outcome_unknown' });
+    if (options.refuseAt !== undefined) return { error: options.privateError ?? 'SQL owner refused and rolled back', result: { statements: statements.slice(0, options.refuseAt + 1).map((s, i) => ({ statement: i, ...(i === options.refuseAt ? { error: options.privateError ?? 'division by zero' } : { rows: i === 0 ? [] : [i === 2 ? {
       verified_backup: 1, backup_id: '456', ...(options.missingBackupTransaction ? {} : { transaction_id: '123' }),
     } : {}] }) })) } };
     if (options.partialReply) return { result: { statements: [{ statement: 0, rows: [{ verified_claim: 1 }] }] } };
     const result = { result: { then: input.then, statements: [
-      { statement: 0, rows: [{ verified_claim: 1 }] },
-      { statement: 1, rows: [{ verified_backup: 1, backup_id: '456', transaction_id: '123' }] },
-      { statement: 2, rows: [{ recipe: row.recipe }] },
-      { statement: 3, rows: [{ ...receipt }] },
+      { statement: 0, rows: [] },
+      { statement: 1, rows: [{ verified_claim: 1 }] },
+      { statement: 2, rows: [{ verified_backup: 1, backup_id: '456', transaction_id: '123' }] },
+      { statement: 3, rows: [{ recipe: row.recipe }] },
+      { statement: 4, rows: [{ ...receipt }] },
     ] } };
-    if (options.badReceipt) result.result.statements[3].rows[0].backup_id = '999';
-    if (options.wrongHistoryTransaction) result.result.statements[3].rows[0].history_transaction_id = '122';
+    if (options.badReceipt) result.result.statements[4].rows[0].backup_id = '999';
+    if (options.wrongHistoryTransaction) result.result.statements[4].rows[0].history_transaction_id = '122';
     if (options.wrongEnd) result.result.then = input.then === 'commit' ? 'rollback' : 'commit';
-    if (statements.length === 5) {
-      result.error = 'division by zero'; result.result.statements.push({ statement: 4, error: 'division by zero' });
+    if (statements.length === 6) {
+      result.error = 'division by zero'; result.result.statements.push({ statement: 5, error: 'division by zero' });
     }
     return result;
   };
@@ -116,7 +122,7 @@ test('inspection captures the unchanged owner mutation using a pre-mutation exce
   const f = fixture(); const plan = await prepareAdoption(f.request, f.deps);
   assert.equal(plan.summary.owner_completed, false); assert.equal(plan.summary.owner_stopped_before_mutation, true);
   assert.equal(plan.summary.read_only, true); assert.equal(plan.summary.mutation_attempted, false); assert.equal(f.applications(), 0);
-  assert.equal(f.calls.length, 4); assert.equal(plan.statements[2].sql, plan.mutation.sql); assert.deepEqual(plan.statements[2].params, plan.mutation.params);
+  assert.equal(f.calls.length, 4); assert.equal(plan.statements[3].sql, plan.mutation.sql); assert.deepEqual(plan.statements[3].params, plan.mutation.params);
   let captured; const stop = Symbol();
   await assert.rejects(applyCorrection({ database: f.request.database, by: f.request.by, rule: f.rule, source_identity: f.source.private_input.identity }, {
     sqlRows: (sql, params) => {
@@ -179,22 +185,22 @@ test('rollback application is a mutation attempt and requires original row plus 
 });
 
 test('every actual SQL refusal rolls the application back; no rejected stage is reported as committed', async () => {
-  for (let refuseAt = 0; refuseAt < 4; refuseAt++) {
+  for (let refuseAt = 0; refuseAt < 5; refuseAt++) {
     const f = fixture({ refuseAt }); const result = await runAdoption('apply', f.request, f.deps, 'commit');
-    assert.equal(result.outcome, refuseAt === 0 ? 'refused_before_owner_mutation' : 'refused_rolled_back'); assert.equal(result.confirmed, false); assert.equal(f.applications(), 1);
-    assert.equal(f.calls.length, refuseAt === 0 ? 5 : 6, 'A refusal is not retried; any reached backup is independently checked after rollback.');
+    assert.equal(result.outcome, refuseAt <= 1 ? 'refused_before_owner_mutation' : 'refused_rolled_back'); assert.equal(result.confirmed, false); assert.equal(f.applications(), 1);
+    assert.equal(f.calls.length, refuseAt <= 1 ? 5 : 6, 'A refusal is not retried; any reached backup is independently checked after rollback.');
   }
 });
 
 test('a failure after owner mutation cannot claim rollback restoration from the error envelope alone', async () => {
-  const f = fixture({ refuseAt: 3, restorationMismatch: true });
+  const f = fixture({ refuseAt: 4, restorationMismatch: true });
   const result = await runAdoption('apply', f.request, f.deps, 'commit');
   assert.equal(result.outcome, 'rolled_back_readback_failed'); assert.equal(result.confirmed, false);
   assert.equal(f.calls.at(-1).sql, REFUSED_ROLLBACK_RECEIPT); assert.equal(f.applications(), 1);
 });
 
 test('a refusal after the owner requires the real preceding backup transaction receipt', async () => {
-  const f = fixture({ refuseAt: 3, missingBackupTransaction: true });
+  const f = fixture({ refuseAt: 4, missingBackupTransaction: true });
   const result = await runAdoption('apply', f.request, f.deps, 'commit');
   assert.equal(result.outcome, 'outcome_unknown'); assert.equal(result.confirmed, false);
   assert.equal(f.calls.at(-1).sql, undefined, 'No historical scan stands in for the absent current transaction receipt.');
@@ -233,7 +239,7 @@ test('raw PostgreSQL full-row text preserves an untouched integer that JavaScrip
   const f = fixture({ largeMetadata: true }); const plan = await prepareAdoption(f.request, f.deps);
   assert.notEqual(JSON.stringify(f.original), f.originalText);
   assert.match(f.originalText, /9007199254740993/);
-  assert.equal(plan.statements[1].params[1], f.originalText);
+  assert.equal(plan.statements[2].params[1], f.originalText);
   assert.equal(plan.receiptParams[1], f.originalText);
   const committed = await runAdoption('apply', f.request, f.deps, 'commit');
   assert.equal(committed.outcome, 'verified_committed');
@@ -248,6 +254,33 @@ test('bounded report projections omit raw claim key and signature while SQL keep
     assert.equal(report.includes(f.request.claim_key), false); assert.equal(report.includes('1f:' + '1'.repeat(64)), false);
     assert.equal(f.calls[1].statements[0].params[3], f.request.claim_key);
   }
+});
+
+test('driver DETAIL and CONTEXT values never enter CLI or proof failure projections', async () => {
+  const privateError = 'division by zero\nDETAIL: actual-claim and 1f:' + '1'.repeat(64) + '\nCONTEXT: synthetic-private-row-value';
+  for (const options of [
+    ...Array.from({ length: 5 }, (_, refuseAt) => ({ refuseAt })),
+    { transportLost: true }, { readbackLost: true },
+  ]) {
+    const f = fixture({ ...options, privateError });
+    const result = await runAdoption('apply', f.request, f.deps, 'commit');
+    const encoded = JSON.stringify(result);
+    for (const secret of ['actual-claim', '1f:' + '1'.repeat(64), 'synthetic-private-row-value', 'DETAIL:', 'CONTEXT:'])
+      assert.equal(encoded.includes(secret), false);
+  }
+  const error = Object.assign(new Error(privateError), { code: privateError });
+  assert.deepEqual(boundedAdoptionFailure(error), { category: 'adoption_not_confirmed' });
+  assert.deepEqual(boundedSqlStatements([{ statement: 2, error: privateError, rows: [{ secret: privateError }] }]),
+    [{ statement: 2, refusal: 'sql_statement_refused', row_count: 1 }]);
+});
+
+test('single-recipe preparation locks writers before checking the exact refresh-trigger dependency predicate', async () => {
+  const f = fixture(); const plan = await prepareAdoption(f.request, f.deps);
+  assert.deepEqual(plan.statements[0], { sql: RECIPE_SCOPE_LOCK });
+  assert.equal(plan.statements[2].params[7], plan.mutation.params[0]);
+  assert.match(BACK_UP_ORIGINAL, /l\.mode='ShareRowExclusiveLock' and l\.granted/);
+  assert.match(BACK_UP_ORIGINAL, /u->>'id'=r\.recipe and u is distinct from \$8::jsonb/);
+  assert.deepEqual(plan.statements[3], plan.mutation, 'The original owner UPDATE is still unchanged.');
 });
 
 test('native application pins the reviewed configured source and uses only its direct-only CLI', () => {
