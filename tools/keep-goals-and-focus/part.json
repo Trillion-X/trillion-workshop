@@ -21,6 +21,10 @@
       {
         "file": "progress.mjs",
         "source": "show/progress-mount.tsx"
+      },
+      {
+        "file": "open-progress-page.mjs",
+        "source": "show/open-progress-page.ts"
       }
     ]
   },
