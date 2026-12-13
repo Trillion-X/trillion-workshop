@@ -15,7 +15,8 @@
 // It answers each step's exit code, seconds and last lines, ok (every step ended 0), and every file left in {out}. read_back
 // names files whose content the caller needs in the run itself ({ name, path, as: json | text }, the path may name the same
 // places): each is read after the steps and answered under read.<name> (null when the file is not there), at most 4 MB each.
-import { spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
+import { runOwnedProcess, describeOwnedProcessFailure } from '../../process-session/do-work/run-owned-process.mjs';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -31,6 +32,7 @@ const ENV_NAME = /^[A-Z_][A-Z0-9_]{0,63}$/;
 const LAST_LINES = 20;
 const DEFAULT_SECONDS = 1800;
 const READ_BACK_BYTES = 4 * 1024 * 1024;
+const STEP_OUTPUT_BYTES = 64 * 1024 * 1024;
 
 export class Refused extends Error {}
 
@@ -129,32 +131,53 @@ export function checkoutOf({ repo, commit, clone_folder: clone }) {
   }
 }
 
-/** Runs one step to its end: { id, exit, seconds, last_lines }. A step past its seconds is stopped (exit null, timed_out). */
-function runStep(step, places) {
-  return new Promise(resolve => {
-    const began = Date.now();
-    const lines = [];
-    let partial = '';
-    const keep = chunk => {
-      const parts = (partial + chunk).split('\n');
-      partial = parts.pop();
-      for (const line of parts) { lines.push(line.slice(0, 400)); if (lines.length > LAST_LINES) lines.shift(); }
-    };
-    const env = { ...process.env, ...Object.fromEntries(Object.entries(step.env ?? {}).map(([name, value]) => [name, filled(value, places)])) };
-    const [program, ...args] = step.run.map(word => filled(word, places));
-    const child = spawn(program, args, { cwd: places.checkout, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
-    child.stdout.setEncoding('utf8').on('data', keep);
-    child.stderr.setEncoding('utf8').on('data', keep);
-    let timedOut = false;
-    const timer = setTimeout(() => { timedOut = true; try { process.kill(-child.pid, 'SIGTERM'); } catch { /* already ended */ } }, (step.seconds ?? DEFAULT_SECONDS) * 1000);
-    const end = exit => {
-      clearTimeout(timer);
-      if (partial) keep('\n');
-      resolve({ id: step.id, exit: timedOut ? null : exit, ...(timedOut ? { timed_out: true } : {}), seconds: Math.round((Date.now() - began) / 1000), last_lines: lines });
-    };
-    child.on('error', error => { lines.push(String(error.message)); end(null); });
-    child.on('close', code => end(code));
-  });
+/** Runs one step through the existing owned lifetime, including parent-pipe cleanup. */
+async function runStep(step, places) {
+  const began = Date.now();
+  const lines = [];
+  let partial = '';
+  const keep = chunk => {
+    const parts = (partial + chunk).split('\n');
+    partial = parts.pop();
+    for (const line of parts) { lines.push(line.slice(0, 400)); if (lines.length > LAST_LINES) lines.shift(); }
+  };
+  const env = { ...process.env, ...Object.fromEntries(Object.entries(step.env ?? {}).map(([name, value]) => [name, filled(value, places)])) };
+  const [program, ...args] = step.run.map(word => filled(word, places));
+  const controller = new AbortController();
+  let timedOut = false, termination, processGroupStopped = false, failure;
+  const seconds = step.seconds ?? DEFAULT_SECONDS;
+  // The step owns its deadline label; the shared owner owns signaling, bounded
+  // escalation, pipe completion and group-absence proof. Parent death closes
+  // that owner's private pipe even when this timer can no longer run.
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort(new Error('The committed step exceeded its time limit.'));
+  }, seconds * 1000);
+  try {
+    await runOwnedProcess(program, args, {
+      cwd: places.checkout, env, signal: controller.signal,
+      timeoutMs: seconds * 1000, maxBytes: STEP_OUTPUT_BYTES,
+      onStdout: keep, onStderr: keep,
+      onTermination: (result, state) => {
+        termination = result;
+        processGroupStopped = state.processGroupStopped === true;
+      },
+    });
+  } catch (error) {
+    failure = error;
+  } finally {
+    clearTimeout(timer);
+  }
+  if (partial) keep('\n');
+  const workerExit = termination?.worker_exit_code ?? null;
+  const exit = !timedOut && processGroupStopped && (!failure || workerExit !== 0) ? workerExit : null;
+  return {
+    id: step.id, exit, ...(timedOut ? { timed_out: true } : {}),
+    seconds: Math.round((Date.now() - began) / 1000), last_lines: lines,
+    process_group_stopped: processGroupStopped,
+    ...(termination ? { termination } : {}),
+    ...(failure ? { lifetime_failure: describeOwnedProcessFailure(failure) } : {}),
+  };
 }
 
 const filesIn = (folder, top = folder) => readdirSync(folder).flatMap(name => {
@@ -165,6 +188,7 @@ const filesIn = (folder, top = folder) => readdirSync(folder).flatMap(name => {
 /** Checks the commit by its own steps file: { commit, checkout, out, ok, steps, files } or { refused: { said } }. */
 export async function checkACommit(input, { now = () => Date.now() } = {}) {
   let checkout;
+  let cleanupConfirmed = true;
   try {
     const checked = checkedInput(input);
     checkout = checkoutOf(checked);
@@ -177,9 +201,10 @@ export async function checkACommit(input, { now = () => Date.now() } = {}) {
     for (const step of listed) {
       const done = await runStep(step, places);
       steps.push(done);
-      if (done.exit !== 0) break;
+      if (done.process_group_stopped !== true) cleanupConfirmed = false;
+      if (done.exit !== 0 || !cleanupConfirmed) break;
     }
-    const ok = steps.length === listed.length && steps.every(step => step.exit === 0);
+    const ok = cleanupConfirmed && steps.length === listed.length && steps.every(step => step.exit === 0);
     const read = Object.fromEntries((checked.read_back ?? []).map(({ name, path, as }) => {
       const file = filled(path, places);
       if (!existsSync(file) || statSync(file).size > READ_BACK_BYTES) return [name, null];
@@ -191,7 +216,9 @@ export async function checkACommit(input, { now = () => Date.now() } = {}) {
     if (error instanceof Refused) return { commit: input?.commit ?? null, ok: false, refused: { said: error.message } };
     throw error;
   } finally {
-    if (checkout) writeFileSync(join(input.clone_folder, 'completed-checkouts', basename(checkout)), '');
+    // An unconfirmed owned group may still hold this checkout. A later check
+    // must preserve it instead of turning an uncertain cleanup into deletion.
+    if (checkout && cleanupConfirmed) writeFileSync(join(input.clone_folder, 'completed-checkouts', basename(checkout)), '');
   }
 }
 

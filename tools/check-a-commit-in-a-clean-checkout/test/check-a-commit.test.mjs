@@ -5,8 +5,10 @@
 // first checkout, a steps input refused by name, a missing or bad steps file, and refused inputs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { checkACommit, filled } from '../do-work/check-a-commit.mjs';
@@ -33,6 +35,37 @@ function project(prefix = 'check-a-commit-') {
 const node = script => ['node', '-e', script];
 const STEPS = 'checks/steps.json';
 const run = (p, commit, more = {}) => checkACommit({ repo: p.origin, commit, clone_folder: p.clone, out_folder: p.out, steps_file: STEPS, ...more });
+
+const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+async function until(assertion, milliseconds = 4000) {
+  const deadline = Date.now() + milliseconds;
+  while (Date.now() < deadline) {
+    if (assertion()) return;
+    await delay(10);
+  }
+  assert.fail('The owned fixture did not reach its expected state before its deadline.');
+}
+const absent = pid => {
+  try { process.kill(pid, 0); return false; } catch (error) {
+    if (error.code === 'ESRCH') return true;
+    throw error;
+  }
+};
+// Every fixture exits naturally within eight seconds even if the lifetime
+// behavior under test is broken. It never adopts or signals a preexisting PID.
+function familyStep({ finish = false, seconds = 5 } = {}) {
+  const descendant = "process.on('SIGTERM',()=>{});process.send('ready');setTimeout(()=>process.exit(0),8000);setInterval(()=>{},1000)";
+  const worker = `const {spawn}=require('node:child_process');
+    const fs=require('node:fs');
+    process.on('SIGTERM',()=>{});
+    const child=spawn(process.execPath,['-e',${JSON.stringify(descendant)}],{stdio:['ignore','ignore','ignore','ipc']});
+    child.once('message',()=>{
+      fs.writeFileSync(process.env.OUT+'/family.json',JSON.stringify({worker:process.pid,descendant:child.pid}));
+      ${finish ? 'process.exit(0)' : ''}
+    });
+    setTimeout(()=>process.exit(0),8000);setInterval(()=>{},1000);`;
+  return { id: 'owned-family', run: node(worker), env: { OUT: '{out}' }, seconds };
+}
 
 test('each step the commit lists runs in a clean checkout of exactly the commit, and what it leaves in {out} is handed back', async () => {
   const p = project();
@@ -83,6 +116,80 @@ test('a step past its seconds is stopped', async () => {
   assert.equal(got.ok, false);
   assert.equal(got.steps[0].timed_out, true);
   assert.equal(got.steps[0].exit, null);
+  assert.equal(got.steps[0].process_group_stopped, true);
+});
+
+test('a completed worker cannot leave its ordinary descendant holding the checkout', async () => {
+  const p = project('checker-owned-exit-');
+  const commit = p.commit('normal exit\n', [familyStep({ finish: true })]);
+  const got = await run(p, commit, { read_back: [{ name: 'family', path: '{out}/family.json', as: 'json' }] });
+  assert.equal(got.ok, true, JSON.stringify(got));
+  assert.equal(got.steps[0].process_group_stopped, true);
+  assert.equal(got.steps[0].termination.worker_exit_code, 0);
+  await until(() => absent(got.read.family.worker) && absent(got.read.family.descendant));
+  assert.equal(existsSync(join(p.clone, 'completed-checkouts', basename(got.checkout))), true);
+});
+
+test('a deadline stops a SIGTERM-ignoring worker and descendant before returning', async () => {
+  const p = project('checker-owned-timeout-');
+  const commit = p.commit('timeout\n', [familyStep({ seconds: 1 }), { id: 'must-not-run', run: node('') }]);
+  const got = await run(p, commit, { read_back: [{ name: 'family', path: '{out}/family.json', as: 'json' }] });
+  assert.equal(got.ok, false);
+  assert.equal(got.steps.length, 1);
+  assert.equal(got.steps[0].exit, null);
+  assert.equal(got.steps[0].timed_out, true);
+  assert.equal(got.steps[0].process_group_stopped, true);
+  assert.equal(absent(got.read.family.worker), true);
+  assert.equal(absent(got.read.family.descendant), true);
+});
+
+test('checker parent SIGKILL closes ownership and stops only its created step family', async t => {
+  const p = project('checker-parent-loss-');
+  const commit = p.commit('parent death\n', [familyStep()]);
+  const input = { repo: p.origin, commit, clone_folder: p.clone, out_folder: p.out, steps_file: STEPS };
+  const checker = spawn(process.execPath, [fileURLToPath(new URL('../do-work/check-a-commit.mjs', import.meta.url))], { stdio: ['pipe', 'ignore', 'ignore'] });
+  checker.stdin.end(JSON.stringify(input));
+  t.after(async () => {
+    // This ChildProcess handle is the test's own live child, never a PID from
+    // external input. The fixture's natural deadline bounds any broken owner.
+    if (checker.exitCode === null && checker.signalCode === null) checker.kill('SIGKILL');
+  });
+  let folder;
+  await until(() => {
+    if (!existsSync(p.out)) return false;
+    folder = readdirSync(p.out).map(name => join(p.out, name)).find(path => existsSync(join(path, 'family.json')));
+    return Boolean(folder);
+  });
+  const family = JSON.parse(readFileSync(join(folder, 'family.json'), 'utf8'));
+  const ended = once(checker, 'exit');
+  assert.equal(checker.kill('SIGKILL'), true);
+  await ended;
+  await until(() => absent(family.worker) && absent(family.descendant));
+  // An abruptly ended checker never publishes a normal completion marker.
+  const checkout = readdirSync(join(p.clone, 'checkouts')).find(name => name.startsWith(commit + '-'));
+  assert.equal(existsSync(join(p.clone, 'completed-checkouts', checkout)), false);
+});
+
+test('unknown cleanup fails closed and preserves that checkout on the next check', async () => {
+  const p = project('checker-unconfirmed-cleanup-');
+  const commit = p.commit('uncertain cleanup\n', [{ id: 'success', run: node('') }]);
+  const realKill = process.kill;
+  process.kill = function(pid, signal) {
+    if (pid < 0 && signal === 0) throw Object.assign(new Error('readback unavailable'), { code: 'EIO' });
+    return realKill.call(process, pid, signal);
+  };
+  let uncertain;
+  try { uncertain = await run(p, commit); } finally { process.kill = realKill; }
+  assert.equal(uncertain.ok, false);
+  assert.equal(uncertain.steps[0].termination.worker_exit_code, 0);
+  assert.equal(uncertain.steps[0].exit, null);
+  assert.equal(uncertain.steps[0].process_group_stopped, false);
+  assert.equal(uncertain.steps[0].lifetime_failure.cleanup.reason, 'unexpected-probe-error');
+  assert.equal(existsSync(join(p.clone, 'completed-checkouts', basename(uncertain.checkout))), false);
+  const later = await run(p, commit);
+  assert.equal(later.ok, true, JSON.stringify(later));
+  assert.equal(existsSync(uncertain.checkout), true);
+  assert.notEqual(later.checkout, uncertain.checkout);
 });
 
 test('a second commit replaces the first checkout, so one stays, and its own steps run', async () => {
@@ -177,6 +284,11 @@ test('the checker proxy admits only its existing public hosts and three exact lo
   assert.deepEqual(card.input_schema.properties.computer.properties['read-processes'].properties, {});
   assert.equal(card.invoke.capabilities_named_by_input, undefined);
   assert.deepEqual(Object.keys(card.invoke.files), ['package_files']);
+  assert.deepEqual(card.invoke.files.package_files.find(item => item.package === 'process-session'), {
+    package: 'process-session',
+    paths: ['do-work/run-owned-process.mjs', 'do-work/owned-process-lifetime.mjs'],
+    at: '/opt/process-session',
+  });
   assert.equal(card.input_schema.additionalProperties, false);
   assert.equal(card.input_schema.properties.private_targets, undefined);
   assert.equal(card.input_schema.properties.steps, undefined);
