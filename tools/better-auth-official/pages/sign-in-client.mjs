@@ -48,21 +48,33 @@ const status = text => { const box = visible(); if (box) box.textContent = text;
 // colour at reading size, with the one next action as a button that takes focus; with no action the alert itself takes it. The control is the
 // last one the person pressed or typed in. `next` names an action of words.alert_actions, which the table below does.
 let lastControl = null;
-for (const type of ['click', 'keydown', 'input', 'submit']) document.addEventListener(type, event => { if (event.target?.closest?.('button, input, form')) lastControl = event.target.closest('button, input, form'); }, true);
+for (const type of ['click', 'keydown', 'input', 'submit']) document.addEventListener(type, event => {
+  const control = event.target?.closest?.('button, input, form');
+  // An alert's own action must not replace the control that produced the failure.
+  if (control && !control.closest('[data-form-alert]')) lastControl = control;
+}, true);
 const clearAlerts = () => { for (const old of document.querySelectorAll('[data-form-alert]')) old.remove(); for (const box of document.querySelectorAll('.page-status')) box.textContent = ''; };
 const nextActions = {
   // The email-code form of this page: send the code when the address is typed, else take the person to the box for it.
   'email-code': () => { const form = document.querySelector('form[action="/sign-in/way/send"]'); const box = form?.querySelector('[name="sign_in_email"]'); if (form && box?.value.trim()) form.requestSubmit(); else if (box) box.focus(); else go('/sign-in'); },
   // The same control again.
   // With no control to repeat (a page that failed as it loaded), the page is read again.
-  'try-again': () => lastControl?.isConnected && lastControl.matches('button') ? lastControl.click() : lastControl?.form ? lastControl.form.requestSubmit() : location.reload(),
+  'try-again': (control) => {
+    if (!control?.isConnected) return location.reload();
+    if (control.matches('form')) return control.requestSubmit();
+    if (control.matches('button')) return control.click();
+    if (control.form) return control.form.requestSubmit();
+    return location.reload();
+  },
 };
 function fail(text, next, focus) {
   if (signedIn) return;
-  const section = lastControl?.closest('.page-section') ?? document.querySelector('.page-section:not([hidden])') ?? document.body;
+  // Keep the origin on this alert; a later interaction must not retarget its retry.
+  const failedControl = lastControl;
+  const section = failedControl?.closest('.page-section') ?? document.querySelector('.page-section:not([hidden])') ?? document.body;
   // The alert is one more item of the stack the failed control stands in (above a whole field, never inside one), so it is spaced as that
   // stack spaces its items: the six code boxes no longer touch it.
-  const above = lastControl?.closest('.page-actions, .page-choices-send, .page-field') ?? section.querySelector('.page-actions') ?? section.lastElementChild;
+  const above = failedControl?.closest('.page-actions, .page-choices-send, .page-field') ?? section.querySelector('.page-actions') ?? section.lastElementChild;
   const label = words.alert_actions[next];
   clearAlerts();
   const holder = document.createElement('div');
@@ -72,7 +84,7 @@ function fail(text, next, focus) {
   alert.dataset.formAlert = '';
   alert.tabIndex = -1;
   const button = alert.querySelector('button');
-  if (button) button.addEventListener('click', () => nextActions[next]?.());
+  if (button) button.addEventListener('click', () => nextActions[next]?.(failedControl));
   above?.parentNode ? above.parentNode.insertBefore(alert, above) : section.append(alert);
   (focus ?? button ?? alert).focus();
 }
