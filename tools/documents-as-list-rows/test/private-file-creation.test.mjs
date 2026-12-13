@@ -10,7 +10,7 @@ import { changeDocumentRows } from '../read-data/rows.mjs';
 import { folderFiles } from '../read-data/folder-files.mjs';
 import { documentRowSources } from '../read-data/document-properties.mjs';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
-import { createPrivateEvidence, readPrivateQualification, reconcileAttempt, SOURCE_FILES, verifyNativeSource } from './private-file-staging.native.mjs';
+import { createPrivateEvidence, readPrivateQualification, reconcileAttempt, requireFreshDestinations, SOURCE_FILES, verifyNativeSource } from './private-file-staging.native.mjs';
 
 const scratch = () => tempFolder(join(tmpdir(), 'private-document-creation-'));
 const selected = (root, path = '/new.json') => ({ root, paths: [path], text_extensions: ['json'] });
@@ -155,7 +155,7 @@ test('native source qualification refuses changed runtime data and fixture helpe
 test('native evidence is fresh and descriptor-bound; existing directories, report symlinks and broad-mode qualification are refused', async () => {
   const root = scratch();
   const evidence = createPrivateEvidence(root, 'qualify');
-  evidence.save({ state: 'started' }); evidence.save({ state: 'qualified' }); evidence.close();
+  evidence.save({ state: 'started' }); evidence.save({ state: 'qualified' });
   assert.equal((await lstat(evidence.folder)).mode & 0o777, 0o700);
   assert.equal((await lstat(evidence.path)).mode & 0o777, 0o600);
   assert.equal(readPrivateQualification(evidence.folder).state, 'qualified');
@@ -178,4 +178,30 @@ test('a real publish-then-formula-readback failure is reported as published but 
   const result = reconcileAttempt(attempt, makeHashCodeHexFromBytes);
   assert.equal(result.state, 'published_not_verified'); assert.equal(result.exact_requested_bytes, true);
   assert.equal(reconcileAttempt({ ...attempt, identity: '1f:wrong' }, makeHashCodeHexFromBytes).state, 'destination_differs');
+});
+
+test('a dangling second destination is refused before either private publication', async () => {
+  const root = scratch();
+  const first = join(root, 'first.json'), second = join(root, 'second.json');
+  await symlink(join(root, 'missing-target.json'), second);
+  let reachedWriter = false;
+  assert.throws(() => { requireFreshDestinations([{ to: first }, { to: second }]); reachedWriter = true; });
+  assert.equal(reachedWriter, false); await absent(first);
+  assert.ok((await lstat(second)).isSymbolicLink());
+});
+
+test('termination of an owned disposable child during a report update retains the complete synced publish-attempt snapshot', async () => {
+  const root = scratch();
+  const module = new URL('./private-file-staging.native.mjs', import.meta.url).href;
+  const program = `import fs from 'node:fs'; import { syncBuiltinESMExports } from 'node:module';
+    import { createPrivateEvidence } from ${JSON.stringify(module)};
+    const evidence = createPrivateEvidence(${JSON.stringify(root)}, 'qualify');
+    evidence.save({ state: 'publish_attempted', attempted: 1 });
+    fs.writeSync = () => { process.kill(process.pid, 'SIGKILL'); };
+    syncBuiltinESMExports();
+    evidence.save({ state: 'verified', attempted: 1 });`;
+  const run = spawnSync(process.execPath, ['--input-type=module', '--eval', program], { encoding: 'utf8', timeout: 30000 });
+  assert.equal(run.signal, 'SIGKILL'); assert.equal(run.status, null);
+  const kept = JSON.parse(await readFile(join(root, 'private-document-evidence/private-document-owner-qualification.json'), 'utf8'));
+  assert.deepEqual(kept, { state: 'publish_attempted', attempted: 1 });
 });

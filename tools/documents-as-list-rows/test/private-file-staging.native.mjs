@@ -2,8 +2,8 @@
 // No recipe, accepted workflow answer, installed tool, or existing input is changed by this source-bound job.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { closeSync, constants, existsSync, fchmodSync, fstatSync, fsyncSync, ftruncateSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, symlinkSync, writeFileSync, writeSync } from 'node:fs';
+import { createHash, randomUUID } from 'node:crypto';
+import { closeSync, constants, existsSync, fchmodSync, fstatSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, renameSync, symlinkSync, unlinkSync, writeFileSync, writeSync } from 'node:fs';
 import { open } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,16 +19,24 @@ export function createPrivateEvidence(out, mode) {
   assert.ok(directory.isDirectory() && !directory.isSymbolicLink());
   assert.equal(directory.uid, process.getuid()); assert.equal(directory.mode & 0o777, 0o700);
   const path = join(folder, mode === 'qualify' ? 'private-document-owner-qualification.json' : 'private-document-staging.json');
-  const fd = openSync(path, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o600);
-  fchmodSync(fd, 0o600);
+  const reservation = openSync(path, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o600);
+  try { fchmodSync(reservation, 0o600); } finally { closeSync(reservation); }
   return { folder, path,
     save(report) {
       const bytes = Buffer.from(JSON.stringify(report, null, 2) + '\n');
-      ftruncateSync(fd, 0);
-      for (let offset = 0; offset < bytes.length;) offset += writeSync(fd, bytes, offset, bytes.length - offset, offset);
-      fsyncSync(fd);
+      const staged = join(folder, '.' + basename(path) + '.' + randomUUID());
+      let fd;
+      try {
+        fd = openSync(staged, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o600);
+        fchmodSync(fd, 0o600);
+        for (let offset = 0; offset < bytes.length;) offset += writeSync(fd, bytes, offset, bytes.length - offset, offset);
+        fsyncSync(fd); closeSync(fd); fd = undefined;
+        renameSync(staged, path);
+      } finally {
+        if (fd !== undefined) closeSync(fd);
+        try { unlinkSync(staged); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+      }
     },
-    close() { closeSync(fd); },
   };
 }
 
@@ -40,6 +48,15 @@ export function readPrivateQualification(folder) {
     assert.ok(facts.size > 0 && facts.size <= (1 << 20));
     return JSON.parse(readFileSync(fd, 'utf8'));
   } finally { closeSync(fd); }
+}
+
+export function requireFreshDestinations(inputs) {
+  for (const input of inputs) {
+    let occupied = false;
+    try { lstatSync(input.to); occupied = true; }
+    catch (error) { if (error.code !== 'ENOENT') throw error; }
+    assert.equal(occupied, false, 'Fresh private destination is occupied; reconcile before another operation.');
+  }
 }
 
 export function reconcileAttempt(attempt, identityOf) {
@@ -142,7 +159,7 @@ export async function runNative(args = process.argv.slice(2)) {
         passed: Number(run.stdout?.match(/^# pass (\d+)$/m)?.[1] ?? 0),
         failed: Number(run.stdout?.match(/^# fail (\d+)$/m)?.[1] ?? -1) };
       assert.equal(run.status, 0); assert.equal(run.signal, null); assert.equal(run.error, undefined);
-      assert.equal(report.tests.count, 56); assert.equal(report.tests.passed, 56); assert.equal(report.tests.failed, 0);
+      assert.equal(report.tests.count, 58); assert.equal(report.tests.passed, 58); assert.equal(report.tests.failed, 0);
       report.state = 'qualified';
     } else {
       const qualification = readPrivateQualification(evidence.folder);
@@ -199,7 +216,7 @@ export async function runNative(args = process.argv.slice(2)) {
     report.finished_at = new Date().toISOString(); save();
     process.stderr.write(JSON.stringify({ state: report.state, source_commit: commit, report: reportPath, ...attemptCounts(report.attempts) }) + '\n');
     process.exitCode = 1;
-  } finally { evidence.close(); }
+  }
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await runNative();
