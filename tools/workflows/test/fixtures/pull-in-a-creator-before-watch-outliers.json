@@ -1,0 +1,93 @@
+{
+ "definition": {
+  "id": "workflow:pull-in-a-creator",
+  "kind": "workflow",
+  "steps": [
+   {
+    "id": "watch-each-account",
+    "kind": "ask",
+    "config": {
+     "name": "anyone",
+     "input": {
+      "do": "Resolve the live watcher on the pursuit computer before adding or changing anything. Inspect wake:list and the active source rows. Do not switch an unrelated shared wake; its input covers other sources. Use the existing owner for service-list polling, one source row per feed. Compare each configured endpoint, scope, cadence, actual unit cost and the owner-approved polling cap. Use a named dedicated wake only if its source owner and rights are established. Keep only explicitly scoped credential references in the watcher configuration. Check one real feed read and downstream seed readback, and verify duplicate delivery is suppressed. An active watched-list row without a recent poll and end-to-end delivery evidence stays unverified. If coverage, budget, or proof is missing, set switched_on false for this step and record open blockers. Continue evidence-backed application work independently.\nFor a bounded selected-video or watch-history intake, leave watchers unchanged unless the person's request independently asks for ongoing creator monitoring. Record the scope reason and continue the intake.",
+      "checks": [
+       "No unrelated account watcher or public subscription was added for a bounded selected-video request."
+      ],
+      "submit": {
+       "type": "object",
+       "required": [
+        "waiters",
+        "switched_on"
+       ],
+       "properties": {
+        "open": {
+         "type": "array",
+         "items": {
+          "type": "string",
+          "minLength": 1
+         }
+        },
+        "waiters": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "first_seeds": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "switched_on": {
+         "type": "boolean"
+        }
+       },
+       "additionalProperties": false
+      }
+     },
+     "context": {
+      "do": "Resolve the live watcher on the pursuit computer before adding or changing anything. Inspect wake:list and the active source rows. Do not switch an unrelated shared wake; its input covers other sources. Use the existing owner for service-list polling, one source row per feed. Compare each configured endpoint, scope, cadence, actual unit cost and the owner-approved polling cap. Use a named dedicated wake only if its source owner and rights are established. Keep only explicitly scoped credential references in the watcher configuration. Check one real feed read and downstream seed readback, and verify duplicate delivery is suppressed. An active watched-list row without a recent poll and end-to-end delivery evidence stays unverified. If coverage, budget, or proof is missing, set switched_on false for this step and record open blockers. Continue evidence-backed application work independently.\nFor a bounded selected-video or watch-history intake, leave watchers unchanged unless the person's request independently asks for ongoing creator monitoring. Record the scope reason and continue the intake.",
+      "title": "Watch each account for new posts",
+      "submit": {
+       "type": "object",
+       "required": [
+        "waiters",
+        "switched_on"
+       ],
+       "properties": {
+        "open": {
+         "type": "array",
+         "items": {
+          "type": "string",
+          "minLength": 1
+         }
+        },
+        "waiters": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "first_seeds": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "switched_on": {
+         "type": "boolean"
+        }
+       },
+       "additionalProperties": false
+      },
+      "part_of": "workflow:pull-in-a-creator",
+      "step_id": "watch-each-account",
+      "done_when": "The scoped watcher and its delivery are proven, or the precise open evidence is stated and kept."
+     }
+    }
+   }
+  ],
+  "edges": []
+ }
+}

@@ -1,0 +1,32 @@
+{
+  "recipe": "workflow:pull-in-a-creator",
+  "source_key": "pull_in_a_creator_watches_creators_with_outliers",
+  "why": "Dec 13 2026, the lead relaying the person's words \"why would we want every fidvdoe that is bad we wan t the outliars nad by time bc they have a decay rate\": a creator with at least one outlier is watched (switched_on true) so new uploads, new outliers and a format's decay show over time; a creator with 0 outliers stays unwatched. Only watch-each-account's do text changes (input and context).",
+  "steps": [
+    {
+      "step": "watch-each-account",
+      "original_step_sha256": "920cddbb7a07f8e9dad6ccb623f9a0445cdf5752ef9feb3fc54b99212bb77e0c",
+      "corrected_step_sha256": "7864b6e2ebc5b927d2d69f725057bc2aa8402023148188835bd22c775faf0841",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "For a bounded selected-video or watch-history intake, leave watchers unchanged unless the person's request independently asks for ongoing creator monitoring. Record the scope reason and continue the intake.",
+          "text_after": "A creator pulled in the outlier way (this recipe's own run) is watched when it has at least one outlier: set switched_on true for every creator whose pull-everything answer has outliers of 1 or more, so each new upload is read as it arrives and a new outlier, and how long a format keeps working (its decay), show up over time; a creator with 0 outliers stays unwatched and switched_on is false, with the scope reason recorded in open. The person's words (Dec 13 2026, via the lead): \"why would we want every fidvdoe that is bad we wan t the outliars nad by time bc they have a decay rate\". For a bounded selected-video or watch-history intake that is not an outlier pull, leave watchers unchanged unless the person's request independently asks for ongoing creator monitoring. Record the scope reason and continue the intake."
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "text_before": "For a bounded selected-video or watch-history intake, leave watchers unchanged unless the person's request independently asks for ongoing creator monitoring. Record the scope reason and continue the intake.",
+          "text_after": "A creator pulled in the outlier way (this recipe's own run) is watched when it has at least one outlier: set switched_on true for every creator whose pull-everything answer has outliers of 1 or more, so each new upload is read as it arrives and a new outlier, and how long a format keeps working (its decay), show up over time; a creator with 0 outliers stays unwatched and switched_on is false, with the scope reason recorded in open. The person's words (Dec 13 2026, via the lead): \"why would we want every fidvdoe that is bad we wan t the outliars nad by time bc they have a decay rate\". For a bounded selected-video or watch-history intake that is not an outlier pull, leave watchers unchanged unless the person's request independently asks for ongoing creator monitoring. Record the scope reason and continue the intake."
+        }
+      ]
+    }
+  ]
+}
