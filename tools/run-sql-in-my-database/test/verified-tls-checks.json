@@ -1,0 +1,30 @@
+{
+  "_what": "Check the existing SQL reader's optional verified TLS transport on exact source. These tests use synthetic PostgreSQL servers, generated fixture certificates and held-value stand-ins only. The test process clears HTTPS_PROXY for its own loopback fixtures; the product's existing key-bound proxy and production grants are unchanged.",
+  "steps": [
+    {
+      "id": "install-root-dependencies",
+      "run": ["npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"],
+      "seconds": 900
+    },
+    {
+      "id": "install-sql-test-dependencies",
+      "run": ["npm", "ci", "--prefix", "tools/run-sql-in-my-database", "--no-audit", "--no-fund"],
+      "seconds": 900
+    },
+    {
+      "id": "verified-tls-and-existing-sql-session-contracts",
+      "run": [
+        "env", "HTTPS_PROXY=", "node", "--test",
+        "--test-reporter=spec", "--test-reporter-destination=stdout",
+        "--test-reporter=tap", "--test-reporter-destination={out}/verified-tls-and-existing-sql-session-contracts.tap",
+        "tools/run-sql-in-my-database/test/verified-tls.test.mjs",
+        "tools/run-sql-in-my-database/test/use-binding.test.mjs",
+        "tools/run-sql-in-my-database/test/through-the-run-proxy-retry.test.mjs",
+        "tools/run-sql-in-my-database/test/kept-reader-close.test.mjs",
+        "tools/run-sql-in-my-database/test/serve-sql-calls.test.mjs",
+        "tools/run-sql-in-my-database/test/one-statement-as-one-process.test.mjs"
+      ],
+      "seconds": 240
+    }
+  ]
+}

@@ -310,25 +310,25 @@ test('an error never shows the connection a call handed: not its password when t
   await session.stop();
 });
 
-test('a session started with its connection opens one at once, and a call that hands none runs on it without another connect', async () => {
+test('a session started with its connection waits for a call, then calls that hand none reuse their selected connection', async () => {
   const session = startSession(CAPPED, { started: CAPPED });
-  const begun = Date.now();
-  while (await backendsOf('capped_login') < 1 && Date.now() - begun < 15_000) await new Promise(done => setTimeout(done, 50));
-  assert.equal(await backendsOf('capped_login'), 1, 'one connection opened before any call');
-  const primed = await admin(async client => (await client.query("SELECT pid FROM pg_stat_activity WHERE usename = 'capped_login'")).rows[0].pid);
+  await session.ask('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'fd3-fixture', version: '1' } });
+  assert.equal(await backendsOf('capped_login'), 0, 'no connection opened before a call selected its transport');
   // As wf sends it (trillion-x run_here.rs): no _meta at all.
-  const reply = await session.ask('tools/call', { name: 'run-sql', arguments: { credential_name: 'held-connection', sql: 'SELECT pg_backend_pid() AS pid' } });
+  const request = { name: 'run-sql', arguments: { credential_name: 'held-connection', sql: 'SELECT pg_backend_pid() AS pid' } };
+  const reply = await session.ask('tools/call', request);
   assert.equal(reply.result.isError, false, JSON.stringify(reply));
-  assert.equal(reply.result.structuredContent.rows[0].pid, primed, 'the first call took the connection opened at the start');
   assert.match(reply.result.content[0].text, /1 rows; the answer is in structuredContent/);
   assert.equal(await backendsOf('capped_login'), 1);
+  const again = await session.ask('tools/call', request);
+  assert.equal(again.result.structuredContent.rows[0].pid, reply.result.structuredContent.rows[0].pid, 'the next call reused its mode\'s connection');
   await session.stop();
 });
 
-test('a session started with a connection that cannot open drops it, and its first call opens its own and says why', async () => {
+test('a session started with an unreachable connection reports it on the first call and accepts a later handed connection', async () => {
   const unreachable = `postgres://capped_login:made-up-capped-pw@127.0.0.1:${PORT + 1}/postgres`;
   const session = startSession(unreachable, { started: unreachable });
-  await new Promise(done => setTimeout(done, 300));
+  await session.ask('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'fd3-fixture', version: '1' } });
   const reply = await session.ask('tools/call', { name: 'run-sql', arguments: { credential_name: 'held-connection', sql: 'SELECT 1' } });
   assert.equal(reply.result.isError, true);
   assert.match(reply.result.content[0].text, /ECONNREFUSED|connect/);

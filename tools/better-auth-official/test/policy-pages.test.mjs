@@ -43,3 +43,32 @@ test('a site that gives no policy words gets no page at either address', () => {
   assert.equal(run.status, 0, run.stderr);
   assert.equal(run.stdout.trim(), '[true,true]');
 });
+
+test('sign-in links only policy pages that this site answers and claims agreement only when terms exist', () => {
+  const pagesPath = fileURLToPath(new URL('../pages.mjs', import.meta.url));
+  const cases = [
+    { name: 'none', policy: null, paths: [] },
+    { name: 'empty', policy: {}, paths: [] },
+    { name: 'incomplete', policy: { terms: { title: 'Terms' }, privacy: { description: 'Privacy' } }, paths: [] },
+    { name: 'terms', policy: { terms: policy.terms }, paths: ['/terms'] },
+    { name: 'privacy', policy: { privacy: policy.privacy }, paths: ['/privacy'] },
+    { name: 'both', policy, paths: ['/terms', '/privacy'] },
+  ];
+  for (const entry of cases) {
+    const settingsPath = join(scratchDir, `${entry.name}.json`);
+    writeFileSync(settingsPath, JSON.stringify({ ...given, site: { ...given.site, policy: entry.policy } }));
+    const run = spawnSync(process.execPath, ['--input-type=module', '-e',
+      `const { pageAnswer } = await import(${JSON.stringify(pagesPath)});
+      const html = pageAnswer('/sign-in').body.toString();
+      const paths = [...html.matchAll(/href="(\\/(?:terms|privacy))"/g)].map(match => match[1]);
+      console.log(JSON.stringify({ html, paths, statuses: paths.map(path => pageAnswer(path)?.status ?? null) }));`],
+    { env: { ...process.env, BETTER_AUTH_SETTINGS: settingsPath }, encoding: 'utf8' });
+    assert.equal(run.status, 0, `${entry.name}: ${run.stderr}`);
+    const answer = JSON.parse(run.stdout);
+    assert.deepEqual(answer.paths, entry.paths, `${entry.name}: sign-in names exactly the available policies`);
+    assert.ok(answer.statuses.every(status => status === 200), `${entry.name}: every policy link answers its page`);
+    assert.equal(answer.html.includes('By continuing you agree'), entry.paths.includes('/terms'), `${entry.name}: agreement names actual terms`);
+    assert.doesNotMatch(answer.html, /\{\{/, `${entry.name}: no undrawn placeholder`);
+    if (entry.name === 'both') assert.match(answer.html, /By continuing you agree to the <a[^>]*>Terms<\/a> and <a[^>]*>What we keep<\/a>\./);
+  }
+});
