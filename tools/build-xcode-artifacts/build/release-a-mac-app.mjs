@@ -182,7 +182,7 @@ export function releaseInput(input, app, workshop, carry) {
     engine_commit: input.engine_commit, app_commit: input.app_commit,
     continues_run: input.prior_run ?? null,
     request: 'Release the reviewed exact app ' + input.app_commit + ' with engine ' + input.engine_commit +
-      (input.prior_run ? '; preceding attempt ' + input.prior_run + ' failed before its first step.' : '.'),
+      (input.prior_run ? '; preceding native attempt ' + input.prior_run + '; retain its recorded outcome.' : '.'),
     work_place: app,
   };
 }

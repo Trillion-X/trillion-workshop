@@ -1,0 +1,32 @@
+{
+  "app_commit": "72c7e8c7e9968fb02c6e85c998e7cc0f1c9ec545",
+  "engine_commit": "3d27def5683312bd31e6033fc1e274901788d557",
+  "workshop_commit": "7d264c4a366ff9d2542dc207a647527a90e931d0",
+  "app_home_relative": "Library/Developer/Trillion/published-mac-release/72c7e8c7e9968fb02c6e85c998e7cc0f1c9ec545-3d27def5683312bd31e6033fc1e274901788d557-7d264c4a366ff9d2542dc207a647527a90e931d0/trillion-apps",
+  "project": "macos/TrillionMac.xcodeproj",
+  "scheme": "TrillionMac",
+  "files": [
+    {
+      "path": "macos/TrillionMac.xcodeproj/project.pbxproj",
+      "bytes": 85041,
+      "sha256": "b86504ca99375a402a20484913d58b86c5079ab4936d6ef9ffd5a58048d722b3",
+      "files_identity": "1f:857ab0b90562e024a8527254df7497560edab997ebcd897ded4b3523989becb6"
+    },
+    {
+      "path": "macos/TrillionMac.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved",
+      "bytes": 3970,
+      "sha256": "148cdb96d41afb7a130cd64b398fadd5660c66aedf4f9d3cb763ba04e3a9263a",
+      "files_identity": "1f:60b7f03f57fde850627b037978409d899b98978f97e2bfc4c12b41c1dd37988f"
+    },
+    {
+      "path": "macos/project.yml",
+      "bytes": 16182,
+      "sha256": "890b36a66bef9aa4fd55f6c93f174145d91c9f867e31c59d89977a2502b1eb06",
+      "files_identity": "1f:171f10ada5dc7b8e23c0bc8fe33e6d5c30b37643248e848cdef96fe845970f46"
+    }
+  ],
+  "original_failed_run": "1797115289-6441371286000-workflow_release-a-mac-app-with-apples-own-tools",
+  "original_failure": "1f:fdce6b0ac44dd59496197e0fc7804056a0feaafd84b2f998779d60e1ef8eb2f2",
+  "original_error": "[16:53:26]: Command timed out after 3 seconds on try 1 of 4, trying again with a 6 second timeout...",
+  "boundary": "Read the exact retained original app project and resolved packages only after its previous native owner is reconciled. Never reset, regenerate, archive, sign or delete this app checkout."
+}
