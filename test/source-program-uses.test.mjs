@@ -112,6 +112,13 @@ test('source references follow actual entry imports; unused neighbors and type-o
   assert.deepEqual(results.find(row=>row.id==='tool:explicit').programReferences.uses,['own-probe']);
   for (const id of ['tool:conditional','tool:variant'])
     assert.deepEqual(results.find(row=>row.id===id).programReferences.uses,[]);
+  const inputSelected = results.find(row=>row.id==='tool:conditional').programReferences;
+  assert.deepEqual(inputSelected.uses,[]);
+  assert.ok(inputSelected.refs.some(ref=>ref.name==='probe' && ref.deferred==='input-selected-program' && ref.source==='tools/helper/read-data/helper.mjs' && Number.isInteger(ref.start)));
+  assert.ok(inputSelected.refs.some(ref=>ref.name==='own-probe' && ref.deferred==='input-selected-program'));
+  assert.ok(inputSelected.refs.some(ref=>ref.name==='unknown' && ref.deferred==='no-shared-program-pin'));
+  assert.ok(inputSelected.refs.some(ref=>ref.name===null && ref.deferred==='computed-executable'));
+  assert.ok(inputSelected.refs.every(ref=>ref.deferred), 'source evidence must not expand the input-selected executable ceiling');
   const relocated = results.find(row=>row.id==='tool:relocated');
   assert.deepEqual(relocated.programReferences.uses,['own-probe','probe']);
   assert.deepEqual(relocated.programReferences.refs,row.programReferences.refs);
@@ -121,6 +128,8 @@ test('source references follow actual entry imports; unused neighbors and type-o
     primary:['own-probe','probe'],alternate:['alternate-probe'],explicit:['own-probe'],denied:[],missing:[],removed:[],noncontainer:[],
   });
   assert.ok(variants.variants.alternate.refs.some(ref=>ref.source==='tools/user/do-work/alternate.mjs' && ref.name==='alternate-probe'));
+  assert.deepEqual(variants.variants.denied.refs,inputSelected.refs);
+  assert.deepEqual(variants.variants.denied.uses,[]);
   assert.deepEqual(programUsesFromFindings(results), programUsesByRow({repo}));
   const exported = results.find(row=>row.id==='tool:export-entry').programReferences.variants;
   assert.deepEqual(exported.normal.uses,['export-load']);
