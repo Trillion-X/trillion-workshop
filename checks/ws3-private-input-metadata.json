@@ -1,0 +1,16 @@
+{
+  "steps": [
+    {
+      "id": "inspect-known-private-input-metadata",
+      "run": [
+        "node",
+        "-e",
+        "const fs=require('node:fs');const path=require('node:path');\nconst out=process.argv[1],names=process.argv.slice(2);\nif(names.length!==2)throw new Error('exactly_two_known_inputs_required');\nconst inspect=(name)=>{try{const s=fs.lstatSync(name);const parent=fs.lstatSync(path.dirname(name));return {path:name,exists:true,regular_file:s.isFile(),symbolic_link:s.isSymbolicLink(),uid:s.uid,gid:s.gid,mode_octal:(s.mode&4095).toString(8),links:s.nlink,bytes:s.size,realpath:fs.realpathSync(name),parent:{path:path.dirname(name),uid:parent.uid,gid:parent.gid,mode_octal:(parent.mode&4095).toString(8),symbolic_link:parent.isSymbolicLink()}};}catch(error){return {path:name,exists:error.code==='ENOENT'?false:null,error_code:['ENOENT','EACCES','EPERM','ENOTDIR','ELOOP'].includes(error.code)?error.code:'metadata_read_failed'};}};\nconst report={scope:'Read-only metadata of two previously staged private inputs; no content read, permission change or native correction executed.',at:new Date().toISOString(),process:{uid:process.getuid?.(),euid:process.geteuid?.(),gid:process.getgid?.(),egid:process.getegid?.(),umask_octal:process.umask().toString(8),platform:process.platform,node:process.version,executable:process.execPath},files:names.map(inspect)};\nfs.writeFileSync(out,JSON.stringify(report,null,2)+'\\n',{flag:'wx',mode:384});\nprocess.stdout.write(JSON.stringify({report:out,files:report.files.length,contents_read:false,permissions_changed:false})+'\\n');\n",
+        "{out}/private-input-metadata.json",
+        "/tmp/ws3-private-correction-1a6bafa4cf011fd8.json",
+        "/tmp/ws3-private-composed-adoption-b5a173c1552e9089.json"
+      ],
+      "seconds": 30
+    }
+  ]
+}

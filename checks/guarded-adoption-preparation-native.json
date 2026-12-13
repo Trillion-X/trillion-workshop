@@ -1,0 +1,14 @@
+{
+  "steps": [
+    {
+      "id": "prepare-pinned-hash-dependency",
+      "run": ["node", "tools/workflows/test/prepare-reviewed-hash-dependency.mjs", "{commit}", "{out}/dependencies"],
+      "seconds": 180
+    },
+    {
+      "id": "prepare-guarded-adoption-and-temp-rollback-controls",
+      "run": ["node", "tools/workflows/test/native-guarded-adoption-preparation.mjs", "{commit}", "tools/workflows/checks/requests/guarded-composed-adoption.request.json", "{out}", "{out}/dependencies/node_modules"],
+      "seconds": 600
+    }
+  ]
+}
