@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFi
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { cpus, freemem, loadavg, totalmem } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { verifyPreparedHashResolution } from './verify-prepared-hash-resolution.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const [commit, requestPath, out, dependencyRoot, ...extra] = process.argv.slice(2);
@@ -28,18 +29,20 @@ try {
   const link = join(root, 'node_modules', '@noble'), target = join(dependencyRoot, '@noble');
   if (existsSync(link)) assert.equal(realpathSync(link), realpathSync(target)); else symlinkSync(target, link, 'dir');
   report.dependency = dependencyProof;
+  report.dependency_resolution = verifyPreparedHashResolution(root, dependencyRoot);
   const owner = await import('../do-work/correct-a-stored-step-on-this-computer.mjs');
   const adoption = await import('../do-work/adopt-reviewed-correction-with-backup.mjs');
   const { hash } = await import('../do-work/correct-checks-read-bindings.mjs');
   const { syntheticPostgresFixtures } = await import('./guarded-adoption-postgres-fixtures.mjs');
   const { keptReader, sqlReader } = await import('../../run-sql-in-my-database/do-work/sql-reader.mjs');
   const { makeHashCodeHexFromBytes } = await import('../../content-identity/read-data/identity.mjs');
-  const payload = owner.readReviewedPayload(owner.requestInSource(root, requestPath, commit), root);
+  const payload = await owner.readReviewedPayload(owner.requestInSource(root, requestPath, commit), root);
   assert.ok(payload.private_input);
   const admitted = adoption.admittedAdoptionSource(root, requestPath, payload.request.correction_name, commit, execFileSync, payload.private_input);
   const proofFiles = ['tools/workflows/test/native-guarded-adoption-preparation.mjs', 'tools/workflows/test/guarded-adoption-postgres-fixtures.mjs',
     'tools/workflows/test/adopt-reviewed-correction-with-backup.test.mjs', 'checks/guarded-adoption-preparation-native.json',
-    'tools/workflows/test/prepare-reviewed-hash-dependency.mjs', 'tools/run-sql-in-my-database/test/test_direct_only.py'];
+    'tools/workflows/test/prepare-reviewed-hash-dependency.mjs', 'tools/workflows/test/verify-prepared-hash-resolution.mjs',
+    'tools/run-sql-in-my-database/test/test_direct_only.py'];
   const git = args => execFileSync('git', ['--no-replace-objects', '-C', root, ...args], { encoding: 'utf8' }).trim();
   git(['ls-files', '--error-unmatch', '--', ...proofFiles]);
   assert.equal(git(['status', '--porcelain', '--untracked-files=all', '--', ...proofFiles]), '');

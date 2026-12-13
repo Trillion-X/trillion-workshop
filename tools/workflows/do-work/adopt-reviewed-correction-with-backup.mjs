@@ -83,9 +83,7 @@ export function qualifyTransactionOwner(database, ask) {
 export const FULL_ORIGINAL = `select to_jsonb(r) as row_before, to_jsonb(r)::text as row_before_text, md5(to_jsonb(r)::text) as row_md5,
   r.kept_at::text as read_kept_at, r.source is null as source_is_sql_null,
   t.details#>>'{take_request,signature}' as claim_signature,
-  (select count(*)::text from public.workflow_recipe_backups b where b.recipe=r.recipe and b.reason=$3) as backup_count,
-  (select count(*)::text from public.row_changes h where h.table_name='workflow_recipes'
-     and h.op='UPDATE' and h.before=to_jsonb(r)) as history_from_original_count
+  (select count(*)::text from public.workflow_recipe_backups b where b.recipe=r.recipe and b.reason=$3) as backup_count
 from public.workflow_recipes r join public.calendar_tasks t on t.id=$2
 where r.recipe=$1`;
 
@@ -101,7 +99,8 @@ export const BACK_UP_ORIGINAL = `with exact_original as materialized (
  select recipe,statement_timestamp(),$3,definition,to_jsonb(e) from exact_original e
  returning id,recipe
 )
-select 1/count(*)::integer as verified_backup, min(id)::text as backup_id from made`;
+select 1/count(*)::integer as verified_backup, min(id)::text as backup_id,
+ pg_current_xact_id()::text as transaction_id from made`;
 
 // The existing history trigger can warn and swallow an insert failure. Require its actual exact
 // before/after row here so that a missing, ambiguous or wrong receipt rolls this transaction back.
@@ -146,8 +145,15 @@ export const ROLLBACK_RECEIPT = `select
 export const REFUSED_ROLLBACK_RECEIPT = `select
  (select count(*)=1 and coalesce(bool_and(to_jsonb(w)=$2::jsonb and md5(to_jsonb(w)::text)=$3),false)
     from public.workflow_recipes w where recipe=$1) as original_restored,
- (select count(*)::text from public.workflow_recipe_backups where recipe=$1 and reason=$4)=$5 as backup_count_restored,
- (select count(*)::text from public.row_changes where table_name='workflow_recipes' and op='UPDATE' and before=$2::jsonb)=$6 as history_count_restored`;
+ not exists(select 1 from public.workflow_recipe_backups where id=$4::bigint) as backup_rolled_back,
+ not exists(select 1 from public.row_changes where txid=$5::xid8) as history_transaction_rolled_back`;
+
+// A refused backup statement has no successful ID/tx receipt and precedes the owner UPDATE. Its
+// original-row and backup-count restoration are still checked; no history emission was attempted.
+export const BEFORE_OWNER_ROLLBACK_RECEIPT = `select
+ (select count(*)=1 and coalesce(bool_and(to_jsonb(w)=$2::jsonb and md5(to_jsonb(w)::text)=$3),false)
+    from public.workflow_recipes w where recipe=$1) as original_restored,
+ (select count(*)::text from public.workflow_recipe_backups where recipe=$1 and reason=$4)=$5 as backup_count_restored`;
 
 export function admittedAdoptionSource(root, requestPath, name, commit, run = execFileSync, privateInput) {
   if (!privateInput) throw new Error('byte_bound_private_adoption_required');
@@ -179,7 +185,7 @@ export async function prepareAdoption(input, { source, ask, loadRule } = {}) {
       || createHash('md5').update(originals[0].row_before_text).digest('hex') !== originals[0].row_md5
       || typeof originals[0].read_kept_at !== 'string' || !originals[0].read_kept_at
       || !/^1f:[0-9a-f]{64}$/.test(originals[0].claim_signature ?? '')
-      || !/^\d+$/.test(originals[0].backup_count ?? '') || !/^\d+$/.test(originals[0].history_from_original_count ?? ''))
+      || !/^\d+$/.test(originals[0].backup_count ?? ''))
     throw new Error('complete_original_or_actual_claim_missing');
   const original = originals[0];
   let ownerBefore = null, mutation = null, ownerAnswer = null;
@@ -268,13 +274,20 @@ export async function runAdoption(mode, input, deps, transactionEnd) {
     const refused = { ...base, confirmed: false,
       statements: statements.map(s => ({ statement: s.statement, error: s.error ?? null, row_count: s.rows?.length ?? null })), next_action: nextAction };
     if (errorAt === 0) return { ...refused, outcome: 'refused_before_owner_mutation', owner_mutation_reached: false };
+    const backup = statements[1]?.rows?.[0];
+    if (errorAt > 1 && (backup?.verified_backup !== 1 || !/^\d+$/.test(backup.backup_id ?? '') || !/^\d+$/.test(backup.transaction_id ?? '')))
+      return { ...refused, outcome: 'outcome_unknown', error: 'The refusal has no complete prior backup and transaction receipt.' };
     try {
-      const restored = oneRow(deps.ask({ database: plan.request.database, sql: REFUSED_ROLLBACK_RECEIPT,
+      const restored = oneRow(deps.ask({ database: plan.request.database,
+        sql: errorAt === 1 ? BEFORE_OWNER_ROLLBACK_RECEIPT : REFUSED_ROLLBACK_RECEIPT,
         params: [plan.summary.recipe, plan.original.row_before_text, plan.request.reviewed_head.original_row_md5,
-          plan.summary.backup_reason, plan.original.backup_count, plan.original.history_from_original_count] }));
-      if (!restored || restored.original_restored !== true || restored.backup_count_restored !== true || restored.history_count_restored !== true)
+          ...(errorAt === 1 ? [plan.summary.backup_reason, plan.original.backup_count] : [backup.backup_id, backup.transaction_id])] }));
+      if (!restored || restored.original_restored !== true || (errorAt === 1 ? restored.backup_count_restored !== true
+          : restored.backup_rolled_back !== true || restored.history_transaction_rolled_back !== true))
         throw new Error('The refused application exact original, backup or history restoration was not confirmed.');
-      return { ...refused, outcome: 'refused_rolled_back', after_rollback: restored };
+      return { ...refused, outcome: 'refused_rolled_back', owner_mutation_reached: errorAt > 1,
+        ...(errorAt > 1 ? { attempted_transaction_id: backup.transaction_id, attempted_backup_id: backup.backup_id } : { owner_history_not_attempted: true }),
+        after_rollback: restored };
     } catch (error) { return { ...refused, outcome: 'rolled_back_readback_failed', error: String(error.message).slice(0, 1000) }; }
   }
   const last = statements?.[3]?.rows?.[0];
@@ -283,6 +296,7 @@ export async function runAdoption(mode, input, deps, transactionEnd) {
     && statements[0].rows[0].verified_claim === 1 && statements[1].rows[0].verified_backup === 1
     && statements[2].rows[0].recipe === plan.summary.recipe
     && last?.verified_exact_receipt === 1 && last.backup_id === statements[1].rows[0].backup_id
+    && last.transaction_id === statements[1].rows[0].transaction_id
     && /^\d+$/.test(last.backup_id ?? '') && /^\d+$/.test(last.history_position ?? '')
     && /^\d+$/.test(last.transaction_id ?? '') && last.history_transaction_id === last.transaction_id
     && (response.result.then === undefined || response.result.then === 'commit');
@@ -313,7 +327,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const transactionEnd = mode === 'apply' && tail.length === 2 && tail[0] === '--then' ? tail[1] : undefined;
     if (requestFlag !== '--request' || commitFlag !== '--source-commit' || (mode === 'inspect' ? tail.length !== 0 : transactionEnd === undefined))
       throw new Error('Use inspect --request COMMITTED_REQUEST --source-commit EXACT_SHA, or explicit apply with --then rollback|commit.');
-    const payload = readReviewedPayload(requestInSource(ROOT, requestPath, commit), ROOT);
+    const payload = await readReviewedPayload(requestInSource(ROOT, requestPath, commit), ROOT);
     const source = admittedAdoptionSource(ROOT, requestPath, payload.request.correction_name, commit, execFileSync, payload.private_input);
     const result = await runAdoption(mode, payload.request, { source, ask: nativeAdoptionAsk(), loadRule: payload.loadRule }, transactionEnd);
     process.stdout.write(JSON.stringify(result) + '\n');

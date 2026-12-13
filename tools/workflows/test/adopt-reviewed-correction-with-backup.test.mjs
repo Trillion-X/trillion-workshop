@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { applyCorrection, correctedDefinition, hash } from '../do-work/correct-checks-read-bindings.mjs';
 import { reviewedPartHashes, REVIEWED_CLAIM_GUARD } from '../do-work/correct-a-stored-step-on-this-computer.mjs';
 import { BACK_UP_ORIGINAL, EXACT_RECEIPT, FULL_ORIGINAL, prepareAdoption, ROLLBACK_RECEIPT, REFUSED_ROLLBACK_RECEIPT, STOP_ON_ERROR_PROBE, TERMINAL_ROLLBACK,
-  runAdoption, nativeAdoptionAsk, ADOPTION_SQL_OWNER_SHA256 } from '../do-work/adopt-reviewed-correction-with-backup.mjs';
+  runAdoption, nativeAdoptionAsk, ADOPTION_SQL_OWNER_SHA256, BEFORE_OWNER_ROLLBACK_RECEIPT } from '../do-work/adopt-reviewed-correction-with-backup.mjs';
 
 const fixtureMd5 = value => createHash('md5').update(typeof value === 'string' ? value : JSON.stringify(value)).digest('hex');
 const SELF = 'tools/workflows/do-work/adopt-reviewed-correction-with-backup.mjs';
@@ -44,7 +44,11 @@ function fixture(options = {}) {
       assert.equal(applications, 1, 'Post-application readback is a separate real read, not a held answer.');
       if (options.readbackLost) throw new Error('lost post-application readback');
       if (input.sql === ROLLBACK_RECEIPT) return { result: { rows: [{ original_restored: !options.restorationMismatch, backup_rolled_back: true, history_rolled_back: true }] } };
-      if (input.sql === REFUSED_ROLLBACK_RECEIPT) return { result: { rows: [{ original_restored: !options.restorationMismatch, backup_count_restored: true, history_count_restored: true }] } };
+      if (input.sql === BEFORE_OWNER_ROLLBACK_RECEIPT) return { result: { rows: [{ original_restored: !options.restorationMismatch, backup_count_restored: true }] } };
+      if (input.sql === REFUSED_ROLLBACK_RECEIPT) {
+        assert.deepEqual(input.params.slice(3), ['456', '123']);
+        return { result: { rows: [{ original_restored: !options.restorationMismatch, backup_rolled_back: true, history_transaction_rolled_back: true }] } };
+      }
       assert.equal(input.sql, EXACT_RECEIPT);
       assert.equal(input.params[6], receipt.transaction_id, 'A new connection reads the confirmed write transaction, not its own txid.');
       return { result: { rows: [{ ...receipt, ...(options.readbackMismatch ? { row_md5: '0'.repeat(32) } : {}),
@@ -65,7 +69,7 @@ function fixture(options = {}) {
       let rows;
       if (statements[1].sql === FULL_ORIGINAL) rows = [{ row_before: structuredClone(row), row_before_text: options.corruptOriginalText ? originalText + ' ' : originalText,
         row_md5: fixtureMd5(originalText), read_kept_at: ownerRow().read_kept_at,
-        source_is_sql_null: options.nullSource === true, claim_signature: options.noSignature ? null : '1f:' + '1'.repeat(64), backup_count: '0', history_from_original_count: '0' }];
+        source_is_sql_null: options.nullSource === true, claim_signature: options.noSignature ? null : '1f:' + '1'.repeat(64), backup_count: '0' }];
       else {
         assert.match(statements[1].sql, /^select recipe,definition,input_schema,source/);
         assert.doesNotMatch(statements[1].sql, /update/i);
@@ -85,11 +89,13 @@ function fixture(options = {}) {
     assert.match(statements[2].sql, /^update public\.workflow_recipes/);
     emittedMutation = structuredClone(statements[2]);
     if (options.transportLost) throw Object.assign(new Error('native reader terminated after the transaction was sent'), { code: 'reader_outcome_unknown' });
-    if (options.refuseAt !== undefined) return { error: 'SQL owner refused and rolled back', result: { statements: statements.slice(0, options.refuseAt + 1).map((s, i) => ({ statement: i, ...(i === options.refuseAt ? { error: 'division by zero' } : { rows: [{}] }) })) } };
+    if (options.refuseAt !== undefined) return { error: 'SQL owner refused and rolled back', result: { statements: statements.slice(0, options.refuseAt + 1).map((s, i) => ({ statement: i, ...(i === options.refuseAt ? { error: 'division by zero' } : { rows: [i === 1 ? {
+      verified_backup: 1, backup_id: '456', ...(options.missingBackupTransaction ? {} : { transaction_id: '123' }),
+    } : {}] }) })) } };
     if (options.partialReply) return { result: { statements: [{ statement: 0, rows: [{ verified_claim: 1 }] }] } };
     const result = { result: { then: input.then, statements: [
       { statement: 0, rows: [{ verified_claim: 1 }] },
-      { statement: 1, rows: [{ verified_backup: 1, backup_id: '456' }] },
+      { statement: 1, rows: [{ verified_backup: 1, backup_id: '456', transaction_id: '123' }] },
       { statement: 2, rows: [{ recipe: row.recipe }] },
       { statement: 3, rows: [{ ...receipt }] },
     ] } };
@@ -185,6 +191,13 @@ test('a failure after owner mutation cannot claim rollback restoration from the 
   const result = await runAdoption('apply', f.request, f.deps, 'commit');
   assert.equal(result.outcome, 'rolled_back_readback_failed'); assert.equal(result.confirmed, false);
   assert.equal(f.calls.at(-1).sql, REFUSED_ROLLBACK_RECEIPT); assert.equal(f.applications(), 1);
+});
+
+test('a refusal after the owner requires the real preceding backup transaction receipt', async () => {
+  const f = fixture({ refuseAt: 3, missingBackupTransaction: true });
+  const result = await runAdoption('apply', f.request, f.deps, 'commit');
+  assert.equal(result.outcome, 'outcome_unknown'); assert.equal(result.confirmed, false);
+  assert.equal(f.calls.at(-1).sql, undefined, 'No historical scan stands in for the absent current transaction receipt.');
 });
 
 test('lost transport, partial reply, mismatched backup and wrong transaction end remain unknown without replay', async () => {
