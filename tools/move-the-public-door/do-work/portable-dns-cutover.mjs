@@ -86,6 +86,12 @@ const labelOf = (provider, zone, hostname) => !provider.zone?.name_relative ? ho
 const bodyOf = (provider, zone, row) => Object.fromEntries(provider.record.id_is_fields.map(key => key === provider.record.content_at
   ? [contentKeyOf(provider, row), contentOf(provider, row)]
   : [key, key === provider.record.name_at ? labelOf(provider, zone, nameOf(provider, row)) : at(row, key)]));
+/** What a placement's create_given request is filled from: the desired record as a body ({record_body}), and the same name and
+ *  address as fields ({host_name}, {host_label}, {type}, {address}), so a provider whose one-record save names the host relative
+ *  to its zone (Namecheap's dns_records_save) declares that request as its create_given (Dec 13 2026: a new name at Namecheap
+ *  was refused "has no create_given request"). */
+const placement = (provider, zone, c, receipt) => ({ zone_id: zone, record_body: receipt.desired, host_name: c.hostname,
+  host_label: labelOf(provider, zone, c.hostname), type: typeOf(provider, receipt.desired), address: c.address });
 /** Remove one record: by its id, or by its body where the provider keeps no ids. */
 const removeRow = (request, provider, zone, row) => provider.record.id_is_fields
   ? ask(request, provider, provider.record, 'remove', { zone_id: zone, record_body: bodyOf(provider, zone, row), address: contentOf(provider, row), host_label: labelOf(provider, zone, nameOf(provider, row)), rr_type: typeOf(provider, row) })
@@ -219,7 +225,7 @@ async function changeNewRecord(c, { request, provider, save, receipt, rollback }
     }
   } else if (!here.length) {
     receipt.state = 'creating-address'; await save();
-    const answer = await ask(request, provider, p, 'create_given', { zone_id: before.zone, record_body: receipt.desired });
+    const answer = await ask(request, provider, p, 'create_given', placement(provider, before.zone, c, receipt));
     receipt.afterTarget = at(answer, p.created_at ?? 'result'); await save();
   } else if (here.length !== 1 || !has(here[0], receipt.desired)) throw Error('The name holds an address record that is not the placed one; no mutation was made.');
   const after = await snapshot(c, request, provider, before.zone, before.account); preserved(after);
@@ -301,7 +307,7 @@ async function changeManagedBinding(c, { request, provider, save, receipt, rollb
     if (target.length && (target.length !== 1 || !has(target[0], receipt.desired))) throw Error('A selected-host address remains after binding removal; original state retained.');
     if (!target.length) {
       receipt.state = 'creating-address'; await save();
-      const answer = await ask(request, provider, p, 'create_given', { zone_id: before.zone, record_body: receipt.desired });
+      const answer = await ask(request, provider, p, 'create_given', placement(provider, before.zone, c, receipt));
       receipt.afterTarget = at(answer, p.created_at ?? 'result'); await save();
     }
   }
