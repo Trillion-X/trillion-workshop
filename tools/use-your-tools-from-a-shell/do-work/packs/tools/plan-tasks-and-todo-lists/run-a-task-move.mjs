@@ -10,7 +10,9 @@
 //   runTaskMove(resource, { tool, input, key, read }) -> { result, kept, reason? }
 //
 // `resource(address, method, input, key)` is the caller's addressed transport. `read` says what to hand in:
-//   { tasks: { where?, statuses? } }  every task in those stored status words (else every task), a page at a time
+//   { tasks: { where?, matching?, statuses? } }  every task in those stored status words (else every task), a page at a time;
+//                                     matching: the store's own alternatives ({ 'source.ref': { in: [...] } }), so a read
+//                                     narrows by a field kept beside the columns (the list a workflow gave)
 //   { ids: [{ type, id }] }           these records by id (the task named, its assignees, its continuation owner, a finish's consumer);
 //                                     records:read takes the id, and `type` labels the record for a rule that names one
 //   { types: [type] }                 every record of these types (whoever may take work, as the caller's settings name them)
@@ -22,11 +24,12 @@ const RULES = JSON.parse(readFileSync(new URL('./task-moves.json', import.meta.u
 const RECORDS = '@own-records';
 const TOOLS = '@tools';
 
-// Every record of `type` (whose `where` fields equal), page after page, at most `most` of them. With `order`
+// Every record of `type` (whose `where` fields equal, and that fits one alternative of `matching`), page after page, at
+// most `most` of them. With `order`
 // ({ field, direction }) only the first `most` in that order, in one call: a store that keeps the records in tables sorts them.
-async function every(resource, type, where, most, pageSize, order = null, present = null, fields = null) {
+async function every(resource, type, where, most, pageSize, order = null, present = null, fields = null, matching = null) {
   if (present) where = null;
-  const only = { ...(present ? { present } : {}), ...(fields ? { fields } : {}) };
+  const only = { ...(present ? { present } : {}), ...(fields ? { fields } : {}), ...(matching ? { matching } : {}) };
   if (order) {
     const page = await resource(RECORDS, 'records:list', { type, ...(where ? { where } : {}), ...only, limit: most, order });
     if (!Array.isArray(page?.records)) throw new Error(`The account did not return its ${type} records.`);
@@ -54,7 +57,7 @@ export async function readFor(resource, read = {}, { rules = RULES } = {}) {
     // `newest` ({ field, direction, count }): only the first `count` of each status in that order, sorted by the store.
     // `fields`: only these fields of each task, for a row that reads them and writes none of these tasks.
     const order = read.tasks.newest ? { field: read.tasks.newest.field, direction: read.tasks.newest.direction } : null;
-    for (const status of statuses) add(await every(resource, rules.task_kind, status === null ? read.tasks.where : { ...read.tasks.where, status }, order ? read.tasks.newest.count : most, pageSize, order, null, read.tasks.fields ?? null));
+    for (const status of statuses) add(await every(resource, rules.task_kind, status === null ? read.tasks.where : { ...read.tasks.where, status }, order ? read.tasks.newest.count : most, pageSize, order, null, read.tasks.fields ?? null, read.tasks.matching ?? null));
   }
   // A type is a record type, or { type, present }: only the records whose `present` fields hold a value.
   for (const one of read.types ?? []) {
@@ -174,10 +177,12 @@ export function recordsInTables(runSql, { rest, rules = RULES } = {}) {
     const page = rows.slice(0, limit);
     return { records: page.map(row => ({ id: row.id, value: valueOf(kept, row), ...(table.changed_at ? { changed_at: row[table.changed_at] } : {}) })), next: rows.length > limit ? page[page.length - 1].id : null };
   }
-  async function read({ id, with_metadata = false }) {
+  async function read({ id, with_metadata = false, with_type = false }) {
     for (const table of tables.values()) {
       const [row] = await runSql(`select id, ${[...table.columns, table.rest, ...(table.changed_at ? [`${named(table.changed_at)}::text as ${table.changed_at}`] : [])].join(', ')} from ${table.table} where id = $1::text`, [id]);
-      if (row) return with_metadata ? { value: valueOf(table, row), ...(table.changed_at ? { changed_at: row[table.changed_at] } : {}) } : valueOf(table, row);
+      if (row) return with_metadata || with_type ? { value: valueOf(table, row),
+        ...(with_type ? { type: table.type } : {}),
+        ...(with_metadata && table.changed_at ? { changed_at: row[table.changed_at] } : {}) } : valueOf(table, row);
     }
     return null;
   }

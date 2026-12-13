@@ -47,6 +47,26 @@ def alpha_frames(path, w, h, ss=0.0, t=None):
     return frames(path, w, h, 'gray', ss, t, vf_pre='alphaextract,')
 
 
+def alpha_stream(path, w, h):
+    """The alpha of an overlay one frame at a time, each a uint8 (h, w) array at the overlay's own size, so a pixel is a pixel
+    (alpha_frames holds every frame at once, scaled down to analysis size)."""
+    cmd = [FFMPEG, '-nostdin', '-v', 'error', '-i', path, '-vf', 'alphaextract', '-f', 'rawvideo', '-pix_fmt', 'gray', '-']
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    size = w * h
+    try:
+        while True:
+            buf = proc.stdout.read(size)
+            if len(buf) < size:
+                break
+            yield np.frombuffer(buf, np.uint8).reshape(h, w)
+    finally:
+        proc.stdout.close()
+        err = proc.stderr.read()
+        proc.stderr.close()
+        if proc.wait() and err.strip():
+            raise RuntimeError(err.decode()[-500:])
+
+
 def rgba_frame(path, w, h, ss):
     """One frame of an alpha movie as float arrays (rgb 0..1 straight, alpha 0..1)."""
     rgb = frames(path, w, h, 'rgb24', ss, 0.05)[0].astype(np.float32) / 255

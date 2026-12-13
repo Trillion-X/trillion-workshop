@@ -1,7 +1,8 @@
 /** Correct only the named steps of one recipe, one reviewed correction record at a time: the unexecuted checks gather program and
  * its input bindings, the input keys a tool step carries that its tool's input schema refuses, moved to its context
  * (`input_keys_moved_to_context`), or reviewed changes at named paths of a step (`changes`: a text replaced once, a value set or
- * removed), a reviewed step added (`added_step`) or removed (`removed_step`), reviewed edges moved, removed or added (`edges_changed`), or reviewed
+ * removed), a reviewed step added (`added_step`) or removed (`removed_step`), a reviewed inline workflow added to the recipe's
+ * `uses` (`added_use`: a loop body or a check reader a reviewed step names), reviewed edges moved, removed or added (`edges_changed`), or reviewed
  * changes to the recipe's input_schema column (`input_schema`, its original and corrected hashes and its changes). A record in
  * ../corrections names the exact step (or `steps`) it was made against, its changes and the exact step it makes, and each
  * edge it changes exactly as it was. The recipe's declared Files allowance, every edge and step a record does not name,
@@ -64,7 +65,7 @@ function changeGather(step,rule) {
 /** Replace a unique text at `path` (text_before -> text_after), optionally through a unique `text_through` marker after it.
  * The enclosing reviewed hash covers the whole range, so a shared correction need not copy the original range's private bytes.
  * Values are set, added or removed only when their state matches value_before (omitted means the path holds nothing yet). */
-function changeAtPath(step,change) {
+export function changeAtPath(step,change) {
   const path=change.path;
   if(!Array.isArray(path)||!path.length||path.some(key=>typeof key!=='string'||!key))throw new Error('change_path_required');
   // A key reaches into an object by its name and into a list by its position (a whole number written as text, such as the
@@ -112,6 +113,20 @@ function addStep(steps,part) {
   return true;
 }
 
+/** A reviewed inline workflow the recipe does not carry yet in its `uses` (`added_use`, its id the part's `use`): a loop's body
+ * or a check's reader that a reviewed step names by definition_id. Added once; a carried workflow of that id that is not exactly
+ * the reviewed one is refused, never overwritten (Dec 11 2026: the edit decides each layer in a loop over the kept order). */
+function addUse(definition,part) {
+  const used=part.added_use;
+  if(!used||typeof used!=='object'||used.id!==part.use||hash(used)!==part.corrected_use_sha256)throw new Error('added_use_differs');
+  definition.uses??=[];
+  const found=definition.uses.filter(held=>held?.id===part.use);
+  if(found.length===1&&hash(found[0])===part.corrected_use_sha256)return false;
+  if(found.length)throw new Error('use_changed');
+  definition.uses.push(structuredClone(used));
+  return true;
+}
+
 /** A reviewed step the recipe no longer holds (`removed_step: true`, its id the part's `step`, its reviewed bytes as
  * `original_step_sha256`): removed once. A step of that id that is not exactly the reviewed one is refused; a recipe that holds
  * no step of that id was already corrected and changes nothing. Its edges are removed by the same record's `edges_changed`, and
@@ -152,7 +167,7 @@ function changeEdges(edges,part) {
 }
 
 /** A record that changes only the recipe's input_schema names no step, edge or added step of its own. */
-const schemaOnly=rule=>rule.input_schema!==undefined&&!['step','edges_changed','added_step','removed_step'].some(key=>Object.hasOwn(rule,key));
+const schemaOnly=rule=>rule.input_schema!==undefined&&!['step','edges_changed','added_step','removed_step','added_use'].some(key=>Object.hasOwn(rule,key));
 
 /** The recipe's input_schema (the workflow_recipes column wf checks a start's input against) with a record's reviewed
  * `input_schema` part applied: {original_sha256, corrected_sha256, changes}, each change as changeAtPath takes it. A schema
@@ -173,6 +188,18 @@ export function correctedInputSchema(before,rule) {
   return {changed:true,input_schema:schema};
 }
 
+/** The workflows a part runs inside (`starts_only_inside`, a reviewed list of workflow ids): wf refuses a start of the part
+ * on its own and holds every later answer of a run of it started on its own (workflow-host part_of). Set once: a definition
+ * that already names exactly that list is left alone, one that names another list is refused. */
+function setParents(definition,part) {
+  const parents=part.starts_only_inside;
+  if(!Array.isArray(parents)||!parents.length||parents.some(id=>typeof id!=='string'||!/^workflow:[a-z0-9][a-z0-9:._-]*$/.test(id)))
+    throw new Error('starts_only_inside_differs');
+  if(definition.starts_only_inside===undefined){definition.starts_only_inside=[...parents];return true;}
+  if(same(definition.starts_only_inside,parents))return false;
+  throw new Error('starts_only_inside_changed');
+}
+
 /** The definition with each step a record names corrected: a record names one step (its fields at the top) or several of one
  * recipe (`steps`, each with its own hashes). A step already corrected is left alone; a step that is neither the reviewed
  * original nor the corrected step is refused, and nothing is written. A part may instead add a reviewed step (`added_step`),
@@ -183,6 +210,14 @@ export function correctedDefinition(before,rule) {
   let changed=false;
   const removed=new Map();
   for(const part of rule.steps??(schemaOnly(rule)?[]:[rule])) {
+    if(part.starts_only_inside!==undefined) {
+      changed=setParents(definition,part)||changed;
+      continue;
+    }
+    if(part.added_use!==undefined) {
+      changed=addUse(definition,part)||changed;
+      continue;
+    }
     // `inside` names a workflow the recipe carries in its `uses` (a step of that inline workflow); without it the step is the recipe's own.
     const holders=part.inside===undefined?[definition]:(definition.uses??[]).filter(used=>used?.id===part.inside);
     if(holders.length!==1||!Array.isArray(holders[0].steps))throw new Error('inside_workflow_missing_or_duplicated');
@@ -228,11 +263,13 @@ export async function applyCorrection({database,by,rule},{sqlRows}={}) {
   if(typeof rule?.name!=='string'||typeof rule.source_key!=='string'||!rule.source_key)throw new Error('correction_record_required');
   sqlRows??=(await import('../read-data/workflow-rows.mjs')).sqlRows;
   const rows=(sql,params)=>sqlRows(sql,params,{setting:{database,command:'trillion',tries:4}});
-  const found=rows('select recipe,definition,input_schema,source,source is null as source_is_sql_null from public.workflow_recipes where recipe=$1',[rule.recipe]);
+  const found=rows('select recipe,definition,input_schema,source,source is null as source_is_sql_null,kept_at::text as read_kept_at from public.workflow_recipes where recipe=$1',[rule.recipe]);
   if(found.length!==1)throw new Error('original_recipe_missing');
   const before=found[0],fixed=correctedDefinition(before.definition,rule),schema=correctedInputSchema(before.input_schema,rule);
   const shas={definition_sha256:hash(fixed.definition),...(rule.input_schema===undefined?{}:{input_schema_sha256:hash(schema.input_schema)})};
   if(!fixed.changed&&!schema.changed)return {recipe:rule.recipe,correction:rule.name,changed:false,...shas};
+  // Carry the exact timestamp read with this definition; JSON timestamp decoding can lose PostgreSQL microseconds.
+  if(typeof before.read_kept_at!=='string'||!before.read_kept_at)throw new Error('original_recipe_read_time_missing');
   const source={...(before.source??{}),[rule.source_key]:{by,
     source_path:`tools/workflows/corrections/${rule.name}.json`,
     why:rule.why,original_definition_sha256:hash(before.definition),
@@ -242,10 +279,13 @@ export async function applyCorrection({database,by,rule},{sqlRows}={}) {
   // refuse_stale_recipe_writes, which refuses a write that drops a step it does not name: Dec 10 2026, wave1-cascade-builder).
   const removing=removedStepIds(before.definition,fixed.definition);
   const named=removing.length?'with named as (select set_config(\'recipes.removes_steps\', $8::text, true) as removes) ':'';
-  const wrote=rows(named+'update public.workflow_recipes set definition=$1::jsonb,input_schema=coalesce($6::jsonb,input_schema),source=$2::jsonb where recipe=$3 and definition=$4::jsonb and input_schema is not distinct from $7::jsonb and source is not distinct from $5::jsonb'+(removing.length?' and (select removes from named) is not null':'')+' returning recipe',
+  // Carry the exact timestamp from the same original read as the payload. A later timestamp must never authorize this copy.
+  // kept_at::text preserves PostgreSQL microseconds; JSON date serialization can truncate them to milliseconds.
+  const readTimeParam=removing.length?9:8;
+  const wrote=rows(named+`update public.workflow_recipes set kept_at=set_config('recipes.read_kept_at', $${readTimeParam}::text, true)::timestamptz,definition=$1::jsonb,input_schema=coalesce($6::jsonb,input_schema),source=$2::jsonb where recipe=$3 and definition=$4::jsonb and input_schema is not distinct from $7::jsonb and source is not distinct from $5::jsonb and kept_at=$${readTimeParam}::timestamptz`+(removing.length?' and (select removes from named) is not null':'')+' returning recipe',
     [JSON.stringify(fixed.definition),JSON.stringify(source),rule.recipe,JSON.stringify(before.definition),sourceCompareParam(before),
       schema.changed?JSON.stringify(schema.input_schema):null,before.input_schema==null?null:JSON.stringify(before.input_schema),
-      ...(removing.length?[removing.join(',')]:[])]);
+      ...(removing.length?[removing.join(',')]:[]),before.read_kept_at]);
   if(wrote.length!==1)throw new Error('original_recipe_changed');
   const read=rows('select recipe,definition,input_schema,source from public.workflow_recipes where recipe=$1',[rule.recipe]);
   if(read.length!==1||!same(read[0].definition,fixed.definition)||!same(read[0].input_schema,schema.input_schema)||!same(read[0].source,source))
@@ -261,3 +301,4 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
     .then(answer=>process.stdout.write(JSON.stringify(answer)+'\n'),
       error=>{process.stderr.write(`The original recipe was not confirmed corrected (${error.message}); inspect its current row before retrying.\n`);process.exitCode=1;});
 }
+

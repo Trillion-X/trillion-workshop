@@ -16,6 +16,7 @@ import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { makeHashCodeHexFromJson } from '../../content-identity/read-data/identity.mjs';
 import { cutsOf, framesPerSecond, secondsOf } from '../../media-composition/do-work/edit-cuts.mjs';
 import { zoneOf } from '../../media-composition/do-work/safe-zone.mjs';
+import { projectSplitFits } from '../../media-composition/do-work/split-cells.mjs';
 
 /** The folders a relative path in an edit is looked for in, first match wins: the render root, the edit's folder, its parent. */
 export function searchFolders(editFile, root) {
@@ -44,6 +45,38 @@ export function pathResolver(editFile, root, remote = null) {
 }
 
 /** The value with every name the Files road serves replaced by its stream address, so a renderer reads the bytes where they are. */
+/**
+ * The overlay entry a version's caption request draws: the one named `<the request's out folder name>/overlay.mov` (as the keeper names a
+ * drawn layer in the version), ending that way when given by path; with no `out`, an edit's only overlay. Any other overlays (a graphic
+ * laid over the cut) are laid beside it, so adding a graphic never drops the captions (Dec 11 2026: arm-start's captions disappeared
+ * when a ring graphic was added, because only an edit's single overlay was taken for its caption layer). Null when none matches.
+ */
+export function captionLayerOf(edit, request) {
+  const layers = (edit?.video_overlays ?? []).filter(layer => typeof layer?.source_path === 'string');
+  if (typeof request?.out !== 'string' || !request.out) return layers.length === 1 ? layers[0] : null;
+  const named = `${request.out.replace(/\/+$/, '').split('/').at(-1)}/overlay.mov`;
+  return layers.find(layer => layer.source_path === named || layer.source_path.endsWith(`/${named}`)) ?? null;
+}
+
+/**
+ * A caption request's spec fitted to the layer it is drawn for: the canvas must be the edit's frame; a length that differs from the
+ * layer's by at most one frame per second of the layer is set to the layer's (each caption's `out` held inside it), and a larger
+ * difference is refused (Dec 11 2026: inside-out's request said 19 s for its 18.5 s layer, and the player refused the whole piece).
+ */
+export function captionSpecForLayer(spec, layer, encode) {
+  const length = layer?.end - layer?.start;
+  if (spec?.canvas?.[0] !== encode?.width || spec?.canvas?.[1] !== encode?.height || !Number.isFinite(spec?.duration_s) || spec.duration_s <= 0 ||
+      !Number.isFinite(length) || length <= 0) {
+    throw new Error('The saved caption recipe does not match the size and time of its layer.');
+  }
+  const slack = length / framesPerSecond(encode);
+  if (Math.abs(spec.duration_s - length) > slack) {
+    throw new Error(`The saved caption recipe lasts ${spec.duration_s} s, its layer ${length} s: more than one frame per second (${slack.toFixed(3)} s) apart.`);
+  }
+  if (spec.duration_s === length) return spec;
+  return { ...spec, duration_s: length, events: spec.events.map(event => (Number.isFinite(event?.out) && event.out > length ? { ...event, out: length } : event)) };
+}
+
 export function withStreamAddresses(value, resolveFile) {
   const remote = resolveFile.remote;
   if (!remote || remote.size === 0) return value;
@@ -87,8 +120,15 @@ function fingerprint([name, path], resolveFile) {
 export function previewEdit(edl, previewEncode) {
   const own = edl.encode ?? {};
   const { target_bitrate: _rate, quality: _quality, bit_depth: _depth, ...kept } = own;
-  const encode = previewEncode(own.width ?? 1080, own.height ?? 1920);
-  return { ...edl, encode: { ...kept, ...encode, deterministic: false, video_encoder: 'libx264', preset: 'veryfast' } };
+  const original = { width: own.width ?? 1080, height: own.height ?? 1920 };
+  const encode = previewEncode(original.width, original.height);
+  const preview = { ...edl, encode: { ...kept, ...encode, deterministic: false, video_encoder: 'libx264', preset: 'veryfast' } };
+  const saved = edl.spine?.segments;
+  if (Array.isArray(saved)) {
+    const segments = saved.map(segment => projectSplitFits(segment, original, encode));
+    if (segments.some((segment, index) => segment !== saved[index])) preview.spine = { ...edl.spine, segments };
+  }
+  return preview;
 }
 
 /** The recipe of one segment: what a render of that segment alone depends on. */

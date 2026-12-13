@@ -15,6 +15,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const card = JSON.parse(readFileSync(resolve(here, '..', 'what-this-tool-does-and-how-to-run-it.json'), 'utf8'));
 const run = card.records.map(record => record.payload).find(payload => payload?.id === 'tool:run-a-workflow');
 const wf = run.invoke.programs.wf;
+const pinned = JSON.parse(readFileSync(resolve(here, '..', '..', '..', 'pinned-files.json'), 'utf8'));
 const SYSTEMS = ['linux-x86_64', 'macos-aarch64'];
 // The wf commit that records a woken run's work place and tool pins in its wf_runs row (trillion-x PR 71, whose merge holds PR 68).
 const RECORDS_A_WOKEN_RUN_FROM = '1d7cf5cea6ee7e3ce7c44430e948b7c007d4b741';
@@ -22,6 +23,14 @@ const RECORDS_A_WOKEN_RUN_FROM = '1d7cf5cea6ee7e3ce7c44430e948b7c007d4b741';
 test('the card asks the engine to hand a woken run the Workshop tree and the installed store', () => {
   assert.deepEqual(run.invoke.source_tree, { env: 'WF_WORKSHOP_PLACE' });
   assert.deepEqual(run.invoke.installed_store, { env: 'WF_INSTALLED_ARTEFACTS' });
+});
+
+// A program step starts Node inside wf's container. The shared-pin owner injects only the first invoked program (wf),
+// so Node must be an explicit companion. Otherwise a machine's PATH can select a Node whose shared library is outside the
+// declared runtime, as the Mac's Homebrew Node did before any step code ran on Dec 12 2026.
+test('a woken workflow declares the shared pinned Node runtime its program steps start', () => {
+  assert.deepEqual(run.invoke.programs.node, pinned.programs.node,
+    'declare the canonical Node companion so the engine prepares its binary, runtime closure and PATH before starting wf');
 });
 
 test('each system the engine is released for has one pinned wf, and every system pins the same wf commit', () => {
@@ -35,8 +44,29 @@ test('each system the engine is released for has one pinned wf, and every system
   assert.equal(new Set(pinned.map(pin => pin.version)).size, 1, 'one wf commit for every system: a woken run behaves the same on each');
 });
 
-test('the pinned wf is not older than the wf that records a woken run\'s work place and tool pins', { skip: !process.env.WF_SOURCE_CHECKOUT || !existsSync(process.env.WF_SOURCE_CHECKOUT) }, () => {
+// The wf commit where a program step that names its computer (config.computer) waits for that computer, and one this computer
+// lacks fails by name (trillion-x PR 104). Dec 11 2026: Elestio's row moved to 4d8c4f6 while this card still pinned 1d7cf5c, and a
+// run the engine wakes uses the card's wf, so carry-kept-rows-to-their-schema's pinned step failed on Elestio at 8:54 PM CST in the
+// old words "only a tool step or a door operation is sent to another computer".
+const PROGRAM_STEPS_WAIT_FOR_THEIR_COMPUTER_FROM = '4d8c4f6ad8f4c075b3a61865453284f2bfc6aa4c';
+// The wf commit where an answer told back with `withdrawn` (its step's task settled as Not needed) ends the run cancelled
+// (trillion-x PR 107). Dec 12 2026: 212 correction runs stayed paused on Elestio after their step tasks were marked Not needed.
+const A_WITHDRAWN_STEP_ENDS_ITS_RUN_FROM = '7ef75b88e3593d7a60267534adbda56ee4532f97';
+// The wf commit where a part workflow starts only inside a run of its parent, woken runs included (trillion-x PR 109). Dec 12
+// 2026: the gate was on the Mac's wf, while Elestio's woken runs used the card's 7ef75b8 and still started a part on its own.
+const A_PART_STARTS_ONLY_INSIDE_ITS_PARENT_FROM = '37109e1d9b9e15a952671c373ef948baf3f1e356';
+// Each commit the pinned wf must hold, and what a run it wakes loses without it.
+const THE_PINNED_WF_HOLDS = [
+  [RECORDS_A_WOKEN_RUN_FROM, 'a run it wakes would leave wf_runs.workshop_tree empty'],
+  [PROGRAM_STEPS_WAIT_FOR_THEIR_COMPUTER_FROM, 'a program step that names its computer would be refused instead of waiting for it'],
+  [A_WITHDRAWN_STEP_ENDS_ITS_RUN_FROM, 'a run whose waiting step was withdrawn would fail or stay paused instead of ending cancelled'],
+  [A_PART_STARTS_ONLY_INSIDE_ITS_PARENT_FROM, 'a woken run could start a part workflow on its own, outside a run of its parent'],
+];
+
+test('the pinned wf holds every commit a woken run needs', { skip: !process.env.WF_SOURCE_CHECKOUT || !existsSync(process.env.WF_SOURCE_CHECKOUT) }, () => {
   const commit = wf.fetch[SYSTEMS[0]].version.split('-').at(-1);
-  const holds = () => { try { execFileSync('git', ['-C', process.env.WF_SOURCE_CHECKOUT, 'merge-base', '--is-ancestor', RECORDS_A_WOKEN_RUN_FROM, commit], { stdio: 'ignore' }); return true; } catch { return false; } };
-  assert.ok(holds(), `wf ${commit} does not hold ${RECORDS_A_WOKEN_RUN_FROM.slice(0, 7)}: a run it wakes would leave wf_runs.workshop_tree empty`);
+  for (const [needed, without] of THE_PINNED_WF_HOLDS) {
+    const holds = () => { try { execFileSync('git', ['-C', process.env.WF_SOURCE_CHECKOUT, 'merge-base', '--is-ancestor', needed, commit], { stdio: 'ignore' }); return true; } catch { return false; } };
+    assert.ok(holds(), `wf ${commit} does not hold ${needed.slice(0, 7)}: ${without}`);
+  }
 });

@@ -145,13 +145,15 @@ test('a screen\'s route_prefix address is answered by its prefix page, after the
 // dec8-e2, Dec 9 2026: a signed-in browser's page at the front door reaches the person's own engine. The browser holds only its
 // session cookie: Caddy asks the sign-in's loopback listener for the person's pass first and puts it on the request to the engine.
 const SIGNED_IN = 'tools/keep-an-engine-on-a-computer/caddy-route-engine-signed-in-pages.caddy';
-const signedIn = { ...single, engine_routes: [ENGINE, SIGNED_IN], engine_signed_in_paths: ['/pages/*'], signed_in_pass_door: '127.0.0.1:8798', signed_in_pass_path: '/session/pass' };
+const signedIn = { ...single, engine_routes: [ENGINE, SIGNED_IN], engine_signed_in_paths: ['/pages/*'], signed_in_pass_door: '127.0.0.1:8798', signed_in_pass_path: '/session/pass',
+  signed_in_program_path: '/review', signed_in_program_origin: 'https://player.example.test' };
 
 test('a signed-in page path asks the sign-in listener for the pass, then goes to the engine pool with it', async () => {
   const file = await siteFile(signedIn);
-  assert.match(file.text, /^	@engine_signed_in \{\n\t\tmethod GET HEAD\n\t\tpath \/pages\/\*\n\t\}\n\thandle @engine_signed_in \{\n\t\tforward_auth 127\.0\.0\.1:8798 \{\n\t\t\turi \/session\/pass\n\t\t\tcopy_headers Authorization\n\t\t\}\n\t\treverse_proxy 127\.0\.0\.1:7199 127\.0\.0\.1:7198 \{/m);
+  assert.match(file.text, /^	@engine_signed_in \{\n\t\tmethod GET HEAD\n\t\tpath \/pages\/\*\n\t\}\n\thandle @engine_signed_in \{\n\t\tforward_auth 127\.0\.0\.1:8798 \{\n\t\t\turi \/session\/pass\?\n\t\t\tcopy_headers Authorization\n\t\t\}\n\t\treverse_proxy 127\.0\.0\.1:7199 127\.0\.0\.1:7198 \{/m);
   assert.ok(file.text.indexOf('@engine_signed_in') < file.text.indexOf('respond "Not found" 404'), 'before the catch-all');
-  for (const field of ['engine_signed_in_paths', 'signed_in_pass_door', 'signed_in_pass_path']) {
+  assert.match(file.text, /^\tredir \/review \/review\/ 308\n\thandle_path \/review\/\* \{\n\t\tforward_auth 127\.0\.0\.1:8798 \{\n\t\t\turi \/session\/pass\?\n\t\t\tcopy_headers Authorization\n\t\t\}\n\t\treverse_proxy https:\/\/player\.example\.test \{/m);
+  for (const field of ['engine_signed_in_paths', 'signed_in_pass_door', 'signed_in_pass_path', 'signed_in_program_path', 'signed_in_program_origin']) {
     const { [field]: _, ...without } = signedIn;
     await assert.rejects(siteFile(without), new RegExp(`caddy-route-engine-signed-in-pages\\.caddy needs ${field}`));
   }
@@ -164,9 +166,71 @@ test('Caddy reads the signed-in page route: the pass check runs before the engin
   const adapted = spawnSync('caddy', ['adapt', '--config', path, '--adapter', 'caddyfile'], { encoding: 'utf8' });
   assert.equal(adapted.status, 0, adapted.stderr);
   const routes = JSON.stringify(JSON.parse(adapted.stdout));
-  const pass = routes.indexOf('"uri":"/session/pass"'), engine = routes.indexOf('"dial":"127.0.0.1:7199"', pass);
+  const pass = routes.indexOf('"uri":"/session/pass?"'), engine = routes.indexOf('"dial":"127.0.0.1:7199"', pass);
   assert.ok(pass > 0 && engine > pass, 'the pass is asked first, then the engine');
   assert.match(routes, /"Authorization":\["\{http\.reverse_proxy\.header\.Authorization\}"\]/, 'the pass the sign-in answered is the one the engine gets');
+});
+
+test('Caddy sends the query only to the signed-in page or program', { skip: spawnSync('caddy', ['version']).status !== 0 && 'caddy is not installed' }, async t => {
+  const { createServer } = await import('node:http');
+  const { spawn } = await import('node:child_process');
+  const listen = async handler => {
+    const server = createServer(handler);
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    t.after(() => server.close());
+    return '127.0.0.1:' + server.address().port;
+  };
+  const asked = [];
+  const authDoor = await listen((request, response) => {
+    asked.push([request.method, request.url]);
+    if (request.url !== '/session/pass') return response.writeHead(404).end();
+    if (request.headers.cookie !== 'test_session=valid') return response.writeHead(401).end();
+    response.writeHead(200, { authorization: 'Bearer test-pass' }).end();
+  });
+  const received = [];
+  const upstream = await listen((request, response) => {
+    if (request.url !== '/readyz') received.push([request.method, request.url, request.headers.authorization]);
+    response.writeHead(200).end();
+  });
+  const free = createServer();
+  await new Promise(resolve => free.listen(0, '127.0.0.1', resolve));
+  const door = 'http://127.0.0.1:' + free.address().port;
+  await new Promise(resolve => free.close(resolve));
+  const site = {
+    ...signedIn, door_host: door, signed_in_pass_door: authDoor,
+    signed_in_program_origin: 'http://' + upstream,
+    pools: { ...signedIn.pools, engine: { ...signedIn.pools.engine, listen: [upstream] } },
+  };
+  const rendered = (await siteFile(site)).text;
+  const config = rendered.slice(0, rendered.lastIndexOf(REFUSE))
+    .replace('admin localhost:2019', 'admin off\n\tauto_https off');
+  const dir = mkdtempSync(join(tmpdir(), 'signed-in-query-'));
+  const path = join(dir, 'Caddyfile');
+  writeFileSync(path, config);
+  const caddy = spawn('caddy', ['run', '--config', path, '--adapter', 'caddyfile'], { stdio: 'ignore' });
+  t.after(() => caddy.kill());
+  const guide = '/pages/tool:screens/guide.html?row=example.account';
+  const signedInHeaders = { cookie: 'test_session=valid' };
+  const out = await (async () => {
+    for (let tries = 0; ; tries += 1) {
+      try { return await fetch(door + guide); }
+      catch (error) {
+        if (tries >= 50 || caddy.exitCode !== null) throw error;
+        await new Promise(resolve => setTimeout(resolve, 50));
+      }
+    }
+  })();
+  assert.equal(out.status, 401);
+  assert.deepEqual(received, []);
+  assert.equal((await fetch(door + guide, { headers: signedInHeaders })).status, 200);
+  assert.equal((await fetch(door + guide, { method: 'HEAD', headers: signedInHeaders })).status, 200);
+  assert.equal((await fetch(door + '/review/edit?id=one', { method: 'POST', headers: signedInHeaders })).status, 200);
+  assert.deepEqual(asked, Array.from({ length: 4 }, () => ['GET', '/session/pass']));
+  assert.deepEqual(received, [
+    ['GET', guide, 'Bearer test-pass'],
+    ['HEAD', guide, 'Bearer test-pass'],
+    ['POST', '/edit?id=one', 'Bearer test-pass'],
+  ]);
 });
 
 test('a routes slot the site leaves empty is no line at all; a missing field or an unknown site file is refused', async () => {

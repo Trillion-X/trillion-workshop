@@ -123,6 +123,14 @@ class MeasureACut(unittest.TestCase):
         c = r['checks'][0]
         self.assertEqual((code, c['value'], c['detail']['missing'], c['passed'], c['detail']['script_from']), (0, 1, ['delta'], False, 'script'))
 
+    def test_a_timeline_that_carries_no_words_leaves_the_script_given_to_hold_the_cut(self):
+        """The timeline of a version's saved edit gives each segment's place and length, never what is said (Dec 11 2026)."""
+        placed = [{'seg': 'a', 'kind': 'clip', 'start': 0.0, 'dur': 2.5}]
+        code, r = run(self.request([{'id': 'words', 'measure': 'words_vs_script', 'at_most': 0}], timeline=placed,
+                                   script=['alpha bravo delta gonna charlie']), self.folder / 'w3')
+        c = r['checks'][0]
+        self.assertEqual((code, c['value'], c['detail']['missing'], c['detail']['script_from']), (0, 1, ['delta'], 'script'))
+
     def test_every_failed_check_names_where_it_is(self):
         checks = [
             {'id': 'stretch', 'measure': 'longest_pause_s', 'at_most': 1.0},

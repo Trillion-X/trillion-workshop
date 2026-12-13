@@ -1,0 +1,18 @@
+{
+  "id": "move:workspace-screens-account-door-to-send-requests-to-an-engine",
+  "about": "The page's door client (one call of the account's one tool at the page's own /mcp for every /work/api/door/<method> read) moves from the retired workspace app to tool:send-requests-to-an-engine, whose job is sending requests to an engine and which already owns the page's read seam (show/workspace/api.ts setPageDoor). Every owned page served at a door sets it as its page door, so a screen at a public door reads its data the way the retired /workspace did (one way in, screens and sharing plan, D9 and e3; Dec 13 2026).",
+  "moves": [
+    {
+      "from": "tools/workspace-screens/web/src/workspace/account-door.ts",
+      "to": "tools/send-requests-to-an-engine/show/workspace/account-door.ts"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/account-door.json",
+      "to": "tools/send-requests-to-an-engine/show/workspace/account-door.json"
+    },
+    {
+      "from": "tools/workspace-screens/test/account-door-pins.test.mjs",
+      "to": "tools/send-requests-to-an-engine/tests/account-door-pins.test.mjs"
+    }
+  ]
+}

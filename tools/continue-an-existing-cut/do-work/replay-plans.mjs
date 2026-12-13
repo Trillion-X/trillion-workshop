@@ -53,7 +53,7 @@ export function factsOfPlan(base, plan) {
   const { edl, changes } = applyEditOperations(base, plan.ops, { dryRun: true, words: savedWords(plan.words_folder),
     resolveFile: pathResolver(join(workPlace(), 'edit.json'), workPlace()) });
   // a merged plan changes the person's cut as much as an applied one: each operation is asked for by the person's own words
-  refuseWhatThePersonDidNotAsk(plan.said, plan.ops, changes);
+  refuseWhatThePersonDidNotAsk(plan.said, plan.ops, changes, { approved: plan.approved, checks: plan.checks });
   // and every word the person said that the plan takes out is named by their own cited words
   refuseRemovedSpeechThePersonDidNotName({ wordsFolder: plan.words_folder, base, edl, said: plan.said, ops: plan.ops, lengthOf: fileLengthOfRow(pathResolver(join(workPlace(), 'edit.json'), workPlace())) });
   const facts = { ref: plan.ref, names: new Map(), renumbersAfter: Infinity, appendsTo: new Set(), movesTimeFrom: Infinity, placesAt: [] };
@@ -122,18 +122,19 @@ function firstDifference(a, b, path = '') {
 }
 
 /** Apply the plans' operations in the given order to the base, into `out`; then lay the room again (relayRoom), judged against the
- * saved words in `wordsFolder`. `drawings` holds the captions already drawn for the other order (prepare-revision.mjs). */
-function applyInOrder(base, plans, out, wordsFolder, drawings) {
+ * saved words in `wordsFolder`. `drawings` holds the captions already drawn for the other order (prepare-revision.mjs); `geometryOf`,
+ * when given, reads the edit's clip geometry a caption is placed by (prepare-revision.mjs reads it with clip_geometry.py otherwise). */
+function applyInOrder(base, plans, out, wordsFolder, drawings, geometryOf) {
   mkdirSync(out, { recursive: true });
   const ops = plans.flatMap(plan => plan.ops);
   const { edl, changes } = applyEditOperations(base, ops, { out, drawings, words: savedWords(wordsFolder),
-    resolveFile: pathResolver(join(workPlace(), 'edit.json'), workPlace()) });
+    resolveFile: pathResolver(join(workPlace(), 'edit.json'), workPlace()), ...(geometryOf ? { geometryOf } : {}) });
   const room_relaid = relayRoom(edl, { wordsFolder });
   return { edl, changes, room_relaid };
 }
 
 /** The replay (invariants 1 to 3) of plans [{ref, ops}] onto the base edit: {edl, changes} or {conflict}. */
-export function replayPlans({ base, plans, out, wordsFolder }) {
+export function replayPlans({ base, plans, out, wordsFolder, geometryOf }) {
   if (plans.length === 0) return { conflict: 'No plan names this edit as its base, so there is nothing to replay.' };
   const ordered = [...plans].sort((x, y) => byBytes(x.ref, y.ref));
   const reasons = plansAgainstEachOther(base, ordered);
@@ -142,8 +143,8 @@ export function replayPlans({ base, plans, out, wordsFolder }) {
   // The reverse order asks for the captions the forward order drew: a request drawn once is not drawn again (prepare-revision.mjs).
   const drawings = new Map();
   try {
-    forward = applyInOrder(base, ordered, join(out, 'forward'), wordsFolder, drawings);
-    reverse = applyInOrder(base, [...ordered].reverse(), join(out, 'reverse'), wordsFolder, drawings);
+    forward = applyInOrder(base, ordered, join(out, 'forward'), wordsFolder, drawings, geometryOf);
+    reverse = applyInOrder(base, [...ordered].reverse(), join(out, 'reverse'), wordsFolder, drawings, geometryOf);
   } catch (error) {
     return { conflict: `continue-an-existing-cut refused the replay: ${error.message}` };
   }
@@ -186,7 +187,7 @@ export async function deriveEdit({ path, content, together = [] }, { readBytes, 
   const names = Object.keys(files).filter(key => key.startsWith(folder) && key.endsWith('.json')).sort(byBytes);
   const [base, ...found] = await Promise.all([read(baseIdentity), ...names.map(name => read(files[name]))]);
   const plans = names.flatMap((name, at) => found[at]?.base?.edl_identity === baseIdentity
-    ? [{ ref: name.slice(folder.length, -'.json'.length), identity: files[name], said: found[at].said, words_folder: found[at].words_folder, ops: found[at].ops }] : []);
+    ? [{ ref: name.slice(folder.length, -'.json'.length), identity: files[name], said: found[at].said, approved: found[at].approved, checks: found[at].checks, words_folder: found[at].words_folder, ops: found[at].ops }] : []);
   mkdirSync(join(here, 'replayed'), { recursive: true });
   const out = realpathSync(mkdtempSync(join(here, 'replayed', `${baseIdentity.slice(3, 11)}-`)));
   // the project's saved words (every <clip>.words.json its file map holds), so the replay judges room against them as an apply does

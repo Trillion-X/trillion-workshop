@@ -27,6 +27,41 @@ export function splitCells(segment, width, height) {
   });
 }
 
+/** Move the fitted cells of a split to another raster, preserving the source crop and timing. */
+export function projectSplitFits(segment, original, target) {
+  if (segment?.kind !== 'split' || !segment.sources?.some(source => source.fit)) return segment;
+  if (original.width === target.width && original.height === target.height) return segment;
+
+  const layout = { count: segment.sources.length, layout: segment.layout, weights: segment.weights, fps: 30 };
+  // Validate saved geometry before projecting it, using the compositor's own cell and fit rules.
+  const { cells: before } = buildSplitLayout({ ...layout, ...original, sources: segment.sources });
+  const { cells: after } = buildSplitLayout({ ...layout, ...target });
+  const sources = segment.sources.map((source, index) => {
+    if (!source.fit) return source;
+    const { w: oldWidth, h: oldHeight } = before[index];
+    const { w: width, h: height } = after[index];
+    if (width < 2 || height < 2) throw new Error('[split] a fitted preview cell must have at least two pixels on each axis');
+    const { inner, sigma } = source.fit;
+    const horizontal = width / oldWidth;
+    const vertical = height / oldHeight;
+    const x = Math.min(width - 2, Math.round(inner.x * horizontal));
+    const y = Math.min(height - 2, Math.round(inner.y * vertical));
+    const right = Math.min(width, Math.max(x + 2, Math.round((inner.x + inner.w) * horizontal)));
+    const bottom = Math.min(height, Math.max(y + 2, Math.round((inner.y + inner.h) * vertical)));
+    const blur = Number.isFinite(sigma) && sigma >= 0 ? sigma : 40;
+    return {
+      ...source,
+      fit: {
+        ...source.fit,
+        cell: [width, height],
+        inner: { x, y, w: right - x, h: bottom - y },
+        sigma: blur * Math.min(horizontal, vertical),
+      },
+    };
+  });
+  return { ...segment, sources };
+}
+
 /** Every split segment of an edit (spine.segments, encode.width/height), in spine order, with its cells. */
 export function editSplitCells(edit) {
   const width = edit?.encode?.width, height = edit?.encode?.height;

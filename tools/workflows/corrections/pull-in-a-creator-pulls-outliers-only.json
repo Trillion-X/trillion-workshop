@@ -1,0 +1,124 @@
+{
+  "recipe": "workflow:pull-in-a-creator",
+  "source_key": "pull_in_a_creator_pulls_outliers_only",
+  "why": "Dec 13 2026, the person's words (via the lead, 2:25 PM CST): \"why would we want every fidvdoe that is bad we wan t the outliars nad by time bc they have a decay rate ... we dont ened eery fivoe tha twill create to much noise ... 7.5x is jus thte miimum ... there shoudl still be tiers of iloutliaers ... going to 100x\". pull-everything asked for the post bodies and timed words of every post of a creator, a 380-video channel taking 56 minutes and keeping words that are noise. It now runs pull-in-a-creator.mjs, which lists views and dates first and pulls words only for outliers (at least 7.5 times the median of the newest 30 of the same form, among the newest 100, at least 25,000 views, a median of at least 1,000), tiered 7.5x, 15x, 30x, 50x, 100x and above, with each outlier's age recorded; the step answers outliers and by_tier too. Only pull-everything changes: its do text in input and context and its answer shape.",
+  "steps": [
+    {
+      "step": "pull-everything",
+      "original_step_sha256": "c6642c25a1755a8aeeb7d9b0c079b8b7b87022828901a881f070b54dc017500e",
+      "corrected_step_sha256": "1a0dd97533a85cfda4794a488a4ee42eefab01f995518b2008fc3cb87e723664",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "Use pull-in-a-creator.mjs from tool:research-a-creator-or-topic to enumerate the public accounts and collect their post bodies and timed words.",
+          "text_after": "Run pull-in-a-creator.mjs from tool:research-a-creator-or-topic with --creator set to creator_file, the creator file's Files identity. It lists every post with its views and date first, with no words, and judges the outliers of each form (YouTube long-form and Shorts apart): at least 7.5 times the median views of the newest 30 posts of that form, among the newest 100, with at least 25,000 views and a median of at least 1,000. It tiers each outlier at 7.5x, 15x, 30x, 50x or 100x and above and records each one's age, so format decay over time can be read, and it collects post bodies and timed words for the outliers only, never for every post. The person's words (Dec 13 2026): \"why would we want every fidvdoe that is bad we wan t the outliars nad by time bc they have a decay rate ... we dont ened eery fivoe tha twill create to much noise ... 7.5x is jus thte miimum ... there shoudl still be tiers of iloutliaers ... going to 100x\". Give items, outliers, by_tier (the count of outliers at each tier), with_words and rows_file."
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "text_before": "Use pull-in-a-creator.mjs from tool:research-a-creator-or-topic to enumerate the public accounts and collect their post bodies and timed words.",
+          "text_after": "Run pull-in-a-creator.mjs from tool:research-a-creator-or-topic with --creator set to creator_file, the creator file's Files identity. It lists every post with its views and date first, with no words, and judges the outliers of each form (YouTube long-form and Shorts apart): at least 7.5 times the median views of the newest 30 posts of that form, among the newest 100, with at least 25,000 views and a median of at least 1,000. It tiers each outlier at 7.5x, 15x, 30x, 50x or 100x and above and records each one's age, so format decay over time can be read, and it collects post bodies and timed words for the outliers only, never for every post. The person's words (Dec 13 2026): \"why would we want every fidvdoe that is bad we wan t the outliars nad by time bc they have a decay rate ... we dont ened eery fivoe tha twill create to much noise ... 7.5x is jus thte miimum ... there shoudl still be tiers of iloutliaers ... going to 100x\". Give items, outliers, by_tier (the count of outliers at each tier), with_words and rows_file."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "required"
+          ],
+          "value_before": [
+            "items",
+            "with_words",
+            "rows_file"
+          ],
+          "value_after": [
+            "items",
+            "with_words",
+            "rows_file",
+            "outliers",
+            "by_tier"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "outliers"
+          ],
+          "value_after": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "by_tier"
+          ],
+          "value_after": {
+            "type": "object",
+            "description": "Outliers counted at each tier: 7.5x, 15x, 30x, 50x, 100x"
+          }
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "submit",
+            "required"
+          ],
+          "value_before": [
+            "items",
+            "with_words",
+            "rows_file"
+          ],
+          "value_after": [
+            "items",
+            "with_words",
+            "rows_file",
+            "outliers",
+            "by_tier"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "submit",
+            "properties",
+            "outliers"
+          ],
+          "value_after": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "submit",
+            "properties",
+            "by_tier"
+          ],
+          "value_after": {
+            "type": "object",
+            "description": "Outliers counted at each tier: 7.5x, 15x, 30x, 50x, 100x"
+          }
+        }
+      ]
+    }
+  ]
+}

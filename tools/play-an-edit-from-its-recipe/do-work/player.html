@@ -4,92 +4,583 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Play this edit</title>
+<link rel="stylesheet" href="stages.css">
+<link rel="stylesheet" href="look.css">
+<script src="stages.js" defer></script>
+<title>Videos</title>
 <style>
-  :root { color-scheme: dark; --ink: #f2efe8; --quiet: #a8a398; --ground: #151513; --panel: #1f1f1c; --line: #34332e; --accent: #f8c21a; }
+  /* One look for both views. The only words on the screen are each piece's name (Jibran, Dec 11 2026: no small lines over a
+     heading, no labels, no secondary text, counts, instructions or tooltips). A stage is told by its place and one quiet mark:
+     done owns the green ring, being checked owns the breathing dot, in progress has no mark. */
+  /* Every colour is a Screen Look token (look.css: the piece owner's look, else the Trillion look); none is named here. */
+  :root { --ink: var(--text-primary); --ground: var(--bg-primary); --panel: var(--bg-surface); --line: var(--border-secondary); --accent: var(--accent-primary); --on-accent: var(--inverse-text-primary); --done: var(--color-success); --failed: var(--color-error);
+    --tile: 300px; --gap: 20px; --row-gap: 28px; --stage-gap: 56px; --radius: 10px; --ease: cubic-bezier(.2, .8, .2, 1); --layer-top: 2; }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: var(--ground); color: var(--ink); font: 15px/1.45 -apple-system, "Helvetica Neue", Arial, sans-serif; }
-  main { display: flex; gap: 24px; height: 100dvh; padding: 20px; }
-  #viewport { flex: none; position: relative; overflow: hidden; background: #000; border-radius: 6px; }
+  html, body { margin: 0; min-height: 100dvh; background: var(--ground); color: var(--ink); font: 15px/1.4 var(--font-primary, system-ui); }
+  a, a:visited { color: inherit; }
+  [hidden] { display: none !important; }
+  .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .act { display: inline-grid; place-items: center; width: 36px; height: 36px; flex: none; padding: 0; color: var(--ink); background: transparent; border: 0; border-radius: 50%; cursor: pointer; transition: background-color 160ms var(--ease); }
+  .act:hover { background: var(--panel); }
+  .act:focus-visible, .tile:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .icon { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Home: every piece at once, grouped by stage in the order done, in progress, being checked. */
+  #home { padding: 32px clamp(16px, 4vw, 48px) 64px; }
+  #stages { display: flex; flex-direction: column; gap: var(--stage-gap); }
+  .stage { display: flex; flex-wrap: wrap; gap: var(--row-gap) var(--gap); margin: 0; padding: 0; list-style: none; }
+  .piece { display: flex; flex-direction: column; gap: 10px; width: min-content; }
+  .tile { position: relative; display: block; color: inherit; height: var(--tile); aspect-ratio: 9 / 16; overflow: hidden; border-radius: var(--radius); background: #000; transition: transform 200ms var(--ease); }
+  .piece.wide .tile { aspect-ratio: 16 / 9; }
+  .tile:hover { transform: scale(1.015); }
+  .tile video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .piece.empty video { visibility: hidden; }
+  .stage.done .tile { box-shadow: 0 0 0 2px var(--done); }
+  .cue { display: none; position: absolute; top: 12px; right: 12px; z-index: var(--layer-top); width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+  .stage.checking .cue { display: block; animation: breathe 2s ease-in-out infinite; }
+  @keyframes breathe { 50% { opacity: .35; } }
+  .under { display: flex; justify-content: flex-end; }
+  .under .act { width: 28px; height: 28px; margin-top: -4px; }
+  .under .icon { width: 18px; height: 18px; }
+
+  /* Export: one icon; it turns while the run goes and becomes the link to the shared file. */
+  .export { display: inline-flex; }
+  .export a, .export .icon { display: none; }
+  .export[data-state=ready] .icon.export-mark, .export[data-state=busy] .icon.busy, .export[data-state=failed] .icon.failed { display: block; }
+  .export[data-state=busy] .icon.busy { animation: turn 900ms linear infinite; }
+  .export[data-state=failed] button { color: var(--failed); }
+  .export[data-state=shared] button { display: none; }
+  .export[data-state=shared] a, .export[data-state=shared] a .icon { display: inline-grid; }
+  @keyframes turn { to { transform: rotate(360deg); } }
+
+  /* Full: the piece with sound, a way back, and nothing else. */
+  #full { display: flex; flex-direction: column; align-items: center; gap: 14px; min-height: 100dvh; padding: 14px 20px 20px; }
+  /* Under the video, the stages of the piece's making: the task page's own Now and History (show/stages-view.tsx). */
+  .stages { width: 100%; max-width: 760px; }
+  .top { display: flex; align-items: center; gap: 10px; width: 100%; max-width: 1200px; }
+  .top h1 { flex: 1; margin: 0; font-size: 17px; font-weight: 600; text-wrap: balance; }
+  #viewport { flex: none; position: relative; overflow: hidden; background: #000; border-radius: var(--radius); cursor: pointer; }
   #stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; background: #000; overflow: hidden; }
   #main, .layer { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: #000; }
   .layer { background: transparent; pointer-events: none; }
   .image { position: absolute; display: none; pointer-events: none; }
-  aside { flex: 1; min-width: 280px; max-width: 520px; display: flex; flex-direction: column; gap: 14px; overflow: hidden; }
-  h1 { font-size: 18px; margin: 0; font-weight: 650; }
-  .quiet { color: var(--quiet); margin: 0; }
-  .bar { display: flex; align-items: center; gap: 12px; }
-  button { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; cursor: pointer; }
-  button:hover { border-color: var(--quiet); }
-  button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  #play { min-width: 84px; background: var(--accent); color: #1c1b19; border-color: var(--accent); font-weight: 650; }
-  input[type=range] { flex: 1; accent-color: var(--accent); }
-  #clock { font-variant-numeric: tabular-nums; color: var(--quiet); min-width: 110px; text-align: right; }
-  ol { list-style: none; margin: 0; padding: 0; overflow: auto; border: 1px solid var(--line); border-radius: 6px; }
-  li button { width: 100%; display: grid; grid-template-columns: 1fr auto auto; gap: 10px; text-align: left; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; padding: 8px 12px; }
-  li button[aria-current=true] { background: var(--panel); box-shadow: inset 3px 0 var(--accent); }
-  .tag { font-size: 12px; padding: 1px 8px; border-radius: 10px; background: #3b2a05; color: var(--accent); }
-  .num { color: var(--quiet); font-variant-numeric: tabular-nums; }
-  .notes p { margin: 0 0 4px; }
-  .pick { display: flex; flex-wrap: wrap; gap: 10px 16px; }
-  .pick label { display: flex; align-items: center; gap: 8px; color: var(--quiet); }
-  .pick select { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; max-width: 260px; }
-  .pick select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  @media (max-width: 760px) { main { flex-direction: column; overflow: auto; height: auto; } }
+  .bar { display: flex; align-items: center; gap: 12px; width: 100%; max-width: 720px; }
+  .bar .act { background: var(--accent); color: var(--on-accent); }
+  .bar .act .pause, .bar .act.playing .play { display: none; }
+  .bar .act.playing .pause { display: block; }
+  input[type=range] { flex: 1; width: 100%; accent-color: var(--accent); }
+  .track { position: relative; flex: 1; display: flex; }
+
+  /* A comment made on this version at a second sits on the scrub bar at that second. */
+  .moments span { position: absolute; }
+  .moments .said { width: 8px; height: 8px; margin-left: -4px; transform: rotate(45deg); background: var(--ink); }
+  .moments { position: absolute; left: 0; right: 0; top: -9px; height: 0; pointer-events: none; }
+  .moments .failed-range { top: 3px; height: 4px; border-radius: 2px; background: var(--failed); }
+  .moments .failed-interval { position: absolute; left: 50%; top: -10px; width: 100%; min-width: 24px; height: 24px; transform: translateX(-50%); margin: 0; padding: 0; border: 0; border-radius: 2px; background: transparent; pointer-events: auto; cursor: pointer; }
+  .moments .failed-interval:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* Comment: one icon on the full view. It opens a sheet with a box for the words and a send icon; the icon says by its look
+     whether the comment was kept (a check) or not (the mark), and nothing is written on the screen. */
+  #comment[data-state=kept] { color: var(--done); }
+  #comment[data-state=failed] { color: var(--failed); }
+  #comment .icon { display: none; }
+  #comment[data-state=ready] .icon.speak, #comment[data-state=busy] .icon.speak, #comment[data-state=kept] .icon.kept, #comment[data-state=failed] .icon.failed { display: block; }
+  #comment[data-state=busy] .icon.speak { animation: breathe 1.2s ease-in-out infinite; }
+  #say { width: min(560px, calc(100vw - 32px)); margin: auto auto 16px; padding: 12px; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+  #say::backdrop { background: color-mix(in srgb, var(--ink) 55%, transparent); }
+  #say form { display: flex; align-items: flex-end; gap: 8px; margin: 0; }
+  #say textarea { flex: 1; min-height: 88px; max-height: 40dvh; resize: vertical; padding: 10px 12px; color: var(--ink); background: var(--ground); border: 1px solid var(--line); border-radius: 10px; font: inherit; font-size: 16px; }
+  #say textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #say .send { background: var(--accent); color: var(--on-accent); }
+  #choose { width: min(560px, calc(100vw - 32px)); padding: 14px; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+  #choose::backdrop { background: color-mix(in srgb, var(--ink) 55%, transparent); }
+  #choose form { display: flex; justify-content: flex-end; margin: 0 0 8px; }
+  #choose select { display: block; width: 100%; margin: 8px 0; padding: 10px; color: var(--ink); background: var(--ground); border: 1px solid var(--line); border-radius: 10px; font: inherit; font-size: 16px; }
+  #choose select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* A phone fills its width: two upright tiles a row, a wide one across both. */
+  @media (max-width: 760px) {
+    :root { --gap: 12px; --row-gap: 20px; --stage-gap: 40px; }
+    .stage { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .piece { width: auto; }
+    .piece.wide { grid-column: span 2; }
+    .tile { width: 100%; height: auto; }
+  }
+  @media (prefers-reduced-motion: reduce) { .stage.checking .cue, .export[data-state=busy] .icon.busy, #comment[data-state=busy] .icon.speak { animation: none; } .tile, .act { transition: none; } .tile:hover { transform: none; } }
+  /* Prompt: the words to say on camera next, as big as a phone mirrored into a teleprompter can show them. The only words on
+     the screen are the words to say; the controls are icons, and the mirror icon flips the words for the teleprompter glass. */
+  #prompt { min-height: 100dvh; display: grid; grid-template-rows: auto 1fr auto; padding: 12px clamp(12px, 3vw, 32px); }
+  #prompt .controls { display: flex; justify-content: flex-end; gap: 4px; }
+  #prompt-words { align-self: center; justify-self: center; max-width: 24ch; margin: 0; font-size: clamp(34px, 7.5vw, 104px); line-height: 1.22; font-weight: 600; letter-spacing: -.01em; overflow-wrap: anywhere; }
+  #prompt-words p { margin: 0 0 .55em; }
+  #prompt[data-mirrored="true"] #prompt-words { transform: scaleX(-1); }
+  #prompt .done-row { display: flex; justify-content: center; padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); }
+  #recorded { width: 72px; height: 72px; background: var(--panel); }
+  #recorded .icon { width: 34px; height: 34px; }
+  #recorded .busy, #recorded .failed, #recorded[data-state="busy"] .mark, #recorded[data-state="failed"] .mark { display: none; }
+  #recorded[data-state="busy"] .busy, #recorded[data-state="failed"] .failed { display: block; }
 </style>
 </head>
 <body>
-<main>
-  <div id="viewport" role="region" aria-label="The edit, playing from its source clips"><div id="stage"></div></div>
-  <aside>
-    <h1 id="title">Play this edit</h1>
-    <p class="quiet" id="what"></p>
-    <nav class="pick" aria-label="Choose what to play">
-      <label>Line <select id="refs"></select></label>
-      <label>Version <select id="versions"></select></label>
-    </nav>
-    <div class="bar">
-      <button id="play" type="button">Play</button>
-      <input id="scrub" type="range" min="0" value="0" step="1" aria-label="Position in the edit">
-      <span id="clock" aria-live="off">0.0 / 0.0 s</span>
-      <button id="export" type="button" title="Render this version at full size once, keep it and share it">Export</button>
-    </div>
-    <p class="quiet" id="exported" aria-live="polite"></p>
-    <ol id="list" aria-label="Segments of the edit"></ol>
-    <div class="notes" id="notes"></div>
-  </aside>
+<main id="home" data-screen="app" hidden>
+  <h1 class="unseen">Videos</h1>
+  <div id="stages"></div>
 </main>
-<script>
-(async () => {
-  const $ = id => document.getElementById(id);
+<main id="full" data-screen="app" hidden>
+  <header class="top">
+    <a id="all-videos" class="act" href="./" aria-label="All videos"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+    <h1 id="title"></h1>
+    <span id="export-place"></span>
+    <button id="retry-player" class="act" type="button" aria-label="The video could not be read. Retry." hidden><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5 8a7 7 0 0 1 12-3l3 7M4 12l3 7a7 7 0 0 0 12-3"/></svg></button>
+    <button id="choose-version" class="act" type="button" aria-label="Choose a version" aria-haspopup="dialog" disabled><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.5 7M3 5v6h6M12 7v5l3 2"/></svg></button>
+    <button id="comment" class="act" type="button" data-state="ready" aria-label="Comment on this moment" hidden>
+      <svg viewBox="0 0 24 24" class="icon speak" aria-hidden="true"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg>
+      <svg viewBox="0 0 24 24" class="icon kept" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+      <svg viewBox="0 0 24 24" class="icon failed" aria-hidden="true"><path d="M12 7v6m0 4h.01M4 12a8 8 0 1 0 16 0 8 8 0 1 0-16 0"/></svg>
+    </button>
+  </header>
+  <dialog id="say" aria-label="Comment on this moment">
+    <form method="dialog">
+      <textarea id="words" aria-label="Your comment" maxlength="4000" rows="3"></textarea>
+      <button class="act send" type="submit" aria-label="Send"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M5 12h13m0 0-5.5-5.5M18 12l-5.5 5.5"/></svg></button>
+    </form>
+  </dialog>
+  <dialog id="choose" aria-label="Choose a version">
+    <form method="dialog"><button class="act" aria-label="Close versions"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form>
+    <select id="refs" aria-label="Choose a line"></select>
+    <select id="versions" aria-label="Choose a saved version"></select>
+    <button id="retry-versions" class="act" type="button" aria-label="Retry reading versions" hidden><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5 8a7 7 0 0 1 12-3l3 7M4 12l3 7a7 7 0 0 0 12-3"/></svg></button>
+  </dialog>
+  <div id="viewport" role="region" aria-label="The video"><div id="stage"></div></div>
+  <div class="bar">
+    <button id="play" class="act" type="button" aria-label="Play"><svg viewBox="0 0 24 24" class="icon play" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg viewBox="0 0 24 24" class="icon pause" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button>
+    <div class="track"><input id="scrub" type="range" min="0" value="0" step="1" aria-label="Position in the video"><div id="moments" class="moments"></div></div>
+  </div>
+  <section id="stages-view" class="stages" aria-label="Stages"></section>
+</main>
+<main id="prompt" data-screen="app" data-mirrored="false" hidden>
+  <h1 class="unseen">What to say next</h1>
+  <div class="controls">
+    <button id="prompt-mirror" class="act" type="button" aria-label="Mirror the words for a teleprompter" aria-pressed="false"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M12 3v18M8 7l-4 5 4 5M16 7l4 5-4 5"/></svg></button>
+    <button id="prompt-back" class="act" type="button" aria-label="The prompt before"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button id="prompt-next" class="act" type="button" aria-label="The next prompt"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+  </div>
+  <div id="prompt-words" aria-live="polite"></div>
+  <div class="done-row">
+    <button id="recorded" class="act" type="button" data-state="ready" aria-label="I recorded this">
+      <svg viewBox="0 0 24 24" class="icon mark" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+      <svg viewBox="0 0 24 24" class="icon busy" aria-hidden="true"><path d="M12 4a8 8 0 1 0 8 8"/></svg>
+      <svg viewBox="0 0 24 24" class="icon failed" aria-hidden="true"><path d="M12 7v6m0 4h.01M4 12a8 8 0 1 0 16 0 8 8 0 1 0-16 0"/></svg>
+    </button>
+  </div>
+</main>
+<template id="tile">
+  <li class="piece">
+    <a class="tile"><video muted loop playsinline preload="metadata" aria-hidden="true"></video><span class="cue" aria-hidden="true"></span></a>
+  </li>
+</template>
+<template id="export">
+  <span class="export" data-state="ready">
+    <button class="act" type="button" aria-label="Export">
+      <svg viewBox="0 0 24 24" class="icon export-mark" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg>
+      <svg viewBox="0 0 24 24" class="icon busy" aria-hidden="true"><path d="M12 4a8 8 0 1 0 8 8"/></svg>
+      <svg viewBox="0 0 24 24" class="icon failed" aria-hidden="true"><path d="M12 7v6m0 4h.01M4 12a8 8 0 1 0 16 0 8 8 0 1 0-16 0"/></svg>
+    </button>
+    <a class="act" target="_blank" rel="noreferrer" aria-label="Open the exported video"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M14 5h5v5m0-5-8 8M10 6H6a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-4"/></svg></a>
+  </span>
+</template>
+<script type="module">
+const $ = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const named = { piece: params.get('piece'), ref: params.get('ref') };
+const homeList = async () => {
+  const response = await fetch('home.json');
+  if (!response.ok) throw new Error(`The videos could not be read (${response.status}).`);
+  const answer = await response.json();
+  if (!Array.isArray(answer.pieces)) throw new Error('The video list was incomplete.');
+  return answer.pieces;
+};
+
+// Initial metadata is part of choosing the picture. A failed read must not turn an unknown saved final into a preview
+// render or silently change the requested version. Keep that request and wait for an explicit retry of the same read.
+async function readForView(read, retry = $('retry-player')) {
+  for (;;) {
+    retry.hidden = true;
+    try { return await read(); }
+    catch {
+      retry.hidden = false;
+      retry.focus();
+      await new Promise(done => retry.addEventListener('click', done, { once: true }));
+    }
+  }
+}
+
+// Loading the selected media can fail even after its metadata was read from the server. Keep the exact selected URL,
+// expose the existing retry control on an error or a stall, and reload only after the person asks. A late successful
+// load can be used on that retry without fetching it again. Every attempt removes its listeners and deadline.
+async function readMediaForView(video, retry = $('retry-player')) {
+  let reload = false;
+  return readForView(() => {
+    if (!video.error && video.readyState >= 1) return;
+    const reloadNow = reload;
+    reload = true;
+    return new Promise((resolve, reject) => {
+      let timer;
+      const stop = () => {
+        clearTimeout(timer);
+        video.removeEventListener('loadedmetadata', loaded);
+        video.removeEventListener('error', failed);
+      };
+      const loaded = () => { stop(); resolve(); };
+      const failed = () => { stop(); reject(new Error(video.error?.message ?? 'The video could not be loaded.')); };
+      video.addEventListener('loadedmetadata', loaded);
+      video.addEventListener('error', failed);
+      timer = setTimeout(failed, 30_000);
+      try {
+        if (reloadNow) video.load();
+        if (video.error) failed();
+        else if (video.readyState >= 1) loaded();
+      } catch (error) { stop(); reject(error); }
+    });
+  }, retry);
+}
+
+// Export: the accept workflow for a done piece's version on the screen; the icon turns while the run goes and becomes the link to
+// the shared file. No words are shown; each state is named for a screen reader only. The server starts nothing for a piece not done.
+const ENDED = ['failed', 'cancelled', 'expired', 'held-for-review', 'held-stale', 'engine-error'];
+function exportAction({ piece, head }) {
+  const action = $('export').content.firstElementChild.cloneNode(true);
+  const button = action.querySelector('button'), link = action.querySelector('a');
+  const at = (path, more) => `${path}?piece=${encodeURIComponent(piece)}&${more}`;
+  const showing = (state, words) => { action.dataset.state = state; button.setAttribute('aria-label', words); button.disabled = state === 'busy'; };
+  button.addEventListener('click', async event => {
+    event.preventDefault();
+    showing('busy', 'Exporting');
+    try {
+      const started = await (await fetch(at('export', `ref=${encodeURIComponent(head)}`), { method: 'POST' })).json();
+      if (!started.run) throw new Error(started.error ?? 'the export did not start');
+      for (;;) {
+        const now = await (await fetch(at('export.json', `run=${encodeURIComponent(started.run)}`))).json();
+        if (now.error) throw new Error(now.error);
+        if (now.link) { link.href = now.link; showing('shared', 'Export'); return; }
+        if (ENDED.includes(now.status)) throw new Error(`the export ${now.status}: ${now.failed.join('; ') || started.run}`);
+        if (now.status === 'completed') { showing('ready', 'Export'); return; }
+        await new Promise(done => setTimeout(done, 3000));
+      }
+    } catch (error) { showing('failed', `The export could not run: ${error.message}`); }
+  });
+  return action;
+}
+
+// Following a head is a media handoff, not a plan assignment. No new comment can name a pending picture. A newer event
+// supersedes an older fetch/load, and every overlapping handoff keeps the last displayed playback position. Only after
+// metadata and seek restoration does commit publish the new plan/head. An already composed comment keeps its own target.
+function followHeads({ main, head, read, preview, commit, availability, landed }) {
+  let displayed = head, changing = false, sourceChanged = false, generation = 0, position = 0, playing = false;
+  const waitFor = kind => {
+    let stop;
+    const promise = new Promise((resolve, reject) => {
+      const done = () => { stop(); resolve(); };
+      const failed = () => { stop(); reject(new Error(main.error?.message ?? 'The video could not be loaded.')); };
+      stop = () => { main.removeEventListener(kind, done); main.removeEventListener('error', failed); };
+      main.addEventListener(kind, done); main.addEventListener('error', failed);
+    });
+    return { promise, stop: () => stop() };
+  };
+  return {
+    version: () => changing ? null : displayed,
+    async change(event) {
+      if (event.head === displayed && !changing) return;
+      if (!changing) { position = main.currentTime; playing = !main.paused; sourceChanged = false; }
+      const mine = ++generation;
+      changing = true; availability();
+      try {
+        const next = await read();
+        if (mine !== generation) return;
+        const loaded = waitFor('loadedmetadata');
+        try { sourceChanged = true; main.src = preview(next.head); await loaded.promise; } finally { loaded.stop(); }
+        if (mine !== generation) return;
+        const moved = waitFor('seeked');
+        try {
+          main.currentTime = Math.min(position, Math.max(0, main.duration - 0.05));
+          if (main.seeking) await moved.promise;
+        } finally { moved.stop(); }
+        if (mine !== generation) return;
+        commit(next);
+        displayed = next.head; changing = false; sourceChanged = false;
+        availability();
+        if (playing) main.play().catch(() => {});
+        landed({ head: displayed, server_at: event.at });
+      } catch (error) {
+        // A failed fetch before touching the picture leaves the old displayed target valid. After changing src, no
+        // picture is certified until a later successful handoff; do not relabel the loading/error frame as the old head.
+        if (mine === generation) { changing = sourceChanged; availability(); }
+      }
+    },
+  };
+}
+
+// One comment keeps the target the person was viewing when they began it. A newer head may arrive while they type; it
+// never changes that target. Once a send has an unknown result, its words and client id are kept together for the retry.
+// The server checks that an existing id means the same payload before acknowledging it. A lost response is not a refusal.
+async function enableComments({ main, piece, ref, version, onKept = () => {} }) {
+  const comment = $('comment'), say = $('say'), words = $('words'), form = say.querySelector('form');
+  const send = form.querySelector('button[type="submit"]');
+  if (!(await fetch('feedback.json').then(answer => answer.json()).catch(() => ({}))).on) return;
+  comment.hidden = false;
+  let target = null, pending = null, sending = false;
+  const showing = (state, spoken) => { comment.dataset.state = state; comment.setAttribute('aria-label', spoken); };
+  const refresh = () => {
+    comment.disabled = sending || (!target && !version());
+    if (!sending && !target && !version()) comment.setAttribute('aria-label', 'The video is updating.');
+    else if (comment.getAttribute('aria-label') === 'The video is updating.') comment.setAttribute('aria-label', 'Comment on this moment');
+  };
+  const begin = () => {
+    if (sending) return;
+    const displayed = version();
+    if (!target && !displayed) { refresh(); return; }
+    main.pause();
+    target ??= Object.freeze({ piece, ref, version: displayed, seconds: main.currentTime });
+    words.readOnly = Boolean(pending);
+    if (pending) words.value = pending.words;
+    send.setAttribute('aria-label', pending ? 'Retry saving this comment' : 'Send');
+    showing('ready', pending ? 'Retry saving this comment' : 'Comment on this moment');
+    say.showModal();
+    words.focus();
+  };
+  comment.addEventListener('click', begin);
+  say.addEventListener('close', () => { if (!pending && !words.value.trim()) { target = null; refresh(); } });
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (sending) return;
+    const typed = words.value.trim();
+    if (!typed && !pending) { target = null; say.close(); return; }
+    if (!target) return;
+    if (pending && typed !== pending.words) {
+      words.value = pending.words;
+      showing('failed', 'The earlier comment is still being confirmed. Retry its original words.');
+      return;
+    }
+    pending ??= Object.freeze({ client_id: crypto.randomUUID(), ...target, words: typed });
+    const submitted = pending;
+    sending = true; comment.disabled = true; words.readOnly = true; send.disabled = true;
+    say.close();
+    showing('busy', 'Sending the comment');
+    try {
+      const sent = await fetch('feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(submitted) });
+      const answer = await sent.json();
+      if (!sent.ok) throw new Error(answer.error ?? `the server answered ${sent.status}`);
+      if (answer.id !== `review:${submitted.client_id}` || typeof answer.kept_at !== 'string' || !answer.kept_at) throw new Error('the reply did not confirm this comment');
+      pending = null; target = null; words.value = ''; words.readOnly = false;
+      showing('kept', 'The comment was kept');
+      window.__comment = answer;
+      // Refresh the current view from its owner after this exact acknowledgment. A read failure cannot unconfirm the save.
+      Promise.resolve().then(onKept).catch(() => {});
+    } catch (error) {
+      showing('failed', `The comment has not been confirmed. Retry the same comment: ${error.message}`);
+    } finally { sending = false; send.disabled = false; refresh(); }
+  });
+  refresh();
+  return { refresh, beforeNavigate: () => {
+    if (!pending && !words.value.trim()) return true;
+    begin();
+    return false;
+  } };
+}
+
+// Reuse the existing versions/ref reader and the former version menus, opened only when wanted. A saved final stays a
+// final on explicit selection; choosing a version does not turn an already kept deliverable back into a render request.
+function keptFinalForSelection({ piece, ref, all, choices = null }) {
+  const listed = all.find(item => item.piece === piece);
+  if (!ref) return listed?.final ? listed : null;
+  if ((ref === 'main' || ref === listed?.head) && listed?.final) return listed;
+  const head = /^1f:[0-9a-f]{64}$/.test(ref) ? ref : choices?.refs?.find(item => item.ref === ref)?.head;
+  const version = choices?.versions?.find(item => item.id === head);
+  return /^1f:[0-9a-f]{64}$/.test(version?.final ?? '') ? { piece, head, final: version.final } : null;
+}
+
+function enableVersionChoices({ main, piece, ref, version, read, beforeNavigate = () => true }) {
+  const button = $('choose-version'), choose = $('choose'), refs = $('refs'), versions = $('versions'), retry = $('retry-versions');
+  button.disabled = false;
+  const option = (value, text, selected = false, disabled = false) => Object.assign(document.createElement('option'), { value, textContent: text, selected, disabled });
+  const when = text => new Date(text).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  let generation = 0;
+  const loading = () => {
+    refs.disabled = versions.disabled = true;
+    refs.replaceChildren(option('', 'Loading versions', true, true));
+    versions.replaceChildren(option('', 'Loading versions', true, true));
+  };
+  async function refresh() {
+    if (!choose.open) return;
+    const mine = ++generation;
+    retry.hidden = true;
+    loading();
+    try {
+      const choices = await read();
+      if (mine !== generation || !choose.open) return;
+      if (!Array.isArray(choices.refs) || !Array.isArray(choices.versions)) throw new Error('The version list was incomplete.');
+      const onLine = choices.refs.some(item => item.ref === ref);
+      refs.replaceChildren(...(onLine ? [] : [option('', 'One saved version', true, true)]),
+        ...choices.refs.map(item => option(item.ref, item.ref === 'main' ? 'Current version' : item.ref, item.ref === ref)));
+      versions.replaceChildren(...(choices.versions.length ? choices.versions.map(item => option(item.id,
+        `${item.label ?? `Version ${item.generation}`} · ${when(item.made_at)}`, item.id === version())) : [option('', 'No saved versions', true, true)]));
+      refs.disabled = choices.refs.length === 0;
+      versions.disabled = choices.versions.length === 0;
+      if (!refs.disabled) refs.focus();
+      else if (!versions.disabled) versions.focus();
+    } catch {
+      if (mine !== generation || !choose.open) return;
+      refs.replaceChildren(option('', 'The versions could not be read', true, true));
+      versions.replaceChildren(option('', 'Try again', true, true));
+      retry.hidden = false;
+    }
+  }
+  button.addEventListener('click', () => { main.pause(); choose.showModal(); refresh(); });
+  retry.addEventListener('click', refresh);
+  choose.addEventListener('close', () => { generation++; });
+  const open = value => {
+    if (!value) return;
+    choose.close();
+    if (!beforeNavigate()) return;
+    location.search = `?piece=${encodeURIComponent(piece)}&ref=${encodeURIComponent(value)}`;
+  };
+  refs.addEventListener('change', () => open(refs.value));
+  versions.addEventListener('change', () => open(versions.value));
+  return { refresh };
+}
+
+// Home: every piece at once. Each tile plays the preview already made for its main head, muted and looping, while it is on the screen.
+async function home() {
+  $('home').hidden = false;
+  const stages = $('stages'), tile = $('tile');
+  const retry = $('retry-player');
+  retry.setAttribute('aria-label', 'The videos could not be read. Retry.');
+  $('home').prepend(retry);
+  const ORDER = ['done', 'working', 'checking'];
+  const SPOKEN = { done: 'Done', working: 'In progress', checking: 'Being checked' };
+  const shown = new Map();
+  const seen = new IntersectionObserver(entries => {
+    for (const entry of entries) { if (entry.isIntersecting) entry.target.play().catch(() => {}); else entry.target.pause(); }
+  });
+  const tileOf = item => {
+    const key = `${item.piece} ${item.head} ${item.stage}`;
+    if (shown.has(key)) return shown.get(key);
+    const li = tile.content.firstElementChild.cloneNode(true);
+    const link = li.querySelector('.tile');
+    link.href = `./?piece=${encodeURIComponent(item.piece)}`;
+    link.setAttribute('aria-label', item.name);
+    const video = li.querySelector('video');
+    video.addEventListener('loadedmetadata', () => li.classList.toggle('wide', video.videoWidth > video.videoHeight));
+    // A head with no preview yet shows its still instead: the first frame of its first clip, made once by the server (still.jpg).
+    video.addEventListener('error', () => {
+      const still = new Image();
+      still.addEventListener('load', () => { li.classList.toggle('wide', still.naturalWidth > still.naturalHeight); video.poster = still.src; });
+      still.addEventListener('error', () => li.classList.add('empty'));
+      still.src = `still.jpg?piece=${encodeURIComponent(item.piece)}&head=${encodeURIComponent(item.head)}`;
+    }, { once: true });
+    // A done piece with a kept final plays that final, read from Files by range; any other plays the preview already made for its head.
+    // `#t=0.1` makes the browser decode and paint the first picture with only the metadata loaded, so a tile below the fold,
+    // which is not played until it is seen, shows its picture rather than a black box.
+    video.src = `${item.final ? `final.mp4?piece=${encodeURIComponent(item.piece)}&final=${encodeURIComponent(item.final)}` : `tile.mp4?piece=${encodeURIComponent(item.piece)}&head=${encodeURIComponent(item.head)}`}#t=0.1`;
+    seen.observe(video);
+    // No words under a tile: its name is the link's accessible name only. A done piece keeps its export icon under it.
+    if (item.stage === 'done') { const under = document.createElement('div'); under.className = 'under'; under.append(exportAction(item)); li.append(under); }
+    shown.set(key, li);
+    return li;
+  };
+  const draw = async () => {
+    const pieces = await homeList();
+    const keep = new Set(pieces.map(item => `${item.piece} ${item.head} ${item.stage}`));
+    for (const [key, li] of shown) if (!keep.has(key)) { seen.unobserve(li.querySelector('video')); shown.delete(key); }
+    stages.replaceChildren(...ORDER.map(stage => {
+      const items = pieces.filter(item => item.stage === stage);
+      if (items.length === 0) return null;
+      const list = document.createElement('ul');
+      list.className = `stage ${stage}`;
+      list.setAttribute('aria-label', SPOKEN[stage]);
+      list.append(...items.map(tileOf));
+      return list;
+    }).filter(Boolean));
+  };
+  // Initial reads and later owner events share one pending read/retry. Keep shown tiles on failure, and coalesce events
+  // while waiting so one click cannot start competing reads or leave a second retry listening on the same control.
+  let drawing = null, queued = false;
+  const refresh = () => {
+    queued = true;
+    return drawing ??= (async () => {
+      do { await readForView(async () => { queued = false; await draw(); }, retry); } while (queued);
+    })().finally(() => { drawing = null; });
+  };
+  // A ref of any piece moved: the server says so once, and the tiles are drawn again from its one kept answer.
+  new EventSource('home-events').addEventListener('pieces', refresh);
+  await refresh();
+  window.__home = { get tiles() { return [...shown.values()]; } };
+}
+
+// Full: one piece with its sound, a way back home, and Export when it is done. A page watches one ref: main, or ?ref=.
+async function full() {
+  $('full').hidden = false;
+  const viewport = $('viewport'), stage = $('stage'), scrub = $('scrub'), playButton = $('play'), title = $('title');
   const make = (tag, attrs = {}) => Object.assign(document.createElement(tag), attrs);
-  const viewport = $('viewport'), stage = $('stage'), scrub = $('scrub'), playButton = $('play'), clock = $('clock'), list = $('list'), what = $('what'), notes = $('notes'), title = $('title');
-  // A page watches one ref: main, or the one named by ?ref=.
-  const refName = new URLSearchParams(location.search).get('ref');
-  const query = refName ? `ref=${encodeURIComponent(refName)}` : '';
+  const query = [named.piece ? `piece=${encodeURIComponent(named.piece)}` : '', named.ref ? `ref=${encodeURIComponent(named.ref)}` : ''].filter(Boolean).join('&');
+  // Every address is relative to the page, so the page works wherever a front door serves it (at / or under a path).
   const at = (path, more = '') => `${path}?${[query, more].filter(Boolean).join('&')}`;
-  let plan = await (await fetch(at('/plan.json'))).json();
+  const readChoices = async () => {
+    const response = await fetch(at('versions.json'));
+    if (!response.ok) throw new Error(`The versions could not be read (${response.status}).`);
+    const answer = await response.json();
+    if (!Array.isArray(answer.refs) || !Array.isArray(answer.versions)) throw new Error('The version list was incomplete.');
+    return answer;
+  };
+  const readPlan = async () => {
+    const response = await fetch(at('plan.json'));
+    if (!response.ok) throw new Error(`The video could not be read (${response.status}).`);
+    const answer = await response.json();
+    if (!answer || typeof answer.piece !== 'string' || !answer.piece || !/^1f:[0-9a-f]{64}$/.test(answer.head ?? '')
+      || !Number.isFinite(answer.width) || answer.width <= 0 || !Number.isFinite(answer.height) || answer.height <= 0
+      || !Array.isArray(answer.overlays) || !Array.isArray(answer.images)) throw new Error('The video metadata was incomplete.');
+    return answer;
+  };
+  title.textContent = named.piece ?? 'Videos';
+  const all = await readForView(homeList);
+  // A done piece with a kept final plays that final (its captions are in its picture), read from Files by range; nothing is
+  // rendered for it. An explicitly named version reuses its own kept final too; only a version without one needs its preview.
+  const choices = named.ref ? await readForView(readChoices) : null;
+  const chosen = keptFinalForSelection({ piece: named.piece ?? choices?.piece, ref: named.ref, all, choices });
+  const finalVideo = chosen ? make('video', { id: 'main', src: `final.mp4?piece=${encodeURIComponent(chosen.piece)}&final=${encodeURIComponent(chosen.final)}`, preload: 'auto', playsInline: true }) : null;
+  if (finalVideo) await readMediaForView(finalVideo);
+  let plan = chosen
+    ? { piece: `project_folder:${chosen.piece}`, head: chosen.head, width: finalVideo.videoWidth, height: finalVideo.videoHeight, overlays: [], images: [] }
+    : await readForView(readPlan);
+  const piece = plan.piece.replace('project_folder:', '');
   stage.style.width = `${plan.width}px`; stage.style.height = `${plan.height}px`;
 
+  const listed = all.find(item => item.piece === piece);
+  title.textContent = listed?.name ?? piece;
+  document.title = title.textContent;
+  const showExport = () => { $('export-place').replaceChildren(...(listed?.stage === 'done' && listed.head === plan.head ? [exportAction({ piece, head: plan.head })] : [])); };
+  showExport();
+
   function fit() {
-    const room = viewport.parentElement;
-    const scale = Math.min(Math.max(240, room.clientHeight - 40) / plan.height, Math.max(200, room.clientWidth - 340) / plan.width);
+    const room = $('full');
+    // The video and its bar fill the first screen; the stages follow below it.
+    const free = innerHeight - room.querySelector('.top').offsetHeight - room.querySelector('.bar').offsetHeight - 56;
+    const scale = Math.min(Math.max(200, free) / plan.height, (room.clientWidth - 40) / plan.width);
     stage.style.transform = `scale(${scale})`;
     viewport.style.width = `${plan.width * scale}px`; viewport.style.height = `${plan.height * scale}px`;
   }
   addEventListener('resize', fit); fit();
 
   // One video holds the picture and the narration, so one clock drives both and a seek moves both.
-  const main = make('video', { id: 'main', src: at('/preview.mp4', `head=${encodeURIComponent(plan.head)}`), preload: 'auto', playsInline: true });
+  const main = finalVideo ?? make('video', { id: 'main', src: at('preview.mp4', `head=${encodeURIComponent(plan.head)}`), preload: 'auto', playsInline: true });
   stage.append(main);
-  let overlays = [];
-  let images = [];
+  let overlays = [], images = [];
   function drawLayers() {
     overlays.forEach(row => row.video.remove());
     images.forEach(row => row.img.remove());
     overlays = plan.overlays.map(row => {
       const video = make('video', { className: 'layer', muted: true, playsInline: true, preload: 'auto', src: row.media });
-      video.muted = true; video.style.display = 'none';
+      video.muted = true; video.hidden = true;
       stage.append(video);
       return { ...row, video };
     });
@@ -108,7 +599,7 @@
     });
   }
   drawLayers();
-  await new Promise(done => { if (main.readyState >= 1) done(); else main.addEventListener('loadedmetadata', done, { once: true }); });
+  await readMediaForView(main);
   let total = main.duration;
   scrub.max = String(Math.round(total * 1000));
 
@@ -117,140 +608,200 @@
     images.forEach(row => { row.img.style.display = time >= row.start && time < row.end ? 'block' : 'none'; });
     overlays.forEach(row => {
       const layerTime = time - row.start;
-      if (layerTime < 0) { row.video.style.display = 'none'; if (!row.video.paused) row.video.pause(); return; }
-      row.video.style.display = 'block';
+      if (layerTime < 0) { row.video.hidden = true; if (!row.video.paused) row.video.pause(); return; }
+      row.video.hidden = false;
       if (!row.video.seeking && Math.abs(row.video.currentTime - layerTime) > 0.08) row.video.currentTime = layerTime;
       if (!main.paused && row.video.paused && layerTime < row.video.duration) row.video.play().catch(() => {});
       if (main.paused && !row.video.paused) row.video.pause();
     });
-    const index = plan.segments.reduce((at, segment, i) => (segment.start <= time + 1e-3 ? i : at), 0);
-    list.querySelectorAll('button').forEach((button, i) => { if (i === index) button.setAttribute('aria-current', 'true'); else button.removeAttribute('aria-current'); });
     if (document.activeElement !== scrub) scrub.value = String(Math.round(time * 1000));
-    clock.textContent = `${time.toFixed(1)} / ${total.toFixed(1)} s`;
-    playButton.textContent = main.paused ? 'Play' : 'Pause';
+    playButton.classList.toggle('playing', !main.paused);
+    playButton.setAttribute('aria-label', main.paused ? 'Play' : 'Pause');
   }
-  // The layers follow the picture's own time every animation frame, and at once on a seek, play or pause.
-  (function keepUp() { syncLayers(); requestAnimationFrame(keepUp); })();
-  ['seeked', 'play', 'pause', 'ended'].forEach(name => main.addEventListener(name, syncLayers));
+  // The layers follow the picture's own time every animation frame while it plays, and at once on a seek, play or pause.
+  let frame = 0;
+  const keepUp = () => { syncLayers(); frame = main.paused ? 0 : requestAnimationFrame(keepUp); };
+  main.addEventListener('play', () => { cancelAnimationFrame(frame); keepUp(); });
+  ['seeked', 'pause', 'ended', 'timeupdate'].forEach(name => main.addEventListener(name, syncLayers));
+  syncLayers();
 
-  const note = text => notes.append(make('p', { className: 'quiet', textContent: text }));
-  const operationWords = operation => {
-    const span = operation.in_child ? ` at ${operation.in_child.start.toFixed(1)} to ${operation.in_child.end.toFixed(1)} s` : operation.in_parent ? ` (was ${operation.in_parent.start.toFixed(1)} to ${operation.in_parent.end.toFixed(1)} s)` : '';
-    const what = operation.segment ? `segment ${operation.segment}` : operation.layer;
-    return `${operation.op.replace('-', ' ')} ${what}${span}`;
-  };
-  function describe() {
-    title.textContent = `${plan.piece.replace('project_folder:', '')}, version ${plan.generation}`;
-    what.textContent = `${plan.segments.length} segments, ${total.toFixed(1)} seconds, 540p. ${plan.prepared.rendered.length} of ${plan.prepared.segments} segments were made for this version (${plan.prepared.rendered.join(', ') || 'none'}); ${plan.prepared.reused} came from the cache. No full video is exported.`;
-    list.replaceChildren();
-    plan.segments.forEach(segment => {
-      const li = make('li');
-      const button = make('button', { type: 'button' });
-      button.append(make('span', { textContent: segment.id }), make('span', { className: 'tag', textContent: segment.change ? segment.change.replace('-segment', '') : '', hidden: !segment.change }), make('span', { className: 'num', textContent: `${segment.start.toFixed(1)} s` }));
-      button.addEventListener('click', () => { main.currentTime = segment.start; });
-      li.append(button); list.append(li);
-    });
-    notes.replaceChildren();
-    note(`Version ${plan.head.slice(0, 12)} of ${plan.ref}${plan.parent ? `, after ${plan.parent.slice(0, 12)}` : ''}.`);
-    if (plan.operations.length) {
-      note(`What landed (${plan.operations.length} operation${plan.operations.length === 1 ? '' : 's'}):`);
-      plan.operations.forEach(operation => note(`- ${operationWords(operation)}`));
-    }
-    if (plan.removed.length) note(`Removed since the parent: ${plan.removed.join(', ')}.`);
-    if (plan.local_only.length) note(`Local only, not in Files: ${plan.local_only.map(entry => entry.name.split('/').slice(-1)[0] + (entry.missing ? ' (missing)' : '')).join(', ')}.`);
-    note('Narration here is laid at its recorded level; the final render sets the mastered loudness.');
-  }
-  describe();
-
-  // A new head arrives over server-sent events: the page swaps to it, keeps its play position and its play or pause, and
-  // says what landed. Nothing here asks the server whether anything changed.
-  let shown = plan.head;
-  const events = new EventSource(at('/events'));
-  events.addEventListener('head', async event => {
-    const landed = JSON.parse(event.data);
-    if (landed.head === shown) return;
-    const position = main.currentTime;
-    const playing = !main.paused;
-    plan = await (await fetch(at('/plan.json'))).json();
-    shown = plan.head;
-    total = main.duration;
-    main.src = at('/preview.mp4', `head=${encodeURIComponent(plan.head)}`);
-    await new Promise(done => main.addEventListener('loadedmetadata', done, { once: true }));
-    total = main.duration;
-    scrub.max = String(Math.round(total * 1000));
-    drawLayers();
-    main.currentTime = Math.min(position, Math.max(0, total - 0.05));
-    await new Promise(done => { if (!main.seeking) done(); else main.addEventListener('seeked', done, { once: true }); });
-    if (playing) main.play().catch(() => {});
-    describe();
-    showChoices();
-    window.__landed = { head: plan.head, at: performance.timeOrigin + performance.now(), server_at: landed.at };
+  // A new head arrives over server-sent events: the page swaps to it and keeps its play position and its play or pause. A final
+  // is not a head that moves, and following one would load (and might render) the head, so a final's page does not follow.
+  let comments = null, unmountStages = null, makingGeneration = 0;
+  const following = followHeads({
+    main, head: plan.head,
+    read: async () => { const response = await fetch(at('plan.json')); if (!response.ok) throw new Error(String(response.status)); return response.json(); },
+    preview: head => at('preview.mp4', `head=${encodeURIComponent(head)}`),
+    commit: next => { plan = next; total = main.duration; scrub.max = String(Math.round(total * 1000)); drawLayers(); showExport(); showMaking(); },
+    availability: () => comments?.refresh(),
+    landed: detail => { window.__landed = { ...detail, at: performance.timeOrigin + performance.now() }; },
   });
+  const events = !finalVideo ? new EventSource(at('events')) : null;
+  events?.addEventListener('head', event => following.change(JSON.parse(event.data)));
 
-  // Choose what to play: a line (a ref, which follows its head) or one saved version of the line being played. Choosing opens
-  // the page on it. The lists are filled without holding up the player, a failed read says so and is tried again, and the
-  // server says when a ref moves (event "choices") so the lists are read again then.
-  const refsSelect = $('refs'), versionsSelect = $('versions');
-  const open = value => { location.search = value === 'main' ? '' : `?ref=${encodeURIComponent(value)}`; };
-  const when = text => new Date(text).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-  let choicesAsked = 0, choicesRetry = null;
-  async function showChoices() {
-    const asked = ++choicesAsked;
-    clearTimeout(choicesRetry);
-    try {
-      const response = await fetch(at('/versions.json'));
-      if (!response.ok) throw new Error(`the server answered ${response.status}`);
-      const choices = await response.json();
-      if (asked !== choicesAsked) return;
-      const onLine = choices.refs.some(item => item.ref === (refName || 'main'));
-      refsSelect.replaceChildren(...(onLine ? [] : [make('option', { value: '', textContent: 'One saved version', disabled: true, selected: true })]),
-        ...choices.refs.map(item => make('option', { value: item.ref, selected: item.ref === (refName || 'main'), textContent: `${item.ref}${item.label ? ` (${item.label})` : ''}` })));
-      versionsSelect.replaceChildren(...choices.versions.map(item => make('option', { value: item.id, selected: item.id === plan.head, textContent: `${item.label ?? `version ${item.generation}`} \u00b7 ${when(item.made_at)}` })));
-    } catch (error) {
-      if (asked !== choicesAsked) return;
-      const failed = text => make('option', { value: '', textContent: text, disabled: true, selected: true });
-      refsSelect.replaceChildren(failed('Could not read the lines, trying again'));
-      versionsSelect.replaceChildren(failed('Could not read the versions, trying again'));
-      choicesRetry = setTimeout(showChoices, 2000);
-    }
-  }
-  refsSelect.addEventListener('change', () => open(refsSelect.value));
-  versionsSelect.addEventListener('change', () => open(versionsSelect.value));
-  events.addEventListener('choices', showChoices);
-  showChoices();
+  // Comment: the icon pauses the video and opens the sheet at that second; Send keeps the words as a seed with the piece, the
+  // version on the screen and that second. The person is the one the front door signed in, which the server reads itself.
+  const say = $('say');
+  comments = await enableComments({ main, piece, ref: named.ref ?? 'main', version: following.version, onKept: showMaking });
+  const versionChoices = enableVersionChoices({ main, piece, ref: named.ref ?? plan.ref ?? 'main', version: following.version,
+    read: readChoices, beforeNavigate: () => comments?.beforeNavigate() ?? true });
+  events?.addEventListener('choices', () => versionChoices.refresh());
 
-  // Export: the version on the screen goes to the accept workflow (full size once, kept, shared). The page shows the run as it goes
-  // and the link when there is one; nothing is rendered here.
-  const exportButton = $('export'), exported = $('exported');
-  const say = (words, link) => { exported.replaceChildren(words); if (link) exported.append(' ', make('a', { href: link, textContent: link, target: '_blank', rel: 'noreferrer' })); };
-  exportButton.addEventListener('click', async () => {
-    exportButton.disabled = true;
-    try {
-      const started = await (await fetch(`/export?ref=${encodeURIComponent(plan.head)}`, { method: 'POST' })).json();
-      if (!started.run) throw new Error(started.error ?? 'the export did not start');
-      for (;;) {
-        const now = await (await fetch(`/export.json?run=${encodeURIComponent(started.run)}`)).json();
-        if (now.error) throw new Error(now.error);
-        if (now.link) { say('Exported and shared:', now.link); break; }
-        if (['failed', 'cancelled', 'expired', 'held-for-review', 'held-stale', 'engine-error'].includes(now.status)) { say(`The export ${now.status}: ${now.failed.join('; ') || 'see the run ' + started.run}`); break; }
-        if (now.status === 'completed') { say('The export finished; its run is ' + started.run + '.'); break; }
-        say(`Exporting version ${plan.generation}: ${now.status}${now.waiting.length ? ', at ' + now.waiting.join(', ') : ''}`);
-        await new Promise(done => setTimeout(done, 3000));
-      }
-    } catch (error) { say(`The export could not run: ${error.message}`); }
-    exportButton.disabled = false;
-  });
-
-  playButton.addEventListener('click', () => { if (main.paused) { if (main.ended) main.currentTime = 0; main.play(); } else main.pause(); });
+  const toggle = () => { if (main.paused) { if (main.ended) main.currentTime = 0; main.play().catch(() => {}); } else main.pause(); };
+  playButton.addEventListener('click', toggle);
+  viewport.addEventListener('click', toggle);
   scrub.addEventListener('input', () => { main.currentTime = Number(scrub.value) / 1000; });
+  $('all-videos').addEventListener('click', event => {
+    // A modified link opens elsewhere and leaves this page's draft intact.
+    if (event.button > 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (!(comments?.beforeNavigate() ?? true)) event.preventDefault();
+  });
   addEventListener('keydown', event => {
+    if (say.open || $('choose').open || ['TEXTAREA', 'SELECT', 'INPUT'].includes(event.target.tagName)) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      if (comments?.beforeNavigate() ?? true) location.href = './';
+      return;
+    }
     if (event.target.tagName === 'BUTTON' && event.key === ' ') return;
-    if (event.key === ' ') { event.preventDefault(); playButton.click(); }
+    if (event.key === ' ') { event.preventDefault(); toggle(); }
     if (event.key === 'ArrowLeft') main.currentTime = Math.max(0, main.currentTime - 1);
     if (event.key === 'ArrowRight') main.currentTime = Math.min(total, main.currentTime + 1);
   });
+  // The comments made on this version at a second, as marks on the scrub bar; and the stages of the piece's making under the
+  // video, drawn by the task page's own mount (window.mountStages, pages/stages.js) over /stages.json.
+  async function showMaking() {
+    const mine = ++makingGeneration, head = plan.head, duration = total;
+    const moments = $('moments');
+    // A marker belongs to the picture being displayed. Keep a valid same-view read through a refresh failure, but remove
+    // the old view's marks as soon as a media handoff commits, before the new evidence read has answered.
+    if (moments.dataset.version !== head) {
+      const focused = document.activeElement?.dataset?.interval && moments.contains(document.activeElement);
+      moments.replaceChildren(); moments.dataset.version = head;
+      if (focused) $('scrub').focus();
+    }
+    unmountStages?.();
+    let active = true, reading = null, shown = null;
+    const readMarks = () => {
+      if (!active) return Promise.resolve();
+      if (reading) return reading;
+      reading = (async () => {
+        let making;
+        try {
+          const response = await fetch(at('progress.json', `version=${encodeURIComponent(head)}`), { cache: 'no-store', credentials: 'same-origin' });
+          if (!response.ok) return;
+          making = await response.json();
+        } catch { return; }
+        if (!active || mine !== makingGeneration || head !== plan.head) return;
+        if (making?.piece !== piece || making.version !== head) return;
+        const ranges = [];
+        for (const check of Array.isArray(making.checks) ? making.checks : []) {
+          if (check?.state !== 'failed' || typeof check.check !== 'string' || !Array.isArray(check.spans)) continue;
+          for (const span of check.spans) {
+            if (!(span?.passed === false && Number.isFinite(duration) && duration > 0 && Number.isFinite(span.start_s) && Number.isFinite(span.end_s)
+              && span.start_s >= 0 && span.end_s > span.start_s && span.end_s <= duration)) continue;
+            ranges.push({ check: check.check, start_s: span.start_s, end_s: span.end_s });
+          }
+        }
+        const feedback = (Array.isArray(making.feedback) ? making.feedback : []).filter(item => item?.version === head && Number.isFinite(item.seconds) && duration > 0)
+          .map(item => ({ id: item.id, seconds: item.seconds }));
+        const next = JSON.stringify([ranges, feedback]);
+        if (next === shown) return; // An unchanged polling reply must not remove a focused keyboard control.
+        const focused = document.activeElement && moments.contains(document.activeElement) ? document.activeElement.dataset.interval : null;
+        const buttons = [];
+        const intervals = ranges.map(span => {
+          const range = make('span', { className: 'failed-range' });
+          range.style.left = `${(span.start_s / duration) * 100}%`;
+          range.style.width = `${((span.end_s - span.start_s) / duration) * 100}%`;
+          const failed = make('button', { className: 'failed-interval', type: 'button' });
+          failed.dataset.interval = JSON.stringify([head, span.check, span.start_s, span.end_s]);
+          failed.setAttribute('aria-label', `${span.check.replace(/[-_]+/g, ' ')}: failed from ${span.start_s} to ${span.end_s} seconds`);
+          failed.addEventListener('click', () => { if (head === plan.head && following.version() === head) main.currentTime = span.start_s; });
+          range.append(failed); buttons.push(failed); return range;
+        });
+        moments.replaceChildren(...intervals, ...feedback.map(item => {
+          const said = make('span', { className: 'said' });
+          said.setAttribute('aria-hidden', 'true');
+          said.style.left = `${Math.min(100, (item.seconds / duration) * 100)}%`;
+          return said;
+        }));
+        shown = next;
+        if (focused) (buttons.find(button => button.dataset.interval === focused) ?? $('scrub')).focus();
+      })().finally(() => { reading = null; });
+      return reading;
+    };
+    const initial = readMarks();
+    // Reuse the task page's visible-tab, non-overlapping polling lifecycle. A new verdict on this same version refreshes
+    // the scrub strip in that cycle too; a slow/failed progress source never creates a second independent timer.
+    const stop = window.mountStages?.($('stages-view'), {
+      dataUrl: at('stages.json', `version=${encodeURIComponent(head)}`), seenKey: `stages-${piece}`, intervalMs: 15000,
+      ask: async url => {
+        if (!active) throw new Error('The video view has changed.');
+        readMarks().catch(() => {});
+        const response = await fetch(url, { cache: 'no-store', credentials: 'same-origin' });
+        if (!response.ok) throw new Error(String(response.status));
+        return response.text();
+      },
+    });
+    unmountStages = () => { active = false; stop?.(); };
+    await initial;
+  }
+  showMaking();
+
+  // Opened by a click on its tile, it plays with its sound at once; where the browser holds sound back, the play icon waits.
+  main.play().catch(() => syncLayers());
   window.__player = { main, get overlays() { return overlays; }, get plan() { return plan; }, get t() { return main.currentTime; }, seek: time => { main.currentTime = time; }, play: () => main.play(), pause: () => main.pause(), get total() { return total; } };
-})();
+}
+
+// Prompt: the next thing to say on camera, read from prompts.json; "recorded" marks it once and shows the one after it.
+async function prompt() {
+  const view = $('prompt'), words = $('prompt-words'), done = $('recorded'), mirror = $('prompt-mirror');
+  view.hidden = false;
+  document.title = 'Say next';
+  let prompts = [], at = 0;
+  const show = () => {
+    const now = prompts[at];
+    words.replaceChildren(...(now ? now.lines : []).map(line => Object.assign(document.createElement('p'), { textContent: line })));
+    done.disabled = !now;
+    done.dataset.state = 'ready';
+  };
+  const read = async () => {
+    const response = await fetch('prompts.json', { cache: 'no-store', credentials: 'same-origin' });
+    if (!response.ok) throw new Error(String(response.status));
+    prompts = (await response.json()).prompts;
+    at = Math.min(at, Math.max(prompts.length - 1, 0));
+    show();
+  };
+  const step = by => { if (!prompts.length) return; at = (at + by + prompts.length) % prompts.length; show(); };
+  const setMirror = on => { view.dataset.mirrored = String(on); mirror.setAttribute('aria-pressed', String(on)); localStorage.setItem('prompt-mirrored', String(on)); };
+  setMirror(localStorage.getItem('prompt-mirrored') === 'true');
+  mirror.addEventListener('click', () => setMirror(view.dataset.mirrored !== 'true'));
+  $('prompt-back').addEventListener('click', () => step(-1));
+  $('prompt-next').addEventListener('click', () => step(1));
+  done.addEventListener('click', async () => {
+    const now = prompts[at];
+    if (!now || done.dataset.state === 'busy') return;
+    done.dataset.state = 'busy';
+    try {
+      const response = await fetch('prompts/recorded', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: now.id }) });
+      if (!response.ok && response.status !== 409) throw new Error(String(response.status));
+      prompts.splice(at, 1);
+      at = Math.min(at, Math.max(prompts.length - 1, 0));
+      show();
+    } catch { done.dataset.state = 'failed'; }
+  });
+  addEventListener('keydown', event => {
+    if (event.key === 'ArrowRight' || event.key === ' ') { event.preventDefault(); step(1); }
+    else if (event.key === 'ArrowLeft') step(-1);
+    else if (event.key === 'Enter') done.click();
+  });
+  await read();
+  // New prompts land all day; read again every minute without moving off the one on the screen.
+  setInterval(() => { const id = prompts[at]?.id; read().then(() => { const kept = prompts.findIndex(item => item.id === id); if (kept >= 0) { at = kept; show(); } }).catch(() => {}); }, 60000);
+}
+
+if (named.piece || named.ref) await full(); else if (location.pathname.endsWith('/prompt')) await prompt(); else await home();
 </script>
 </body>
 </html>
+

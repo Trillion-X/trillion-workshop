@@ -1,0 +1,74 @@
+{
+  "drafted_from": "tool row in tools/plan-tasks-and-todo-lists/what-this-tool-does-and-how-to-run-it.json, do-work/give-the-tasks-a-workflow-makes.mjs and test/give-the-tasks-a-workflow-makes.test.mjs (run: node --test tools/plan-tasks-and-todo-lists/test/give-the-tasks-a-workflow-makes.test.mjs, 5 tests, 5 pass, 0 fail)",
+  "start_here": "Say to your AI: \"Give one task for each of these five creators in my database, each for workflow:pull-in-a-creator, keyed by its handle, in this order.\"",
+  "lists": [],
+  "no_lists_because": "It keeps no list of its own: it writes calendar task rows and their made history rows in the database that already holds the tasks.",
+  "workflows": [
+    "workflow:give-one-task-per-row-of-a-list"
+  ],
+  "tools": [
+    "tool:give-the-tasks-a-workflow-makes"
+  ],
+  "instructions": [
+    "1. Have the database that holds your tasks, the workflow each task runs (workflow:...), and the rows: each with its own key, and optionally a title, a priority and the input the workflow runs it with. At most 500 rows go in one call; workflow:give-one-task-per-row-of-a-list splits a longer list into batches for you.",
+    "2. Say the line in start_here. Your AI runs tools:run with tool:give-the-tasks-a-workflow-makes on this computer with use-this-computer-as-you. Never type SQL, a connection or a record: the tool accepts none.",
+    "3. Read given, already_there, kept and with_made_row. kept and with_made_row equal asked when every task of the batch is in the store with its made row.",
+    "4. If the answer was lost, give the same rows again: tasks already kept are counted as already_there and not written twice, and a missing made row is added.",
+    "5. Whoever works the list runs take-a-task --from workflow:<the workflow>: it takes the next task of that list in its order, never a task of another list."
+  ],
+  "worked_examples": [
+    {
+      "title": "Five rows give five tasks in their order, each with one made row",
+      "ask": "Give one task per creator for workflow:pull-in-a-creator: alpha, bravo, charlie, delta, echo.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "address": "@tools",
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:give-the-tasks-a-workflow-makes",
+            "input": {
+              "database": "my_pursuit",
+              "workflow": "workflow:pull-in-a-creator",
+              "list": "the five test creators",
+              "tasks": [
+                {"key": "alpha", "title": "Pull in alpha", "input": {"handle": "alpha", "rank": 1}},
+                {"key": "bravo", "title": "Pull in bravo", "input": {"handle": "bravo", "rank": 2}},
+                {"key": "charlie", "title": "Pull in charlie", "input": {"handle": "charlie", "rank": 3}},
+                {"key": "delta", "title": "Pull in delta", "input": {"handle": "delta", "rank": 4}},
+                {"key": "echo", "title": "Pull in echo", "input": {"handle": "echo", "rank": 5}}
+              ],
+              "computer": {"use-this-computer-as-you": {}}
+            }
+          }
+        }
+      },
+      "given": "From tools/plan-tasks-and-todo-lists/test/give-the-tasks-a-workflow-makes.test.mjs, test 'five rows give five tasks in list order, each with one made row, read back from the store', on a PGlite copy of the calendar_tasks and task_changes tables.",
+      "hands_back": "asked 5, given 5, already_there 0, kept 5, with_made_row 5. The tasks record:calendar-task:pull-in-a-creator.alpha to .echo are To do, with no giver, anyone may take them, their source is workflow:pull-in-a-creator and their sent_at follows the list order. Each has one made row in task_changes."
+    },
+    {
+      "title": "The same rows given again give nothing twice",
+      "ask": "That call timed out; give the same five again, and foxtrot too.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "address": "@tools",
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:give-the-tasks-a-workflow-makes",
+            "input": {
+              "database": "my_pursuit",
+              "workflow": "workflow:pull-in-a-creator",
+              "tasks": [{"key": "alpha"}, {"key": "bravo"}, {"key": "charlie"}, {"key": "delta"}, {"key": "echo"}, {"key": "foxtrot"}],
+              "computer": {"use-this-computer-as-you": {}}
+            }
+          }
+        }
+      },
+      "given": "From the same test file, test 'the same rows given again give nothing new and no second made row; a new row among them is given'.",
+      "hands_back": "given 1, already_there 5, kept 6, with_made_row 6: only foxtrot is new, and task_changes holds 6 made rows, not 11."
+    }
+  ]
+}

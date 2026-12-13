@@ -1,0 +1,333 @@
+{
+  "version": 1,
+  "recipe": "workflow:make-one-piece-edit",
+  "source_key": "edit_runs_narration_in_the_same_workflow",
+  "why": "The edit used a retired local path and launched a new narration run without a work place. The same edit now calls the existing narration workflow as an action with its declared work place and owner. Waiting to keep a take stays inside the edit, so a normal wait cannot fail the edit or start a second narration run.",
+  "steps": [
+    {
+      "step": "edit#voice-lines",
+      "original_step_sha256": "b9a8341b0b7fb029cd7be2fe1a38df3cd672c01211d0eba6fb3522f7048e09de",
+      "corrected_step_sha256": "89873e10035bcd2a0d6d6edeb68e0e22da0b07022510b35aa122c4b0314a2bbc",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "name"
+          ],
+          "value_before": "/opt/homebrew/anaconda3/bin/python3",
+          "value_after": "sh"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "\"\"\"edit#voice-lines of workflow:make-one-piece-edit, run directly on this computer.",
+          "text_through": "print(json.dumps({'voiced': voiced, 'run': run, 'status': status}))",
+          "text_after": "exec node \"$WF_WORKSHOP_PLACE/tools/workflows/do-work/edit-narration-lines.mjs\" collect"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "0"
+          ],
+          "value_before": "-I",
+          "value_after": "-c"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "1"
+          ],
+          "value_before": "-c",
+          "value_after": "sh"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "argv"
+          ],
+          "value_before": [
+            "-c",
+            "sh",
+            "exec node \"$WF_WORKSHOP_PLACE/tools/workflows/do-work/edit-narration-lines.mjs\" collect\n"
+          ],
+          "value_after": [
+            "-c",
+            "exec node \"$WF_WORKSHOP_PLACE/tools/workflows/do-work/edit-narration-lines.mjs\" collect"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "stdin"
+          ],
+          "value_before": {
+            "$kind": "binding",
+            "select": {
+              "from": "literal",
+              "value": 0
+            },
+            "transform": [
+              {
+                "op": "op:core.coalesce",
+                "args": {
+                  "values": [
+                    {
+                      "card": {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "edit#script-coverage",
+                          "from": "steps",
+                          "path": "output.card"
+                        }
+                      },
+                      "database": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "input",
+                          "path": "database"
+                        }
+                      },
+                      "script_identity": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "input",
+                          "path": "script_identity"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ],
+            "resolve_nested_bindings": true
+          },
+          "value_after": {
+            "prepared": {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "edit#plan-voice-lines",
+                "path": "output"
+              }
+            },
+            "narration": {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "edit#say-voice-lines",
+                "path": "output"
+              },
+              "omit_if_missing": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "step": "edit#plan-voice-lines",
+      "corrected_step_sha256": "a29d35ac6a69c05b73a947b22d924fc0a9ebec3e0b52fe981e294f5583767a9c",
+      "added_step": {
+        "id": "edit#plan-voice-lines",
+        "kind": "ask",
+        "config": {
+          "name": "sh",
+          "input": {
+            "argv": [
+              "-c",
+              "exec node \"$WF_WORKSHOP_PLACE/tools/workflows/do-work/edit-narration-lines.mjs\" prepare \"$WF_WORKSHOP_PLACE/tools/run-sql-in-my-database/do-work/sql-reader.mjs\""
+            ],
+            "stdin": {
+              "card": {
+                "$kind": "binding",
+                "select": {
+                  "from": "steps",
+                  "key": "edit#script-coverage",
+                  "path": "output.card"
+                },
+                "omit_if_missing": true
+              },
+              "database": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "database"
+                }
+              },
+              "owner": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "owner"
+                },
+                "omit_if_missing": true
+              },
+              "script_identity": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "script_identity"
+                },
+                "omit_if_missing": true
+              },
+              "work_place": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "work_place"
+                }
+              },
+              "hear_model": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "hear_model"
+                },
+                "omit_if_missing": true
+              },
+              "kept_in": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "kept_in"
+                },
+                "omit_if_missing": true
+              },
+              "store": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "store"
+                },
+                "omit_if_missing": true
+              },
+              "uses_store": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "uses_store"
+                },
+                "omit_if_missing": true
+              },
+              "models": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "models"
+                },
+                "omit_if_missing": true
+              },
+              "speech_python": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "speech_python"
+                },
+                "omit_if_missing": true
+              }
+            }
+          },
+          "context": {
+            "step_id": "edit#plan-voice-lines",
+            "title": "Read the narration lines and verdict from the edit’s script"
+          }
+        }
+      }
+    },
+    {
+      "step": "edit#say-voice-lines",
+      "corrected_step_sha256": "c045ff9ebb1d5baab0a98d32758bee005b21908dc3122a22e5a1acde4593b34e",
+      "added_step": {
+        "id": "edit#say-voice-lines",
+        "kind": "action",
+        "config": {
+          "definition_id": "workflow:say-a-script-in-his-own-voice",
+          "inputs": {
+            "$kind": "binding",
+            "select": {
+              "from": "steps",
+              "key": "edit#plan-voice-lines",
+              "path": "output.request"
+            }
+          }
+        }
+      }
+    },
+    {
+      "edges_changed": [
+        {
+          "before": {
+            "to": "edit#voice-lines",
+            "from": "edit#script-coverage",
+            "kind": "always"
+          },
+          "after": {
+            "from": "edit#script-coverage",
+            "to": "edit#plan-voice-lines",
+            "kind": "always"
+          }
+        },
+        {
+          "after": {
+            "from": "edit#plan-voice-lines",
+            "to": "edit#say-voice-lines",
+            "kind": "on_result",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.needed"
+              },
+              "transform": [
+                {
+                  "op": "op:core.equals",
+                  "args": {
+                    "value": true
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "after": {
+            "from": "edit#plan-voice-lines",
+            "to": "edit#voice-lines",
+            "kind": "on_result",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.needed"
+              },
+              "transform": [
+                {
+                  "op": "op:core.equals",
+                  "args": {
+                    "value": false
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "after": {
+            "from": "edit#say-voice-lines",
+            "to": "edit#voice-lines",
+            "kind": "always"
+          }
+        }
+      ]
+    }
+  ]
+}

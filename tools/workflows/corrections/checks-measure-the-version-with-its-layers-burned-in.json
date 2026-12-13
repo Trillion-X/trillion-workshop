@@ -1,0 +1,45 @@
+{
+ "version": 1,
+ "recipe": "workflow:make-one-piece-checks",
+ "source_key": "checks_measure_the_version_with_its_layers_burned_in",
+ "why": "The checks measured a version's flat preview, picture and sound only: the page lays the captions and graphics over it at play time, so no check could see them (Dec 11 2026: Part 3's captions sat 64 px left of centre and caption-centering measured nothing; next-shorts-builder measured the flat had no overlay). checks#version-preview now asks the player program for the composite (play-an-edit.mjs --checks-out: the flat with every layer burned in, made once in this checks run's own folder under its recipe's identity, its made-from record naming the version) and answers it as the cut; the flat is named beside it.",
+ "steps": [
+  {
+   "step": "checks#version-preview",
+   "original_step_sha256": "29831a8462acacf97d4aa38f7ba6f33a675731832f9a2b216d4ca55e2e4f909c",
+   "changes": [
+    {
+     "path": [
+      "config",
+      "input",
+      "argv",
+      "2"
+     ],
+     "text_before": "cache = os.path.join(place, '.git', 'scratch', piece, 'preview-cache')\n",
+     "text_after": "cache = os.path.join(place, '.git', 'scratch', piece, 'preview-cache')\n# the picture the checks measure is the version's flat preview with every layer the page lays over it burned in (captions, graphics), made\n# once into this checks run's own folder (named by its run, the folder of its timings) and never written over (Dec 11 2026)\ntimings = os.environ.get('WF_TIMINGS')\nif not timings:\n    print(json.dumps({'error': 'the run names no timings file (WF_TIMINGS), so this checks run has no folder of its own'}))\n    sys.exit(1)\nchecks_out = os.path.join(place, '.git', 'scratch', piece, 'checks', os.path.basename(os.path.dirname(timings)))\n"
+    },
+    {
+     "path": [
+      "config",
+      "input",
+      "argv",
+      "2"
+     ],
+     "text_before": "'--ref', str(given['version']), '--serve', 'false'],",
+     "text_after": "'--ref', str(given['version']), '--serve', 'false', '--checks-out', checks_out],"
+    },
+    {
+     "path": [
+      "config",
+      "input",
+      "argv",
+      "2"
+     ],
+     "text_before": "'parts': made.get('parts'), 'parts_not_made': made.get('parts_not_made')}}))",
+     "text_after": "'parts': made.get('parts'), 'parts_not_made': made.get('parts_not_made'), 'flat': made.get('flat')}}))"
+    }
+   ],
+   "corrected_step_sha256": "a624c5708568c325931432011539544c664c0cc336f8a6ec10135a0cdfaeead4"
+  }
+ ]
+}

@@ -246,10 +246,13 @@ fn run(command: Command) -> Result<(), String> {
             serve::reads::run(namespace, idle).map_err(|error| error.to_string())
         }
         Command::Send { state, settings, list, in_flight, batch, bulk, root } => {
-            let settings = Settings::read_or_shipped(settings.as_deref()).map_err(|error| error.to_string())?;
-            let namespace = Arc::new(Namespace::open(&settings, &state, Value::Null).map_err(|error| error.to_string())?);
+            let settings = Settings::read_or_shipped(settings.as_deref())
+                .map_err(|error| serve::sender_startup_refusal(serve::StartupStage::Settings, Some(&error)))?;
+            let namespace = Arc::new(Namespace::open_for_sender(&settings, &state)
+                .map_err(|error| serve::sender_startup_refusal(serve::StartupStage::Namespace, Some(error.as_ref())))?);
             let shared = settings.send_files.clone();
-            let home = std::env::var_os("HOME").map(PathBuf::from).ok_or("the home folder is not known")?;
+            let home = std::env::var_os("HOME").map(PathBuf::from)
+                .ok_or_else(|| serve::sender_startup_refusal(serve::StartupStage::Home, None))?;
             let folder = home.join(shared.as_ref().map_or(".local/state/live-namespace/send-files-priority", |s| s.interactive_folder.as_str()));
             let priority = serve::send_files::Priority {
                 bulk,

@@ -1,0 +1,143 @@
+{
+  "recipe": "workflow:make-one-piece-of-content-from-audience-to-publish",
+  "source_key": "content_hook_step_scores_the_recorded_opening",
+  "why": "The person, Dec 11 2026 8:38 PM CST (seed 766dbcac08ba4910bda9fdb3d4bde7e4): \"there is no packaging or idea or hook step is thre? ... but ayall are treating A roll as if it is gosptel, thats wrong ... we have 180 hook\". The hook step (titles-and-hooks) now scores an opening the person already recorded as one candidate, reads the hook library in the order library, holdings, research and records each stage, and when the recorded opening is weak makes candidates of at least three kinds (said, seen, written, heard) and picks one with a measured reason. Its answer must carry recorded_opening (null only with no recorded material), so the engine refuses an answer that skipped it.",
+  "steps": [
+    {
+      "step": "titles-and-hooks",
+      "original_step_sha256": "b5da5e4d5f4bd75ceaf72e99f7f1cc76ab58c3e7d389e3972ade4da730a537a2",
+      "corrected_step_sha256": "66fb49c3eff7b7aed9bb1913b5c0aea3a96e4e1ef6185cbd01145c7ae57a39d2",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "Write at least 3 hook variants for the opening",
+          "text_after": "An opening the person already recorded is material, never the hook by default (the person, Dec 11 2026: \"ayall are treating A roll as if it is gosptel, thats wrong\"). When the piece has filmed points or a recorded take, first score its opening (its first spoken line and its first seconds of picture) as one candidate. Read the hook library in this order and record each stage reached in recorded_opening.stages: library (the owner workflows database rows creator_templates where kind = hook, and what_creators_teach and video_edit_techniques rows about hooks), then holdings (passages transcripts whose words teach hooks, and the openings of kept inspiration_videos), then research (outside sources), each later stage only when the earlier found too few rows that fit. Measure the recorded opening against the matched rows: seconds until the viewer problem or outcome is named (from the take word timings), words before it, whether the first second of picture moves, and whether the line names the viewer observable problem; say strong or weak with those numbers. When it is weak, the hooks below include candidates of at least three kinds among said (a script line said in the person voice clone, or a line to re-record), seen (a cold open from the strongest moment of the footage, a pattern interrupt), written (on-screen text) and heard (a sound), each citing its library rows, and one is picked with its measured reason. Write at least 3 hook variants for the opening"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "recorded_opening"
+          ],
+          "value_after": {
+            "description": "The recorded opening scored as one hook candidate: null only when the piece has no recorded material",
+            "type": [
+              "object",
+              "null"
+            ],
+            "required": [
+              "words",
+              "verdict",
+              "measures",
+              "stages",
+              "library_rows"
+            ],
+            "properties": {
+              "words": {
+                "type": "string"
+              },
+              "verdict": {
+                "enum": [
+                  "strong",
+                  "weak"
+                ]
+              },
+              "measures": {
+                "type": "object",
+                "required": [
+                  "seconds_to_problem",
+                  "words_before_problem",
+                  "first_second_moves",
+                  "names_viewer_problem"
+                ],
+                "properties": {
+                  "seconds_to_problem": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "words_before_problem": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "first_second_moves": {
+                    "type": "boolean"
+                  },
+                  "names_viewer_problem": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              "stages": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "stage",
+                    "found"
+                  ],
+                  "properties": {
+                    "stage": {
+                      "enum": [
+                        "library",
+                        "holdings",
+                        "research"
+                      ]
+                    },
+                    "found": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                }
+              },
+              "library_rows": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "required"
+          ],
+          "value_before": [
+            "titles",
+            "hooks",
+            "test",
+            "purpose_record",
+            "purpose_answers",
+            "cover_bases",
+            "clarity"
+          ],
+          "value_after": [
+            "titles",
+            "hooks",
+            "test",
+            "purpose_record",
+            "purpose_answers",
+            "cover_bases",
+            "clarity",
+            "recorded_opening"
+          ]
+        }
+      ]
+    }
+  ]
+}

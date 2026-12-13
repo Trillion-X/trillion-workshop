@@ -48,7 +48,7 @@ import urllib.request
 import numpy as np
 
 from ..report import Finding
-from .comparison_sync import clip_geometry, comparisons, edit_path
+from .comparison_sync import clip_geometry, comparisons, edit_path, resolve
 import sys
 sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[4] / 'content-identity' / 'read-data'))
 from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
@@ -110,17 +110,6 @@ def to_output(pieces_, src):
             return out + (max(src, a) - a) / s
         out += (b - a) / s
     return out
-
-
-def resolve(path, ctx, edit_file):
-    """A source path as the compositor reads it: absolute, else under the spec's source_root, the edit's folder or the folder above it."""
-    if os.path.isabs(path):
-        return path
-    roots = [ctx.spec.get('source_root'), os.path.dirname(edit_file), os.path.dirname(os.path.dirname(edit_file))]
-    for root in roots:
-        if root and os.path.isfile(os.path.join(root, path)):
-            return os.path.join(root, path)
-    return os.path.join(roots[0] or roots[1], path)
 
 
 def cells(segment):

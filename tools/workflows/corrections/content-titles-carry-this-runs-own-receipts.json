@@ -1,0 +1,94 @@
+{
+  "recipe": "workflow:make-one-piece-of-content-from-audience-to-publish",
+  "source_key": "content_titles_carry_this_runs_own_receipts",
+  "why": "Measured Dec 12 2026 11:1x PM CST in answers_by_closure: Pikzels generation 4492ae4e-897a-4762-b361-04c4786bf7ac is cited by the titles of four pieces runs (1797062755, 1797062818, 1797062861, 1797063070) and 9284a7eb-d845-4621-b0b7-58b7cf011313 by three (1797062612, 1797062661, 1797062708): titles passed titles-and-hooks with one kept generation reused across pieces instead of a fresh title_generate per piece (the lead, Dec 12 2026: refuse a Pikzels generation that another piece run already cites). A new step after titles-and-hooks#answer reads every other run cited generations and refuses the run by name when one of its titles reuses one.",
+  "steps": [
+    {
+      "step": "titles-and-hooks#receipts-are-this-runs",
+      "added_step": {
+        "id": "titles-and-hooks#receipts-are-this-runs",
+        "kind": "ask",
+        "config": {
+          "name": "/opt/homebrew/anaconda3/bin/python3",
+          "context": {
+            "title": "Refuse a title receipt another run already cites",
+            "step_id": "titles-and-hooks#receipts-are-this-runs"
+          },
+          "input": {
+            "do": "Refuse every title whose Pikzels generation another run already cites (answers_by_closure, titles-and-hooks steps of any other run): it was made for another piece. Run directly on this computer.",
+            "argv": [
+              "-I",
+              "-c",
+              "\"\"\"titles-and-hooks#receipts-are-this-runs of workflow:make-one-piece-of-content-from-audience-to-publish, run directly on this computer.\nstdin = {titles: the step's titles, database: the workflows database}. Every title's Pikzels generation must be this run's own:\na generation that another run's titles-and-hooks answer already cites (answers_by_closure) was made for another piece, so the\nstep is refused by name. The person, Dec 12 2026: titles were passed with one kept generation (4492ae4e) cited by four pieces' runs.\"\"\"\nimport json, os, pathlib, sys\ngiven = json.load(sys.stdin)\nplace = os.environ.get(\"WF_WORKSHOP_PLACE\")\nif not place:\n    sys.exit(\"WF_WORKSHOP_PLACE is not set, so the receipts of this run cannot be read; nothing was judged\")\nsys.path.insert(0, os.path.join(place, \"tools/run-sql-in-my-database/do-work\"))\nfrom sql_here import connect, rows\nrun = pathlib.Path(os.environ.get(\"WF_RUN\") or \"\").name\nif not run:\n    sys.exit(\"WF_RUN is not set, so this run cannot be told from others; nothing was judged\")\ngenerations = sorted({((t or {}).get(\"pikzels\") or {}).get(\"generation\") for t in (given.get(\"titles\") or [])} - {None, \"\"})\nif not generations:\n    print(json.dumps({\"generations\": [], \"reused\": []})); sys.exit(0)\nconn = connect((given.get(\"database\") or \"\") + \"-connection\")\ntry:\n    found = list(rows(conn, \"select distinct t->'pikzels'->>'generation' as generation, a.run from public.answers_by_closure a, \"\n                      \"jsonb_array_elements(case when jsonb_typeof(a.answer->'titles') = 'array' then a.answer->'titles' else '[]'::jsonb end) t \"\n                      \"where a.step like 'titles-and-hooks%' and a.run <> $1 and t->'pikzels'->>'generation' = any($2::text[])\", [run, generations]))\nfinally:\n    conn.close()\nif found:\n    sys.exit(\"titles cite Pikzels generations another run already cites, so they were made for another piece: \"\n             + \"; \".join(f\"{r['generation']} (run {r['run']})\" for r in found)\n             + \". Make each title with a fresh title_generate for this piece and hand in that call's own receipt; nothing was kept\")\nprint(json.dumps({\"generations\": generations, \"reused\": []}))\n"
+            ],
+            "stdin": {
+              "$kind": "binding",
+              "select": {
+                "from": "literal",
+                "value": 0
+              },
+              "transform": [
+                {
+                  "op": "op:core.coalesce",
+                  "args": {
+                    "values": [
+                      {
+                        "titles": {
+                          "$kind": "binding",
+                          "select": {
+                            "key": "titles-and-hooks#answer",
+                            "from": "steps",
+                            "path": "output.titles"
+                          }
+                        },
+                        "database": {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "input",
+                            "path": "kept_in.database"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ],
+              "resolve_nested_bindings": true
+            },
+            "submit": {
+              "type": "object",
+              "required": [
+                "generations",
+                "reused"
+              ],
+              "properties": {
+                "generations": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "reused": {
+                  "type": "array",
+                  "maxItems": 0
+                }
+              }
+            }
+          }
+        }
+      },
+      "corrected_step_sha256": "7d325715d4312aeef42a42f5ce6035d413b6e85e2ff186b6efcc410e48f3ccbd"
+    },
+    {
+      "edges_changed": [
+        {
+          "after": {
+            "from": "titles-and-hooks#answer",
+            "kind": "always",
+            "to": "titles-and-hooks#receipts-are-this-runs"
+          }
+        }
+      ]
+    }
+  ]
+}

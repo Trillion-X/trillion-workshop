@@ -19,6 +19,19 @@ function rate(value){
 }
 const rateXml=r=>`<rate><timebase>${r.timebase}</timebase><ntsc>${r.ntsc?'TRUE':'FALSE'}</ntsc></rate>`;
 const dimension=n=>Number.isInteger(n)&&n>0&&n<=16384;
+const fixed=n=>Math.round(n*1e4)/1e4;
+/** A crop {x,y,w,h} in source pixels as Premiere's own Crop (each edge in percent of the source) and Basic Motion (the
+ * scale that fits the crop in the sequence frame, and the centre that puts the crop's middle at the frame's middle, in
+ * fractions of the frame); null when the crop is not a rectangle inside the source. */
+export function cropXml(crop,source,sequence){
+  const{x,y,w,h}=crop??{};
+  if(![x,y,w,h].every(Number.isFinite)||w<=0||h<=0||x<0||y<0||x+w>source.width||y+h>source.height)return null;
+  const scale=Math.min(sequence.width/w,sequence.height/h);
+  const param=(id,name,value)=>`<parameter><parameterid>${id}</parameterid><name>${name}</name><value>${value}</value></parameter>`;
+  const crops=param('left','left',fixed(x/source.width*100))+param('right','right',fixed((source.width-x-w)/source.width*100))+param('top','top',fixed(y/source.height*100))+param('bottom','bottom',fixed((source.height-y-h)/source.height*100));
+  const centre=`<value><horiz>${fixed((source.width/2-(x+w/2))*scale/sequence.width)}</horiz><vert>${fixed((source.height/2-(y+h/2))*scale/sequence.height)}</vert></value>`;
+  return `<filter><effect><name>Basic Motion</name><effectid>basic</effectid><effectcategory>motion</effectcategory><effecttype>motion</effecttype><mediatype>video</mediatype>${param('scale','Scale',fixed(scale*100))}<parameter><parameterid>center</parameterid><name>Center</name>${centre}</parameter></effect></filter><filter><effect><name>Crop</name><effectid>crop</effectid><effectcategory>motion</effectcategory><effecttype>motion</effecttype><mediatype>video</mediatype>${crops}</effect></filter>`;
+}
 // XMEML Audio Levels/Level is linear gain, not dB. Preserve zero explicitly.
 const gainXml=gain=>`<filter><effect><name>Audio Levels</name><effectid>audiolevels</effectid><effectcategory>audiolevels</effectcategory><effecttype>audiolevels</effecttype><mediatype>audio</mediatype><parameter><parameterid>level</parameterid><name>Level</name><value>${gain}</value></parameter></effect></filter>`;
 
@@ -70,9 +83,11 @@ export function exportXmeml({title,edl,sourceMetadata={}}){
     // rate on <file>, and describe edit positions in the sequence timebase.
     const inFrame=Math.round(segment.in*sequenceRate.fps),outFrame=Math.round(segment.out*sequenceRate.fps);
     if(end<=start||outFrame<=inFrame)throw new Error('A cut is shorter than one exportable frame.');
-    const unsupported=Object.keys(segment).filter(key=>!['kind','id','source','in','out','muted','frames'].includes(key));
+    const motion=segment.crop===undefined?null:dimension(media.metadata.width)&&dimension(media.metadata.height)?cropXml(segment.crop,media.metadata,{width,height}):null;
+    if(segment.crop!==undefined&&!motion)note('crop-not-placed',{clip_id:segment.id??index,message:dimension(media.metadata.width)&&dimension(media.metadata.height)?'The crop is not a rectangle inside the source.':'The source size is not known, so the crop cannot be written as a percentage of it; pass the source metadata.'});
+    const unsupported=Object.keys(segment).filter(key=>!['kind','id','source','in','out','muted','frames',...(motion?['crop']:[])].includes(key));
     if(unsupported.length)note('clip-transforms-not-translated',{clip_id:segment.id??index,fields:unsupported});
-    timeline.push({id:'clip-'+(index+1),media,start,end,inFrame,outFrame,muted:segment.muted===true});
+    timeline.push({id:'clip-'+(index+1),media,start,end,inFrame,outFrame,muted:segment.muted===true,...(motion?{motion}:{})});
   }
   if(edl.subtitles)note('captions-not-translated',{fields:Object.keys(edl.subtitles)});
   const extra=Object.keys(edl).filter(key=>!['spine','encode','audio_graph','audio','subtitles','video_overlays','image_overlays'].includes(key));
@@ -111,10 +126,10 @@ export function exportXmeml({title,edl,sourceMetadata={}}){
   };
   let audioIndex=0;
   timeline.forEach((cut,index)=>{cut.videoIndex=index+1;if(cut.media.metadata.has_audio!==false&&!cut.muted)cut.audioIndex=++audioIndex;});
-  const clipXml=(cut,kind)=>`<clipitem id="${kind}-${cut.id}"><name>${escape(baseName(cut.media.file))}</name>${rateXml(sequenceRate)}${cut.still?'<stillframe>TRUE</stillframe>':''}<start>${cut.start}</start><end>${cut.end}</end><in>${cut.inFrame}</in><out>${cut.outFrame}</out>${fileXml(cut.media)}<sourcetrack><mediatype>${kind}</mediatype><trackindex>1</trackindex></sourcetrack>${kind==='audio'&&cut.gain!==undefined?gainXml(cut.gain):''}${cut.audioIndex?['video','audio'].map(type=>`<link><linkclipref>${type}-${cut.id}</linkclipref><mediatype>${type}</mediatype><trackindex>1</trackindex><clipindex>${type==='video'?cut.videoIndex:cut.audioIndex}</clipindex></link>`).join(''):''}</clipitem>`;
+  const clipXml=(cut,kind)=>`<clipitem id="${kind}-${cut.id}"><name>${escape(baseName(cut.media.file))}</name>${rateXml(sequenceRate)}${cut.still?'<stillframe>TRUE</stillframe>':''}<start>${cut.start}</start><end>${cut.end}</end><in>${cut.inFrame}</in><out>${cut.outFrame}</out>${fileXml(cut.media)}<sourcetrack><mediatype>${kind}</mediatype><trackindex>1</trackindex></sourcetrack>${kind==='audio'&&cut.gain!==undefined?gainXml(cut.gain):''}${kind==='video'&&cut.motion?cut.motion:''}${cut.audioIndex?['video','audio'].map(type=>`<link><linkclipref>${type}-${cut.id}</linkclipref><mediatype>${type}</mediatype><trackindex>1</trackindex><clipindex>${type==='video'?cut.videoIndex:cut.audioIndex}</clipindex></link>`).join(''):''}</clipitem>`;
   const video=timeline.map(cut=>clipXml(cut,'video')).join('');
   const sourceAudio=timeline.filter(cut=>cut.audioIndex).map(cut=>clipXml(cut,'audio')).join('');
   if(sourceAudio||music||placements.length)note('audio-channel-routing-unverified',{message:'One source audio track is referenced per clip; multichannel routing requires editor verification.'});
   const xml=`<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE xmeml><xmeml version="5"><sequence id="sequence-1"><name>${escape(title)}</name><duration>${totalFrames}</duration>${rateXml(sequenceRate)}<media><video><format><samplecharacteristics>${rateXml(sequenceRate)}<width>${width}</width><height>${height}</height><anamorphic>FALSE</anamorphic><pixelaspectratio>square</pixelaspectratio><fielddominance>none</fielddominance></samplecharacteristics></format><track>${video}</track>${stacked.map(cuts=>`<track>${cuts.map(cut=>clipXml(cut,'video')).join('')}</track>`).join('')}${visualPlacements.map(item=>`<track>${clipXml(item,'video')}</track>`).join('')}</video><audio><format><samplecharacteristics><samplerate>48000</samplerate></samplecharacteristics></format><track>${sourceAudio}</track>${music?`<track>${clipXml(music,'audio')}</track>`:''}${placements.map(item=>`<track>${clipXml(item,'audio')}</track>`).join('')}</audio></media></sequence></xmeml>`;
-  return {xml,support:{format:'xmeml',version:5,editor_import_verified:false,retained:[...(edl.image_overlays?.length?['image-placements']:[]),...(edl.video_overlays?.length?['video-placements']:[]),'source-cuts','sequence-frame-rate','sequence-dimensions',...(sourceAudio?['source-audio']:[]),...(music?['music-track','music-volume']:[]),...(placements.length?['audio-placements','audio-placement-volume']:[])],limitations,sequence:{width,height,fps:sequenceRate.fps,timebase:sequenceRate.timebase,ntsc:sequenceRate.ntsc,duration_frames:totalFrames},quantization:{timeline:'nearest sequence frame at cumulative cut boundaries',source:'nearest sequence frame (native source rate retained in file metadata)',maximum_error_frames:0.5}}};
+  return {xml,support:{format:'xmeml',version:5,editor_import_verified:false,retained:[...(edl.image_overlays?.length?['image-placements']:[]),...(edl.video_overlays?.length?['video-placements']:[]),'source-cuts',...(timeline.some(cut=>cut.motion)?['crop-motion']:[]),'sequence-frame-rate','sequence-dimensions',...(sourceAudio?['source-audio']:[]),...(music?['music-track','music-volume']:[]),...(placements.length?['audio-placements','audio-placement-volume']:[])],limitations,sequence:{width,height,fps:sequenceRate.fps,timebase:sequenceRate.timebase,ntsc:sequenceRate.ntsc,duration_frames:totalFrames},quantization:{timeline:'nearest sequence frame at cumulative cut boundaries',source:'nearest sequence frame (native source rate retained in file metadata)',maximum_error_frames:0.5}}};
 }

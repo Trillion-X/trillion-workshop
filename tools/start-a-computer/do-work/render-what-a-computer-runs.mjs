@@ -153,7 +153,7 @@ const ARG_NAME = /^[A-Z][A-Z0-9_]*$/, FIELD_NAME = /^[a-z][a-z0-9_]*$/, COMPOSE_
  * this service must not have (compose's `!reset`). The row is then the source of how the stack's containers share a network too:
  * Dec 9 2026, 5:32:58 PM CST, an out-of-memory kill restarted Elestio's engine container in place, and the carrier, which
  * joined the engine's own network namespace, stayed in the dead one and was carried nowhere until it was recreated. */
-export function engineBuildFile(build) {
+export function engineBuildFile(build, { verificationValues = null } = {}) {
   const { directory, service, container, args, verify_in_container: verify = [], services = {} } = build;
   if (typeof directory !== 'string' || !/^\/[A-Za-z0-9._/-]+$/.test(directory) || directory.split('/').includes('..')) throw new Error('engine_build.directory takes the absolute folder of the checkout the stack is built from');
   if (!COMPOSE_NAME.test(service ?? '') || !COMPOSE_NAME.test(container ?? '')) throw new Error('engine_build.service and engine_build.container take names');
@@ -164,9 +164,12 @@ export function engineBuildFile(build) {
     if (typeof build[field] !== 'string' || !ARG_VALUE.test(build[field])) throw new Error(`engine_build.${field} (the value of ${arg}) is missing or is not a plain value`);
     return `        ${arg}: ${JSON.stringify(build[field])}`;
   });
-  const checks = verify.map(({ argv, output_starts_with: field }) => {
+  if (verificationValues !== null && (!Array.isArray(verificationValues) || verificationValues.length !== verify.length)) throw new Error('the rollback needs one observed value for each engine check');
+  const checks = verify.map(({ argv, output_starts_with: field }, index) => {
     if (!Array.isArray(argv) || !argv.length || argv.some(word => typeof word !== 'string') || typeof build[field] !== 'string' || !ARG_VALUE.test(build[field])) throw new Error('engine_build.verify_in_container takes { argv, output_starts_with: a field of engine_build }');
-    return `[ "$(docker exec ${q(container)} ${argv.map(q).join(' ')} | cut -d' ' -f1)" = ${q(build[field])} ] || { echo ${q(`${container}: ${argv.join(' ')} does not give ${build[field]}`)} >&2; exit 1; }`;
+    const expected = verificationValues === null ? build[field] : verificationValues[index];
+    if (typeof expected !== 'string' || !ARG_VALUE.test(expected)) throw new Error('an observed engine check must be one plain value');
+    return `[ "$(docker exec ${q(container)} ${argv.map(q).join(' ')} | cut -d' ' -f1)" = ${q(expected)} ] || { echo ${q(`${container}: ${argv.join(' ')} does not give ${expected}`)} >&2; exit 1; }`;
   });
   // The image is built from a copy of the checkout's Dockerfile with each of the row's arguments declared without a default
   // (`ARG NAME`), so the Dockerfile holds no second source of a pin: an argument the row does not give builds empty and the build

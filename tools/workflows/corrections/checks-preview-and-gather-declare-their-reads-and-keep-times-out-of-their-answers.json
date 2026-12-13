@@ -1,0 +1,371 @@
+{
+ "version": 1,
+ "recipe": "workflow:make-one-piece-checks",
+ "source_key": "checks_preview_and_gather_declare_their_reads_and_keep_times_out_of_their_answers",
+ "why": "T4 (calendar_tasks record:calendar-task:plan-one-piece-one-history:t4, Dec 11 2026): two checks runs of the same version (1796990195 and 1796990299) reused the three tool steps but ran checks#version-preview (4.7 s) and checks#gather (24.1 s) again, since neither declared what it read, and the checks ask never reused because both answers changed every run by a time: version-preview's timing_ms and prepared (how the cache was used), gather's cut_source verified_at, last_stability_check_at and stat (file times). Now version-preview declares its reads (the version row and its parent's, in the piece's database) and its code (the Workshop folders the player program runs), gather declares its reads (the format, required-check, motion and coach rows, the piece, script and cut rows, the safe zones and the speech row), and both keep those times as lines of the run's timings (WF_TIMINGS, trillion-x PR 97) instead of in their answers. checks#copy-consistency re-reads the whole file and holds it to gather's identity, bytes, SHA256 and resolved path; it no longer compares file times, which the full read already makes needless (a file whose every byte is the same is the file gather proved).",
+ "steps": [
+  {
+   "step": "checks#version-preview",
+   "changes": [
+    {
+     "path": [
+      "config",
+      "input",
+      "argv",
+      "2"
+     ],
+     "text_before": "Prints {skipped} or {cut, version_preview: {path, identity, bytes, version, piece, ref, seconds, local_only, prepared, timing_ms}}.",
+     "text_after": "Prints {skipped} or {cut, version_preview: {path, identity, bytes, version, piece, ref, seconds, local_only, parts, parts_not_made}};\nhow long it took and how the segment cache was used (timing_ms, prepared) are a line of the run's timings (WF_TIMINGS), never the answer."
+    },
+    {
+     "path": [
+      "config",
+      "input",
+      "argv",
+      "2"
+     ],
+     "text_before": "made = answer['result']\nprint(json.dumps({'cut': made['identity'], 'version_preview': {\n    'path': made['preview'], 'identity': made['identity'], 'bytes': made['bytes'], 'version': made['version'], 'piece': made['piece'],\n    'ref': made['ref'], 'seconds': made['seconds'], 'local_only': made.get('local_only') or [], 'prepared': made.get('prepared'),\n    'timing_ms': made.get('timing_ms'), 'parts': made.get('parts'), 'parts_not_made': made.get('parts_not_made')}}))\n",
+     "text_after": "made = answer['result']\ndef keep_timing(step, facts):\n    \"\"\"what changes every run by a time (how long a part took, when a file was checked, its file times) is a line of the run's timings\n    (WF_TIMINGS), never part of the answer: an answer that differs by a time makes every step that reads the run a new closure\"\"\"\n    kept = os.environ.get('WF_TIMINGS')\n    if not kept:\n        return\n    try:\n        with open(kept, 'a', encoding='utf-8') as handle:\n            handle.write(json.dumps({'kind': 'program', 'step': step, **facts}, default=str) + '\\n')\n    except OSError:\n        pass\n\n\nkeep_timing('checks#version-preview', {'timing_ms': made.get('timing_ms'), 'prepared': made.get('prepared')})\nprint(json.dumps({'cut': made['identity'], 'version_preview': {\n    'path': made['preview'], 'identity': made['identity'], 'bytes': made['bytes'], 'version': made['version'], 'piece': made['piece'],\n    'ref': made['ref'], 'seconds': made['seconds'], 'local_only': made.get('local_only') or [],\n    'parts': made.get('parts'), 'parts_not_made': made.get('parts_not_made')}}))\n"
+    },
+    {
+     "path": [
+      "config",
+      "context",
+      "reads"
+     ],
+     "value_after": [
+      {
+       "database": {
+        "$kind": "binding",
+        "select": {
+         "from": "literal",
+         "value": null
+        },
+        "transform": [
+         {
+          "op": "op:core.coalesce",
+          "args": {
+           "values": [
+            {
+             "$kind": "binding",
+             "select": {
+              "from": "steps",
+              "key": "read-records#rows",
+              "path": "output.database"
+             },
+             "omit_if_missing": true
+            },
+            {
+             "$kind": "binding",
+             "select": {
+              "from": "input",
+              "path": "database"
+             },
+             "omit_if_missing": true
+            }
+           ]
+          }
+         }
+        ],
+        "resolve_nested_bindings": true
+       },
+       "sql": "select md5(coalesce(string_agg(v.id || '=' || v.content::text, '|' order by v.id), '')) as version_reads from public.versions v where v.thing = $2 and (v.id = $1 or v.id = (select p.parents[1] from public.versions p where p.id = $1 and p.thing = $2))",
+       "params": [
+        {
+         "$kind": "binding",
+         "select": {
+          "from": "literal",
+          "value": null
+         },
+         "transform": [
+          {
+           "op": "op:core.coalesce",
+           "args": {
+            "values": [
+             {
+              "$kind": "binding",
+              "select": {
+               "from": "steps",
+               "key": "edit#answer",
+               "path": "output.cuts.0.version"
+              },
+              "omit_if_missing": true
+             },
+             {
+              "$kind": "binding",
+              "select": {
+               "from": "input",
+               "path": "cut"
+              },
+              "omit_if_missing": true
+             },
+             ""
+            ]
+           }
+          }
+         ],
+         "resolve_nested_bindings": true
+        },
+        {
+         "$kind": "binding",
+         "select": {
+          "from": "literal",
+          "value": null
+         },
+         "transform": [
+          {
+           "op": "op:core.coalesce",
+           "args": {
+            "values": [
+             {
+              "$kind": "binding",
+              "select": {
+               "from": "input",
+               "path": "piece"
+              },
+              "omit_if_missing": true
+             },
+             ""
+            ]
+           }
+          }
+         ],
+         "resolve_nested_bindings": true
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "path": [
+      "config",
+      "context",
+      "code"
+     ],
+     "value_after": [
+      "tools/play-an-edit-from-its-recipe",
+      "tools/media-composition",
+      "tools/content-identity",
+      "tools/live-namespace",
+      "tools/render-a-motion-graphics-overlay",
+      "tools/run-sql-in-my-database",
+      "tools/browse-and-upload-my-files"
+     ]
+    }
+   ],
+   "original_step_sha256": "eca1192313de9b6b847c165cec121150e7f6c96b037c46e7c11e6d89d8ac4dba",
+   "corrected_step_sha256": "29831a8462acacf97d4aa38f7ba6f33a675731832f9a2b216d4ca55e2e4f909c"
+  },
+  {
+   "step": "checks#gather",
+   "changes": [
+    {
+     "path": [
+      "config",
+      "input",
+      "argv",
+      "2"
+     ],
+     "text_before": "local_copy_not_used = None\n",
+     "text_after": "local_copy_not_used = None\n\n\n# A proof's file times and the moments it was checked change every run (T4, Dec 11 2026): they go to the run's timings, and the\n# answer keeps what was proved (path, resolved path, identity, bytes, SHA256, complete read).\nPROOF_TIMES = ('stat', 'verified_at', 'last_stability_check_at')\n\n\ndef keep_timing(step, facts):\n    \"\"\"what changes every run by a time (how long a part took, when a file was checked, its file times) is a line of the run's timings\n    (WF_TIMINGS), never part of the answer: an answer that differs by a time makes every step that reads the run a new closure\"\"\"\n    kept = os.environ.get('WF_TIMINGS')\n    if not kept:\n        return\n    try:\n        with open(kept, 'a', encoding='utf-8') as handle:\n            handle.write(json.dumps({'kind': 'program', 'step': step, **facts}, default=str) + '\\n')\n    except OSError:\n        pass\n\n\ndef answered_proof(step, proof):\n    keep_timing(step, {'cut_source': {key: proof.get(key) for key in PROOF_TIMES}})\n    return {key: value for key, value in proof.items() if key not in PROOF_TIMES}\n\n"
+    },
+    {
+     "path": [
+      "config",
+      "input",
+      "argv",
+      "2"
+     ],
+     "text_before": "answer = dict(answer, cut_source=dict(verified_local_copy))",
+     "text_after": "answer = dict(answer, cut_source=answered_proof('checks#gather', verified_local_copy))"
+    },
+    {
+     "path": [
+      "config",
+      "context",
+      "reads"
+     ],
+     "value_after": [
+      {
+       "database": {
+        "$kind": "binding",
+        "select": {
+         "from": "literal",
+         "value": null
+        },
+        "transform": [
+         {
+          "op": "op:core.coalesce",
+          "args": {
+           "values": [
+            {
+             "$kind": "binding",
+             "select": {
+              "from": "steps",
+              "key": "read-records#rows",
+              "path": "output.database"
+             },
+             "omit_if_missing": true
+            },
+            {
+             "$kind": "binding",
+             "select": {
+              "from": "input",
+              "path": "database"
+             },
+             "omit_if_missing": true
+            }
+           ]
+          }
+         }
+        ],
+        "resolve_nested_bindings": true
+       },
+       "sql": "select md5(concat_ws('|',\n  (select string_agg(t::text, '|' order by t::text) from public.coach_settings t),\n  (select string_agg(t::text, '|' order by t::text) from public.format_references t),\n  (select string_agg(t::text, '|' order by t::text) from public.piece_required_checks t),\n  (select string_agg(t.id || '=' || coalesce(t.facts->>'chosen_format', ''), '|' order by t.id) from public.things t where t.kind = 'piece' and t.facts->>'timeline' = $1),\n  (select string_agg(t.id || '=' || coalesce((t.facts->'lines')::text, ''), '|' order by t.id) from public.things t where t.id = 'thing:ethos:script:' || split_part($1, ':', 2)),\n  (select string_agg(t.id || '=' || coalesce((t.facts->'made_by_run')::text, '') || '=' || (coalesce(t.facts->'made_by_run'->>'run', t.facts->>'made_by_run', '') like '%' || split_part($3, '-', 1) || '-' || split_part($3, '-', 2) || '%')::text, '|' order by t.id) from public.things t where t.identity = $2 and t.kind in ('cut', 'render'))\n)) as gather_reads",
+       "params": [
+        {
+         "$kind": "binding",
+         "select": {
+          "from": "literal",
+          "value": null
+         },
+         "transform": [
+          {
+           "op": "op:core.coalesce",
+           "args": {
+            "values": [
+             {
+              "$kind": "binding",
+              "select": {
+               "from": "input",
+               "path": "piece"
+              },
+              "omit_if_missing": true
+             },
+             ""
+            ]
+           }
+          }
+         ],
+         "resolve_nested_bindings": true
+        },
+        {
+         "$kind": "binding",
+         "select": {
+          "from": "literal",
+          "value": null
+         },
+         "transform": [
+          {
+           "op": "op:core.coalesce",
+           "args": {
+            "values": [
+             {
+              "$kind": "binding",
+              "select": {
+               "from": "steps",
+               "key": "edit#answer",
+               "path": "output.cuts.0.file"
+              },
+              "omit_if_missing": true
+             },
+             {
+              "$kind": "binding",
+              "select": {
+               "from": "steps",
+               "key": "checks#version-preview",
+               "path": "output.cut"
+              },
+              "omit_if_missing": true
+             },
+             ""
+            ]
+           }
+          }
+         ],
+         "resolve_nested_bindings": true
+        },
+        {
+         "$kind": "binding",
+         "select": {
+          "from": "start",
+          "path": "start_id"
+         }
+        }
+       ]
+      },
+      {
+       "database": "trillion_x_pursuits_for_who_runs_it",
+       "sql": "select md5(concat_ws('|', (select string_agg(z::text, '|' order by z::text) from public.platform_safe_zones z), (select string_agg(s.id || '=' || coalesce((s.settings->'spoken_forms')::text, ''), '|' order by s.id) from public.settings s where s.id like 'record:setting:grade-and-repair-speech-audio~person~%'), (select string_agg(t.id || '=' || coalesce((t.facts->'made_by_run')::text, '') || '=' || (coalesce(t.facts->'made_by_run'->>'run', t.facts->>'made_by_run', '') like '%' || split_part($2, '-', 1) || '-' || split_part($2, '-', 2) || '%')::text, '|' order by t.id) from public.things t where t.identity = $1 and t.kind in ('cut', 'render')))) as gather_reads",
+       "params": [
+        {
+         "$kind": "binding",
+         "select": {
+          "from": "literal",
+          "value": null
+         },
+         "transform": [
+          {
+           "op": "op:core.coalesce",
+           "args": {
+            "values": [
+             {
+              "$kind": "binding",
+              "select": {
+               "from": "steps",
+               "key": "edit#answer",
+               "path": "output.cuts.0.file"
+              },
+              "omit_if_missing": true
+             },
+             {
+              "$kind": "binding",
+              "select": {
+               "from": "steps",
+               "key": "checks#version-preview",
+               "path": "output.cut"
+              },
+              "omit_if_missing": true
+             },
+             ""
+            ]
+           }
+          }
+         ],
+         "resolve_nested_bindings": true
+        },
+        {
+         "$kind": "binding",
+         "select": {
+          "from": "start",
+          "path": "start_id"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "original_step_sha256": "48e21bf43624c94b8b7b03047b7b9fe4ce7753545b1cf36ee67de6a19e16aaed",
+   "corrected_step_sha256": "5f4cddab3ac20d7d0557967cf393a725f708e116ab46fecf05519cd88d645433"
+  },
+  {
+   "step": "checks#copy-consistency",
+   "changes": [
+    {
+     "path": [
+      "config",
+      "input",
+      "argv",
+      "2"
+     ],
+     "text_before": "        original = dict(proof)\n        assert_producer_copy_stable(proof)\n",
+     "text_through": "'reason': 'The complete BLAKE3, SHA256, byte length and file fingerprint still match after the consumers.'}\n",
+     "text_after": "        original = dict(proof)\n        declared = dict(path=proof['path'], bytes=_copy_size(proof['bytes'], 'verified bytes'),\n                        sha256=_copy_sha(proof['sha256'], 'verified SHA256'))\n        after = _hash_producer_copy(declared, gather['cut'])\n        if after['resolved_path'] != original.get('resolved_path'):\n            _copy_refuse('producer-copy-file-changed', 'the producer copy is no longer the file gather verified')\n        times = ('stat', 'verified_at', 'last_stability_check_at')\n        kept = os.environ.get('WF_TIMINGS')\n        if kept:\n            try:\n                with open(kept, 'a', encoding='utf-8') as handle:\n                    handle.write(json.dumps({'kind': 'program', 'step': 'checks#copy-consistency', 'after': {key: after.get(key) for key in times}}, default=str) + '\\n')\n            except OSError:\n                pass\n        after = {key: value for key, value in after.items() if key not in times}\n        return {'applicable': True, 'consistent': True, 'passed': True, 'cut': gather['cut'],\n                'before': original, 'after': after, 'complete_file_read': True,\n                'reason': 'The complete BLAKE3, SHA256, byte length and resolved path still match after the consumers.'}\n"
+    }
+   ],
+   "original_step_sha256": "f387751a334e4565fe8e4c3949a9a7a44937fd9d46f3360e242546c0b8d591ea",
+   "corrected_step_sha256": "51d30773f90e9abe05af8ea361c59b442aae1b6d294f47b84ce8b599766edbe7"
+  }
+ ]
+}

@@ -209,7 +209,13 @@ test('only the taker finishes or fails a task, with a result and a check; anyone
   } finally { await fake.close(); }
 });
 
-test('a taker gives a task back or says what blocks it; another AI may give back or take one held past the stale time', async () => {
+// The stale-take time a take of whatever is next uses: the taken_minutes value of the In progress take row.
+const staleMinutes = () => {
+  const find = node => node.field === 'taken_minutes' ? node.params.value : (node.rules ?? []).map(find).find(value => value !== undefined);
+  return find(RULES.transitions.find(edge => edge.action === 'take' && edge.from === 'In progress').when);
+};
+
+test('a taker gives a task back or says what blocks it; a take of whatever is next takes only work held past the stale time, and a take naming the task takes it at any age', async () => {
   const { fake, store } = await account();
   const id = `${TASK}inbox`;
   try {
@@ -221,8 +227,7 @@ test('a taker gives a task back or says what blocks it; another AI may give back
     await move({ input: { as: 'ai:north', id, action: 'unstuck' } }, { store: store(), now: at(3) });
     assert.equal('stuck' in task(fake, id), false);
 
-    await assert.rejects(move({ input: { as: 'ai:south', id, action: 'release' } }, { store: store(), now: at(60) }), /does not hold for ai:south/);
-    assert.equal((await take({ input: { as: 'ai:south' } }, { store: store(), now: at(60) })).taken, null, 'a fresh take is not taken over');
+    assert.equal((await take({ input: { as: 'ai:south' } }, { store: store(), now: at(60) })).taken, null, 'a take of whatever is next never pulls live work from its holder');
     const back = await move({ input: { as: 'ai:north', id, action: 'release', because: 'Out of time' } }, { store: store(), now: at(61) });
     assert.equal(back.to, 'To do');
     assert.deepEqual(task(fake, id).released, { by: 'ai:north', at: '2026-11-01T21:01:00.000Z', words: 'Out of time' });
@@ -231,11 +236,17 @@ test('a taker gives a task back or says what blocks it; another AI may give back
     const retaken = await take({ input: { as: 'ai:north' } }, { store: store(), now: at(62) });
     assert.equal(retaken.taken.id, id);
     assert.equal('released' in task(fake, id), false, 'a new take clears the earlier give-back');
-    const stale = 62 + RULES.transitions.find(edge => edge.action === 'take' && edge.from === 'In progress').when.rules[1].params.value;
+    const stale = 62 + staleMinutes();
     const takenOver = await take({ input: { as: 'ai:south' } }, { store: store(), now: at(stale) });
-    assert.equal(takenOver.taken.taken_by, 'ai:south', 'a task held past the stale time may be taken by another AI');
-    await move({ input: { as: 'ai:north', id, action: 'release' } }, { store: store(), now: at(stale + 1) }).then(
+    assert.equal(takenOver.taken.taken_by, 'ai:south', 'a task held past the stale time may be taken by a take of whatever is next');
+    await move({ input: { as: 'ai:north', id, action: 'finish', result: 'Sorted' } }, { store: store(), now: at(stale + 1) }).then(
       () => assert.fail('north no longer holds it'), error => assert.match(error.message, /does not hold for ai:north/));
+
+    const named = await take({ input: { as: 'ai:north', id } }, { store: store(), now: at(stale + 2) });
+    assert.equal(named.taken.taken_by, 'ai:north', 'a take naming the task takes it from a holder of one minute');
+    const given = await move({ input: { as: 'ai:south', id, action: 'release', because: 'Giving it back' } }, { store: store(), now: at(stale + 3) });
+    assert.equal(given.to, 'To do', 'anyone may release a held task');
+    assert.equal('taken_by' in task(fake, id), false);
   } finally { await fake.close(); }
 });
 
@@ -547,16 +558,17 @@ test('a task asks for its outcome, else its description when that is words, else
   assert.equal(requestedOutcome({ description: [] }), undefined);
 });
 
-test('two lane tasks, each named to its own lane, are each taken, planned and finished by that lane, and no lane takes the other\'s', async () => {
+test('two lane tasks, each named to its own lane, are each taken, planned and finished by that lane, and no lane takes the other\'s waiting task', async () => {
   const lanes = ['ai:dig-1-lane', 'ai:dig-2-lane'];
   const laneTask = (lane, outcome) => ({ id: `${TASK}run:dig:${lane.slice(3)}`, type: 'calendar-task', value: { title: `Run: Dig, lane ${lane}`, status: 'To do', assignees: [lane], sent_by: 'ai:east', priority: 'medium', sent_at: '2026-11-01T20:00:00.000Z', description: `Run: Dig, lane ${lane}`, ...(outcome ? { outcome } : {}) } });
   const { fake, store } = await account([...AIS, ...lanes.map(lane => ai(lane, { can: ['any'], order: 9 })), laneTask(lanes[0], `Run: Dig, lane ${lanes[0]}`), laneTask(lanes[1], null)]);
   try {
+    // While both wait, a take of whatever is next by someone in neither lane takes neither. (A take that names a task takes it
+    // whoever it is addressed to: task-moves.json.)
+    assert.equal((await take({ input: { as: 'ai:east' } }, { store: store(), now: at(1) })).taken, null, 'no lane task is open to a take of whatever is next by east');
     const taken = [];
     for (const [index, lane] of lanes.entries()) {
       const id = `${TASK}run:dig:${lane.slice(3)}`;
-      const other = `${TASK}run:dig:${lanes[1 - index].slice(3)}`;
-      await assert.rejects(take({ input: { as: lane, id: other } }, { store: store(), now: at(1 + index) }), /does not hold/, `${lane} may not take the other lane's task`);
       taken.push({ lane, id, taken_at: (await take({ input: { as: lane, id } }, { store: store(), now: at(1 + index) })).taken.taken_at });
     }
     for (const { lane, id, taken_at } of taken.reverse()) {
@@ -594,7 +606,7 @@ test('a person gives a task to an AI, the AI takes it and hands it on to a perso
     assert.deepEqual({ moved: handed.moved, from: handed.from, to: handed.to }, { moved: true, from: 'In progress', to: 'To do' });
     assert.deepEqual(task(fake, id).assignees, ['person:someone']);
     assert.equal('taken_by' in task(fake, id), false, 'the hand-on gives the task back with no taker');
-    await assert.rejects(take({ input: { as: 'ai:north', id } }, { store: store(), now: at(3) }), /does not hold for ai:north/);
+    assert.equal((await take({ input: { as: 'ai:north' } }, { store: store(), now: at(3) })).taken, null, 'the AI that handed it on does not take it back by a take of whatever is next');
     await take({ input: { as: 'person:someone', id } }, { store: store(), now: at(3) });
     assert.equal(task(fake, id).taken_by, 'person:someone');
     const done = await move({ input: { as: 'person:someone', id, action: 'finish', result: 'Sent after approval', check: { target: acceptance(outcome).target, outcome, checked_at: at(4)().toISOString(), evidence: [{ ref: 'fixture:destination', observation: 'The consumer is readable.' }] } } }, { store: store(), now: at(4) });
@@ -603,16 +615,18 @@ test('a person gives a task to an AI, the AI takes it and hands it on to a perso
   } finally { await fake.close(); }
 });
 
-test('a task named to several assignees may be taken by any one of them, and by no one else', async () => {
+test('a task named to several assignees is taken next by any one of them, never by a take of whatever is next of anyone else, and by anyone who names it', async () => {
   const { fake, store } = await account();
   try {
     await give({ input: { as: 'ai:east', key: 'draft', description: 'Review the draft', assignees: ['ai:north', 'ai:south'] } }, { store: store(), now: at(0) });
-    await assert.rejects(take({ input: { as: 'ai:east', id: `${TASK}draft` } }, { store: store(), now: at(1) }), /does not hold for ai:east/);
     assert.equal((await take({ input: { as: 'ai:east' } }, { store: store(), now: at(1) })).taken, null, 'nothing is open to east');
     assert.equal((await take({ input: { as: 'ai:south', id: `${TASK}draft` } }, { store: store(), now: at(1) })).taken.taken_by, 'ai:south');
     await give({ input: { as: 'ai:east', key: 'draft-2', description: 'Review the second draft', assignees: ['ai:north', 'ai:south'] } }, { store: store(), now: at(2) });
     assert.equal((await take({ input: { as: 'ai:north', id: `${TASK}draft-2` } }, { store: store(), now: at(3) })).taken.taken_by, 'ai:north');
-    assert.equal(count(fake), 2);
+    await give({ input: { as: 'ai:north', key: 'draft-3', description: 'Review the third draft', assignees: ['ai:south'] } }, { store: store(), now: at(4) });
+    assert.equal((await take({ input: { as: 'ai:east', id: `${TASK}draft-3` } }, { store: store(), now: at(5) })).taken.taken_by, 'ai:east',
+      'a take that names a waiting task addressed to someone else takes it');
+    assert.equal(count(fake), 3);
   } finally { await fake.close(); }
 });
 
@@ -622,7 +636,7 @@ test('a raccoon id works as assignee and taker exactly like any other record id'
   try {
     const outcome = 'The trap is cleared';
     await give({ input: { as: 'ai:north', key: 'trap', description: 'Clear the trap', outcome, acceptance: acceptance(outcome), assignees: ['raccoon:bob'] } }, { store: store(), now: at(0) });
-    await assert.rejects(take({ input: { as: 'ai:south', id } }, { store: store(), now: at(1) }), /does not hold for ai:south/);
+    assert.equal((await take({ input: { as: 'ai:south' } }, { store: store(), now: at(1) })).taken, null, 'a take of whatever is next skips a task addressed to the raccoon');
     assert.equal((await take({ input: { as: 'raccoon:bob', id } }, { store: store(), now: at(1) })).taken.taken_by, 'raccoon:bob');
     assert.equal((await seeWho({}, { store: store(), now: at(1) })).who.find(one => one.id === 'raccoon:bob').busy, 1, 'it holds one task like an AI');
     const done = await move({ input: { as: 'raccoon:bob', id, action: 'finish', result: 'Cleared', check: { target: acceptance(outcome).target, outcome, checked_at: at(2)().toISOString(), evidence: [{ ref: 'fixture:destination', observation: 'The consumer is readable.' }] } } }, { store: store(), now: at(2) });
@@ -674,15 +688,15 @@ test('the finish row is the finish action of the change row, with the same rules
   assert.equal(task(fake, id).status, 'Done');
 });
 
-test('a task addressed to an actor is taken by a caller acting for that actor, which keeps whom it was taken for; no one else may', async () => {
+test('a task addressed to an actor is taken by a caller acting for that actor, which keeps whom it was taken for; a take of whatever is next by anyone else skips it', async () => {
   const { fake, store } = await account();
   try {
     // A waiting workflow step addressed to the chat that started its run (ai:south); this computer's taker (ai:north) acts for it.
     await give({ input: { as: 'ai:east', description: 'Answer the waiting step', assignees: ['ai:south'], key: 'step' } }, { store: store(), now: at(0) });
-    await assert.rejects(take({ input: { as: 'ai:north', id: `${TASK}step` } }, { store: store(), now: at(1) }), /does not hold for ai:north/,
-      'a caller acting for nobody may not take a task addressed to someone else');
-    await assert.rejects(take({ input: { as: 'ai:north', id: `${TASK}step`, acting_for: 'ai:east' } }, { store: store(), now: at(1) }), /does not hold for ai:north/,
-      'acting for an actor the task does not name gives no right to it');
+    assert.equal((await take({ input: { as: 'ai:north' } }, { store: store(), now: at(1) })).taken, null,
+      'a take of whatever is next, acting for nobody, skips a task addressed to someone else');
+    assert.equal((await take({ input: { as: 'ai:north', acting_for: 'ai:east' } }, { store: store(), now: at(1) })).taken, null,
+      'acting for an actor the task does not name puts it among nothing a take of whatever is next may take');
     await assert.rejects(take({ input: { as: 'ai:north', id: `${TASK}step`, acting_for: '' } }, { store: store(), now: at(1) }), /acting_for/);
     const taken = await take({ input: { as: 'ai:north', id: `${TASK}step`, acting_for: 'ai:south' } }, { store: store(), now: at(2) });
     assert.equal(taken.taken.status, 'In progress');
@@ -695,4 +709,41 @@ test('a task addressed to an actor is taken by a caller acting for that actor, w
     assert.equal(picked.taken.status, 'In progress');
     assert.deepEqual(pick(task(fake, `${TASK}step`), ['taken_by', 'taken_for']), { taken_by: 'ai:north', taken_for: 'ai:south' });
   } finally { await fake.close(); }
+});
+
+
+test('a persisted native waiting step uses its full event identity for read, take and release', async () => {
+  const event = `${'a'.repeat(128)}:current-copy#review/review:${'b'.repeat(64)}`;
+  const id = `${TASK}step-${event}`;
+  const value = { title: 'Review', description: 'Review the structured answer', status: 'To do',
+    assignees: ['ai:north'], sent_by: 'ai:south', priority: 'medium', sent_at: new Date(T0).toISOString(),
+    told_as: { source: 'workflow-step-answered', event_id: event } };
+  const { fake, store } = await account([...AIS, { id, type: 'calendar-task', value }]);
+  assert.ok(id.length > RULES.limits.id_chars);
+  assert.equal((await see({ input: { id } }, { store: store(), now: at(0) })).tasks[0].id, id);
+  assert.equal((await take({ input: { as: 'ai:south' } }, { store: store(), now: at(0) })).taken, null, 'a take of whatever is next skips a step addressed to another');
+  assert.equal(task(fake, id).status, 'To do');
+  const claimed = await take({ input: { id, as: 'ai:north' }, task: { request_key: 'native-long-id-take' } }, { store: store(), now: at(0) });
+  assert.equal(claimed.taken.id, id);
+  assert.equal(task(fake, id).taken_by, 'ai:north');
+  const released = await move({ input: { id, as: 'ai:north', action: 'release', because: 'Return to queue' }, task: { request_key: 'native-long-id-release' } }, { store: store(), now: at(1) });
+  assert.equal(released.moved, true);
+  assert.equal(task(fake, id).status, 'To do');
+  assert.deepEqual(task(fake, id).told_as, value.told_as);
+});
+
+test('long task identities still refuse unrelated, missing, mismatched or over-limit envelopes', async () => {
+  const event = `${'a'.repeat(128)}:review:${'b'.repeat(64)}`;
+  const id = `${TASK}step-${event}`;
+  const base = { title: 'Review', status: 'To do', assignees: ['ai:north'] };
+  for (const [key, value] of [
+    [`${TASK}${'x'.repeat(230)}`, base],
+    [id, { ...base, told_as: { source: 'workflow-step-answered', event_id: event + 'x' } }],
+    [id, { ...base, told_as: { source: 'unrelated', event_id: event } }],
+    [id, null],
+    [`${TASK}step-${'x'.repeat(RULES.limits.workflow_step_id_chars)}`, { ...base, told_as: { source: 'workflow-step-answered', event_id: 'x'.repeat(RULES.limits.workflow_step_id_chars) } }],
+  ]) {
+    const { store } = await account(value ? [...AIS, { id: key, type: 'calendar-task', value }] : AIS);
+    await assert.rejects(see({ input: { id: key } }, { store: store(), now: at(0) }), /at most/);
+  }
 });

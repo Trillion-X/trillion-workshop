@@ -121,8 +121,9 @@ class CanonicalFilesReader:
     The descriptor is never part of request JSON or storage settings. A denied
     read ends the operation; it cannot fall back to an older storage account.
     """
-    def __init__(self, identity, descriptor):
+    def __init__(self, identity, descriptor, source_name=None):
         self.identity, self.descriptor = identity, descriptor
+        self.source_name = source_name
         self.bytes_fetched = self.reads = self.bytes_requested = 0
         self.max_bytes = None
 
@@ -136,6 +137,7 @@ class CanonicalFilesReader:
             proc = subprocess.run(
                 ['node', str(pathlib.Path(__file__).with_name('read-files-range.mjs'))],
                 input=json.dumps({'descriptor': self.descriptor, 'identity': ident,
+                                  'source_name': self.source_name,
                                   'offset': offset, 'length': length}).encode(),
                 capture_output=True, timeout=120)
         except (OSError, subprocess.TimeoutExpired):
@@ -206,7 +208,7 @@ def join_ranges(packets, gap):
     ranges = []
     for pos, size in sorted(packets):
         if ranges and pos - (ranges[-1][0] + ranges[-1][1]) <= gap:
-            ranges[-1][1] = pos + size - ranges[-1][0]
+            ranges[-1][1] = max(ranges[-1][1], pos + size - ranges[-1][0])
         else:
             ranges.append([pos, size])
     return ranges
@@ -233,6 +235,35 @@ def window(ident, start, end, out):
     return {'mode': 'window', 'identity': ident, 'from': start, 'to': end, 'audio_packets': len(packets),
             'audio_reads': len(ranges), 'audio_bytes': fetched, 'out': out}
 
+
+
+def video_packet_ranges(selected, boxes):
+    """Return only disjoint picture packet spans wholly inside indexed media."""
+    media = [(at, at+size) for kind,at,size in boxes if kind == "mdat"]
+    ordered = sorted(selected)
+    if any(size <= 0 or not any(a <= pos and pos+size <= b for a,b in media)
+           for pos,size in ordered):
+        raise Refusal("video packet byte range is outside the indexed media box")
+    if any(pos + size > next_pos for (pos,size), (next_pos,_) in zip(ordered, ordered[1:])):
+        raise Refusal("source picture packet byte ranges overlap")
+    # Never merge across gaps containing interleaved audio or other tracks.
+    return join_ranges(ordered, 0)
+
+
+def verify_copied_packet(packet, data, size, pts, dts):
+    """Require complete finite timing and exact bytes from the independent packet copy."""
+    try:
+        copied_pts, copied_dts = float(packet['pts_time']), float(packet['dts_time'])
+        copied_size = int(packet['size'])
+    except (KeyError, TypeError, ValueError, OverflowError):
+        raise Refusal("copied packet has incomplete timing or size evidence") from None
+    digest = 'sha256:' + hashlib.sha256(data).hexdigest()
+    reported_hash = packet.get('data_hash')
+    if (not all(math.isfinite(t) for t in (copied_pts, copied_dts, pts, dts))
+            or not isinstance(reported_hash, str) or reported_hash.lower() != digest
+            or len(data) != size or copied_size != size
+            or abs(copied_pts - pts) > 1e-6 or abs(copied_dts - dts) > 1e-6):
+        raise Refusal("copied packet differs from the indexed source bytes or timing")
 
 
 def video_window(ident, start, end, out, max_bytes):
@@ -307,11 +338,7 @@ def video_window(ident, start, end, out, max_bytes):
         times = sorted(t for t in pts[first:last+1] if start <= t < end)
         if not times or len(set(times)) != len(times):
             raise Refusal("source index does not establish unique frames in the requested interval")
-        media = [(at, at+size) for kind,at,size in boxes if kind == "mdat"]
-        if any(size <= 0 or not any(a <= pos and pos+size <= b for a,b in media) for pos,size in selected):
-            raise Refusal("video packet byte range is outside the indexed media box")
-        # Do not merge across interleaved audio or other private tracks.
-        ranges = join_ranges(selected, 0)
+        ranges = video_packet_ranges(selected, boxes)
         with open(sparse, 'r+b') as f:
             for pos, size in ranges:
                 f.seek(pos)
@@ -342,12 +369,7 @@ def video_window(ident, start, end, out, max_bytes):
         with open(sparse, 'rb') as f:
             for i, ((pos, size), packet) in enumerate(zip(selected, copied)):
                 f.seek(pos)
-                digest = hashlib.sha256(f.read(size)).hexdigest()
-                if (packet.get('data_hash', '').lower() != 'sha256:' + digest
-                        or int(packet['size']) != size
-                        or abs(float(packet['pts_time']) - pts[first+i]) > 1e-6
-                        or abs(float(packet['dts_time']) - dts[first+i]) > 1e-6):
-                    raise Refusal("copied packet differs from the indexed source bytes or timing")
+                verify_copied_packet(packet, f.read(size), size, pts[first+i], dts[first+i])
         # The first supported contract is a constant-frame-rate camera.
         # Refuse other timing rather than silently retime it.
         rate = Fraction(stream['r_frame_rate'])
@@ -427,7 +449,11 @@ def run(request, base=None, files_descriptor=None):
         raise Refusal('out is required: where to write the audio (window) or the picture (frame)')
     if base and not pathlib.Path(out).is_absolute():
         out = str(pathlib.Path(base) / out)
-    READER = (CanonicalFilesReader(request['identity'], files_descriptor)
+    # A scoped name must never silently select the retired reader if the
+    # runtime failed to provide its Files door.
+    if 'source_name' in request and (files_descriptor is None or not isinstance(request['source_name'], str) or not request['source_name']):
+        raise Refusal('source_name requires an inherited canonical Files door and a nonempty name')
+    READER = (CanonicalFilesReader(request['identity'], files_descriptor, request.get('source_name'))
               if files_descriptor is not None else Reader(request))
     GAP = int(request['gap'])
     if mode == 'frame':

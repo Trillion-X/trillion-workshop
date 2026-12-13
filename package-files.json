@@ -1354,6 +1354,15 @@
    "at": "/opt/shared-code"
   }
  ],
+ "tool:answer-an-original-workflow-step": [
+  {
+   "package": "read-an-original-workflow-context",
+   "paths": [
+    "do-work"
+   ],
+   "at": "/opt/read-an-original-workflow-context"
+  }
+ ],
  "tool:answer-in-a-community": [
   {
    "package": "form-groups-and-matches",
@@ -3578,6 +3587,15 @@
     "do-work/serve-sql-calls.mjs"
    ],
    "at": "/opt/run-sql-in-my-database"
+  }
+ ],
+ "tool:apply-a-native-engine-build": [
+  {
+   "package": "start-a-computer",
+   "paths": [
+    "do-work/native-engine-build.mjs"
+   ],
+   "at": "/opt/start-a-computer"
   }
  ],
  "tool:apply-a-pair-state-message": [
@@ -8454,6 +8472,14 @@
     "do-work"
    ],
    "at": "/opt/check-a-commit-in-a-clean-checkout"
+  },
+  {
+   "package": "process-session",
+   "paths": [
+    "do-work/run-owned-process.mjs",
+    "do-work/owned-process-lifetime.mjs"
+   ],
+   "at": "/opt/process-session"
   }
  ],
  "tool:check-a-compiled-packaging-template-against-the-ledger": [],
@@ -10286,6 +10312,9 @@
     "do-work/rendercheck/checks/bridge.py",
     "do-work/rendercheck/checks/broll.py",
     "do-work/rendercheck/checks/camera.py",
+    "do-work/rendercheck/checks/caption_centering.py",
+    "do-work/rendercheck/checks/caption_in_bars.py",
+    "do-work/rendercheck/checks/caption_size.py",
     "do-work/rendercheck/checks/caption_tail.py",
     "do-work/rendercheck/checks/comparison_sync.py",
     "do-work/rendercheck/checks/cue.py",
@@ -12023,6 +12052,66 @@
   {
    "packages": [
     "node_modules/@noble/hashes"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
+  }
+ ],
+ "tool:check-the-work-place-of-a-kept-thing": [
+  {
+   "package": "page-critic",
+   "paths": [
+    "do-work/check-kept-work-place.mjs",
+    "do-work/judge-database-rules.mjs",
+    "do-work/judge-words.mjs",
+    "do-work/read-values-of-a-subject.mjs"
+   ],
+   "at": "/opt/page-critic"
+  },
+  {
+   "package": "records-door",
+   "paths": [
+    "read-data/records-door.mjs",
+    "read-data/byte-pages.mjs",
+    "read-data/settled-write.mjs",
+    "read-data/raw-pieces.mjs",
+    "read-data/large-file.json"
+   ],
+   "at": "/opt/records-door"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data/identity.mjs",
+    "read-data/blake3.mjs"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "package": "live-namespace",
+   "paths": [
+    "do-work/files-stream.mjs",
+    "do-work/build-the-placed-program.mjs",
+    "do-work/vault-reader.mjs",
+    "do-work/audio-only.mjs",
+    "do-work/caller-read-budget.mjs",
+    "do-work/proxies.json",
+    "on-a-computer/send-files-settings.json"
+   ],
+   "at": "/opt/live-namespace"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "paths": [
+    "LICENSE",
+    "package.json",
+    "blake3.js",
+    "blake2.js",
+    "_blake.js",
+    "_md.js",
+    "_u64.js",
+    "utils.js"
    ],
    "at": "/opt/node_modules/@noble/hashes"
   }
@@ -15037,6 +15126,14 @@
    "at": "/opt/headless-browser"
   },
   {
+   "package": "content-identity",
+   "paths": [
+    "read-data/blake3.mjs",
+    "read-data/identity.mjs"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
    "package": "live-namespace",
    "paths": [
     "do-work/audio-only.mjs",
@@ -15050,6 +15147,17 @@
    "at": "/opt/live-namespace"
   },
   {
+   "package": "records-door",
+   "paths": [
+    "read-data/byte-pages.mjs",
+    "read-data/large-file.json",
+    "read-data/raw-pieces.mjs",
+    "read-data/records-door.mjs",
+    "read-data/settled-write.mjs"
+   ],
+   "at": "/opt/records-door"
+  },
+  {
    "package": "run-sql-in-my-database",
    "paths": [
     "do-work/run-sql.mjs",
@@ -15060,6 +15168,12 @@
     "what-this-tool-does-and-how-to-run-it.json"
    ],
    "at": "/opt/run-sql-in-my-database"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
   }
  ],
  "tool:cross-techniques-with-a-goal": [],
@@ -23705,6 +23819,15 @@
    "at": "/opt/workflows"
   }
  ],
+ "tool:give-the-tasks-a-workflow-makes": [
+  {
+   "package": "plan-tasks-and-todo-lists",
+   "paths": [
+    "do-work/give-the-tasks-a-workflow-makes.mjs"
+   ],
+   "at": "/opt/plan-tasks-and-todo-lists"
+  }
+ ],
  "tool:grade-a-video": [
   {
    "package": "media-composition",
@@ -24171,6 +24294,13 @@
    "at": "/opt/node_modules/@noble/hashes"
   },
   {
+   "package": "content-identity",
+   "paths": [
+    "read-data/made_from.py"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
    "package": "audio-transcription",
    "paths": [
     "hearing/lib/hearing/__init__.py",
@@ -24218,8 +24348,7 @@
     "read-data/ffmpeg",
     "read-data/ffmpeg.mjs",
     "read-data/identity.mjs",
-    "read-data/made-from.mjs",
-    "read-data/made_from.py"
+    "read-data/made-from.mjs"
    ],
    "at": "/opt/content-identity"
   },
@@ -24311,6 +24440,13 @@
    "at": "/opt/node_modules/@noble/hashes"
   },
   {
+   "package": "content-identity",
+   "paths": [
+    "read-data/made_from.py"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
    "package": "audio-transcription",
    "paths": [
     "hearing/lib/hearing/__init__.py",
@@ -24358,8 +24494,7 @@
     "read-data/ffmpeg",
     "read-data/ffmpeg.mjs",
     "read-data/identity.mjs",
-    "read-data/made-from.mjs",
-    "read-data/made_from.py"
+    "read-data/made-from.mjs"
    ],
    "at": "/opt/content-identity"
   },
@@ -24400,6 +24535,12 @@
     "sympy"
    ],
    "at": "/opt/audio-transcription/hearing/lib/hearing/footage"
+  },
+  {
+   "packages": [
+    "blake3"
+   ],
+   "at": "/opt/content-identity/read-data"
   }
  ],
  "tool:hear-for-a-device": [
@@ -28882,13 +29023,17 @@
    "at": "/opt/node_modules/@noble/hashes"
   },
   {
-   "package": "content-identity",
+   "package": "live-namespace",
    "paths": [
-    "read-data/ffmpeg",
-    "read-data/ffmpeg.mjs",
-    "read-data/made-from.mjs"
+    "do-work/audio-only.mjs",
+    "do-work/build-the-placed-program.mjs",
+    "do-work/caller-read-budget.mjs",
+    "do-work/files-stream.mjs",
+    "do-work/proxies.json",
+    "do-work/vault-reader.mjs",
+    "on-a-computer/send-files-settings.json"
    ],
-   "at": "/opt/content-identity"
+   "at": "/opt/live-namespace"
   }
  ],
  "tool:keep-package-files-current": [
@@ -29020,7 +29165,8 @@
   {
    "package": "content-identity",
    "paths": [
-    "read-data/blake3.mjs"
+    "read-data/blake3.mjs",
+    "read-data/identity.mjs"
    ],
    "at": "/opt/content-identity"
   },
@@ -29043,6 +29189,17 @@
     "on-a-computer/send-files-settings.json"
    ],
    "at": "/opt/live-namespace"
+  },
+  {
+   "package": "records-door",
+   "paths": [
+    "read-data/byte-pages.mjs",
+    "read-data/large-file.json",
+    "read-data/raw-pieces.mjs",
+    "read-data/records-door.mjs",
+    "read-data/settled-write.mjs"
+   ],
+   "at": "/opt/records-door"
   },
   {
    "packages": [
@@ -38224,9 +38381,12 @@
   {
    "package": "check-a-rendered-video",
    "paths": [
+    "do-work/air_kept.py",
     "do-work/cut_timeline.py",
+    "do-work/edit_tracks.py",
     "do-work/on_screen_text.py",
     "do-work/picture_detail.py",
+    "do-work/render_and_grade.py",
     "do-work/same_recording.py",
     "do-work/words_against_script.py"
    ],
@@ -40029,6 +40189,15 @@
     "read-data/whole-file.mjs"
    ],
    "at": "/opt/workflows"
+  }
+ ],
+ "tool:move-a-stored-task": [
+  {
+   "package": "plan-tasks-and-todo-lists",
+   "paths": [
+    "do-work/move-a-stored-task.mjs"
+   ],
+   "at": "/opt/plan-tasks-and-todo-lists"
   }
  ],
  "tool:move-code-between-trees": [
@@ -47183,12 +47352,17 @@
    "at": "/opt/node_modules/@noble/hashes"
   },
   {
-   "package": "records-door",
+   "package": "live-namespace",
    "paths": [
-    "read-data/large-file.json",
-    "read-data/raw-pieces.mjs"
+    "do-work/audio-only.mjs",
+    "do-work/build-the-placed-program.mjs",
+    "do-work/caller-read-budget.mjs",
+    "do-work/files-stream.mjs",
+    "do-work/proxies.json",
+    "do-work/vault-reader.mjs",
+    "on-a-computer/send-files-settings.json"
    ],
-   "at": "/opt/records-door"
+   "at": "/opt/live-namespace"
   }
  ],
  "tool:pull-my-discord-messages": [
@@ -60044,6 +60218,23 @@
    "at": "/opt/workflows"
   }
  ],
+ "tool:release-a-mac-app-from-published-source": [
+  {
+   "package": "build-xcode-artifacts",
+   "paths": [
+    "build/release-a-mac-app.mjs",
+    "build/mac-release-places.json"
+   ],
+   "at": "/opt/build-xcode-artifacts"
+  },
+  {
+   "package": "build-a-linux-engine-archive",
+   "paths": [
+    "do-work/build-engine-archive.mjs"
+   ],
+   "at": "/opt/build-a-linux-engine-archive"
+  }
+ ],
  "tool:remove-a-file-files-holds-from-a-card": [
   {
    "package": "work-on-connected-drives",
@@ -61618,6 +61809,15 @@
     "node_modules/@noble/hashes"
    ],
    "at": "/opt/node_modules/@noble/hashes"
+  }
+ ],
+ "tool:resume-an-original-workflow-after-repair": [
+  {
+   "package": "read-an-original-workflow-context",
+   "paths": [
+    "do-work"
+   ],
+   "at": "/opt/read-an-original-workflow-context"
   }
  ],
  "tool:resume-importing-my-conversations": [
@@ -74318,6 +74518,13 @@
    "at": "/opt/node_modules/@noble/hashes"
   },
   {
+   "package": "content-identity",
+   "paths": [
+    "read-data/made_from.py"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
    "package": "audio-transcription",
    "paths": [
     "show/AudioTranscriptionPanel.tsx",
@@ -74342,8 +74549,7 @@
     "read-data/ffmpeg",
     "read-data/ffmpeg.mjs",
     "read-data/identity.mjs",
-    "read-data/made-from.mjs",
-    "read-data/made_from.py"
+    "read-data/made-from.mjs"
    ],
    "at": "/opt/content-identity"
   },
@@ -74384,6 +74590,12 @@
     "sympy"
    ],
    "at": "/opt/audio-transcription/hearing/lib/hearing/footage"
+  },
+  {
+   "packages": [
+    "blake3"
+   ],
+   "at": "/opt/content-identity/read-data"
   }
  ],
  "tool:trash-a-conversation": [

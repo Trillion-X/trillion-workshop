@@ -1,0 +1,250 @@
+{
+ "version": 1,
+ "recipe": "workflow:make-one-piece-checks",
+ "source_key": "checks_made_cut_is_the_one_gather_verified",
+ "why": "The checks' held claims \"Only cuts made in this run are checked\" and \"Only checked cuts are ready\" compared the results' cuts with steps.edit#answer.cuts.*.file, so a cut handed in as a version (the edit step hands cuts[].version, never a file) or measured standalone was refused as not made in this run and no verdict was ever written (run 1796970125-84896812798000, Dec 11 2026). checks#gather already decides whether the cut is this run's (made by this run's edit step, or the preview its checks#version-preview made from the given version) and answers it as cut, equal to the edit step's file whenever the edit step handed one; the claims now compare with that one answer.",
+ "steps": [
+  {
+   "step": "checks",
+   "original_step_sha256": "beb5cd696241fc2840a3910e849e2f7b0e7aeb4403c3512baf2a795f8f6a26b8",
+   "changes": [
+    {
+     "path": [
+      "config",
+      "context",
+      "checks",
+      "0",
+      "of"
+     ],
+     "value_before": [
+      "steps",
+      "edit#answer",
+      "cuts",
+      "*",
+      "file"
+     ],
+     "value_after": [
+      "steps",
+      "checks#gather",
+      "cut"
+     ]
+    }
+   ],
+   "corrected_step_sha256": "f56aaf1062a2eb30a71433575093d505daf2a3cf2572f61edbbb3ab862ad06ae"
+  },
+  {
+   "step": "checks#checks",
+   "original_step_sha256": "5151aa52898681881175621a8407890139134eb2c84255d6880d4c9ea37d54b4",
+   "changes": [
+    {
+     "path": [
+      "config",
+      "value",
+      "held",
+      "0",
+      "transform",
+      "1",
+      "args",
+      "value",
+      "values"
+     ],
+     "value_before": [
+      "steps",
+      "edit#answer",
+      "cuts",
+      "*",
+      "file"
+     ],
+     "value_after": [
+      "steps",
+      "checks#gather",
+      "cut"
+     ]
+    },
+    {
+     "path": [
+      "config",
+      "value",
+      "held",
+      "0",
+      "transform",
+      "4",
+      "args",
+      "value",
+      "values"
+     ],
+     "value_before": [
+      "steps",
+      "edit#answer",
+      "cuts",
+      "*",
+      "file"
+     ],
+     "value_after": [
+      "steps",
+      "checks#gather",
+      "cut"
+     ]
+    }
+   ],
+   "corrected_step_sha256": "e101cc6c0049bb12fe5518bb92878f1f56ce08096ef9f87389372828c1c256f1"
+  },
+  {
+   "step": "checks#wrong",
+   "original_step_sha256": "db16a481a8824d273673c3d41fc67989f668640eecc6a9a62534c052b7115d50",
+   "changes": [
+    {
+     "path": [
+      "config",
+      "value",
+      "problems",
+      "0",
+      "wrong",
+      "transform",
+      "1",
+      "args",
+      "predicate",
+      "0",
+      "args",
+      "values",
+      "values"
+     ],
+     "value_before": [
+      "steps",
+      "edit#answer",
+      "cuts",
+      "*",
+      "file"
+     ],
+     "value_after": [
+      "steps",
+      "checks#gather",
+      "cut"
+     ]
+    }
+   ],
+   "corrected_step_sha256": "3f5131d288bd37e95c3decd7dddac5903224c685b99d289ca4aef7878b3fcc61"
+  },
+  {
+   "step": "checks#again",
+   "original_step_sha256": "f3e6d0b73a3e787daf1569873e7af17357e7c44d12f6c0994eae7bbea828ad14",
+   "changes": [
+    {
+     "path": [
+      "config",
+      "context",
+      "checks",
+      "0",
+      "of"
+     ],
+     "value_before": [
+      "steps",
+      "edit#answer",
+      "cuts",
+      "*",
+      "file"
+     ],
+     "value_after": [
+      "steps",
+      "checks#gather",
+      "cut"
+     ]
+    }
+   ],
+   "corrected_step_sha256": "656327665c40e2d61c620ca4709e4d3af5eb071be75b5a7ad7fa0582041e5987"
+  },
+  {
+   "step": "checks#again#checks",
+   "original_step_sha256": "1fd765895b201662a5499ce52f10a2c6d73c2ad1e4279a45c30c5ede18d757ee",
+   "changes": [
+    {
+     "path": [
+      "config",
+      "value",
+      "held",
+      "0",
+      "transform",
+      "1",
+      "args",
+      "value",
+      "values"
+     ],
+     "value_before": [
+      "steps",
+      "edit#answer",
+      "cuts",
+      "*",
+      "file"
+     ],
+     "value_after": [
+      "steps",
+      "checks#gather",
+      "cut"
+     ]
+    },
+    {
+     "path": [
+      "config",
+      "value",
+      "held",
+      "0",
+      "transform",
+      "4",
+      "args",
+      "value",
+      "values"
+     ],
+     "value_before": [
+      "steps",
+      "edit#answer",
+      "cuts",
+      "*",
+      "file"
+     ],
+     "value_after": [
+      "steps",
+      "checks#gather",
+      "cut"
+     ]
+    }
+   ],
+   "corrected_step_sha256": "c17c4838604802f9543fc6f3b19f42f8d19261edc7c3a314fb1e1a3a8c7eedfe"
+  },
+  {
+   "step": "checks#again#wrong",
+   "original_step_sha256": "2216387c66242b2e9e2127187e829be5eabd0376a15011c6f9f607a972dd1997",
+   "changes": [
+    {
+     "path": [
+      "config",
+      "value",
+      "problems",
+      "0",
+      "wrong",
+      "transform",
+      "1",
+      "args",
+      "predicate",
+      "0",
+      "args",
+      "values",
+      "values"
+     ],
+     "value_before": [
+      "steps",
+      "edit#answer",
+      "cuts",
+      "*",
+      "file"
+     ],
+     "value_after": [
+      "steps",
+      "checks#gather",
+      "cut"
+     ]
+    }
+   ],
+   "corrected_step_sha256": "9ea30a9e396074fcf3fd924e7e458d88034e9de4b920e9696152bd34ed41bcf2"
+  }
+ ]
+}

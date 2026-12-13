@@ -16,18 +16,16 @@ const required = ['blake3.mjs', 'ffmpeg', 'ffmpeg.mjs', 'identity.mjs', 'made-fr
 for (const id of ids) {
   test(id + ' packages the existing Python and JS provenance runner', () => {
     const parts = descriptors.find(row => row.payload.id === id).payload.invoke.files.package_files;
-    for (const entries of [parts, packages[id]]) {
-      const p = entries.find(part => part.package === 'content-identity' && part.at === '/opt/content-identity');
-      assert.ok(p, id + ': missing content-identity');
-      for (const file of required) {
-        assert.ok(p.paths.includes('read-data/' + file) || p.paths.includes('read-data'), file);
-        assert.ok(existsSync(join(root, 'tools/content-identity/read-data', file)), file);
-      }
+    const pathsFor = entries => entries.filter(part => part.package === 'content-identity' && part.at === '/opt/content-identity').flatMap(part => part.paths);
+    assert.ok(pathsFor(parts).includes('read-data/made_from.py'), id + ': missing explicit Python runner');
+    for (const file of required) {
+      assert.ok(pathsFor(packages[id]).includes('read-data/' + file), id + ': missing packaged ' + file);
+      assert.ok(existsSync(join(root, 'tools/content-identity/read-data', file)), file);
     }
     const tmp = mkdtempSync(join(tmpdir(), 'audio-package-'));
     try {
       for (const name of ['audio-transcription', 'content-identity']) {
-        for (const part of parts.filter(p => p.package === name)) {
+        for (const part of packages[id].filter(p => p.package === name)) {
           for (const path of part.paths) {
             if (name === 'audio-transcription' && !['do-work','read-data'].includes(path)) continue;
             const dest = join(tmp, name, path);
@@ -39,6 +37,10 @@ for (const id of ids) {
       const result = spawnSync('python3', [join(tmp, 'audio-transcription/do-work/audio_transcription.py'), '--help'], { encoding: 'utf8' });
       assert.equal(result.status, 0, result.error?.message || result.stderr);
       assert.match(result.stdout, /transcribe/);
+      rmSync(join(tmp, 'content-identity/read-data/made_from.py'));
+      const missing = spawnSync('python3', ['-I', join(tmp, 'audio-transcription/do-work/audio_transcription.py'), '--help'], { encoding: 'utf8' });
+      assert.notEqual(missing.status, 0);
+      assert.match(missing.stderr, /ModuleNotFoundError: No module named ['"]made_from['"]/);
     } finally { rmSync(tmp, { recursive: true, force: true }); }
   });
 }

@@ -1,0 +1,39 @@
+{
+  "recipe": "workflow:make-one-piece-checks",
+  "source_key": "checks_measure_every_element_by_its_clock",
+  "why": "Same correction (Jibran, Dec 11 2026). The required check sound-and-picture-from-kept-assets now reads every element group per beat, the clock and the layer order, and runs check-a-rendered-video's cue, tempo, motion_blur, jitter, text_size, dwell, broll, zoom, camera, sound_balance, sound_harsh, variety and devices modules on the version, with the research's counts for a voice or action clock (two to four sound effects on payoffs, Q26; music at least 11 dB under the voice, Q66).",
+  "steps": [
+    {
+      "step": "checks",
+      "original_step_sha256": "e70351c48f7d5ffa8d4f13afc4739f52d4e59385cdf876dba2bd2d08e4e3aefd",
+      "corrected_step_sha256": "e0c5e847126db584aa64bec37093bbb3c0a882766c1776dc971469e57d6045f4",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "\n- sound-and-picture-from-kept-assets (Jibran, Dec 11 2026: music, sound effects, transitions, overlays and motion graphics from the kept library are a required part of every edit): read the sound_and_picture answer of the edit step that made this version (the version's made_by_run; its edit, edit#again or edit#continue answer) and the lay run it names (laid_run). failed, naming the beat and the layer, when a script beat has no entry; when a layer is neither used with its items nor declined with why; when a named thing id is not a kept row of its kind in the database the edit's assets were read from (SELECT id FROM things WHERE id = ANY($1) AND state = 'kept'); when a sound effect the plan names is not heard in the cut (tool:check-a-rendered-video sfx events of the laid timeline's sounds, each within 0.1 s of its at_s) or a picture it names is not laid at its times in the lay run's timeline; when a join it names has no join in the cut's edit within 0.1 s; or when the music bed's fits words are not words of that track's kept purpose. passed when every beat holds and every named asset is in the cut as rendered (by tool:check-a-rendered-video for what it measures, else the reviewing actor). A version made before this check's since has no such answer and is not held to it.",
+          "text_after": "\n- sound-and-picture-from-kept-assets (Jibran, Dec 11 2026): read the sound_and_picture answer of the edit step that made this version (its edit, edit#again or edit#continue answer), the clock edit#clock chose and the layer order it was decided in (thing:trillion_x_pursuits:edit_layer_order:by-video-type). Run tool:check-a-rendered-video with only cue, tempo, motion_blur, jitter, text_size, dwell, broll, zoom, camera, sound_balance, sound_harsh, variety and devices on the version preview, with the edit's spec, its overlay and the delivered effects, and read each result. failed, naming the beat, group or module, when a beat lacks a group; a used group has no choice or a declined one no reason; a named thing is not a things row of its owner; a sound effect it names is not heard within 0.1 s of its at_s or a picture not laid at its times; on a voice or action clock the cut carries fewer than two or more than four sound effects, or one that lands on no payoff, or music that is not under the voice by at least 11 dB (research Q26, Q66); or any of those modules fails. passed when every beat holds and every module passes or has an empty set. A version made before this check's since is not held to it."
+        }
+      ]
+    },
+    {
+      "step": "checks#again",
+      "original_step_sha256": "24d4aa28b866fb2e310b8d7147fdffe11714d9abd271f6f8edae76a4253f822d",
+      "corrected_step_sha256": "fab4334994b9003ce108447fd2beb7e66b80e71c0a53718b342be577c30cb865",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "\n- sound-and-picture-from-kept-assets (Jibran, Dec 11 2026: music, sound effects, transitions, overlays and motion graphics from the kept library are a required part of every edit): read the sound_and_picture answer of the edit step that made this version (the version's made_by_run; its edit, edit#again or edit#continue answer) and the lay run it names (laid_run). failed, naming the beat and the layer, when a script beat has no entry; when a layer is neither used with its items nor declined with why; when a named thing id is not a kept row of its kind in the database the edit's assets were read from (SELECT id FROM things WHERE id = ANY($1) AND state = 'kept'); when a sound effect the plan names is not heard in the cut (tool:check-a-rendered-video sfx events of the laid timeline's sounds, each within 0.1 s of its at_s) or a picture it names is not laid at its times in the lay run's timeline; when a join it names has no join in the cut's edit within 0.1 s; or when the music bed's fits words are not words of that track's kept purpose. passed when every beat holds and every named asset is in the cut as rendered (by tool:check-a-rendered-video for what it measures, else the reviewing actor). A version made before this check's since has no such answer and is not held to it.",
+          "text_after": "\n- sound-and-picture-from-kept-assets (Jibran, Dec 11 2026): read the sound_and_picture answer of the edit step that made this version (its edit, edit#again or edit#continue answer), the clock edit#clock chose and the layer order it was decided in (thing:trillion_x_pursuits:edit_layer_order:by-video-type). Run tool:check-a-rendered-video with only cue, tempo, motion_blur, jitter, text_size, dwell, broll, zoom, camera, sound_balance, sound_harsh, variety and devices on the version preview, with the edit's spec, its overlay and the delivered effects, and read each result. failed, naming the beat, group or module, when a beat lacks a group; a used group has no choice or a declined one no reason; a named thing is not a things row of its owner; a sound effect it names is not heard within 0.1 s of its at_s or a picture not laid at its times; on a voice or action clock the cut carries fewer than two or more than four sound effects, or one that lands on no payoff, or music that is not under the voice by at least 11 dB (research Q26, Q66); or any of those modules fails. passed when every beat holds and every module passes or has an empty set. A version made before this check's since is not held to it."
+        }
+      ]
+    }
+  ]
+}

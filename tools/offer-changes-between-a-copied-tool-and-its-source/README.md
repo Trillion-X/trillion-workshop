@@ -78,7 +78,7 @@ their upstream versions) and only the tool's own `closure_blake3` is older (two 
 the merge kept one), it settles alone on a branch of its own that writes the closure the lines make. Otherwise it is
 refused `needs-not-settled` when none of its needed tools moves.
 
-A pointer's `paths` bound what upstream is. Only those files are fetched and compared, so a file outside them is never
+A pointer's `paths` bound what ordinary upstream sync is. Only those files are fetched and compared, so a file outside them is never
 brought, and a file the pointer drops is `deleted-upstream` and goes from the branch; it is never added again. A file the
 project dropped while its pointer still names it is `deleted-project`: the project's own change, which stays.
 
@@ -291,3 +291,11 @@ and this tool refuses as a conflict. `test/golden.test.ts` holds every case to t
 | `read-data/merge-text.ts` | `mergeText` (git merge-file -p), `threeWayDiff` |
 | `read-data/golden-cases.json` | the state table and land_paths' result for each case |
 | `test/*.test.ts` | `node --import ./test-helpers/own-tmpdir.mjs --test tools/offer-changes-between-a-copied-tool-and-its-source/test/*.test.ts` |
+
+To expand an existing direct copy's explicit file selection, run `plan` with one name in
+`only` and the additional tool-relative file names in `expand_paths`. Use the whole plan
+in `apply`. The source repository and folder do not change. The same three-way comparison,
+dependency checks and pinned project tip apply; missing imports or conflicts refuse the
+offer. The review branch records the enlarged selection and recalculates its fingerprints.
+Registry pointers, projected or forked copies, and ordinary automatic sync cannot use this
+option. Expand separately from dependency staging or explicit conflict overrides. A direct expansion also cannot be combined with a `together` group.

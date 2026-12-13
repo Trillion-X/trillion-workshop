@@ -59,6 +59,7 @@ class Build:
         self.zone = zone
         self.area = title if zone is None else (max(title[0], zone[0]), max(title[1], zone[1]), min(title[2], zone[2]), min(title[3], zone[3]))
         self.zone_missing = zone is None and not stills and stage.H > stage.W
+        self.stills = stills  # frames drawn alone (a measure, a carousel slide), never laid over a cut's picture
         self.held_to_end = []  # (x0, y0, x1, y1) of a caption held to the end of the picture on purpose (events/boxed_words.py): the last-frame check does not count it
 
     def T(self, spec):

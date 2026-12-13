@@ -1,0 +1,62 @@
+{
+ "version": 1,
+ "recipe": "workflow:make-one-piece-checks",
+ "source_key": "checks_gather_hands_the_versions_geometry_words_and_caption_layer",
+ "why": "The checks measured a version's picture against the v23 final's files or not at all (run 1796975628-86849656780000, Dec 11 2026: no-long-stretch, no-upscaled-low-quality-sources and caption-centering not run, breath-between-cuts not run). A version is a recipe, so its parts are made from it, not kept beside it: the player program now makes the geometry of every clip (clip_geometry.py) and the cut's timed words (each spoken placement timed by tool:time-words-in-a-recording, in the cut's seconds) beside the preview under its recipe key, and names the caption layer the edit holds (its overlay, its timeline and the spec of the request that drew it). checks#gather hands geometry, words and spec as the inputs its checks already take, answers version_parts for the render check, and reads the piece's selected content format from the piece row (facts.chosen_format) so the pacing row can be read when the format step recorded one.",
+ "steps": [
+  {
+   "step": "checks#version-preview",
+   "original_step_sha256": "d0f346beccd7177e732849d58770f55b4d541edafd4ffc9d8b5449f917a6507a",
+   "changes": [
+    {
+     "path": [
+      "config",
+      "input",
+      "argv",
+      "2"
+     ],
+     "text_before": "'parts': made.get('parts')}}))",
+     "text_after": "'parts': made.get('parts'), 'parts_not_made': made.get('parts_not_made')}}))"
+    }
+   ],
+   "corrected_step_sha256": "eca1192313de9b6b847c165cec121150e7f6c96b037c46e7c11e6d89d8ac4dba"
+  },
+  {
+   "step": "checks#gather",
+   "original_step_sha256": "194697b62352621de717ccc14ea415411596d359eef14706925371920f7b5838",
+   "changes": [
+    {
+     "path": [
+      "config",
+      "input",
+      "argv",
+      "2"
+     ],
+     "text_before": "for part in ('edit', 'timeline'):\n    if version_preview and (version_preview.get('parts') or {}).get(part) and not given.get(part):\n        given[part] = version_preview['parts'][part]\n",
+     "text_after": "# (the edit, the timeline of it, the geometry of every clip, the cut's timed words and the spec of the caption layer it names), each made from the recipe\nfor part, made_as in (('edit', 'edit'), ('timeline', 'timeline'), ('geometry', 'geometry'), ('words', 'words'), ('spec', 'overlay_spec')):\n    if version_preview and (version_preview.get('parts') or {}).get(made_as) and not given.get(part):\n        given[part] = version_preview['parts'][made_as]\n"
+    },
+    {
+     "path": [
+      "config",
+      "input",
+      "argv",
+      "2"
+     ],
+     "text_before": "    if local_copy_not_used is not None:\n        answer = dict(answer, local_copy_not_used=dict(local_copy_not_used))\n",
+     "text_after": "    if local_copy_not_used is not None:\n        answer = dict(answer, local_copy_not_used=dict(local_copy_not_used))\n    shown_parts = (globals().get('version_preview') or {}).get('parts')\n    if shown_parts:\n        # what the render check is handed beside the picture (the overlay and its timeline) and what the version could not make, in its words\n        answer = dict(answer, version_parts=dict(shown_parts, **({'not_made': version_preview['parts_not_made']} if version_preview.get('parts_not_made') else {})))\n"
+    },
+    {
+     "path": [
+      "config",
+      "input",
+      "argv",
+      "2"
+     ],
+     "text_before": "selected_db, selected_table, selected_id = resolve_library_id(given.get('chosen_format'), db)\n",
+     "text_after": "# the content format the piece was made in is a fact of the piece row (facts.chosen_format, written by the format step); a piece whose row holds none has no pacing row to read\nif not given.get('chosen_format') and given.get('piece'):\n    chosen_rows = call(db, \"SELECT facts->>'chosen_format' AS chosen FROM public.things WHERE kind = 'piece' AND facts->>'timeline' = $1\", [given['piece']])\n    given['chosen_format'] = (chosen_rows[0]['chosen'] if chosen_rows else None) or None\nselected_db, selected_table, selected_id = resolve_library_id(given.get('chosen_format'), db)\n"
+    }
+   ],
+   "corrected_step_sha256": "f6a8140b51982c8022bbe8dfa5620885be96a96116b78df59ab81a5629dd3ffb"
+  }
+ ]
+}

@@ -44,6 +44,11 @@
               "minLength": 1,
               "description": "The stored file's identity as the store names it."
             },
+            "source_name": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Optional canonical absolute Files name within the run\u0027s already granted folder. When an inherited Files door is present, read by this name and require every range to match the pinned identity. Without the door refuse; this input grants no access."
+            },
             "from": {
               "type": "number",
               "minimum": 0

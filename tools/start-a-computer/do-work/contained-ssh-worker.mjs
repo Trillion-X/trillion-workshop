@@ -11,6 +11,7 @@ import { openRecordsDoor } from '../../records-door/read-data/records-door.mjs';
 import { makeHashCodeHexFromJson } from '../../content-identity/read-data/identity.mjs';
 import { ARTIFACT_LIMIT, IDENTITY, checkedCommits, object, onlyKeys, openSource, refuse, verifiedFile } from './contained-source.mjs';
 import { boundCall, checkSession, rememberedCalls, serveSession, SESSION_MS } from './contained-session.mjs';
+import { readAll } from './files-in-one-go.mjs';
 
 export const SSH_CONTRACT = { contract: true, job: 'Inspect one engine or execute one held engine release through its canonical owner.',
   phases: ['inspect', 'prepare', 'preflight', 'apply'], live_hold_required: ['prepare', 'preflight', 'apply'], maximum_session_ms: SESSION_MS };
@@ -20,7 +21,7 @@ const service = /^[A-Za-z0-9@._-]+\.service$/;
 const q = value => `'${String(value).replaceAll("'", "'\\''")}'`;
 const phaseKeys = [...SSH_START_FIELDS, 'phase', 'call_id', 'request', 'operation'];
 
-export function sshRunner(host, keyFile, knownHostsFile, { proxy = process.env.HTTPS_PROXY, spawnImpl = spawn, before = async () => {}, milliseconds = 150000 } = {}) {
+export function sshRunner(host, keyFile, knownHostsFile, { proxy = process.env.HTTPS_PROXY, spawnImpl = spawn, before = async () => {}, milliseconds = 150000, deadline = Infinity, now = Date.now } = {}) {
   checkedHost(host);
   const options = { ...host, adminKeyFile: keyFile, knownHostsFile, proxy: proxy ?? null };
   const args = administrationArguments(options);
@@ -28,6 +29,7 @@ export function sshRunner(host, keyFile, knownHostsFile, { proxy = process.env.H
     if (machine.address !== host.address) throw refuse('The renderer tried to reach a host other than the bound computer.');
     await before();
     return new Promise((done, fail) => {
+      if (now() >= deadline) { fail(refuse('The worker deadline passed before SSH could launch.')); return; }
       const child = spawnImpl('ssh', [...args, command], { stdio: ['pipe', 'pipe', 'pipe'] });
       let out = '', size = 0, settled = false;
       const timer = setTimeout(() => child.kill('SIGKILL'), milliseconds);
@@ -54,17 +56,20 @@ export function requestIdentity(request) {
   return makeHashCodeHexFromJson(ownerRequest);
 }
 
-/** Read exact live slot identities without preparing, selecting or restarting. */
+/** Read live slot identities without preparing, selecting or restarting. This is a sampled observation, not an atomic host snapshot. */
 export async function inspectEngine(request, { renderer, withSlots, run }) {
-  const scope = renderer.readEngineScope(request.scope, true);
+  const scope = (renderer.readEngineInspectionScope ?? renderer.readEngineScope)(request.scope, true);
+  renderer.engineScopeSiteFile(request.computer_row, scope, { inspection: true });
   const selected = request.computer_row?.runs?.units?.filter(unit => unit.unit === scope.unit) ?? [];
   const engine = selected[0];
   if (selected.length !== 1 || engine.template !== 'tools/keep-an-engine-on-a-computer/serve-computer.service' ||
       !object(engine.slots) || Object.keys(engine.slots).length !== 2 ||
-      ['prepare', 'site', 'owned_folders', 'files', 'script', 'switch_check_command', 'parts'].some(key => Object.hasOwn(engine, key))) throw refuse('Inspect requires one hydrated canonical two-slot engine.');
+      ['prepare', 'site', 'owned_folders', 'script', 'parts'].some(key => Object.hasOwn(engine, key))) throw refuse('Inspect requires one hydrated canonical two-slot engine.');
   const units = withSlots({ units: [engine] }).units;
   if (units.length !== 2 || units.some(unit => !service.test(unit.unit))) throw refuse('Inspect requires two distinct declared service slots.');
-  const machine = { address: request.computer_row.address }, observations = [];
+  const machine = { address: request.computer_row.address }, observations = [], states = [];
+  const files = engine.files ?? [], contents = await readAll(machine, run, files);
+  const firstFilesMatch = files.every(({ path, text }) => contents[path] === text);
   const stateOf = async unit => {
     const text = await run(machine, `systemctl show -p Id -p LoadState -p ActiveState -p SubState -p UnitFileState -p MainPID -p InvocationID -p NeedDaemonReload -p Job ${q(unit.unit)}`);
     return Object.fromEntries(text.trim().split('\n').map(line => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]));
@@ -80,14 +85,21 @@ export async function inspectEngine(request, { renderer, withSlots, run }) {
     if (!Number.isSafeInteger(pid) || pid < 0 || (active && !pid)) throw refuse('The live slot has an invalid process identity.');
     const executable = active ? (await run(machine, `readlink -f -- /proc/${pid}/exe`)).trim() : null;
     if (!isDeepStrictEqual(state, await stateOf(unit))) throw refuse('The engine changed during the read-only observation.');
-    const incumbent = unit.unit === scope.incumbent.unit;
+    const incumbent = scope.incumbent ? unit.unit === scope.incumbent.unit : active;
     const matches = state.Id === unit.unit && state.LoadState === 'loaded' && state.NeedDaemonReload === 'no' && ['0', ''].includes(state.Job) &&
-      (incumbent ? active && state.SubState === 'running' && state.UnitFileState === 'enabled' && pid === scope.incumbent.pid &&
-        state.InvocationID === scope.incumbent.invocation && selection === source.commit && blake3 === source.prebuilt && executable === file
+      (incumbent ? active && state.SubState === 'running' && state.UnitFileState === 'enabled' && /^(?!0{32}$)[0-9a-f]{32}$/.test(state.InvocationID ?? '') &&
+        (!scope.incumbent || (pid === scope.incumbent.pid && state.InvocationID === scope.incumbent.invocation)) && selection === source.commit && blake3 === source.prebuilt && executable === file
         : !active && state.ActiveState === 'inactive' && state.SubState === 'dead' && state.UnitFileState === 'disabled' && pid === 0);
     observations.push({ unit: unit.unit, pid, invocation: state.InvocationID, active, selection, blake3, matches });
+    states.push(state);
   }
-  return { inspected: true, changed: false, computer: request.computer_row.name, unit: scope.unit, matches: observations.every(slot => slot.matches), slots: observations };
+  for (let i = 0; i < units.length; i++) if (!isDeepStrictEqual(states[i], await stateOf(units[i]))) throw refuse('The engine changed during the read-only observation.');
+  const finalContents = await readAll(machine, run, files);
+  const filesMatch = firstFilesMatch && files.every(({ path, text }) => finalContents[path] === text);
+  const active = observations.filter(slot => slot.active), matches = filesMatch && active.length === 1 && observations.every(slot => slot.matches);
+  const incumbent = matches ? { unit: active[0].unit, pid: active[0].pid, invocation: active[0].invocation } : null;
+  return { inspected: true, changed: false, computer: request.computer_row.name, unit: scope.unit, matches, incumbent,
+    files: { paths: files.map(file => file.path), matches: filesMatch }, slots: observations };
 }
 
 export function createWorker(start, { keyFile, door, loadSource = openSource, runFactory = sshRunner, dependencies, now = Date.now } = {}) {
@@ -114,31 +126,44 @@ export function createWorker(start, { keyFile, door, loadSource = openSource, ru
       mkdirSync(store, { recursive: true });
       copyFileSync(start.artifact, join(store, start.artifact_identity.slice(3)));
     }
-    const run = runFactory(start.host, held, known, { before: async () => {
+    const run = runFactory(start.host, held, known, { deadline: start.session_deadline_ms, now, before: async () => {
       if (now() >= start.session_deadline_ms) throw refuse('The worker deadline passed; read back before another apply.');
-      if (phase === 'inspect') return;
+      if (phase === 'inspect') {
+        if (!door) throw refuse('Inspection needs the canonical row verifier before SSH.');
+        const proof = await door.run('tool:verify-a-computer-row-hold', {
+          operation: 'snapshot', computer: start.computer, credential_name: start.credential_name,
+          row_identity: start.before_identity, site_identity: makeHashCodeHexFromJson(siteSetting), deadline_ms: Math.min(start.session_deadline_ms, now() + 10000),
+        }, { key: `${start.session_id}:snapshot:${++command}` });
+        if (proof?.read_only !== true || proof.row_matches !== true || !Number.isFinite(Date.parse(proof.checked_at)) || Math.abs(now() - Date.parse(proof.checked_at)) > 10000) {
+          throw refuse('The current canonical row snapshot was not verified immediately before inspection SSH.');
+        }
+        if (now() >= start.session_deadline_ms) throw refuse('The worker deadline passed while verifying the inspection snapshot; no SSH command was started.');
+        return;
+      }
       if (!door || !start.holder_nonce || !IDENTITY.test(start.before_identity ?? '') || !IDENTITY.test(start.after_identity ?? '')) throw refuse('A mutating phase needs the live canonical row hold.');
       const proof = await door.run('tool:verify-a-computer-row-hold', {
         computer: start.computer, holder_nonce: start.holder_nonce, credential_name: start.credential_name,
         row_identity: phase === 'apply' ? start.after_identity : start.before_identity,
-        site_identity: makeHashCodeHexFromJson(siteSetting), deadline_ms: now() + 10000,
+        site_identity: makeHashCodeHexFromJson(siteSetting), deadline_ms: Math.min(start.session_deadline_ms, now() + 10000),
       }, { key: `${start.session_id}:hold:${phase}:${++command}` });
       if (proof?.held !== true || proof.row_matches !== true || !Number.isFinite(Date.parse(proof.checked_at)) || Math.abs(now() - Date.parse(proof.checked_at)) > 10000) throw refuse('The live row hold was not confirmed immediately before SSH.');
+      if (now() >= start.session_deadline_ms) throw refuse('The worker deadline passed while verifying the row hold; no SSH command was started.');
     } });
     return { renderer, withSlots, run, store, folder };
   };
   const reconstruct = (renderer, folder, asked) => {
-    const publicScope = { kind: asked.scope?.kind, unit: asked.scope?.unit, incumbent: asked.scope?.incumbent };
+    const publicScope = { kind: asked.scope?.kind, unit: asked.scope?.unit, ...(asked.scope?.incumbent && { incumbent: asked.scope.incumbent }) };
     let scope;
     if (phase === 'inspect') {
       if (!isDeepStrictEqual(rawBefore, rawAfter)) throw refuse('Inspect cannot change its row snapshots.');
       const selected = rawAfter.runs?.units?.find(unit => unit.unit === publicScope.unit);
-      scope = { ...renderer.readEngineScope(publicScope), rollback: selected?.source };
-      renderer.readEngineScope(scope, true);
+      const readScope = renderer.readEngineInspectionScope ?? renderer.readEngineScope;
+      scope = { ...readScope(publicScope), rollback: selected?.source };
+      readScope(scope, true);
     } else scope = renderer.engineScopeForEdit(rawBefore, rawAfter, publicScope);
     const rowFolder = join(folder, 'row'); mkdirSync(rowFolder, { recursive: true });
     writeFileSync(join(rowFolder, 'computer.json'), JSON.stringify(rawAfter));
-    const siteFile = renderer.engineScopeSiteFile(rawAfter, scope);
+    const siteFile = renderer.engineScopeSiteFile(rawAfter, scope, { inspection: phase === 'inspect' });
     if (siteFile) {
       if (typeof siteSetting !== 'string') throw refuse('The raw engine requires its bound owner site setting.');
       mkdirSync(dirname(join(rowFolder, siteFile)), { recursive: true }); writeFileSync(join(rowFolder, siteFile), siteSetting);
@@ -146,7 +171,7 @@ export function createWorker(start, { keyFile, door, loadSource = openSource, ru
     const file = join(folder, 'request.json');
     writeFileSync(file, JSON.stringify({ machine: { address: start.host.address }, computer_row_file: join(rowFolder, 'computer.json'), scope,
       ...(preparation && { prebuilt_preparation: preparation }) }));
-    const rebuilt = renderer.readRequest(file);
+    const rebuilt = renderer.readRequest(file, { inspection: phase === 'inspect' });
     if (requestIdentity(rebuilt) !== start.request_identity || requestIdentity(rebuilt) !== requestIdentity(asked)) throw refuse('The supplied phase request is not the canonical hydration of its protected raw row.');
     return rebuilt;
   };

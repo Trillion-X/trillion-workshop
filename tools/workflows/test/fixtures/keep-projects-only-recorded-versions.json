@@ -1,0 +1,681 @@
+{
+  "recipe": "workflow:keep-a-thing",
+  "observed_definition_md5": "0eab5f17ddd19b6b56c37926accb1afd",
+  "observed_kept_at": "2026-12-09 21:20:26.129913+00",
+  "purpose": "Exact observed keep and recorded steps and all original edges. The fixture excludes unrelated steps and is not a second runnable recipe. Candidate steps are always generated through the checked-in guarded correction.",
+  "definition": {
+    "steps": [
+      {
+        "id": "keep",
+        "kind": "ask",
+        "config": {
+          "name": "tool:run-sql-in-my-database",
+          "input": {
+            "then": "commit",
+            "database": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "owner_database"
+              }
+            },
+            "statements": [
+              {
+                "sql": "with it as (select 1 as n, jsonb_strip_nulls(jsonb_build_object('owner', $5::text, 'kind', $2::text, 'id', $8::text, 'name', $4::text, 'identity', $15::text, 'state', coalesce($10::text, 'working'))) || jsonb_build_object('facts', coalesce(nullif($3::text, 'null')::jsonb, '{}'::jsonb)) as x), o as (select jsonb_build_object('kind', kind, 'sources', sources) as r from where_each_kind_lives where kind in ($2::text, 'files') and (kind <> $2::text or pursuit = $5::text or not exists (select 1 from where_each_kind_lives p where p.kind = $2::text and p.pursuit = $5::text))), a as (select r from jsonb_array_elements($1::text::jsonb) r), \npick as (select it.n, it.x, (select source from (select 1 as rank, r->'sources'->0 as source from o where r->>'kind' = it.x->>'kind' union all select 2, r->'sources'->0 from a where r->>'kind' = it.x->>'kind' union all select 3, r->'sources'->0 from a where r->>'kind' = '*') p order by rank limit 1) as source from it),\nt as (select pick.*, coalesce(source->>'name_template', (select fs->>'name_template' from o cross join lateral jsonb_array_elements(r->'sources') fs where r->>'kind' = 'files' and fs ? 'name_template' limit 1), (select fs->>'name_template' from a cross join lateral jsonb_array_elements(r->'sources') fs where r->>'kind' = 'files' and fs ? 'name_template' limit 1)) as tpl,\n  coalesce(x->'facts', '{}'::jsonb) as f, replace(source->>'database', '{owner}', x->>'owner') as database, source->>'table' as tbl,\n  (select array_agg(k) from jsonb_array_elements_text(coalesce(source->'required_facts', '[]'::jsonb)) k where coalesce(x->'facts'->>k, '') = '') as missing,\n  (coalesce(source->'accepted_states', (select ds->'accepted_states' from a cross join lateral jsonb_array_elements(r->'sources') ds where r->>'kind' = '*' and ds ? 'accepted_states' limit 1), '[]'::jsonb) ? coalesce(x->>'state', 'working') or not (coalesce(source->'working_states', (select ds->'working_states' from a cross join lateral jsonb_array_elements(r->'sources') ds where r->>'kind' = '*' and ds ? 'working_states' limit 1), '[\"working\"]'::jsonb) ? coalesce(x->>'state', 'working'))) as accepted from pick),\nv as (select t.*, (select coalesce(jsonb_object_agg(key, value), '{}'::jsonb) from jsonb_each_text(f) where jsonb_typeof(f->key) in ('string', 'number', 'boolean')) || jsonb_build_object(\n  'owner', x->>'owner', 'kind', x->>'kind', 'role', coalesce(f->>'role', 'any'), 'group', coalesce(f->>'group', to_char(now() at time zone 'America/Chicago', 'YYYY-MM')),\n  'date', coalesce(case when f->>'made_at' ~ '^\\d{4}-\\d{2}-\\d{2}$' then f->>'made_at' when f->>'made_at' ~ '^\\d{4}-\\d{2}-\\d{2}[T ]\\d' then to_char((f->>'made_at')::timestamptz at time zone 'America/Chicago', 'YYYY-MM-DD') end, case when f->>'recorded_at' ~ '^\\d{4}-\\d{2}-\\d{2}$' then f->>'recorded_at' when f->>'recorded_at' ~ '^\\d{4}-\\d{2}-\\d{2}[T ]\\d' then to_char((f->>'recorded_at')::timestamptz at time zone 'America/Chicago', 'YYYY-MM-DD') end, case when f->>'media_created_at' ~ '^\\d{4}-\\d{2}-\\d{2}$' then f->>'media_created_at' when f->>'media_created_at' ~ '^\\d{4}-\\d{2}-\\d{2}[T ]\\d' then to_char((f->>'media_created_at')::timestamptz at time zone 'America/Chicago', 'YYYY-MM-DD') end, case when f->>'date' ~ '^\\d{4}-\\d{2}-\\d{2}$' then f->>'date' when f->>'date' ~ '^\\d{4}-\\d{2}-\\d{2}[T ]\\d' then to_char((f->>'date')::timestamptz at time zone 'America/Chicago', 'YYYY-MM-DD') end, to_char(now() at time zone 'America/Chicago', 'YYYY-MM-DD')), 'name', coalesce(f->>'file_name', regexp_replace(coalesce(x->>'name', ''), '^.*/', ''))) as vals from t),\nfilled as (select v.*, (with recursive kv as (select row_number() over (order by key) as i, key, value from jsonb_each_text(v.vals)),\n  r(i, s) as (select 0::bigint, v.tpl union all select r.i + 1, replace(r.s, '{' || kv.key || '}', kv.value) from r join kv on kv.i = r.i + 1)\n  select s from r order by i desc limit 1) as placed_name from v),\nrouted as (select n, x->>'id' as id, placed_name as name, database, tbl, coalesce(x->>'identity', f->>'identity') as identity,\n  case when coalesce(x->>'identity', f->>'identity') ~ '^(1f|12):[0-9a-f]{64}$' then regexp_replace(placed_name, '(\\.[^./]*)?$', '-' || substr(split_part(coalesce(x->>'identity', f->>'identity'), ':', 2), 1, 8) || '\\1') end as clash_name,\n  case when source is null then 'refuse' when missing is not null then 'refuse' when placed_name ~ '\\{[a-z_]+\\}' then 'refuse' when tbl is distinct from 'things' then 'refuse'\n       when accepted then 'refuse' when x->>'name' is not null and coalesce(x->>'identity', f->>'identity') is null then 'refuse'\n       when coalesce($6::boolean, false) then 'dry' when x->>'name' is null then 'row' when x->>'name' = placed_name then 'place' else 'move' end as route,\n  case when source is null then format('No place for kind %s of owner %s: no row for the kind in the owner''s where_each_kind_lives, none in trillion_x_pursuits_for_who_runs_it.where_each_kind_lives and no ''*'' row there.', x->>'kind', x->>'owner')\n       when missing is not null then format('Kind %s needs facts %s (the map row''s required_facts); this item does not fill them.', x->>'kind', array_to_string(missing, ', '))\n       when placed_name ~ '\\{[a-z_]+\\}' then format('The name template %s needs a fact for %s.', tpl, (regexp_match(placed_name, '\\{([a-z_]+)\\}'))[1])\n       when tbl is distinct from 'things' then format('Kind %s of owner %s is kept in table %s by its own writer; keep it with workflow:keep-a-thing.', x->>'kind', x->>'owner', coalesce(tbl, '?'))\n       when accepted then format('State %s is an accepted state of kind %s; keep it with workflow:keep-a-thing, which checks the edit-step run.', x->>'state', x->>'kind')\n       when x->>'name' is not null and coalesce(x->>'identity', f->>'identity') is null then 'An item with a Files name needs its identity (identity or facts.identity).' end as why\n  from filled)\n, d0 as (select r.n, r.name as placed, r.database, r.tbl, r.identity, r.clash_name, r.why as why0, f.source, f.missing, f.accepted, f.x, case when exists (select 1 from things k0 where k0.id = $8::text and k0.kind is distinct from f.x->>'kind') then 'refuse' when f.x->'facts' ? 'version_parent' and (select h.head from ref_heads h where h.thing = $8::text and h.ref = coalesce(f.x->'facts'->>'version_ref', 'main')) is distinct from nullif(f.x->'facts'->>'version_parent', '') then 'refuse' when f.source is null or f.missing is not null or r.name ~ '\\{[a-z_]+\\}' then 'refuse' when r.tbl = 'things' and r.database is distinct from $7::text then 'refuse' when f.x->>'name' is not null and r.identity is null then 'refuse' when f.x->>'name' is not null and starts_with(r.name, rtrim(f.x->>'name', '/') || '/') then 'refuse' when coalesce($6::boolean, false) then 'dry' when r.tbl is distinct from 'things' then 'delegate' when f.x->>'name' is null then 'row' when f.x->>'name' in (r.name, r.clash_name) or f.x->>'name' ~ '^/[0-9]{4}-[0-9]{2}-[0-9]{2}/[^/]+$' then 'place' else 'move' end as route from routed r join filled f using (n)), d as (select d0.*, case when route = 'place' then x->>'name' else placed end as name, coalesce(x->>'state', 'working') as st, x->'facts'->'made_by_run' as m, case when route = 'refuse' and x->'facts' ? 'version_parent' and (select h.head from ref_heads h where h.thing = $8::text and h.ref = coalesce(x->'facts'->>'version_ref', 'main')) is distinct from nullif(x->'facts'->>'version_parent', '') then format('%s was made from %s, but its ref %s is at %s now. A version names the head it was made from (fast-forward only): make it again from %s. Nothing was moved or written.', $8::text, coalesce(nullif(x->'facts'->>'version_parent', ''), 'nothing'), coalesce(x->'facts'->>'version_ref', 'main'), coalesce((select h.head from ref_heads h where h.thing = $8::text and h.ref = coalesce(x->'facts'->>'version_ref', 'main')), 'nothing'), coalesce((select h.head from ref_heads h where h.thing = $8::text and h.ref = coalesce(x->'facts'->>'version_ref', 'main')), 'nothing')) when route = 'refuse' and exists (select 1 from things k0 where k0.id = $8::text and k0.kind is distinct from x->>'kind') then format('%s is kept as kind %s; a keep does not change a thing''s kind (asked %s). Keep it under a new id. Nothing was moved or written.', $8::text, (select k0.kind from things k0 where k0.id = $8::text), x->>'kind') when route = 'refuse' and tbl = 'things' and database is distinct from $7::text and source is not null and missing is null then format('The map keeps kind %s in %s, not %s.', x->>'kind', database, $7::text) when route = 'refuse' and x->>'name' is not null and starts_with(placed, rtrim(x->>'name', '/') || '/') then format('%s is a folder that holds the rendered name %s; a folder is not kept as one thing, so keep each file in it on its own. Nothing was moved or written.', x->>'name', placed) when route = 'refuse' then coalesce(why0, 'An item with a Files name needs its identity (identity or facts.identity).') end as why, coalesce((select (t.facts->>'versioned')::boolean from things t where t.kind = 'merge_rule' and t.facts->>'for_kind' = $2::text and t.facts ? 'versioned' limit 1), true) as versioned from d0), e as (select d.*, (m is not null and m->>'output_identity' = identity and coalesce($14::boolean, false) and (jsonb_array_length(coalesce(source->'accepted_from', '[]'::jsonb)) = 0 or exists (select 1 from jsonb_array_elements(coalesce(source->'accepted_from', '[]'::jsonb)) af where af->>'recipe' = m->>'recipe' and af->>'step' = m->>'step'))) as proven from d), g as (select e.*, case when accepted and not proven then coalesce((select t0.state from things t0 where t0.id = $8::text), 'working') else st end as state, case when accepted and not proven then jsonb_build_object('refused', format('State %s refused, so the thing keeps its state (working when new): a final state needs facts.made_by_run {run, recipe, step, output_identity} naming a completed run (wf_runs) of one of %s whose output identity is %s; given %s.', st, coalesce((select string_agg((af->>'recipe') || ' step ' || (af->>'step'), ', ') from jsonb_array_elements(coalesce(source->'accepted_from', '[]'::jsonb)) af), 'any recipe'), coalesce(identity, 'none'), coalesce(m::text, 'none'))) else '{}'::jsonb end || case when route = 'move' then jsonb_build_object('former_name', x->>'name') else '{}'::jsonb end as facts_add from e), cur as (select t.facts, t.set_by, t.identity from things t where t.id = $8::text), c as (select g.*, (x->'facts') || facts_add as new_facts, jsonb_strip_nulls(jsonb_build_object('title', $9::text, 'identity', coalesce(g.identity, (select identity from cur)), 'state', g.state)) || jsonb_build_object('facts', (coalesce((select facts from cur), '{}'::jsonb) - 'version_pending') || (x->'facts') || facts_add, 'set_by', coalesce((select set_by from cur), '{}'::jsonb) || coalesce(nullif($11::text, 'null')::jsonb, '{}'::jsonb)) as content from g), w as (insert into things (id, kind, title, identity, facts, set_by, state, made_by) select $8::text, $2::text, $9::text, c.identity, c.new_facts, coalesce(nullif($11::text, 'null')::jsonb, '{}'::jsonb), c.state, $12::text from c where c.route in ('row', 'place', 'move') on conflict (id) do update set title = excluded.title, identity = coalesce(excluded.identity, things.identity), facts = things.facts || excluded.facts || coalesce((select jsonb_build_object('supersedes', jsonb_agg(s.x order by s.o)) from (select e.x, min(e.o) as o from jsonb_array_elements_text(case jsonb_typeof(things.facts->'supersedes') when 'array' then things.facts->'supersedes' when 'string' then jsonb_build_array(things.facts->'supersedes') else '[]'::jsonb end || case jsonb_typeof(excluded.facts->'supersedes') when 'array' then excluded.facts->'supersedes' when 'string' then jsonb_build_array(excluded.facts->'supersedes') else '[]'::jsonb end || case when things.identity is not null and excluded.identity is not null and things.identity <> excluded.identity then jsonb_build_array(things.identity) else '[]'::jsonb end) with ordinality as e(x, o) where e.x is distinct from coalesce(excluded.identity, things.identity) group by e.x) s having count(*) > 0), '{}'::jsonb), set_by = things.set_by || excluded.set_by, state = excluded.state, changed_at = now() returning id, identity, state, facts, set_by), lk as (insert into thing_links (from_ref, relation, to_ref, made_by) select $8::text, l->>'relation', l->>'to', $12::text from jsonb_array_elements(case when jsonb_typeof(nullif($13::text, 'null')::jsonb) = 'array' then $13::text::jsonb else '[]'::jsonb end) l where exists (select 1 from w) on conflict do nothing returning 1) select (select case when not (w.facts @> coalesce(c.x->'facts', '{}'::jsonb) and w.set_by @> coalesce(nullif($11::text, 'null')::jsonb, '{}'::jsonb)) then ('workflow:keep-a-thing did not keep what it was given, so nothing is kept: ' || left(format('given facts %s set_by %s, stored facts %s set_by %s', coalesce(c.x->'facts', '{}'::jsonb), coalesce(nullif($11::text, 'null')::jsonb, '{}'::jsonb), w.facts, w.set_by), 1500))::int end from w) as kept_as_given_or_refused, (select id from w) as id, (select identity from w) as identity, coalesce((select state from w), c.state) as state, (select count(*) from thing_links where from_ref = $8::text) + (select count(*) from lk) as links, c.route, c.name, c.clash_name, c.database, c.tbl, c.source->>'writer' as writer, c.why, c.versioned, c.facts_add, case when c.route in ('refuse', 'delegate', 'move') then c.route when c.route = 'dry' then 'answer' when c.versioned and (c.accepted or c.x->'facts' ? 'version_ref' or exists (select 1 from ref_heads h where h.thing = $8::text)) then 'record' else 'answer' end as next, jsonb_build_array(jsonb_build_object('database', $7::text, 'thing', $8::text, 'kind', $2::text, 'by', $12::text, 'content', c.content) || case when c.x->'facts' ? 'version_ref' then jsonb_build_object('ref', c.x->'facts'->'version_ref') else '{}'::jsonb end || case when c.x->'facts' ? 'version_parent' then jsonb_build_object('parent', c.x->'facts'->'version_parent') else '{}'::jsonb end || case when c.x->'facts' ? 'version_note' then jsonb_build_object('note', c.x->'facts'->'version_note') else '{}'::jsonb end || case when c.x->'facts' ? 'version_set' then jsonb_build_object('set', c.x->'facts'->'version_set') else '{}'::jsonb end || case when c.x->'facts' ? 'version_expected' then jsonb_build_object('expected', c.x->'facts'->'version_expected') else '{}'::jsonb end || case when c.x->'facts' ? 'version_run' then jsonb_build_object('run', c.x->'facts'->'version_run') else '{}'::jsonb end) as one, jsonb_build_array(jsonb_build_object('from', c.x->>'name', 'to', c.name)) as moves, jsonb_build_array(jsonb_build_object('from', c.x->>'name', 'to', c.clash_name)) as clash_moves from c",
+                "params": [
+                  {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "agency",
+                      "from": "steps",
+                      "path": "output.rows.0.rows"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.stringify",
+                        "args": {
+                          "format": "json"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "input",
+                      "path": "kind"
+                    }
+                  },
+                  {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "input",
+                      "path": "facts"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.stringify",
+                        "args": {
+                          "format": "json"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "literal",
+                      "value": null
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.coalesce",
+                        "args": {
+                          "values": [
+                            {
+                              "$kind": "binding",
+                              "select": {
+                                "key": "send",
+                                "from": "steps",
+                                "path": "output.name"
+                              }
+                            },
+                            {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "input",
+                                "path": "name"
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "input",
+                      "path": "owner"
+                    }
+                  },
+                  {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "input",
+                      "path": "dry_run"
+                    }
+                  },
+                  {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "input",
+                      "path": "owner_database"
+                    }
+                  },
+                  {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "input",
+                      "path": "id"
+                    }
+                  },
+                  {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "input",
+                      "path": "title"
+                    }
+                  },
+                  {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "input",
+                      "path": "state"
+                    }
+                  },
+                  {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "input",
+                      "path": "set_by"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.stringify",
+                        "args": {
+                          "format": "json"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "input",
+                      "path": "made_by"
+                    }
+                  },
+                  {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "input",
+                      "path": "links"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.stringify",
+                        "args": {
+                          "format": "json"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "agency",
+                      "from": "steps",
+                      "path": "output.rows.0.run_completed"
+                    }
+                  },
+                  {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "literal",
+                      "value": null
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.coalesce",
+                        "args": {
+                          "values": [
+                            {
+                              "$kind": "binding",
+                              "select": {
+                                "key": "send",
+                                "from": "steps",
+                                "path": "output.identity"
+                              }
+                            },
+                            {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "input",
+                                "path": "identity"
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "recorded",
+        "kind": "ask",
+        "config": {
+          "name": "tool:run-sql-in-my-database",
+          "input": {
+            "then": "commit",
+            "database": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "owner_database"
+              }
+            },
+            "statements": [
+              {
+                "sql": "with o as (select coalesce(($1::text::jsonb)->0, 'null'::jsonb) as o), j as (select not (o ? 'tolerated_error') and coalesce(o->'result'->>'status', o->'result'->'result'->>'status', o->>'status') in ('done', 'same') as ok, coalesce(o->'result'->>'version', o->'result'->'result'->>'version', o->>'version') as version, left(coalesce(o->'tolerated_error'->>'error', (o->>'status') || ': ' || (o->>'why'), o::text), 400) as err from o), u as (update things t set facts = case when j.ok then t.facts - 'version_pending' else t.facts || jsonb_build_object('version_pending', j.err) end from j where t.id = $2::text and (not j.ok or t.facts ? 'version_pending') returning 1) select j.ok, j.version, (select count(*) from u) as updated, case when j.ok then '[]'::jsonb else jsonb_build_array(jsonb_build_object('what', 'version', 'why', 'the row is kept but its version could not be recorded: ' || j.err)) end as pending from j",
+                "params": [
+                  {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "record",
+                      "from": "steps",
+                      "path": "output"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.stringify",
+                        "args": {
+                          "format": "json"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "input",
+                      "path": "id"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "to": "send-choice",
+        "from": "agency",
+        "kind": "on_result",
+        "config": {
+          "$kind": "binding",
+          "select": {
+            "from": "input",
+            "path": "output.rows.0.known"
+          }
+        }
+      },
+      {
+        "to": "refuse",
+        "from": "agency",
+        "kind": "on_result",
+        "config": {
+          "$kind": "binding",
+          "select": {
+            "from": "input",
+            "path": "output.rows.0.known"
+          },
+          "transform": [
+            {
+              "op": "op:core.not"
+            }
+          ]
+        }
+      },
+      {
+        "to": "keep",
+        "from": "send",
+        "kind": "always"
+      },
+      {
+        "to": "refuse",
+        "from": "keep",
+        "kind": "on_result",
+        "config": {
+          "$kind": "binding",
+          "select": {
+            "from": "input",
+            "path": "output.rows.0.rows.0.next"
+          },
+          "transform": [
+            {
+              "op": "op:core.eq",
+              "args": {
+                "value": "refuse"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "to": "check-work-place",
+        "from": "keep",
+        "kind": "on_result",
+        "config": {
+          "$kind": "binding",
+          "select": {
+            "from": "input",
+            "path": "output.rows.0.rows.0.next"
+          },
+          "transform": [
+            {
+              "op": "op:core.eq",
+              "args": {
+                "value": "answer"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "to": "delegate-to-writer",
+        "from": "keep",
+        "kind": "on_result",
+        "config": {
+          "$kind": "binding",
+          "select": {
+            "from": "input",
+            "path": "output.rows.0.rows.0.next"
+          },
+          "transform": [
+            {
+              "op": "op:core.eq",
+              "args": {
+                "value": "delegate"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "to": "move-name",
+        "from": "keep",
+        "kind": "on_result",
+        "config": {
+          "$kind": "binding",
+          "select": {
+            "from": "input",
+            "path": "output.rows.0.rows.0.next"
+          },
+          "transform": [
+            {
+              "op": "op:core.eq",
+              "args": {
+                "value": "move"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "to": "record",
+        "from": "keep",
+        "kind": "on_result",
+        "config": {
+          "$kind": "binding",
+          "select": {
+            "from": "input",
+            "path": "output.rows.0.rows.0.next"
+          },
+          "transform": [
+            {
+              "op": "op:core.eq",
+              "args": {
+                "value": "record"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "to": "write-refused",
+        "from": "keep",
+        "kind": "on_result",
+        "config": {
+          "$kind": "binding",
+          "select": {
+            "from": "input",
+            "path": "output.refused"
+          },
+          "transform": [
+            {
+              "op": "op:core.eq",
+              "args": {
+                "value": 0
+              }
+            },
+            {
+              "op": "op:core.not"
+            }
+          ]
+        }
+      },
+      {
+        "to": "delegate-links",
+        "from": "delegate-to-writer",
+        "kind": "always"
+      },
+      {
+        "to": "check-work-place",
+        "from": "delegate-links",
+        "kind": "always"
+      },
+      {
+        "to": "after-move",
+        "from": "move-name",
+        "kind": "always"
+      },
+      {
+        "to": "record",
+        "from": "after-move",
+        "kind": "on_result",
+        "config": {
+          "$kind": "binding",
+          "select": {
+            "from": "input",
+            "path": "output.rows.0.outcome"
+          },
+          "transform": [
+            {
+              "op": "op:core.eq",
+              "args": {
+                "value": "moved-record"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "to": "check-work-place",
+        "from": "after-move",
+        "kind": "on_result",
+        "config": {
+          "$kind": "binding",
+          "select": {
+            "from": "input",
+            "path": "output.rows.0.outcome"
+          },
+          "transform": [
+            {
+              "op": "op:core.eq",
+              "args": {
+                "value": "moved-done"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "to": "move-clash",
+        "from": "after-move",
+        "kind": "on_result",
+        "config": {
+          "$kind": "binding",
+          "select": {
+            "from": "input",
+            "path": "output.rows.0.outcome"
+          },
+          "transform": [
+            {
+              "op": "op:core.eq",
+              "args": {
+                "value": "clash"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "to": "move-refused",
+        "from": "after-move",
+        "kind": "on_result",
+        "config": {
+          "$kind": "binding",
+          "select": {
+            "from": "input",
+            "path": "output.rows.0.outcome"
+          },
+          "transform": [
+            {
+              "op": "op:core.eq",
+              "args": {
+                "value": "failed"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "to": "after-clash",
+        "from": "move-clash",
+        "kind": "always"
+      },
+      {
+        "to": "record",
+        "from": "after-clash",
+        "kind": "on_result",
+        "config": {
+          "$kind": "binding",
+          "select": {
+            "from": "input",
+            "path": "output.rows.0.outcome"
+          },
+          "transform": [
+            {
+              "op": "op:core.eq",
+              "args": {
+                "value": "moved-record"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "to": "check-work-place",
+        "from": "after-clash",
+        "kind": "on_result",
+        "config": {
+          "$kind": "binding",
+          "select": {
+            "from": "input",
+            "path": "output.rows.0.outcome"
+          },
+          "transform": [
+            {
+              "op": "op:core.eq",
+              "args": {
+                "value": "moved-done"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "to": "move-refused",
+        "from": "after-clash",
+        "kind": "on_result",
+        "config": {
+          "$kind": "binding",
+          "select": {
+            "from": "input",
+            "path": "output.rows.0.outcome"
+          },
+          "transform": [
+            {
+              "op": "op:core.eq",
+              "args": {
+                "value": "failed"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "to": "check-work-place",
+        "from": "record",
+        "kind": "on_result",
+        "config": {
+          "$kind": "binding",
+          "select": {
+            "from": "input",
+            "path": "output"
+          },
+          "transform": [
+            {
+              "op": "op:core.stringify",
+              "args": {
+                "format": "json"
+              }
+            },
+            {
+              "op": "op:core.contains",
+              "args": {
+                "value": "\"ok\":true"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "to": "recorded",
+        "from": "record",
+        "kind": "on_result",
+        "config": {
+          "$kind": "binding",
+          "select": {
+            "from": "input",
+            "path": "output"
+          },
+          "transform": [
+            {
+              "op": "op:core.stringify",
+              "args": {
+                "format": "json"
+              }
+            },
+            {
+              "op": "op:core.contains",
+              "args": {
+                "value": "\"ok\":true"
+              }
+            },
+            {
+              "op": "op:core.not"
+            }
+          ]
+        }
+      },
+      {
+        "to": "check-work-place",
+        "from": "recorded",
+        "kind": "always"
+      },
+      {
+        "to": "send",
+        "from": "send-choice",
+        "kind": "on_result",
+        "config": {
+          "$kind": "binding",
+          "select": {
+            "from": "input",
+            "path": "output.needed"
+          }
+        }
+      },
+      {
+        "to": "keep",
+        "from": "send-choice",
+        "kind": "on_result",
+        "config": {
+          "$kind": "binding",
+          "select": {
+            "from": "input",
+            "path": "output.needed"
+          },
+          "transform": [
+            {
+              "op": "op:core.not"
+            }
+          ]
+        }
+      },
+      {
+        "to": "answer",
+        "from": "check-work-place",
+        "kind": "always"
+      }
+    ]
+  }
+}

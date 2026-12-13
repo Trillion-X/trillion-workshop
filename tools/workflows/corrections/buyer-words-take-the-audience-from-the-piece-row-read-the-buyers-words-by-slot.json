@@ -1,0 +1,206 @@
+{
+  "version": 1,
+  "recipe": "workflow:read-the-buyers-words-by-slot",
+  "source_key": "buyer_words_audience_from_the_piece_row",
+  "why": "grade_rule:an-edit-reads-what-it-needs-from-the-piece-row (Brian, Dec 8 2026): a piece row names who it is for in facts.audience, but the buyer-words read took the audience only from the start input, a site, or the one audience a store holds. A checks run that named none stopped at its first step (run 1796967029-26566564901000, Dec 10 2026 11:30 PM CST). The audience now comes from the start input first, then the facts.audience of the piece row the caller names, then the site, then the one audience the store holds.",
+  "steps": [
+    {
+      "step": "read",
+      "original_step_sha256": "fab203c86686d4ce2d3732484484e98ea19cc89bf785c92d524a78cf43dbe292",
+      "corrected_step_sha256": "448e1a2b3c777a6b5b0cb90bc33d20d0f9f5c4f959320130b4405f7d07241267",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "sql"
+          ],
+          "text_before": "nullif($1::text, ''),\n",
+          "text_after": "nullif($1::text, ''),\n    (select nullif(p.facts->>'audience', '') from things p where p.id = nullif($4::text, '')),\n"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "params"
+          ],
+          "value_before": [
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "literal",
+                "value": null
+              },
+              "transform": [
+                {
+                  "op": "op:core.coalesce",
+                  "args": {
+                    "values": [
+                      {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "input",
+                          "path": "audience"
+                        }
+                      },
+                      ""
+                    ]
+                  }
+                }
+              ],
+              "resolve_nested_bindings": true
+            },
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "literal",
+                "value": null
+              },
+              "transform": [
+                {
+                  "op": "op:core.coalesce",
+                  "args": {
+                    "values": [
+                      {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "input",
+                          "path": "site"
+                        }
+                      },
+                      ""
+                    ]
+                  }
+                }
+              ],
+              "resolve_nested_bindings": true
+            },
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "slots"
+              },
+              "transform": [
+                {
+                  "op": "op:core.stringify",
+                  "args": {
+                    "format": "json"
+                  }
+                }
+              ]
+            }
+          ],
+          "value_after": [
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "literal",
+                "value": null
+              },
+              "transform": [
+                {
+                  "op": "op:core.coalesce",
+                  "args": {
+                    "values": [
+                      {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "input",
+                          "path": "audience"
+                        }
+                      },
+                      ""
+                    ]
+                  }
+                }
+              ],
+              "resolve_nested_bindings": true
+            },
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "literal",
+                "value": null
+              },
+              "transform": [
+                {
+                  "op": "op:core.coalesce",
+                  "args": {
+                    "values": [
+                      {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "input",
+                          "path": "site"
+                        }
+                      },
+                      ""
+                    ]
+                  }
+                }
+              ],
+              "resolve_nested_bindings": true
+            },
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "slots"
+              },
+              "transform": [
+                {
+                  "op": "op:core.stringify",
+                  "args": {
+                    "format": "json"
+                  }
+                }
+              ]
+            },
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "literal",
+                "value": null
+              },
+              "transform": [
+                {
+                  "op": "op:core.coalesce",
+                  "args": {
+                    "values": [
+                      {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "input",
+                          "path": "piece"
+                        }
+                      },
+                      ""
+                    ]
+                  }
+                }
+              ],
+              "resolve_nested_bindings": true
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "input_schema": {
+    "original_sha256": "075ef0903d51243fa00b7df363570c6ef18b147bfd37522f7e2b8df4d070dcb6",
+    "corrected_sha256": "470cc71dc3346e7a6016b396e47dacbebe292dc7d0048f64d9ae291da8dfb04e",
+    "changes": [
+      {
+        "path": [
+          "properties",
+          "piece"
+        ],
+        "value_after": {
+          "type": "string",
+          "description": "The piece the words are for (its things id). Its facts.audience names the buyer when audience is not given."
+        }
+      }
+    ]
+  }
+}
