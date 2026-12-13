@@ -54,6 +54,7 @@
 import { randomBytes } from 'node:crypto';
 import { readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { checkServerIdentity } from 'node:tls';
 import { throughProxy } from './through-the-run-proxy.mjs';
 
 // The descriptors a one-run process is handed its values on (the row's invoke.key items).
@@ -268,6 +269,7 @@ const writesOf = (name, writes) => {
 // The request's two shapes: { sql, params? } and { recipe }. Anything else is refused with its reason.
 export function shapeOf(input) {
   const asked = input !== null && typeof input === 'object' && !Array.isArray(input) ? input : {};
+  tlsModeOf(asked.tls);
   // The names the request gives are text. An object or a number is refused in plain words, not read as absent; null is absent (a workflow binds an input not given as null).
   for (const name of ['credential_name', 'role_credential_name', 'value_credential_name', 'database']) {
     if (asked[name] !== undefined && asked[name] !== null && typeof asked[name] !== 'string') throw new Error(`${name} must be a name, as text.`);
@@ -529,7 +531,7 @@ export async function runSql({ connection, roleConnection = '', ticket = '', hel
   if (cause !== undefined && cause !== null && (typeof cause !== 'string' || !/^[A-Za-z0-9_-]+[.][0-9a-f]{64}$/.test(cause))) {
     throw new Error("The engine's task does not carry an opaque write tag.");
   }
-  const client = await connect(connection, timeLimitOf(input.statement_timeout_ms, usedMs), fallbackNameOf(input));
+  const client = await connect(connection, timeLimitOf(input.statement_timeout_ms, usedMs), fallbackNameOf(input), tlsModeOf(input.tls));
   try {
     if (shape.kind === 'sql' && ticket) return await runUnderTicket(client, shape, ticket, cause);
     if (shape.kind === 'statements') return await runInOneTransaction(client, shape, ticket, cause);
@@ -622,8 +624,8 @@ export const fallbackNameOf = input => {
   return held === undefined ? undefined : held.replace(/[^\x21-\x7e]/g, '').slice(0, 63);
 };
 
-export async function connectTo(connection, timeLimit, fallbackName = undefined) {
-  const client = await openClient(connection, fallbackName);
+export async function connectTo(connection, timeLimit, fallbackName = undefined, tls = undefined) {
+  const client = await openClient(connection, fallbackName, tls);
   try {
     await endStatementsBy(client, timeLimit);
   } catch (error) {
@@ -636,11 +638,45 @@ export async function connectTo(connection, timeLimit, fallbackName = undefined)
 /** The connection's client, connected and holding no time limit of a call yet. A run the engine sandboxes reaches its database
  * by address through the run's own proxy (through-the-run-proxy.mjs). The driver is loaded only to connect, so a computer's
  * render (prepare-a-database-unit.mjs) reads this file's recipe plan where no driver is installed. */
-export async function openClient(connection, fallbackName = undefined) {
+// A caller may strengthen a held connection's transport, never disable verification or change its destination.
+// null is absent for workflow-bound optional inputs, as it is for the request's other optional names.
+export const tlsModeOf = tls => {
+  if (tls === undefined || tls === null) return undefined;
+  if (tls !== 'verify-full') throw new Error('tls must be verify-full, or left out to use the held connection settings.');
+  return tls;
+};
+
+export async function openClient(connection, fallbackName = undefined, tls = undefined) {
+  const mode = tlsModeOf(tls);
   const proxy = process.env.HTTPS_PROXY;
   const { default: pg } = await import('pg');
-  const client = new pg.Client({ connectionString: connection, keepAlive: true, keepAliveInitialDelayMillis: 30000, ...(fallbackName ? { fallback_application_name: fallbackName } : {}),
-    ...(proxy ? { stream: throughProxy(proxy) } : {}) });
+  const common = { keepAlive: true, keepAliveInitialDelayMillis: 30000, ...(fallbackName ? { fallback_application_name: fallbackName } : {}),
+    ...(proxy ? { stream: throughProxy(proxy) } : {}) };
+  let options = { connectionString: connection, ...common };
+  if (mode) {
+    let named;
+    try { named = new URL(connection); } catch { /* Refuse without including the held input in the error. */ }
+    if (!named || !['postgres:', 'postgresql:'].includes(named.protocol) || !(named.hostname || named.searchParams.get('host'))) {
+      throw new Error('verify-full needs the held connection to name its network host; no destination is inferred.');
+    }
+    // pg reparses connectionString after applying constructor options, which can replace ssl. Parse once using its own
+    // pinned parser, then set the stricter options on that parsed configuration. The held value stays unchanged.
+    const { parseIntoClientConfig } = await import('pg-connection-string');
+    const parsed = parseIntoClientConfig(connection);
+    if (typeof parsed.host !== 'string' || parsed.host === '' || parsed.host.startsWith('/')) {
+      throw new Error('verify-full needs the held connection to name its network host; no destination is inferred.');
+    }
+    const ssl = parsed.ssl && typeof parsed.ssl === 'object' ? { ...parsed.ssl } : {};
+    // The parser loads these files before sslmode=disable replaces ssl with false. Preserve any TLS credentials/trust
+    // the held connection already names when this call strengthens that mode; the request cannot name a new file.
+    for (const [field, option] of [['sslrootcert', 'ca'], ['sslcert', 'cert'], ['sslkey', 'key']]) {
+      if (parsed[field] && ssl[option] === undefined) ssl[option] = readFileSync(parsed[field], 'utf8');
+    }
+    // A query parameter with this name must not make pg parse another string over the verified options.
+    delete parsed.connectionString;
+    options = { ...parsed, ...common, ssl: { ...ssl, rejectUnauthorized: true, checkServerIdentity } };
+  }
+  const client = new pg.Client(options);
   await client.connect();
   return client;
 }

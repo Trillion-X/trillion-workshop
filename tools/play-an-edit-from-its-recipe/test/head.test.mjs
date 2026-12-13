@@ -902,6 +902,7 @@ test('a piece\'s making as task-page data: the content run with its stages, the 
         statuses: [{ name: 'Done', mark: 'done', tone: null, counts_as_done: true, closed: true, place: 1 }],
       } }];
     }
+    if (sql.startsWith('with scoped_tasks')) return [{ data: { tasks: [] } }];
     if (/from seeds/.test(sql)) return [{ id: 'review:abc12345', words: 'slow the swing here', at: '2026-12-11T20:00:00Z' }];
     throw new Error(`unexpected ${sql}`);
   };
@@ -918,14 +919,19 @@ test('a piece\'s making as task-page data: the content run with its stages, the 
   assert.ok(data.tasks.every(task => data.changes.some(change => change.task === task.id)), 'every task is made by a change, so both views draw it');
   assert.ok(data.tasks.every(task => task.parent === null || byId.has(task.parent)), 'every parent is in the tree');
   assert.deepEqual(data.changes.map(change => change.at), [...data.changes.map(change => change.at)].sort());
-  assert.deepEqual(asked, ['ethos', 'ethos', 'ethos', 'runs', 'runs'], 'each database is read in its own turn, the runs database once for all its rows');
-  assert.deepEqual((await stagesOf({ database: 'ethos', piece: 'p', version: hex('b') }, ask)).tasks, [], 'with no runs database there is nothing to draw');
+  assert.deepEqual(asked, ['ethos', 'ethos', 'ethos', 'runs', 'runs', 'runs'], 'each database is read in its own turn; scoped tasks are read after the permitted runs');
+  const readCount = asked.length;
+  const unavailable = await stagesOf({ database: 'ethos', piece: 'p', version: hex('b') }, ask);
+  assert.deepEqual(unavailable.tasks, []);
+  assert.match(unavailable.unread[0].error, /workflow progress source has not been configured/);
+  assert.equal(asked.length, readCount, 'a missing runs owner is reported without guessing or reading another database');
 });
 
 test('a runs database whose wf_runs keeps no piece yet is read by the runs\' requests alone, learnt once', async () => {
   const sent = [];
   const ask = async (database, sql) => {
     if (database === 'ethos') return /from versions v where v.thing/.test(sql) ? [{ id: hex('b'), piece_id: 'thing:ethos:piece:p', note: {}, made_at: '2026-12-11T18:00:00Z' }] : [];
+    if (sql.startsWith('with scoped_tasks')) return [{ data: { tasks: [] } }];
     sent.push(sql);
     if (/from wf_runs where piece in/.test(sql)) throw new Error('old-runs could not be read: column "piece" does not exist');
     return [{ data: { runs: [
