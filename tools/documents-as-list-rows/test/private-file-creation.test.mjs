@@ -10,7 +10,7 @@ import { changeDocumentRows } from '../read-data/rows.mjs';
 import { folderFiles } from '../read-data/folder-files.mjs';
 import { documentRowSources } from '../read-data/document-properties.mjs';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
-import { createPrivateEvidence, readPrivateQualification, reconcileAttempt, requireFreshDestinations, SOURCE_FILES, verifyNativeSource } from './private-file-staging.native.mjs';
+import { createPrivateEvidence, readPrivateQualification, reconcileAttempt, stageReviewedInputs, SOURCE_FILES, verifyNativeSource } from './private-file-staging.native.mjs';
 
 const scratch = () => tempFolder(join(tmpdir(), 'private-document-creation-'));
 const selected = (root, path = '/new.json') => ({ root, paths: [path], text_extensions: ['json'] });
@@ -184,10 +184,42 @@ test('a dangling second destination is refused before either private publication
   const root = scratch();
   const first = join(root, 'first.json'), second = join(root, 'second.json');
   await symlink(join(root, 'missing-target.json'), second);
-  let reachedWriter = false;
-  assert.throws(() => { requireFreshDestinations([{ to: first }, { to: second }]); reachedWriter = true; });
-  assert.equal(reachedWriter, false); await absent(first);
+  const bytes = Buffer.from('{"fixture":true}\n');
+  const inputs = [];
+  for (const [index, to] of [first, second].entries()) {
+    const from = join(root, `source-${index}.json`); await writeFile(from, bytes);
+    inputs.push({ from, to, bytes: bytes.length, identity: makeHashCodeHexFromBytes(bytes) });
+  }
+  let writerCalls = 0;
+  await assert.rejects(stageReviewedInputs(inputs, {}, () => {}, makeHashCodeHexFromBytes, (...args) => {
+    writerCalls += 1; return changeDocumentRows(...args);
+  }));
+  assert.equal(writerCalls, 0); await absent(first);
   assert.ok((await lstat(second)).isSymbolicLink());
+});
+
+test('the same native staging flow publishes two exact private fixtures and preserves both original files', async () => {
+  const root = scratch(); const inputs = [];
+  for (let index = 0; index < 2; index += 1) {
+    const bytes = Buffer.from(JSON.stringify({ fixture: index }) + '\n');
+    const from = join(root, `source-${index}.json`), to = join(root, `private-${index}.json`);
+    await writeFile(from, bytes, { mode: 0o644 });
+    inputs.push({ from, to, bytes: bytes.length, identity: makeHashCodeHexFromBytes(bytes) });
+  }
+  const report = {}, snapshots = [];
+  let writerCalls = 0;
+  await stageReviewedInputs(inputs, report, () => snapshots.push(JSON.parse(JSON.stringify(report))), makeHashCodeHexFromBytes, (...args) => {
+    writerCalls += 1; return changeDocumentRows(...args);
+  });
+  assert.equal(writerCalls, 2); assert.equal(report.state, 'staged');
+  assert.ok(report.attempts.every(row => row.state === 'verified' && row.owner_returned && row.original_unchanged));
+  assert.equal(snapshots.filter(row => row.attempts.some(one => one.state === 'publish_attempted')).length, 2);
+  for (const input of inputs) {
+    assert.equal(makeHashCodeHexFromBytes(await readFile(input.to)), input.identity);
+    assert.equal(makeHashCodeHexFromBytes(await readFile(input.from)), input.identity);
+    assert.equal((await lstat(input.to)).mode & 0o777, 0o600);
+    assert.equal((await lstat(input.from)).mode & 0o777, 0o644);
+  }
 });
 
 test('termination of an owned disposable child during a report update retains the complete synced publish-attempt snapshot', async () => {

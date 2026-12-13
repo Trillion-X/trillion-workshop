@@ -86,6 +86,44 @@ const attemptCounts = (attempts = []) => ({ attempted_count: attempts.length,
   published_unverified_count: attempts.filter(row => row.state === 'published_not_verified').length,
   unresolved_count: attempts.filter(row => ['publish_attempted', 'inspection_unavailable', 'destination_differs'].includes(row.state)).length });
 
+export async function stageReviewedInputs(inputs, report, save, identityOf, changeRows) {
+  requireFreshDestinations(inputs);
+  const ready = [];
+  for (const input of inputs) {
+    const handle = await open(input.from, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+    let bytes, facts;
+    try {
+      facts = await handle.stat();
+      assert.ok(facts.isFile()); assert.equal(facts.uid, process.getuid()); assert.equal(facts.size, input.bytes);
+      bytes = await handle.readFile();
+    } finally { await handle.close(); }
+    assert.equal(bytes.length, input.bytes); assert.equal(identityOf(bytes), input.identity);
+    const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+    assert.ok(Buffer.from(text, 'utf8').equals(bytes), 'Source must preserve exact UTF-8 bytes.');
+    ready.push({ input, text, bytes, original: { uid: facts.uid, mode_octal: (facts.mode & 0o777).toString(8), ino: facts.ino } });
+  }
+  report.attempts = []; report.state = 'qualified_inputs'; save();
+  for (const { input, text, bytes, original } of ready) {
+    const attempt = { source: input.from, destination: input.to, identity: input.identity, bytes: input.bytes, state: 'publish_attempted', owner_returned: false };
+    report.attempts.push(attempt); save();
+    const id = '/' + basename(input.to);
+    const changed = await changeRows({ root: dirname(input.to), paths: [id], text_extensions: ['json'],
+      rows: [{ id, text, if_identity: null, private_file: true }] });
+    attempt.owner_returned = true;
+    const fresh = lstatSync(input.to); const readback = readFileSync(input.to);
+    assert.ok(fresh.isFile() && !fresh.isSymbolicLink()); assert.equal(fresh.uid, process.getuid());
+    assert.equal(fresh.mode & 0o777, 0o600); assert.ok(readback.equals(bytes), 'Fresh private bytes differ.');
+    assert.equal(changed.kept.length, 1); assert.equal(changed.kept[0].identity, input.identity);
+    const oldAfter = lstatSync(input.from);
+    assert.equal(oldAfter.ino, original.ino); assert.equal(oldAfter.uid, original.uid);
+    assert.equal((oldAfter.mode & 0o777).toString(8), original.mode_octal);
+    assert.equal(identityOf(readFileSync(input.from)), input.identity);
+    Object.assign(attempt, { state: 'verified', uid: fresh.uid, mode_octal: (fresh.mode & 0o777).toString(8), original, original_unchanged: true });
+    save();
+  }
+  report.state = 'staged';
+}
+
 export const SOURCE_FILES = [
   'tools/documents-as-list-rows/read-data/folder-files.mjs',
   'tools/documents-as-list-rows/read-data/document-properties.mjs',
@@ -159,7 +197,7 @@ export async function runNative(args = process.argv.slice(2)) {
         passed: Number(run.stdout?.match(/^# pass (\d+)$/m)?.[1] ?? 0),
         failed: Number(run.stdout?.match(/^# fail (\d+)$/m)?.[1] ?? -1) };
       assert.equal(run.status, 0); assert.equal(run.signal, null); assert.equal(run.error, undefined);
-      assert.equal(report.tests.count, 58); assert.equal(report.tests.passed, 58); assert.equal(report.tests.failed, 0);
+      assert.equal(report.tests.count, 59); assert.equal(report.tests.passed, 59); assert.equal(report.tests.failed, 0);
       report.state = 'qualified';
     } else {
       const qualification = readPrivateQualification(evidence.folder);
@@ -171,41 +209,7 @@ export async function runNative(args = process.argv.slice(2)) {
         { from: '/tmp/ws3-private-composed-adoption-b5a173c1552e9089.json', to: '/tmp/ws3-private-composed-adoption-owner-only-b5a173c1552e9089.json',
           identity: '1f:b5a173c1552e9089a13231cf9ce74d7b338e40b5c082470547e08ff3cbb9df67', bytes: 288355 },
       ];
-      const ready = [];
-      for (const input of inputs) {
-        assert.ok(!existsSync(input.to), 'Fresh private destination already exists; reconcile before another operation.');
-        const handle = await open(input.from, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
-        let bytes, facts;
-        try {
-          facts = await handle.stat();
-          assert.ok(facts.isFile()); assert.equal(facts.uid, process.getuid()); assert.equal(facts.size, input.bytes);
-          bytes = await handle.readFile();
-        } finally { await handle.close(); }
-        assert.equal(bytes.length, input.bytes); assert.equal(makeHashCodeHexFromBytes(bytes), input.identity);
-        const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
-        assert.ok(Buffer.from(text, 'utf8').equals(bytes), 'Source must preserve exact UTF-8 bytes.');
-        ready.push({ input, text, bytes, original: { uid: facts.uid, mode_octal: (facts.mode & 0o777).toString(8), ino: facts.ino } });
-      }
-      report.attempts = []; report.state = 'qualified_inputs'; save();
-      for (const { input, text, bytes, original } of ready) {
-        const attempt = { source: input.from, destination: input.to, identity: input.identity, bytes: input.bytes, state: 'publish_attempted', owner_returned: false };
-        report.attempts.push(attempt); save();
-        const id = '/' + basename(input.to);
-        const changed = await changeDocumentRows({ root: dirname(input.to), paths: [id], text_extensions: ['json'],
-          rows: [{ id, text, if_identity: null, private_file: true }] });
-        attempt.owner_returned = true;
-        const fresh = lstatSync(input.to); const readback = readFileSync(input.to);
-        assert.ok(fresh.isFile() && !fresh.isSymbolicLink()); assert.equal(fresh.uid, process.getuid());
-        assert.equal(fresh.mode & 0o777, 0o600); assert.ok(readback.equals(bytes), 'Fresh private bytes differ.');
-        assert.equal(changed.kept.length, 1); assert.equal(changed.kept[0].identity, input.identity);
-        const oldAfter = lstatSync(input.from);
-        assert.equal(oldAfter.ino, original.ino); assert.equal(oldAfter.uid, original.uid);
-        assert.equal((oldAfter.mode & 0o777).toString(8), original.mode_octal);
-        assert.equal(makeHashCodeHexFromBytes(readFileSync(input.from)), input.identity);
-        Object.assign(attempt, { state: 'verified', uid: fresh.uid, mode_octal: (fresh.mode & 0o777).toString(8), original, original_unchanged: true });
-        save();
-      }
-      report.state = 'staged';
+      await stageReviewedInputs(inputs, report, save, makeHashCodeHexFromBytes, changeDocumentRows);
     }
     report.finished_at = new Date().toISOString(); save();
     process.stdout.write(JSON.stringify({ state: report.state, source_commit: commit, report: reportPath,
