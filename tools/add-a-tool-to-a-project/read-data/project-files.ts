@@ -259,7 +259,7 @@ export function missingTargets(files: Fetched['files'], source: string, held: (f
       const manifestText = (candidate: string) => manifestFiles.get(candidate)?.toString('utf8');
       const inherited = omittedWorkspaceManifest(file, bytes.toString('utf8'), sourcePaths, manifestText, sourceManifestText);
       if (inherited !== undefined) missing.push({file,request:posix.relative(posix.dirname(file),inherited),target:posix.join(source,inherited)});
-      for (const target of implicitBuildTargetsIn(file, bytes.toString('utf8'), sourcePaths, manifestText)) {
+      for (const target of implicitBuildTargetsIn(file, bytes.toString('utf8'), sourcePaths, manifestText, sourceManifestText)) {
         if (!selected.has(target)) missing.push({file,request:posix.relative(posix.dirname(file),target),target:posix.join(source,target)});
       }
     }
