@@ -231,10 +231,10 @@ class AudioClockTests(unittest.TestCase):
         np.testing.assert_array_equal(decoded(self.output, 's32le', '<i4'), wanted)
 
     def test_timestamp_gap_refuses_before_publishing_a_copy(self):
-        # Filter input frame sizes vary across FFmpeg builds. Give aselect known sample blocks,
-        # without padding the last block, and prove that the encoded fixture actually has a gap.
+        # Create the timestamp hole directly: FFmpeg 8.0.1's aselect omits its audio callback.
+        # Keep 86784 real samples, then jump nine blocks after sample 10240 on the 48 kHz clock.
         self.fixture(audio_start=0, extra=['-af',
-            "asetnsamples=n=1024:p=0,aselect='not(between(t,0.2,0.4))'"])
+            "atrim=end_sample=86784,asetnsamples=n=1024:p=0,asetpts='PTS+gte(N,10240)*9216'"])
         before = probe(self.source)
         stream = next(s for s in before['streams'] if s['codec_type'] == 'audio')
         frames = [f for f in before['frames'] if f['media_type'] == 'audio']
