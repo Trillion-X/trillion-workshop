@@ -2,7 +2,7 @@
 // 2026 move cut them, so a transcript kept again lands on the same passage ids.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cut, keepPassages, passagesOf, rowsToKeep } from '../do-work/keep-a-creators-rows.mjs';
+import { cut, keepPassages, passagesOf, rowLines, rowsToKeep } from '../do-work/keep-a-creators-rows.mjs';
 
 const sentence = n => `Sentence number ${n} says one plain thing about the swing. `;
 const long = Array.from({ length: 120 }, (_, n) => sentence(n)).join('');
@@ -79,4 +79,18 @@ test('a transcript kept again with fewer passages writes its own and leaves the 
   await keepPassages(client, [{ ...timing, text: 'Changed words.' }]);
   assert.deepEqual((await current()).rows, [{ source_kind: 'transcript-video-study-only', start_s: null, end_s: null }]);
   await db.close();
+});
+
+test('a rows file is read from Files by identity or name, and a path on this computer is refused', async () => {
+  const text = '{"table":"inspiration_videos","row":{"id":"a"}}\n{"table":"video_transcripts","row":{"id":"b"}}\n';
+  const asked = [];
+  const files = { async call(name, args) { asked.push([name, args.name_or_identity]); return name === 'show_file' ? { byte_length: Buffer.byteLength(text) } : { encoding: 'base64', content: Buffer.from(text).toString('base64'), bytes_returned: Buffer.byteLength(text) }; } };
+  for (const argument of ['1f:' + 'a'.repeat(64), '/2026-12-13/rows-acme-001.jsonl']) {
+    const lines = await rowLines(files, argument);
+    assert.equal(lines.length, 2);
+    assert.deepEqual(Object.keys(rowsToKeep(lines, false)), ['inspiration_videos']);
+    assert.deepEqual(Object.keys(rowsToKeep(lines, true)), ['video_transcripts']);
+  }
+  assert.deepEqual(asked.map(a => a[1]), ['1f:' + 'a'.repeat(64), '1f:' + 'a'.repeat(64), '/2026-12-13/rows-acme-001.jsonl', '/2026-12-13/rows-acme-001.jsonl']);
+  for (const path of ['/work/rows.jsonl', 'rows.jsonl', './rows.jsonl', '1f:abc']) await assert.rejects(rowLines(files, path), /not a Files identity or a Files name/);
 });
