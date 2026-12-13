@@ -1,0 +1,16 @@
+{
+  "steps": [
+    {
+      "id": "verify-exact-private-python-checks",
+      "run": [
+        "node",
+        "tools/workflows/checks/verify-private-python-checks.mjs",
+        "{commit}",
+        "/tmp/ws3-private-python-checks-06f9be1d5c737e6d.json",
+        "06f9be1d5c737e6d4489b55a08681bce0c5d2281742004951b39d04195385ca6",
+        "{out}"
+      ],
+      "seconds": 120
+    }
+  ]
+}
