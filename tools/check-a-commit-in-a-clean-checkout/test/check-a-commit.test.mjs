@@ -5,12 +5,12 @@
 // first checkout, a steps input refused by name, a missing or bad steps file, and refused inputs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { checkACommit, filled } from '../do-work/check-a-commit.mjs';
 
 const env = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 'Maker', GIT_AUTHOR_EMAIL: 'maker@example.com', GIT_COMMITTER_NAME: 'Maker', GIT_COMMITTER_EMAIL: 'maker@example.com' };
@@ -35,6 +35,55 @@ function project(prefix = 'check-a-commit-') {
 const node = script => ['node', '-e', script];
 const STEPS = 'checks/steps.json';
 const run = (p, commit, more = {}) => checkACommit({ repo: p.origin, commit, clone_folder: p.clone, out_folder: p.out, steps_file: STEPS, ...more });
+
+// The installed engine uses the central generated map. Starting the source file
+// in the repository would hide a missing sibling module in that actual layout.
+function packagedChecker(t) {
+  const repository = fileURLToPath(new URL('../../../', import.meta.url));
+  const folder = mkdtempSync(join(tmpdir(), 'checker-package-'));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  const card = JSON.parse(readFileSync(new URL('../what-this-tool-does-and-how-to-run-it.json', import.meta.url), 'utf8')).records[0].payload;
+  const map = JSON.parse(readFileSync(join(repository, 'package-files.json'), 'utf8'));
+  assert.ok(Object.hasOwn(map, card.id), 'the central map must name the checker; the card is not a fallback');
+  for (const item of map[card.id]) {
+    assert.ok(item.package, 'this checker has source packages only');
+    for (const part of item.paths) {
+      const target = join(folder, item.at, part);
+      mkdirSync(dirname(target), { recursive: true });
+      cpSync(join(repository, 'tools', item.package, part), target, { recursive: true });
+    }
+  }
+  return input => spawnSync(process.execPath, [join(folder, card.invoke.run[1])], {
+    cwd: folder, env, input: JSON.stringify(input), encoding: 'utf8', timeout: 15000,
+  });
+}
+
+test('the packaged checker reaches input validation using only its central package map', t => {
+  const done = packagedChecker(t)({});
+  assert.equal(done.error, undefined);
+  assert.equal(done.status, 0, done.stderr);
+  assert.equal(done.stderr, '');
+  const answer = JSON.parse(done.stdout).result;
+  assert.equal(answer.ok, false);
+  assert.match(answer.refused.said, /^repo was refused:/);
+});
+
+test('the packaged checker runs and closes a real committed fixture step with its lifetime owner', t => {
+  const p = project('checker-package-step-');
+  t.after(() => rmSync(dirname(p.origin), { recursive: true, force: true }));
+  const commit = p.commit('packaged source\n', [{ id: 'read', run: node("process.stdout.write(require('fs').readFileSync('page.txt','utf8'))") }]);
+  const done = packagedChecker(t)({ repo: p.origin, commit, clone_folder: p.clone, out_folder: p.out, steps_file: STEPS });
+  assert.equal(done.error, undefined);
+  assert.equal(done.status, 0, done.stderr);
+  const answer = JSON.parse(done.stdout).result;
+  assert.equal(answer.commit, commit);
+  assert.equal(answer.ok, true, done.stdout);
+  assert.equal(answer.steps.length, 1);
+  assert.deepEqual(answer.steps[0].last_lines, ['packaged source']);
+  assert.equal(answer.steps[0].exit, 0);
+  assert.equal(answer.steps[0].process_group_stopped, true);
+  assert.equal(answer.steps[0].termination.worker_exit_code, 0);
+});
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function until(assertion, milliseconds = 4000) {
