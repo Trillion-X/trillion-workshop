@@ -1,0 +1,17 @@
+{
+  "_what": "One bounded admitted observation of the actual normal installed manual continuation and preview. The existing checker supplies its exact {commit}; the committed inner capture forwards it as --expected-source, without embedding a self-referential commit in the bindings. Existing admission, cleanup, source hashes, input bindings and installed entrypoints stay unchanged; no setup, model, PATH/profile substitution, transfer, placement or full suite.",
+  "steps": [
+    {
+      "id": "admitted-installed-manual-consumers",
+      "run": [
+        "sh",
+        "-c",
+        "set -eu\nexport WS4_INSTALLED_CONSUMER_OUT=\"$1/manual-media\"\nexport WS4_INSTALLED_CONSUMER_EXPECTED_SOURCE=\"$2\"\nif /usr/bin/python3 -I -S -B \"$HOME/dev/ai-command-center/.claude/hooks/native-heavy-work.py\" --timeout-seconds 600 --admission-timeout-seconds 900 -- node checks/capture-existing-check.mjs checks/ws4-installed-video-consumers-inner.json installed-manual-consumers \"$1/manual-consumers\" > \"$1/installed-consumers-admission.log\" 2>&1; then\n  tail -n 40 \"$1/installed-consumers-admission.log\"\nelse\n  consumer_status=$?\n  tail -n 40 \"$1/installed-consumers-admission.log\"\n  exit \"$consumer_status\"\nfi\n",
+        "ws4-installed-manual-consumers",
+        "{out}",
+        "{commit}"
+      ],
+      "seconds": 1620
+    }
+  ]
+}

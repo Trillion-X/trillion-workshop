@@ -1,0 +1,14 @@
+{
+  "_what": "Actual selected installed manual consumers on the original mathematical inputs. No source test replay or production video.",
+  "steps": [
+    {
+      "id": "installed-manual-consumers",
+      "run": [
+        "sh",
+        "-c",
+        "exec node checks/observe-installed-video-consumers.mjs checks/ws4-installed-video-consumer-bindings.json --expected-source \"${WS4_INSTALLED_CONSUMER_EXPECTED_SOURCE:?The existing checker must supply its exact source commit.}\""
+      ],
+      "seconds": 600
+    }
+  ]
+}

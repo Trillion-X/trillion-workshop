@@ -1,0 +1,114 @@
+{
+  "_what": "Immutable runtime-file and fully read-back input bindings. The expected source commit comes only from the existing checker argument. The actual normal kept-entry pointer, latest successful move and sealed installed source must agree before and after consumption.",
+  "source_files": [
+    {
+      "path": "tools/continue-an-existing-cut/do-work/continue-cut.mjs",
+      "blob": "6144c98167d8294affedcd62931aeb16f6e74792",
+      "bytes": 26247,
+      "sha256": "0269648471dac8ea0d5d412ecb390c985e6bdaae13613d2538e91ac0c0bcbf03"
+    },
+    {
+      "path": "tools/continue-an-existing-cut/do-work/prepare-revision.mjs",
+      "blob": "47af7d8fc7a822c283ceb3bd6b73b3a2a806e57e",
+      "bytes": 169234,
+      "sha256": "8eabe84b649dde907173348cf6390e49c1ed723b2f4cbb09516462d6c322e02e"
+    },
+    {
+      "path": "tools/play-an-edit-from-its-recipe/do-work/preview-segments.mjs",
+      "blob": "e4d78c78887c9853ac37511d47c0822b7ef7aab6",
+      "bytes": 39928,
+      "sha256": "2c57a45569cad150e15d5899daae774da04a05f9c9ba473ab62c1e0694385fde"
+    },
+    {
+      "path": "tools/play-an-edit-from-its-recipe/do-work/recipe.mjs",
+      "blob": "90b5041723021fb73b41869d897ea44f8ed962f7",
+      "bytes": 18654,
+      "sha256": "7c825589736fb9c570e2b53881768def73be29410cc7fa08bb0f4eeea55c8961"
+    },
+    {
+      "path": "tools/media-composition/do-work/layer-over-video.mjs",
+      "blob": "38c443f057ebf9409bb9df3b1fdb602dca98a396",
+      "bytes": 6700,
+      "sha256": "add097c26e41b515d5f097dc0bfbb1a64a280ed99722c947b9125130250d22da"
+    },
+    {
+      "path": "tools/media-composition/do-work/video-compose.mjs",
+      "blob": "78d0672d3f73eb1b4b1b80854695c92f49c412e0",
+      "bytes": 237986,
+      "sha256": "067750d96e763e095bbd15a66449db6a21a142f2030b10fcfd798acc2d7f56a5"
+    },
+    {
+      "path": "tools/read-a-videos-shape/do-work/read-frame-grid.mjs",
+      "blob": "3ac7803509dcb3b6cf4a8a15d4f593aaf47fb941",
+      "bytes": 1599,
+      "sha256": "ba0cefa04374bb6f93ef1af170e753f25e508518a12babe2896773aaa362724c"
+    },
+    {
+      "path": "tools/read-a-videos-shape/do-work/read_videos_shape.py",
+      "blob": "57a9b8d4021b730af736b113c44a6fe2822e21fa",
+      "bytes": 5398,
+      "sha256": "9c41a033b5071572aae87bb370cd8cddfb619288d80782750beebc280e551300"
+    }
+  ],
+  "retained_root": "/Users/brianakhtar/dev/trillion-workshop/.git/scratch/ws4-video-cff931f0a55e-append-mixer-evidence/cff931f0a55e-2026-12-13T02-59-30Z-rV7SJC",
+  "inputs": [
+    {
+      "path": "/Users/brianakhtar/dev/trillion-workshop/.git/scratch/ws4-video-cff931f0a55e-append-mixer-evidence/cff931f0a55e-2026-12-13T02-59-30Z-rV7SJC/append-clip/normal-continue/base.json",
+      "bytes": 1140,
+      "identity": "1f:65c57e2e3f19fbbd91bd79f65f32922e9508cf851f7a3f006a2e5c07c4ac46ea",
+      "sha256": "227a6d1e60d35c727f795bef6bae4aea033637fd39f34dd8286abdb11482e2ea"
+    },
+    {
+      "path": "/Users/brianakhtar/dev/trillion-workshop/.git/scratch/ws4-video-cff931f0a55e-append-mixer-evidence/cff931f0a55e-2026-12-13T02-59-30Z-rV7SJC/append-clip/normal-continue/operations.json",
+      "bytes": 1988,
+      "identity": "1f:07d093620b07fa61a9b64b9a4d57f2e962eb206539a2635e75067893f9b15a56",
+      "sha256": "29dd8bedc0c413099a58edef09de19962c3d89b9d20ed792ac87c9b0301f08e3"
+    },
+    {
+      "path": "/Users/brianakhtar/dev/trillion-workshop/.git/scratch/ws4-video-cff931f0a55e-append-mixer-evidence/cff931f0a55e-2026-12-13T02-59-30Z-rV7SJC/append-clip/blue.mp4",
+      "bytes": 1764,
+      "identity": "1f:a103db17079b7d40aac99b0146663ff4096b451282dc7433090226453182669d",
+      "sha256": "6583840a3e7c3a32de573a3a1c5b18ac93f63a960bf983e2f58134f3e3d65f5d"
+    },
+    {
+      "path": "/Users/brianakhtar/dev/trillion-workshop/.git/scratch/ws4-video-cff931f0a55e-append-mixer-evidence/cff931f0a55e-2026-12-13T02-59-30Z-rV7SJC/append-clip/red.mp4",
+      "bytes": 1764,
+      "identity": "1f:12b39bcb523237ba31ebc9fecb684a55b849392050af7d4c3bd5604ec37f9fbf",
+      "sha256": "b6e56daa7e25b344cf79f07e60eb995caecf765991b783897cb212e46efb1110"
+    },
+    {
+      "path": "/Users/brianakhtar/dev/trillion-workshop/.git/scratch/ws4-video-cff931f0a55e-append-mixer-evidence/cff931f0a55e-2026-12-13T02-59-30Z-rV7SJC/append-clip/old.wav",
+      "bytes": 48078,
+      "identity": "1f:a2cab389c4d43e73275866a4e110be98d9d6dd383aabe852b16d552ebab8a670",
+      "sha256": "050dad022e9d8b397da2ce7d59e3e3b79ea1e2fb206d3da622e3ce40b3fd489e"
+    },
+    {
+      "path": "/Users/brianakhtar/dev/trillion-workshop/.git/scratch/ws4-video-cff931f0a55e-append-mixer-evidence/cff931f0a55e-2026-12-13T02-59-30Z-rV7SJC/mixer-source-grid/cfr-30-1/source.mkv",
+      "bytes": 101198,
+      "identity": "1f:b572b5230fef62e45f6a5f893a8893630f7d6685a1032f8efaf4401d3cdd22f1",
+      "sha256": "fbeddfa8a464263d126f1c166622d2a671cac8f6c89c47c622429cc4c4c7b70f"
+    },
+    {
+      "path": "/Users/brianakhtar/dev/trillion-workshop/.git/scratch/ws4-video-cff931f0a55e-append-mixer-evidence/cff931f0a55e-2026-12-13T02-59-30Z-rV7SJC/mixer-source-grid/cfr-30-1/layer.wav",
+      "bytes": 192078,
+      "identity": "1f:3cea6a903819c239ca5105e1be6d51840ec42b9be7b2511df2431fea3374273b",
+      "sha256": "edd0447a43221e6be416ae6cd15464e92c3139bdfd1e20384ec7549e1bcd1b1c"
+    }
+  ],
+  "normal_placement_contract_observed_at_move": "6913",
+  "normal_account_command": "trillion",
+  "continuation": {
+    "operations_file": "/Users/brianakhtar/dev/trillion-workshop/.git/scratch/ws4-video-cff931f0a55e-append-mixer-evidence/cff931f0a55e-2026-12-13T02-59-30Z-rV7SJC/append-clip/normal-continue/operations.json",
+    "held_tail": {
+      "path": "/Users/brianakhtar/dev/trillion-workshop/.git/scratch/ws4-video-cff931f0a55e-append-mixer-evidence/cff931f0a55e-2026-12-13T02-59-30Z-rV7SJC/mixer-source-grid/cfr-30-1/layer.wav",
+      "identity": "1f:3cea6a903819c239ca5105e1be6d51840ec42b9be7b2511df2431fea3374273b",
+      "bytes": 192078
+    }
+  },
+  "natural_source": {
+    "path": "/Users/brianakhtar/dev/trillion-workshop/.git/scratch/ws4-video-cff931f0a55e-append-mixer-evidence/cff931f0a55e-2026-12-13T02-59-30Z-rV7SJC/mixer-source-grid/cfr-30-1/source.mkv",
+    "identity": "1f:b572b5230fef62e45f6a5f893a8893630f7d6685a1032f8efaf4401d3cdd22f1",
+    "sha256": "fbeddfa8a464263d126f1c166622d2a671cac8f6c89c47c622429cc4c4c7b70f"
+  },
+  "normal_place_entry": "/Users/brianakhtar/Library/Application Support/Trillion/computer/persons/90bc0c6e3edc5cd6e795b5bc_jg1sSncvKhvipuILwQX7RFm51J1ByhOH/tool-places/workshop.json"
+}
