@@ -1,5 +1,5 @@
 {
-  "_what": "Only the fifteen real decision-block/Pillow face-agreement controls and the single corrected real FFmpeg timestamp-gap fixture. Detector/embedding/speech decisions are explicit doubles. No model inference, installation, protected media or other prior test is repeated. This is focused native source verification, not full repository qualification or independent review.",
+  "_what": "Twenty-seven real finder, current-decision and Pillow masking controls, plus the unchanged real timestamp-gap refusal on the same privacy runtime. Detector and embedding outputs are explicit doubles. This focused native source check does not establish neural accuracy, full repository qualification, independent review or production installation.",
   "steps": [
     {
       "id": "fresh-face",
@@ -7,7 +7,7 @@
         "node",
         "--input-type=module",
         "-e",
-        "import assert from 'node:assert/strict';\nimport {spawnSync} from 'node:child_process';\nimport {join} from 'node:path';\nimport {pythonForTests} from './test-helpers/python-environment.mjs';\nconst python=pythonForTests();\nconst result=spawnSync(python,[\"-B\", \"tools/media-composition/test/test_blur_fresh_face_agreement.py\", \"-v\"],{cwd:process.cwd(),env:process.env,encoding:'utf8',timeout:90000,maxBuffer:8*1024*1024});\nprocess.stdout.write(result.stdout??'');process.stderr.write(result.stderr??'');\nif(result.error)throw result.error;\nassert.equal(result.signal,null,'the focused check must finish normally');\nassert.equal(result.status,0,'the actual focused Python check must pass');\nconst report=(result.stdout??'')+'\\n'+(result.stderr??'');\nassert.match(report,/Ran 15 tests? in /);\nassert.match(report,/^OK\\s*$/m);\nassert.doesNotMatch(report,/skipped=/);\nconsole.log(JSON.stringify({kind:'focused-native-privacy-correction',python,tests:15,failed:0,skipped:0,case:\"fresh-face-agreement\",model_inference:false,production_media:false}));\n"
+        "import assert from 'node:assert/strict';\nimport {spawnSync} from 'node:child_process';\nimport {join} from 'node:path';\nimport {pythonForTests} from './test-helpers/python-environment.mjs';\nconst python=pythonForTests();\nconst result=spawnSync(python,[\"-B\", \"tools/media-composition/test/test_blur_fresh_face_agreement.py\", \"-v\"],{cwd:process.cwd(),env:process.env,encoding:'utf8',timeout:90000,maxBuffer:8*1024*1024});\nprocess.stdout.write(result.stdout??'');process.stderr.write(result.stderr??'');\nif(result.error)throw result.error;\nassert.equal(result.signal,null,'the focused check must finish normally');\nassert.equal(result.status,0,'the actual focused Python check must pass');\nconst report=(result.stdout??'')+'\\n'+(result.stderr??'');\nassert.match(report,/Ran 27 tests? in /);\nassert.match(report,/^OK\\s*$/m);\nassert.doesNotMatch(report,/skipped=/);\nconsole.log(JSON.stringify({kind:'focused-native-privacy-correction',python,tests:27,failed:0,skipped:0,case:\"fresh-face-agreement\",model_inference:false,production_media:false}));\n"
       ],
       "seconds": 120
     },

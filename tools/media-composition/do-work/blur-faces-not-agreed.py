@@ -92,7 +92,7 @@ class Faces:
         faces = np.concatenate(found)
         if not len(faces):
             return faces
-        faces = faces[nms(faces[:, :4], faces[:, 4], NMS_IOU)]
+        faces = faces[nms(faces[:, :4], faces[:, 4], NMS_IOU, landmarks=faces[:, 5:15])]
         return faces
 
     def detect(self, rgb):
@@ -143,7 +143,14 @@ def starts(length, size, stride):
     return found
 
 
-def nms(boxes, scores, threshold):
+def nms(boxes, scores, threshold, landmarks=None):
+    """Keep overlapping face candidates unless the winner proves the same recognition input and covers their mask.
+
+    Box overlap alone cannot distinguish two people. SFace's alignment uses only the five landmarks, so only exact
+    finite landmark equality permits reusing that decision; a guessed distance tolerance could hide another face.
+    The retained box must also contain the discarded box, preserving its entire padded blur when it is unknown.
+    Calls without landmarks retain the generic box-only NMS behavior; the face finder always supplies them.
+    """
     order = scores.argsort()[::-1]
     keep = []
     while order.size:
@@ -156,7 +163,14 @@ def nms(boxes, scores, threshold):
         y2 = np.minimum(boxes[first, 3], boxes[rest, 3])
         inter = np.clip(x2 - x1, 0, None) * np.clip(y2 - y1, 0, None)
         area = lambda b: (b[..., 2] - b[..., 0]) * (b[..., 3] - b[..., 1])
-        order = rest[inter / (area(boxes[first]) + area(boxes[rest]) - inter + 1e-9) <= threshold]
+        retain = inter / (area(boxes[first]) + area(boxes[rest]) - inter + 1e-9) <= threshold
+        if landmarks is not None:
+            same_alignment = (np.isfinite(landmarks[first]).all() & np.isfinite(landmarks[rest]).all(axis=1)
+                              & (landmarks[rest] == landmarks[first]).all(axis=1))
+            covered = ((boxes[rest, :2] >= boxes[first, :2]).all(axis=1)
+                       & (boxes[rest, 2:] <= boxes[first, 2:]).all(axis=1))
+            retain |= ~(same_alignment & covered)
+        order = rest[retain]
     return np.array(keep, dtype=int)
 
 

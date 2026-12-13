@@ -269,5 +269,241 @@ class SameFrameFaceAgreement(unittest.TestCase):
         self.assertTrue(ids.isdisjoint({track['id'] for track in run.namespace['tracks']}))
 
 
+def real_finder(source=SOURCE):
+    """Use the production whole-frame/tile finder, with only raw detector output replaced."""
+    tree = ast.parse(source.read_text())
+    helpers = [node for node in tree.body if
+               (isinstance(node, ast.ClassDef) and node.name == 'Faces') or
+               (isinstance(node, ast.FunctionDef) and node.name in ('starts', 'nms', 'similarity'))]
+    constants = [node for node in tree.body if isinstance(node, ast.Assign) and
+                 any(isinstance(target, ast.Name) and target.id in ('NMS_IOU', 'TEMPLATE') for target in node.targets)]
+    namespace = {'np': np, 'Image': Image}
+    exec(compile(ast.Module(helpers + constants, []), str(source), 'exec'), namespace)
+    found = namespace['Faces'].__new__(namespace['Faces'])
+    found.tile, found.stride = 128, 96
+    return found
+
+
+def face_row(box, score, landmarks=None):
+    if landmarks is None:
+        x1, y1, x2, y2 = box
+        landmarks = np.array([[.3, .35], [.7, .35], [.5, .55], [.35, .75], [.65, .75]])
+        landmarks = landmarks * [x2 - x1, y2 - y1] + [x1, y1]
+    return np.array([*box, score, *np.asarray(landmarks).reshape(-1)], dtype=np.float32)
+
+
+class FoundFaceDecisions(FaceDecisions):
+    """Real find/NMS/track/blur, explicit raw detection and recognition doubles; no neural accuracy claim."""
+    def __init__(self, agreed=True):
+        super().__init__(agreed=agreed)
+        self.finder = real_finder()
+        self.finder.detect = lambda rgb: np.array([row for row, _ in self.detections],
+                                                  dtype=np.float32).reshape(-1, 15)
+        self.found = []
+        y, x = np.indices((84, 96))
+        self.original = np.stack([(x + y) % 2 * 255, (x // 2 + y) % 2 * 255,
+                                  (x + y // 2) % 2 * 255], axis=2).astype(np.uint8)
+
+    def find(self, frame):
+        found = self.finder.find(frame)
+        self.found.append(found.copy())
+        return found
+
+    def print_of(self, frame, face):
+        # The real recognizer uses the alignment landmarks, not the detection's score or box.
+        matches = [(i, embedding) for i, (row, embedding) in enumerate(self.detections)
+                   if np.array_equal(row[5:15], face[5:15], equal_nan=True)]
+        if not matches:
+            raise AssertionError('the finder changed the recognition input')
+        first, embedding = matches[0]
+        for _, duplicate in matches[1:]:
+            np.testing.assert_array_equal(embedding, duplicate)
+        np.testing.assert_array_equal(frame, self.original)
+        self.calls.append((self.namespace['frames'], first))
+        return np.array(embedding, dtype=float)
+
+
+class PreRecognitionFaceOverlap(unittest.TestCase):
+    approved_box, unknown_box = [16, 16, 56, 56], [28, 16, 68, 56]
+
+    def assert_unknown_covered(self, run, image):
+        changed = np.any(image != run.original, axis=2)
+        self.assertEqual(int(changed[16:56, 28:68].sum()), 1600)
+        self.assertEqual(int(changed[16:56, 56:68].sum()), 480)
+        # Existing blur padding does not reach this part of the agreed face.
+        np.testing.assert_array_equal(image[16:56, 16:20], run.original[16:56, 16:20])
+
+    def test_distinct_overlap_survives_both_score_orders_ties_and_detection_orders(self):
+        images = []
+        for scores in ((.95, .85), (.85, .95), (.9, .9)):
+            rows = [(face_row(self.approved_box, scores[0]), [1., 0.]),
+                    (face_row(self.unknown_box, scores[1]), [0., 1.])]
+            for ordered in (rows, list(reversed(rows))):
+                with self.subTest(scores=scores, reversed=ordered is not rows):
+                    run = FoundFaceDecisions()
+                    image = run.frame(ordered)
+                    self.assert_unknown_covered(run, image)
+                    self.assertEqual(len(run.found[-1]), 2)
+                    self.assertEqual(len(run.calls), 2)
+                    self.assertEqual(len(run.namespace['tracks']), 2)
+                    self.assertEqual(sum(t['kept'] for t in run.namespace['tracks']), 1)
+                    images.append(image)
+        for image in images[1:]:
+            np.testing.assert_array_equal(image, images[0])
+
+    def test_same_box_with_distinct_alignment_still_requires_each_current_decision(self):
+        approved = face_row(self.approved_box, .95)
+        unknown = face_row(self.approved_box, .85)
+        unknown[5] += 1
+        run = FoundFaceDecisions()
+        image = run.frame([(approved, [1., 0.]), (unknown, [0., 1.])])
+        self.assertEqual(len(run.found[-1]), 2)
+        self.assertTrue(np.all(np.any(image[16:56, 16:56] != run.original[16:56, 16:56], axis=2)))
+        self.assertEqual(len(run.calls), 2)
+
+    def test_exact_duplicate_is_filtered_for_agreed_and_unknown_faces(self):
+        for embedding in ([1., 0.], [0., 1.]):
+            rows = [(face_row(self.approved_box, score), embedding) for score in (.95, .85, .7)]
+            with self.subTest(embedding=embedding):
+                run = FoundFaceDecisions()
+                image = run.frame(rows)
+                control = FoundFaceDecisions()
+                expected = control.frame(rows[:1])
+                np.testing.assert_array_equal(image, expected)
+                self.assertEqual(len(run.found[-1]), 1)
+                self.assertEqual(len(run.calls), 1)
+                self.assertEqual(len(run.namespace['tracks']), 1)
+
+    def test_same_alignment_gives_the_real_recognizer_identical_picture_bytes(self):
+        first = face_row([12, 12, 64, 64], .95)
+        second = face_row([16, 16, 56, 56], .85, first[5:15])
+        finder = real_finder()
+        pictures = []
+        class Recognizer:
+            def run(self, names, inputs):
+                pictures.append(inputs['data'].copy())
+                return [np.array([[1., 0.]], dtype=np.float32)]
+        finder.recognizer = Recognizer()
+        image = FoundFaceDecisions().original
+        finder.print_of(image, first)
+        finder.print_of(image, second)
+        self.assertEqual(pictures[0].shape, (1, 3, 112, 112))
+        np.testing.assert_array_equal(*pictures)
+
+    def test_same_alignment_only_discards_a_box_whose_blur_is_fully_covered(self):
+        outer = face_row([12, 12, 64, 64], .95)
+        inner = face_row([16, 16, 56, 56], .85, outer[5:15])
+        for scores, expected_count in (((.95, .85), 1), ((.85, .95), 2)):
+            with self.subTest(scores=scores):
+                outer[4], inner[4] = scores
+                run = FoundFaceDecisions()
+                image = run.frame([(outer, [0., 1.]), (inner, [0., 1.])])
+                control = FoundFaceDecisions()
+                expected = control.frame([(outer, [0., 1.])])
+                # Even when the smaller high-score box is retained first, none of the larger mask can be lost.
+                changed = np.any(image != run.original, axis=2)
+                expected_changed = np.any(expected != control.original, axis=2)
+                self.assertTrue(np.all(changed[expected_changed]))
+                self.assertEqual(len(run.found[-1]), expected_count)
+
+    def test_distinct_alignments_are_not_suppressed_by_an_arbitrary_tolerance(self):
+        first = face_row(self.approved_box, .95)
+        for delta in (np.float32(1), np.spacing(first[5])):
+            with self.subTest(delta=float(delta)):
+                second = first.copy()
+                second[4] = .85
+                second[5] += delta
+                finder = real_finder()
+                finder.detect = lambda rgb: np.array([first, second])
+                found = finder.find(np.zeros((84, 96, 3), dtype=np.uint8))
+                self.assertEqual(len(found), 2)
+
+    def test_nonfinite_alignment_is_never_evidence_to_discard_another_candidate(self):
+        for value in (float('nan'), float('inf'), -float('inf')):
+            with self.subTest(value=value):
+                first = face_row(self.approved_box, .95)
+                first[5] = value
+                second = first.copy()
+                second[4] = .85
+                finder = real_finder()
+                finder.detect = lambda rgb: np.array([first, second])
+                self.assertEqual(len(finder.find(np.zeros((84, 96, 3), dtype=np.uint8))), 2)
+
+    def test_tiled_and_whole_frame_duplicates_share_global_alignment_without_losing_a_person(self):
+        approved = face_row(self.approved_box, .95)
+        unknown = face_row(self.unknown_box, .85)
+        outputs = [np.array([approved, unknown]), np.array([approved]), np.empty((0, 15)),
+                   np.empty((0, 15)), np.array([unknown])]
+        # The last tile starts at x=32,y=20; detector coordinates are local to it.
+        outputs[-1][:, [0, 2] + list(range(5, 15, 2))] -= 32
+        outputs[-1][:, [1, 3] + list(range(6, 15, 2))] -= 20
+        finder = real_finder()
+        finder.tile, finder.stride = 64, 48
+        calls = []
+        def detect(rgb):
+            calls.append(rgb.shape)
+            return outputs[len(calls) - 1].copy()
+        finder.detect = detect
+        found = finder.find(np.zeros((84, 96, 3), dtype=np.uint8))
+        self.assertEqual(len(calls), 5)
+        self.assertEqual(len(found), 2)
+        np.testing.assert_array_equal(found, [approved, unknown])
+
+    def test_duplicate_batches_still_filter_to_each_distinct_alignment(self):
+        first = face_row(self.approved_box, .95)
+        second = face_row(self.unknown_box, .85)
+        raw = np.repeat(np.array([first, second]), 60, axis=0)
+        finder = real_finder()
+        finder.detect = lambda rgb: raw.copy()
+        found = finder.find(np.zeros((84, 96, 3), dtype=np.uint8))
+        self.assertEqual(len(found), 2)
+        np.testing.assert_array_equal(found, [first, second])
+
+    def test_held_track_and_new_overlapping_candidate_keep_independent_current_decisions(self):
+        approved = (face_row(self.approved_box, .95), [1., 0.])
+        unknown = (face_row(self.unknown_box, .85), [0., 1.])
+        for misses in (0, 1, 6):
+            for order in ((approved, unknown), (unknown, approved)):
+                with self.subTest(misses=misses, order=order):
+                    run = FoundFaceDecisions()
+                    run.frame([approved])
+                    for _ in range(misses):
+                        run.frame([])
+                    image = run.frame(order)
+                    self.assert_unknown_covered(run, image)
+                    current = [t for t in run.namespace['tracks'] if t['seen'] == run.namespace['frames'] - 1]
+                    self.assertEqual(len(current), 2)
+                    self.assertEqual(sum(t['kept'] for t in current), 1)
+                    image = run.frame(list(reversed(order)))
+                    self.assert_unknown_covered(run, image)
+
+    def test_greedy_overlap_chains_keep_all_distinct_faces_in_every_order(self):
+        for scores in ((.95, .85, .75), (.75, .95, .85), (.85, .75, .95), (.9, .9, .9)):
+            rows = [(face_row(self.approved_box, scores[0]), [1., 0.]),
+                    (face_row(self.unknown_box, scores[1]), [0., 1.]),
+                    (face_row([40, 16, 80, 56], scores[2]), [0., 1.])]
+            for ordered in itertools.permutations(rows):
+                with self.subTest(scores=scores, order=[row[0][0] for row in ordered]):
+                    run = FoundFaceDecisions()
+                    image = run.frame(ordered)
+                    self.assertEqual(len(run.found[-1]), 3)
+                    self.assertEqual(len(run.namespace['tracks']), 3)
+                    self.assertEqual(sum(t['kept'] for t in run.namespace['tracks']), 1)
+                    for box in (self.unknown_box, [40, 16, 80, 56]):
+                        x1, y1, x2, y2 = box
+                        self.assertTrue(np.all(np.any(image[y1:y2, x1:x2] != run.original[y1:y2, x1:x2], axis=2)))
+
+    def test_empty_frames_and_no_agreed_references_keep_existing_behavior(self):
+        run = FoundFaceDecisions(agreed=False)
+        np.testing.assert_array_equal(run.frame([]), run.original)
+        image = run.frame([(face_row(self.approved_box, .95), [1., 0.]),
+                           (face_row(self.unknown_box, .85), [0., 1.])])
+        self.assertEqual(len(run.found[-1]), 2)
+        self.assertEqual(run.calls, [])
+        for box in (self.approved_box, self.unknown_box):
+            x1, y1, x2, y2 = box
+            self.assertTrue(np.all(np.any(image[y1:y2, x1:x2] != run.original[y1:y2, x1:x2], axis=2)))
+
+
 if __name__ == '__main__':
     unittest.main()
