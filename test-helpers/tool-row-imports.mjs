@@ -481,12 +481,14 @@ function checkRow(rowFile, desc) {
   const findings = [];
   const seen = new Set();
   const queue = [];
-  // Roots: every code file inside a declared directory or file, plus argv scripts.
+  const declaredQueue = [];
+  // Preserve the legacy import walk of declared files, but new source URL edges must originate in the actual entry graph.
+  // Walk the argv graph first so a packed neighbour cannot make its unrelated child scripts a requirement.
   for (const c of covers) {
     const dir = path.posix.join('tools', c.pkg, c.rel);
     // A Python file of a declared folder is packed with it; it is walked only where a program loads or imports it.
     const hits = fileSet.has(dir) ? [dir] : codeFiles.filter((f) => f.startsWith(dir + '/') && !PY.test(f));
-    for (const h of hits) queue.push({ ws: h, from: 'declared', at: path.posix.join(c.at, h.slice(`tools/${c.pkg}/`.length)) });
+    for (const h of hits) declaredQueue.push({ ws: h, from: 'declared', at: path.posix.join(c.at, h.slice(`tools/${c.pkg}/`.length)) });
   }
   for (const a of programOf(desc.invoke)) {
     if (typeof a !== 'string' || !a.startsWith('/opt/')) continue;
@@ -549,7 +551,9 @@ function checkRow(rowFile, desc) {
     if (/\.(mjs|js|cjs|ts|py)$/.test(hit)) { if (!visited.has(hit)) queue.push({ ws: hit, from: ws }); }
     else readFiles.add(hit);
   };
-  while (queue.length) {
+  let entryReachable = true;
+  while (queue.length || declaredQueue.length) {
+    if (!queue.length) { entryReachable = false; queue.push(...declaredQueue); declaredQueue.length = 0; }
     const { ws, from, at } = queue.shift();
     const installed = placeOf(ws, at);
     if (walked.has(installed)) continue;
@@ -687,7 +691,7 @@ function checkRow(rowFile, desc) {
       }
     }
     // A file the module reads at run time (read-data/whole-file.mjs reads large-file.json) is laid out beside it, as an import is.
-    const codeUrls = sourceCodeUrls(ws, src);
+    const codeUrls = entryReachable ? sourceCodeUrls(ws, src) : new Set();
     for (const read of new Set([...readsOf(src), ...codeUrls])) {
       const file = path.posix.normalize(path.posix.join(path.posix.dirname(ws), read));
       const code = /\.(mjs|js|cjs|ts)$/.test(file);
