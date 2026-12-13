@@ -35,13 +35,22 @@ try {
   const payload = await owner.readReviewedPayload(path, root);
   assert.ok(payload.private_input, 'This check must exercise the actual private reference path.');
   const admitted = owner.admittedSource(root, requestPath, payload.request.correction_name, commit, execFileSync, payload.private_input);
-  const tested = ['tools/workflows/test/correct-a-stored-step-on-this-computer.test.mjs', 'tools/workflows/test/correct-reviewed-private-parts.test.mjs', 'tools/workflows/test/correct-original-read-token.test.mjs', 'tools/workflows/test/verify-prepared-hash-resolution.test.mjs'];
-  const proofSources = [...tested, 'tools/workflows/test/native-reviewed-private-correction.mjs', 'tools/workflows/test/prepare-reviewed-hash-dependency.mjs', 'tools/workflows/test/verify-prepared-hash-resolution.mjs', 'checks/reviewed-private-correction-native.json'];
+  const tested = ['tools/workflows/test/correct-a-stored-step-on-this-computer.test.mjs', 'tools/workflows/test/correct-reviewed-private-parts.test.mjs', 'tools/workflows/test/correct-original-read-token.test.mjs', 'tools/workflows/test/verify-prepared-hash-resolution.test.mjs', 'tools/workflows/test/darwin-private-acl.test.mjs'];
+  const proofSources = [...tested, 'tools/workflows/test/native-reviewed-private-correction.mjs', 'tools/workflows/test/prepare-reviewed-hash-dependency.mjs', 'tools/workflows/test/verify-prepared-hash-resolution.mjs', 'checks/reviewed-private-correction-native.json', 'tools/workflows/test/darwin-private-acl.mac-fixture.mjs'];
   const git = args => execFileSync('git', ['--no-replace-objects', '-C', root, ...args], { encoding: 'utf8' }).trim();
   git(['ls-files', '--error-unmatch', '--', ...proofSources]);
   assert.equal(git(['status', '--porcelain', '--untracked-files=all', '--', ...proofSources]), '');
   admitted.files.push(...proofSources.map(file => ({ path: file, git_blob: git(['rev-parse', `${commit}:${file}`]) })));
   report.admitted_source = admitted;
+  if (process.platform === 'darwin') {
+    const aclFixture = spawnSync(process.execPath, ['tools/workflows/test/darwin-private-acl.mac-fixture.mjs'], { cwd: root, encoding: 'utf8', maxBuffer: 16384, timeout: 60000, killSignal: 'SIGKILL' });
+    assert.equal(aclFixture.status, 0, 'Disposable Darwin ACL fixture must pass before private qualification.');
+    assert.equal(aclFixture.signal, null); assert.equal(aclFixture.error, undefined);
+    report.darwin_acl = JSON.parse(aclFixture.stdout);
+    assert.equal(report.darwin_acl.passed, true);
+  } else {
+    report.darwin_acl = { executed: false, reason: 'Not a Darwin host; no Mac ACL proof is asserted.' };
+  }
   const testedProcess = spawnSync(process.execPath, ['--test', ...tested], { cwd: root, encoding: 'utf8', maxBuffer: 4 * 1024 * 1024, timeout: 120000 });
   const testText = String(testedProcess.stdout ?? '') + String(testedProcess.stderr ?? '');
   writeFileSync(join(out, 'focused-tests.txt'), testText, { flag: 'wx' });
