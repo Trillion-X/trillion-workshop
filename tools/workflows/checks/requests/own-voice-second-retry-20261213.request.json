@@ -1,0 +1,21 @@
+{
+  "database": "trillion_x_pursuits_for_who_runs_it",
+  "by": "ai:chatgpt-video-technology-96705665db29",
+  "task_id": "record:calendar-task:plan-one-piece-one-history:finding-edit-never-uses-sound-music-motion",
+  "taken_at": "2026-12-12T20:41:57.223Z",
+  "claim_key": "ws4-music-native-take-96705665db29-20261212-a:take:record:calendar-task:plan-one-piece-one-history:finding-edit-never-uses-sound-music-motion",
+  "correction_name": "own-voice-second-retry-reads-its-own-heard-file",
+  "rule_sha256": "ecee3463654bbe9c0f551953ffc2ecdc43bf089d603941744a107172e590565c",
+  "step_hashes": [
+    {
+      "step": "heard-save-again2",
+      "original": "9993ac53b191616e0b5b45ea6cb718cfce55dba7981595520a80bda3a7540431",
+      "corrected": "9993ac53b191616e0b5b45ea6cb718cfce55dba7981595520a80bda3a7540431"
+    },
+    {
+      "step": "readback-again2",
+      "original": "9b61633259a97a0778d06775b838a37e5c7497ba00bf8496000ef291ff007c32",
+      "corrected": "9b8e889d4adc5a4030abd6ef3fef809db5b0aa3f25e923925a1c8feb87bbd7fe"
+    }
+  ]
+}

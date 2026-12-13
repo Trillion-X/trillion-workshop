@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "recipe": "workflow:say-a-script-in-his-own-voice",
+  "source_key": "own_voice_second_retry_reads_its_own_heard_file",
+  "why": "The second retry saves the words heard from again2 in its output path plus .heard-again2.json, but its read-back step opens .heard-again.json. A valid second retry therefore fails on a missing file, or checks a stale different sidecar if one exists. Change only that filename suffix in the nested readback-again2 step. Keep the actual read-back checker, all voice/model/reference and consent inputs, the natural-speech and pace policy, every other step and edge, and the original workflow row provenance unchanged except the existing correction owner append.",
+  "baseline_observation": {
+    "kept_at": "2026-12-11T00:52:37.937Z",
+    "read_kept_at": "2026-12-11 00:52:37.937544+00",
+    "row_md5": "9b37ff880c2a2c4b03efb34e6fe50d1b",
+    "definition_md5": "a86b2cf0dccf6509da2487bd067e144d",
+    "definition_sha256": "e4796803d2640efca48f94d817fcab0bca94d5a973c034103ea0d1314cca271e",
+    "input_schema_sha256": "5adf4dc8027d0fef0132f4b65dd597250b26d2fb6aed892154cf36bcdf4c98f4",
+    "source_sha256": "3c46ab1cbb7414addda0a25e186232bf746303fe94cad146c0bcb9fac1ca74e0",
+    "source_is_sql_null": false,
+    "note": "This exact current observation is evidence, not a replacement write guard. The unchanged correction owner reads the current row, requires the reviewed whole nested step, and compares the complete fresh definition, input_schema and SQL-null-aware source atomically under the actual task claim and live heartbeat."
+  },
+  "steps": [
+    {
+      "step": "heard-save-again2",
+      "inside": "workflow:say-a-script-in-his-own-voice:say-one",
+      "original_step_sha256": "9993ac53b191616e0b5b45ea6cb718cfce55dba7981595520a80bda3a7540431",
+      "corrected_step_sha256": "9993ac53b191616e0b5b45ea6cb718cfce55dba7981595520a80bda3a7540431",
+      "changes": []
+    },
+    {
+      "step": "readback-again2",
+      "inside": "workflow:say-a-script-in-his-own-voice:say-one",
+      "original_step_sha256": "9b61633259a97a0778d06775b838a37e5c7497ba00bf8496000ef291ff007c32",
+      "corrected_step_sha256": "9b8e889d4adc5a4030abd6ef3fef809db5b0aa3f25e923925a1c8feb87bbd7fe",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "4",
+            "transform",
+            "0",
+            "args",
+            "values",
+            "1"
+          ],
+          "value_before": ".heard-again.json",
+          "value_after": ".heard-again2.json"
+        }
+      ]
+    }
+  ]
+}

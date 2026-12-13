@@ -1,0 +1,29 @@
+{
+  "what_this_does": "Explicit reviewed production apply of the one filename-suffix correction through the unchanged original workflow owner. Run only after exact source admission, legitimate independent review, current native structural check and serialized production-owner authorization. Every statement keeps the actual task-claim/heartbeat lock and full current-row CAS; an uncertain outcome is reconciled, never reset.",
+  "steps": [
+    {
+      "id": "exact-second-retry-resolver-and-readback-tests",
+      "run": [
+        "node",
+        "--test",
+        "--test-reporter=tap",
+        "--test-reporter-destination={out}/own-voice-second-retry-tests.tap",
+        "tools/workflows/test/own-voice-second-retry.test.mjs"
+      ],
+      "seconds": 60
+    },
+    {
+      "id": "apply-own-voice-second-retry-filename-once",
+      "run": [
+        "node",
+        "tools/workflows/do-work/correct-a-stored-step-on-this-computer.mjs",
+        "apply",
+        "--request",
+        "tools/workflows/checks/requests/own-voice-second-retry-20261213.request.json",
+        "--source-commit",
+        "{commit}"
+      ],
+      "seconds": 180
+    }
+  ]
+}

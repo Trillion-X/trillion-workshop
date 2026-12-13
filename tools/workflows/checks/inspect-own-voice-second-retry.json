@@ -1,0 +1,29 @@
+{
+  "what_this_does": "READ ONLY: run the real shipped workflow resolver and existing transcript checker on disposable text fixtures; then inspect the exact current original workflow and live task claim through the unchanged correction owner. No voice model, production content or workflow mutation.",
+  "steps": [
+    {
+      "id": "exact-second-retry-resolver-and-readback-tests",
+      "run": [
+        "node",
+        "--test",
+        "--test-reporter=tap",
+        "--test-reporter-destination={out}/own-voice-second-retry-tests.tap",
+        "tools/workflows/test/own-voice-second-retry.test.mjs"
+      ],
+      "seconds": 60
+    },
+    {
+      "id": "read-only-current-own-voice-recipe-and-claim",
+      "run": [
+        "node",
+        "tools/workflows/do-work/correct-a-stored-step-on-this-computer.mjs",
+        "inspect",
+        "--request",
+        "tools/workflows/checks/requests/own-voice-second-retry-20261213.request.json",
+        "--source-commit",
+        "{commit}"
+      ],
+      "seconds": 180
+    }
+  ]
+}
