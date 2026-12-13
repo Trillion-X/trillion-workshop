@@ -5,6 +5,7 @@ load YuNet/SFace, establish recognition accuracy, or replace person-mask coverag
 The baseline override is for keeping the demonstrated old failure, never for a pass.
 """
 import ast
+import itertools
 import os
 from pathlib import Path
 import unittest
@@ -29,9 +30,9 @@ def real_decisions(source=SOURCE):
     last = next(i for i, node in enumerate(loop.body) if isinstance(node, ast.Assign)
                 and any(isinstance(target, ast.Name) and target.id == 'masked_people'
                         for target in node.targets))
-    helpers = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in ('iou', 'blur')]
+    helpers = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in ('iou', 'blur', 'nms')]
     constants = [node for node in tree.body if isinstance(node, ast.Assign) and
-                 any(isinstance(target, ast.Name) and target.id in ('KEEP_BLURRED_FRAMES', 'RECOGNIZE_EVERY')
+                 any(isinstance(target, ast.Name) and target.id in ('KEEP_BLURRED_FRAMES', 'RECOGNIZE_EVERY', 'NMS_IOU')
                      for target in node.targets)]
     namespace = {'np': np, 'Image': Image, 'ImageFilter': ImageFilter}
     exec(compile(ast.Module(helpers + constants, []), str(source), 'exec'), namespace)
@@ -39,8 +40,9 @@ def real_decisions(source=SOURCE):
 
 
 class FaceDecisions:
-    def __init__(self, agreed=True):
+    def __init__(self, agreed=True, detection_dtype=float):
         self.code, self.namespace = real_decisions()
+        self.detection_dtype = detection_dtype
         self.calls = []
         self.detections = []
         self.namespace.update(faces=self, tracks=[], frames=0, next_id=0, seen_ids=set(),
@@ -51,7 +53,8 @@ class FaceDecisions:
         self.original = np.repeat(checker[:, :, None], 3, axis=2)
 
     def find(self, frame):
-        return np.array([box + [index] for index, (box, embedding) in enumerate(self.detections)], dtype=float)
+        return np.array([box + [index] for index, (box, embedding) in enumerate(self.detections)],
+                        dtype=self.detection_dtype)
 
     def print_of(self, frame, face):
         index = int(face[4])
@@ -140,6 +143,130 @@ class FreshFaceAgreement(unittest.TestCase):
         allowed = np.zeros((64, 64), dtype=bool)
         allowed[9:54, 9:54] = True
         self.assertFalse(np.any(changed & ~allowed))
+
+
+class NmsFaceDecisions(FaceDecisions):
+    """Explicit detection/embedding doubles using the real float32 NMS postprocessor."""
+    def __init__(self):
+        super().__init__(detection_dtype=np.float32)
+
+    def find(self, frame):
+        found = super().find(frame)
+        if not len(found):
+            return found
+        # Keep input order through score ordering, like the actual detector's NMS call.
+        scores = np.linspace(.95, .85, len(found), dtype=np.float32)
+        return found[self.namespace['nms'](found[:, :4], scores, self.namespace['NMS_IOU'])]
+
+
+class SameFrameFaceAgreement(unittest.TestCase):
+    unknown = ([10, 10, 50, 50], [0., 1.])
+    agreed = ([25, 10, 65, 50], [1., 0.])
+
+    def run_faces(self, agreed=True):
+        run = FaceDecisions(agreed=agreed)
+        run.original = np.random.default_rng(9).integers(0, 256, (80, 128, 3), dtype=np.uint8)
+        return run
+
+    def assert_hidden(self, run, image, box):
+        x1, y1, x2, y2 = box
+        # Check the whole unknown box, not merely whether a neighboring blur touched some pixels.
+        self.assertTrue(np.all(np.any(image[y1:y2, x1:x2] != run.original[y1:y2, x1:x2], axis=2)))
+
+    def assert_current_tracks(self, run, count, kept):
+        current = [track for track in run.namespace['tracks']
+                   if track['seen'] == run.namespace['frames'] - 1]
+        self.assertEqual(len(current), count)
+        self.assertEqual(len({track['id'] for track in current}), count)
+        self.assertEqual(sum(track['kept'] for track in current), kept)
+
+    def test_unknown_and_agreed_overlap_keep_distinct_decisions_in_either_order(self):
+        results = []
+        for detections in ([self.unknown, self.agreed], [self.agreed, self.unknown]):
+            with self.subTest(order=detections):
+                run = self.run_faces()
+                image = run.frame(detections)
+                results.append(image)
+                self.assert_hidden(run, image, self.unknown[0])
+                self.assert_current_tracks(run, 2, 1)
+                self.assertEqual(run.calls, [(0, 0), (0, 1)])
+                # A matching face may be obscured where the unknown face's existing padded mask overlaps it.
+                np.testing.assert_array_equal(image[10:50, 59:65], run.original[10:50, 59:65])
+        np.testing.assert_array_equal(*results)
+
+    def test_float32_faces_surviving_actual_nms_cannot_share_a_track(self):
+        unknown = ([10, 10, 23, 50], [0., 1.])
+        agreed = ([17, 10, 30, 50], [1., 0.])
+        for detections in ([unknown, agreed], [agreed, unknown]):
+            with self.subTest(order=detections):
+                run = NmsFaceDecisions()
+                boxes = np.array([face[0] for face in detections], dtype=np.float32)
+                self.assertGreaterEqual(run.namespace['iou'](*boxes), .3)
+                self.assertEqual(len(run.namespace['nms'](boxes, np.array([.95, .85], dtype=np.float32),
+                                                         run.namespace['NMS_IOU'])), 2)
+                image = run.frame(detections)
+                self.assert_hidden(run, image, unknown[0])
+                self.assert_current_tracks(run, 2, 1)
+                self.assertEqual(run.calls, [(0, 0), (0, 1)])
+
+    def test_existing_or_held_track_can_receive_only_one_current_detection(self):
+        for misses in (0, 1, 6):
+            for detections in ([self.unknown, self.agreed], [self.agreed, self.unknown]):
+                with self.subTest(misses=misses, order=detections):
+                    run = self.run_faces()
+                    run.frame([self.agreed])
+                    initial_id = run.namespace['tracks'][0]['id']
+                    for _ in range(misses):
+                        run.frame([])
+                    image = run.frame(detections)
+                    self.assert_hidden(run, image, self.unknown[0])
+                    self.assert_current_tracks(run, 2, 1)
+                    self.assertIn(initial_id, [track['id'] for track in run.namespace['tracks']])
+                    ids = {track['id'] for track in run.namespace['tracks']}
+                    image = run.frame(list(reversed(detections)))
+                    self.assert_hidden(run, image, self.unknown[0])
+                    self.assert_current_tracks(run, 2, 1)
+                    self.assertEqual({track['id'] for track in run.namespace['tracks']}, ids)
+
+    def test_three_overlapping_detections_keep_every_unknown_box_in_all_orders(self):
+        second_unknown = ([40, 10, 80, 50], [0., 1.])
+        for detections in itertools.permutations([self.unknown, self.agreed, second_unknown]):
+            with self.subTest(order=detections):
+                run = self.run_faces()
+                image = run.frame(list(detections))
+                self.assert_hidden(run, image, self.unknown[0])
+                self.assert_hidden(run, image, second_unknown[0])
+                self.assert_current_tracks(run, 3, 1)
+                self.assertEqual(run.calls, [(0, 0), (0, 1), (0, 2)])
+
+    def test_no_agreed_references_preserve_both_overlapping_masks_without_recognition(self):
+        for detections in ([self.unknown, self.agreed], [self.agreed, self.unknown]):
+            with self.subTest(order=detections):
+                run = self.run_faces(agreed=False)
+                image = run.frame(detections)
+                self.assert_hidden(run, image, self.unknown[0])
+                self.assert_hidden(run, image, self.agreed[0])
+                self.assert_current_tracks(run, 2, 0)
+                self.assertEqual(run.calls, [])
+
+    def test_distinct_overlapping_tracks_keep_the_existing_bounded_missed_frame_masks(self):
+        run = self.run_faces()
+        run.frame([self.unknown, self.agreed])
+        ids = {track['id'] for track in run.namespace['tracks']}
+        self.assertEqual(len(ids), 2)
+        for index in range(1, run.namespace['KEEP_BLURRED_FRAMES'] + 1):
+            with self.subTest(missed_frame=index):
+                image = run.frame([])
+                self.assert_hidden(run, image, self.unknown[0])
+                self.assert_hidden(run, image, self.agreed[0])
+                self.assertEqual({track['id'] for track in run.namespace['tracks']}, ids)
+                self.assertTrue(all(not track['kept'] for track in run.namespace['tracks']))
+        self.assertEqual(run.calls, [(0, 0), (0, 1)])
+        np.testing.assert_array_equal(run.frame([]), run.original)
+        self.assertEqual(run.namespace['tracks'], [])
+        run.frame([self.agreed, self.unknown])
+        self.assert_current_tracks(run, 2, 1)
+        self.assertTrue(ids.isdisjoint({track['id'] for track in run.namespace['tracks']}))
 
 
 if __name__ == '__main__':

@@ -748,7 +748,8 @@ def main():
             frame = np.frombuffer(raw, dtype=np.uint8).reshape(height, width, 3).copy()
             for face in faces.find(frame):
                 box = face[:4]
-                track = max(tracks, key=lambda t: iou(t['box'], box), default=None)
+                # A detection owns its track for this frame; another face must not overwrite its box or agreement.
+                track = max((t for t in tracks if t['seen'] != frames), key=lambda t: iou(t['box'], box), default=None)
                 if track is None or iou(track['box'], box) < 0.3:
                     track = {'id': next_id, 'kept': False}
                     next_id += 1

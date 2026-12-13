@@ -1,5 +1,5 @@
 // The public layering caller keeps a decoded source grid, or refuses before it can silently retime the video.
-import test from 'node:test';
+import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -10,6 +10,15 @@ import { fileURLToPath } from 'node:url';
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import { renderEdl } from '../do-work/render-an-edit.mjs';
 import { readFrameGrid } from '../../read-a-videos-shape/do-work/read-frame-grid.mjs';
+import { pythonForTests } from '../../../test-helpers/python-environment.mjs';
+
+const python = pythonForTests('default');
+const previousPython = process.env.WORKSHOP_TEST_PYTHON;
+before(() => { process.env.WORKSHOP_TEST_PYTHON = python; });
+after(() => {
+  if (previousPython === undefined) delete process.env.WORKSHOP_TEST_PYTHON;
+  else process.env.WORKSHOP_TEST_PYTHON = previousPython;
+});
 
 const here = dirname(fileURLToPath(import.meta.url));
 const caller = resolve(here, '../do-work/layer-over-video.mjs');
@@ -98,7 +107,19 @@ function assertSound(f, output) {
 }
 
 for (const fps of ['30/1', '30000/1001']) test(`whole-video layers retain the actual ${fps} frame grid and original sound`, {timeout: 60000}, () => {
-  const f = fixture(`cfr-${fps.replace('/', '-')}`, {fps}), done = mix(f);
+  const f = fixture(`cfr-${fps.replace('/', '-')}`, {fps});
+  let invalidSelectedInterpreter;
+  if (fps === '30/1') {
+    try {
+      process.env.WORKSHOP_TEST_PYTHON = f.at('missing-explicit-python');
+      invalidSelectedInterpreter = mix(f);
+      assert.notEqual(invalidSelectedInterpreter.exit, 0);
+      assert.match(invalidSelectedInterpreter.stderr, /decoded-frame reader.*ENOENT/);
+      assert.equal(existsSync(f.at('mixed.mp4')), false);
+      assert.equal(hash(f.source), f.originalHash);
+    } finally { process.env.WORKSHOP_TEST_PYTHON = python; }
+  }
+  const done = mix(f);
   assert.equal(done.exit, 0, done.stderr);
   const output = f.at('mixed.mp4'), facts = probe(output), picture = facts.streams.find(row => row.codec_type === 'video');
   assert.equal(picture.avg_frame_rate, fps);
@@ -110,6 +131,7 @@ for (const fps of ['30/1', '30000/1001']) test(`whole-video layers retain the ac
   const audio = assertSound(f, output);
   assert.equal(hash(f.source), f.originalHash);
   writeFileSync(f.at('receipt.json'), JSON.stringify({fixtureCommand: f.fixtureCommand, done,
+    python_profile: 'default', selected_test_python: python, invalidSelectedInterpreter,
     sourceGrid: readFrameGrid(f.source), input: probe(f.source), output: facts, pictureLevels: {before, after},
     audio, source_sha256: f.originalHash, output_sha256: hash(output)}, null, 2) + '\n');
 });

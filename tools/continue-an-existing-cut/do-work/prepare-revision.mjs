@@ -1571,8 +1571,10 @@ export function relayRoom(edl, { wordsFolder } = {}) {
   if (!rows.some(row => /aloop=/.test(row.audio_filters ?? '') || row.role === 'room' || row.ambient_from)) return [];
   const program = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'assemble-a-plan-into-a-cut', 'do-work', 'room_fill.py');
   const asked = { rows, root: workPlace(), length_s: timelineOfEdit(edl).length_s, ...(wordsFolder ? { words_folder: wordsFolder } : {}) };
-  const ran = spawnSync('python3', ['-I', program, 'relay'], { input: JSON.stringify(asked), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-  if (ran.status !== 0) refuse(`The room rows could not be laid again by ${program}: ${(ran.stderr || ran.stdout || '').trim().slice(-600)}`);
+  // Keep the existing row-test interpreter handoff separate from production's declared companion.
+  const python = process.env.WORKSHOP_TEST_PYTHON ?? 'python3';
+  const ran = spawnSync(python, ['-I', program, 'relay'], { input: JSON.stringify(asked), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  if (ran.error || ran.status !== 0) refuse(`The room rows could not be laid again by ${program}: ${(ran.stderr || ran.error?.message || ran.stdout || '').trim().slice(-600)}`);
   const answer = JSON.parse(ran.stdout.trim().split('\n').pop());
   edl.audio_graph.narration = rows.flatMap((row, k) => answer.rows[k] ?? [row]);
   return answer.relaid.map(item => ({ ...item, before: rows[item.row] }));

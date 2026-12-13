@@ -6,8 +6,12 @@ import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readF
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { applyEditOperations, continueByOperations, identityOfEntry, identityOfFile, identitiesOfOperations, makeVersionFromHead, recordedEdit, timelineOfEdit } from '../do-work/prepare-revision.mjs';
+import { applyEditOperations, continueByOperations, identityOfEntry, identityOfFile, identitiesOfOperations, makeVersionFromHead, recordedEdit, relayRoom, timelineOfEdit } from '../do-work/prepare-revision.mjs';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
+import { pythonForTests } from '../../../test-helpers/python-environment.mjs';
+
+const python = pythonForTests('default');
+const previousPython = process.env.WORKSHOP_TEST_PYTHON;
 
 const workshop = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const shape = join(workshop, 'tools/read-a-videos-shape/do-work/read_videos_shape.py');
@@ -16,13 +20,14 @@ const kept = process.env.APPEND_CLIP_PROOF_DIR;
 const root = kept ? resolve(kept) : mkdtempSync(join(tmpdir(), 'append-clip-fixture-'));
 const at = name => join(root, name);
 const ff = args => execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-y', ...args], { timeout: 30000, maxBuffer: 16 * 1024 * 1024 });
-const grid = file => JSON.parse(execFileSync('python3', ['-I', '-c',
+const grid = file => JSON.parse(execFileSync(python, ['-I', '-c',
   'import json,runpy,sys;print(json.dumps(runpy.run_path(sys.argv[1])["probe_frame_grid"](sys.argv[2],.000001)))', shape, file], { encoding: 'utf8', timeout: 30000 }));
 const clip = (name, colour, fps = 12, extra = []) => ff(['-f', 'lavfi', '-i', `color=c=${colour}:s=64x48:r=${fps}:d=1`,
   ...extra, '-an', '-c:v', 'libx264', '-bf', '0', '-pix_fmt', 'yuv420p', at(name)]);
 const voice = (name, hz) => ff(['-f', 'lavfi', '-i', `sine=frequency=${hz}:sample_rate=48000:duration=0.5`, '-c:a', 'pcm_s16le', at(name)]);
 let blue, red, oldVoice, newVoice;
 before(() => {
+  process.env.WORKSHOP_TEST_PYTHON = python;
   mkdirSync(root, { recursive: true });
   clip('blue.mp4', 'blue'); clip('red.mp4', 'red'); clip('ten-fps.mp4', 'red', 10);
   clip('red-thirty.mp4', 'red', 30);
@@ -32,7 +37,11 @@ before(() => {
   voice('old.wav', 440); voice('new.wav', 880);
   blue = at('blue.mp4'); red = at('red.mp4'); oldVoice = at('old.wav'); newVoice = at('new.wav');
 });
-after(() => { if (!kept) rmSync(root, { recursive: true, force: true }); });
+after(() => {
+  if (previousPython === undefined) delete process.env.WORKSHOP_TEST_PYTHON;
+  else process.env.WORKSHOP_TEST_PYTHON = previousPython;
+  if (!kept) rmSync(root, { recursive: true, force: true });
+});
 
 const original = (frames = 6) => ({ encode: { width: 64, height: 48, fps: '12/1', crf: 14, preset: 'ultrafast' },
   spine: { segments: [{ id: 'core', kind: 'clip', source: blue, identity: identityOfFile(blue), in: 0, out: frames / 12, frames, muted: true }] },
@@ -63,6 +72,10 @@ test('append preserves a 555-frame original prefix, every old row, overlay, and 
 
 test('append binds a measured sub-window and preserves explicit source-sound decisions', () => {
   const op = append({ in: 1 / 12, out: 7 / 12 }); delete op.muted;
+  try {
+    process.env.WORKSHOP_TEST_PYTHON = at('missing-explicit-python');
+    assert.throws(() => applyEditOperations(original(), [op]), /decoded-frame reader.*ENOENT/);
+  } finally { process.env.WORKSHOP_TEST_PYTHON = python; }
   const result = applyEditOperations(original(), [op]);
   const added = result.edl.spine.segments[1];
   assert.equal(added.frames, 6); assert.equal(added.muted, undefined);
@@ -157,6 +170,12 @@ test('missing cite, unheld asset, and stale original identity refuse before any 
 test('actual existing room relay changes are refused before an appended edit is written', () => {
   const base = original();
   base.audio_graph.narration.push({ artifact: oldVoice, artifact_identity: identityOfFile(oldVoice), start: 0, in: 0, out: 2, role: 'room', audio_filters: '' });
+  const before = JSON.stringify(base);
+  try {
+    process.env.WORKSHOP_TEST_PYTHON = at('missing-explicit-python');
+    assert.throws(() => relayRoom(base), /room rows could not be laid again.*ENOENT/);
+    assert.equal(JSON.stringify(base), before);
+  } finally { process.env.WORKSHOP_TEST_PYTHON = python; }
   const j = job('room-relay-refusal', base, [append()]);
   assert.throws(() => continueByOperations({ operationsFile: j.input, out: j.out, heldInFiles: () => true }), /automatically re-lay sound rows/);
   assert.equal(existsSync(j.out), false); assert.deepEqual(readFileSync(j.edl), j.before);
@@ -222,6 +241,7 @@ test('real compositor keeps the old picture and voice, then plays the new tail; 
   const proof = { kind: 'synthetic-append-consumer-proof', old_placement_only: { frames: before.clock.frames, seconds: before.clock.frames / before.clock.fps },
     appended: { frames: after.clock.frames, seconds: after.clock.frames / after.clock.fps, timestamps_s: after.clock.timestamps_s },
     old_tone_amplitude: oldTone, new_tone_amplitude: newTone, prior_objects_preserved: true, old_placement_route_does_not_extend_picture: true,
-    original_video_or_voice_used: false, native_or_installed: false };
+    original_video_or_voice_used: false, python_profile: 'default', selected_test_python: python,
+    production_companion_closure_verified: false, production_installation_verified: false };
   writeFileSync(at('actual-synthetic-consumer-proof.json'), JSON.stringify(proof, null, 2) + '\n');
 });

@@ -1,0 +1,31 @@
+{
+  "_what": "Only the newly added append18 and whole-video mixer7 source cases. The standard Node test invocation and verified default Python test profile are used; this does not establish packaged production companion placement or the full repository gate.",
+  "steps": [
+    {
+      "id": "append-regressions",
+      "run": [
+        "node",
+        "--import",
+        "./test-helpers/own-tmpdir.mjs",
+        "--test",
+        "--test-force-exit",
+        "--test-concurrency=1",
+        "tools/continue-an-existing-cut/test/append-clip.test.mjs"
+      ],
+      "seconds": 600
+    },
+    {
+      "id": "mixer-regressions",
+      "run": [
+        "node",
+        "--import",
+        "./test-helpers/own-tmpdir.mjs",
+        "--test",
+        "--test-force-exit",
+        "--test-concurrency=1",
+        "tools/media-composition/test/layer-source-grid.test.mjs"
+      ],
+      "seconds": 600
+    }
+  ]
+}
