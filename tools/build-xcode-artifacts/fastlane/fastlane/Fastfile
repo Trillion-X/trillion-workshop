@@ -71,6 +71,24 @@ def with_mac_release_manifest_support
   end
 end
 
+# Swift compiler macros start a separate plugin process after package resolution.
+# Its additional sandbox cannot nest inside the enforced tool sandbox either.
+# Use the compiler's supported subprocess option only inside the existing
+# positively detected scope, and only for this build's compiler arguments.
+# Xcode retains every inherited Swift setting; no host profile or grant changes.
+def mac_release_compiler_arguments(arguments)
+  return arguments unless Thread.current[:mac_release_inside_sandbox]
+  require "open3"
+  help, status = Open3.capture2e("/usr/bin/xcrun", "swiftc", "-help-hidden")
+  return arguments unless status.success? && help.match?(/^\s*-disable-sandbox(?:\s|$)/)
+  if Shellwords.split(arguments).any? { |argument| argument.start_with?("OTHER_SWIFT_FLAGS=") }
+    raise "The release already supplies OTHER_SWIFT_FLAGS; preserve that owner before combining compiler settings."
+  end
+  arguments + " " + Shellwords.escape("OTHER_SWIFT_FLAGS=$(inherited) -disable-sandbox")
+rescue SystemCallError, IOError
+  arguments
+end
+
 # Fastlane's own build-settings reader defaults to 3/6/12/24-second attempts.
 # The retained Mac proof took 171 seconds for a successful settings read, and
 # the real release exhausted every default attempt. Keep one bounded call in
@@ -210,7 +228,7 @@ platform :mac do
       with_mac_release_manifest_support do
         build_mac_app(project: project, scheme: o.fetch(:scheme), configuration: "Release",
                       export_method: "developer-id", output_directory: out, clean: true,
-                      xcargs: "CURRENT_PROJECT_VERSION=#{number}#{archs} #{flags}", **export)
+                      xcargs: mac_release_compiler_arguments("CURRENT_PROJECT_VERSION=#{number}#{archs} #{flags}"), **export)
       end
     end
 
