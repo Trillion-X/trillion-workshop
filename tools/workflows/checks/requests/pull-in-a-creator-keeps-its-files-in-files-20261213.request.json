@@ -4,7 +4,7 @@
   "taken_at": "2026-12-13T10:46:55.433Z",
   "claim_key": "6f6ed3c3-1886-402b-9760-1f22b9c526c3:take:record:calendar-task:apply-pull-in-a-creator-keeps-its-files-in-files",
   "correction_name": "pull-in-a-creator-keeps-its-files-in-files",
-  "rule_sha256": "bb168cfffa39ad906e83829c0caa52ba19dc255c8efac3a9e8c5096310eb3235",
+  "rule_sha256": "2023ea38703af6a37e3b958e8d92ecb7ba99340ba79058e1dab2b7b7e65365de",
   "step_hashes": [
     {
       "step": "find-the-accounts",

@@ -1814,6 +1814,110 @@
       }
     },
     {
+      "kind": "distinct-reach-the-number-at",
+      "meaning": "The values at path hold at least as many different values as the number at of says, such as the sources a study read against the landscape size its brief declared (Jibran, Dec 12 2026: a named example is one dot of a landscape; grade_rule:a-named-example-is-one-dot-cover-the-whole-landscape). The failing value is that declared number.",
+      "fields": [
+        {
+          "field": "path",
+          "shape": "path",
+          "required": true,
+          "refusal": "is required."
+        },
+        {
+          "field": "of",
+          "shape": "path",
+          "required": true,
+          "refusal": "must name the path of the number to reach."
+        }
+      ],
+      "holds": {
+        "$values": "path",
+        "transform": [
+          {
+            "op": "op:core.map_to_nodes",
+            "args": {
+              "item_var": "$v",
+              "template": {
+                "$kind": "binding",
+                "select": {
+                  "from": "vars",
+                  "key": "$v"
+                },
+                "transform": [
+                  {
+                    "op": "op:core.type_of"
+                  },
+                  {
+                    "op": "op:core.equals",
+                    "args": {
+                      "value": "string"
+                    }
+                  },
+                  {
+                    "op": "op:core.if",
+                    "args": {
+                      "then": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "vars",
+                          "key": "$v"
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.to_string"
+                          },
+                          {
+                            "op": "op:core.trim"
+                          }
+                        ]
+                      },
+                      "else": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "vars",
+                          "key": "$v"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "op": "op:core.array_unique"
+          },
+          {
+            "op": "op:core.array_length"
+          },
+          {
+            "op": "op:core.ge",
+            "args": {
+              "value": {
+                "$values": "of",
+                "transform": [
+                  {
+                    "op": "op:core.first"
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "wrong": {
+        "$values": "of",
+        "transform": [
+          {
+            "op": "op:core.take",
+            "args": {
+              "count": 1
+            }
+          }
+        ]
+      }
+    },
+    {
       "kind": "differs-from",
       "meaning": "No value at path is also a value at of, such as a sending domain that must not be the main domain.",
       "fields": [
