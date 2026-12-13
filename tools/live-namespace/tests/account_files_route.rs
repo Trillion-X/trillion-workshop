@@ -1830,7 +1830,7 @@ fn past_keep_files_the_one_used_longest_ago_leaves_first() {
     );
 }
 
-/// Arrange one real store CAS conflict at the selected recent-index mutation. The other writer wins after the
+/// Arrange one real store CAS conflict at the selected recent-index insertion. The other writer wins after the
 /// Files owner read its version; the unchanged mutation then crosses the real Names adapter and is refused by
 /// SqlStore. This synthetic interleaving tests diagnostics, not an assertion about an observed production race.
 fn recent_conflict_once(account_files: &mut AccountFiles, scope: &'static str, deleted: bool) -> Arc<Mutex<Vec<Value>>> {
@@ -1882,31 +1882,22 @@ fn fill_recent_index_to_its_existing_limit(account_files: &AccountFiles) {
 fn recent_failure_names_the_actual_stage_guard_and_producer_without_replaying_the_file_write() {
     use live_namespace::account_files::recent::{RECENT_FILES, RECENT_ORDER};
     use base64::Engine as _;
-    for (stage, scope, deleted, previous, full, acknowledged) in [
-        ("keep_recent_order", RECENT_ORDER, false, false, false, false),
-        ("keep_recent_index", RECENT_FILES, false, false, false, false),
-        ("forget_previous_order", RECENT_ORDER, true, true, false, true),
-        ("trim_recent_index", RECENT_FILES, true, false, true, true),
-        ("trim_recent_order", RECENT_ORDER, true, false, true, true),
+    for (stage, scope) in [
+        ("keep_recent_order", RECENT_ORDER),
+        ("keep_recent_index", RECENT_FILES),
     ] {
         let (account_files, ..) = kept();
         let mut account_files = account_files.with_clock(Arc::new(|| 1_800_000_000_000));
         let name = "/Synthetic/recent-diagnostic.txt";
         let bytes = b"fixture content must not be copied into a recent diagnostic";
-        if previous {
-            let origins = account_files.origins().unwrap();
-            account_files.write_file(name, bytes, "text/plain", &origins).unwrap();
-            account_files.record_file_use(name, "opened").unwrap();
-        }
-        if full { fill_recent_index_to_its_existing_limit(&account_files); }
-        let refused = recent_conflict_once(&mut account_files, scope, deleted);
+        let refused = recent_conflict_once(&mut account_files, scope, false);
         let wrote = call(&mut account_files, "write_file", json!({"name": name,
             "text": std::str::from_utf8(bytes).unwrap(), "media_type": "text/plain"})).unwrap();
         assert_eq!(wrote["identity"], id(bytes), "{stage}: the file operation succeeded");
         assert_eq!(wrote["recent_use_not_kept"], "record version or request identity conflicts");
         let failure = &wrote["recent_use_failure"];
         assert_eq!(failure["stage"], stage, "{wrote}");
-        assert_eq!(failure["index_write_acknowledged"], acknowledged, "{wrote}");
+        assert_eq!(failure["index_write_acknowledged"], false, "{wrote}");
         let seen = refused.lock().unwrap();
         assert_eq!(seen.len(), 1, "no added retry, even after a later cleanup refusal");
         assert_eq!(failure["cause"], seen[0]["producer"], "the Names store's exact cause survives both adapters");
@@ -1920,6 +1911,180 @@ fn recent_failure_names_the_actual_stage_guard_and_producer_without_replaying_th
         let read = account_files.read_file_span(name, 0, bytes.len() as u64).unwrap();
         assert_eq!(base64::engine::general_purpose::STANDARD.decode(read["content"].as_str().unwrap()).unwrap(), bytes);
         assert_eq!(account_files.find_file(name).unwrap()["identity"], id(bytes));
+    }
+}
+
+/// The production receipts distinguish a successful file/index write from a losing cleanup CAS. These fixtures
+/// put the same interleaving through the real SqlStore and Names adapter, without touching account data. Only
+/// the selected cleanup is interposed; all file bytes, index guards, version decisions and later reads are real.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum RecentCleanupRace {
+    Removed,
+    Refreshed,
+    ConfirmationUnavailable,
+    NonAdvancingAbsence,
+    OutcomeUnknown,
+}
+
+fn recent_cleanup_cases() -> [(&'static str, &'static str, bool); 3] {
+    use live_namespace::account_files::recent::{RECENT_FILES, RECENT_ORDER};
+    [
+        ("forget_previous_order", RECENT_ORDER, true),
+        ("trim_recent_index", RECENT_FILES, false),
+        ("trim_recent_order", RECENT_ORDER, false),
+    ]
+}
+
+fn check_recent_cleanup_race(stage: &str, scope: &'static str, previous: bool, race: RecentCleanupRace) {
+    use live_namespace::account_files::recent::{RECENT_FILES, RECENT_ORDER, RECENT_ORDER_KIND};
+    use live_namespace::store::{by_calls::{answer, RowsByCalls}, Error};
+    use base64::Engine as _;
+    let (account_files, ..) = kept();
+    let mut account_files = account_files.with_clock(Arc::new(|| 1_800_000_000_000));
+    let name = "/Synthetic/recent-cleanup-race.txt";
+    let bytes = b"the original successful file must remain readable";
+    if previous {
+        let origins = account_files.origins().unwrap();
+        account_files.write_file(name, bytes, "text/plain", &origins).unwrap();
+        account_files.record_file_use(name, "opened").unwrap();
+    } else {
+        fill_recent_index_to_its_existing_limit(&account_files);
+    }
+    let store = account_files.store.clone();
+    let original = store.clone();
+    let events = Arc::new(Mutex::new(Vec::<Value>::new()));
+    let seen = events.clone();
+    let lost_answer = live_namespace::cause!();
+    let lost_read = live_namespace::cause!();
+    account_files.store = Arc::new(RowsByCalls::new(Box::new(move |operation, arguments, _| {
+        let mut seen = seen.lock().unwrap();
+        if operation == "mutate" && arguments["scope"] == scope && arguments["mutation"]["deleted"] == true {
+            let mutation: Mutation = serde_json::from_value(arguments["mutation"].clone()).unwrap();
+            if seen.is_empty() {
+                let before = original.get(scope, &mutation.id).unwrap().record.unwrap();
+                if race == RecentCleanupRace::OutcomeUnknown {
+                    let said = answer(original.as_ref(), operation, arguments);
+                    assert!(said.get("answer").is_some(), "the original cleanup committed before its response was lost");
+                    seen.push(json!({"attempt": arguments, "before": before.value, "producer": lost_answer.id()}));
+                    return Err(Error::Unavailable(lost_answer.clone()));
+                }
+                let mut competing = mutation.clone();
+                competing.request_key = format!("fixture-competing-cleanup:{}", mutation.id);
+                if race == RecentCleanupRace::Refreshed {
+                    competing.deleted = false;
+                    competing.value = before.value.clone();
+                    competing.value["fixture_refreshed"] = json!(true);
+                    if scope == RECENT_FILES {
+                        let fresh_order = format!("8000000000000:{}", mutation.id);
+                        original.mutate(RECENT_ORDER, Mutation { id: fresh_order.clone(), expected_version: 0,
+                            request_key: format!("fixture-refreshed-order:{}", mutation.id), deleted: false,
+                            value: json!({"kind": RECENT_ORDER_KIND, "identity": mutation.id, "last_at": "2033-05-18T03:33:19.999Z"}) }).unwrap();
+                        competing.value["order"] = json!(fresh_order);
+                    }
+                }
+                original.mutate(scope, competing).unwrap();
+                let said = answer(original.as_ref(), operation, arguments);
+                assert_eq!(said["refused"]["kind"], "conflict", "the real CAS must reject the stale version");
+                seen.push(json!({"attempt": arguments, "before": before.value, "producer": said["refused"]["cause"]}));
+                return Ok(said);
+            }
+            if arguments["mutation"]["id"] == seen[0]["attempt"]["mutation"]["id"] {
+                seen.push(json!({"unexpected_retry": arguments}));
+            }
+        }
+        if operation == "held_record_with_version" && arguments["scope"] == scope
+            && seen.first().is_some_and(|event| arguments["id"] == event["attempt"]["mutation"]["id"]) {
+            let version = seen[0]["attempt"]["mutation"]["expected_version"].clone();
+            seen.push(json!({"confirmation": arguments}));
+            if race == RecentCleanupRace::ConfirmationUnavailable {
+                return Err(Error::Unavailable(lost_read.clone()));
+            }
+            if race == RecentCleanupRace::NonAdvancingAbsence {
+                // An absent answer without a newer tombstone cannot prove that this guard became stale.
+                return Ok(json!({"answer": {"version": version, "record": null}}));
+            }
+        }
+        Ok(answer(original.as_ref(), operation, arguments))
+    })));
+    let wrote = call(&mut account_files, "write_file", json!({"name": name,
+        "text": std::str::from_utf8(bytes).unwrap(), "media_type": "text/plain"})).unwrap();
+    assert_eq!(wrote["identity"], id(bytes), "{stage}/{race:?}: the file write succeeded");
+    let events = events.lock().unwrap().clone();
+    assert_eq!(events.iter().filter(|event| event.get("attempt").is_some()).count(), 1);
+    assert!(!events.iter().any(|event| event.get("unexpected_retry").is_some()), "cleanup is never replayed: {events:?}");
+    let confirmations = events.iter().filter(|event| event.get("confirmation").is_some()).count();
+    assert_eq!(confirmations, usize::from(race != RecentCleanupRace::OutcomeUnknown), "only one current read after a definite conflict: {events:?}");
+    let attempted = &events[0]["attempt"]["mutation"];
+    let deleted_id = attempted["id"].as_str().unwrap();
+    let (current_version, current) = store.held_record_with_version(scope, deleted_id).unwrap();
+    assert!(current_version > attempted["expected_version"].as_i64().unwrap());
+    if race == RecentCleanupRace::Removed {
+        assert!(wrote.get("recent_use_not_kept").is_none(), "{stage}: another acknowledged deletion already achieved cleanup: {wrote}");
+        assert!(wrote.get("recent_use_failure").is_none());
+        assert!(current.is_none());
+    } else {
+        let failure = &wrote["recent_use_failure"];
+        assert_eq!(failure["stage"], stage, "{race:?}: {wrote}");
+        assert_eq!(failure["index_write_acknowledged"], true);
+        assert_eq!(failure["cause"], events[0]["producer"], "a failed confirming read never replaces the original cause");
+        assert_eq!(failure["mutation"]["scope"], scope);
+        for field in ["id", "expected_version", "request_key", "deleted"] {
+            assert_eq!(failure["mutation"][field], attempted[field], "{field}: {wrote}");
+        }
+        assert_eq!(wrote["recent_use_not_kept"], if race == RecentCleanupRace::OutcomeUnknown {
+            "record outcome unknown; retain original request key"
+        } else { "record version or request identity conflicts" });
+        if race == RecentCleanupRace::Refreshed {
+            let current = current.unwrap();
+            assert_eq!(current.value["fixture_refreshed"], true, "the refreshed row was not overwritten or deleted");
+            if scope == RECENT_FILES {
+                let old_order = events[0]["before"]["order"].as_str().unwrap();
+                assert!(store.get(RECENT_ORDER, old_order).unwrap().record.is_some(), "a refused index cleanup must not proceed to delete its old order");
+                let fresh_order = current.value["order"].as_str().unwrap();
+                assert!(store.get(RECENT_ORDER, fresh_order).unwrap().record.is_some(), "the refreshed index keeps its new order");
+            }
+        } else {
+            assert!(current.is_none(), "absence alone must not resolve an unknown outcome or failed confirmation");
+        }
+    }
+    let new_index = store.get(RECENT_FILES, &id(bytes)).unwrap().record.unwrap();
+    assert_eq!(new_index.value["last_kind"], "edited", "the successful new index is retained");
+    let read = account_files.read_file_span(name, 0, bytes.len() as u64).unwrap();
+    assert_eq!(base64::engine::general_purpose::STANDARD.decode(read["content"].as_str().unwrap()).unwrap(), bytes);
+}
+
+#[test]
+fn recent_cleanup_accepts_only_the_confirmed_competing_removal_without_retry() {
+    for (stage, scope, previous) in recent_cleanup_cases() {
+        check_recent_cleanup_race(stage, scope, previous, RecentCleanupRace::Removed);
+    }
+}
+
+#[test]
+fn recent_cleanup_retains_a_refreshed_row_and_does_not_delete_its_paired_order() {
+    for (stage, scope, previous) in recent_cleanup_cases() {
+        check_recent_cleanup_race(stage, scope, previous, RecentCleanupRace::Refreshed);
+    }
+}
+
+#[test]
+fn recent_cleanup_retains_the_original_conflict_when_confirmation_is_unavailable() {
+    for (stage, scope, previous) in recent_cleanup_cases() {
+        check_recent_cleanup_race(stage, scope, previous, RecentCleanupRace::ConfirmationUnavailable);
+    }
+}
+
+#[test]
+fn recent_cleanup_requires_a_newer_tombstone_not_an_unversioned_absence() {
+    for (stage, scope, previous) in recent_cleanup_cases() {
+        check_recent_cleanup_race(stage, scope, previous, RecentCleanupRace::NonAdvancingAbsence);
+    }
+}
+
+#[test]
+fn recent_cleanup_preserves_a_committed_unknown_delete_without_any_confirming_read_or_retry() {
+    for (stage, scope, previous) in recent_cleanup_cases() {
+        check_recent_cleanup_race(stage, scope, previous, RecentCleanupRace::OutcomeUnknown);
     }
 }
 
