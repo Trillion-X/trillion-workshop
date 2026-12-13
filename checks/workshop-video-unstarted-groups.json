@@ -1,0 +1,40 @@
+{
+  "_what": "One existing native-heavy-work admission for ONLY the preview-regressions and speech-selector groups that never started in ws4-video-targeted-a1d7400734db-20261213-a. The prior actual media result remains 27 PASS, 1 FAIL, 0 skipped, with timestamp_gap refusal failure open; none of those media cases runs here. This is separate partial source qualification, not full npm test, media acceptance, independent review, installation or live production.",
+  "steps": [
+    {
+      "id": "locked-node-dependencies",
+      "run": [
+        "node",
+        "checks/capture-existing-check.mjs",
+        "tools/audio-transcription/checks/staged-input.json",
+        "install",
+        "{out}/install"
+      ],
+      "seconds": 1800
+    },
+    {
+      "id": "existing-profile-readiness",
+      "run": [
+        "node",
+        "--input-type=module",
+        "-e",
+        "import assert from 'node:assert/strict';\nimport {execFileSync} from 'node:child_process';\nimport {createHash} from 'node:crypto';\nimport {readFileSync,realpathSync,writeFileSync} from 'node:fs';\nimport {join} from 'node:path';\nimport {homedir} from 'node:os';\nimport {pythonForTests} from './test-helpers/python-environment.mjs';\nconst [checkout,commit,out]=process.argv.slice(1);\nassert.equal(realpathSync(checkout),realpathSync(process.cwd()));\nconst git=(...args)=>execFileSync('git',args,{encoding:'utf8'}).trim();\nassert.equal(realpathSync(git('rev-parse','--show-toplevel')),realpathSync(checkout));\nassert.equal(git('rev-parse','HEAD'),commit);\nconst profiles=Object.fromEntries(['default','audio'].map(name=>{const python=pythonForTests(name);const version=execFileSync(python,['-c','import sys; print(sys.version)'],{encoding:'utf8'}).trim();return [name,{python,version,existing_owner_ready:true}];}));\nconst owner=join(homedir(),'dev/ai-command-center/.claude/hooks/native-heavy-work.py');\nconst report={kind:'ws4-unstarted-groups-native-readiness',commit,checkout:realpathSync(checkout),profiles,admission_owner:owner,admission_owner_sha256:createHash('sha256').update(readFileSync(owner)).digest('hex'),profile_setup:false,model_inference:false,production_media:false,full_repository_suite:false,prior_media:{request_key:'ws4-video-targeted-a1d7400734db-20261213-a',commit:'a1d7400734dbecde29302be184a2aaa820cd4d12',passed:27,failed:1,skipped:0,failure:'timestamp_gap: ValueError not raised',retried_here:false,acceptance_open:true},selected_groups:['preview-regressions','speech-selector']};\nwriteFileSync(join(out,'unstarted-groups-readiness.json'),JSON.stringify(report,null,2)+'\\n',{flag:'wx'});\nconsole.log(JSON.stringify(report));\n",
+        "{checkout}",
+        "{commit}",
+        "{out}"
+      ],
+      "seconds": 120
+    },
+    {
+      "id": "admitted-unstarted-groups",
+      "run": [
+        "sh",
+        "-c",
+        "set -eu\nexport WS4_COMPOSITOR_CLOCK_PROOF=\"$1/compositor-clock\"\nexport PREVIEW_SOURCE_AUDIO_PROOF_DIR=\"$1/preview-source-audio\"\nexport MASK_STEREO_EVIDENCE_DIR=\"$1/stereo-voice-decisions\"\nexport MASK_AUDIO_EVIDENCE_DIR=\"$1/voice-audio-clock\"\nif /usr/bin/python3 -I -S -B \"$HOME/dev/ai-command-center/.claude/hooks/native-heavy-work.py\" --timeout-seconds 1200 --admission-timeout-seconds 900 -- sh -c 'set -eu\nnode checks/capture-existing-check.mjs checks/video-targeted-regressions.json preview-regressions \"$1/preview-regressions\"\nnode checks/capture-existing-check.mjs checks/video-targeted-regressions.json speech-selector \"$1/speech-selector\"\n' ws4-video-unstarted-commands \"$1\" > \"$1/unstarted-native-admission.log\" 2>&1; then\n  tail -n 40 \"$1/unstarted-native-admission.log\"\nelse\n  video_check_status=$?\n  tail -n 40 \"$1/unstarted-native-admission.log\"\n  exit \"$video_check_status\"\nfi\n",
+        "ws4-video-unstarted-groups",
+        "{out}"
+      ],
+      "seconds": 2220
+    }
+  ]
+}
