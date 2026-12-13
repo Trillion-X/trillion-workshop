@@ -252,6 +252,21 @@ export function programRequestsIn(text, { commonJS = false } = {}) {
     }
   }
   const shadowed = new Set();
+  // Default child_process exports are mutable objects. A write through a
+  // namespace binding is not proof that a later member call is the native API.
+  // Treat a direct write/delete of any property (including computed keys)
+  // conservatively for the entire binding, just like a rebound identifier.
+  function mutatedNamespace(target) {
+    if (!target) return;
+    if (target.type === 'MemberExpression' || target.type === 'OptionalMemberExpression') {
+      if (target.object?.type === 'Identifier' && namespaces.has(target.object.name)) shadowed.add(target.object.name);
+    } else if (target.type === 'ObjectPattern') {
+      for (const property of target.properties) mutatedNamespace(property.type === 'RestElement' ? property.argument : property.value);
+    } else if (target.type === 'ArrayPattern') {
+      for (const item of target.elements) mutatedNamespace(item);
+    } else if (target.type === 'AssignmentPattern') mutatedNamespace(target.left);
+    else if (target.type === 'RestElement') mutatedNamespace(target.argument);
+  }
   walkNodes(program, node => {
     if (node.type === 'VariableDeclarator' && !commonDeclarations.has(node)) bindingNames(node.id, shadowed);
     // A declaration we recognize may bind a different name too (including require).
@@ -261,8 +276,19 @@ export function programRequestsIn(text, { commonJS = false } = {}) {
       bindingNames(node.id, names);
       for (const name of names) if (!commonBindings.has(name) || name === 'require') shadowed.add(name);
     }
-    if (node.type === 'AssignmentExpression') bindingNames(node.left, shadowed);
-    if (node.type === 'UpdateExpression') bindingNames(node.argument, shadowed);
+    if (node.type === 'AssignmentExpression') {
+      bindingNames(node.left, shadowed);
+      mutatedNamespace(node.left);
+    }
+    if (node.type === 'UpdateExpression') {
+      bindingNames(node.argument, shadowed);
+      mutatedNamespace(node.argument);
+    }
+    if (node.type === 'UnaryExpression' && node.operator === 'delete') mutatedNamespace(node.argument);
+    if (node.type === 'ForInStatement' || node.type === 'ForOfStatement') {
+      bindingNames(node.left, shadowed);
+      mutatedNamespace(node.left);
+    }
     if (node.type === 'CatchClause') bindingNames(node.param, shadowed);
     if (/Function|Method/.test(node.type)) {
       bindingNames(node.id, shadowed);
