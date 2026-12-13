@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { add } from '../do-work/add.ts';
+import { add, writeImportNames } from '../do-work/add.ts';
+import { fileDigest } from '../../content-identity/read-data/manifest.mjs';
 import { emptyProject, makeRepo, makeRegistry, pinOf, standInTool } from './fixtures.ts';
 
 function land(repo: string, files: Record<string, string>): string {
@@ -172,4 +173,47 @@ for (const edited of [false, true]) test(`a legacy copy at its exact pinned revi
     assert.deepEqual(result.already,['helper']);
   }
   assert.equal(readFileSync(recordFile,'utf8'),before);
+});
+
+
+test('import-name migration reproves source bytes against the correct repository when two repositories contain the same folder path', async () => {
+  const a=makeRepo(standInTool('helper'));
+  const b=makeRepo({...standInTool('helper'),...standInTool('visitor',{},['helper']),
+    'tools/helper/do-work/x.mjs':'export const name = "second repository";\n'});
+  const project=emptyProject();
+  assert.deepEqual((await add({project,tool:'helper',from:{repo:a.repo,path:'tools/helper',commit:a.commit},prepare:false})).refused,[]);
+  const registry=makeRegistry(b.repo,b.commit,['helper','visitor']);
+  const registryFile=join(registry,'tools-in-this-registry.json');
+  const pins=JSON.parse(readFileSync(registryFile,'utf8'));
+  pins.tools['other-helper']=pins.tools.helper;
+  delete pins.tools.helper;
+  writeFileSync(registryFile,JSON.stringify(pins));
+  const second=await add({project,tool:'visitor',from:registry,prepare:false});
+  assert.deepEqual(second.refused,[]);
+  const recordFile=join(project,'where-each-tool-comes-from.json');
+  const record=JSON.parse(readFileSync(recordFile,'utf8'));
+  assert.equal(record.tools.helper.source.path,record.tools['other-helper'].source.path);
+  assert.notEqual(record.tools.helper.source.repo,record.tools['other-helper'].source.repo);
+  const file=join(project,'visitor/do-work/x.mjs');
+  const next=readFileSync(file,'utf8');
+  assert.match(next,/import 'other-helper\/do-work\/x.mjs'/);
+  // Reconstruct a previously recorded alias, with an independent customer edit.
+  const before=next.replace('other-helper/do-work/x.mjs','old-other-helper/do-work/x.mjs');
+  record.tools.visitor.projected_files['do-work/x.mjs']=fileDigest(Buffer.from(before));
+  writeFileSync(recordFile,JSON.stringify(record));
+  writeFileSync(file,before+'// customer edit\n');
+  writeFileSync(join(project,'tsconfig.json'),JSON.stringify({compilerOptions:{paths:{
+    'old-other-helper/*':['./other-helper/*'],
+    'helper/*':['./helper/*']
+  }}}));
+  const result=await writeImportNames(project,'',[a.repo,b.repo]);
+  assert.deepEqual(result.left,[]);
+  assert.equal(readFileSync(file,'utf8'),next+'// customer edit\n');
+  const after=JSON.parse(readFileSync(recordFile,'utf8'));
+  assert.equal(after.tools.visitor.projected_files['do-work/x.mjs'],fileDigest(Buffer.from(next)));
+  assert.deepEqual(after.tools.helper,record.tools.helper);
+  assert.deepEqual(after.tools['other-helper'],record.tools['other-helper']);
+  const settings=JSON.parse(readFileSync(join(project,'tsconfig.json'),'utf8'));
+  assert.equal(settings.compilerOptions.paths['old-other-helper/*'],undefined);
+  assert.deepEqual(settings.compilerOptions.paths['other-helper/*'],['./other-helper/*']);
 });
