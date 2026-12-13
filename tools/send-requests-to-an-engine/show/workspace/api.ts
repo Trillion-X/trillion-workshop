@@ -160,9 +160,12 @@ const heldHeader = (path: string): Record<string, string> => { const have = held
 let pageDoor: ((path: string, init: RequestInit) => Promise<PageAnswer>) | null = null;
 export function setPageDoor(door: (path: string, init: RequestInit) => Promise<PageAnswer>): void { pageDoor = door; }
 
-/** A page a door serves (/pages/tool:<id>/...) that mounted no door of its own reads every door address (account-door.json
- *  `form`) through the front door it is served at, which puts the person's pass on the call (account-door.ts). */
-const servedAtADoor = () => typeof location !== 'undefined' && location.pathname.startsWith('/pages/tool:');
+/** A page a door serves that mounted no door of its own reads every door address (account-door.json `form`) through the
+ *  front door it is served at, which puts the person's pass on the call (account-door.ts). A page is served at a door when
+ *  its address is /pages/tool:<id>/..., or when the door answers another address (a route such as /progress) with such a
+ *  page and the browser keeps its own address: then this code itself came from /pages/tool:<id>/... (import.meta.url). */
+const fromADoor = (address: string) => new URL(address, 'http://a/').pathname.startsWith('/pages/tool:');
+const servedAtADoor = () => typeof location !== 'undefined' && (fromADoor(location.pathname) || fromADoor(import.meta.url));
 const doorOf = (path: string) => pageDoor
   ?? (servedAtADoor() && new URL(path, location.origin).pathname.startsWith(doorAddress.form) ? answerAtTheFrontDoor : null);
 
