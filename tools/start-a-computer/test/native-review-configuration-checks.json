@@ -1,0 +1,19 @@
+{
+  "steps": [
+    {
+      "id": "locked-install",
+      "run": ["npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"],
+      "seconds": 600
+    },
+    {
+      "id": "typed-review-configuration",
+      "run": ["node", "--test", "--test-reporter=tap", "--test-reporter-destination={out}/typed-review-configuration.tap", "tools/start-a-computer/test/native-review-configuration.test.mjs", "tools/start-a-computer/test/native-review-configuration-packaging.test.mjs", "tools/start-a-computer/test/native-engine-build.test.mjs", "tools/start-a-computer/test/native-engine-owner.test.mjs"],
+      "seconds": 300
+    },
+    {
+      "id": "existing-row-owner",
+      "run": ["node", "--test", "--test-reporter=tap", "--test-reporter-destination={out}/existing-row-owner.tap", "tools/start-a-computer/test/apply-a-computer-row.test.mjs", "tools/start-a-computer/test/plan-an-apply.test.mjs", "tools/start-a-computer/test/hold-a-computer-row.test.mjs", "tools/start-a-computer/test/apply-what-a-computer-runs.test.mjs"],
+      "seconds": 300
+    }
+  ]
+}

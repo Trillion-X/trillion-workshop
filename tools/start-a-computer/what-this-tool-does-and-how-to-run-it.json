@@ -3335,6 +3335,385 @@
           "source": "tools/start-a-computer/do-work/apply-a-computer-row.mjs owns make/plan/hold/CAS/apply/probes/recovery. This entry only types its native Docker engine-build call and uses the actual Linux builder embedded-commit reader."
         }
       }
+    },
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "id": "tool:apply-a-native-review-configuration",
+        "status": "active",
+        "licence_class": "licence:maker-own",
+        "maker": "maker:start-a-computer",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "label": "Configure existing review services through their original row owner",
+        "job": "Make, plan and apply only the existing review player source and run store or existing sign-in source and canonical page look through the original computer-change workflow",
+        "description": "Read-only inspect-host invokes only the declared wf build-info companion, without a run, actor, credential or deployment input, and returns only observed protocol, compiled source, program and settings-file metadata. Uses the existing native computer-row owner without widening either engine adapter. It admits only an existing declared Workshop review-player pin, an explicitly established runs database appended without replacing access arguments, an existing declared Better Auth pin, and the canonical PAGE_LOOK tokens/theme color. No caller CSS, generic edits, command, credential value, new unit, identity, provider, policy, team or grant input is accepted. Every operation reads the actual registered original-task claimant and heartbeat plus the original native context. Apply rechecks both after its read-only plan and requires the original accepted make to name this kept request, the accepted plan to match, a fresh clear booking read and the original window owner. A stale original make must be corrected through the existing native correction owner first; this tool never changes an answer, run, claim or task. The existing owner retains whole-row CAS, ancestry, advisory hold, public probe and rollback. Any uncertain result requires same-key receipt/readback, never a new blind apply.",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "operation": {
+              "enum": [
+                "contract",
+                "inspect-host",
+                "make",
+                "plan",
+                "differences",
+                "apply"
+              ]
+            },
+            "computer": {
+              "type": "object",
+              "required": [
+                "use-this-computer-as-you"
+              ],
+              "properties": {
+                "use-this-computer-as-you": {
+                  "type": "object",
+                  "properties": {},
+                  "required": []
+                }
+              }
+            },
+            "computer_name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "actor": {
+              "type": "string",
+              "minLength": 1
+            },
+            "workshop_commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "targets_file": {
+              "type": "string",
+              "minLength": 1
+            },
+            "request_file": {
+              "type": "string",
+              "minLength": 1
+            },
+            "request_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "expected_plan_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "window_go_from": {
+              "type": "string",
+              "minLength": 1
+            },
+            "original": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "run": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "task_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "taken_at": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "claim_key": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "expected_snapshot": {
+                  "type": "string",
+                  "pattern": "^1f:[0-9a-f]{64}$"
+                },
+                "expected_host_commit": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{40}$"
+                }
+              },
+              "required": [
+                "run",
+                "task_id",
+                "taken_at",
+                "claim_key",
+                "expected_snapshot",
+                "expected_host_commit"
+              ]
+            },
+            "player": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "unit": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_.@-]{1,180}\\.service$"
+                },
+                "commit": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{40}$"
+                },
+                "runs_database": {
+                  "type": "string",
+                  "pattern": "^[a-z_][a-z0-9_]{0,62}$"
+                }
+              },
+              "required": [
+                "unit"
+              ],
+              "anyOf": [
+                {
+                  "required": [
+                    "commit"
+                  ]
+                },
+                {
+                  "required": [
+                    "runs_database"
+                  ]
+                }
+              ]
+            },
+            "sign_in": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "unit": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_.@-]{1,180}\\.service$"
+                },
+                "commit": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{40}$"
+                },
+                "page_look": {
+                  "const": true
+                }
+              },
+              "required": [
+                "unit"
+              ],
+              "anyOf": [
+                {
+                  "required": [
+                    "commit"
+                  ]
+                },
+                {
+                  "required": [
+                    "page_look"
+                  ]
+                }
+              ]
+            }
+          },
+          "required": [
+            "operation"
+          ],
+          "anyOf": [
+            {
+              "properties": {
+                "operation": {
+                  "enum": [
+                    "contract",
+                    "inspect-host"
+                  ]
+                }
+              }
+            },
+            {
+              "required": [
+                "computer_name",
+                "actor",
+                "workshop_commit",
+                "targets_file",
+                "original"
+              ],
+              "anyOf": [
+                {
+                  "required": [
+                    "player"
+                  ]
+                },
+                {
+                  "required": [
+                    "sign_in"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "protocol",
+            "submitted"
+          ],
+          "properties": {
+            "protocol": {
+              "const": "native-review-configuration/1"
+            },
+            "submitted": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "outcome": {
+              "type": "string"
+            },
+            "contract": {
+              "type": "boolean"
+            },
+            "request_file": {
+              "type": "string",
+              "minLength": 1
+            },
+            "request_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "plan_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "original_snapshot": {
+              "type": "string"
+            },
+            "actual_claim": {
+              "type": "object"
+            },
+            "owner": {
+              "type": [
+                "object",
+                "string",
+                "null"
+              ]
+            },
+            "read_only": {
+              "type": "boolean"
+            },
+            "host": {
+              "type": "object"
+            }
+          }
+        },
+        "invoke": {
+          "kind": "computer",
+          "capabilities": [
+            "use-this-computer-as-you"
+          ],
+          "max_run_ms": 3600000,
+          "stdout": "json",
+          "source_tree": {
+            "env": "WORKSHOP_SOURCE"
+          },
+          "run": [
+            "node",
+            "/opt/start-a-computer/do-work/native-review-configuration.mjs",
+            {
+              "fill": {
+                "from": "task",
+                "field": "kept_folder"
+              }
+            }
+          ],
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "files": {
+            "package_files": [
+              {
+                "package": "start-a-computer",
+                "paths": [
+                  "do-work/native-review-configuration.mjs"
+                ],
+                "at": "/opt/start-a-computer"
+              }
+            ]
+          },
+          "programs": {
+            "git": {
+              "search": "git",
+              "search_path": [
+                "/opt/homebrew/bin",
+                "/usr/local/bin",
+                "/usr/bin",
+                "/bin"
+              ]
+            },
+            "ssh": {
+              "search": "ssh",
+              "search_path": [
+                "/opt/homebrew/bin",
+                "/usr/local/bin",
+                "/usr/bin",
+                "/bin"
+              ]
+            },
+            "tar": {
+              "search": "tar",
+              "search_path": [
+                "/opt/homebrew/bin",
+                "/usr/local/bin",
+                "/usr/bin",
+                "/bin"
+              ]
+            },
+            "wf": {
+              "fetch": {
+                "macos-aarch64": {
+                  "unverified": "No pinned download: wf is built from tools/workflow-host for this system and placed on the computer by its own row, and a run uses the wf placed there (search, search_path). A download address would name the store it is kept in, which a shared tool never names."
+                },
+                "macos-x86_64": {
+                  "unverified": "No pinned download: wf is built from tools/workflow-host for this system and placed on the computer by its own row, and a run uses the wf placed there (search, search_path). A download address would name the store it is kept in, which a shared tool never names."
+                },
+                "linux-x86_64": {
+                  "unverified": "No pinned download: wf is built from tools/workflow-host for this system and placed on the computer by its own row, and a run uses the wf placed there (search, search_path). A download address would name the store it is kept in, which a shared tool never names."
+                },
+                "linux-aarch64": {
+                  "unverified": "No pinned download: wf is built from tools/workflow-host for this system and placed on the computer by its own row, and a run uses the wf placed there (search, search_path). A download address would name the store it is kept in, which a shared tool never names."
+                }
+              },
+              "search": "wf",
+              "search_path": [
+                "~/.local/bin",
+                "/usr/local/bin"
+              ]
+            }
+          },
+          "kept_folder": true
+        },
+        "needs": {
+          "expected_seconds": 120,
+          "network_egress": true
+        },
+        "result_selector": "$",
+        "verify": [
+          {
+            "kind": "needs-a-machine",
+            "requires": "The actual native holder, installed workflow host and original claimed computer-change run. Local tests and a merged helper do not prove native placement or production. The current production owner must correct stale original make evidence, retain old answers/history, obtain the newly generated plan and fresh booking read, apply in its real window, and verify installed source and product behavior.",
+            "proved_on": null
+          }
+        ],
+        "provenance": {
+          "source": "Existing workflow:change-a-computer-row retains original correction/continuation and its booking/window requirements. do-work/apply-a-computer-row.mjs remains the sole make/plan/hold/CAS/apply/probe/recovery owner. This entry only types the already-owned review service subset."
+        },
+        "uses_tools": [
+          "trillion-workshop/choose-and-publish-screen-looks",
+          "trillion-workshop/read-an-original-workflow-context",
+          "trillion-workshop/screen-look",
+          "trillion-workshop/workflows"
+        ]
+      }
     }
   ]
 }

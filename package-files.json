@@ -78107,5 +78107,56 @@
  "tool:write-the-icon-shapes-a-motion-film-uses": [],
  "tool:write-with-a-persons-writing-adapter": [],
  "tool:your-files": [],
- "tool:your-files-names": []
+ "tool:your-files-names": [],
+ "tool:apply-a-native-review-configuration": [
+  {
+   "package": "start-a-computer",
+   "paths": [
+    "do-work/native-review-configuration.mjs"
+   ],
+   "at": "/opt/start-a-computer"
+  },
+  {
+   "package": "choose-and-publish-screen-looks",
+   "paths": [
+    "src/workspace/looks.json"
+   ],
+   "at": "/opt/choose-and-publish-screen-looks"
+  },
+  {
+   "package": "read-an-original-workflow-context",
+   "paths": [
+    "do-work/answer-step.mjs",
+    "do-work/configured-native-runtime.mjs"
+   ],
+   "at": "/opt/read-an-original-workflow-context"
+  },
+  {
+   "package": "screen-look",
+   "paths": [
+    "embedded-faces.json",
+    "read-data/look-document-css.js",
+    "read-data/page-look.mjs",
+    "read-data/read-editable-screen-look-themes.ts",
+    "read-data/resolve-screen-look-palette.js"
+   ],
+   "at": "/opt/screen-look"
+  },
+  {
+   "package": "screen-looks",
+   "paths": [
+    "read-data/colour-ladder.json",
+    "read-data/colour-ladder.ts",
+    "read-data/read-editable-screen-look-themes.ts"
+   ],
+   "at": "/opt/screen-looks"
+  },
+  {
+   "package": "start-a-computer",
+   "paths": [
+    "do-work/native-engine-build.mjs"
+   ],
+   "at": "/opt/start-a-computer"
+  }
+ ]
 }
