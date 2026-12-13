@@ -46,6 +46,7 @@ import { createReadStream, existsSync, linkSync, mkdirSync, mkdtempSync, readFil
 import { createServer } from 'node:http';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { ACCESS_EVIDENCE_PREFIX, ACCESS_EVIDENCE_PROTOCOL, ACCESS_RECEIPT_HEADER, admissionIdentity, evidenceTarget } from '../read-data/client-access-evidence.mjs';
+import { ACCESS_CHECK_PAGE, ACCESS_CHECK_SCRIPT, accessCheckPage, captureContext } from './access-check.mjs';
 import { fileURLToPath } from 'node:url';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { SIDECAR, recordMadeFrom } from '../../content-identity/read-data/made-from.mjs';
@@ -1247,6 +1248,26 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
         const expiry = setTimeout(() => response.end(), Math.min(signedIn.expiresAt - Date.now(), 2147483647));
         expiry.unref();
         response.on('close', () => clearTimeout(expiry));
+      }
+      if (url.pathname === ACCESS_CHECK_PAGE || url.pathname === ACCESS_CHECK_SCRIPT) {
+        // This direct operator surface shares the player's actual signed-email
+        // admission. It never appears in normal navigation and changes no access.
+        if (!stagedAccess) { json(response, 409, { error: 'An access check is available only while access is staged.' }); return; }
+        if (request.method !== 'GET') { response.setHeader('Allow', 'GET'); json(response, 405, { error: 'The access check is read-only.' }); return; }
+        try {
+          const script = url.pathname === ACCESS_CHECK_SCRIPT;
+          if (script && url.search) throw new Error('unsupported query');
+          const body = script ? readFileSync(join(HERE, 'access-check.mjs')) : accessCheckPage(captureContext(url, {
+            piece, user_id: signedIn.subject, source_sha256: sourceHash, evidence_sha256: evidenceHash,
+            admission_sha256: passCheck.admissionHash, binding_sha256: accessHash,
+            account_sha256: createHash('sha256').update(signedIn.subject).digest('hex'),
+          }));
+          response.writeHead(200, { 'Content-Type': script ? 'text/javascript; charset=utf-8' : 'text/html; charset=utf-8',
+            'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff',
+            'Content-Security-Policy': "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" });
+          response.end(body);
+        } catch { json(response, 400, { error: 'The access check needs one source commit and an established excluded piece version.' }); }
+        return;
       }
       if (url.pathname === '/') {
         // One page: at the bare address it is the home view (every piece at once); naming a piece or a ref plays it.
