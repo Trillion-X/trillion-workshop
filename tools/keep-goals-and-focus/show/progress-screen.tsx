@@ -34,7 +34,7 @@ type Row = { at: string | null; key: string | null; value: number };
 type Target = { state: string; value?: number; by?: string | null; why?: string | null; source?: string } | null;
 type Reading = {
   id: string; part: string; name: string; unit: string; source: string; state: 'read' | 'not-read' | 'failed'; why?: string | null;
-  rows?: Row[]; days?: Record<string, number>; total?: number; latest?: number | null; today?: number;
+  rows?: Row[]; days?: Record<string, number>; figure?: number | null; today?: number;
   target: Target; kept_from?: { id: string; share: number | null };
 };
 type Answer = { read_at: string; today: string; parts: Record<string, Reading[]> };
@@ -127,12 +127,13 @@ function useView(start: View): [View, (next: View) => void] {
 const readerOf = (reading: Reading) => valueReader(kinds[reading.unit] ?? 'number');
 const pointsOf = (reading: Reading) => Object.entries(reading.days ?? {}).sort(([a], [b]) => a.localeCompare(b)).map(([day, value]) => ({ t: Date.parse(`${day}T12:00:00Z`), value }));
 
-/** The one figure a reading stands at: a goal's latest against its target, an input's today against its daily target,
- *  any other reading's whole, with the share a people stage keeps from the one before. */
+/** The one figure a reading stands at: an input's today against its daily target, any other reading's figure (its
+ *  latest day when days hold running totals, else its whole) against its target, with the share a people stage keeps
+ *  from the one before. */
 export function figureOf(reading: Reading): string {
   if (reading.state !== 'read') return words.not_read;
   const read = readerOf(reading);
-  const now = reading.part === 'input' ? reading.today ?? 0 : reading.part === 'goal' ? reading.latest ?? 0 : reading.total ?? 0;
+  const now = reading.part === 'input' ? reading.today ?? 0 : reading.figure ?? 0;
   const target = reading.target?.state === 'read' && typeof reading.target.value === 'number' ? `${words.of}${read.short(reading.target.value)}` : '';
   const kept = reading.kept_from?.share != null ? `${words.kept}${Math.round(reading.kept_from.share * 100)}%` : '';
   return `${read.short(now)}${target}${kept}`;

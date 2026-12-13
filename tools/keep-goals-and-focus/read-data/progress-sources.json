@@ -6,7 +6,7 @@
   "refresh_after_minutes": 30,
   "time_zone": "America/Chicago",
   "newest_sql": "select read_at, answer from progress_answers order by read_at desc limit 1",
-  "readings_sql": "select id, pursuit, part, place, name, credential_name, sql, unit, against, is_target, source, why_not_read from progress_readings order by part, place, id",
+  "readings_sql": "select id, pursuit, part, place, name, credential_name, sql, unit, against, is_target, figure, source, why_not_read from progress_readings order by part, place, id",
   "keep_sql": "insert into progress_answers (answer, read_by) values ($1::jsonb, $2) returning read_at",
   "read_by": "tool:screen-numbers-against-goals",
   "parts": ["goal", "input", "pipeline", "funnel"],
