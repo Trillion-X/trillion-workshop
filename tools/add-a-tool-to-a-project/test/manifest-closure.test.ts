@@ -548,3 +548,31 @@ test('nested standalone Cargo build roots preserve their pinned lock without cop
     assert.deepEqual((await add(complete)).added,[]);
   }
 });
+
+
+test('equivalent Cargo directory spellings acquire one pinned source and compile an executable through its transitive closure', async () => {
+  const files=world();
+  files['tools/root/Cargo.toml']=crate('outer-tool','[dependencies]\nhelper={package="shared-helper",path="../shared/crates/helper"}\nleaf={package="leaf-dep",path="../../crates/leaf/"}\n[build-dependencies]\nleaf={package="leaf-dep",path="../../crates/leaf"}');
+  files['tools/root/src/main.rs']='fn main() { println!("{}", helper::value() + leaf::value()); }\n';
+  const {repo,commit}=makeRepo(files);
+  const project=emptyProject();
+  const input={project,tool:'root',from:makeRegistry(repo,commit,['root']),prepare:false};
+  const result=await add(input);
+  assert.deepEqual(result.refused,[]);
+  assert.deepEqual(result.added.map(x=>x.tool).sort(),['leaf','root','shared']);
+  const recordFile=join(project,'where-each-tool-comes-from.json');
+  const recordBytes=readFileSync(recordFile,'utf8');
+  const record=JSON.parse(recordBytes);
+  assert.equal(record.tools.leaf.source.path,'crates/leaf');
+  assert.equal(record.tools.leaf.copied_at_commit,commit);
+  assert.deepEqual(record.tools.root.needs_tools,['leaf','shared']);
+  assert.deepEqual(record.tools.shared.needs_tools,['leaf']);
+  const placed=readFileSync(join(project,'root','Cargo.toml'),'utf8');
+  assert.deepEqual(manifestRequestsIn('Cargo.toml',placed).map(r=>r.specifier),['../shared/crates/helper','../leaf','../leaf']);
+  const again=await add(input);
+  assert.deepEqual(again.refused,[]);
+  assert.deepEqual(again.added,[]);
+  assert.equal(readFileSync(recordFile,'utf8'),recordBytes);
+  const actual=execFileSync('cargo',['run','--offline','--quiet','--manifest-path',join(project,'root','Cargo.toml')],{encoding:'utf8',env:{...process.env,CARGO_TARGET_DIR:join(project,'.target')}});
+  assert.equal(actual.trim(),'84');
+});
