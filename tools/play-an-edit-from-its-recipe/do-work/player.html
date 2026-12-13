@@ -107,6 +107,18 @@
     .tile { width: 100%; height: auto; }
   }
   @media (prefers-reduced-motion: reduce) { .stage.checking .cue, .export[data-state=busy] .icon.busy, #comment[data-state=busy] .icon.speak { animation: none; } .tile, .act { transition: none; } .tile:hover { transform: none; } }
+  /* Prompt: the words to say on camera next, as big as a phone mirrored into a teleprompter can show them. The only words on
+     the screen are the words to say; the controls are icons, and the mirror icon flips the words for the teleprompter glass. */
+  #prompt { min-height: 100dvh; display: grid; grid-template-rows: auto 1fr auto; padding: 12px clamp(12px, 3vw, 32px); }
+  #prompt .controls { display: flex; justify-content: flex-end; gap: 4px; }
+  #prompt-words { align-self: center; justify-self: center; max-width: 24ch; margin: 0; font-size: clamp(34px, 7.5vw, 104px); line-height: 1.22; font-weight: 600; letter-spacing: -.01em; overflow-wrap: anywhere; }
+  #prompt-words p { margin: 0 0 .55em; }
+  #prompt[data-mirrored="true"] #prompt-words { transform: scaleX(-1); }
+  #prompt .done-row { display: flex; justify-content: center; padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); }
+  #recorded { width: 72px; height: 72px; background: var(--panel); }
+  #recorded .icon { width: 34px; height: 34px; }
+  #recorded .busy, #recorded .failed, #recorded[data-state="busy"] .mark, #recorded[data-state="failed"] .mark { display: none; }
+  #recorded[data-state="busy"] .busy, #recorded[data-state="failed"] .failed { display: block; }
 </style>
 </head>
 <body>
@@ -145,6 +157,22 @@
     <div class="track"><input id="scrub" type="range" min="0" value="0" step="1" aria-label="Position in the video"><div id="moments" class="moments"></div></div>
   </div>
   <section id="stages-view" class="stages" aria-label="Stages"></section>
+</main>
+<main id="prompt" data-screen="app" data-mirrored="false" hidden>
+  <h1 class="unseen">What to say next</h1>
+  <div class="controls">
+    <button id="prompt-mirror" class="act" type="button" aria-label="Mirror the words for a teleprompter" aria-pressed="false"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M12 3v18M8 7l-4 5 4 5M16 7l4 5-4 5"/></svg></button>
+    <button id="prompt-back" class="act" type="button" aria-label="The prompt before"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button id="prompt-next" class="act" type="button" aria-label="The next prompt"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+  </div>
+  <div id="prompt-words" aria-live="polite"></div>
+  <div class="done-row">
+    <button id="recorded" class="act" type="button" data-state="ready" aria-label="I recorded this">
+      <svg viewBox="0 0 24 24" class="icon mark" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+      <svg viewBox="0 0 24 24" class="icon busy" aria-hidden="true"><path d="M12 4a8 8 0 1 0 8 8"/></svg>
+      <svg viewBox="0 0 24 24" class="icon failed" aria-hidden="true"><path d="M12 7v6m0 4h.01M4 12a8 8 0 1 0 16 0 8 8 0 1 0-16 0"/></svg>
+    </button>
+  </div>
 </main>
 <template id="tile">
   <li class="piece">
@@ -725,7 +753,54 @@ async function full() {
   window.__player = { main, get overlays() { return overlays; }, get plan() { return plan; }, get t() { return main.currentTime; }, seek: time => { main.currentTime = time; }, play: () => main.play(), pause: () => main.pause(), get total() { return total; } };
 }
 
-if (named.piece || named.ref) await full(); else await home();
+// Prompt: the next thing to say on camera, read from prompts.json; "recorded" marks it once and shows the one after it.
+async function prompt() {
+  const view = $('prompt'), words = $('prompt-words'), done = $('recorded'), mirror = $('prompt-mirror');
+  view.hidden = false;
+  document.title = 'Say next';
+  let prompts = [], at = 0;
+  const show = () => {
+    const now = prompts[at];
+    words.replaceChildren(...(now ? now.lines : []).map(line => Object.assign(document.createElement('p'), { textContent: line })));
+    done.disabled = !now;
+    done.dataset.state = 'ready';
+  };
+  const read = async () => {
+    const response = await fetch('prompts.json', { cache: 'no-store', credentials: 'same-origin' });
+    if (!response.ok) throw new Error(String(response.status));
+    prompts = (await response.json()).prompts;
+    at = Math.min(at, Math.max(prompts.length - 1, 0));
+    show();
+  };
+  const step = by => { if (!prompts.length) return; at = (at + by + prompts.length) % prompts.length; show(); };
+  const setMirror = on => { view.dataset.mirrored = String(on); mirror.setAttribute('aria-pressed', String(on)); localStorage.setItem('prompt-mirrored', String(on)); };
+  setMirror(localStorage.getItem('prompt-mirrored') === 'true');
+  mirror.addEventListener('click', () => setMirror(view.dataset.mirrored !== 'true'));
+  $('prompt-back').addEventListener('click', () => step(-1));
+  $('prompt-next').addEventListener('click', () => step(1));
+  done.addEventListener('click', async () => {
+    const now = prompts[at];
+    if (!now || done.dataset.state === 'busy') return;
+    done.dataset.state = 'busy';
+    try {
+      const response = await fetch('prompts/recorded', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: now.id }) });
+      if (!response.ok && response.status !== 409) throw new Error(String(response.status));
+      prompts.splice(at, 1);
+      at = Math.min(at, Math.max(prompts.length - 1, 0));
+      show();
+    } catch { done.dataset.state = 'failed'; }
+  });
+  addEventListener('keydown', event => {
+    if (event.key === 'ArrowRight' || event.key === ' ') { event.preventDefault(); step(1); }
+    else if (event.key === 'ArrowLeft') step(-1);
+    else if (event.key === 'Enter') done.click();
+  });
+  await read();
+  // New prompts land all day; read again every minute without moving off the one on the screen.
+  setInterval(() => { const id = prompts[at]?.id; read().then(() => { const kept = prompts.findIndex(item => item.id === id); if (kept >= 0) { at = kept; show(); } }).catch(() => {}); }, 60000);
+}
+
+if (named.piece || named.ref) await full(); else if (location.pathname.endsWith('/prompt')) await prompt(); else await home();
 </script>
 </body>
 </html>
