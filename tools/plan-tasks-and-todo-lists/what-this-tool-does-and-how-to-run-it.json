@@ -2612,8 +2612,12 @@
               "minLength": 1,
               "maxLength": 4096,
               "anyOf": [
-                {"maxLength": 200},
-                {"pattern": "^record:calendar-task:step-"}
+                {
+                  "maxLength": 200
+                },
+                {
+                  "pattern": "^record:calendar-task:step-"
+                }
               ],
               "description": "The exact existing record:calendar-task identity. Ordinary IDs remain limited to 200 characters; longer native waiting-step IDs require the original stored event envelope at the pure move owner."
             },
@@ -2779,6 +2783,200 @@
                 "package": "plan-tasks-and-todo-lists",
                 "paths": [
                   "do-work/move-a-stored-task.mjs"
+                ],
+                "at": "/opt/plan-tasks-and-todo-lists"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "id": "tool:give-the-tasks-a-workflow-makes",
+        "status": "active",
+        "licence_class": "licence:maker-own",
+        "maker": "maker:plan-tasks-and-todo-lists",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "needs": {
+          "expected_seconds": 20,
+          "network_egress": true
+        },
+        "label": "Give one batch of tasks a workflow makes, one per row of a list",
+        "job": "Keep up to 500 tasks, one per row of a list, each for the workflow that row runs, with one made history row each, given once however often the rows are given",
+        "description": "Gives one batch of up to 500 tasks in the database that holds the tasks, each made by the produced-task owner (task-moves.mjs prepareProducedTask): status To do, anyone may take it, nobody named as its giver, its source {kind: workflow, ref: the workflow it runs} and its input the row's input. Its id is record:calendar-task:<workflow name>.<key>. sent_at is the batch time plus the row's place in milliseconds, so a take of whatever is next (take-a-task --from <workflow>) follows the list's order within a priority and takes no other list's task. The new tasks are kept in one conditional write of the table store (run-a-task-move.mjs recordsInTables), each only where none is kept at its id; a task already kept is counted as already_there and never written again. Each task of the batch without one gets one made row in task_changes naming this tool, the workflow and the list. The answer is read back from the store: asked, given, already_there, kept and with_made_row. workflow:give-one-task-per-row-of-a-list runs it once per batch of a row query.",
+        "uses_tools": [
+          "trillion-workshop/run-sql-in-my-database",
+          "trillion-workshop/plan-tasks-and-todo-lists"
+        ],
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "database",
+            "workflow",
+            "tasks"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "computer": {
+              "type": "object",
+              "required": [
+                "use-this-computer-as-you"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "use-this-computer-as-you": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": false,
+                  "required": [],
+                  "description": "Give this fixed batch with the person's normal configured SQL owner; no held key is returned."
+                }
+              }
+            },
+            "database": {
+              "type": "string",
+              "pattern": "^[a-z_][a-z0-9_]{0,62}$",
+              "description": "The existing database that holds the tasks"
+            },
+            "workflow": {
+              "type": "string",
+              "pattern": "^workflow:[a-z0-9][a-z0-9-]{0,150}$",
+              "description": "The workflow each task runs; it is each task's source, and take-a-task --from names it"
+            },
+            "list": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500,
+              "description": "In words, which list the rows come from (kept on each made row)"
+            },
+            "tasks": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 500,
+              "items": {
+                "type": "object",
+                "required": [
+                  "key"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9._:-]+$",
+                    "maxLength": 200,
+                    "description": "The row's own key; the task is record:calendar-task:<workflow name>.<key>, so the same row gives the same task once"
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300,
+                    "description": "The task's title; Run <workflow> for <key> when left out"
+                  },
+                  "description": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 20000
+                  },
+                  "outcome": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000,
+                    "description": "What done looks like; <workflow> finished for <key>, its outputs kept and read back, when left out"
+                  },
+                  "priority": {
+                    "type": "string",
+                    "enum": [
+                      "urgent",
+                      "high",
+                      "medium",
+                      "low"
+                    ],
+                    "description": "medium when left out"
+                  },
+                  "input": {
+                    "type": "object",
+                    "description": "The input the workflow runs this row with; {key} when left out"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "protocol",
+            "database",
+            "workflow",
+            "asked",
+            "given",
+            "already_there",
+            "kept",
+            "with_made_row"
+          ],
+          "properties": {
+            "protocol": {
+              "const": "tasks-a-workflow-makes/1"
+            },
+            "database": {
+              "type": "string"
+            },
+            "workflow": {
+              "type": "string"
+            },
+            "asked": {
+              "type": "integer"
+            },
+            "given": {
+              "type": "integer"
+            },
+            "already_there": {
+              "type": "integer"
+            },
+            "kept": {
+              "type": "integer"
+            },
+            "with_made_row": {
+              "type": "integer"
+            },
+            "first": {
+              "type": "string"
+            },
+            "last": {
+              "type": "string"
+            }
+          }
+        },
+        "result_selector": "$",
+        "invoke": {
+          "kind": "computer",
+          "capabilities": [
+            "use-this-computer-as-you"
+          ],
+          "stdout": "json",
+          "max_run_ms": 120000,
+          "source_tree": {
+            "env": "WORKSHOP_SOURCE"
+          },
+          "run": [
+            "node",
+            "/opt/plan-tasks-and-todo-lists/do-work/give-the-tasks-a-workflow-makes.mjs"
+          ],
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "files": {
+            "package_files": [
+              {
+                "package": "plan-tasks-and-todo-lists",
+                "paths": [
+                  "do-work/give-the-tasks-a-workflow-makes.mjs"
                 ],
                 "at": "/opt/plan-tasks-and-todo-lists"
               }
