@@ -14,15 +14,24 @@ const token = '2001-01-01 00:00:00.123456+00';
 const rule = { recipe: row.recipe, name: 'adoption-fixture', source_key: 'fixture', why: 'Temporary PostgreSQL fixture only.',
   steps: [{ step: 'answer', original_step_sha256: hash(first), corrected_step_sha256: hash(last),
     changes: [{ path: ['config', 'value'], value_before: 'before', value_after: 'after' }] }] };
-let mutation; const sentinel = Symbol();
-try {
-  await applyCorrection({ database: 'fixture', by: 'ai:synthetic-fixture', rule, source_identity: '1f:' + 'c'.repeat(64) }, {
-    sqlRows: (sql, params) => {
-      if (sql.startsWith('select recipe')) return [{ ...row, read_kept_at: token, source_is_sql_null: false }];
-      mutation = { sql, params }; throw Object.assign(new Error('Stop fixture before mutation'), { sentinel });
-    },
-  });
-} catch (error) { if (error.sentinel !== sentinel) throw error; }
+async function captureMutation(heldRule) {
+  let mutation; const sentinel = Symbol();
+  try {
+    await applyCorrection({ database: 'fixture', by: 'ai:synthetic-fixture', rule: heldRule, source_identity: '1f:' + 'c'.repeat(64) }, {
+      sqlRows: (sql, params) => {
+        if (sql.startsWith('select recipe')) return [{ ...row, read_kept_at: token, source_is_sql_null: false }];
+        mutation = { sql, params }; throw Object.assign(new Error('Stop fixture before mutation'), { sentinel });
+      },
+    });
+  } catch (error) { if (error.sentinel !== sentinel) throw error; }
+  return mutation;
+}
+const mutation = await captureMutation(rule);
+const schemaRule = { ...rule, name: 'adoption-schema-fixture', steps: [], input_schema: {
+  original_sha256: hash(row.input_schema), corrected_sha256: hash({ ...row.input_schema, description: 'Reviewed schema only' }),
+  changes: [{ path: ['description'], value_after: 'Reviewed schema only' }],
+} };
+const schemaMutation = await captureMutation(schemaRule);
 const renamed = sql => sql.replaceAll('public.calendar_tasks', 'pg_temp.ws3_adoption_tasks')
   .replaceAll('public.users', 'pg_temp.ws3_adoption_users')
   .replaceAll('public.workflow_recipes', 'pg_temp.ws3_adoption_recipes')
@@ -81,10 +90,14 @@ const variants = [
   { name: 'stale-exact-read-token', token: '2001-01-01 00:00:00.123457+00', expected: 'backup-refusal' },
   { name: 'wrong-receipt-source', receiptSource: '{"not":"owner output"}', expected: 'receipt-refusal' },
   { name: 'embedding-recipe-would-refresh', embedding: true, expected: 'backup-refusal' },
+  { name: 'schema-only-with-stale-embedding', embedding: true, schemaOnly: true, expected: 'pass' },
 ];
 return { scope: 'Synthetic temporary PostgreSQL fixtures; no canonical rows or production claims', row, token, native_md5_needed: before,
-  owner_mutation: mutation, exact_production_source_sql: { lock: RECIPE_SCOPE_LOCK, guard: REVIEWED_CLAIM_GUARD, full_original: FULL_ORIGINAL, backup: BACK_UP_ORIGINAL, receipt: EXACT_RECEIPT },
+  owner_mutation: mutation, schema_owner_mutation: schemaMutation,
+  exact_production_source_sql: { lock: RECIPE_SCOPE_LOCK, guard: REVIEWED_CLAIM_GUARD, full_original: FULL_ORIGINAL, backup: BACK_UP_ORIGINAL, receipt: EXACT_RECEIPT },
   fixtures: variants.map(v => {
+    const selectedMutation = v.schemaOnly ? schemaMutation : mutation;
+    const receiptSchema = selectedMutation.params[5] === null ? selectedMutation.params[6] : selectedMutation.params[5];
     const statements = structuredClone(setup);
     const fullOriginalIndex = statements.length;
     statements.push({ sql: renamed(FULL_ORIGINAL), params: [row.recipe, request.task_id, reason] });
@@ -95,24 +108,30 @@ return { scope: 'Synthetic temporary PostgreSQL fixtures; no canonical rows or p
           $1::jsonb || jsonb_build_object('definition',$2::jsonb,'source',$3::jsonb,
           'kept_at','2001-01-02T00:00:00.654321+00:00'::timestamptz)
         RETURNING txid::text AS historical_transaction_id,before,after`,
-      params: [before, mutation.params[0], mutation.params[1]],
+      params: [before, selectedMutation.params[0], selectedMutation.params[1]],
     });
     if (v.beforeGuard) statements.push({ sql: v.beforeGuard });
     if (v.embedding) statements.push({ sql: `INSERT INTO pg_temp.ws3_adoption_recipes(recipe,definition,input_schema,source,kept_at,title,metadata)
       SELECT 'workflow:embedding-fixture',jsonb_build_object('steps','[]'::jsonb,'edges','[]'::jsonb,
         'uses',jsonb_build_array(definition||jsonb_build_object('id',recipe))),input_schema,source,kept_at,'Embedding row stays',metadata
       FROM pg_temp.ws3_adoption_recipes WHERE recipe=$1`, params: [row.recipe] });
+    if (v.embedding) statements.push({ sql: "CREATE TEMP TABLE ws3_adoption_embedding_before ON COMMIT DROP AS SELECT to_jsonb(w) AS original FROM pg_temp.ws3_adoption_recipes w WHERE recipe='workflow:embedding-fixture'" });
     const lockIndex = statements.length;
     statements.push({ sql: renamed(RECIPE_SCOPE_LOCK) });
     const guardIndex = statements.length;
     statements.push({ sql: renamed(REVIEWED_CLAIM_GUARD), params: [request.task_id, request.by, request.taken_at, v.key ?? request.key, row.recipe, v.head ?? 'ACTUAL_POSTGRES_ROW_MD5'] });
-    statements.push({ sql: renamed(BACK_UP_ORIGINAL), params: [row.recipe, before, reason, request.task_id, 'ACTUAL_POSTGRES_ROW_MD5', v.token ?? token, v.signature ?? identity, mutation.params[0]] });
-    statements.push({ sql: renamed(mutation.sql), params: structuredClone(mutation.params) });
-    statements.push({ sql: renamed(EXACT_RECEIPT), params: [row.recipe, before, mutation.params[0], reason, v.receiptSource ?? mutation.params[1], mutation.params[6], null] });
+    statements.push({ sql: renamed(BACK_UP_ORIGINAL), params: [row.recipe, before, reason, request.task_id, 'ACTUAL_POSTGRES_ROW_MD5', v.token ?? token, v.signature ?? identity, selectedMutation.params[0]] });
+    statements.push({ sql: renamed(selectedMutation.sql), params: structuredClone(selectedMutation.params) });
+    statements.push({ sql: renamed(EXACT_RECEIPT), params: [row.recipe, before, selectedMutation.params[0], reason, v.receiptSource ?? selectedMutation.params[1], receiptSchema, null] });
+    const embeddingReceiptIndex = v.schemaOnly ? statements.length : null;
+    if (v.schemaOnly) statements.push({ sql: `SELECT 1/((count(*)=1 AND bool_and(to_jsonb(w)=b.original))::integer) AS verified_embedding_unchanged
+      FROM pg_temp.ws3_adoption_recipes w CROSS JOIN pg_temp.ws3_adoption_embedding_before b WHERE w.recipe='workflow:embedding-fixture'` });
+    const terminalIndex = statements.length;
     statements.push(structuredClone(TERMINAL_ROLLBACK));
     return { name: v.name, expected: v.expected, full_original_index: fullOriginalIndex,
-      historical_exact_match_seeded: Boolean(v.historical), embedding_fixture: Boolean(v.embedding), lock_index: lockIndex,
-      guard_index: guardIndex, backup_index: guardIndex + 1, owner_index: guardIndex + 2, receipt_index: guardIndex + 3, terminal_index: guardIndex + 4,
+      historical_exact_match_seeded: Boolean(v.historical), embedding_fixture: Boolean(v.embedding), schema_only: Boolean(v.schemaOnly), lock_index: lockIndex,
+      guard_index: guardIndex, backup_index: guardIndex + 1, owner_index: guardIndex + 2, receipt_index: guardIndex + 3,
+      embedding_receipt_index: embeddingReceiptIndex, terminal_index: terminalIndex,
       input: { database: 'trillion_x_pursuits_for_who_runs_it', statements, then: 'commit' } };
   }) };
 }

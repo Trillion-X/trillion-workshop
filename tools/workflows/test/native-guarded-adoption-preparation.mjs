@@ -8,6 +8,7 @@ import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { cpus, freemem, loadavg, totalmem } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { verifyPreparedHashResolution } from './verify-prepared-hash-resolution.mjs';
+import { projectDirectOwnerReceipt, writeDirectOwnerControlArtifact } from './direct-owner-proof-artifacts.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const [commit, requestPath, out, dependencyRoot, ...extra] = process.argv.slice(2);
@@ -44,7 +45,7 @@ try {
   const proofFiles = ['tools/workflows/test/native-guarded-adoption-preparation.mjs', 'tools/workflows/test/guarded-adoption-postgres-fixtures.mjs',
     'tools/workflows/test/adopt-reviewed-correction-with-backup.test.mjs', 'checks/guarded-adoption-preparation-native.json',
     'tools/workflows/test/prepare-reviewed-hash-dependency.mjs', 'tools/workflows/test/verify-prepared-hash-resolution.mjs',
-    'tools/run-sql-in-my-database/test/test_direct_only.py'];
+    'tools/run-sql-in-my-database/test/test_direct_only.py', 'tools/workflows/test/direct-owner-proof-artifacts.mjs'];
   const git = args => execFileSync('git', ['--no-replace-objects', '-C', root, ...args], { encoding: 'utf8' }).trim();
   git(['ls-files', '--error-unmatch', '--', ...proofFiles]);
   assert.equal(git(['status', '--porcelain', '--untracked-files=all', '--', ...proofFiles]), '');
@@ -96,11 +97,11 @@ try {
     ['direct-owner-native', [join(root, directTest), '--native', payload.request.database, join(out, 'direct-owner-loss-after-qualification.json')]],
   ]) {
     const control = spawnSync(actualReader[0], [...pythonFlags, ...args], { cwd: root, encoding: 'utf8', maxBuffer: 4 << 20, timeout: 90000 });
-    const log = String(control.stdout ?? '') + String(control.stderr ?? '');
-    writeFileSync(join(out, name + '.txt'), log, { flag: 'wx' });
+    writeDirectOwnerControlArtifact(out, name, control);
     assert.equal(control.status, 0, name); assert.equal(control.signal, null); assert.equal(control.error, undefined);
   }
-  report.direct_owner_loss_after_qualification = JSON.parse(readFileSync(join(out, 'direct-owner-loss-after-qualification.json'), 'utf8'));
+  report.direct_owner_loss_after_qualification = projectDirectOwnerReceipt(
+    JSON.parse(readFileSync(join(out, 'direct-owner-loss-after-qualification.json'), 'utf8')), adoption.ADOPTION_SQL_OWNER_SHA256);
   assert.equal(report.direct_owner_loss_after_qualification.owner_sha256, adoption.ADOPTION_SQL_OWNER_SHA256);
   assert.equal(report.direct_owner_loss_after_qualification.forward_calls, 0);
   assert.equal(report.direct_owner_loss_after_qualification.mutation_statement_calls, 0);
@@ -195,6 +196,7 @@ try {
       assert.equal(statements[item.receipt_index].rows[0].verified_exact_receipt, 1);
       assert.equal(statements[item.receipt_index].rows[0].transaction_id, statements[item.receipt_index].rows[0].history_transaction_id);
       assert.notEqual(statements[item.receipt_index].rows[0].history_transaction_id, '1');
+      if (item.schema_only) assert.equal(statements[item.embedding_receipt_index].rows[0].verified_embedding_unchanged, 1);
       assert.equal(statements.at(-1).statement, item.terminal_index);
       assert.match(statements.at(-1).error, /division by zero/i);
     } else {
@@ -204,6 +206,7 @@ try {
     }
     report.temporary_postgres_cases.push({ name: item.name, expected: item.expected, passed_expected_control: true,
       raw_postgres_large_integer_preserved: true, historical_exact_match_seeded: item.historical_exact_match_seeded,
+      schema_only: item.schema_only, embedding_unchanged: item.schema_only ? true : null,
       statements_answered: statements.length, final_statement: statements.at(-1).statement,
       owner_statement_reached: statements.some(s => s.statement === item.owner_index), transaction_requested: 'commit policy with terminal refusal for rollback' });
     // Preserve every completed case even if a later fixture or transport fails.

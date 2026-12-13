@@ -351,6 +351,22 @@ test('private admission checks owner-only POSIX modes on the same descriptor it 
   } finally { f.cleanup(); }
 });
 
+test('a private FIFO without a writer is refused by the actual admission entry within a bounded subprocess', () => {
+  const f = privateFixture();
+  try {
+    rmSync(f.privatePath); execFileSync('mkfifo', ['-m', '600', f.privatePath]);
+    const adapter = new URL('../do-work/correct-a-stored-step-on-this-computer.mjs', import.meta.url).href;
+    const script = `import {requestInSource,readReviewedPayload} from ${JSON.stringify(adapter)};\n` +
+      `try {await readReviewedPayload(requestInSource(${JSON.stringify(f.root)},${JSON.stringify(f.requestRelative)},${JSON.stringify(f.git(['rev-parse', 'HEAD']))}),${JSON.stringify(f.root)});process.exitCode=2;}\n` +
+      `catch(e){process.stdout.write(JSON.stringify({error:e.message}));}\n`;
+    const result = spawnSync(process.execPath, ['--input-type=module', '--eval', script],
+      { encoding: 'utf8', timeout: 5000, maxBuffer: 65536 });
+    assert.equal(result.error, undefined, 'A FIFO must be rejected before waiting for its writer.');
+    assert.equal(result.status, 0, result.stderr); assert.equal(result.signal, null);
+    assert.equal(JSON.parse(result.stdout).error, 'private_correction_size_refused');
+  } finally { f.cleanup(); }
+});
+
 test('the actual public CLI still inspects a fixture with no content-identity or npm dependency installed', async () => {
   const f = privateFixture();
   try {

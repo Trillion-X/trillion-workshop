@@ -117,14 +117,14 @@ export const BACK_UP_ORIGINAL = `with exact_original as materialized (
    and r.kept_at=$6::timestamptz and t.details#>>'{take_request,signature}'=$7
    and exists (select 1 from pg_locks l where l.pid=pg_backend_pid()
      and l.relation='public.workflow_recipes'::regclass and l.mode='ShareRowExclusiveLock' and l.granted)
-   and not exists (
+   and (r.definition is not distinct from $8::jsonb or not exists (
      select 1 from public.workflow_recipes w
      where w.recipe<>r.recipe and exists (
        select 1 from jsonb_array_elements(case when jsonb_typeof(w.definition->'uses')='array'
          then w.definition->'uses' else '[]'::jsonb end) u
        where u->>'id'=r.recipe and u is distinct from $8::jsonb
      )
-   )
+   ))
  for update of r
 ), made as (
  insert into public.workflow_recipe_backups (recipe,backed_up_at,reason,definition,row_before)

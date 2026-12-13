@@ -9,6 +9,69 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { applyCorrection, correctedDefinition, correctedInputSchema, correction, hash } from './correct-checks-read-bindings.mjs';
 import { sqlReader } from '../../run-sql-in-my-database/do-work/sql-reader.mjs';
 
+export const DARWIN_PRIVATE_ACL_SWIFT = String.raw`import Darwin
+
+func inspectInheritedDescriptor() -> Int32 {
+    let fd: Int32 = 3
+    guard let security = filesec_init() else { return 70 }
+    defer { filesec_free(security) }
+
+    var snapshot = stat()
+    guard fstatx_np(fd, &snapshot, security) == 0 else { return 70 }
+
+    var owner: uid_t = 0
+    var group: gid_t = 0
+    var mode: mode_t = 0
+    guard filesec_get_property(security, FILESEC_OWNER, &owner) == 0,
+          filesec_get_property(security, FILESEC_GROUP, &group) == 0,
+          filesec_get_property(security, FILESEC_MODE, &mode) == 0,
+          owner == snapshot.st_uid,
+          group == snapshot.st_gid,
+          mode == snapshot.st_mode else { return 70 }
+
+    var present: CInt = -1
+    guard filesec_query_property(security, FILESEC_ACL, &present) == 0 else { return 70 }
+    return present == 0 ? 0 : 65
+}
+
+let result = inspectInheritedDescriptor()
+if result == 0 {
+    print("private-acl-absent")
+} else if result == 65 {
+    fputs("private_correction_acl_present\n", stderr)
+} else {
+    fputs("private_correction_acl_inspection_failed\n", stderr)
+}
+exit(result)
+`;
+
+/** Call only for the Darwin ACL portion of existing descriptor admission.
+ * The callback is an internal test seam, never a tool/request input. The default
+ * always invokes the fixed OS interpreter with this exact fixed source on stdin.
+ * A successful check is not a substitute for the caller's uid/mode/size/hash checks.
+ */
+export function requireNoDarwinAcl(fd, run = execFileSync) {
+  if (!Number.isSafeInteger(fd) || fd < 0)
+    throw new Error('private_correction_open_descriptor_required');
+  let output;
+  try {
+    output = run('/usr/bin/swift', ['-'], {
+      input: DARWIN_PRIVATE_ACL_SWIFT,
+      encoding: 'utf8',
+      stdio: ['pipe', 'pipe', 'pipe', fd],
+      timeout: 15000,
+      killSignal: 'SIGKILL',
+      maxBuffer: 4096,
+    });
+  } catch (error) {
+    throw new Error(error?.status === 65
+      ? 'private_correction_acl_present'
+      : 'private_correction_acl_inspection_failed');
+  }
+  if (output !== 'private-acl-absent\n')
+    throw new Error('private_correction_acl_inspection_failed');
+}
+
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const FIELDS = ['database', 'by', 'task_id', 'taken_at', 'claim_key', 'correction_name', 'rule_sha256', 'step_hashes', 'part_hashes', 'reviewed_head'];
 const SHA = /^[0-9a-f]{64}$/;
@@ -139,13 +202,14 @@ export async function readReviewedPayload(admitted, root) {
   if (!(within === '..' || within.startsWith('..' + sep) || isAbsolute(within))) throw new Error('private_correction_must_stay_outside_source_checkout');
   // The committed reference exposes this pathname. Check the opened file itself before
   // reading any private bytes, and use that same descriptor for the bounded read.
-  const fd = openSync(actualPath, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+  const fd = openSync(actualPath, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
   let facts, bytes;
   try {
     facts = fstatSync(fd);
     if (!facts.isFile() || facts.size < 1 || facts.size > 1048576) throw new Error('private_correction_size_refused');
     if (typeof process.getuid === 'function' && (facts.uid !== process.getuid() || (facts.mode & 0o077) !== 0))
       throw new Error('private_correction_requires_current_owner_and_owner_only_mode');
+    if (process.platform === 'darwin') requireNoDarwinAcl(fd);
     const buffer = Buffer.alloc(facts.size + 1);
     let used = 0, count;
     while (used < buffer.length && (count = readSync(fd, buffer, used, buffer.length - used, null)) > 0) used += count;

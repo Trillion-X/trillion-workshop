@@ -39,6 +39,18 @@ MUTATION = {"database": "fixture", "direct_only": False, "then": "commit", "stat
 
 
 class DirectOnly(unittest.TestCase):
+    def test_structured_receipt_does_not_copy_private_diagnostics(self):
+        private = "division by zero\nDETAIL: synthetic-private-qualification-context"
+        answer = {"error": private, "result": {"statements": [{"statement": 0, "error": private}]}}
+        refusal = {"exit": 3, "error": "not held: synthetic-private-ownership-context"}
+        with mock.patch.object(psycopg2, "__version__", "9.9.9", create=True):
+            receipt = projected_native_receipt(answer, refusal)
+        encoded = json.dumps(receipt)
+        self.assertNotIn("synthetic-private", encoded)
+        self.assertNotIn("DETAIL", encoded)
+        self.assertEqual(receipt["qualification"]["statements_answered"], 1)
+        self.assertEqual(receipt["refusal"], {"category": "not_held", "exit": 3})
+
     def test_request_direct_only_refuses_before_forward_or_statement(self):
         with mock.patch.object(sql_here, "connect", side_effect=sql_here.NotHeld("not held: fixture")), \
              mock.patch.object(sql_here, "_forward") as forward, \
@@ -103,6 +115,25 @@ class DirectOnly(unittest.TestCase):
             forward.assert_not_called()
 
 
+def projected_native_receipt(answer, refusal):
+    statements = answer.get("result", {}).get("statements", [])
+    if "division by zero" not in answer.get("error", "") or len(statements) != 1 or statements[0].get("statement") != 0:
+        raise RuntimeError("direct_owner_qualification_not_confirmed")
+    if refusal.get("exit") != 3 or not refusal.get("error", "").startswith("not held:"):
+        raise RuntimeError("direct_owner_refusal_not_confirmed")
+    return {
+        "scope": "Actual existing owner read-only qualification followed by explicit ownership-loss fault injection",
+        "owner_sha256": hashlib.sha256(OWNER.read_bytes()).hexdigest(),
+        "python_version": ".".join(str(n) for n in sys.version_info[:3]),
+        "psycopg2_version": psycopg2.__version__.split()[0],
+        "qualification": {"category": "division_by_zero", "statements_answered": 1,
+                          "first_statement": 0, "later_statement_not_executed": True},
+        "later_ownership_loss_is_injected": True, "refusal": {"category": "not_held", "exit": 3},
+        "forward_calls": 0, "mutation_statement_calls": 0, "canonical_mutations": False,
+        "vault_or_settings_changed": False, "ok": True,
+    }
+
+
 def native_loss_after_qualification(database, output):
     if getattr(psycopg2, "fixture_only", False):
         raise RuntimeError("The actual configured SQL owner's psycopg2 is required for native qualification.")
@@ -121,14 +152,7 @@ def native_loss_after_qualification(database, output):
         refusal = json.loads(lost.getvalue())
         assert refusal["exit"] == 3 and refusal["error"].startswith("not held:")
         assert forward.call_count == 0 and statement.call_count == 0
-    report = {
-        "scope": "Actual existing owner read-only qualification followed by explicit ownership-loss fault injection",
-        "owner_path": str(OWNER), "owner_sha256": hashlib.sha256(OWNER.read_bytes()).hexdigest(),
-        "python": sys.version, "executable": sys.executable, "psycopg2": psycopg2.__version__,
-        "qualification": answer, "later_ownership_loss_is_injected": True, "refusal": refusal,
-        "forward_calls": 0, "mutation_statement_calls": 0, "canonical_mutations": False,
-        "vault_or_settings_changed": False, "ok": True,
-    }
+    report = projected_native_receipt(answer, refusal)
     with open(output, "x", encoding="utf-8") as handle:
         json.dump(report, handle, indent=2)
         handle.write("\n")

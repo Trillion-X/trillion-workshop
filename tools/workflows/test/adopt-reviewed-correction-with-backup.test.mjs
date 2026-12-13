@@ -2,7 +2,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { projectDirectOwnerReceipt, writeDirectOwnerControlArtifact } from './direct-owner-proof-artifacts.mjs';
 import { applyCorrection, correctedDefinition, hash } from '../do-work/correct-checks-read-bindings.mjs';
 import { reviewedPartHashes, REVIEWED_CLAIM_GUARD } from '../do-work/correct-a-stored-step-on-this-computer.mjs';
 import { BACK_UP_ORIGINAL, EXACT_RECEIPT, FULL_ORIGINAL, prepareAdoption, ROLLBACK_RECEIPT, REFUSED_ROLLBACK_RECEIPT, STOP_ON_ERROR_PROBE, TERMINAL_ROLLBACK,
@@ -280,7 +283,34 @@ test('single-recipe preparation locks writers before checking the exact refresh-
   assert.equal(plan.statements[2].params[7], plan.mutation.params[0]);
   assert.match(BACK_UP_ORIGINAL, /l\.mode='ShareRowExclusiveLock' and l\.granted/);
   assert.match(BACK_UP_ORIGINAL, /u->>'id'=r\.recipe and u is distinct from \$8::jsonb/);
+  assert.match(BACK_UP_ORIGINAL, /r\.definition is not distinct from \$8::jsonb or not exists/);
   assert.deepEqual(plan.statements[3], plan.mutation, 'The original owner UPDATE is still unchanged.');
+});
+
+test('native proof artifacts never persist child connection diagnostics or extra receipt fields', () => {
+  const out = mkdtempSync(join(tmpdir(), 'direct-owner-proof-'));
+  const privateText = 'synthetic-private-native-context';
+  try {
+    const error = Object.assign(new Error(privateText), { code: privateText });
+    const processProof = writeDirectOwnerControlArtifact(out, 'direct-owner-native',
+      { status: 1, signal: null, stdout: privateText, stderr: 'DETAIL: ' + privateText, error });
+    assert.equal(processProof.ok, false); assert.equal(processProof.child_streams_persisted, false);
+    const receipt = projectDirectOwnerReceipt({ ok: true, owner_sha256: 'a'.repeat(64),
+      python_version: '3.10.9', psycopg2_version: '2.9.12', error: privateText,
+      qualification: { category: 'division_by_zero', statements_answered: 1, first_statement: 0,
+        later_statement_not_executed: true, diagnostic: privateText },
+      refusal: { category: 'not_held', exit: 3, diagnostic: privateText },
+      later_ownership_loss_is_injected: true, forward_calls: 0, mutation_statement_calls: 0,
+      canonical_mutations: false, vault_or_settings_changed: false, unexpected: privateText }, 'a'.repeat(64));
+    writeFileSync(join(out, 'direct-owner-loss-after-qualification.json'), JSON.stringify(receipt));
+    writeFileSync(join(out, 'adoption-preparation.json'), JSON.stringify({ ok: false, error: boundedAdoptionFailure(error) }));
+    assert.equal(readdirSync(out).length, 3);
+    for (const name of readdirSync(out)) {
+      const text = readFileSync(join(out, name), 'utf8');
+      assert.equal(text.includes(privateText), false); assert.equal(text.includes('DETAIL:'), false);
+    }
+    assert.throws(() => projectDirectOwnerReceipt({ ...receipt, forward_calls: 1 }, 'a'.repeat(64)), /not_confirmed/);
+  } finally { rmSync(out, { recursive: true, force: true }); }
 });
 
 test('native application pins the reviewed configured source and uses only its direct-only CLI', () => {
