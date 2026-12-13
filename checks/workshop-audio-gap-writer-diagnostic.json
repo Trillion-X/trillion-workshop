@@ -1,0 +1,29 @@
+{
+  "_what": "One normal native-heavy-work admission for a bounded observation, not a test retry or passing qualification. Retains the complete JSON report and original exact filter trace. No npm/profile setup, model, source write, production input, consent change or prior-operation reset. Existing capture and admission owners are unchanged.",
+  "steps": [
+    {
+      "id": "existing-admission-readiness",
+      "run": [
+        "node",
+        "--input-type=module",
+        "-e",
+        "import assert from 'node:assert/strict';\nimport {execFileSync} from 'node:child_process';\nimport {createHash} from 'node:crypto';\nimport {readFileSync,realpathSync,writeFileSync} from 'node:fs';\nimport {join} from 'node:path';\nimport {homedir} from 'node:os';\nconst [checkout,commit,out]=process.argv.slice(1);\nassert.equal(realpathSync(checkout),realpathSync(process.cwd()));\nassert.equal(execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),commit);\nconst owner=join(homedir(),'dev/ai-command-center/.claude/hooks/native-heavy-work.py');\nconst ownerHash=createHash('sha256').update(readFileSync(owner)).digest('hex');\nassert.equal(ownerHash,'308714c6ba5569c88b79daa3f44641b050bf3362fa947cc83186308fee745505','The reviewed existing admission owner changed.');\nwriteFileSync(join(out,'gap-diagnostic-readiness.json'),JSON.stringify({commit,checkout:realpathSync(checkout),admission_owner:owner,admission_owner_sha256:ownerHash,profile_setup:false,node_install:false,model_inference:false,production_media:false,retained_failure:'ws4-privacy-corrections-4e0611a19a2a-20261213-a'},null,2)+'\\n',{flag:'wx'});\n",
+        "{checkout}",
+        "{commit}",
+        "{out}"
+      ],
+      "seconds": 30
+    },
+    {
+      "id": "admitted-gap-writer-observation",
+      "run": [
+        "sh",
+        "-c",
+        "set -eu\nexport WS4_GAP_DIAGNOSTIC_OUT=\"$1/gap-observation\"\nif /usr/bin/python3 -I -S -B \"$HOME/dev/ai-command-center/.claude/hooks/native-heavy-work.py\" --timeout-seconds 180 --admission-timeout-seconds 900 -- node checks/capture-existing-check.mjs checks/audio-gap-writer-diagnostic.json trace-native-gap-writer \"$1/capture\" > \"$1/gap-native-admission.log\" 2>&1; then\n  tail -n 20 \"$1/gap-native-admission.log\"\nelse\n  gap_diagnostic_status=$?\n  tail -n 20 \"$1/gap-native-admission.log\"\n  exit \"$gap_diagnostic_status\"\nfi\n",
+        "ws4-gap-writer-observation",
+        "{out}"
+      ],
+      "seconds": 1140
+    }
+  ]
+}

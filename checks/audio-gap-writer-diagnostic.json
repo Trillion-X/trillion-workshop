@@ -1,0 +1,15 @@
+{
+  "_what": "Observe the retained failed 4e synthetic input and its exact fixture writer. Uses the unchanged existing warm test-Python owner from that retained checkout, with no setup or PATH change. Only log level/debug timestamps/fresh output change; the filter, source/runtime guard and tests remain unchanged. One 2-second generated trace, no mask/model/production media.",
+  "steps": [
+    {
+      "id": "trace-native-gap-writer",
+      "run": [
+        "node",
+        "--input-type=module",
+        "-e",
+        "import assert from 'node:assert/strict';\nimport {execFileSync,spawnSync} from 'node:child_process';\nimport {createHash} from 'node:crypto';\nimport {readFileSync,realpathSync} from 'node:fs';\nimport {isAbsolute,join} from 'node:path';\nimport {pathToFileURL} from 'node:url';\nconst retainedCheckout=\"/private/tmp/ws4-privacy-corrections-4e0611a19a2a-bare/checkouts/4e0611a19a2aa669d210f63eb7c7d4c85f497e75-3YXbz9\";\nassert.equal(execFileSync('git',['rev-parse','HEAD'],{cwd:retainedCheckout,encoding:'utf8'}).trim(),'4e0611a19a2aa669d210f63eb7c7d4c85f497e75');\nconst owner=join(retainedCheckout,'test-helpers/python-environment.mjs');\nconst bytes=readFileSync(owner);\nconst blob=createHash('sha1').update(Buffer.from(`blob ${bytes.length}\\0`)).update(bytes).digest('hex');\nassert.equal(blob,'a85deffd77b601d4904ff82c88cb903847c33d0a','The retained existing Python test owner changed.');\nconst {pythonForTests}=await import(pathToFileURL(owner).href);\nconst python=pythonForTests();\nconst out=process.env.WS4_GAP_DIAGNOSTIC_OUT;\nassert.ok(out && isAbsolute(out),'The admitted owner supplies a new absolute evidence path.');\nconst ran=spawnSync(python,['-I','-B','checks/observe-audio-gap-writer.py',\"/tmp/ws4-privacy-corrections-4e0611a19a2a-evidence/4e0611a19a2a-2026-12-13T01-19-25Z-bVYAPQ/voice-audio-clock/test_timestamp_gap_refuses_before_publishing_a_copy\",retainedCheckout,out],{cwd:process.cwd(),env:process.env,encoding:'utf8',timeout:90000,maxBuffer:8*1024*1024});\nprocess.stdout.write(ran.stdout??''); process.stderr.write(ran.stderr??'');\nif(ran.error)throw ran.error;\nassert.equal(ran.signal,null,'The bounded observation must finish normally.');\nassert.equal(ran.status,0,'The bounded observation must complete; no runtime/test pass is inferred.');\n"
+      ],
+      "seconds": 120
+    }
+  ]
+}
