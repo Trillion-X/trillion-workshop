@@ -226,7 +226,7 @@ function enclosingWorkspace(file, data, sourcePaths, manifestText, sourceManifes
         const member = posix.relative(at, directory);
         const excluded = !inherits && Array.isArray(workspace.exclude) &&
           workspace.exclude.some(path => typeof path === 'string' &&
-            !/[*?\[\]]/u.test(path) && posix.normalize(path) === member);
+            !/[*?\[\]]/u.test(path) && posix.normalize(path).replace(/\/$/u, '') === member);
         return excluded ? undefined : {candidate, retained};
       }
     }
