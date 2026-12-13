@@ -1,0 +1,20 @@
+{
+  "steps": [
+    {
+      "id": "actual-contained-swift-macro-and-scoped-release-arguments",
+      "run": [
+        "node",
+        "--test",
+        "--test-concurrency=1",
+        "--test-reporter=spec",
+        "--test-reporter-destination={out}/contained-swift-plugins.log",
+        "tools/build-xcode-artifacts/test/mac-release-compiler-arguments.test.mjs",
+        "tools/build-xcode-artifacts/test/contained-swift-plugins.native.mjs"
+      ],
+      "seconds": 1800,
+      "env": {
+        "TRILLION_SWIFT_PLUGIN_PROOF": "{out}/contained-swift-plugins-proof.json"
+      }
+    }
+  ]
+}
