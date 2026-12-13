@@ -1,0 +1,256 @@
+{
+  "recipe": "workflow:pull-in-a-creator",
+  "definition": {
+    "id": "workflow:pull-in-a-creator",
+    "kind": "workflow",
+    "name": "Pull in a creator and template everything they teach and do",
+    "edges": [
+      {
+        "id": "e0",
+        "to": "pull-everything",
+        "from": "find-the-accounts",
+        "kind": "always"
+      },
+      {
+        "id": "e1",
+        "to": "keep-the-rows",
+        "from": "pull-everything",
+        "kind": "always"
+      },
+      {
+        "id": "e2",
+        "to": "template-everything",
+        "from": "keep-the-rows",
+        "kind": "always"
+      },
+      {
+        "id": "e3",
+        "to": "watch-each-account",
+        "from": "template-everything",
+        "kind": "always"
+      },
+      {
+        "id": "e4",
+        "to": "apply-the-requested-practices",
+        "from": "watch-each-account",
+        "kind": "always"
+      },
+      {
+        "id": "e5-application-readback",
+        "to": "say-what-was-kept",
+        "from": "apply-the-requested-practices",
+        "kind": "always"
+      },
+      {
+        "id": "e6",
+        "to": "apply-what-they-teach",
+        "from": "say-what-was-kept",
+        "kind": "always"
+      }
+    ],
+    "steps": [
+      {
+        "id": "find-the-accounts",
+        "kind": "ask",
+        "config": {
+          "name": "anyone",
+          "input": {
+            "do": "From the handles or links given (input.creator), find every YouTube, X and Instagram account the creator posts on: read each profile's bio and links, the channel's about page and the links in their posts. For each account, find the row it already has in public.video_channels (match channel_id, handle, then channel name and platform) and EXTEND that row; add a row only when none matches. Write creator.json {slug, name, accounts:[{platform, handle}]} into the creator's library folder creators/<slug>/.",
+            "checks": [],
+            "submit": {
+              "type": "object",
+              "required": [
+                "slug",
+                "accounts",
+                "creator_file"
+              ],
+              "properties": {
+                "slug": {
+                  "type": "string",
+                  "minLength": 3
+                },
+                "accounts": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "platform",
+                      "handle",
+                      "row"
+                    ],
+                    "properties": {
+                      "row": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "handle": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "platform": {
+                        "enum": [
+                          "youtube",
+                          "x",
+                          "instagram"
+                        ]
+                      }
+                    }
+                  },
+                  "minItems": 1
+                },
+                "creator_file": {
+                  "type": "string",
+                  "minLength": 3
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "context": {
+            "do": "From the handles or links given (input.creator), find every YouTube, X and Instagram account the creator posts on: read each profile's bio and links, the channel's about page and the links in their posts. For each account, find the row it already has in public.video_channels (match channel_id, handle, then channel name and platform) and EXTEND that row; add a row only when none matches. Write creator.json {slug, name, accounts:[{platform, handle}]} into the creator's library folder creators/<slug>/.",
+            "title": "Find every account of the creator",
+            "submit": {
+              "type": "object",
+              "required": [
+                "slug",
+                "accounts",
+                "creator_file"
+              ],
+              "properties": {
+                "slug": {
+                  "type": "string",
+                  "minLength": 3
+                },
+                "accounts": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "platform",
+                      "handle",
+                      "row"
+                    ],
+                    "properties": {
+                      "row": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "handle": {
+                        "type": "string",
+                        "minLength": 3
+                      },
+                      "platform": {
+                        "enum": [
+                          "youtube",
+                          "x",
+                          "instagram"
+                        ]
+                      }
+                    }
+                  },
+                  "minItems": 1
+                },
+                "creator_file": {
+                  "type": "string",
+                  "minLength": 3
+                }
+              },
+              "additionalProperties": false
+            },
+            "part_of": "workflow:pull-in-a-creator",
+            "step_id": "find-the-accounts",
+            "done_when": "every account is named with the video_channels row id it extends"
+          }
+        }
+      },
+      {
+        "id": "pull-everything",
+        "kind": "ask",
+        "config": {
+          "name": "anyone",
+          "input": {
+            "do": "Use pull-in-a-creator.mjs from tool:research-a-creator-or-topic to enumerate the public accounts and collect their post bodies and timed words. Reuse cached captions and held originals; follow the owner's Files and media-range instructions. Hear video without captions when eligible and record absent speech or inaccessible material by item. Attempt measured visual evidence for requested visual techniques using the permitted source reads. Give unique item and transcript counts, actual items with frames, the output file, and remaining reasons. Post body text is words and is not a spoken transcript.\nWhen the source request is a bounded set of watched, shared or otherwise selected videos, restrict the intake to that exact set of canonical platform/video identities and preserve each actual watch/event timestamp separately from publication time. Do not expand to an entire channel or activate subscriptions unless separately requested. For YouTube use the existing Treg catalog and priced captions endpoint with cached evidence first; retain complete timed captions and source metadata/description, chapter boundaries, thumbnail, exact title, first spoken/visual opening and coverage. Only send the public video identity to the caption provider, not the private watch-history record. If captions are missing, use the existing permitted audio/transcription fallback; do not turn a missing transcript into a full one. Read the creator's descriptions, pinned comments when available, transcript mentions and observed on-screen references for free and paid assets/tools/resources, including GitHub repositories, sound effects, music, transitions, VFX, motion graphics, templates, fonts, plugins and stock footage. Resolve each mentioned resource to its actual canonical source or record why unresolved; send verified links to workflow:pull-an-outside-resource-into-the-library without duplicating held copies.",
+            "checks": [
+              "Bounded video intake covers every selected canonical video or names its unresolved source; each resource mention is resolved and routed or has an explicit reason."
+            ],
+            "submit": {
+              "type": "object",
+              "required": [
+                "items",
+                "with_words",
+                "rows_file"
+              ],
+              "properties": {
+                "items": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "rows_file": {
+                  "type": "string",
+                  "minLength": 3
+                },
+                "with_words": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "with_frames": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "left_without_words": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "context": {
+            "do": "Use pull-in-a-creator.mjs from tool:research-a-creator-or-topic to enumerate the public accounts and collect their post bodies and timed words. Reuse cached captions and held originals; follow the owner's Files and media-range instructions. Hear video without captions when eligible and record absent speech or inaccessible material by item. Attempt measured visual evidence for requested visual techniques using the permitted source reads. Give unique item and transcript counts, actual items with frames, the output file, and remaining reasons. Post body text is words and is not a spoken transcript.\nWhen the source request is a bounded set of watched, shared or otherwise selected videos, restrict the intake to that exact set of canonical platform/video identities and preserve each actual watch/event timestamp separately from publication time. Do not expand to an entire channel or activate subscriptions unless separately requested. For YouTube use the existing Treg catalog and priced captions endpoint with cached evidence first; retain complete timed captions and source metadata/description, chapter boundaries, thumbnail, exact title, first spoken/visual opening and coverage. Only send the public video identity to the caption provider, not the private watch-history record. If captions are missing, use the existing permitted audio/transcription fallback; do not turn a missing transcript into a full one. Read the creator's descriptions, pinned comments when available, transcript mentions and observed on-screen references for free and paid assets/tools/resources, including GitHub repositories, sound effects, music, transitions, VFX, motion graphics, templates, fonts, plugins and stock footage. Resolve each mentioned resource to its actual canonical source or record why unresolved; send verified links to workflow:pull-an-outside-resource-into-the-library without duplicating held copies.",
+            "title": "Pull every post and video",
+            "submit": {
+              "type": "object",
+              "required": [
+                "items",
+                "with_words",
+                "rows_file"
+              ],
+              "properties": {
+                "items": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "rows_file": {
+                  "type": "string",
+                  "minLength": 3
+                },
+                "with_words": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "with_frames": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "left_without_words": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "additionalProperties": false
+            },
+            "part_of": "workflow:pull-in-a-creator",
+            "step_id": "pull-everything",
+            "done_when": "The owner-ready rows exist. Counts distinguish spoken transcripts, authored post text, visual samples, and the reason for each missing source category or item."
+          }
+        }
+      }
+    ],
+    "version": 1,
+    "is_active": true
+  }
+}
