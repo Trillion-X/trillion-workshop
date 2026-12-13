@@ -1,0 +1,19 @@
+{
+  "steps": [
+    {
+      "id": "prepare-reviewed-hash-dependency",
+      "run": ["node", "tools/workflows/test/prepare-reviewed-hash-dependency.mjs", "{commit}", "{out}/dependencies"],
+      "seconds": 210
+    },
+    {
+      "id": "qualify-original-private-document-owner",
+      "run": ["node", "tools/documents-as-list-rows/test/private-file-staging.native.mjs", "{commit}", "{out}", "qualify"],
+      "seconds": 120
+    },
+    {
+      "id": "stage-two-reviewed-private-inputs",
+      "run": ["node", "tools/documents-as-list-rows/test/private-file-staging.native.mjs", "{commit}", "{out}", "stage-reviewed-inputs"],
+      "seconds": 60
+    }
+  ]
+}

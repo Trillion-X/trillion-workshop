@@ -71,7 +71,7 @@ export async function folderFiles(root) {
   };
 
   return {
-    capabilities: { atomic_confined_publication: false, concurrency: 'external_serialization_required' },
+    capabilities: { atomic_confined_publication: false, concurrency: 'external_serialization_required', private_file_creation: true },
     async foldersUnder(folder) {
       const found = [];
       const walk = async path => {
@@ -120,7 +120,9 @@ export async function folderFiles(root) {
       }
       return { identity: contentSnapshot.identity, bytes: contentSnapshot.bytes.subarray(offset, offset + length) };
     },
-    async writeIfUnchanged(name, text, expected, _mediaType, { require_atomic = false } = {}) {
+    async writeIfUnchanged(name, text, expected, _mediaType, { require_atomic = false, private_file = false } = {}) {
+      if (private_file !== false && private_file !== true) throw Object.assign(new Error('private_file is a boolean.'), { code: 'bad_input' });
+      if (private_file && expected !== null) throw Object.assign(new Error('A private file is created only at an absent path, with if_identity null.'), { code: 'bad_input' });
       if (require_atomic) throw Object.assign(new Error('This ordinary folder has no atomic confined publication owner.'), { code: 'not_written' });
       if (_mediaType !== undefined && typeof _mediaType !== 'string') throw Object.assign(new Error('Publication options belong in the options argument.'), { code: 'bad_input' });
       const path = await pathOf(name);
@@ -136,10 +138,22 @@ export async function folderFiles(root) {
       // empty again, is removed.
       const scratch = await mkdtemp(join(dirname(path), '.writing-'));
       const staged = join(scratch, 'document');
-      await writeFile(staged, bytes);
-      const handle = await open(staged, 'r+');
-      await handle.sync();
-      await handle.close();
+      // Private creation sets the mode on the first write, before the complete file is published.
+      // Existing files are never permission-tightened by this option; expected must be null.
+      if (private_file) {
+        const handle = await open(staged, 'wx', 0o600);
+        try {
+          // A restrictive umask may remove owner bits; set them on this newly created descriptor only.
+          await handle.chmod(0o600);
+          await handle.writeFile(bytes);
+          await handle.sync();
+        } finally { await handle.close(); }
+      } else {
+        await writeFile(staged, bytes);
+        const handle = await open(staged, 'r+');
+        await handle.sync();
+        await handle.close();
+      }
       await rename(staged, path);
       await rmdir(scratch);
       return { identity: makeHashCodeHexFromBytes(bytes) };
