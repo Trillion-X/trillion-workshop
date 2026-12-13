@@ -4,10 +4,45 @@ import { mkdtempSync, mkdirSync, symlinkSync, rmSync, realpathSync, statSync, re
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn, execFileSync } from 'node:child_process';
-import { requestOf, makeUnder, sourceOrigin, admissionCommand, releaseInput, checkedRelease, runRelease, retainOwnerOutput, keepNativeInput, placesOf, admitted } from '../build/release-a-mac-app.mjs';
+import { requestOf, makeUnder, sourceOrigin, admissionCommand, releaseInput, checkedRelease, runRelease, retainOwnerOutput, keepNativeInput, placesOf, admitted, command } from '../build/release-a-mac-app.mjs';
 
 const request = () => ({ operation: 'plan', app_commit: 'a'.repeat(40), engine_commit: 'b'.repeat(40),
   workshop_commit: 'c'.repeat(40), actor: 'ai:test-release', prior_run: 'prior-native-run' });
+
+test('a real failed release command retains its actual exit and bounded output without changing the deadline', async () => {
+  const script = "process.stdout.write('x'.repeat(70000)); process.stderr.write('real command refusal'); process.exitCode = 23;";
+  await assert.rejects(command(process.execPath, ['-e', script]), error => {
+    const detail = JSON.parse(error.message.slice('The release command failed: '.length));
+    assert.equal(detail.program, process.execPath);
+    assert.deepEqual(detail.args, ['-e', script]);
+    assert.ok(Number.isInteger(detail.pid) && detail.pid > 0);
+    assert.equal(detail.code, 23);
+    assert.equal(detail.signal, null);
+    assert.equal(detail.killed, false);
+    assert.equal(detail.timeout_ms, 60000);
+    assert.ok(detail.elapsed_ms >= 0);
+    assert.deepEqual(detail.stdout, { bytes: 70000, tail: 'x'.repeat(65536), truncated: true });
+    assert.deepEqual(detail.stderr, { bytes: 20, tail: 'real command refusal', truncated: false });
+    assert.equal(error.cause.code, 23);
+    return true;
+  });
+});
+
+test('a real timed-out release command retains its actual termination and elapsed time', async () => {
+  await assert.rejects(command(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { timeout: 500 }), error => {
+    const detail = JSON.parse(error.message.slice('The release command failed: '.length));
+    assert.ok(Number.isInteger(detail.pid) && detail.pid > 0);
+    assert.equal(detail.code, null);
+    assert.equal(detail.signal, 'SIGTERM');
+    assert.equal(detail.killed, true);
+    assert.equal(detail.timeout_ms, 500);
+    assert.ok(detail.elapsed_ms >= 500);
+    assert.deepEqual(detail.stdout, { bytes: 0, tail: '', truncated: false });
+    assert.deepEqual(detail.stderr, { bytes: 0, tail: '', truncated: false });
+    assert.equal(error.cause.signal, 'SIGTERM');
+    return true;
+  });
+});
 
 test('remote input selects exact published commits, never commands, executable paths or identities to borrow', () => {
   assert.equal(requestOf(request()).actor, 'ai:test-release');
