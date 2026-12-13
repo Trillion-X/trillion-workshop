@@ -11,6 +11,15 @@ import { pythonForTests } from '../../../test-helpers/python-environment.mjs';
 // this privacy test never silently skips and never installs an environment itself.
 const python = pythonForTests();
 
+test('face agreement is measured on the current frame and never inherited from a prior occupant or missing detection',
+  {timeout: 30000}, () => {
+    const done = spawnSync(python, [join(import.meta.dirname, 'test_blur_fresh_face_agreement.py'), '-v'],
+      {encoding: 'utf8', timeout: 30000});
+    assert.equal(done.status, 0, done.stdout + done.stderr);
+    assert.match(done.stderr, /\nOK\b/);
+    assert.doesNotMatch(done.stderr, /skipped=/);
+  });
+
 test('stereo voice decisions cannot cancel, preserve other channels, and use the actual installed VAD',
   {timeout: 180000}, () => {
     const done = spawnSync(python, [join(import.meta.dirname, 'test_blur_stereo_voice_decisions.py'), '-v'],

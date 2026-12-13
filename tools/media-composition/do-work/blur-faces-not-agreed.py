@@ -8,8 +8,9 @@ keeps its sound as it is.
 Faces are found in every frame with YuNet (OpenCV Zoo, MIT) and recognized with SFace (OpenCV Zoo, Apache 2.0), both
 ONNX through onnxruntime, so the container needs no OpenCV. A face is kept only when it matches one of the agreed
 pictures closely enough (cosine similarity at least `match`, 0.363 by default, the SFace threshold); anything less is
-blurred, so an unknown or uncertain face is never shown. A face stays blurred for a few frames after the detector last
-saw it, so a missed frame never shows it.
+blurred, so an unknown or uncertain face is never shown. Every detected face needs a fresh match in that frame; a prior match never authorizes another face at the same
+position. A tracked face without a fresh detection stays blurred at its last position for a few frames. This is not
+full coverage of undetected people; use the existing person masks or reviewed unknown spans for that coverage.
 
 Voices are told apart with the CAM++ voice model the container already holds (find-recurring-voices.py): speech
 (webrtcvad) is compared with the agreed recordings in 1.5 s windows every half second, and each half second whose
@@ -55,7 +56,6 @@ STRIDES = (8, 16, 32)
 DETECTION = json.loads(Path(__file__).with_name('blur-detection.json').read_text(encoding='utf-8'))  # score, tile, stride
 NMS_IOU = 0.3
 KEEP_BLURRED_FRAMES = 6          # frames a face stays blurred after it was last seen
-RECOGNIZE_EVERY = 15             # frames between recognizing the same tracked face again
 # The row's output, found from this file: /opt/media-composition/out/blurred.mp4 in a run (the run's folder stands for /opt for the
 # output the row declares, and a program reaches the same folder from its own file, not by the literal path).
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'out', 'blurred.mp4')
@@ -730,7 +730,7 @@ def main():
             made_from_of(written).unlink(missing_ok=True)
         raise
 
-    tracks = []  # each: box, kept (agreed), last frame seen, last frame recognized, id
+    tracks = []  # each: box, kept (fresh agreement), last frame seen, id
     seen_ids, blurred_ids, kept_ids = set(), set(), set()
     frames, next_id = 0, 0
     # Spans find-who saw a person unknown in: the whole picture is blurred through them, faces found or not, so a person the
@@ -750,15 +750,17 @@ def main():
                 box = face[:4]
                 track = max(tracks, key=lambda t: iou(t['box'], box), default=None)
                 if track is None or iou(track['box'], box) < 0.3:
-                    track = {'id': next_id, 'kept': False, 'recognized': -RECOGNIZE_EVERY}
+                    track = {'id': next_id, 'kept': False}
                     next_id += 1
                     tracks.append(track)
                 track['box'], track['seen'] = box, frames
-                if frames - track['recognized'] >= RECOGNIZE_EVERY:
-                    track['recognized'] = frames
-                    track['kept'] = bool(len(agreed)) and float((agreed @ faces.print_of(frame, face)).max()) >= match
+                # Overlapping positions keep tracking continuity, never somebody else's agreement.
+                track['kept'] = bool(len(agreed)) and float((agreed @ faces.print_of(frame, face)).max()) >= match
             tracks = [track for track in tracks if frames - track['seen'] <= KEEP_BLURRED_FRAMES]
             for track in tracks:
+                # Missing current evidence cannot retain a previous frame's permission to show a face.
+                if track['seen'] != frames:
+                    track['kept'] = False
                 seen_ids.add(track['id'])
                 if track['kept']:
                     kept_ids.add(track['id'])

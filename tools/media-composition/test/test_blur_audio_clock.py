@@ -231,13 +231,33 @@ class AudioClockTests(unittest.TestCase):
         np.testing.assert_array_equal(decoded(self.output, 's32le', '<i4'), wanted)
 
     def test_timestamp_gap_refuses_before_publishing_a_copy(self):
-        self.fixture(audio_start=0, extra=['-af', "aselect='not(between(t,0.2,0.4))'"])
+        # Filter input frame sizes vary across FFmpeg builds. Give aselect known sample blocks,
+        # without padding the last block, and prove that the encoded fixture actually has a gap.
+        self.fixture(audio_start=0, extra=['-af',
+            "asetnsamples=n=1024:p=0,aselect='not(between(t,0.2,0.4))'"])
+        before = probe(self.source)
+        stream = next(s for s in before['streams'] if s['codec_type'] == 'audio')
+        frames = [f for f in before['frames'] if f['media_type'] == 'audio']
+        from fractions import Fraction
+        rate, tick = int(stream['sample_rate']), Fraction(stream['time_base'])
+        gaps = [Fraction(int(current['best_effort_timestamp']) - int(previous['best_effort_timestamp'])) * tick
+                - Fraction(int(previous['nb_samples']), rate) for previous, current in zip(frames, frames[1:])]
+        self.assertEqual(sum(int(frame['nb_samples']) for frame in frames), 86784,
+                         'The fixture must remove nine 1024-sample blocks from the two-second source.')
+        self.assertTrue(any(gap > tick for gap in gaps),
+                        'The fixture must contain a real timestamp gap beyond its container tick.')
         original = self.source.read_bytes()
         with self.assertRaisesRegex(ValueError, 'sample clock.*continuous'):
             self.invoke(regions=((0, 1600),))
         self.assertFalse(self.output.exists())
         self.assertFalse(list(self.root.glob('mask-audio-*')))
         self.assertEqual(self.source.read_bytes(), original)
+        (self.root / 'receipt.json').write_text(json.dumps({
+            'fixture_command': self.fixture_command, 'source_probe': before,
+            'source_sha256': hashlib.sha256(original).hexdigest(),
+            'adjacent_frame_gaps_seconds': [str(gap) for gap in gaps],
+            'real_gap_precondition': True, 'actual_runtime_refused': True,
+            'no_output_or_mask_temporary': True, 'source_bytes_unchanged': True}, indent=2) + '\n')
 
     def test_float64_pcm_keeps_precision_outside_the_mask(self):
         raw = self.root / 'original.f64'

@@ -112,7 +112,7 @@
         "id": "tool:read-peoples-poses-from-a-video",
         "label": "Read where each person's joints are in a video, frame by frame (runs on your computer)",
         "job": "Find the people in a video and where their joints are in every frame, so two movements can be compared",
-        "description": "Runs a pose model on a video on the person's own computer and writes one file in the pose.keypoints.v1 shape: for each person (kept as the same id through the clip) and each frame, 17 joints (nose, eyes, ears, shoulders, elbows, wrists, hips, knees, ankles) as x and y in pixels with a confidence from 0 to 1. A joint that is not found or is not a finite number is written as absent (0, 0, 0). A track already written for the same video bytes and the same pose model is reused. The model weights are the person's: a downloaded pose checkpoint passed by path; the script names and fetches none.",
+        "description": "Runs a pose model on a video on the person's own computer and writes the existing pose.keypoints.v1 track: stable person ids, frame indices and times, and 17 COCO joints in source pixels with confidence. PT checkpoints retain the existing ultralytics path. An explicit .onnx checkpoint uses the existing numpy/onnxruntime producer and FFmpeg decoder, without torch, ultralytics or OpenCV as required dependencies. Every local output binds the full source bytes. ONNX cache reuse additionally binds the checkpoint bytes, confidence, frame budget, runtime version and requested providers; an old or different request is measured again. The checkpoint remains caller supplied as a local path or a kept Files reference resolved by the existing local_copy owner. No model, consent or publishing permission is inferred.",
         "status": "active",
         "input_schema": {
           "type": "object",
@@ -132,19 +132,19 @@
             },
             "checkpoint": {
               "type": "string",
-              "description": "Path of a downloaded ultralytics pose model, put where {checkpoint} is."
+              "description": "Path of a caller-supplied pose checkpoint: .onnx selects the existing ONNX producer; PT retains ultralytics. The CLI also accepts the JSON text of a kept {identity,name} or {row,owner} reference with --shell naming the installed account command when a fetch is needed."
             },
             "device": {
               "type": "string",
-              "description": "cpu, mps or cuda, put where {device} is."
+              "description": "For PT, the existing cpu, mps or cuda selection. For ONNX, cpu forces the existing CPU provider and auto (or omission) retains the existing CoreML/CPU provider choice and MATCH_ONNX_CPU_ONLY setting; mps and cuda refuse rather than being silently translated."
             },
             "conf": {
               "type": "number",
-              "description": "The lowest person confidence to keep, put where {conf} is; 0.3 if the person says nothing."
+              "description": "The lowest person confidence to keep; 0.3 by default. ONNX requires a finite value from 0 through 1 and measures again when it changes."
             },
             "max_frames": {
               "type": "integer",
-              "description": "Stop after this many frames, put where {max_frames} is; 0 for the whole video."
+              "description": "Stop after this many decoded frames; 0 for the whole video. ONNX requires a nonnegative integer and binds cache reuse to this exact budget."
             }
           }
         },
@@ -162,10 +162,10 @@
           ],
           "run": "motion-env/bin/python trillion-workshop/tools/track-and-compare-movement/do-work/estimate_pose.py --video {video} --out {out} --checkpoint {checkpoint} --device {device} --conf {conf} --max-frames {max_frames}",
           "needs": [
-            "python 3.10 or later with numpy, opencv-python and ultralytics",
-            "a pose model file the person has downloaded (an ultralytics pose checkpoint, for example); its licence is the person's to check, and ultralytics itself is AGPL-3.0"
+            "For PT: the existing Python environment with numpy, opencv-python and ultralytics. For ONNX: an existing owned Python environment with numpy and onnxruntime, and FFmpeg on PATH; the public script delegates to its existing ONNX producer.",
+            "A caller-supplied checkpoint whose terms permit this use. A kept Files reference uses the existing Files right, whole-file reader and identity cache through --shell; it does not use the learner pipeline or download a model by an inferred name."
           ],
-          "say": "This runs on the person's own computer, never on Trillion. Ask for the video and where a downloaded pose model file is; say that ultralytics is AGPL-3.0 licensed, so it suits their own use and not a product they hand to others without checking. Run `run`; the first read of a long video takes a while, and a second run with the same video and model returns at once. Tell the person how many people were found and over how many frames. Each person is a separate track; the movement to compare is usually the person with the most confident joints."
+          "say": "This remains the existing manual command on the person's computer. Use the supplied video, output and checkpoint, and the already owned interpreter appropriate to that checkpoint; the listed motion-env command remains the PT example. For an explicit .onnx checkpoint, run the same estimate_pose.py with the existing numpy/onnxruntime interpreter and FFmpeg on PATH. The JSON result stays {out, persons, frames, cached}. Pass optional --shell only when resolving a kept Files reference needs the installed account command. ONNX cpu means CPUExecutionProvider; auto or omission uses the existing CoreML/CPU choice and respects MATCH_ONNX_CPU_ONLY. Unsupported ONNX mps/cuda requests refuse. ONNX results are reused only for the same complete source/model bytes and bound request, otherwise the existing producer measures into a staged output; a refused run leaves the previous track in place. Report the actual people/frame counts and actual model identity. A model-free test or an empty detection on a synthetic drawing does not establish neural pose accuracy, character replacement, consent or public placement."
         },
         "maker": "maker:track-and-compare-movement",
         "licence_class": "licence:maker-own",
@@ -173,7 +173,7 @@
           "placement:your-computer"
         ],
         "provenance": {
-          "source": "ported from bitfield-packages packages/motion-analysis (pose_estimate.py and the pose keypoint contract). Engine: ultralytics YOLO pose (AGPL-3.0)."
+          "source": "ported from bitfield-packages packages/motion-analysis (pose_estimate.py and the pose keypoint contract). Engine: ultralytics YOLO pose (AGPL-3.0). The ONNX path reuses the existing perception/pose_estimate_onnx.py producer and files_road.local_copy materializer; source/model byte and request binding live at the public handoff."
         }
       }
     },
