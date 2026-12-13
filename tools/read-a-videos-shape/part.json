@@ -1,5 +1,6 @@
 {
   "public": [
-    "do-work/read_videos_shape.py"
+    "do-work/read_videos_shape.py",
+    "do-work/read-frame-grid.mjs"
   ]
 }

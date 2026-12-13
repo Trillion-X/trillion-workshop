@@ -19,6 +19,7 @@
 import { execFileSync } from 'node:child_process';
 import { layerProblems, layersToEdit } from '../read-data/layers-to-edit.mjs';
 import { renderEdl } from './render-an-edit.mjs';
+import { readFrameGrid, FRAME_GRID_TOLERANCE_S } from '../../read-a-videos-shape/do-work/read-frame-grid.mjs';
 import { pathToFileURL } from 'node:url';
 import { realpathSync } from 'node:fs';
 
@@ -49,12 +50,14 @@ export function withMeasuredPictures(pictures, videoSeconds, probe = probeFile) 
 }
 
 /** The edit that plays the whole `video` with these layers over it. */
-export function layeredEdit({ video, videoSeconds, frameWidth, sounds = [], pictures = [], loudness }) {
+export function layeredEdit({ video, videoSeconds, frameWidth, sourceGrid, sounds = [], pictures = [], loudness }) {
   const problems = layerProblems({ sounds, pictures });
   if (!sounds.length && !pictures.length) problems.push('Add at least one sound or picture to lay over the video.');
   if (problems.length) throw new Error(problems.join(' '));
   return {
-    spine: { segments: [{ kind: 'clip', id: 'video', source: video, in: 0, out: videoSeconds }] },
+    ...(sourceGrid ? { encode: { fps: `${sourceGrid.fps_numerator}/${sourceGrid.fps_denominator}` } } : {}),
+    spine: { segments: [{ kind: 'clip', id: 'video', source: video, in: 0, out: videoSeconds,
+      ...(sourceGrid ? { frames: sourceGrid.frames } : {}) }] },
     ...layersToEdit({ sounds, pictures, loudness }, { frameWidth }),
   };
 }
@@ -74,13 +77,23 @@ if (import.meta.url === (process.argv[1] ? pathToFileURL(realpathSync(process.ar
     if (!args.get('video') || !args.get('output')) throw new Error('usage: layer-over-video.mjs --video FILE [--sounds JSON] [--pictures JSON] [--loudness LUFS] --output FILE');
     const video = probeFile(args.get('video'));
     if (!Number.isFinite(video.duration) || video.duration <= 0 || !video.width) throw new Error('The video has no pictures or no length to lay anything over.');
+    const sourceGrid = readFrameGrid(args.get('video'));
+    const videoSeconds = sourceGrid.frames / sourceGrid.fps;
+    if (!Number.isFinite(videoSeconds) || videoSeconds <= 0 || !Number.isSafeInteger(sourceGrid.frames) ||
+        sourceGrid.frames <= 0 || !Number.isSafeInteger(sourceGrid.fps_numerator) || sourceGrid.fps_numerator <= 0 ||
+        !Number.isSafeInteger(sourceGrid.fps_denominator) || sourceGrid.fps_denominator <= 0)
+      throw new Error('The video has no usable decoded frame grid to preserve.');
+    if (!Number.isFinite(sourceGrid.first_timestamp_s) || !Number.isFinite(sourceGrid.container_start_s) ||
+        Math.abs(sourceGrid.first_timestamp_s - sourceGrid.container_start_s) > FRAME_GRID_TOLERANCE_S ||
+        Math.abs(video.duration - videoSeconds) > FRAME_GRID_TOLERANCE_S)
+      throw new Error('The video does not occupy its complete container clock; prepare a checked edit before layering so its picture and sound are not moved or cut.');
     const loudness = args.get('loudness') === undefined || args.get('loudness') === '' ? undefined : Number(args.get('loudness'));
     if (loudness !== undefined && (!Number.isFinite(loudness) || loudness < -40 || loudness > -5)) throw new Error('Loudness is a number from -40 to -5 (LUFS); -14 suits most sites.');
     const sounds = jsonArg(args.get('sounds'), 'sounds');
-    const pictures = withMeasuredPictures(jsonArg(args.get('pictures'), 'pictures'), video.duration);
-    const edl = layeredEdit({ video: args.get('video'), videoSeconds: video.duration, frameWidth: video.width, sounds, pictures, loudness });
+    const pictures = withMeasuredPictures(jsonArg(args.get('pictures'), 'pictures'), videoSeconds);
+    const edl = layeredEdit({ video: args.get('video'), videoSeconds, frameWidth: video.width, sourceGrid, sounds, pictures, loudness });
     const result = renderEdl(edl, args.get('output'));
-    process.stdout.write(`${JSON.stringify({ result: { ...result, expected_duration_seconds: Math.round(video.duration * 1000) / 1000, sounds: sounds.length, pictures: pictures.length } })}\n`);
+    process.stdout.write(`${JSON.stringify({ result: { ...result, expected_duration_seconds: Math.round(videoSeconds * 1000) / 1000, sounds: sounds.length, pictures: pictures.length } })}\n`);
   } catch (error) {
     process.stderr.write(`${error.message}\n`);
     process.exit(1);

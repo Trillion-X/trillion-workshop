@@ -12,7 +12,8 @@ import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:pat
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { jsonDigest, prepare, Refused } from './continue-cut.mjs';
 import { makeHashCodeHexFromBytes, makeHashCodeHasher } from '../../content-identity/read-data/identity.mjs';
-import { declaredFramesPerSecond } from '../../media-composition/do-work/edit-cuts.mjs';
+import { cutsOf, declaredFramesPerSecond } from '../../media-composition/do-work/edit-cuts.mjs';
+import { FRAME_GRID_OWNER as APPEND_FRAME_GRID, FRAME_GRID_TOLERANCE_S as APPEND_GRID_TOLERANCE_S, readFrameGrid } from '../../read-a-videos-shape/do-work/read-frame-grid.mjs';
 import { measureVideo, previewEncode } from '../../media-composition/do-work/render-an-edit.mjs';
 import { dryRunDiff, namedFiles, pathResolver } from '../../play-an-edit-from-its-recipe/do-work/recipe.mjs';
 import { readMadeFrom } from '../../content-identity/read-data/made-from.mjs';
@@ -506,6 +507,42 @@ function secondsOfFile(path) {
   return Number.isFinite(length) ? length : null;
 }
 
+/** Read the shared existing decoded-frame adapter; this caller retains its refusal label. */
+function appendFrameGrid(file, label) {
+  try { return readFrameGrid(file); }
+  catch (error) { refuse(`${label}: ${error.message}`); }
+}
+
+/** A bounded append keeps the already counted, visible clip/split prefix on its existing clock. */
+function appendClock(edl, label) {
+  const rate = declaredFramesPerSecond(edl.encode), segments = edl.spine.segments;
+  if (!rate) refuse(`${label}: appending requires the edit's declared encode.fps.`);
+  if (edl.spine.transitions?.length) refuse(`${label}: append-clip does not change a transition timeline; its existing temporal owner must preserve that clock first.`);
+  if (!segments.length || segments.some(span => !['clip', 'split'].includes(span.kind) || span.hidden === true || !Number.isSafeInteger(span.frames) || span.frames <= 0))
+    refuse(`${label}: append-clip requires a nonempty visible clip/split timeline with an explicit positive frame count on every span; temporal transitions and uncounted spans need their existing timing owner.`);
+  const clock = cutsOf(edl);
+  if (!Number.isSafeInteger(clock.frames) || clock.frames <= 0) refuse(`${label}: the existing timeline has no safe total frame count.`);
+  return { rate, frames: clock.frames, seconds: clock.frames / rate };
+}
+
+/** An append batch extends the end; its other operations cannot revise or cover the preserved prefix. */
+function preserveAppendedPrefix(base, edl, { origin, added }) {
+  const before = appendClock(base, 'append-clip'), after = appendClock(edl, 'append-clip');
+  if (identityOfEntry(edl.spine.segments.slice(0, base.spine.segments.length)) !== identityOfEntry(base.spine.segments))
+    refuse('An append-clip batch must keep every prior span byte-identical in its original position; correct an existing span through a separate existing correction.');
+  const carried = carriedOver(base, edl, new Set(), new Set(), new Set(), { origin, added, fields: new Set() });
+  for (const [index, row] of (edl.audio_graph?.narration ?? []).entries()) {
+    if (index < (base.audio_graph?.narration ?? []).length) continue;
+    const start = row.start, from = row.in ?? 0, to = row.out;
+    if (!finite(start) || start < before.seconds - 1e-9 || !finite(from) || !finite(to) || to <= from || start + to - from > after.seconds + 1e-9)
+      refuse('A sound placement added with append-clip needs an explicit in/out range wholly inside the new picture tail; the prior sound stays where it was.');
+  }
+  for (const row of (edl.video_overlays ?? []).slice((base.video_overlays ?? []).length)) {
+    if (!finite(row.start) || row.start < before.seconds - 1e-9) refuse('An overlay added with append-clip must start after the preserved picture prefix.');
+  }
+  return carried;
+}
+
 /** {recording identity: [{text, start, end}]} of every <clip>.words.json in wordsFolder, read by the cutter's own reader; {} for none. */
 export function savedWords(wordsFolder) {
   if (!wordsFolder) return {};
@@ -554,6 +591,42 @@ function wordsBoundaries(said, address, fileIn, fileOut, index) {
 }
 
 const EDIT_OPERATIONS = {
+  /** Append one measured, byte-pinned 1x clip after the intact existing timeline. */
+  'append-clip': {
+    fields: ['op', 'why', 'span', 'source', 'identity', 'in', 'out', 'muted'],
+    apply(edl, op, index, context = {}) {
+      const label = `ops[${index}]`, before = appendClock(edl, label);
+      if (typeof op.span !== 'string' || !SPAN_ID.test(op.span) || edl.spine.segments.some(span => span.id === op.span))
+        refuse(`${label}.span must be a new, unique span id.`);
+      seconds(op, ['in', 'out'], index);
+      if (!finite(op.in) || !finite(op.out) || op.out <= op.in) refuse(`${label}: append-clip needs an explicit positive source window in/out.`);
+      if (op.muted !== undefined && typeof op.muted !== 'boolean') refuse(`${label}.muted must be true or false when explicitly requested.`);
+      const media = pinnedMedia(op.source, op.identity, `${label}.source`);
+      const grid = (context.measureAppendGrid ?? appendFrameGrid)(media.path, label);
+      if (identityOfFile(media.path) !== media.identity) refuse(`${label}: the source bytes changed while its decoded frame grid was read.`);
+      if (!object(grid) || !finite(grid.fps) || grid.fps <= 0 || !Number.isSafeInteger(grid.frames) || grid.frames <= 0 ||
+          !Array.isArray(grid.timestamps_s) || grid.timestamps_s.length !== grid.frames)
+        refuse(`${label}: the decoded-frame reader did not supply a complete measured source clock.`);
+      if (Math.abs(grid.fps - before.rate) > 1e-9 * Math.max(grid.fps, before.rate))
+        refuse(`${label}: the source's measured ${grid.fps} fps differs from the edit's ${before.rate} fps; prepare a checked clip at the edit's rate through the existing renderer first.`);
+      if (!finite(grid.first_timestamp_s) || !finite(grid.container_start_s) ||
+          Math.abs(grid.first_timestamp_s) > APPEND_GRID_TOLERANCE_S || Math.abs(grid.container_start_s) > APPEND_GRID_TOLERANCE_S)
+        refuse(`${label}: append-clip requires a source whose decoded video and container start at zero; use the existing source-window owner to prepare a checked rebased clip.`);
+      const fromFrame = op.in * grid.fps, toFrame = op.out * grid.fps;
+      if (![fromFrame, toFrame].every(frame => Number.isSafeInteger(Math.round(frame)) && Math.abs(frame - Math.round(frame)) <= 1e-6))
+        refuse(`${label}: in/out must lie on the measured source and output frame grid; append-clip never rounds or stretches a take.`);
+      const startFrame = Math.round(fromFrame), endFrame = Math.round(toFrame), frames = endFrame - startFrame;
+      if (startFrame < 0 || endFrame > grid.frames || frames <= 0) refuse(`${label}: the requested source window exceeds the ${grid.frames} decoded frames.`);
+      const after = { id: op.span, kind: 'clip', source: media.path, identity: media.identity, source_identity: media.identity,
+        in: op.in, out: op.out, frames, ...(op.muted !== undefined ? { muted: op.muted } : {}) };
+      edl.spine.segments.push(after);
+      return { target: { span: op.span, appended: true }, before: null, after,
+        appended_at: { frame: before.frames, seconds: before.seconds },
+        source_window: { from_frame: startFrame, to_frame: endFrame, frames, fps: grid.fps, decoded_frames: grid.frames,
+          first_timestamp_s: grid.first_timestamp_s, container_start_s: grid.container_start_s,
+          grid_identity: identityOfEntry(grid), reader: APPEND_FRAME_GRID, reader_identity: identityOfFile(APPEND_FRAME_GRID) } };
+    },
+  },
   /** Replace a narration row's audio and the words it says. */
   'replace-narration': {
     fields: ['op', 'why', 'row', 'artifact', 'artifact_identity', 'text', 'start', 'in', 'out', 'role', 'recording', 'words'],
@@ -1349,7 +1422,10 @@ export function applyEditOperations(base, ops, context = {}) {
     if (change.target.added) added += 1;
     changes.push({ index, op: op.op, why: op.why, ...change });
   });
-  return { edl, changes, carried_over: carriedOver(base, edl, spans, rows, overlays, { origin, shifted, added, fields: named }) };
+  const carried_over = changes.some(change => change.op === 'append-clip')
+    ? preserveAppendedPrefix(base, edl, { origin, added })
+    : carriedOver(base, edl, spans, rows, overlays, { origin, shifted, added, fields: named });
+  return { edl, changes, carried_over };
 }
 
 /** Measure that every span, narration row and other field no operation names is the same bytes, and the spans keep their order. */
@@ -1591,7 +1667,10 @@ export function continueByOperations({ operationsFile, out, measureContact: meas
     applied = applyEditOperations(baseEdl, operations.ops, { out, words: savedWords(operations.words_folder), resolveFile: pathResolver(operations.base.edl, process.cwd()),...(dryRun ? { dryRun: true } : {}), ...(measured ? { measureContact: measured } : {}), ...(geometryOf ? { geometryOf } : {}) });
     asked = refuseWhatThePersonDidNotAsk(operations.said, operations.ops, applied.changes, { approved: operations.approved, checks: operations.checks });
     // after the operations, the room is laid so none repeats or runs past the end (room_relaid names each row changed, as the operations left it)
+    const appendRows = applied.changes.some(change => change.op === 'append-clip') ? identityOfEntry(applied.edl.audio_graph?.narration ?? []) : null;
     room_relaid = relayRoom(applied.edl, { wordsFolder: operations.words_folder });
+    if (appendRows !== null && identityOfEntry(applied.edl.audio_graph?.narration ?? []) !== appendRows)
+      refuse('append-clip would automatically re-lay sound rows; prepare those rows through their existing owner before extending, so the original sound and pauses stay unchanged.');
     // every word the person said that the batch would take out is named by their own cited words, or the batch is refused
     speech_removed = refuseRemovedSpeechThePersonDidNotName({ wordsFolder: operations.words_folder, base: baseEdl, edl: applied.edl, said: operations.said,
       ops: operations.ops, lengthOf: fileLengthOfRow(pathResolver(operations.base.edl, workPlace())) });
@@ -1653,24 +1732,44 @@ export function identitiesOfOperations(operations) {
   const named = new Map();
   for (const op of operations.ops ?? []) {
     if (typeof op.artifact === 'string' && typeof op.artifact_identity === 'string') named.set(op.artifact, op.artifact_identity);
+    if (op.op === 'append-clip' && typeof op.source === 'string' && typeof op.identity === 'string') named.set(op.source, op.identity);
   }
   return named;
 }
 
 /**
  * The edit as a version records it: every narration artifact and overlay source_path given as an absolute path is named
- * assets/kept/<its file name>. Answers { edit, assets: [{ path, name, identity | null }] }; one name for two files is refused.
+ * assets/kept/<its file name>. Newly appended picture spans explicitly named by the operation caller are recorded there too,
+ * with their required pinned identity; prior picture references remain unchanged. Answers { edit, assets: [{ path, name,
+ * identity | null }] }; one name for two files is refused.
  */
-export function recordedEdit(edit, identities) {
+export function recordedEdit(edit, identities, appendedSpans = []) {
   const out = structuredClone(edit);
   const assets = new Map();
+  const preservedNames = new Set();
+  const rememberNames = value => {
+    if (typeof value === 'string' && !isAbsolute(value)) preservedNames.add(value);
+    else if (Array.isArray(value)) value.forEach(rememberNames);
+    else if (object(value)) Object.values(value).forEach(rememberNames);
+  };
+  if (appendedSpans.length) rememberNames(edit);
   const rename = (path, identity) => {
     const name = `${KEPT_ASSETS}/${basename(path)}`;
+    if (appendedSpans.length && (preservedNames.has(name) || [...preservedNames].some(value => value.includes(`file=${name}`))))
+      refuse(`An appended asset would replace the preserved relative file ${name}; give the new asset a noncolliding filename through its existing keeper before recording this version.`);
     const held = assets.get(name);
     if (held && held.path !== path) refuse(`Two files would be recorded as ${name}: ${held.path} and ${path}.`);
     assets.set(name, { path, name, identity: identity ?? identities.get(path) ?? null });
     return name;
   };
+  for (const id of appendedSpans) {
+    const matching = (out.spine?.segments ?? []).filter(span => span.id === id);
+    const span = matching[0], identity = identities.get(span?.source);
+    if (matching.length !== 1 || typeof span?.source !== 'string' || !isAbsolute(span.source) || !IDENTITY.test(identity ?? '') ||
+        span.identity !== identity || span.source_identity !== identity)
+      refuse(`Appended span ${id} cannot be recorded without its unique source and matching operation/EDL byte identity.`);
+    span.source = rename(span.source, identity);
+  }
   for (const row of out.audio_graph?.narration ?? []) {
     if (typeof row.artifact === 'string' && isAbsolute(row.artifact)) row.artifact = rename(row.artifact, row.artifact_identity);
   }
@@ -1731,7 +1830,8 @@ async function versionOfCorrection(request, correction, out, { keeper, toolCall,
   continueByOperations({ operationsFile: job, out: join(folder, 'applied'), heldInFiles });
   const applySeconds = secondsSince(applying);
   const recording = Date.now();
-  const { edit, assets } = recordedEdit(JSON.parse(readFileSync(join(folder, 'applied', 'edit.json'), 'utf8')), identitiesOfOperations(operations));
+  const { edit, assets } = recordedEdit(JSON.parse(readFileSync(join(folder, 'applied', 'edit.json'), 'utf8')), identitiesOfOperations(operations),
+    (operations.ops ?? []).filter(op => op.op === 'append-clip').map(op => op.span));
   const editFile = join(folder, 'edit.json'), planFile = join(folder, 'operations-applied.json');
   writeFileSync(editFile, `${JSON.stringify(edit, null, 2)}\n`);
   cpSync(join(folder, 'applied', 'operations-applied.json'), planFile);

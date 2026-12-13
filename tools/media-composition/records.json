@@ -6377,6 +6377,41 @@
         "/usr/local/bin",
         "/opt/local/bin"
        ]
+      },
+      "python3": {
+       "fetch": {
+        "macos-aarch64": {
+         "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-aarch64-apple-darwin-install_only.tar.gz",
+         "version": "3.12.16",
+         "blake3": "f2a7071462ed27b59d27daec8df408411adb3bae3195feb1791d3b39e982b286",
+         "executable": "bin/python3.12",
+         "checked_against": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS"
+        },
+        "macos-x86_64": {
+         "unverified": "No pinned download yet: the python-build-standalone release page was not readable from where this row was written, so no archive address or checksum was checked."
+        },
+        "linux-x86_64": {
+         "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-x86_64-unknown-linux-gnu-install_only.tar.gz",
+         "version": "3.12.16",
+         "blake3": "3e1c73bcd22f93f0ba3b0f54d176cc1a44998e82800576df0fc6b01da99d674d",
+         "bytes": 68163679,
+         "executable": "bin/python3.12",
+         "checked_against": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS"
+        },
+        "linux-aarch64": {
+         "unverified": "No pinned download yet: the python-build-standalone release page was not readable from where this row was written, so no archive address or checksum was checked."
+        }
+       },
+       "search": "python3",
+       "runtime_read_dirs": [
+        "../lib",
+        {
+         "from_program": "../lib/{executable_name}/site-packages"
+        }
+       ],
+       "runtime_programs": [
+        "../Resources/Python.app/Contents/MacOS/Python"
+       ]
       }
      },
      "kind": "container",
@@ -6426,11 +6461,19 @@
          "utils.js"
         ],
         "at": "/opt/node_modules/@noble/hashes"
+       },
+       {
+        "package": "read-a-videos-shape",
+        "paths": [
+         "do-work"
+        ],
+        "at": "/opt/read-a-videos-shape"
        }
       ]
      },
      "workdir": "/opt/media-composition",
-     "may_reach": [], "public_read": true,
+     "may_reach": [],
+     "public_read": true,
      "stdout": "json",
      "run": [
       "node",
@@ -6516,7 +6559,8 @@
       },
       "stand_in_programs": {
        "ffprobe": "case \"$*\" in *csv=s=x:p=0*) echo 320x180;; *width,height*csv=p=0*) echo 320,180;; *csv=p=0*) echo 7;; *) printf '{\"streams\":[{\"codec_type\":\"video\",\"width\":320,\"height\":180},{\"codec_type\":\"audio\"}],\"format\":{\"duration\":\"7\"}}\\n';; esac",
-       "ffmpeg": "for last; do :; done; case \"$last\" in -) head -c 9216 /dev/zero;; *) printf 'stand-in video' > \"$last\";; esac"
+       "ffmpeg": "for last; do :; done; case \"$last\" in -) head -c 9216 /dev/zero;; *) printf 'stand-in video' > \"$last\";; esac",
+       "python3": "printf '%s\\n' '{\"width\":320,\"height\":180,\"fps\":1,\"frames\":7,\"timestamps_s\":[0,1,2,3,4,5,6],\"fps_numerator\":1,\"fps_denominator\":1,\"first_timestamp_s\":0,\"container_start_s\":0}'"
       }
      }
     ]
@@ -6772,6 +6816,41 @@
         "/usr/local/bin",
         "/opt/local/bin"
        ]
+      },
+      "python3": {
+       "fetch": {
+        "macos-aarch64": {
+         "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-aarch64-apple-darwin-install_only.tar.gz",
+         "version": "3.12.16",
+         "blake3": "f2a7071462ed27b59d27daec8df408411adb3bae3195feb1791d3b39e982b286",
+         "executable": "bin/python3.12",
+         "checked_against": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS"
+        },
+        "macos-x86_64": {
+         "unverified": "No pinned download yet: the python-build-standalone release page was not readable from where this row was written, so no archive address or checksum was checked."
+        },
+        "linux-x86_64": {
+         "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-x86_64-unknown-linux-gnu-install_only.tar.gz",
+         "version": "3.12.16",
+         "blake3": "3e1c73bcd22f93f0ba3b0f54d176cc1a44998e82800576df0fc6b01da99d674d",
+         "bytes": 68163679,
+         "executable": "bin/python3.12",
+         "checked_against": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS"
+        },
+        "linux-aarch64": {
+         "unverified": "No pinned download yet: the python-build-standalone release page was not readable from where this row was written, so no archive address or checksum was checked."
+        }
+       },
+       "search": "python3",
+       "runtime_read_dirs": [
+        "../lib",
+        {
+         "from_program": "../lib/{executable_name}/site-packages"
+        }
+       ],
+       "runtime_programs": [
+        "../Resources/Python.app/Contents/MacOS/Python"
+       ]
       }
      },
      "kind": "container",
@@ -6821,11 +6900,19 @@
          "utils.js"
         ],
         "at": "/opt/node_modules/@noble/hashes"
+       },
+       {
+        "package": "read-a-videos-shape",
+        "paths": [
+         "do-work"
+        ],
+        "at": "/opt/read-a-videos-shape"
        }
       ]
      },
      "workdir": "/opt/media-composition",
-     "may_reach": [], "public_read": true,
+     "may_reach": [],
+     "public_read": true,
      "stdout": "json",
      "run": [
       "node",
@@ -6906,7 +6993,8 @@
       },
       "stand_in_programs": {
        "ffprobe": "case \"$*\" in *csv=s=x:p=0*) echo 320x180;; *width,height*csv=p=0*) echo 320,180;; *csv=p=0*) echo 7;; *) printf '{\"streams\":[{\"codec_type\":\"video\",\"width\":320,\"height\":180},{\"codec_type\":\"audio\"}],\"format\":{\"duration\":\"7\"}}\\n';; esac",
-       "ffmpeg": "for last; do :; done; case \"$last\" in -) head -c 9216 /dev/zero;; *) printf 'stand-in video' > \"$last\";; esac"
+       "ffmpeg": "for last; do :; done; case \"$last\" in -) head -c 9216 /dev/zero;; *) printf 'stand-in video' > \"$last\";; esac",
+       "python3": "printf '%s\\n' '{\"width\":320,\"height\":180,\"fps\":1,\"frames\":7,\"timestamps_s\":[0,1,2,3,4,5,6],\"fps_numerator\":1,\"fps_denominator\":1,\"first_timestamp_s\":0,\"container_start_s\":0}'"
       }
      }
     ]
