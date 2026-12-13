@@ -1,0 +1,44 @@
+{
+  "steps": [
+    {
+      "id": "install-content-identity-locked-dependencies",
+      "run": [
+        "npm",
+        "ci",
+        "--prefix",
+        "tools/content-identity",
+        "--ignore-scripts",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "seconds": 180
+    },
+    {
+      "id": "layer-adapter-syntax",
+      "run": [
+        "node",
+        "--check",
+        "tools/media-composition/read-data/layers-to-edit.mjs"
+      ],
+      "seconds": 30
+    },
+    {
+      "id": "layer-cli-syntax",
+      "run": [
+        "node",
+        "--check",
+        "tools/media-composition/do-work/layer-over-video.mjs"
+      ],
+      "seconds": 30
+    },
+    {
+      "id": "real-layer-render-and-peak-regression",
+      "run": [
+        "node",
+        "--test",
+        "tools/media-composition/test/layer-over-video.test.mjs"
+      ],
+      "seconds": 240
+    }
+  ]
+}
