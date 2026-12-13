@@ -1,0 +1,9 @@
+{
+  "_what": "Qualify only the new fixed staged client-access owner, actual row and SQL guards, package closure and real signed HTTP/cache/feedback boundaries. All inputs are synthetic local fixtures; no live membership, message or service is changed.",
+  "steps": [
+    {"id": "locked-install", "run": ["npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"], "seconds": 600},
+    {"id": "install-task-page-test-dependencies", "run": ["npm", "ci", "--prefix", "tools/see-what-is-being-worked-on", "--ignore-scripts", "--no-audit", "--no-fund"], "seconds": 900},
+    {"id": "typed-staged-access-owner", "run": ["node", "--test", "--test-reporter=tap", "--test-reporter-destination={out}/typed-staged-access-owner.tap", "tools/start-a-computer/test/native-review-client-access.test.mjs", "tools/start-a-computer/test/native-review-client-access-packaging.test.mjs"], "seconds": 300},
+    {"id": "real-staged-access-http", "run": ["node", "--test", "--test-reporter=tap", "--test-reporter-destination={out}/real-staged-access-http.tap", "tools/play-an-edit-from-its-recipe/test/staged-client-access-http.test.mjs", "tools/play-an-edit-from-its-recipe/test/client-access-receipt-http.test.mjs", "tools/play-an-edit-from-its-recipe/test/client-access-capture-http.test.mjs", "tools/play-an-edit-from-its-recipe/test/client-access-capture-transport-review.test.mjs", "tools/play-an-edit-from-its-recipe/test/client-access.test.mjs", "tools/play-an-edit-from-its-recipe/test/comment-cache-http.test.mjs"], "seconds": 300}
+  ]
+}

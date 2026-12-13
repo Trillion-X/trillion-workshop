@@ -3622,6 +3622,13 @@
     "read-data/read-editable-screen-look-themes.ts"
    ],
    "at": "/opt/screen-looks"
+  },
+  {
+   "package": "play-an-edit-from-its-recipe",
+   "paths": [
+    "read-data/client-access-evidence.mjs"
+   ],
+   "at": "/opt/play-an-edit-from-its-recipe"
   }
  ],
  "tool:apply-a-native-engine-build": [
@@ -3629,6 +3636,65 @@
    "package": "start-a-computer",
    "paths": [
     "do-work/native-engine-build.mjs"
+   ],
+   "at": "/opt/start-a-computer"
+  }
+ ],
+ "tool:apply-a-native-review-client-access": [
+  {
+   "package": "start-a-computer",
+   "paths": [
+    "do-work/native-review-client-access.mjs"
+   ],
+   "at": "/opt/start-a-computer"
+  },
+  {
+   "package": "choose-and-publish-screen-looks",
+   "paths": [
+    "src/workspace/looks.json"
+   ],
+   "at": "/opt/choose-and-publish-screen-looks"
+  },
+  {
+   "package": "play-an-edit-from-its-recipe",
+   "paths": [
+    "read-data/client-access-evidence.mjs"
+   ],
+   "at": "/opt/play-an-edit-from-its-recipe"
+  },
+  {
+   "package": "read-an-original-workflow-context",
+   "paths": [
+    "do-work/answer-step.mjs",
+    "do-work/configured-native-runtime.mjs"
+   ],
+   "at": "/opt/read-an-original-workflow-context"
+  },
+  {
+   "package": "screen-look",
+   "paths": [
+    "embedded-faces.json",
+    "read-data/look-document-css.js",
+    "read-data/page-look.mjs",
+    "read-data/read-editable-screen-look-themes.ts",
+    "read-data/resolve-screen-look-palette.js"
+   ],
+   "at": "/opt/screen-look"
+  },
+  {
+   "package": "screen-looks",
+   "paths": [
+    "read-data/colour-ladder.json",
+    "read-data/colour-ladder.ts",
+    "read-data/read-editable-screen-look-themes.ts"
+   ],
+   "at": "/opt/screen-looks"
+  },
+  {
+   "package": "start-a-computer",
+   "paths": [
+    "do-work/native-engine-build.mjs",
+    "do-work/native-review-configuration.mjs"
    ],
    "at": "/opt/start-a-computer"
   }
@@ -39043,6 +39109,13 @@
     "read-data/read-editable-screen-look-themes.ts"
    ],
    "at": "/opt/screen-looks"
+  },
+  {
+   "package": "play-an-edit-from-its-recipe",
+   "paths": [
+    "read-data/client-access-evidence.mjs"
+   ],
+   "at": "/opt/play-an-edit-from-its-recipe"
   }
  ],
  "tool:measure-first-frame": [
@@ -62445,6 +62518,13 @@
     "read-data/read-editable-screen-look-themes.ts"
    ],
    "at": "/opt/screen-looks"
+  },
+  {
+   "package": "play-an-edit-from-its-recipe",
+   "paths": [
+    "read-data/client-access-evidence.mjs"
+   ],
+   "at": "/opt/play-an-edit-from-its-recipe"
   }
  ],
  "tool:run-a-poker-table": [
@@ -75973,6 +76053,13 @@
     "read-data/read-editable-screen-look-themes.ts"
    ],
    "at": "/opt/screen-looks"
+  },
+  {
+   "package": "play-an-edit-from-its-recipe",
+   "paths": [
+    "read-data/client-access-evidence.mjs"
+   ],
+   "at": "/opt/play-an-edit-from-its-recipe"
   }
  ],
  "tool:verify-waiting-on-me-completion": [

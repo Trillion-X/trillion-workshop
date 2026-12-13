@@ -41,9 +41,12 @@
  * (previewOfVersion), and the program ends: the file a check measures when a cut is handed in as a version.
  */
 import { execFile, execFileSync } from 'node:child_process';
-import { createReadStream, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createHash, randomBytes } from 'node:crypto';
+import { createReadStream, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync, write as writeFileDescriptor } from 'node:fs';
 import { createServer } from 'node:http';
 import { basename, dirname, extname, join, resolve } from 'node:path';
+import { ACCESS_EVIDENCE_PREFIX, ACCESS_EVIDENCE_PROTOCOL, ACCESS_RECEIPT_HEADER, admissionIdentity, evidenceTarget } from '../read-data/client-access-evidence.mjs';
+import { ACCESS_CHECK_PAGE, ACCESS_CHECK_SCRIPT, accessCheckPage, captureContext } from './access-check.mjs';
 import { fileURLToPath } from 'node:url';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { SIDECAR, recordMadeFrom } from '../../content-identity/read-data/made-from.mjs';
@@ -129,7 +132,7 @@ export function passChecker({ keys, issuer = null, audience = null, admit = null
       known.set(key.kid, await crypto.subtle.importKey('jwk', { kty: 'OKP', crv: 'Ed25519', x: key.x }, { name: 'Ed25519' }, false, ['verify']));
     }
   };
-  return async authorization => {
+  const check = async authorization => {
     const token = /^Bearer ([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/.exec(String(authorization ?? ''));
     if (!token) return null;
     let header, payload;
@@ -155,6 +158,57 @@ export function passChecker({ keys, issuer = null, audience = null, admit = null
       || teams.some(team => typeof team !== 'string' || !team.trim())) return null;
     return { person, subject: payload.sub, teams: [...teams], expiresAt: payload.exp * 1000 };
   };
+  // Staging may retain only this existing verified-email admission boundary.
+  // No caller header or staged binding can introduce another admitted person.
+  Object.defineProperty(check, 'hasEmailAdmission', { value: admitted !== null && admitted.size > 0 });
+  Object.defineProperty(check, 'admissionHash', { value: admissionIdentity({ keys, issuer, audience, admit, teamClaim }) });
+  return check;
+}
+
+// fd 1 is the existing service journal, not a new logging route. Handle only
+// this writer's callback failures: an asynchronous pipe error must not become
+// an unhandled stdout-stream error or suppress another part's process failure.
+export function accessJournalWriter(write = writeFileDescriptor) {
+  const pending = []; let queuedBytes = 0, writing = false, unavailable = false;
+  const failed = () => { unavailable = true; writing = false; pending.length = 0; queuedBytes = 0; };
+  const pump = () => {
+    if (unavailable || writing || !pending.length) return;
+    const line = pending[0]; writing = true;
+    try {
+      write(1, line, 0, line.length, null, (error, written) => {
+        if (unavailable) return;
+        if (error || written !== line.length) { failed(); return; }
+        pending.shift(); queuedBytes -= line.length; writing = false;
+        if (pending.length) queueMicrotask(pump);
+      });
+    } catch { failed(); }
+  };
+  return value => {
+    if (unavailable) return;
+    const line = Buffer.from(`${ACCESS_EVIDENCE_PREFIX}${JSON.stringify(value)}\n`);
+    if (line.length > 4096 || queuedBytes + line.length > 65536) return;
+    pending.push(line); queuedBytes += line.length; pump();
+  };
+}
+const recordAccessResponse = accessJournalWriter();
+
+// The existing service journal receives a receipt only after a real response
+// finishes. The owner later matches its trusted unit/invocation metadata;
+// caller-created Files JSON alone is never evidence that this happened.
+export function noteAccessResponse(request, response, url, facts, record = recordAccessResponse) {
+  const target = evidenceTarget(url, request.method);
+  if (!facts.staged || !target || ![facts.binding, facts.source, facts.evidence, facts.admission, facts.account].every(value => /^[0-9a-f]{64}$/.test(value ?? ''))) return;
+  const receipt = randomBytes(16).toString('hex');
+  response.setHeader(ACCESS_RECEIPT_HEADER, receipt);
+  response.once('finish', () => {
+    if (!response.writableFinished) return;
+    const decision = response.getHeader('x-review-client-access-decision');
+    if (!['email-admitted', 'membership-admitted', 'membership-denied', 'client-version-excluded'].includes(decision)) return;
+    const value = { protocol: ACCESS_EVIDENCE_PROTOCOL, receipt, finished_at: new Date().toISOString(), mode: 'staged',
+      binding_sha256: facts.binding, source_sha256: facts.source, evidence_sha256: facts.evidence, admission_sha256: facts.admission, account_sha256: facts.account,
+      method: request.method, target, status: response.statusCode, decision };
+    try { record(value); } catch { /* Missing journal evidence refuses activation; it does not change a completed response. */ }
+  });
 }
 
 /** One deployment's client/database/team relationship, supplied by its owner; membership stays in Better Auth's teamMember. */
@@ -942,9 +996,17 @@ export async function lookOfOwner(database, ask) {
   return `${lookVariablesCss(chosen.palette)}\n:root{color-scheme:${chosen.scheme}}\n${lookFontFacesCss(chosen.palette)}`;
 }
 
-export async function startPlayer({ database, piece, ref = 'main', cache, port = 0, budgetBytes = null, filesCaller, feedbackDatabase = null, personHeader = null, passCheck = null, runsDatabase = null, clientAccess = null }, reads) {
-  clientAccess = clientAccessFor(clientAccess, database);
+export async function startPlayer({ database, piece, ref = 'main', cache, port = 0, budgetBytes = null, filesCaller, feedbackDatabase = null, personHeader = null, passCheck = null, runsDatabase = null, clientAccess = null, stagedClientAccess = null }, reads) {
+  if (clientAccess !== null && stagedClientAccess !== null) refuse('Active and staged client access are mutually exclusive.');
+  const stagedAccess = stagedClientAccess !== null;
+  clientAccess = clientAccessFor(stagedAccess ? stagedClientAccess : clientAccess, database);
   if (clientAccess && (typeof passCheck !== 'function' || personHeader !== null)) refuse('Client access requires the signed pass checker, without a person header.');
+  if (stagedAccess && passCheck.hasEmailAdmission !== true) refuse('Staged client access requires the existing verified-email admission list.');
+  // A single binding owns every resource, comment and cache in either mode.
+  // Only the membership gate differs while the old admitted owner checks it.
+  const accessHash = clientAccess && createHash('sha256').update(JSON.stringify(clientAccess)).digest('hex');
+  const sourceHash = clientAccess && createHash('sha256').update(readFileSync(fileURLToPath(import.meta.url))).digest('hex');
+  const evidenceHash = clientAccess && createHash('sha256').update(readFileSync(new URL('../read-data/client-access-evidence.mjs', import.meta.url))).digest('hex');
   if (clientAccess) await (reads?.readHead ?? readHead)({ database, piece, ref });
   mkdirSync(cache, { recursive: true });
   // A head's own folder (its edit, its parent edit, links to its grade tables) is made again by its next load, so none is kept
@@ -1153,17 +1215,59 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
     try {
       const signedIn = passCheck ? await passCheck(request.headers.authorization) : null;
       if (passCheck && !signedIn) { json(response, 401, { error: 'Sign in to see these videos.' }); return; }
-      if (clientAccess && (!Array.isArray(signedIn.teams) || !signedIn.teams.includes(clientAccess.team))) {
+      const checks = url.searchParams.getAll('__review_client_access_check');
+      const checkingAccess = checks.length === 1 && checks[0] === '1';
+      if (checks.length && !checkingAccess) { json(response, 400, { error: 'The client access check marker is not valid.' }); return; }
+      if (checkingAccess && !clientAccess) { json(response, 409, { error: 'No client access binding is staged or active.' }); return; }
+      if (clientAccess) {
+        response.setHeader('X-Review-Client-Access-Mode', stagedAccess ? 'staged' : 'active');
+        response.setHeader('X-Review-Client-Access-Binding', accessHash);
+        response.setHeader('X-Review-Player-Source', sourceHash);
+        response.setHeader('X-Review-Client-Access-Evidence-Source', evidenceHash);
+        if (typeof passCheck.admissionHash === 'string') response.setHeader('X-Review-Client-Access-Gate', passCheck.admissionHash);
+        if (typeof signedIn.subject === 'string' && signedIn.subject) {
+          response.setHeader('X-Review-Client-Access-Account', createHash('sha256').update(signedIn.subject).digest('hex'));
+        }
+        response.setHeader('X-Review-Client-Access-Decision', checkingAccess || !stagedAccess ? 'membership-admitted' : 'email-admitted');
+        noteAccessResponse(request, response, url, { staged: stagedAccess, binding: accessHash, source: sourceHash, evidence: evidenceHash,
+          admission: passCheck.admissionHash, account: response.getHeader('X-Review-Client-Access-Account') }, reads?.recordAccessObservation);
+      }
+      if (clientAccess && (!stagedAccess || checkingAccess) && (!Array.isArray(signedIn.teams) || !signedIn.teams.includes(clientAccess.team))) {
+        response.setHeader('X-Review-Client-Access-Decision', 'membership-denied');
         json(response, 403, { error: 'This account cannot review this client\'s work.' }); return;
       }
       if (clientAccess && (!Number.isFinite(signedIn.expiresAt) || signedIn.expiresAt <= Date.now())) {
         json(response, 401, { error: 'Sign in again to see these videos.' }); return;
       }
+      if (checkingAccess && !['GET', 'HEAD'].includes(request.method)) {
+        json(response, 405, { error: 'The staged client access check is read-only.' }); return;
+      }
+      if (checkingAccess) response.setHeader('X-Review-Client-Access-Check', 'passed');
       if (clientAccess && ['/events', '/home-events'].includes(url.pathname)) {
         // A long-lived event stream cannot outlive the signed membership that admitted it.
         const expiry = setTimeout(() => response.end(), Math.min(signedIn.expiresAt - Date.now(), 2147483647));
         expiry.unref();
         response.on('close', () => clearTimeout(expiry));
+      }
+      if (url.pathname === ACCESS_CHECK_PAGE || url.pathname === ACCESS_CHECK_SCRIPT) {
+        // This direct operator surface shares the player's actual signed-email
+        // admission. It never appears in normal navigation and changes no access.
+        if (!stagedAccess) { json(response, 409, { error: 'An access check is available only while access is staged.' }); return; }
+        if (request.method !== 'GET') { response.setHeader('Allow', 'GET'); json(response, 405, { error: 'The access check is read-only.' }); return; }
+        try {
+          const script = url.pathname === ACCESS_CHECK_SCRIPT;
+          if (script && url.search) throw new Error('unsupported query');
+          const body = script ? readFileSync(join(HERE, 'access-check.mjs')) : accessCheckPage(captureContext(url, {
+            piece, user_id: signedIn.subject, source_sha256: sourceHash, evidence_sha256: evidenceHash,
+            admission_sha256: passCheck.admissionHash, binding_sha256: accessHash,
+            account_sha256: createHash('sha256').update(signedIn.subject).digest('hex'),
+          }));
+          response.writeHead(200, { 'Content-Type': script ? 'text/javascript; charset=utf-8' : 'text/html; charset=utf-8',
+            'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff',
+            'Content-Security-Policy': "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" });
+          response.end(body);
+        } catch { json(response, 400, { error: 'The access check needs one source commit and an established excluded piece version.' }); }
+        return;
       }
       if (url.pathname === '/') {
         // One page: at the bare address it is the home view (every piece at once); naming a piece or a ref plays it.
@@ -1271,6 +1375,7 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
         // A home tile plays only a preview already made for the head; it never renders and never reads Files.
         const of = pieceOf(url), head = url.searchParams.get('head');
         if (clientAccess && !(await ask(database, VERSION_SQL, [`project_folder:${of}`, head])).length) {
+          response.setHeader('X-Review-Client-Access-Decision', 'client-version-excluded');
           json(response, 404, { error: 'This version is not part of this client\'s work.' }); return;
         }
         const kept = keptPreviewOf(cacheOfPiece({ piece, cache }, of), head);
@@ -1313,7 +1418,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const args = new Map();
   for (let at = 2; at < process.argv.length; at += 2) args.set(process.argv[at].replace(/^--/, ''), process.argv[at + 1]);
   try {
-    for (const name of ['piece', 'database', 'cache']) if (!args.get(name)) refuse('usage: play-an-edit.mjs --piece PIECE --database DB --cache DIR [--ref main|VERSION_ID] [--port N] [--budget-mb N] [--serve false [--checks-out DIR]] [--feedback-database DB (--pass-keys URL [--pass-issuer I --pass-audience A] [--pass-admit EMAILS] | --person-header NAME)] [--client-access FILE] [--faces FILE] [--runs-database DB]');
+    for (const name of ['piece', 'database', 'cache']) if (!args.get(name)) refuse('usage: play-an-edit.mjs --piece PIECE --database DB --cache DIR [--ref main|VERSION_ID] [--port N] [--budget-mb N] [--serve false [--checks-out DIR]] [--feedback-database DB (--pass-keys URL [--pass-issuer I --pass-audience A] [--pass-admit EMAILS] | --person-header NAME)] [--client-access FILE | --staged-client-access FILE] [--faces FILE] [--runs-database DB]');
     const serve = args.get('serve') ?? 'true';
     const filesCaller = args.get('files-caller');
     for (const label of String(filesCaller ?? '').split(',').map(item => item.trim()).filter(Boolean)) {
@@ -1345,12 +1450,17 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     if (admitList !== null && (passKeys === null || admitList.some(address => !/^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(address)))) {
       refuse('--pass-admit is the comma-separated email addresses a pass must name (proven), with --pass-keys.');
     }
-    const accessFile = args.get('client-access') ?? null;
-    const clientAccess = clientAccessFor(accessFile === null ? null : JSON.parse(readFileSync(accessFile, 'utf8')), database);
-    if (accessFile !== null && (!clientAccess || !passKeys || !args.get('pass-issuer') || !args.get('pass-audience'))) {
-      refuse('--client-access needs a client/database/team JSON file and --pass-keys, --pass-issuer and --pass-audience.');
+    const activeAccessFile = args.get('client-access') ?? null, stagedAccessFile = args.get('staged-client-access') ?? null;
+    if (activeAccessFile !== null && stagedAccessFile !== null) refuse('--client-access and --staged-client-access are mutually exclusive.');
+    if (stagedAccessFile !== null && !(admitList?.length > 0)) refuse('--staged-client-access preserves the existing nonempty --pass-admit list.');
+    const accessFile = activeAccessFile ?? stagedAccessFile;
+    const accessBinding = clientAccessFor(accessFile === null ? null : JSON.parse(readFileSync(accessFile, 'utf8')), database);
+    const clientAccess = activeAccessFile === null ? null : accessBinding;
+    const stagedClientAccess = stagedAccessFile === null ? null : accessBinding;
+    if (accessFile !== null && (!accessBinding || !passKeys || !args.get('pass-issuer') || !args.get('pass-audience'))) {
+      refuse('Client access needs a client/database/team JSON file and --pass-keys, --pass-issuer and --pass-audience.');
     }
-    const passCheck = passKeys === null ? null : passChecker({ keys: passKeys, issuer: args.get('pass-issuer') ?? null, audience: args.get('pass-audience') ?? null, admit: admitList, teamClaim: clientAccess?.team_claim ?? null });
+    const passCheck = passKeys === null ? null : passChecker({ keys: passKeys, issuer: args.get('pass-issuer') ?? null, audience: args.get('pass-audience') ?? null, admit: admitList, teamClaim: accessBinding?.team_claim ?? null });
     // --faces FILE: this computer's face map, {"<face file a recipe names>": "<open-licence face file drawn instead>"}, for faces
     // it may not hold (a Mac system face on a Linux server); each face drawn instead must be on this computer.
     const facesFile = args.get('faces') ?? null;
@@ -1358,7 +1468,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     if (faces !== null && (typeof faces !== 'object' || Array.isArray(faces) || Object.values(faces).some(file => typeof file !== 'string' || !existsSync(file)))) {
       refuse('--faces is a JSON file of {"<face a recipe names>": "<face file on this computer>"}, each drawn-instead file present.');
     }
-    const { url, state, server } = await startPlayer({ database, piece, ref, cache, port: Number(args.get('port') ?? 0), budgetBytes: budget === undefined ? null : Number(budget) * 1e6, filesCaller, feedbackDatabase, personHeader, passCheck, runsDatabase, clientAccess }, faces ? { faces } : undefined);
+    const { url, state, server } = await startPlayer({ database, piece, ref, cache, port: Number(args.get('port') ?? 0), budgetBytes: budget === undefined ? null : Number(budget) * 1e6, filesCaller, feedbackDatabase, personHeader, passCheck, runsDatabase, clientAccess, stagedClientAccess }, faces ? { faces } : undefined);
     if (ref === 'main' && cache.endsWith(`/${piece}/preview-cache`)) {
       const registration = join(cache, 'player.json');
       const pending = `${registration}.${process.pid}`;

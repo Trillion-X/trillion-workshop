@@ -1,5 +1,6 @@
 {
   "public": [
-    "do-work/recipe.mjs"
+    "do-work/recipe.mjs",
+    "read-data/client-access-evidence.mjs"
   ]
 }
