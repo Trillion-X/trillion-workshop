@@ -38,6 +38,8 @@
       "run": [
         "node",
         "--test",
+        "--test-reporter=tap",
+        "--test-reporter-destination={out}/typed-original-answer.tap",
         "tools/read-an-original-workflow-context/test/answer-step.test.mjs",
         "tools/read-an-original-workflow-context/test/configured-native-runtime.test.mjs",
         "tools/read-an-original-workflow-context/test/resume-run.test.mjs",
