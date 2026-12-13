@@ -2,7 +2,7 @@
 //
 // PURPOSE
 //   Every address a screen reads at the account's door must be a door address (/work/api/door/<method>, account-door.json
-//   `form`). Any other /work/api/... address is answered no-owner (src/workspace/account-door.ts), so the screen says its
+//   `form`). Any other /work/api/... address is answered no-owner (tools/send-requests-to-an-engine/show/workspace/account-door.ts), so the screen says its
 //   part is not in this version. This gate walks the code the workspace build bundles (the signed-in shell,
 //   src/workspace/account-workspace.ts, and every tool's screen module) with every file those import, lists each /work/api/
 //   address that is not a door address, and writes the counts per tool folder and address family to the DATA report

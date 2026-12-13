@@ -17,9 +17,8 @@ const stamp = value => (value instanceof Date ? value.toISOString() : text(value
 const hasId = row => text(row?.id) !== null;
 
 /** The person's owner-places record (home-sources.json roles_label): {roles: {<role>: {credential_name, table}}}. Each role
- *  Home and Progress read maps to the connection name it reads from; a value that is not one, or no record at all, maps
- *  no role (progress: the readings and kept answers of the progress screen, progress-sources.json). */
-const ROLES = ['notices', 'goals', 'open_work', 'progress'];
+ *  Home reads maps to the connection name it reads from; a value that is not one, or no record at all, maps no role. */
+const ROLES = ['notices', 'goals', 'open_work'];
 export function rolesOf(value) {
   const record = typeof value === 'string' ? parseJson(value) : value;
   const roles = record && typeof record === 'object' ? record.roles : null;

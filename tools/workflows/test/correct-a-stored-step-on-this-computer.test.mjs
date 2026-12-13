@@ -11,7 +11,7 @@ function fixture(options = {}) {
     steps: [{ step: 'asked', original_step_sha256: hash(step), corrected_step_sha256: hash(fixed), changes: [{ path: ['config', 'input', 'do'], text_before: 'old', text_after: 'current' }] }] };
   const rule = { ...raw, name: 'fixture' };
   const request = { database: 'fixture', by: 'ai:actual', task_id: 'record:calendar-task:original', taken_at: '2026-12-12T20:00:00Z', claim_key: 'exact-current-claim', correction_name: 'fixture', rule_sha256: hash(raw), step_hashes: [{ step: 'asked', original: hash(step), corrected: hash(fixed) }] };
-  let row = { recipe: 'workflow:fixture', definition: { steps: [step, { id: 'other', kind: 'return', config: { value: 'preserved' } }], edges: [] }, input_schema: { type: 'object' }, source: { original: 'preserved' }, source_is_sql_null: false };
+  let row = { recipe: 'workflow:fixture', definition: { steps: [step, { id: 'other', kind: 'return', config: { value: 'preserved' } }], edges: [] }, input_schema: { type: 'object' }, source: { original: 'preserved' }, source_is_sql_null: false, read_kept_at: '2026-12-12 20:00:00.123456+00' };
   const calls = [];
   let writes = 0;
   const ask = transaction => {
@@ -153,3 +153,52 @@ test('request path traversal and mismatched or modified native source are refuse
   assert.throws(() => admittedSource('/fixture', request, 'fixture', source.commit, modified), /reviewed_source_is_changed/);
 });
 
+
+// The request names no database: the tool reads it from the account's own where_each_kind_lives row for kind workflows, starting
+// from the database this computer's settings name for runs. A request that names a database is used as given and reads no map.
+const settings = () => ({ pursuit: 'acme', runs_database: 'acme_runs' });
+const mapAnswer = sources => ({ result: { rows: [{ sources }], row_count: 1 } });
+function withMap(f, sources) {
+  const mapCalls = [];
+  const ask = transaction => {
+    if (typeof transaction.sql === 'string' && transaction.sql.includes('where_each_kind_lives')) { mapCalls.push(structuredClone(transaction)); return mapAnswer(sources); }
+    return f.ask(transaction);
+  };
+  return { mapCalls, deps: { ...f.deps, ask, settings } };
+}
+
+test('a request that names a database uses it and reads no map', async () => {
+  const f = fixture(); const m = withMap(f, []);
+  const result = await runCorrection('inspect', f.request, m.deps);
+  assert.equal(result.database, 'fixture'); assert.equal(m.mapCalls.length, 0);
+});
+
+test('a request that names no database reads it from the workflows row of the account map, once, then uses it for every statement', async () => {
+  const f = fixture(); const { database, ...unnamed } = f.request; assert.equal(database, 'fixture');
+  const m = withMap(f, [{ table: 'other_table', writes: true, database: 'elsewhere' }, { table: 'workflow_recipes', writes: true, database: 'fixture' }]);
+  const result = await runCorrection('apply', unnamed, m.deps);
+  assert.equal(result.database, 'fixture'); assert.equal(result.confirmed, true); assert.equal(f.writes(), 1);
+  assert.equal(m.mapCalls.length, 1);
+  assert.deepEqual(m.mapCalls[0], { database: 'acme_runs', sql: 'select sources from public.where_each_kind_lives where pursuit=$1 and kind=$2', params: ['acme', 'workflows'] });
+  assert.ok(f.calls.length > 0 && f.calls.every(call => call.database === 'fixture'));
+});
+
+test('an unnamed database is refused, with no write, when the map names none or several writable homes, or the settings name no pursuit', async () => {
+  for (const sources of [[], [{ table: 'workflow_recipes', writes: false, database: 'fixture' }],
+    [{ table: 'workflow_recipes', writes: true, database: 'one' }, { table: 'workflow_recipes', writes: true, database: 'two' }]]) {
+    const f = fixture(); const { database, ...unnamed } = f.request; assert.ok(database);
+    await assert.rejects(runCorrection('apply', unnamed, withMap(f, sources).deps), /workflows_map_names_no_single_writable_database/);
+    assert.equal(f.writes(), 0); assert.equal(f.calls.length, 0);
+  }
+  const f = fixture(); const { database, ...unnamed } = f.request; assert.ok(database);
+  await assert.rejects(runCorrection('apply', unnamed, { ...withMap(f, []).deps, settings: () => ({ runs_database: 'acme_runs' }) }), /computer_settings_name_no_pursuit_and_runs_database/);
+  assert.throws(() => checkedRequest({ ...f.request, database: 'Not A Database' }), /existing_database_required/);
+});
+
+test('a map that lists the same home twice and other pursuits homes resolves to the runs database of the account', async () => {
+  const f = fixture(); const { database, ...unnamed } = f.request; assert.ok(database);
+  const listed = [{ table: 'workflow_recipes', writes: true, database: 'someone_else' }, { table: 'workflow_recipes', writes: true, database: 'acme_runs' }, { table: 'workflow_recipes', writes: true, database: 'acme_runs' }];
+  const m = withMap(f, listed);
+  const result = await runCorrection('inspect', unnamed, { ...m.deps, ask: transaction => transaction.database === 'acme_runs' && !String(transaction.sql).includes('where_each_kind_lives') ? f.ask({ ...transaction, database: 'fixture' }) : m.deps.ask(transaction) });
+  assert.equal(result.database, 'acme_runs');
+});

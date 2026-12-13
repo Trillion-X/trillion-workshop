@@ -3,7 +3,8 @@
 // PURPOSE
 //   The page's one road to the person's own records: every read through the records door's generic read (GET
 //   /work/api/door/records:read and records:list, the same read an AI's key reaches over MCP, admitted by the page's
-//   own session), every change through the one records write (POST /work/api/records). Lists (list-records.ts) and
+//   own session), every change through the door's one records write (POST
+//   /work/api/door/records:write, the same write an AI's key reaches over MCP). Lists (list-records.ts) and
 //   Home (home-screen.tsx) read and write records only through this file.
 //
 // NON-NEGOTIABLE INVARIANTS
@@ -40,7 +41,7 @@ export type RecordsDoor = {
 const workerRecordsDoor: RecordsDoor = {
   read: input => readItemJson(`/work/api/door/records:read?input=${encodeURIComponent(JSON.stringify(input))}`),
   list: input => readItemJson(`/work/api/door/records:list?input=${encodeURIComponent(JSON.stringify(input))}`),
-  write: (body, quiet) => (quiet ? postNothingRead<Written>('/work/api/records', body) : postJson<Written>('/work/api/records', body)),
+  write: (body, quiet) => (quiet ? postNothingRead<Written>('/work/api/door/records:write', body) : postJson<Written>('/work/api/door/records:write', body)),
 };
 let mountedDoor: RecordsDoor = workerRecordsDoor;
 

@@ -574,3 +574,7 @@ owner. `test/keep-projects-only-recorded-versions.test.mjs` executes the observe
 SQL against the merge owner's database fixture, including read/write races, failed receipts,
 branch isolation and canonical fields missing from a drifted projection. The observed steps are
 a test fixture, not a competing workflow definition.
+
+`update-step-names-the-rule-rows.json` makes the update step of `workflow:make-a-correction-hold-everywhere` ask for one line naming the rule's standing_rule and grade_rule rows in a row-generated place, nothing in a hand-kept file, and a `names_rows` list on each update (Jibran, Dec 12 2026: one source of truth; grade_rule:a-rule-lives-once-as-its-rows). Its test is `test/update-step-names-the-rule-rows.test.mjs`.
+
+`research-reaches-its-landscape.json` makes the research step of `workflow:research-brief-and-study` state its landscape: the whole, its size, how that size was counted, the person's examples as points inside it, and each node with what it gathered. Its checks count the different sources read against the declared size (check kind `distinct-reach-the-number-at`) in place of "at least five different sources" (standing_rule:a-named-example-is-one-dot-cover-the-whole-landscape, Dec 13 2026). Test: `test/research-reaches-its-landscape.test.mjs`.

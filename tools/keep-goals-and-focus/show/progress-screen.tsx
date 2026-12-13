@@ -8,8 +8,9 @@
 //   (the surface's route_input `view` holds what follows /progress/), and back and forward walk it without a reload.
 //
 // NON-NEGOTIABLE INVARIANTS
-//   1. The newest kept answer (progress_answers) draws at once; every reading is read again only when that answer is
-//      older than progress-sources.json refresh_after_minutes, and the new answer is kept once, never per view.
+//   1. The kept answer (one record of the person's own records, progress-sources.json answer_record) draws at once from
+//      one read; every reading is read again only when that answer is older than refresh_after_minutes, and the new
+//      answer is kept once, never per view.
 //   2. A source not read shows as not read, never as zero; a reading's source and why sit behind its info mark.
 //   3. No words on the screen but the names of its things (the parts' names and each reading's own name) and numbers;
 //      every word is progress-sources.json's or a reading row's (read-data/progress-answer.mjs shapes the rows).
@@ -24,17 +25,17 @@ import { ChartPlacement } from '../../ui/show/chart/ChartPlacement.tsx';
 import { valueReader } from '../../ui/show/chart/chart-from-records.ts';
 import { CollectionHeader } from '../../ui/show/collection-header/index.ts';
 import { runWorkshopTool } from '../../send-requests-to-an-engine/show/workspace/workshop-tool-api.ts';
+import { readRecord, writeRecords } from '../../records-door/show/workspace/records-door.ts';
+import { ownerPlaceOf } from '../../settings/web/src/workspace/owner-place.ts';
 import type { ScreenProps } from '../../organize-the-sidebar/show/workspace/lazy-screen.ts';
-import home from '../read-data/home-sources.json';
 import sources from '../read-data/progress-sources.json';
-import { rolesOf } from '../read-data/home-answers.mjs';
 import { progressAnswer } from '../read-data/progress-answer.mjs';
 
 type Row = { at: string | null; key: string | null; value: number };
 type Target = { state: string; value?: number; by?: string | null; why?: string | null; source?: string } | null;
 type Reading = {
   id: string; part: string; name: string; unit: string; source: string; state: 'read' | 'not-read' | 'failed'; why?: string | null;
-  rows?: Row[]; days?: Record<string, number>; total?: number; latest?: number | null; today?: number;
+  rows?: Row[]; days?: Record<string, number>; figure?: number | null; today?: number;
   target: Target; kept_from?: { id: string; share: number | null };
 };
 type Answer = { read_at: string; today: string; parts: Record<string, Reading[]> };
@@ -51,12 +52,11 @@ async function runSql(credential_name: string, sql: string, params: unknown[] = 
   if (ran.error || !Array.isArray(ran.result?.rows)) throw new Error(ran.error || words.unreadable);
   return ran.result.rows;
 }
-// The person's progress connection: the `progress` role of the owner-places record Home also reads.
+// Where the person's readings are: the `progress` role of their owner-places record (tools/settings owner-place.ts).
 async function progressCredential(): Promise<string> {
-  const roles = rolesOf((await runSql(home.roles_credential, home.roles_sql, [home.roles_label]))[0]?.value) as Record<string, string>;
-  const credential = roles[sources.role];
-  if (!credential) throw new Error(words.unreadable);
-  return credential;
+  const place = await ownerPlaceOf<{ credential_name?: string }>(sources.role);
+  if (!place?.credential_name) throw new Error(words.unreadable);
+  return place.credential_name;
 }
 const todayIn = (zone: string) => new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 function answerOf(value: unknown): Answer | null {
@@ -65,33 +65,32 @@ function answerOf(value: unknown): Answer | null {
   return parsed && typeof parsed === 'object' && 'parts' in parsed ? (parsed as Answer) : null;
 }
 
-/** Every reading read again: each statement at its own connection, all at once, shaped and kept as one answer. */
-async function readEveryReading(credential: string): Promise<Answer> {
-  const readings = await runSql(credential, sources.readings_sql);
+/** Every reading read again: each statement at its own connection, all at once, shaped and kept as the one answer
+ *  record the next open draws first. */
+async function readEveryReading(): Promise<Answer> {
+  const readings = await runSql(await progressCredential(), sources.readings_sql);
   const answers: Record<string, { result?: unknown; error?: string }> = {};
   await Promise.all(readings.filter(row => row.sql && row.credential_name).map(async row => {
     try { answers[String(row.id)] = { result: { rows: await runSql(String(row.credential_name), String(row.sql)) } }; }
     catch (cause) { answers[String(row.id)] = { error: cause instanceof Error ? cause.message : String(cause) }; }
   }));
   const answer = progressAnswer({ readings, answers, today: todayIn(sources.time_zone), read_at: new Date().toISOString() }) as Answer;
-  await runSql(credential, sources.keep_sql, [JSON.stringify(answer), sources.read_by]);
+  await writeRecords([{ id: sources.answer_record.id, type: sources.answer_record.type, value: answer as unknown as Record<string, unknown> }], { quiet: true });
   return answer;
 }
 
-/** The newest kept answer at once, then a fresh one when it has expired (invariant 1). */
+/** The kept answer at once, in one read of the person's records, then a fresh one when it has expired (invariant 1). */
 function useProgress(): { answer: Answer | null; error: string | null } {
   const [answer, setAnswer] = React.useState<Answer | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   React.useEffect(() => {
     let live = true;
     (async () => {
-      const credential = await progressCredential();
-      const kept = (await runSql(credential, sources.newest_sql))[0];
-      const keptAnswer = answerOf(kept?.answer);
-      if (keptAnswer && live) setAnswer(keptAnswer);
-      const age = kept ? Date.now() - new Date(String(kept.read_at)).getTime() : Infinity;
-      if (age > sources.refresh_after_minutes * 60_000) {
-        const fresh = await readEveryReading(credential);
+      const kept = answerOf(await readRecord(sources.answer_record.id, sources.answer_record.type));
+      if (kept && live) setAnswer(kept);
+      const age = kept ? Date.now() - new Date(kept.read_at).getTime() : Infinity;
+      if (!(age <= sources.refresh_after_minutes * 60_000)) {
+        const fresh = await readEveryReading();
         if (live) setAnswer(fresh);
       }
     })().catch(cause => { if (live) setError(cause instanceof Error ? cause.message : String(cause)); });
@@ -127,12 +126,13 @@ function useView(start: View): [View, (next: View) => void] {
 const readerOf = (reading: Reading) => valueReader(kinds[reading.unit] ?? 'number');
 const pointsOf = (reading: Reading) => Object.entries(reading.days ?? {}).sort(([a], [b]) => a.localeCompare(b)).map(([day, value]) => ({ t: Date.parse(`${day}T12:00:00Z`), value }));
 
-/** The one figure a reading stands at: a goal's latest against its target, an input's today against its daily target,
- *  any other reading's whole, with the share a people stage keeps from the one before. */
+/** The one figure a reading stands at: an input's today against its daily target, any other reading's figure (its
+ *  latest day when days hold running totals, else its whole) against its target, with the share a people stage keeps
+ *  from the one before. */
 export function figureOf(reading: Reading): string {
   if (reading.state !== 'read') return words.not_read;
   const read = readerOf(reading);
-  const now = reading.part === 'input' ? reading.today ?? 0 : reading.part === 'goal' ? reading.latest ?? 0 : reading.total ?? 0;
+  const now = reading.part === 'input' ? reading.today ?? 0 : reading.figure ?? 0;
   const target = reading.target?.state === 'read' && typeof reading.target.value === 'number' ? `${words.of}${read.short(reading.target.value)}` : '';
   const kept = reading.kept_from?.share != null ? `${words.kept}${Math.round(reading.kept_from.share * 100)}%` : '';
   return `${read.short(now)}${target}${kept}`;
@@ -141,7 +141,7 @@ const sourceWords = (reading: Reading) => [reading.source, reading.why, reading.
 
 function Part({ part, readings, go, alone }: { part: string; readings: Reading[]; go: (view: View) => void; alone: boolean }) {
   const stats: DashboardStat[] = readings.map(reading => ({
-    id: reading.id, label: reading.name, value: figureOf(reading), points: pointsOf(reading), better: 'higher',
+    id: reading.id, label: reading.name, value: figureOf(reading), points: pointsOf(reading),
     ...(kinds[reading.unit] === 'money' ? {} : { unit: kinds[reading.unit] }),
     open: { label: words.open, run: () => go({ part, reading: reading.id }) },
   }));

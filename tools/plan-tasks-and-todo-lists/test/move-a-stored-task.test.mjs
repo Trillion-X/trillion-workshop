@@ -284,7 +284,30 @@ test('an unknown action or an unbounded move field is refused before any owner i
   assert.throws(() => checkedInput({ ...release, because: 'x'.repeat(4001) }), /because/);
   assert.throws(() => checkedInput({ ...release, action: 'Release now' }), /action/);
   assert.throws(() => checkedInput({ ...release, check: { big: 'x'.repeat(9000) } }), /check/);
+  assert.throws(() => checkedInput({ ...release, action: 'plan', acceptance: { big: 'x'.repeat(9000) } }), /acceptance/);
+  assert.throws(() => checkedInput({ ...release, action: 'edit', outcome: 'x'.repeat(4001) }), /outcome/);
   assert.equal(store.written(), 0);
+});
+
+test('the giver edits the outcome of a waiting task through the stored move, so a batch of given tasks can be corrected without a second tool', async () => {
+  const outcome = 'The creator is judged for outliers, counted per form, and every outlier has its rows kept and read back; zero outliers is a valid count.';
+  const store = account({ task: { ...original(), sent_by: actor, outcome: 'The creator is pulled in and its rows are kept.' } });
+  const result = await moveStoredTask({ ...request, action: 'edit', claim_key: 'edit-outcome-original', outcome }, store.deps);
+  assert.equal(result.moved, true);
+  assert.equal(result.action, 'edit');
+  assert.equal(store.rows.get(id).value.outcome, outcome);
+  assert.equal(store.history[0].kind, 'edit');
+});
+
+test('the taker saves an acceptance through the stored move, so a task can be finished against its saved outcome', async () => {
+  const outcome = 'The creator is judged for outliers, counted per form.';
+  const acceptance = { outcome, target: { type: 'video-channel', id: 'record:video-channels:youtube-example' },
+    rules: [{ id: 'outcome', path: 'outliers_counted', equals: [true], says: 'Outliers are counted for the creator.' }] };
+  const held = { ...heldFor(1), assignees: [actor], taken_by: actor, outcome };
+  const store = account({ task: held });
+  const result = await moveStoredTask({ ...request, action: 'plan', claim_key: 'plan-original', taken_at: held.taken_at, acceptance }, store.deps);
+  assert.equal(result.moved, true);
+  assert.deepEqual(store.rows.get(id).value.acceptance, acceptance);
 });
 
 test('the stored adapter takes and releases a native waiting step without replacing its event envelope', async () => {

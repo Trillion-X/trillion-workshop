@@ -54,4 +54,19 @@ test('not read, failed and read readings stay apart, and leaks skip what was not
   assert.equal(visits.kept_from, undefined);
   assert.deepEqual(leads.kept_from, { id: 'visits', share: 0.25 });
   assert.equal(visits.today, 10);
+  assert.equal(visits.figure, 20);
+});
+
+test('the figure rule: running totals stand at the latest day, a wait at its most', () => {
+  const readings = [
+    { id: 'views', part: 'funnel', place: 1, name: 'V', unit: 'count', sql: 's', figure: 'latest', source: 'channel totals' },
+    { id: 'stuck', part: 'pipeline', place: 1, name: 'S', unit: 'hours', sql: 's', figure: 'most', source: 'waits' },
+  ];
+  const answers = {
+    views: { result: { rows: [{ at: '2026-12-12', key: 'a', value: 100 }, { at: '2026-12-13', key: 'a', value: 120 }, { at: '2026-12-13', key: 'b', value: 5 }] } },
+    stuck: { result: { rows: [{ at: null, key: 'read-records', value: 460 }, { at: null, key: 'edit', value: 271 }] } },
+  };
+  const answer = progressAnswer({ readings, answers, today: '2026-12-13', read_at: 'x' });
+  assert.equal(answer.parts.funnel[0].figure, 125);
+  assert.equal(answer.parts.pipeline[0].figure, 460);
 });

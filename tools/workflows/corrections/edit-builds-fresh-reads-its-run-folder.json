@@ -1,0 +1,36 @@
+{
+  "recipe": "workflow:make-one-piece-edit",
+  "source_key": "edit_builds_fresh_reads_its_run_folder",
+  "why": "The first build-fresh correction (edit-builds-fresh-when-the-head-predates-the-script) read WF_WORKSHOP_PLACE and took WF_RUN as a folder; in a real content run (Dec 13 2026, 3:1x PM CST) edit#prior-cut then failed and the edit stage stopped. WF_RUN is the run id, so the step now finds its run folder under the wf home by that id, as a predecessor_run is found, and reads the SQL reader from the Workshop tree the run is pinned to (workshop_tree.json) and the script time from answered_at.json.",
+  "steps": [
+    {
+      "step": "edit#prior-cut",
+      "original_step_sha256": "26934be40262e13bb8d2704eea4fa922b1f1575fcb02bacff8ddd827439f8de3",
+      "corrected_step_sha256": "ae437c875c58bdca801aff302896fdab9f6232f0d1e711c1baf6fce5150d000d",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "place = os.environ.get(\"WF_WORKSHOP_PLACE\")\n",
+          "text_through": "sys.path.insert(0, os.path.join(place, \"tools/run-sql-in-my-database/do-work\"))\n",
+          "text_after": "# This run's own folder, from the run id wf hands its step (WF_RUN), as a predecessor_run is found below: the Workshop tree the\n# run is pinned to (workshop_tree.json) holds the SQL reader, and answered_at.json says when its script was answered.\nwf_home = os.environ.get(\"WF_HOME\") or os.path.join(os.environ.get(\"XDG_STATE_HOME\") or os.path.expanduser(\"~/.local/state\"), \"wf\")\nrun_name = pathlib.Path(os.environ.get(\"WF_RUN\") or \"\").name\nrun_folders = [p for p in pathlib.Path(wf_home, \"runs\").glob(run_name + \"*\") if p.is_dir()] if run_name else []\nif len(run_folders) != 1:\n    sys.exit(f\"WF_RUN ({run_name or 'not set'}) names no one run folder under {wf_home}/runs, so this run's Workshop and script answer cannot be read; nothing was read\")\nrun_folder = run_folders[0]\ntree = json.loads((run_folder / \"workshop_tree.json\").read_text()).get(\"path\")\nif not tree:\n    sys.exit(f\"{run_folder}/workshop_tree.json names no Workshop path, so the SQL reader cannot be found; nothing was read\")\nsys.path.insert(0, os.path.join(tree, \"tools/run-sql-in-my-database/do-work\"))\n"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "    run_folder = os.environ.get(\"WF_RUN\")\n",
+          "text_through": "    answered = json.loads((pathlib.Path(run_folder) / \"answered_at.json\").read_text())\n",
+          "text_after": "    answered = json.loads((run_folder / \"answered_at.json\").read_text())\n"
+        }
+      ]
+    }
+  ]
+}

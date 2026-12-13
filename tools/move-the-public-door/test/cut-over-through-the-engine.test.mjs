@@ -124,3 +124,20 @@ test('stepped the way the workflow passes it on (each answer joined through add,
   assert.equal(active.state, 'active');
   assert.deepEqual([steps.state.calls, steps.state.records], [once.state.calls, once.state.records]);
 });
+
+test('a name with no address record is placed new at Namecheap as one relative A record, and rollback removes only it', async () => {
+  // Dec 13 2026: a name that held no record was refused at activate, "has no create_given request", because the Namecheap
+  // description did not declare one. The body Namecheap takes names the host relative to the zone.
+  const w = world([txt('@', 'v=spf1 -all'), aRecord('www', OLD)]);
+  const prepared = await run(w, 'prepare');
+  assert.equal(prepared.receipt.mode, 'new-record');
+  assert.deepEqual([w.state.saves, w.state.deletes], [[], []], 'prepare changes nothing');
+  const active = await run(w, 'activate', prepared.receipt);
+  assert.equal(active.state, 'active');
+  assert.deepEqual(w.state.saves, [[aRecord('files', ROW)]]);
+  assert.deepEqual(w.state.records.filter(x => x.name !== 'files'), [txt('@', 'v=spf1 -all'), aRecord('www', OLD)], 'other records are kept');
+  const back = await run(w, 'rollback', active.receipt);
+  assert.equal(back.state, 'rolled-back');
+  assert.deepEqual(w.state.records, [txt('@', 'v=spf1 -all'), aRecord('www', OLD)]);
+  assert.deepEqual(w.state.deletes.at(-1), [{ type: 'A', name: 'files', address: ROW }]);
+});
