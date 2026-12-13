@@ -4,6 +4,7 @@ These are contract/cache/refusal controls, not neural pose accuracy evidence. Th
 separate admitted model fixture keeps the actual model output and its attribution.
 """
 import hashlib
+import copy
 from fractions import Fraction
 import json
 import os
@@ -12,12 +13,13 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
 
 HERE = Path(__file__).resolve().parent.parent
 SCRIPT = HERE / 'do-work/estimate_pose.py'
 sys.path.insert(0, str(HERE / 'read-data'))
-from same_time_pose import validate_pose_track_grid
+from same_time_pose import COCO, validate_pose_track_grid
 
 
 FAKE_ORT = '''
@@ -262,6 +264,122 @@ class PublicOnnxPose(unittest.TestCase):
                 self.assertIn('no track was replaced', answer['error'])
                 self.assertEqual(self.output.read_bytes(), before)
                 self.assertEqual(list(self.folder.glob('.pose-onnx-*')), [])
+
+
+class OwnedHumanQualification(unittest.TestCase):
+    """The diagnostic must use its committed pixels and the producer's exact clock serialization."""
+    @classmethod
+    def setUpClass(cls):
+        path = HERE / 'checks/public-onnx-owned-human.json'
+        cls.manifest = json.loads(path.read_text())
+        cls.validator = types.ModuleType('owned_human_validator')
+        exec(compile(cls.manifest['diagnostic']['validator_python'], str(path), 'exec'),
+             cls.validator.__dict__)
+        cls.rate = Fraction(24000, 1001)
+        cls.pts = [Fraction(i, 1) / cls.rate for i in range(6)]
+
+    def track(self):
+        return {
+            'schema': 'pose.keypoints.v1', 'keypoint_names': COCO,
+            'video': {'content_digest': 'blake2b:' + '1' * 64, 'fps': round(float(self.rate), 4),
+                      'frames': 6, 'width': 960, 'height': 1080},
+            'engine': {'checkpoint_digest': 'blake2b:' + '2' * 64,
+                       'checkpoint_identity': self.validator.MODEL_IDENTITY,
+                       'name': 'yolo11-pose-onnx',
+                       'request': {'conf': .3, 'max_frames': 6, 'device': 'cpu',
+                                   'requested_providers': ['CPUExecutionProvider']}},
+            'persons': [{'track_id': 0, 'frames': [
+                {'i': i, 't': round(float(self.pts[i]), 4),
+                 'kp': [[400 + (k % 5) * 30 + i * 5, 200 + (k // 5) * 100 + i * 2, .9]
+                        for k in range(17)]} for i in range(6)]}],
+        }
+
+    def check_track(self, track=None, rate=None, pts=None):
+        return self.validator.validate_track(self.track() if track is None else track,
+            'blake2b:' + '1' * 64, 'blake2b:' + '2' * 64, COCO,
+            decoded_rate=self.rate if rate is None else rate,
+            decoded_pts=self.pts if pts is None else pts)
+
+    def test_preparer_and_validator_use_one_committed_pixel_declaration(self):
+        fixture = copy.deepcopy(self.manifest['diagnostic']['fixture']['receipt'])
+        expected = self.validator.fixture_pixels(fixture, HERE.parent.parent)
+        self.assertEqual(expected, fixture['frame_rgb_sha256'])
+        self.assertEqual(len(expected), 6)
+        self.assertNotIn('EXPECTED_RGB', self.manifest['diagnostic']['validator_python'])
+
+    def test_changed_or_reordered_source_hashes_refuse(self):
+        declared = self.manifest['diagnostic']['fixture']['receipt']
+        for hashes in ([*declared['frame_rgb_sha256'][:5], '0' * 64],
+                       list(reversed(declared['frame_rgb_sha256'])), declared['frame_rgb_sha256'][:5]):
+            with self.subTest(hashes=hashes):
+                fixture = copy.deepcopy(declared)
+                fixture['frame_rgb_sha256'] = hashes
+                with self.assertRaisesRegex(ValueError, 'source pixel hashes changed'):
+                    self.validator.fixture_pixels(fixture, HERE.parent.parent)
+
+    def test_source_identity_frame_range_and_private_crop_remain_required(self):
+        for key, value in [('identity', '1f:' + '0' * 64), ('source_frame_range', [1, 7]),
+                           ('crop_xywh', [0, 0, 960, 1080])]:
+            with self.subTest(field=key):
+                fixture = copy.deepcopy(self.manifest['diagnostic']['fixture']['receipt'])
+                fixture['original_source'][key] = value
+                with self.assertRaisesRegex(ValueError, 'private input selection changed'):
+                    self.validator.fixture_pixels(fixture, HERE.parent.parent)
+
+    def test_canonical_rounded_metadata_matches_the_independently_decoded_grid(self):
+        result = self.check_track()
+        self.assertEqual(len(result['common_confident_joint_indices']), 17)
+        self.assertEqual(len(result['joint_steps']), 5)
+        self.assertGreater(result['median_first_to_last_motion_px'], 10)
+
+    def test_stale_23_98_and_other_noncanonical_rates_refuse(self):
+        for fps in (23.98, 24, float(self.rate), True, float('nan')):
+            with self.subTest(fps=fps):
+                track = self.track()
+                track['video']['fps'] = fps
+                with self.assertRaisesRegex(ValueError, 'canonical rounded metadata'):
+                    self.check_track(track)
+
+    def test_wrong_indices_and_noncanonical_times_refuse(self):
+        for index, key, value in [(2, 'i', 1), (2, 'i', True), (2, 't', .08345),
+                                  (2, 't', .1251), (5, 't', .2086)]:
+            with self.subTest(index=index, field=key, value=value):
+                track = self.track()
+                track['persons'][0]['frames'][index][key] = value
+                with self.assertRaisesRegex(ValueError, 'index|source order|decoded grid'):
+                    self.check_track(track)
+
+    def test_a_different_independent_rate_or_frame_grid_refuses(self):
+        with self.assertRaisesRegex(ValueError, 'decoded rational rate differs'):
+            self.check_track(rate=Fraction(24, 1))
+        for pts in (self.pts[:-1], [t + Fraction(1, 24000) for t in self.pts],
+                    [*self.pts[:3], self.pts[2], *self.pts[4:]]):
+            with self.subTest(pts=pts):
+                with self.assertRaisesRegex(ValueError, 'decoded frame grid differs'):
+                    self.check_track(pts=pts)
+
+    def test_source_model_and_existing_neural_bounds_are_still_required(self):
+        for field in ('source', 'model', 'confidence', 'coverage', 'region', 'motion'):
+            with self.subTest(field=field):
+                track = self.track()
+                if field == 'source':
+                    track['video']['content_digest'] = 'blake2b:' + '0' * 64
+                elif field == 'model':
+                    track['engine']['checkpoint_identity'] = '1f:' + '0' * 64
+                elif field == 'confidence':
+                    track['engine']['request']['conf'] = .2
+                elif field == 'coverage':
+                    for frame in track['persons'][0]['frames']:
+                        for point in frame['kp'][7:]:
+                            point[2] = .49
+                elif field == 'region':
+                    track['persons'][0]['frames'][3]['kp'][0][0] = 100
+                else:
+                    first = track['persons'][0]['frames'][0]['kp']
+                    for frame in track['persons'][0]['frames']:
+                        frame['kp'] = copy.deepcopy(first)
+                with self.assertRaises(ValueError):
+                    self.check_track(track)
 
 
 if __name__ == '__main__':
