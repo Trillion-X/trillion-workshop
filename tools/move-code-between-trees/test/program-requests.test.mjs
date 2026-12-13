@@ -40,7 +40,7 @@ test('literal names in explicit branches remain provenance, not eager requiremen
     ['left','conditional-executable'],['right','conditional-executable'],
     ['short-circuit','conditional-executable'],['yes','conditional-executable'],
     ['no','conditional-executable'],['loop','conditional-executable'],
-    ['attempt',null],['fallback','conditional-executable'],['always',null],
+    ['attempt','conditional-executable'],['fallback','conditional-executable'],['always',null],
   ]);
 });
 
@@ -85,4 +85,15 @@ test('CommonJS projection cannot infer a native program from a replaced require 
   ]) {
     assert.equal(programRequestsIn(source, opts).some(r => r.name && !r.deferred), false, source);
   }
+});
+
+test('a caught executable failure must not become a prerequisite of its own fallback', () => {
+  const source = `import { execFileSync as run } from 'node:child_process';
+    try { run('preferred', []); } catch { run('fallback', []); }
+    try { run('required', []); } finally { run('cleanup', []); }
+    run('after', []);`;
+  assert.deepEqual(observed(source).map(({name,deferred})=>[name,deferred]), [
+    ['preferred','conditional-executable'], ['fallback','conditional-executable'],
+    ['required',null], ['cleanup',null], ['after',null],
+  ]);
 });
