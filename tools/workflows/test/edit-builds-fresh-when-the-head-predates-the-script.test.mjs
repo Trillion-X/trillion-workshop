@@ -11,9 +11,11 @@ import { changeAtPath, correction } from '../do-work/correct-checks-read-binding
 // continuing it could only lay the hook over the words said there (Dec 13 2026). The program is edit#prior-cut as its row held it.
 const today = JSON.parse(readFileSync(new URL('./fixtures/edit-prior-cut-program-2026-12-13.json', import.meta.url), 'utf8')).program;
 const rule = correction('edit-builds-fresh-when-the-head-predates-the-script');
+// The second record finds the run folder from the run id wf hands the step, and the SQL reader in the run's pinned Workshop tree.
+const second = correction('edit-builds-fresh-reads-its-run-folder');
 const corrected = () => {
   const step = { id: 'edit#prior-cut', config: { input: { argv: ['-I', '-c', today], do: rule.steps[0].changes.at(-1).text_before } } };
-  rule.steps[0].changes.forEach(change => changeAtPath(step, change));
+  [...rule.steps[0].changes, ...second.steps[0].changes].forEach(change => changeAtPath(step, change));
   return step.config.input.argv[2];
 };
 
@@ -35,17 +37,19 @@ function run(program, { headMadeAt, scriptAt, beats = true }) {
     '    def cursor(self): return Cur()',
     '    def close(self): pass',
     'def connect(name): return Conn()', ''].join('\n'));
-  const folder = join(place, 'runs', 'run-a');
+  // wf's home holds the run's folder by its id; the folder names the Workshop tree the run is pinned to.
+  const folder = join(place, 'runs', '1797000000-1-workflow_a-content-run');
   mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, 'workshop_tree.json'), JSON.stringify({ path: place }));
   writeFileSync(join(folder, 'answered_at.json'), JSON.stringify({ 'titles-and-hooks': '2026-12-12T09:00:00Z', ...(scriptAt ? { script: scriptAt } : {}) }));
   const input = { database: 'owner_for_who_runs_it', piece_id: PIECE, ...(beats ? { embedded: { beats: [{ id: 'b1', words: 'A hook.' }], database: 'owner_for_who_runs_it' } } : {}) };
   const done = spawnSync('python3', ['-I', '-c', program], { input: JSON.stringify(input), encoding: 'utf8',
-    env: { ...process.env, WF_WORKSHOP_PLACE: place, WF_RUN: folder } });
+    env: { ...process.env, WF_HOME: place, WF_RUN: '1797000000-1', WF_WORKSHOP_PLACE: '' } });
   return { ...done, answer: done.status === 0 ? JSON.parse(done.stdout.trim().split('\n').pop()) : null };
 }
 
 test("today's step continues a head cut before the run's script was answered, so the hook can only go over the recorded words", () => {
-  const program = today.replace('"/a-checkout/tools/run-sql-in-my-database/do-work"', 'os.path.join(os.environ["WF_WORKSHOP_PLACE"], "tools/run-sql-in-my-database/do-work")');
+  const program = today.replace('"/a-checkout/tools/run-sql-in-my-database/do-work"', 'os.path.join(os.environ["WF_HOME"], "tools/run-sql-in-my-database/do-work")');
   const { answer } = run(program, { headMadeAt: '2026-12-11T22:37:05+00:00', scriptAt: '2026-12-13T10:26:15Z' });
   assert.equal(answer.prior?.head, HEAD);
   assert.equal(answer.fresh_over, undefined);
