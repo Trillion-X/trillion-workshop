@@ -124,6 +124,8 @@ export const loadsOf = (src) => {
 
 export function toolRowFindings({ repo, ref = 'HEAD' }) {
   const REF = ref;
+// A pathname can name different bytes in another repository or revision. Cache only within this pinned tree scan.
+const codeUrlCache = new Map();
 // Read-only: for every ai-tool-descriptor row in trillion-workshop origin/main,
 // follow static relative imports from the row's declared files and report any
 // reached file that the row's invoke.files.package_files does not list.
@@ -450,8 +452,7 @@ function layOnce(items) {
 
 // Reuse the existing source parser for literal source-relative child script URLs.
 // This is source packaging only, not permission to execute a child or an eager program pin.
-const codeUrlCache = new Map();
-function sourceCodeUrls(ws, src) {
+function sourceCodeUrls(codeUrlCache, ws, src) {
   if (codeUrlCache.has(ws)) return codeUrlCache.get(ws);
   let urls = new Set();
   if (isCode(ws) && src.includes('import.meta.url')) {
@@ -691,7 +692,7 @@ function checkRow(rowFile, desc) {
       }
     }
     // A file the module reads at run time (read-data/whole-file.mjs reads large-file.json) is laid out beside it, as an import is.
-    const codeUrls = entryReachable ? sourceCodeUrls(ws, src) : new Set();
+    const codeUrls = entryReachable ? sourceCodeUrls(codeUrlCache, ws, src) : new Set();
     for (const read of new Set([...readsOf(src), ...codeUrls])) {
       const file = path.posix.normalize(path.posix.join(path.posix.dirname(ws), read));
       const code = /\.(mjs|js|cjs|ts)$/.test(file);
