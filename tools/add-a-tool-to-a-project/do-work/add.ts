@@ -744,7 +744,11 @@ export async function writeImportNames(project: string, recordAt: string, clones
     if (renames.length) {
       const lines = Object.entries(record.tools);
       const root = importRootOf(recordAt);
-      const places = lines.flatMap(([name, line]) => (line.source ? [{ name, at: placeOf(line.at, 'copy'), source: line.source.path }] : []));
+      // The source path is only unique inside its own repository. Reproduce the
+      // same source-scoped placement used by add and sync, never another repo's
+      // similarly named copy while proving the old baseline.
+      const placesFor = (repo: string) => lines.flatMap(([name, line]) =>
+        line.source?.repo === repo ? [{ name, at: placeOf(line.at, 'copy'), source: line.source.path }] : []);
       const inverse = new Map<string, Set<string>>();
       for (const [before, after] of renames) {
         const name = after.replace(/\/\*$/u, '');
@@ -779,7 +783,7 @@ export async function writeImportNames(project: string, recordAt: string, clones
           const file = posix.join(line.at, path);
           const now = observe(file).bytes;
           if (fileDigest(raw) !== line.files[path]) throw new ImportNamesRefused([file], 'the fetched source bytes do not match the recorded baseline');
-          const projected = projectModule(path, raw, { source: line.source.path, at: line.at, root, module_requests: moduleRequests }, places, fetched.imports);
+          const projected = projectModule(path, raw, { source: line.source.path, at: line.at, root, module_requests: moduleRequests }, placesFor(line.source.repo), fetched.imports);
           if (projected.unplaced.length) throw new ImportNamesRefused([file], 'the source projection reaches a tool the project does not hold');
           const next = projected.bytes;
           const baseline = line.projected_files?.[path] ?? line.files[path];
