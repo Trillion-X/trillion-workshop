@@ -508,7 +508,7 @@ test('the existing workspace reader remains loadable and preserves its scope dur
 });
 
 test('nested standalone Cargo build roots preserve their pinned lock without copying an unrelated ancestor', async () => {
-  for (const enclosing of ['none','package','excluded']) {
+  for (const enclosing of ['none','package','excluded','excluded-trailing-slash','excluded-dot-slash']) {
     const source: Record<string,string> = {
       ...standInTool('root'),
       'tools/root/nested/Cargo.toml': crate('nested'),
@@ -519,8 +519,9 @@ test('nested standalone Cargo build roots preserve their pinned lock without cop
       source['tools/root/Cargo.toml']=crate('unrelated');
       source['tools/root/src/lib.rs']='pub fn unrelated() {}';
     }
-    if(enclosing==='excluded') {
-      source['tools/root/Cargo.toml']='[workspace]\nresolver="2"\nmembers=[]\nexclude=["nested"]\n';
+    if(enclosing.startsWith('excluded')) {
+      const excludedPath=enclosing==='excluded-trailing-slash'?'nested/':enclosing==='excluded-dot-slash'?'./nested/':'nested';
+      source['tools/root/Cargo.toml']='[workspace]\nresolver="2"\nmembers=[]\nexclude=['+JSON.stringify(excludedPath)+']\n';
     }
     const {repo}=makeRepo(source);
     const manifest=join(repo,'tools/root/nested/Cargo.toml');
