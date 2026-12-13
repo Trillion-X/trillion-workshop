@@ -120,7 +120,10 @@ function requestsOf(file: string, bytes: Buffer, source: string, imports: Source
       requests.push({request, path, folder, rest, target, kind: folder === source ? 'own' : 'tool'});
       continue;
     }
-    const target = posix.normalize(posix.join(sourceDir, path));
+    // Cargo directory references may spell the same pinned directory with or without
+    // a trailing slash. Keep one source identity; a file target must stay exact.
+    const normalized = posix.normalize(posix.join(sourceDir, path));
+    const target = request.how === 'manifest-path' ? normalized.replace(/\/$/u, '') : normalized;
     if (withinSource(source, target) !== null) { requests.push({ request, path, folder: source, rest: '', kind: 'own', target }); continue; }
     if (sourcePath && (target === '.' || target === '..' || target.startsWith('../') || source.startsWith(target + '/'))) {
       throw new Error(source + '/' + file + ': dependency path needs an enclosing or outside source: ' + path);
@@ -343,7 +346,8 @@ export function projectModule(file: string, bytes: Buffer, own: OwnPlace, copies
     const inFolder = isLooseFile(folder) ? `/${insideOf(folder)}` : rest;
     if (request.how === 'manifest-path' || request.how === 'manifest-file') {
       const destination = posix.join(copy.at, request.how === 'manifest-file' ? inFolder : rest);
-      if (posix.normalize(posix.join(projectDir, request.specifier)) !== destination) {
+      const current = posix.normalize(posix.join(projectDir, request.specifier));
+      if ((request.how === 'manifest-path' ? current.replace(/\/$/u, '') : current) !== destination) {
         edits.push({start:request.start,end:request.end,specifier:JSON.stringify(relativeFrom(projectDir,destination))});
       }
       continue;
