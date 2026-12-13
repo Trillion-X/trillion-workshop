@@ -2,7 +2,7 @@
   "invoke": {
     "pages": {
       "package": "record-video-with-teleprompter",
-      "folder": "screen"
+      "folder": "show"
     }
   },
   "records": [

@@ -1,0 +1,11 @@
+{
+  "id": "move:record-video-with-teleprompter-say-next-to-its-show-folder",
+  "about": "The Say next page moves from screen/ to the tool's show/ folder: the page build places every owner's built modules in its own show/built (move-a-place-to-a-commit prepare-workspace-pages.mjs), so a page served from another folder finds no built/open-page.mjs (measured on the Mac engine Dec 13 2026: index.html 200, built/open-page.mjs 404). The card's invoke.pages names show/, as every owned page's does.",
+  "moves": [
+    { "from": "tools/record-video-with-teleprompter/screen/index.html", "to": "tools/record-video-with-teleprompter/show/index.html" },
+    { "from": "tools/record-video-with-teleprompter/screen/open-page.ts", "to": "tools/record-video-with-teleprompter/show/open-page.ts" },
+    { "from": "tools/record-video-with-teleprompter/screen/say-next.ts", "to": "tools/record-video-with-teleprompter/show/say-next.ts" },
+    { "from": "tools/record-video-with-teleprompter/screen/say-next.css", "to": "tools/record-video-with-teleprompter/show/say-next.css" },
+    { "from": "tools/record-video-with-teleprompter/screen/say-next.json", "to": "tools/record-video-with-teleprompter/show/say-next.json" }
+  ]
+}

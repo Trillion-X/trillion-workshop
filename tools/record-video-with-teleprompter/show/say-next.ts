@@ -1,4 +1,4 @@
-// tools/record-video-with-teleprompter/screen/say-next.ts
+// tools/record-video-with-teleprompter/show/say-next.ts
 //
 // PURPOSE
 //   The Say next screen (tool:screen-say-next-on-camera, /prompt): one card with the words to say on camera next, as big
