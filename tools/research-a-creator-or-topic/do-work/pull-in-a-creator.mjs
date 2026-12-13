@@ -28,6 +28,16 @@ const READ_AT_MOST = 16 * 1024 * 1024;
 const at = (obj, path) => Array.isArray(path) ? path.map(p => at(obj, p)).find(v => v != null)
   : path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj);
 
+/** One small kept file's text. A span must lie inside the file, so its length is asked first (show_file's byte_length). */
+export async function readWholeText(files, identity) {
+  const total = (await files.call('show_file', { name_or_identity: identity }))?.byte_length;
+  if (!Number.isInteger(total) || total < 0 || total > READ_AT_MOST) throw new Error(`Files holds ${identity} at ${total} bytes; this tool reads a kept file of at most ${READ_AT_MOST}`);
+  if (total === 0) return '';
+  const got = await files.call('read_file_span', { name_or_identity: identity, offset: 0, length: total });
+  if (got?.encoding !== 'base64' || typeof got.content !== 'string' || got.bytes_returned !== total) throw new Error(`Files read_file_span of ${identity} answered ${got?.bytes_returned} of ${total} bytes`);
+  return Buffer.from(got.content, 'base64').toString('utf8');
+}
+
 /** The real outside world of one run: programs on this computer, Files through the Files reader, and the clock. A test hands in its own. */
 export function realWorld() {
   const run = (cmd, argv, timeout = 600_000) => spawnSync(cmd, argv, { encoding: 'utf8', timeout, maxBuffer: 512 * 1024 * 1024 });
@@ -39,12 +49,7 @@ export function realWorld() {
     say: (...words) => console.error(new Date().toISOString(), ...words),
     today: () => new Date().toLocaleDateString('en-CA'),
     files: {
-      async read(identity) {
-        const got = await (await door()).call('read_file_span', { name_or_identity: identity, offset: 0, length: READ_AT_MOST });
-        const bytes = got.byte_slice ?? got.bytes ?? got;
-        if (typeof bytes.base64 !== 'string') throw new Error(`Files read_file_span of ${identity} answered no bytes`);
-        return Buffer.from(bytes.base64, 'base64').toString('utf8');
-      },
+      read: async identity => readWholeText(await door(), identity),
       async write(name, text) {
         const got = await (await door()).call('write_file', { name, text, media_type: 'application/x-ndjson', name_once: true });
         return { name: got.name ?? name, identity: got.identity };

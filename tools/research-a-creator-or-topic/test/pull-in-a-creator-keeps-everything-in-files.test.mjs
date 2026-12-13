@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { pullInACreator, rowsFor } from '../do-work/pull-in-a-creator.mjs';
+import { pullInACreator, readWholeText, rowsFor } from '../do-work/pull-in-a-creator.mjs';
 
 const source = readFileSync(new URL('../do-work/pull-in-a-creator.mjs', import.meta.url), 'utf8');
 const settings = JSON.parse(readFileSync(new URL('../do-work/pull-in-a-creator-settings.json', import.meta.url), 'utf8'));
@@ -94,4 +94,14 @@ test('a post video without captions is marked needs_hearing and its text-only po
   const post = rowsFor(creator, { platform: 'x', id: '2', url: 'u', account: '@s', text: 'hi', is_video: false, media: [] }, null);
   assert.equal(JSON.parse(post[0].row.extra).needs_hearing, undefined);
   assert.equal(post[0].row.kind, 'post');
+});
+
+test('a kept file is read by asking its size first and then exactly that many bytes', async () => {
+  const text = '{"slug":"s"}\n';
+  const calls = [];
+  const files = { async call(name, args) { calls.push([name, args]); return name === 'show_file' ? { byte_length: Buffer.byteLength(text) } : { encoding: 'base64', content: Buffer.from(text).toString('base64'), bytes_returned: Buffer.byteLength(text) }; } };
+  assert.equal(await readWholeText(files, CREATOR), text);
+  assert.deepEqual(calls, [['show_file', { name_or_identity: CREATOR }], ['read_file_span', { name_or_identity: CREATOR, offset: 0, length: Buffer.byteLength(text) }]]);
+  await assert.rejects(readWholeText({ call: async () => ({ byte_length: 17 * 1024 * 1024 }) }, CREATOR), /at most/);
+  assert.equal(await readWholeText({ call: async () => ({ byte_length: 0 }) }, CREATOR), '');
 });
