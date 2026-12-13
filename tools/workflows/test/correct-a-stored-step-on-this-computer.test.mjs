@@ -11,7 +11,7 @@ function fixture(options = {}) {
     steps: [{ step: 'asked', original_step_sha256: hash(step), corrected_step_sha256: hash(fixed), changes: [{ path: ['config', 'input', 'do'], text_before: 'old', text_after: 'current' }] }] };
   const rule = { ...raw, name: 'fixture' };
   const request = { database: 'fixture', by: 'ai:actual', task_id: 'record:calendar-task:original', taken_at: '2026-12-12T20:00:00Z', claim_key: 'exact-current-claim', correction_name: 'fixture', rule_sha256: hash(raw), step_hashes: [{ step: 'asked', original: hash(step), corrected: hash(fixed) }] };
-  let row = { recipe: 'workflow:fixture', definition: { steps: [step, { id: 'other', kind: 'return', config: { value: 'preserved' } }], edges: [] }, input_schema: { type: 'object' }, source: { original: 'preserved' }, source_is_sql_null: false };
+  let row = { recipe: 'workflow:fixture', definition: { steps: [step, { id: 'other', kind: 'return', config: { value: 'preserved' } }], edges: [] }, input_schema: { type: 'object' }, source: { original: 'preserved' }, source_is_sql_null: false, read_kept_at: '2026-12-12 20:00:00.123456+00' };
   const calls = [];
   let writes = 0;
   const ask = transaction => {
@@ -32,8 +32,9 @@ function fixture(options = {}) {
     let rows;
     if (changing) {
       if (options.concurrentChange) row.definition.steps[1].config.value = 'newer independent work';
-      const [definition, nextSource, recipe, previous, previousSource, schema, previousSchema] = owner.params;
-      const matches = recipe === row.recipe && previous === JSON.stringify(row.definition) && previousSource === JSON.stringify(row.source) && previousSchema === JSON.stringify(row.input_schema);
+      const [definition, nextSource, recipe, previous, previousSource, schema, previousSchema, readKeptAt] = owner.params;
+      assert.equal(readKeptAt, '2026-12-12 20:00:00.123456+00', 'The fixture carries the current owner exact microsecond read token.');
+      const matches = recipe === row.recipe && previous === JSON.stringify(row.definition) && previousSource === JSON.stringify(row.source) && previousSchema === JSON.stringify(row.input_schema) && readKeptAt === row.read_kept_at;
       if (!matches) rows = [];
       else { row = { ...row, definition: JSON.parse(definition), source: JSON.parse(nextSource), input_schema: schema === null ? row.input_schema : JSON.parse(schema) }; writes++; rows = [{ recipe }]; }
       if (options.unknownWrite) throw Object.assign(new Error('reader ended after printing'), { code: 'reader_outcome_unknown' });
@@ -57,6 +58,8 @@ test('explicit apply delegates the unchanged full-row CAS, preserves other conte
   assert.equal(result.mode, 'apply'); assert.equal(result.applied.changed, true); assert.equal(result.read_back, true); assert.equal(f.writes(), 1);
   assert.deepEqual(f.current().definition.steps[1], before.definition.steps[1]);
   assert.deepEqual(f.current().input_schema, before.input_schema); assert.equal(f.current().source.original, 'preserved');
+  assert.equal(f.current().source.fixture_correction.source_path, 'tools/workflows/corrections/fixture.json');
+  assert.equal(Object.hasOwn(f.current().source.fixture_correction, 'source_identity'), false);
   const update = f.calls.find(call => call.statements?.[1].sql.startsWith('update ')).statements[1];
   assert.match(update.sql, /definition=\$4::jsonb and input_schema is not distinct from \$7::jsonb and source is not distinct from \$5::jsonb/);
   assert.equal(result.after_definition_sha256, hash(f.current().definition));

@@ -1,0 +1,26 @@
+{
+  "steps": [
+    {
+      "id": "prepare-hash-dependency",
+      "run": [
+        "node",
+        "tools/workflows/test/prepare-reviewed-hash-dependency.mjs",
+        "{commit}",
+        "{out}/dependencies"
+      ],
+      "seconds": 190
+    },
+    {
+      "id": "inspect-exact-private-correction",
+      "run": [
+        "node",
+        "tools/workflows/test/native-reviewed-private-correction.mjs",
+        "{commit}",
+        "tools/workflows/checks/requests/reviewed-private-r7-inspection.request.json",
+        "{out}",
+        "{out}/dependencies/node_modules"
+      ],
+      "seconds": 300
+    }
+  ]
+}

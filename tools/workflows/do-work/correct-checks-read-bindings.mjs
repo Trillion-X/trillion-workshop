@@ -258,9 +258,10 @@ export const removedStepIds=(before,after)=>{
   return (before.steps??[]).map(step=>step.id).filter(id=>!kept.has(id));
 };
 
-export async function applyCorrection({database,by,rule},{sqlRows}={}) {
+export async function applyCorrection({database,by,rule,source_identity},{sqlRows}={}) {
   if(typeof database!=='string'||!database||typeof by!=='string'||!by)throw new Error('database_and_actor_required');
   if(typeof rule?.name!=='string'||typeof rule.source_key!=='string'||!rule.source_key)throw new Error('correction_record_required');
+  if(source_identity!==undefined&&(typeof source_identity!=='string'||!/^1f:[0-9a-f]{64}$/.test(source_identity)))throw new Error('verified_correction_source_identity_required');
   sqlRows??=(await import('../read-data/workflow-rows.mjs')).sqlRows;
   const rows=(sql,params)=>sqlRows(sql,params,{setting:{database,command:'trillion',tries:4}});
   const found=rows('select recipe,definition,input_schema,source,source is null as source_is_sql_null,kept_at::text as read_kept_at from public.workflow_recipes where recipe=$1',[rule.recipe]);
@@ -271,7 +272,7 @@ export async function applyCorrection({database,by,rule},{sqlRows}={}) {
   // Carry the exact timestamp read with this definition; JSON timestamp decoding can lose PostgreSQL microseconds.
   if(typeof before.read_kept_at!=='string'||!before.read_kept_at)throw new Error('original_recipe_read_time_missing');
   const source={...(before.source??{}),[rule.source_key]:{by,
-    source_path:`tools/workflows/corrections/${rule.name}.json`,
+    ...(source_identity===undefined?{source_path:`tools/workflows/corrections/${rule.name}.json`}:{source_identity}),
     why:rule.why,original_definition_sha256:hash(before.definition),
     ...(schema.changed?{original_input_schema_sha256:hash(before.input_schema)}:{})}};
   // input_schema is written only when the record changes it ($6 null keeps the column), and compared as it was read either way.
