@@ -1,0 +1,15 @@
+{
+  "_what": "Read only the four original e457 synthetic CFR media and their four exact result/provenance sidecars in place. Return complete frame-clock/color/decoded numeric observations. Existing warm default Python owner; no setup, render, raw media export, original mutation or test retry.",
+  "steps": [
+    {
+      "id": "observe-retained-mixer-pictures",
+      "run": [
+        "node",
+        "--input-type=module",
+        "-e",
+        "import assert from 'node:assert/strict';\nimport {execFileSync,spawnSync} from 'node:child_process';\nimport {createHash} from 'node:crypto';\nimport {readFileSync} from 'node:fs';\nimport {isAbsolute,join} from 'node:path';\nimport {pathToFileURL} from 'node:url';\nconst retainedCheckout=\"/private/tmp/ws4-video-e457f0a3da9f-append-mixer-bare/checkouts/e457f0a3da9fcae1e531992bf5b42590454520f2-JEKmsr\";\nassert.equal(execFileSync('git',['rev-parse','HEAD'],{cwd:retainedCheckout,encoding:'utf8'}).trim(),'e457f0a3da9fcae1e531992bf5b42590454520f2');\nconst owner=join(retainedCheckout,'test-helpers/python-environment.mjs');\nconst bytes=readFileSync(owner);\nassert.equal(createHash('sha1').update(Buffer.from('blob '+bytes.length+'\\0')).update(bytes).digest('hex'),'a85deffd77b601d4904ff82c88cb903847c33d0a');\nconst {pythonForTests}=await import(pathToFileURL(owner).href);\nconst python=pythonForTests('default');\nconst out=process.env.WS4_MIXER_PICTURE_OBSERVATION_OUT;\nassert.ok(out&&isAbsolute(out),'The admitted owner supplies one fresh diagnostic output directory.');\nconst ran=spawnSync(python,['-I','-B','checks/observe-retained-mixer-pictures.py',\"/tmp/ws4-video-e457f0a3da9f-append-mixer-evidence/e457f0a3da9f-2026-12-13T02-02-35Z-xIs9u6/mixer-source-grid\",retainedCheckout,out],{cwd:process.cwd(),env:process.env,encoding:'utf8',timeout:120000,maxBuffer:8*1024*1024});\nprocess.stdout.write(ran.stdout??'');process.stderr.write(ran.stderr??'');\nif(ran.error)throw ran.error;\nassert.equal(ran.signal,null);\nassert.equal(ran.status,0,'The in-place observation must finish, without implying a passed mixer qualification.');\n"
+      ],
+      "seconds": 150
+    }
+  ]
+}
