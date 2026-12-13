@@ -649,6 +649,7 @@
           "package": "keep-goals-and-focus",
           "entry": "show/progress-mount.tsx"
         },
+        "page": "/pages/tool:keep-goals-and-focus/progress.html",
         "icon": "ChartLine",
         "surface": {
           "id": "numbers-against-goals",
