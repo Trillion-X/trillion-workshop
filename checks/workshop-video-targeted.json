@@ -1,0 +1,40 @@
+{
+  "_what": "One native-heavy-work admission for the existing selected media/person-mask, preview and speech-selector commands, serially captured without changing test source. Requires the current canonical generated package map and warm existing default/audio owners. The separate original whole-suite owner is not touched. Partial source verification, not full npm test, installation or live production.",
+  "steps": [
+    {
+      "id": "locked-node-dependencies",
+      "run": [
+        "node",
+        "checks/capture-existing-check.mjs",
+        "tools/audio-transcription/checks/staged-input.json",
+        "install",
+        "{out}/install"
+      ],
+      "seconds": 1800
+    },
+    {
+      "id": "existing-profile-readiness",
+      "run": [
+        "node",
+        "--input-type=module",
+        "-e",
+        "import assert from 'node:assert/strict';\nimport {execFileSync} from 'node:child_process';\nimport {createHash} from 'node:crypto';\nimport {readFileSync,realpathSync,writeFileSync} from 'node:fs';\nimport {join} from 'node:path';\nimport {homedir} from 'node:os';\nimport {pythonForTests} from './test-helpers/python-environment.mjs';\nconst [checkout,commit,out]=process.argv.slice(1);\nassert.equal(realpathSync(checkout),realpathSync(process.cwd()));\nconst git=(...args)=>execFileSync('git',args,{encoding:'utf8'}).trim();\nassert.equal(realpathSync(git('rev-parse','--show-toplevel')),realpathSync(checkout));\nassert.equal(git('rev-parse','HEAD'),commit);\nconst profiles=Object.fromEntries(['default','audio'].map(name=>{const python=pythonForTests(name);const version=execFileSync(python,['-c','import sys; print(sys.version)'],{encoding:'utf8'}).trim();return [name,{python,version,existing_owner_ready:true}];}));\nconst owner=join(homedir(),'dev/ai-command-center/.claude/hooks/native-heavy-work.py');\nconst report={kind:'ws4-targeted-video-native-readiness',commit,checkout:realpathSync(checkout),profiles,admission_owner:owner,admission_owner_sha256:createHash('sha256').update(readFileSync(owner)).digest('hex'),profile_setup:false,model_inference:false,production_media:false,full_repository_suite:false};\nwriteFileSync(join(out,'targeted-readiness.json'),JSON.stringify(report,null,2)+'\\n',{flag:'wx'});\nconsole.log(JSON.stringify(report));\n",
+        "{checkout}",
+        "{commit}",
+        "{out}"
+      ],
+      "seconds": 120
+    },
+    {
+      "id": "admitted-targeted-regressions",
+      "run": [
+        "sh",
+        "-c",
+        "set -eu\nexport WS4_COMPOSITOR_CLOCK_PROOF=\"$1/compositor-clock\"\nexport PREVIEW_SOURCE_AUDIO_PROOF_DIR=\"$1/preview-source-audio\"\nexport MASK_STEREO_EVIDENCE_DIR=\"$1/stereo-voice-decisions\"\nexport MASK_AUDIO_EVIDENCE_DIR=\"$1/voice-audio-clock\"\nif /usr/bin/python3 -I -S -B \"$HOME/dev/ai-command-center/.claude/hooks/native-heavy-work.py\" --timeout-seconds 1200 --admission-timeout-seconds 900 -- sh -c 'set -eu\nnode checks/capture-existing-check.mjs checks/video-targeted-regressions.json media-regressions \"$1/media-regressions\"\nnode checks/capture-existing-check.mjs checks/video-targeted-regressions.json preview-regressions \"$1/preview-regressions\"\nnode checks/capture-existing-check.mjs checks/video-targeted-regressions.json speech-selector \"$1/speech-selector\"\n' ws4-video-targeted-commands \"$1\" > \"$1/targeted-native-admission.log\" 2>&1; then\n  tail -n 40 \"$1/targeted-native-admission.log\"\nelse\n  video_check_status=$?\n  tail -n 40 \"$1/targeted-native-admission.log\"\n  exit \"$video_check_status\"\nfi\n",
+        "ws4-video-targeted",
+        "{out}"
+      ],
+      "seconds": 2220
+    }
+  ]
+}

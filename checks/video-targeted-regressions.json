@@ -1,0 +1,45 @@
+{
+  "_what": "Selected existing synthetic media, preview and speech-selector regressions only. The admitted outer checks/workshop-video-targeted.json invokes these serially through the unchanged capture owner. This is not the full repository suite. No model download or production media.",
+  "steps": [
+    {
+      "id": "media-regressions",
+      "run": [
+        "node",
+        "--test",
+        "--test-concurrency=1",
+        "--test-reporter=tap",
+        "tools/media-composition/test/person-mask.test.mjs",
+        "tools/media-composition/test/final-frame-clock.test.mjs",
+        "tools/media-composition/test/transition-source-sound.test.mjs",
+        "tools/media-composition/test/narration-probe-fallback.test.mjs"
+      ],
+      "seconds": 600
+    },
+    {
+      "id": "preview-regressions",
+      "run": [
+        "node",
+        "--test",
+        "--test-concurrency=1",
+        "--test-reporter=tap",
+        "tools/play-an-edit-from-its-recipe/test/preview-source-audio.test.mjs",
+        "tools/play-an-edit-from-its-recipe/test/sound-reads.test.mjs",
+        "tools/play-an-edit-from-its-recipe/test/picture-reads.test.mjs",
+        "tools/play-an-edit-from-its-recipe/test/recipe.test.mjs"
+      ],
+      "seconds": 300
+    },
+    {
+      "id": "speech-selector",
+      "run": [
+        "node",
+        "--test",
+        "--test-concurrency=1",
+        "--test-reporter=tap",
+        "--test-name-pattern=plain repairs are checked",
+        "tools/grade-and-repair-speech-audio/test/grade-and-repair-speech-audio.test.mjs"
+      ],
+      "seconds": 180
+    }
+  ]
+}
