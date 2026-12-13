@@ -5,8 +5,8 @@
 //   as a phone mirrored into a teleprompter can show them, and nothing else on the screen. The card is forced: there is
 //   no list; the only ways on are "I recorded this" (the row is marked recorded once and the next card comes) and skip
 //   (the skip is kept on the row as DATA, say-next.json `skipped`, and the row goes behind every row not skipped yet).
-//   The rows, their order and the writes are say-next.json's, and the database is the page address's own (`?database=`,
-//   which the site that serves the page names for its person); every read and write is one run of
+//   The rows, their order and the writes are say-next.json's, and the connection is the `say-next` role of the person's
+//   owner-places record (tools/settings owner-place.ts, the one road a screen finds its data by); every read and write is one run of
 //   tool:run-sql-in-my-database at the door the page is served at (send-requests-to-an-engine runWorkshopTool), as the
 //   signed-in person.
 //
@@ -19,6 +19,7 @@
 //      page tells a reader when fewer than a day of words is left, and a writer reads the same answer from the rows.
 
 import { runWorkshopTool } from '../../send-requests-to-an-engine/show/workspace/workshop-tool-api';
+import { ownerPlaceOf } from '../../settings/web/src/workspace/owner-place.ts';
 import data from './say-next.json' with { type: 'json' };
 
 type Card = { id: string; kind: string; task_type: string; lines: string[] | string; skips: number; minutes_left: number | string; low: boolean };
@@ -54,10 +55,16 @@ function button(id: string, words: string, ...icons: SVGSVGElement[]): HTMLButto
   return made;
 }
 
-/** The database the rows live in: the page address names it (the site that serves the page sets it for its person). */
-const database = () => new URLSearchParams(location.search).get('database') ?? '';
+/** Where the rows live: the `say-next` role of the person's owner-places record, read once for the page. */
+let place: Promise<{ credential_name?: string } | null> | null = null;
+const connection = async () => {
+  place ??= ownerPlaceOf<{ credential_name?: string }>(data.role);
+  const found = (await place)?.credential_name;
+  if (!found) { place = null; throw new Error(`The owner-places record names no ${data.role} place.`); }
+  return found;
+};
 const run = async <T>(sql: string, params: unknown[]): Promise<T[]> =>
-  (await runWorkshopTool<Rows<T>>(data.tool, { database: database(), sql, params })).result?.rows ?? [];
+  (await runWorkshopTool<Rows<T>>(data.tool, { credential_name: await connection(), sql, params })).result?.rows ?? [];
 
 const linesOf = (card: Card | undefined): string[] => {
   if (!card) return [];
