@@ -61,7 +61,7 @@ const nextActions = {
   'try-again': (retry) => retry ? retry() : readCurrentPage(),
 };
 const retryForm = form => ({ control: form, retry: () => {
-  if (!form?.isConnected || form.closest('[hidden]')) return readCurrentPage();
+  if (!form?.isConnected || form.closest('[hidden]')) return readCurrentPage(form);
   form.requestSubmit();
 } });
 function fail(text, next, focus, recovery = {}) {
@@ -88,7 +88,7 @@ function fail(text, next, focus, recovery = {}) {
     button.disabled = true;
     clearAlerts();
     // Consume this alert before doing anything asynchronous, including a read. Old/double clicks have no second effect.
-    Promise.resolve().then(() => nextActions[next]?.(recovery.retry)).catch(() => fail(words.unavailable, 'try-again'));
+    Promise.resolve().then(() => nextActions[next]?.(recovery.retry ?? (() => readCurrentPage(failedControl)))).catch(() => fail(words.unavailable, 'try-again', undefined, { control: failedControl }));
   });
   above?.parentNode ? above.parentNode.insertBefore(alert, above) : section.append(alert);
   (focus ?? button ?? alert).focus();
@@ -801,14 +801,23 @@ connectPage?.().catch(() => fail(words.unavailable, 'try-again'));
 
 // Read the authoritative page after an unconfirmed write or failed refresh. Never infer a write to repeat from the last touched control.
 // Consent has automatic effects during initialization, so its recovery only checks the session and leaves the decision to the person.
-async function readCurrentPage() {
+async function readCurrentPage(failedControl = lastControl) {
   clearAlerts();
   const read = { '/connected': connectedPage, '/account': accountPage, '/teams': teamsPage, '/grants': grantsPage, '/device': devicePage }[location.pathname];
   if (read) return read();
   const session = await client.getSession();
-  if (session.error) return refusal(session.error, words.unavailable, 'try-again');
-  if (session.data && location.pathname.startsWith('/sign-in/way')) return afterSignIn();
-  // Keep entered form values and remain on the same page when there is no confirmed session or page read to perform.
+  if (session.error) return refusal(session.error, words.unavailable, 'try-again', { control: failedControl });
+  if (session.data) {
+    if (location.pathname.startsWith('/sign-in/way')) return afterSignIn();
+    // Consent and account setup need no automatic page action after a successful session read.
+    // Leave the cleared alert absent and return the person to their original control without repeating a write.
+    if (failedControl?.isConnected && !failedControl.closest('[hidden]')) {
+      const focus = failedControl.matches('form') ? failedControl.querySelector('input:not([type="hidden"]):not([disabled]), button:not([disabled]), select:not([disabled]), textarea:not([disabled])') : failedControl;
+      if (focus?.isConnected && !focus.disabled && !focus.closest('[hidden]')) focus.focus();
+    }
+    return;
+  }
+  // Keep entered values on the same page; a missing session is still unconfirmed.
   return fail(words.unavailable);
 }
 

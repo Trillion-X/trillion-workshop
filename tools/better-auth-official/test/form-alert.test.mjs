@@ -54,7 +54,7 @@ function retryFixture({ script = '', effects = {} } = {}) {
   const end = client.indexOf('// Any answer that failed goes through here:', start);
   assert.ok(start >= 0 && end > start, 'the real capture and alert action are available');
   const capture = new Map();
-  let currentAlert, requests = 0, passkeys = 0, unrelated = 0, reads = 0;
+  let currentAlert, focusedControl, alertProps, requests = 0, passkeys = 0, unrelated = 0, reads = 0;
   const clicksInProgress = new Set();
   const section = { querySelector: () => null, append: item => { currentAlert = item; } };
   const dispatch = (type, target) => capture.get(type)?.({ type, target });
@@ -62,7 +62,7 @@ function retryFixture({ script = '', effects = {} } = {}) {
     const item = {
       isConnected: true, hidden: false, matches: selector => selector === kind,
       closest: selector => selector === 'button, input, form' ? item : selector === '[data-form-alert]' ? (inAlert ? currentAlert ?? true : null) : selector === '.page-section' ? section : selector === '[hidden]' ? (item.hidden ? item : null) : null,
-      focus() {},
+      focus() { focusedControl = item; },
       addEventListener(type, fn) { if (type === 'click') effect = fn; },
       click() { if (clicksInProgress.has(item)) return; clicksInProgress.add(item); try { dispatch('click', item); effect(); } finally { clicksInProgress.delete(item); } },
     };
@@ -70,7 +70,7 @@ function retryFixture({ script = '', effects = {} } = {}) {
   };
   const form = control('form');
   form.action = '/sign-in/way'; form.fields = { way: 'password', sign_in_email: 'owner@example.test', password: 'synthetic-password' };
-  form.querySelector = selector => ({ value: form.fields[selector.match(/name="([^"]+)"/)?.[1]] ?? '' });
+  form.querySelector = selector => selector.startsWith('input:not(') ? input : ({ value: form.fields[selector.match(/name="([^"]+)"/)?.[1]] ?? '' });
   form.requestSubmit = () => { dispatch('submit', form); requests++; };
   const input = control('input'); input.form = form;
   const passkey = control('button', () => { passkeys++; });
@@ -79,17 +79,17 @@ function retryFixture({ script = '', effects = {} } = {}) {
     body: section, addEventListener: (type, listener) => capture.set(type, listener),
     querySelector: selector => selector === '.page-section:not([hidden])' ? section : null,
     querySelectorAll: selector => selector === '[data-form-alert]' && currentAlert ? [currentAlert] : [],
-    createElement: () => {
+    createElement: () => ({ set innerHTML(markup) {
       const button = control('button', undefined, true);
-      const alert = { dataset: {}, querySelector: () => button, focus() {}, remove() { button.isConnected = false; currentAlert = undefined; } };
-      return { firstElementChild: alert };
-    },
+      const alert = { dataset: {}, textContent: alertProps?.title, querySelector: () => button, focus() { focusedControl = alert; }, remove() { button.isConnected = false; currentAlert = undefined; } };
+      this.firstElementChild = alert;
+    } }),
   };
   const api = runInNewContext(client.slice(start, end) + script + '\n({ fail, retryForm, invoke: typeof invoke === \"undefined\" ? undefined : invoke });', {
     document, readCurrentPage: () => { reads++; }, signedIn: false,
-    words: { failed: 'Failed', unavailable: 'Unavailable', not_sent: 'Not sent', password_errors: {}, alert_actions: { 'try-again': 'Try again' } }, renderToStaticMarkup: () => '', createElement: () => ({}), FormAlert: () => null, ...effects,
+    words: { failed: 'Failed', unavailable: 'Unavailable', not_sent: 'Not sent', password_errors: {}, alert_actions: { 'try-again': 'Try again' } }, renderToStaticMarkup: element => { alertProps = element.props; return ''; }, createElement: (component, props) => ({ component, props }), FormAlert: () => null, ...effects,
   });
-  return { form, input, passkey, other, dispatch, invoke: api.invoke, begin: () => api.retryForm(form), fail: recovery => api.fail('busy', 'try-again', undefined, recovery), retry: () => currentAlert.querySelector('button'), counts: () => ({ requests, passkeys, unrelated, reads }) };
+  return { form, input, passkey, other, dispatch, invoke: api.invoke, begin: () => api.retryForm(form), fail: recovery => api.fail('busy', 'try-again', undefined, recovery), retry: () => currentAlert.querySelector('button'), alert: () => currentAlert, focused: () => focusedControl, counts: () => ({ requests, passkeys, unrelated, reads }) };
 }
 const settled = () => new Promise(resolve => setImmediate(resolve));
 
@@ -176,7 +176,7 @@ test('the actual team handler rereads after a failed refresh instead of repeatin
   assert.equal(writes, 1); assert.equal(refreshes, 2); assert.equal(f.counts().requests, 1);
 });
 
-const readScript = '\n' + client.slice(client.indexOf('async function readCurrentPage()')) + '\nconst invoke = readCurrentPage;';
+const readScript = '\n' + client.slice(client.indexOf('async function readCurrentPage(')) + '\nconst invoke = readCurrentPage;';
 test('read recovery checks an uncertain sign-in without resending it or clearing input', async () => {
   let sessions = 0, finishes = 0;
   const f = retryFixture({ script: readScript, effects: { location: { pathname: '/sign-in/way' },
@@ -185,6 +185,7 @@ test('read recovery checks an uncertain sign-in without resending it or clearing
   } });
   const before = { ...f.form.fields }; await f.invoke();
   assert.equal(sessions, 1); assert.equal(finishes, 0); assert.equal(f.counts().requests, 0); assert.deepEqual(f.form.fields, before);
+  assert.equal(f.alert()?.textContent, 'Unavailable', 'an unconfirmed session is not presented as recovered');
 });
 test('read recovery recognizes a completed sign-in after a lost response', async () => {
   let finishes = 0;
@@ -194,14 +195,47 @@ test('read recovery recognizes a completed sign-in after a lost response', async
   } });
   await f.invoke(); assert.equal(finishes, 1); assert.equal(f.counts().requests, 0);
 });
-test('read recovery does not invoke automatic consent initialization', async () => {
-  let sessions = 0, consents = 0;
-  const f = retryFixture({ script: readScript, effects: { location: { pathname: '/consent' },
+for (const pathname of ['/consent', '/sign-in/add-passkey', '/sign-in/your-name', '/sign-in/change-email', '/sign-in/key']) {
+  test(`confirmed session recovery clears the alert and focuses the original control on ${pathname}`, async () => {
+    let sessions = 0, consents = 0, finishes = 0;
+    const location = { pathname };
+    const f = retryFixture({ script: readScript, effects: { location,
+      connectedPage() {}, accountPage() {}, teamsPage() {}, grantsPage() {}, devicePage() {},
+      consentPage: () => { consents++; }, connectPage: () => { consents++; },
+      client: { getSession: async () => { sessions++; return { data: { user: {} } }; } }, afterSignIn: () => { finishes++; },
+    } });
+    const before = { ...f.form.fields };
+    f.passkey.click(); f.fail();
+    assert.equal(f.alert()?.textContent, 'busy');
+    const retry = f.retry();
+    assert.equal(f.focused(), retry);
+    f.other.click(); retry.click(); await settled();
+    assert.equal(f.alert(), undefined, 'a successful session read must not leave an unavailable alert');
+    assert.equal(f.focused(), f.passkey, 'recovery returns focus without invoking the original action');
+    assert.equal(sessions, 1); assert.equal(consents, 0); assert.equal(finishes, 0);
+    assert.equal(location.pathname, pathname); assert.deepEqual(f.form.fields, before);
+    assert.deepEqual(f.counts(), { requests: 0, passkeys: 1, unrelated: 1, reads: 0 });
+  });
+}
+test('confirmed session recovery returns focus to the first field when the failed origin was a form', async () => {
+  const f = retryFixture({ script: readScript, effects: { location: { pathname: '/sign-in/your-name' },
     connectedPage() {}, accountPage() {}, teamsPage() {}, grantsPage() {}, devicePage() {},
-    consentPage: () => { consents++; }, connectPage: () => { consents++; },
-    client: { getSession: async () => { sessions++; return { data: { user: {} } }; } }, afterSignIn() {},
+    client: { getSession: async () => ({ data: { user: {} } }) }, afterSignIn() {},
   } });
-  await f.invoke(); assert.equal(sessions, 1); assert.equal(consents, 0);
+  f.form.requestSubmit(); f.fail({ control: f.form }); f.retry().click(); await settled();
+  assert.equal(f.alert(), undefined); assert.equal(f.focused(), f.input);
+  assert.equal(f.counts().requests, 1, 'checking the session does not submit the form again');
+});
+test('confirmed session recovery does not focus a control removed while the session check was pending', async () => {
+  let answer;
+  const f = retryFixture({ script: readScript, effects: { location: { pathname: '/sign-in/add-passkey' },
+    connectedPage() {}, accountPage() {}, teamsPage() {}, grantsPage() {}, devicePage() {},
+    client: { getSession: () => new Promise(resolve => { answer = resolve; }) }, afterSignIn() {},
+  } });
+  f.passkey.click(); f.fail(); f.retry().click(); await settled();
+  f.passkey.isConnected = false; f.other.focus(); answer({ data: { user: {} } }); await settled();
+  assert.equal(f.alert(), undefined); assert.equal(f.focused(), f.other);
+  assert.equal(f.counts().passkeys, 1);
 });
 
 test('the shared FormAlert explicitly aligns text at the same leading edge as its action, even inside a centered sign-in page', () => {
