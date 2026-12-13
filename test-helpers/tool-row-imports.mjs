@@ -521,9 +521,38 @@ function checkRow(rowFile, desc) {
     const mapped = toWorkshop(place, covers);
     return mapped?.declared && mapped.ws === ws;
   };
+  // A same-package exact relative import from a declared renamed mount
+  // resolves at that mount, not at the repository's default package name.
+  const renamedMounts = new Map();
+  const generatedRenamedAt = (ws, place) => {
+    const [, pkg, ...parts] = ws.split('/');
+    const rel = parts.join('/');
+    const tail = '/' + rel;
+    return place.endsWith(tail) && renamedMounts.get(place.slice(0, -tail.length))?.get(pkg)?.has(rel);
+  };
+  const renamedSibling = (ws, installed, target, spec) => {
+    if (!isRelative(spec) || /[%?#]/u.test(spec)) return null;
+    const [, pkg, ...parts] = ws.split('/');
+    const tail = '/' + parts.join('/');
+    if (!installed.endsWith(tail)) return null;
+    const at = installed.slice(0, -tail.length);
+    if (!at.startsWith('/opt/') || path.posix.basename(at) === pkg) return null;
+    if (!declaredAt(installed, ws) && !generatedRenamedAt(ws, installed)) return null;
+    const source = path.posix.normalize(path.posix.join(path.posix.dirname(ws), spec));
+    if (!source.startsWith(`tools/${pkg}/`) || !fileSet.has(source)) return null;
+    const rel = source.slice(`tools/${pkg}/`.length);
+    if (target !== path.posix.join(at, rel) || toWorkshop(target, covers)?.declared) return null;
+    return { pkg, ws: source, at, rel };
+  };
+  const rememberRenamed = ({ at, pkg, rel }) => {
+    if (!renamedMounts.has(at)) renamedMounts.set(at, new Map());
+    const packages = renamedMounts.get(at);
+    if (!packages.has(pkg)) packages.set(pkg, new Set());
+    packages.get(pkg).add(rel);
+  };
   const markReached = (ws, place) => {
     const defaultPlace = '/opt/' + ws.replace(/^tools\//, '');
-    const elsewhere = rootOf(place, ws) !== '/opt' || (place !== defaultPlace && declaredAt(place, ws));
+    const elsewhere = rootOf(place, ws) !== '/opt' || (place !== defaultPlace && (declaredAt(place, ws) || generatedRenamedAt(ws, place)));
     (elsewhere ? ownReached : plain).add(ws);
   };
   const others = new Map(); // root (not /opt, not OWN_ROOT) -> Map(package -> Set(rel))
@@ -581,7 +610,9 @@ function checkRow(rowFile, desc) {
       if (spec.startsWith('.') || spec.startsWith('/')) {
         const target = spec.startsWith('/') ? spec : resolveRel(installed, spec);
         let w = toWorkshop(target, covers);
-        if ((!w || !w.declared) && root !== '/opt' && target.startsWith(`${root}/`)) {
+        const renamed = !pyFile && !w?.declared ? renamedSibling(ws, installed, target, spec) : null;
+        if (renamed) { w = { pkg: renamed.pkg, ws: renamed.ws, declared: false }; rememberRenamed(renamed); }
+        if (!renamed && (!w || !w.declared) && root !== '/opt' && target.startsWith(`${root}/`)) {
           const m = target.slice(root.length + 1).match(/^([^/]+)\/(.*)$/);
           if (m) w = { pkg: m[1], ws: path.posix.join('tools', m[1], m[2]), declared: false };
         }
@@ -598,7 +629,7 @@ function checkRow(rowFile, desc) {
           const key = `${ws}|${spec}`;
           if (!seen.has(key)) { seen.add(key); findings.push({ kind: 'missing-relative-import', from: ws, spec, needs: hit, pkg: w.pkg, declared_pkg: w.declared }); }
           // Keep walking the missing file so chains show up.
-          if (own) layAt(hitRoot, w.pkg, rel);
+          if (own && !renamed) layAt(hitRoot, w.pkg, rel);
         }
         if (!/\.(mjs|js|cjs|ts)$/.test(hit)) { readFiles.add(hit); markReached(hit, hitPlace); }
         else queue.push({ ws: hit, from: ws, at: hitPlace });
@@ -751,6 +782,9 @@ function checkRow(rowFile, desc) {
     extra.get(pkg).add(rel);
   }
   for (const pkg of [...extra.keys()].sort()) items.push({ package: pkg, paths: [...extra.get(pkg)], at: `/opt/${pkg}` });
+  for (const [at, packages] of [...renamedMounts].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) {
+    for (const pkg of [...packages.keys()].sort()) items.push({ package: pkg, paths: [...packages.get(pkg)].sort(), at });
+  }
   for (const pkg of [...ownFolders.keys()].sort()) items.push({ package: pkg, paths: [...ownFolders.get(pkg)].sort(), at: `/opt/${MODULES}${selfName}/tools/${pkg}` });
   for (const [root, folders] of [...others].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
     for (const pkg of [...folders.keys()].sort()) items.push({ package: pkg, paths: [...folders.get(pkg)].sort(), at: `${root}/${pkg}` });
