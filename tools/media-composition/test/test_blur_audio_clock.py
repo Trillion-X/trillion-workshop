@@ -57,7 +57,7 @@ def run(command, **kwargs):
 
 def probe(path):
     return json.loads(run(['ffprobe', '-v', 'error', '-show_streams', '-show_frames', '-show_format',
-        '-show_entries', 'format=start_time:stream=index,codec_name,codec_type,sample_fmt,sample_rate,channels,channel_layout,time_base,start_pts,duration_ts:'
+        '-show_entries', 'format=start_time:stream=index,codec_name,codec_type,sample_fmt,sample_rate,channels,channel_layout,time_base,start_pts,duration_ts,avg_frame_rate:'
         'frame=media_type,best_effort_timestamp,best_effort_timestamp_time,nb_samples', '-of', 'json', str(path)], text=True).stdout)
 
 
@@ -94,7 +94,7 @@ class AudioClockTests(unittest.TestCase):
         run(command)
         self.fixture_command = command
 
-    def invoke(self, regions=((0, 8000),), corrupt_encoder=False):
+    def invoke(self, regions=((0, 8000),), corrupt_encoder=False, extra_input=None):
         actual_popen = subprocess.Popen
         def popen(command, *args, **kwargs):
             command = list(command)
@@ -106,7 +106,7 @@ class AudioClockTests(unittest.TestCase):
         with mock.patch.object(self.tool, 'Faces', EmptyFaces), \
                 mock.patch.object(self.tool, 'voices_module', return_value=self.voices), \
                 mock.patch.object(self.tool, 'speech_regions', return_value=list(regions)), \
-                mock.patch.object(sys, 'stdin', io.StringIO(json.dumps({'video': str(self.source), 'out': str(self.output)}))), \
+                mock.patch.object(sys, 'stdin', io.StringIO(json.dumps({'video': str(self.source), 'out': str(self.output), **(extra_input or {})}))), \
                 mock.patch.object(subprocess, 'Popen', side_effect=popen), contextlib.redirect_stdout(response):
             self.tool.main()
         self.result = json.loads(response.getvalue())['result']
@@ -311,6 +311,129 @@ class AudioClockTests(unittest.TestCase):
         self.assertEqual(writer[writer.index('-c:a') + 1], 'copy')
         self.assertNotIn('-af', writer)
         self.assertEqual(self.result['silenced'], 0)
+
+    def copy_fixture(self, video_start=1, audio_start=0, rate='12/1', audio=True, variable=False):
+        from fractions import Fraction
+        self.copy_rate = Fraction(rate)
+        self.source = self.root / 'source.mp4'
+        raw = self.root / 'pictures.rgb'
+        # Six distinguishable pictures let the decoded output prove order as well as its timestamp count.
+        checker = ((np.indices((48, 64)).sum(axis=0) % 2) * 30 - 15)
+        pictures = np.stack([np.repeat((checker + 40 + 30 * index)[:, :, None], 3, axis=2)
+                             for index in range(6)]).astype(np.uint8)
+        raw.write_bytes(pictures.tobytes())
+        command = [FFMPEG, '-v', 'error', '-y', '-copyts', '-itsoffset', str(video_start),
+            '-f', 'rawvideo', '-pixel_format', 'rgb24', '-video_size', '64x48', '-framerate', rate, '-i', str(raw)]
+        if audio:
+            length = max(.5, video_start + float(6 / self.copy_rate) - audio_start)
+            command += ['-itsoffset', str(audio_start), '-f', 'lavfi',
+                '-i', f'sine=frequency=700:sample_rate=48000:duration={length}']
+        command += ['-map', '0:v:0', *(['-map', '1:a:0'] if audio else []),
+            # Reuse the existing layer-source-grid fixture's intermediate timestamp stretch and explicit encoder clock.
+            *(['-vf', "settb=1/12000,setpts='PTS+if(between(N,2,3),500,0)'", '-enc_time_base', '1:12000', '-bf', '0',
+               '-bsf:v', 'setts=duration=1000'] if variable else []),
+            '-fps_mode', 'passthrough', '-c:v', 'libx264', '-crf', '18', '-pix_fmt', 'yuv420p',
+            '-c:a', 'aac', '-movie_timescale', '3000000', str(self.source)]
+        run(command)
+        self.fixture_command = command
+        self.copy_source_bytes = self.source.read_bytes()
+
+    def assert_no_silence_copy_clock(self, unknown_spans=None):
+        from fractions import Fraction
+        before, after = probe(self.source), probe(self.output)
+        def times(info, kind):
+            return [float(frame['best_effort_timestamp_time']) for frame in info['frames'] if frame['media_type'] == kind]
+        def pictures(path):
+            raw = run(['ffmpeg', '-v', 'error', '-i', str(path), '-map', '0:v:0', '-vsync', '0',
+                '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-']).stdout
+            return np.frombuffer(raw, np.uint8).reshape(-1, 48, 64, 3).mean(axis=(1, 2, 3))
+        def packets(path):
+            return json.loads(run(['ffprobe', '-v', 'error', '-select_streams', 'a', '-show_packets',
+                '-show_data_hash', 'sha256', '-show_entries', 'packet=pts_time,dts_time,duration_time,data_hash,side_data_list',
+                '-of', 'json', str(path)], text=True).stdout).get('packets', [])
+        source_times, made_times = times(before, 'video'), times(after, 'video')
+        source_means, made_means = pictures(self.source), pictures(self.output)
+        source_packets, made_packets = packets(self.source), packets(self.output)
+        origin = float(before['format']['start_time'])
+        receipt = {'scope': 'Actual no-speech decision branch, frame-grid owner, raw picture writer and packet copy; '
+            'synthetic speech regions and empty face detections only; no model inference',
+            'source_identity': identity_of_file_bytes(self.source), 'output_identity': identity_of_file_bytes(self.output),
+            'source_probe': before, 'output_probe': after, 'source_audio_packets': source_packets, 'output_audio_packets': made_packets,
+            'source_picture_means': source_means.tolist(), 'output_picture_means': made_means.tolist(),
+            'expected_rate': str(self.copy_rate), 'fixture_command': self.fixture_command, 'commands': self.commands,
+            'result': self.result, 'unknown_spans': unknown_spans}
+        (self.root / 'copy-clock-receipt.json').write_text(json.dumps(receipt, indent=2) + '\n')
+        self.assertEqual(len(source_times), 6, 'The source must actually contain the six intended pictures.')
+        self.assertEqual(len(made_times), 6, 'The copy must not invent or drop pictures before its real starting time.')
+        expected = np.arange(6) / float(self.copy_rate) + source_times[0] - origin
+        np.testing.assert_allclose(made_times, expected, atol=.0000011, rtol=0)
+        self.assertEqual(len(made_means), 6)
+        np.testing.assert_array_equal(np.argmin(abs(made_means[:, None] - source_means[None, :]), axis=1), np.arange(6))
+        stream = next(s for s in after['streams'] if s['codec_type'] == 'video')
+        duration = Fraction(int(stream['duration_ts'])) * Fraction(stream['time_base'])
+        self.assertLessEqual(abs(duration - 6 / self.copy_rate), Fraction(stream['time_base']))
+        self.assertEqual([p['data_hash'] for p in made_packets], [p['data_hash'] for p in source_packets])
+        for old, new in zip(source_packets, made_packets):
+            for key in ('pts_time', 'dts_time'):
+                self.assertAlmostEqual(float(new[key]), float(old[key]) - origin, delta=1 / 48000 + .000001)
+            self.assertEqual(new.get('side_data_list'), old.get('side_data_list'))
+        if source_packets:
+            np.testing.assert_array_equal(decoded(self.output), decoded(self.source))
+        self.assertEqual(self.source.read_bytes(), self.copy_source_bytes)
+        writer = next(c for c in self.commands if '-c:v' in c and 'rawvideo' in c)
+        self.assertEqual(writer[writer.index('-c:a') + 1], 'copy')
+        self.assertNotIn('-af', writer)
+        self.assertEqual(self.result['silenced'], 0)
+        self.assertEqual(self.result['frames'], 6)
+        self.assertEqual(self.result['person_tracks'], 0)
+        if unknown_spans is not None:
+            self.assertEqual(self.result['unknown_spans'], unknown_spans)
+
+    def test_no_silence_audio_before_video_keeps_six_pictures_and_original_sound(self):
+        self.copy_fixture()
+        self.invoke(regions=())
+        self.assert_no_silence_copy_clock()
+
+    def test_no_silence_zero_origin_keeps_the_existing_six_picture_copy(self):
+        self.copy_fixture(video_start=0)
+        self.invoke(regions=())
+        self.assert_no_silence_copy_clock()
+
+    def test_no_silence_common_nonzero_origin_preserves_relative_clocks(self):
+        self.copy_fixture(video_start=3, audio_start=2)
+        self.invoke(regions=())
+        self.assert_no_silence_copy_clock()
+
+    def test_no_silence_fractional_picture_offset_and_rate_remain_exact(self):
+        self.copy_fixture(video_start=1001 / 24000, rate='24000/1001')
+        self.invoke(regions=())
+        self.assert_no_silence_copy_clock()
+
+    def test_no_silence_without_audio_keeps_unknown_spans_on_the_picture_grid(self):
+        self.copy_fixture(audio=False)
+        spans = [[1 / 12, 3 / 12]]
+        self.invoke(regions=(), extra_input={'unknown_spans': spans})
+        self.assert_no_silence_copy_clock(unknown_spans=spans)
+        # The existing unknown-span contract includes the end picture. Keep its relative picture basis unchanged.
+        self.assertEqual(self.result['blurred_spans'], [[.083, .333]])
+
+    def test_no_silence_variable_picture_grid_refuses_before_output(self):
+        self.copy_fixture(video_start=0, variable=True)
+        before = probe(self.source)
+        stamps = [float(f['best_effort_timestamp_time']) for f in before['frames'] if f['media_type'] == 'video']
+        self.assertEqual(len(stamps), 6)
+        self.assertNotEqual(next(s['avg_frame_rate'] for s in before['streams'] if s['codec_type'] == 'video'), '0/0',
+                            'The negative input must have a declared frame rate and independently variable decoded timestamps.')
+        self.assertGreater(max(np.diff(stamps)) - min(np.diff(stamps)), .01,
+                           'The negative input must actually contain a nonconstant picture grid.')
+        with self.assertRaisesRegex(Exception, 'constant-rate frame grid'):
+            self.invoke(regions=())
+        self.assertFalse(self.output.exists())
+        self.assertFalse(list(self.root.glob('mask-audio-*')))
+        self.assertEqual(self.source.read_bytes(), self.copy_source_bytes)
+        (self.root / 'copy-clock-refusal.json').write_text(json.dumps({'fixture_command': self.fixture_command,
+            'source_probe': before, 'actual_nonconstant_grid': True, 'runtime_refused_before_output': True,
+            'source_bytes_unchanged': True}, indent=2) + '\n')
 
     def test_a_lossy_encoder_substitution_cannot_publish_a_failed_clock(self):
         self.fixture(audio_start=0)

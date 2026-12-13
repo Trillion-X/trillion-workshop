@@ -452,9 +452,8 @@ def video_output_clock(grid, audio_rate=None):
         # Raw pictures begin at zero. Preserve their original offset from the second input's untouched audio clock.
         shift = f'{start:.9f}'
         options += ['-bsf:v', f'setts=pts=(PTS*TB+{shift})/TB_OUT:dts=(DTS*TB+{shift})/TB_OUT:duration=DURATION*TB/TB_OUT:time_base=1/{clock_scale}']
-    if audio_rate:
-        # The default millisecond MP4 edit-list clock can move an otherwise exact audio boundary by many samples.
-        options += ['-movie_timescale', str(clock_scale)]
+    # The default millisecond MP4 edit-list clock also rounds an untouched sound/picture offset.
+    options += ['-movie_timescale', str(clock_scale)]
     return start, options
 
 
@@ -708,15 +707,15 @@ def main():
     silenced = joined_stretches([stretch for channel in channel_spans for stretch in channel])
     sound = ['-c:a', 'copy']
     grid = person_tracks.grid if person_tracks else None
-    output_clock = person_tracks.output_clock if person_tracks else []
+    if grid is None:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'read-a-videos-shape' / 'do-work'))
+        from read_videos_shape import probe_frame_grid
+        grid = probe_frame_grid(asked['video'], .001)
+    output_clock = person_tracks.output_clock if person_tracks else video_output_clock(grid)[1]
     clock = None
     if silenced:
         clock = audio_clock(asked['video'], selected_audio)
         sound = silence_audio_options(silenced, clock, voices_module().RATE, channel_spans=channel_spans)
-        if grid is None:
-            sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'read-a-videos-shape' / 'do-work'))
-            from read_videos_shape import probe_frame_grid
-            grid = probe_frame_grid(asked['video'], .001)
         _, output_clock = video_output_clock(grid, clock['rate'])
 
     width, height, fps, seconds = probe(asked['video'])

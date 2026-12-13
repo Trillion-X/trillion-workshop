@@ -1,5 +1,5 @@
 {
-  "_what": "Twenty-seven real finder, current-decision and Pillow masking controls, plus the unchanged real timestamp-gap refusal on the same privacy runtime. Detector and embedding outputs are explicit doubles. This focused native source check does not establish neural accuracy, full repository qualification, independent review or production installation.",
+  "_what": "Twenty-seven existing real finder/current-decision/Pillow controls and all twenty-two actual audio-clock writer controls, including the unchanged real timestamp-gap refusal and six no-silence picture-clock cases. Detector, embedding and speech-region outputs are explicit doubles. This focused native source check does not establish neural accuracy, full repository qualification, independent review or production installation.",
   "steps": [
     {
       "id": "fresh-face",
@@ -17,9 +17,9 @@
         "node",
         "--input-type=module",
         "-e",
-        "import assert from 'node:assert/strict';\nimport {spawnSync} from 'node:child_process';\nimport {join} from 'node:path';\nimport {pythonForTests} from './test-helpers/python-environment.mjs';\nconst python=pythonForTests();\nconst result=spawnSync(python,[\"-B\", \"-m\", \"unittest\", \"-v\", \"test_blur_audio_clock.AudioClockTests.test_timestamp_gap_refuses_before_publishing_a_copy\"],{cwd:join(process.cwd(),'tools/media-composition/test'),env:process.env,encoding:'utf8',timeout:90000,maxBuffer:8*1024*1024});\nprocess.stdout.write(result.stdout??'');process.stderr.write(result.stderr??'');\nif(result.error)throw result.error;\nassert.equal(result.signal,null,'the focused check must finish normally');\nassert.equal(result.status,0,'the actual focused Python check must pass');\nconst report=(result.stdout??'')+'\\n'+(result.stderr??'');\nassert.match(report,/Ran 1 tests? in /);\nassert.match(report,/^OK\\s*$/m);\nassert.doesNotMatch(report,/skipped=/);\nconsole.log(JSON.stringify({kind:'focused-native-privacy-correction',python,tests:1,failed:0,skipped:0,case:\"timestamp-gap-fixture\",model_inference:false,production_media:false}));\n"
+        "import assert from 'node:assert/strict';\nimport {spawnSync} from 'node:child_process';\nimport {join} from 'node:path';\nimport {pythonForTests} from './test-helpers/python-environment.mjs';\nconst python=pythonForTests();\nconst result=spawnSync(python,[\"-B\", \"tools/media-composition/test/test_blur_audio_clock.py\", \"-v\"],{cwd:process.cwd(),env:process.env,encoding:'utf8',timeout:180000,maxBuffer:8*1024*1024});\nprocess.stdout.write(result.stdout??'');process.stderr.write(result.stderr??'');\nif(result.error)throw result.error;\nassert.equal(result.signal,null,'the focused check must finish normally');\nassert.equal(result.status,0,'the actual focused Python check must pass');\nconst report=(result.stdout??'')+'\\n'+(result.stderr??'');\nassert.match(report,/Ran 22 tests? in /);\nassert.match(report,/^OK\\s*$/m);\nassert.doesNotMatch(report,/skipped=/);\nconsole.log(JSON.stringify({kind:'focused-native-privacy-correction',python,tests:22,failed:0,skipped:0,case:\"audio-clock-and-no-silence-copy\",model_inference:false,production_media:false}));\n"
       ],
-      "seconds": 120
+      "seconds": 210
     }
   ]
 }
