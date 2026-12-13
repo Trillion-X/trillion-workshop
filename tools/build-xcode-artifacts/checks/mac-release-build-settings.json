@@ -1,0 +1,19 @@
+{
+  "steps": [
+    {
+      "id": "actual-retained-mac-build-settings-through-native-admission",
+      "run": [
+        "node",
+        "--test",
+        "--test-reporter=spec",
+        "--test-reporter-destination={out}/mac-release-build-settings.log",
+        "tools/build-xcode-artifacts/test/mac-release-build-settings.native.mjs",
+        "tools/build-xcode-artifacts/test/published-mac-release.test.mjs"
+      ],
+      "seconds": 2100,
+      "env": {
+        "TRILLION_MAC_SETTINGS_PROOF": "{out}/mac-release-build-settings-proof.json"
+      }
+    }
+  ]
+}

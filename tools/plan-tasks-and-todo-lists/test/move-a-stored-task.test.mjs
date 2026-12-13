@@ -19,8 +19,8 @@ const original = () => ({ title: 'Original reviewer', status: 'To do', assignees
   sent_at: '2026-12-12T08:00:00Z', priority: 'medium', original_run: 'unchanged-native-run',
   asks: [{ source: 'full-original-crossing', evidence: 'whole source evidence '.repeat(160000) }] });
 
-function account({ task = original(), beforeWrite, afterWrite } = {}) {
-  const rows = new Map([[id, { id, type: 'calendar-task', value: structuredClone(task) }],
+function account({ task = original(), beforeWrite, afterWrite, taskId = id } = {}) {
+  const rows = new Map([[taskId, { id: taskId, type: 'calendar-task', value: structuredClone(task) }],
     [actor, { id: actor, type: 'user', value: { name: 'Actual registered actor', live: { seen_at: '2026-12-12T10:00:00Z' } } }]]);
   const history = [], calls = [];
   let written = 0;
@@ -240,4 +240,41 @@ test('an unknown action or an unbounded move field is refused before any owner i
   assert.throws(() => checkedInput({ ...release, action: 'Release now' }), /action/);
   assert.throws(() => checkedInput({ ...release, check: { big: 'x'.repeat(9000) } }), /check/);
   assert.equal(store.written(), 0);
+});
+
+test('the stored adapter takes and releases a native waiting step without replacing its event envelope', async () => {
+  const event = 'a'.repeat(128) + ':current-copy#review/review:' + 'b'.repeat(64);
+  const taskId = 'record:calendar-task:step-' + event;
+  const value = { ...original(), asks: [{ source: 'original' }], details: { told_as: { source: 'workflow-step-answered', event_id: event } } };
+  const store = account({ task: value, taskId });
+  const take = { ...request, id: taskId, claim_key: 'native-long-step-take' };
+  assert.equal(descriptor.input_schema.properties.id.maxLength, 4096);
+  assert.ok(taskId.length > 200);
+  assert.equal(checkedInput(take).id, taskId);
+  const claimed = await moveStoredTask(take, store.deps);
+  assert.equal(claimed.claimed, true);
+  assert.equal(claimed.task_id, taskId);
+  assert.equal(claimed.original_asks_preserved, true);
+  const released = await moveStoredTask({ ...take, action: 'release', claim_key: 'native-long-step-release', because: 'Return to queue', taken_at: claimed.taken_at }, store.deps);
+  assert.equal(released.moved, true);
+  assert.equal(store.rows.get(taskId).value.status, 'To do');
+  assert.deepEqual(store.rows.get(taskId).value.details, value.details);
+  assert.equal(store.history.length, 2);
+});
+
+test('stored adapter rejects invalid long IDs and the pure owner rejects wrong native envelopes and wrong assignees', async () => {
+  const event = 'a'.repeat(128) + ':review:' + 'b'.repeat(64);
+  const taskId = 'record:calendar-task:step-' + event;
+  const take = { ...request, id: taskId, claim_key: 'native-long-step-refusal' };
+  for (const invalid of ['record:calendar-task:' + 'x'.repeat(230), 'record:calendar-task:step-' + 'x'.repeat(4096), taskId + '\x01']) {
+    assert.throws(() => checkedInput({ ...take, id: invalid }), /id must name/);
+  }
+  for (const extra of [{ details: { told_as: { source: 'workflow-step-answered', event_id: event + 'x' } } },
+    { details: { told_as: { source: 'unrelated', event_id: event } } },
+    { assignees: ['ai:someone-else'], details: { told_as: { source: 'workflow-step-answered', event_id: event } } }]) {
+    const store = account({ taskId, task: { ...original(), asks: [], ...extra } });
+    await assert.rejects(moveStoredTask(take, store.deps), /at most|rule|take/i);
+    assert.equal(store.written(), 0);
+    assert.equal(store.history.length, 0);
+  }
 });

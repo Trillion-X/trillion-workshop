@@ -2353,7 +2353,7 @@ impl AccountFiles {
             let answer = if skip_recent_use {
                 answer
             } else {
-                self.keep_use(tool, input, answer)
+                self.keep_use_fitting(tool, input, answer, Some(fits))
             };
             if tool != "read_file" || fits(&answer) {
                 Ok(answer)

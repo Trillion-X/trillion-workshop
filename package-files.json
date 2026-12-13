@@ -8472,6 +8472,14 @@
     "do-work"
    ],
    "at": "/opt/check-a-commit-in-a-clean-checkout"
+  },
+  {
+   "package": "process-session",
+   "paths": [
+    "do-work/run-owned-process.mjs",
+    "do-work/owned-process-lifetime.mjs"
+   ],
+   "at": "/opt/process-session"
   }
  ],
  "tool:check-a-compiled-packaging-template-against-the-ledger": [],
@@ -12048,6 +12056,66 @@
    "at": "/opt/node_modules/@noble/hashes"
   }
  ],
+ "tool:check-the-work-place-of-a-kept-thing": [
+  {
+   "package": "page-critic",
+   "paths": [
+    "do-work/check-kept-work-place.mjs",
+    "do-work/judge-database-rules.mjs",
+    "do-work/judge-words.mjs",
+    "do-work/read-values-of-a-subject.mjs"
+   ],
+   "at": "/opt/page-critic"
+  },
+  {
+   "package": "records-door",
+   "paths": [
+    "read-data/records-door.mjs",
+    "read-data/byte-pages.mjs",
+    "read-data/settled-write.mjs",
+    "read-data/raw-pieces.mjs",
+    "read-data/large-file.json"
+   ],
+   "at": "/opt/records-door"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data/identity.mjs",
+    "read-data/blake3.mjs"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "package": "live-namespace",
+   "paths": [
+    "do-work/files-stream.mjs",
+    "do-work/build-the-placed-program.mjs",
+    "do-work/vault-reader.mjs",
+    "do-work/audio-only.mjs",
+    "do-work/caller-read-budget.mjs",
+    "do-work/proxies.json",
+    "on-a-computer/send-files-settings.json"
+   ],
+   "at": "/opt/live-namespace"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "paths": [
+    "LICENSE",
+    "package.json",
+    "blake3.js",
+    "blake2.js",
+    "_blake.js",
+    "_md.js",
+    "_u64.js",
+    "utils.js"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
+  }
+ ],
  "tool:check-the-x-connection": [],
  "tool:check-what-a-buyer-paid": [
   {
@@ -15058,6 +15126,14 @@
    "at": "/opt/headless-browser"
   },
   {
+   "package": "content-identity",
+   "paths": [
+    "read-data/blake3.mjs",
+    "read-data/identity.mjs"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
    "package": "live-namespace",
    "paths": [
     "do-work/audio-only.mjs",
@@ -15071,6 +15147,17 @@
    "at": "/opt/live-namespace"
   },
   {
+   "package": "records-door",
+   "paths": [
+    "read-data/byte-pages.mjs",
+    "read-data/large-file.json",
+    "read-data/raw-pieces.mjs",
+    "read-data/records-door.mjs",
+    "read-data/settled-write.mjs"
+   ],
+   "at": "/opt/records-door"
+  },
+  {
    "package": "run-sql-in-my-database",
    "paths": [
     "do-work/run-sql.mjs",
@@ -15081,6 +15168,12 @@
     "what-this-tool-does-and-how-to-run-it.json"
    ],
    "at": "/opt/run-sql-in-my-database"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
   }
  ],
  "tool:cross-techniques-with-a-goal": [],
@@ -29052,7 +29145,8 @@
   {
    "package": "content-identity",
    "paths": [
-    "read-data/blake3.mjs"
+    "read-data/blake3.mjs",
+    "read-data/identity.mjs"
    ],
    "at": "/opt/content-identity"
   },
@@ -29075,6 +29169,17 @@
     "on-a-computer/send-files-settings.json"
    ],
    "at": "/opt/live-namespace"
+  },
+  {
+   "package": "records-door",
+   "paths": [
+    "read-data/byte-pages.mjs",
+    "read-data/large-file.json",
+    "read-data/raw-pieces.mjs",
+    "read-data/records-door.mjs",
+    "read-data/settled-write.mjs"
+   ],
+   "at": "/opt/records-door"
   },
   {
    "packages": [

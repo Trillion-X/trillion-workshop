@@ -556,3 +556,21 @@ credits: 1702}`. The content row is 1.9 MB, over the 1,114,112 bytes the engine 
 other words that name `account_get`, `persona_list`, `style_list` or `chat_list` (answerer instructions of `titles-and-hooks` and
 of workflow:choose-and-package-a-long-video-idea-then-read-where-viewers-leave) still name the old tool ids.
 
+
+A versioned keep projects only a saved version. `keep-a-thing-projects-only-recorded-versions.json`
+(`workflow:keep-a-thing`: `keep`, `recorded` and the record exit edges) prepares a change from the
+requested ref's immutable content and names that read's parent and sequence. The merge owner's
+transaction alone writes its version, ref and projected thing. The keeper verifies that saved
+version before writing requested links; a stale or failed record fails the keep without writing
+`facts.version_pending` or leaving an earlier row change behind. Native version fields, unrelated
+facts, authorship metadata and superseded identities are preserved. A first versioned keep also
+records its version; explicitly nonversioned kinds retain their existing row writer.
+
+This correction accompanies the merge owner's full-content origin guard: replacing an existing
+version names `parent` or `expected`, while an atomic `set` can apply to the head it reads.
+Apply the keeper correction through the existing guarded corrector before enabling the owner
+guard, and verify the native keeper result and installed source identity through the production
+owner. `test/keep-projects-only-recorded-versions.test.mjs` executes the observed SQL and corrected
+SQL against the merge owner's database fixture, including read/write races, failed receipts,
+branch isolation and canonical fields missing from a drifted projection. The observed steps are
+a test fixture, not a competing workflow definition.

@@ -15,6 +15,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const card = JSON.parse(readFileSync(resolve(here, '..', 'what-this-tool-does-and-how-to-run-it.json'), 'utf8'));
 const run = card.records.map(record => record.payload).find(payload => payload?.id === 'tool:run-a-workflow');
 const wf = run.invoke.programs.wf;
+const pinned = JSON.parse(readFileSync(resolve(here, '..', '..', '..', 'pinned-files.json'), 'utf8'));
 const SYSTEMS = ['linux-x86_64', 'macos-aarch64'];
 // The wf commit that records a woken run's work place and tool pins in its wf_runs row (trillion-x PR 71, whose merge holds PR 68).
 const RECORDS_A_WOKEN_RUN_FROM = '1d7cf5cea6ee7e3ce7c44430e948b7c007d4b741';
@@ -22,6 +23,14 @@ const RECORDS_A_WOKEN_RUN_FROM = '1d7cf5cea6ee7e3ce7c44430e948b7c007d4b741';
 test('the card asks the engine to hand a woken run the Workshop tree and the installed store', () => {
   assert.deepEqual(run.invoke.source_tree, { env: 'WF_WORKSHOP_PLACE' });
   assert.deepEqual(run.invoke.installed_store, { env: 'WF_INSTALLED_ARTEFACTS' });
+});
+
+// A program step starts Node inside wf's container. The shared-pin owner injects only the first invoked program (wf),
+// so Node must be an explicit companion. Otherwise a machine's PATH can select a Node whose shared library is outside the
+// declared runtime, as the Mac's Homebrew Node did before any step code ran on Dec 12 2026.
+test('a woken workflow declares the shared pinned Node runtime its program steps start', () => {
+  assert.deepEqual(run.invoke.programs.node, pinned.programs.node,
+    'declare the canonical Node companion so the engine prepares its binary, runtime closure and PATH before starting wf');
 });
 
 test('each system the engine is released for has one pinned wf, and every system pins the same wf commit', () => {

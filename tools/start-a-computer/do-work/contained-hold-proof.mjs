@@ -151,3 +151,41 @@ export async function verifyHold(input, { query, now = Date.now } = {}) {
   return { held: true, row_matches: true, checked_at: new Date(finished).toISOString() };
 }
 
+/** Inspection has no exclusive hold. Prove its snapshot against the same canonical row before each read, never against caller hashes alone. */
+export const SNAPSHOT_PROOF_SQL = `select c.name, c.address, c.os, c.arch, c.libc, c.what_this_is,
+  case when pg_catalog.octet_length(c.runs::text) <= 4194304 then c.runs::text else null end as runs,
+  (select value::text from public.setting where name = 'site') as site
+from public.computer c where c.name = $1`;
+
+export async function verifySnapshot(input, { query, now = Date.now } = {}) {
+  const started = now(), fields = new Set(['operation', 'computer', 'row_identity', 'site_identity', 'credential_name', 'deadline_ms']);
+  if (!object(input) || Object.keys(input).some(key => !fields.has(key)) || input.operation !== 'snapshot' ||
+      typeof input.computer !== 'string' || !NAME.test(input.computer) || typeof input.credential_name !== 'string' || !NAME.test(input.credential_name) ||
+      typeof input.row_identity !== 'string' || !ROW_IDENTITY.test(input.row_identity) ||
+      typeof input.site_identity !== 'string' || !ROW_IDENTITY.test(input.site_identity) ||
+      !Number.isSafeInteger(started) || !Number.isSafeInteger(input.deadline_ms) || typeof query !== 'function') throw refused('input');
+  if (input.deadline_ms <= started) throw refused('expired');
+  if (input.deadline_ms - started > HOLD_PROOF_MS) throw refused('input');
+  const { computer, row_identity: identity, site_identity: siteIdentity, deadline_ms: deadline } = input;
+  let timer, elapsed = false, answer;
+  try {
+    answer = await Promise.race([
+      Promise.resolve().then(() => query(SNAPSHOT_PROOF_SQL, [computer])),
+      new Promise((_, reject) => { timer = setTimeout(() => { elapsed = true; reject(refused('expired')); }, deadline - started); }),
+    ]);
+  } catch { throw refused(elapsed ? 'expired' : 'unavailable'); }
+  finally { clearTimeout(timer); }
+  const checked = now();
+  if (!Number.isSafeInteger(checked) || checked < started || checked >= deadline) throw refused('expired');
+  if (!object(answer) || !Array.isArray(answer.rows) || answer.rows.length !== 1) throw refused('mismatch');
+  const [row] = answer.rows;
+  let observedIdentity;
+  try { observedIdentity = computerIdentity(computerOf(row, computer)); } catch { throw refused('mismatch'); }
+  const site = row.site ?? null;
+  if (observedIdentity !== identity || (site !== null && (typeof site !== 'string' || Buffer.byteLength(site, 'utf8') > ROW_TEXT_BYTES)) ||
+      makeHashCodeHexFromJson(site) !== siteIdentity) throw refused('mismatch');
+  const finished = now();
+  if (!Number.isSafeInteger(finished) || finished < checked || finished >= deadline) throw refused('expired');
+  return { read_only: true, row_matches: true, checked_at: new Date(finished).toISOString() };
+}
+

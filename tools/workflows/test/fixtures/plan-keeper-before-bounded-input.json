@@ -1,0 +1,719 @@
+{
+  "recipe": "workflow:keep-a-plans-checklist-in-files",
+  "definition": {
+    "edges": [
+      {
+        "from": "read",
+        "kind": "always",
+        "to": "hash-plan"
+      },
+      {
+        "from": "hash-plan",
+        "kind": "always",
+        "to": "name-plan"
+      },
+      {
+        "from": "name-plan",
+        "kind": "always",
+        "to": "write-start"
+      },
+      {
+        "from": "write-start",
+        "kind": "always",
+        "to": "write-pieces"
+      },
+      {
+        "from": "write-pieces",
+        "kind": "always",
+        "to": "write"
+      },
+      {
+        "from": "write",
+        "kind": "always",
+        "to": "verify-pieces"
+      },
+      {
+        "from": "verify-pieces",
+        "kind": "always",
+        "to": "verify-file"
+      },
+      {
+        "config": {
+          "$kind": "binding",
+          "select": {
+            "from": "input",
+            "path": "output.rows.0.verified"
+          }
+        },
+        "from": "verify-file",
+        "kind": "on_result",
+        "to": "keep"
+      },
+      {
+        "config": {
+          "$kind": "binding",
+          "select": {
+            "from": "input",
+            "path": "output.rows.0.verified"
+          },
+          "transform": [
+            {
+              "op": "op:core.not"
+            }
+          ]
+        },
+        "from": "verify-file",
+        "kind": "on_result",
+        "to": "file-mismatch"
+      },
+      {
+        "from": "keep",
+        "kind": "always",
+        "to": "read-back"
+      }
+    ],
+    "id": "workflow:keep-a-plans-checklist-in-files",
+    "is_active": true,
+    "kind": "workflow",
+    "name": "Keep a plan checklist in Files",
+    "steps": [
+      {
+        "config": {
+          "context": {
+            "step_id": "read",
+            "title": "Read the plan and its task rows and render the checklist in SQL"
+          },
+          "input": {
+            "credential_name": "trillion_x_pursuits_for_who_runs_it-connection",
+            "params": [
+              {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "plan"
+                }
+              }
+            ],
+            "sql": "with p as (select id, title, head, facts, rtrim(facts->>'tasks', '*') as prefix from things where id = $1::text and kind = 'plan'),\nt as (select c.title, c.status, c.changed_at, c.notes, c.handover, c.evidence, c.blocked_by, c.waiting_on, c.taken_by, c.manual_order, c.id from calendar_tasks c, p where starts_with(c.id, p.prefix)),\nn as (select status, count(*) k from t group by status),\nx as (select '# ' || p.title || E'\\n\\nChecklist rendered from calendar_tasks rows (' || p.prefix || '*) as of the newest row change, ' || to_char((select max(changed_at) from t) at time zone 'America/Chicago', 'YYYY-MM-DD HH12:MI AM') || ' CST. Counts: ' || (select string_agg(status || ' ' || k, '; ' order by case status when 'Done' then 3 when 'In progress' then 1 when 'To do' then 2 else 4 end) from n) || '; total ' || (select count(*) from t) || E'.\\n\\n' ||\n  (select string_agg(case t.status when 'Done' then '- [x] ' else '- [ ] ' end || t.title || ' | ' || t.status || ' | changed ' || to_char(t.changed_at at time zone 'America/Chicago', 'YYYY-MM-DD HH12:MI AM') || ' CST' || case when coalesce(t.notes, '') <> '' then ' | ' || replace(replace(left(t.notes, 160), E'\\n', ' '), '|', '/') else '' end || ' | ' || t.id, E'\\n' order by case t.status when 'Done' then 3 when 'In progress' then 1 when 'To do' then 2 else 4 end, t.manual_order nulls last, t.id) from t) || E'\\n\\n## Full task evidence\\n\\nThe checklist above is a summary. These records retain the full text from the canonical task rows.\\n\\n' || coalesce((select string_agg('### ' || t.title || E'\\n\\nTask: `' || t.id || '`' || E'\\n\\nStatus: ' || t.status || E'\\n\\n' || case when t.blocked_by is not null then 'Blocked by: ' || t.blocked_by::text || E'\\n\\n' else '' end || case when t.waiting_on is not null then 'Waiting on: ' || t.waiting_on || E'\\n\\n' else '' end || case when t.taken_by is not null then 'Taken by: ' || t.taken_by || E'\\n\\n' else '' end || case when coalesce(t.notes,'') <> '' then E'**Notes**\\n\\n' || t.notes || E'\\n\\n' else '' end || case when coalesce(t.handover,'') <> '' then E'**Handover**\\n\\n' || t.handover || E'\\n\\n' else '' end || case when coalesce(t.evidence,'') <> '' then E'**Evidence**\\n\\n' || t.evidence || E'\\n\\n' else '' end, E'\\n---\\n\\n' order by t.id) from t), '') as text\n  from p)\nselect p.title, p.head, coalesce(p.facts->>'file_name', regexp_replace(lower(p.title), '[^a-z0-9]+', '-', 'g') || '.md') as name, x.text || E'\\n' as text, to_char((select max(changed_at) from t) at time zone 'America/Chicago','YYYY-MM-DD') as made_day,\n  jsonb_strip_nulls(jsonb_build_object('file_name', coalesce(p.facts->>'file_name', regexp_replace(lower(p.title), '[^a-z0-9]+', '-', 'g') || '.md'), 'tasks', p.facts->>'tasks', 'rendered_from', 'calendar_tasks rows', 'version_ref', 'main', 'version_parent', p.head)) as facts\nfrom p, x\n"
+          },
+          "name": "tool:run-sql-in-my-database"
+        },
+        "id": "read",
+        "kind": "ask"
+      },
+      {
+        "config": {
+          "context": {
+            "step_id": "hash-plan",
+            "title": "Hash the exact checklist bytes"
+          },
+          "input": {
+            "text": {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "read",
+                "path": "output.rows.0.text"
+              }
+            }
+          },
+          "name": "tool:hash-content-with-blake3"
+        },
+        "id": "hash-plan",
+        "kind": "ask"
+      },
+      {
+        "config": {
+          "context": {
+            "step_id": "name-plan",
+            "title": "Name the immutable plan by its content identity"
+          },
+          "input": {
+            "database": "trillion_x_pursuits_for_who_runs_it",
+            "params": [
+              {
+                "$kind": "binding",
+                "select": {
+                  "from": "steps",
+                  "key": "read",
+                  "path": "output.rows.0.made_day"
+                }
+              },
+              {
+                "$kind": "binding",
+                "select": {
+                  "from": "steps",
+                  "key": "read",
+                  "path": "output.rows.0.name"
+                }
+              },
+              {
+                "$kind": "binding",
+                "select": {
+                  "from": "steps",
+                  "key": "hash-plan",
+                  "path": "output.identity"
+                }
+              },
+              {
+                "$kind": "binding",
+                "select": {
+                  "from": "steps",
+                  "key": "read",
+                  "path": "output.rows.0.text"
+                }
+              }
+            ],
+            "sql": "WITH n AS (SELECT '/' || $1::text || '/' || regexp_replace($2::text, '\\.md$', '') || '-' || substring($3::text from 4 for 8) || '.md' AS name, $3::text AS identity, convert_to($4::text,'UTF8') AS bytes, md5(clock_timestamp()::text || random()::text || $3::text) AS upload_id WHERE $1::text ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND $2::text ~ '^[A-Za-z0-9][A-Za-z0-9._-]*\\.md$' AND $3::text ~ '^1f:[0-9a-f]{64}$') SELECT n.name,n.identity,n.upload_id,octet_length(n.bytes) AS byte_length,(SELECT jsonb_agg(jsonb_build_object('name',n.name,'identity',n.identity,'upload_id',n.upload_id,'offset',o,'length',least(12000,octet_length(n.bytes)-o),'content_base64',replace(encode(substring(n.bytes from o+1 for 12000),'base64'),E'\\n','')) ORDER BY o) FROM generate_series(0,octet_length(n.bytes)-1,12000) o) AS pieces FROM n"
+          },
+          "name": "tool:run-sql-in-my-database"
+        },
+        "id": "name-plan",
+        "kind": "ask"
+      },
+      {
+        "config": {
+          "context": {
+            "step_id": "write-start",
+            "title": "Open one bounded plan upload"
+          },
+          "input": {
+            "call": {
+              "arguments": {
+                "byte_length": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "name-plan",
+                    "path": "output.rows.0.byte_length"
+                  }
+                },
+                "media_type": "text/markdown",
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "name-plan",
+                    "path": "output.rows.0.name"
+                  }
+                },
+                "name_once": true,
+                "upload_id": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "name-plan",
+                    "path": "output.rows.0.upload_id"
+                  }
+                }
+              },
+              "name": "write_file_start"
+            }
+          },
+          "name": "tool:your-files"
+        },
+        "id": "write-start",
+        "kind": "ask"
+      },
+      {
+        "config": {
+          "definition_id": "workflow:keep-a-plans-checklist-in-files:write-one-piece",
+          "item_var": "piece",
+          "parallel": false,
+          "source": {
+            "$kind": "binding",
+            "select": {
+              "from": "steps",
+              "key": "name-plan",
+              "path": "output.rows.0.pieces"
+            }
+          },
+          "tolerate_item_errors": false
+        },
+        "id": "write-pieces",
+        "kind": "loop"
+      },
+      {
+        "config": {
+          "context": {
+            "step_id": "write",
+            "title": "Finish and verify immutable content identity"
+          },
+          "input": {
+            "call": {
+              "arguments": {
+                "identity": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "name-plan",
+                    "path": "output.rows.0.identity"
+                  }
+                },
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "name-plan",
+                    "path": "output.rows.0.name"
+                  }
+                },
+                "upload_id": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "name-plan",
+                    "path": "output.rows.0.upload_id"
+                  }
+                }
+              },
+              "name": "write_file_finish"
+            }
+          },
+          "name": "tool:your-files"
+        },
+        "id": "write",
+        "kind": "ask"
+      },
+      {
+        "config": {
+          "definition_id": "workflow:keep-a-plans-checklist-in-files:verify-one-piece",
+          "item_var": "piece",
+          "parallel": false,
+          "source": {
+            "$kind": "binding",
+            "select": {
+              "from": "steps",
+              "key": "name-plan",
+              "path": "output.rows.0.pieces"
+            }
+          },
+          "tolerate_item_errors": false
+        },
+        "id": "verify-pieces",
+        "kind": "loop"
+      },
+      {
+        "config": {
+          "context": {
+            "step_id": "verify-file",
+            "title": "Refuse a keep unless the exact file bytes and name agree"
+          },
+          "input": {
+            "database": "trillion_x_pursuits_for_who_runs_it",
+            "params": [
+              {
+                "$kind": "binding",
+                "select": {
+                  "from": "steps",
+                  "key": "name-plan",
+                  "path": "output.rows.0.identity"
+                }
+              },
+              {
+                "$kind": "binding",
+                "select": {
+                  "from": "steps",
+                  "key": "write",
+                  "path": "output.result.structuredContent.identity"
+                }
+              },
+              {
+                "$kind": "binding",
+                "select": {
+                  "from": "steps",
+                  "key": "name-plan",
+                  "path": "output.rows.0.byte_length"
+                }
+              },
+              {
+                "$kind": "binding",
+                "select": {
+                  "from": "steps",
+                  "key": "write",
+                  "path": "output.result.structuredContent.byte_length"
+                }
+              },
+              {
+                "$kind": "binding",
+                "select": {
+                  "from": "steps",
+                  "key": "name-plan",
+                  "path": "output.rows.0.name"
+                }
+              },
+              {
+                "$kind": "binding",
+                "select": {
+                  "from": "steps",
+                  "key": "write",
+                  "path": "output.result.structuredContent.name"
+                }
+              },
+              {
+                "$kind": "binding",
+                "select": {
+                  "from": "steps",
+                  "key": "hash-plan",
+                  "path": "output"
+                },
+                "transform": [
+                  {
+                    "args": {
+                      "format": "json"
+                    },
+                    "op": "op:core.stringify"
+                  }
+                ]
+              }
+            ],
+            "sql": "SELECT coalesce(($1::text=$2::text AND $3::bigint=$4::bigint AND $3::bigint=(($7::jsonb)->>'bytes')::bigint AND $5::text=$6::text),false) AS verified"
+          },
+          "name": "tool:run-sql-in-my-database"
+        },
+        "id": "verify-file",
+        "kind": "ask"
+      },
+      {
+        "config": {
+          "definition_id": "workflow:keep-a-thing",
+          "inputs": {
+            "facts": {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "read",
+                "path": "output.rows.0.facts"
+              }
+            },
+            "id": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "plan"
+              }
+            },
+            "identity": {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "write",
+                "path": "output.result.structuredContent.identity"
+              }
+            },
+            "kind": "plan",
+            "made_by": "workflow:keep-a-plans-checklist-in-files",
+            "name": {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "write",
+                "path": "output.result.structuredContent.name"
+              }
+            },
+            "owner": "trillion_x_pursuits",
+            "owner_database": "trillion_x_pursuits_for_who_runs_it",
+            "state": "working",
+            "title": {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "read",
+                "path": "output.rows.0.title"
+              }
+            }
+          }
+        },
+        "id": "keep",
+        "kind": "action"
+      },
+      {
+        "config": {
+          "context": {
+            "step_id": "read-back",
+            "title": "Read the plan thing back: identity and head"
+          },
+          "input": {
+            "credential_name": "trillion_x_pursuits_for_who_runs_it-connection",
+            "params": [
+              {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "plan"
+                }
+              }
+            ],
+            "sql": "select id, identity, head, state, facts->>'file_name' as file_name from things where id = $1::text\n"
+          },
+          "name": "tool:run-sql-in-my-database"
+        },
+        "id": "read-back",
+        "kind": "ask"
+      },
+      {
+        "config": {
+          "error": "Plan Files write and complete readback do not match the exact rendered bytes and name. The existing plan was not advanced."
+        },
+        "id": "file-mismatch",
+        "kind": "fail"
+      }
+    ],
+    "uses": [
+      {
+        "edges": [],
+        "id": "workflow:keep-a-plans-checklist-in-files:write-one-piece",
+        "is_active": true,
+        "kind": "workflow",
+        "name": "Send one bounded piece of the existing plan",
+        "steps": [
+          {
+            "config": {
+              "context": {
+                "step_id": "send",
+                "title": "Send exact bounded bytes"
+              },
+              "input": {
+                "call": {
+                  "arguments": {
+                    "content_base64": {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "loop",
+                        "path": "piece.content_base64"
+                      }
+                    },
+                    "name": {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "loop",
+                        "path": "piece.name"
+                      }
+                    },
+                    "offset": {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "loop",
+                        "path": "piece.offset"
+                      }
+                    },
+                    "upload_id": {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "loop",
+                        "path": "piece.upload_id"
+                      }
+                    }
+                  },
+                  "name": "write_file_piece"
+                }
+              },
+              "name": "tool:your-files"
+            },
+            "id": "send",
+            "kind": "ask"
+          }
+        ],
+        "version": 1
+      },
+      {
+        "edges": [
+          {
+            "from": "read",
+            "kind": "always",
+            "to": "compare"
+          },
+          {
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.rows.0.verified"
+              }
+            },
+            "from": "compare",
+            "kind": "on_result",
+            "to": "pass"
+          },
+          {
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.rows.0.verified"
+              },
+              "transform": [
+                {
+                  "op": "op:core.not"
+                }
+              ]
+            },
+            "from": "compare",
+            "kind": "on_result",
+            "to": "mismatch"
+          }
+        ],
+        "id": "workflow:keep-a-plans-checklist-in-files:verify-one-piece",
+        "is_active": true,
+        "kind": "workflow",
+        "name": "Verify one bounded stored span",
+        "steps": [
+          {
+            "config": {
+              "context": {
+                "step_id": "read",
+                "title": "Read one exact span"
+              },
+              "input": {
+                "call": {
+                  "arguments": {
+                    "length": {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "loop",
+                        "path": "piece.length"
+                      }
+                    },
+                    "name_or_identity": {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "loop",
+                        "path": "piece.identity"
+                      }
+                    },
+                    "offset": {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "loop",
+                        "path": "piece.offset"
+                      }
+                    }
+                  },
+                  "name": "read_file_span"
+                }
+              },
+              "name": "tool:your-files"
+            },
+            "id": "read",
+            "kind": "ask"
+          },
+          {
+            "config": {
+              "context": {
+                "step_id": "compare",
+                "title": "Compare every byte of the span"
+              },
+              "input": {
+                "database": "trillion_x_pursuits_for_who_runs_it",
+                "params": [
+                  {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "loop",
+                      "path": "piece.content_base64"
+                    }
+                  },
+                  {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "steps",
+                      "key": "read",
+                      "path": "output.result.structuredContent.content"
+                    }
+                  },
+                  {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "loop",
+                      "path": "piece.length"
+                    }
+                  },
+                  {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "steps",
+                      "key": "read",
+                      "path": "output.result.structuredContent.bytes_returned"
+                    }
+                  },
+                  {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "loop",
+                      "path": "piece.offset"
+                    }
+                  },
+                  {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "steps",
+                      "key": "read",
+                      "path": "output.result.structuredContent.offset"
+                    }
+                  },
+                  {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "loop",
+                      "path": "piece.identity"
+                    }
+                  },
+                  {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "steps",
+                      "key": "read",
+                      "path": "output.result.structuredContent.identity"
+                    }
+                  }
+                ],
+                "sql": "SELECT coalesce(($1::text=$2::text AND $3::bigint=$4::bigint AND $5::bigint=$6::bigint AND $7::text=$8::text),false) AS verified"
+              },
+              "name": "tool:run-sql-in-my-database"
+            },
+            "id": "compare",
+            "kind": "ask"
+          },
+          {
+            "config": {
+              "value": {
+                "verified": true
+              }
+            },
+            "id": "pass",
+            "kind": "return"
+          },
+          {
+            "config": {
+              "error": "Exact bounded plan readback differs from the original bytes."
+            },
+            "id": "mismatch",
+            "kind": "fail"
+          }
+        ],
+        "version": 1
+      }
+    ],
+    "version": 1
+  },
+  "input_schema": {
+    "properties": {
+      "plan": {
+        "description": "The plan thing id, e.g. thing:trillion_x_pursuits:plan:one-history-for-everything-that-changes; its facts.tasks names the task id prefix ending in *",
+        "pattern": "^thing:",
+        "type": "string"
+      },
+      "request": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "plan"
+    ],
+    "type": "object"
+  },
+  "source": {
+    "from": "Brian via the team lead, Dec 12 2026: plan-sync loop step V6 was skipped all day and needs a workflow every 30 minutes",
+    "note": "First draft was my hand run 1797098147-11084577260000 (workflow:do-a-job-no-workflow-fits-yet), which workflow:turn-a-recorded-path-into-a-workflow drafted as workflow:path:1797098147-11084577260000-workflow_do-a-job-no-workflow-fits-yet. Evidence that nothing fit: wf find keep a plan / keep a thing found keep-a-task-plan-as-one-editable-record, move-a-dated-plan, keep-files-of-a-kind-in-files, keep-the-history-of-anything (none renders a plan checklist from calendar_tasks rows); keep_a_memory_row.py --search found only old agent-memory rows; trillion tools:list found gate-a-pieces-delivery-checklist, record-checklist-gate-changes, plan-my-time (none renders one). The recipe uses tool:run-sql-in-my-database, a small shell step, and workflow:keep-a-thing."
+  }
+}

@@ -9,7 +9,7 @@ export const table = JSON.parse(readFileSync(new URL('routes.json', pages), 'utf
 const shell = readFileSync(new URL('shell.html', pages), 'utf8');
 // What pages say that is not theirs to know comes from settings: {{minutes}} is how long a code works, and the site block (settings.site)
 // says whose sign-in this is: {{name}}, {{cli}}, {{storage_prefix}}, the theme, {{site_mark}} (the mark's picture, or nothing),
-// {{site_head}} (link-preview words, head links) and {{site_look_css}} (the theme's tokens).
+// {{site_head}} (link-preview words, head links), {{site_look_css}} (the theme's tokens) and {{site_policy_note}} (links to its own policies).
 const { settings } = readSettings();
 const { site } = settings;
 
@@ -34,21 +34,28 @@ const headOf = () => [
   ...site.links.map(link => `<link${attribute(link)}/>`),
 ].join('');
 const markOf = () => (site.mark_svg ? `<img class="page-mark" src="${table.assets_path}mark.svg" alt="${escapedText(site.name)}" width="64" height="64" decoding="async"/>` : '');
-const values = {
-  minutes: String(settings.email_code.expires_in_seconds / 60),
-  name: escapedText(site.name), cli: escapedText(site.cli), storage_prefix: escapedText(site.storage_prefix),
-  theme: escapedText(site.theme.data_theme), scheme: escapedText(site.theme.scheme), theme_color: escapedText(site.theme.theme_color),
-  site_mark: markOf(), site_head: headOf(), site_look_css: site.look_css,
-};
-const drawn = text => text.replace(/\{\{(\w+)\}\}/g, (gap, key) => values[key] ?? gap);
-const escaped = escapedText;
-
 // A policy page (routes.json `policy`) is the site's own words, settings.site.policy[name]: a title, a description and sections
-// of heading and body. Each body is paragraphs split by a blank line. A site without those words gets no such page.
+// of heading and body. Each body is paragraphs split by a blank line. A site without those words gets no such page or link.
 const policyOf = name => {
   const policy = site.policy?.[name];
   return policy && typeof policy.title === 'string' && typeof policy.description === 'string' && Array.isArray(policy.sections) ? policy : null;
 };
+const policyNote = () => {
+  const terms = policyOf('terms') ? '<a class="page-prompt-link" href="/terms">Terms</a>' : '';
+  const privacy = policyOf('privacy') ? '<a class="page-prompt-link" href="/privacy">What we keep</a>' : '';
+  if (!terms && !privacy) return '';
+  const words = terms ? `By continuing you agree to the ${terms}${privacy ? ` and ${privacy}` : ''}.` : privacy;
+  return `<p class="page-prompt">${words}</p>`;
+};
+const values = {
+  minutes: String(settings.email_code.expires_in_seconds / 60),
+  name: escapedText(site.name), cli: escapedText(site.cli), storage_prefix: escapedText(site.storage_prefix),
+  theme: escapedText(site.theme.data_theme), scheme: escapedText(site.theme.scheme), theme_color: escapedText(site.theme.theme_color),
+  site_mark: markOf(), site_head: headOf(), site_look_css: site.look_css, site_policy_note: policyNote(),
+};
+const drawn = text => text.replace(/\{\{(\w+)\}\}/g, (gap, key) => values[key] ?? gap);
+const escaped = escapedText;
+
 const policySections = policy => `<section class="page-section"><h1 class="page-heading">${escaped(policy.title)}</h1>${policy.sections.map(({ heading, body }) => `<h2 class="page-item-heading">${escaped(heading)}</h2>${String(body).split(/\n\s*\n/).map(paragraph => `<p class="page-body">${escaped(paragraph.trim())}</p>`).join('')}`).join('')}</section>`
   + '<section class="page-section page-section--fine"><div class="page-actions"><a class="page-action page-action--link" href="/sign-in">Back to sign in</a></div></section>';
 

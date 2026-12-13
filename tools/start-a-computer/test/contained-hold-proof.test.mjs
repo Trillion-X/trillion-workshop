@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { makeHashCodeHexFromJson } from '../../content-identity/read-data/identity.mjs';
 import { holdComputerRow, LOCK_CLASS, OWN_LOGIN, KEEP_OPEN } from '../do-work/hold-a-computer-row.mjs';
-import { computerIdentity, HOLD_PROOF_MS, HOLD_PROOF_SQL, verifyHold } from '../do-work/contained-hold-proof.mjs';
+import { computerIdentity, HOLD_PROOF_MS, HOLD_PROOF_SQL, SNAPSHOT_PROOF_SQL, verifyHold, verifySnapshot } from '../do-work/contained-hold-proof.mjs';
 
 const clock = Date.parse('2026-12-05T23:30:00.000Z');
 const nonce = 'a7'.repeat(32);
@@ -35,6 +35,41 @@ const sqlRow = (value = computer, extra = {}) => ({
 const valid = value => ({ rows: [sqlRow(value)] });
 const proof = (asked = input(), answer = valid()) => verifyHold(asked, { query: async () => answer, now: () => clock });
 const refusal = code => error => error?.code === code && error.safeMessage === error.message && error.cause === undefined;
+
+const snapshotInput = () => ({ operation: 'snapshot', computer: computer.name, row_identity: computerIdentity(computer),
+  site_identity: makeHashCodeHexFromJson(null), credential_name: 'example-management-connection', deadline_ms: clock + 1000 });
+
+test('read-only snapshot proof reads the canonical row and exact site without manufacturing an exclusive hold', async () => {
+  const result = await verifySnapshot(snapshotInput(), { now: () => clock, query: async (sql, params) => {
+    assert.equal(sql, SNAPSHOT_PROOF_SQL); assert.deepEqual(params, [computer.name]);
+    assert.match(sql, /from public\.computer c where c\.name = \$1/);
+    assert.doesNotMatch(sql, /pg_locks|insert|update|delete|advisory_lock/i);
+    return { rows: [sqlRow(computer, { holder_pid: null, holder_query: null })] };
+  } });
+  assert.deepEqual(result, { read_only: true, row_matches: true, checked_at: new Date(clock).toISOString() });
+  assert.equal(Object.hasOwn(result, 'held'), false);
+});
+
+test('caller-consistent forged or stale snapshots and changed site settings do not pass canonical inspection proof', async () => {
+  const forged = structuredClone(computer); forged.runs.units[0].files = [{ path: '/etc/shadow', text: 'caller guess' }];
+  await assert.rejects(verifySnapshot({ ...snapshotInput(), row_identity: computerIdentity(forged) }, { now: () => clock, query: async () => valid() }), /could not be verified/);
+  await assert.rejects(verifySnapshot(snapshotInput(), { now: () => clock, query: async () => valid(forged) }), /could not be verified/);
+  await assert.rejects(verifySnapshot(snapshotInput(), { now: () => clock, query: async () => ({ rows: [sqlRow(computer, { site: 'changed' })] }) }), /could not be verified/);
+  for (const change of [{ holder_nonce: nonce }, { sql: 'select anything' }, { operation: 'hold' }, { site_identity: undefined }]) {
+    let calls = 0;
+    await assert.rejects(verifySnapshot({ ...snapshotInput(), ...change }, { now: () => clock, query: async () => { calls++; return valid(); } }), /unsupported input/);
+    assert.equal(calls, 0);
+  }
+  await assert.rejects(verifyHold(snapshotInput(), { now: () => clock, query: async () => valid() }), /unsupported input/);
+});
+
+test('snapshot proof rejects ambiguous rows, expired observations and database failures without exposing data', async () => {
+  for (const rows of [[], [sqlRow(), sqlRow()]]) await assert.rejects(verifySnapshot(snapshotInput(), { now: () => clock, query: async () => ({ rows }) }), /could not be verified/);
+  await assert.rejects(verifySnapshot({ ...snapshotInput(), deadline_ms: clock }, { now: () => clock, query: () => assert.fail('expired input queried') }), /deadline/);
+  let current = clock;
+  await assert.rejects(verifySnapshot(snapshotInput(), { now: () => current, query: async () => { current += 1000; return valid(); } }), /deadline/);
+  await assert.rejects(verifySnapshot(snapshotInput(), { now: () => clock, query: async () => { throw new Error('private diagnostic'); } }), error => !error.message.includes('private') && error.cause === undefined);
+});
 
 test('the query observes an exclusive current-database canonical lock held by another backend and binds only values', async () => {
   let calls = 0;

@@ -2565,7 +2565,7 @@
         },
         "label": "Move one existing task by its stored identity",
         "job": "Take, release, hand on, finish or otherwise move one existing task without resending its full original evidence through HTTP",
-        "description": "Reads the complete original calendar task and actual actor through this computer's configured SQL owner, then applies one move of task-moves.json in process: action take (the default when action is absent) calls the existing take-a-task rule; every other action (release, hand-on, withdraw, finish, ...) calls the existing change-a-task rule with the move fields because, result, summary, check, assignees, taken_at, continuation and words. The whole-record conditional write and the existing task_changes history (kind = the action) are saved together. A readback must verify the same task before moved or claimed is true. The move rules decide who may do it: for example anyone may release a task held 120 minutes or more, and a refused move writes nothing. Reuse claim_key unchanged after an uncertain reply. This performs no task answer, status override, assignment change or acting-for alias. It requires the person's full computer reach because the existing private SQL reader runs in their OS account. The caller supplies no SQL, connection, reader program, settings path or record bytes.",
+        "description": "Reads the complete original calendar task and actual actor through this computer's configured SQL owner; a hand-on also reads each named recipient with its actual stored record type. It then applies one move of task-moves.json in process: action take (the default when action is absent) calls the existing take-a-task rule; every other action (release, hand-on, withdraw, finish, ...) calls the existing change-a-task rule with the move fields because, result, summary, check, assignees, taken_at, continuation and words. The original task, actor and read recipient records guard one whole-record conditional write and the existing task_changes history (kind = the action), saved together. A readback must verify the same task before moved or claimed is true. The move rules decide who may do it: for example anyone may release a task held 120 minutes or more, and a refused move writes nothing. Reuse claim_key unchanged after an uncertain reply. No task answer, status override or acting-for alias is accepted; hand-on changes assignees only through the existing move rules. It requires the person's full computer reach because the existing private SQL reader runs in their OS account. The caller supplies no SQL, connection, reader program, settings path or record bytes.",
         "uses_tools": [
           "trillion-workshop/run-sql-in-my-database",
           "trillion-workshop/plan-tasks-and-todo-lists"
@@ -2610,8 +2610,12 @@
             "id": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 200,
-              "description": "The exact existing record:calendar-task identity."
+              "maxLength": 4096,
+              "anyOf": [
+                {"maxLength": 200},
+                {"pattern": "^record:calendar-task:step-"}
+              ],
+              "description": "The exact existing record:calendar-task identity. Ordinary IDs remain limited to 200 characters; longer native waiting-step IDs require the original stored event envelope at the pure move owner."
             },
             "claim_key": {
               "type": "string",

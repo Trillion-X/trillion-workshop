@@ -1,0 +1,24 @@
+{
+  "name": "measure-row-change-reads-after-retention-respects-the-recipe-read-guard",
+  "recipe": "workflow:measure-row-change-reads-after-retention",
+  "source_key": "measure_row_change_reads_after_retention_recipe_read_guard",
+  "why": "Keep this existing recipe writer compatible with the required original read guard. Snapshot payloads retain their original exact kept_at; atomic transforms bind the locked row they compute from. Do not refresh a token on an older payload.",
+  "steps": [
+    {
+      "step": "keep-and-stop",
+      "original_step_sha256": "63714b657268a4513cb92bf36c83edd866d1245d00d70cde1eeeab5dfa3d2f86",
+      "corrected_step_sha256": "c047dcd4e1145345f8e0308b37ff6518bddb1f6d514fb5f66c402a3fe3755b72",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "sql"
+          ],
+          "value_before": "WITH added AS (\n INSERT INTO public.statements(source,told,place,change,at,key,detail,meaning)\n SELECT $1,$2,'evidence','added',clock_timestamp(),$2,$3::jsonb,'Row-change reads six hours after first retention'\n WHERE jsonb_typeof($3::jsonb)='array'\n AND $3::jsonb #>> '{0,snapshot,db}'=$4 AND $3::jsonb #>> '{0,snapshot,host}'=$5\n ON CONFLICT (source,told) DO NOTHING RETURNING id),\n found AS (SELECT id FROM added UNION ALL SELECT id FROM public.statements WHERE source=$1 AND told=$2),\n ended AS (\n UPDATE public.workflow_recipes SET wakes=(SELECT jsonb_agg(CASE WHEN w->>'id'=$7 THEN w || '{\"switched_on\":false}'::jsonb ELSE w END ORDER BY n) FROM jsonb_array_elements(wakes) WITH ORDINALITY AS item(w,n))\n WHERE recipe=$6 AND EXISTS (SELECT 1 FROM found) RETURNING recipe)\n SELECT (SELECT id FROM found LIMIT 1) AS evidence_id,(SELECT recipe FROM ended) AS switched_off",
+          "value_after": "WITH added AS (\n INSERT INTO public.statements(source,told,place,change,at,key,detail,meaning)\n SELECT $1,$2,'evidence','added',clock_timestamp(),$2,$3::jsonb,'Row-change reads six hours after first retention'\n WHERE jsonb_typeof($3::jsonb)='array'\n AND $3::jsonb #>> '{0,snapshot,db}'=$4 AND $3::jsonb #>> '{0,snapshot,host}'=$5\n ON CONFLICT (source,told) DO NOTHING RETURNING id),\n found AS (SELECT id FROM added UNION ALL SELECT id FROM public.statements WHERE source=$1 AND told=$2),\n ended AS (\n UPDATE public.workflow_recipes SET kept_at = set_config('recipes.read_kept_at', workflow_recipes.kept_at::text, true)::timestamptz, wakes=(SELECT jsonb_agg(CASE WHEN w->>'id'=$7 THEN w || '{\"switched_on\":false}'::jsonb ELSE w END ORDER BY n) FROM jsonb_array_elements(wakes) WITH ORDINALITY AS item(w,n))\n WHERE recipe=$6 AND EXISTS (SELECT 1 FROM found) RETURNING recipe)\n SELECT (SELECT id FROM found LIMIT 1) AS evidence_id,(SELECT recipe FROM ended) AS switched_off"
+        }
+      ]
+    }
+  ]
+}

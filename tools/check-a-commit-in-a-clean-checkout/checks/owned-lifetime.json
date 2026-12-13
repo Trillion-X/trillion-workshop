@@ -1,0 +1,15 @@
+{
+  "steps": [
+    {
+      "id": "owned-checker-lifetime-regressions",
+      "run": [
+        "sh",
+        "-c",
+        "set -eu\nif /usr/bin/python3 -I -S -B \"$HOME/dev/ai-command-center/.claude/hooks/native-heavy-work.py\" --timeout-seconds 180 --admission-timeout-seconds 900 -- node --test --test-concurrency=1 tools/check-a-commit-in-a-clean-checkout/test/check-a-commit.test.mjs > \"$1\" 2>&1; then\n  cat \"$1\"\nelse\n  check_status=$?\n  cat \"$1\"\n  exit \"$check_status\"\nfi\n",
+        "owned-checker-lifetime-check",
+        "{out}/owned-checker-lifetime.log"
+      ],
+      "seconds": 1200
+    }
+  ]
+}

@@ -1245,26 +1245,65 @@ export function readEngineScope(scope, internal = false) {
   return scope;
 }
 
-const outsideEngine = ['prepare', 'site', 'owned_folders', 'files', 'script', 'switch_check_command'];
+/** Discovery is a separate read-only request. Mutating callers always use readEngineScope. */
+export function readEngineInspectionScope(scope, internal = false) {
+  if (scope && Object.hasOwn(scope, 'incumbent')) return readEngineScope(scope, internal);
+  if (!exactKeys(scope, internal ? ['kind', 'unit', 'rollback'] : ['kind', 'unit']) ||
+      scope.kind !== 'engine-slot' || typeof scope.unit !== 'string' || !service.test(scope.unit)) {
+    throw refused('engine inspection needs one declared unit; an optional incumbent must include its exact PID and invocation.');
+  }
+  if (internal) pinnedEngineSource(scope.rollback);
+  return scope;
+}
 
-function selectedEngine(row, scope) {
+const outsideEngine = ['prepare', 'site', 'owned_folders', 'script'];
+const allRunningCheck = `curl -s -m 5 http://{listen}/readyz | grep -q '\"all_running\":true'`;
+
+function engineReadinessSeconds(unit) {
+  const health = unit.health?.wait_seconds === undefined ? 60 : unit.health.wait_seconds;
+  const switched = unit.switch_check_command === allRunningCheck ? (unit.switch_check_seconds === undefined ? 60 : unit.switch_check_seconds) : 0;
+  // The held upgrade has one bounded readiness budget: positive integer seconds, at most five minutes in total.
+  if (!Number.isSafeInteger(health) || health < 1 || health > 300 ||
+      !Number.isSafeInteger(switched) || switched < 0 || (unit.switch_check_command === allRunningCheck && switched < 1) || health + switched > 300) {
+    throw refused('the engine readiness budget needs positive integer seconds and may not exceed 300 seconds in total.');
+  }
+  return health + switched;
+}
+
+function engineMetadata(unit) {
+  if (unit.files !== undefined && (!Array.isArray(unit.files) || unit.files.some(file =>
+    !exactKeys(file, ['path', 'text']) || typeof file.path !== 'string' || !file.path.startsWith('/') || /[\0\r\n]/.test(file.path) || typeof file.text !== 'string'))) {
+    throw refused('the engine scope can preserve only plain owned text files, without hooks or credential reads.');
+  }
+  // This one existing readiness contract is interpreted as JSON below; the row's shell text is never executed.
+  if (unit.switch_check_command !== undefined && unit.switch_check_command !== allRunningCheck) {
+    throw refused('the engine scope accepts only its fixed all_running readiness check, not a custom switch command.');
+  }
+  engineReadinessSeconds(unit);
+}
+
+function selectedEngine(row, scope, { inspection = false } = {}) {
   const actual = row?.runs?.units;
   const selected = Array.isArray(actual) ? actual.filter(unit => unit.unit === scope.unit) : [];
   const engine = selected[0];
   if (selected.length !== 1 || engine.template !== ENGINE_TEMPLATE || !engine.slots || Object.keys(engine.slots).length !== 2 ||
       outsideEngine.some(key => Object.hasOwn(engine, key))) {
-    throw refused('the engine scope needs one two-slot engine without a program prepare, owned files or custom switch commands.');
+    throw refused('the engine scope needs one two-slot engine without a program prepare, site, owned folders or script.');
   }
+  engineMetadata(engine);
   const effective = withSlots({ units: [engine] }).units;
   const all = withSlots({ units: actual }).units;
   const source = pinnedEngineSource(engine.source);
   for (const slot of effective) {
+    engineMetadata(slot);
     if (slot.template !== ENGINE_TEMPLATE || outsideEngine.some(key => Object.hasOwn(slot, key)) || !isDeepStrictEqual(slot.parts, engine.parts) ||
+        !isDeepStrictEqual(slot.files, engine.files) || slot.switch_check_command !== engine.switch_check_command ||
         !isDeepStrictEqual(slot.source, source) || all.filter(other => other.unit === slot.unit).length !== 1 ||
         !/^127\.0\.0\.1:[1-9][0-9]{0,4}$/.test(slot.health_listen ?? '')) throw refused('the engine scope needs unique slots with the same release pin and their own loopback readiness addresses.');
     sourceOf(slot);
   }
-  if (effective[0].health_listen === effective[1].health_listen || !effective.some(slot => slot.unit === scope.incumbent.unit)) {
+  if (effective[0].health_listen === effective[1].health_listen ||
+      (scope.incumbent ? !effective.some(slot => slot.unit === scope.incumbent.unit) : !inspection)) {
     throw refused('the scope does not name the incumbent of two distinct engine slots.');
   }
   return { engine, effective, source };
@@ -1273,8 +1312,8 @@ function selectedEngine(row, scope) {
 const engineDoorSitePointers = { app_host: '/app_host', site_host: '/site_host', server_name: '/name', command_word: '/cli' };
 
 /** The selected engine may read door labels from the exact file the owner row binds to the `site` setting, nowhere else. */
-export function engineScopeSiteFile(row, scope) {
-  const { engine } = selectedEngine(row, scope);
+export function engineScopeSiteFile(row, scope, options) {
+  const { engine } = selectedEngine(row, scope, options);
   if (engine.parts === undefined) return undefined;
   if (engine.parts === null || typeof engine.parts !== 'object' || Array.isArray(engine.parts)) throw refused('engine site parts must be an object.');
   const readsWorkshop = part => Boolean(part) && typeof part === 'object' && Object.hasOwn(part, 'workshop_file');
@@ -1489,11 +1528,13 @@ async function applyAdmittedScopedEngine(request, run, wait, mark) {
       }
     },
     ready: async () => {
+      const seconds = engineReadinessSeconds(candidate);
       await commandPasses(machine, `curl --fail --silent --max-time 5 ${q(`http://${candidate.health_listen}/readyz`)}`, {
         run: async (target, command) => {
           const body = JSON.parse(await run(target, command));
-          if (body.release_commit !== candidate.source.commit || body.draining !== false) throw refused('the candidate readiness response did not prove the requested release.');
-        }, wait, tries: Math.max(1, Math.ceil((candidate.health?.wait_seconds ?? 60) / 5)),
+          if (body.release_commit !== candidate.source.commit || body.draining !== false ||
+              (candidate.switch_check_command === allRunningCheck && body.all_running !== true)) throw refused('the candidate readiness response did not prove the requested release and readiness contract.');
+        }, wait, tries: Math.max(1, Math.ceil(seconds / 5)),
       }, `${candidate.unit} readiness`);
       running = await final(candidate, false);
       await final(incumbent, true, incumbentProof);
@@ -1711,7 +1752,7 @@ function recordsOf(records, n) {
 }
 
 /** A request read from its file, each of its paths resolved against the file's own folder. */
-export function readRequest(file) {
+export function readRequest(file, { inspection = false } = {}) {
   const request = JSON.parse(readFileSync(absolute(file, 'REQUEST_FILE'), 'utf8')), here = dirname(file);
   const resolveIn = (holder, key) => { if (holder && typeof holder[key] === 'string') holder[key] = resolvePath(here, holder[key]); };
   resolveIn(request, 'lease_file');
@@ -1719,7 +1760,7 @@ export function readRequest(file) {
   // The computer's row may be its own file (`computer_row_file`): the row is that file's JSON, read here.
   let rowHere = here;
   const scoped = Object.hasOwn(request, 'scope');
-  if (scoped) readEngineScope(request.scope, true);
+  if (scoped) (inspection ? readEngineInspectionScope : readEngineScope)(request.scope, true);
   if (typeof request.computer_row_file === 'string') {
     const rowFile = resolvePath(here, request.computer_row_file);
     request.computer_row = JSON.parse(readFileSync(rowFile, 'utf8'));
@@ -1731,7 +1772,7 @@ export function readRequest(file) {
   // that pointer of the file's JSON (pointer "" or none: the whole file), read relative to the computer row's file, or
   // `{ workshop_file, pointer }`, read from a JSON file under tools/ of the Workshop this program runs from (the commit the apply
   // renders). The tool names no setting and no field: which value goes where is the person's.
-  const scopeSiteFile = scoped ? engineScopeSiteFile(request.computer_row, request.scope) : undefined;
+  const scopeSiteFile = scoped ? engineScopeSiteFile(request.computer_row, request.scope, { inspection }) : undefined;
   let ownerSite;
   if (scopeSiteFile) {
     const source = resolvePath(realpathSync(rowHere), scopeSiteFile);

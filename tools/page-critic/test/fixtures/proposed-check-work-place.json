@@ -1,0 +1,33 @@
+{
+  "config": {
+    "context": {
+      "step_id": "check-work-place",
+      "title": "Check the kept thing was not made in the Workshop or a source repository, and was made in its own project"
+    },
+    "input": {
+      "database": {
+        "$kind": "binding",
+        "select": {
+          "from": "input",
+          "path": "owner_database"
+        }
+      },
+      "id": {
+        "$kind": "binding",
+        "select": {
+          "from": "input",
+          "path": "id"
+        }
+      },
+      "rules_in": "trillion_x_pursuits_for_who_runs_it",
+      "rules": [
+        "grade_rule:no-work-runs-in-the-workshop-or-a-source-repository",
+        "grade_rule:each-piece-of-work-has-its-own-project-place"
+      ]
+    },
+    "name": "tool:check-the-work-place-of-a-kept-thing"
+  },
+  "id": "check-work-place",
+  "kind": "ask"
+}
+

@@ -1,0 +1,15 @@
+{
+  "steps": [
+    {
+      "id": "check-woken-workflow-program-declarations",
+      "run": [
+        "node",
+        "--test",
+        "--test-reporter=tap",
+        "--test-reporter-destination={out}/woken-workflow-program-declarations.tap",
+        "tools/workflows/test/the-card-pins-the-wf-a-woken-run-needs.test.mjs"
+      ],
+      "seconds": 60
+    }
+  ]
+}
