@@ -603,13 +603,26 @@ function programReferencesOf(desc, covers) {
         : specifier.startsWith('/') ? path.posix.normalize(specifier)
         : ownRelative && relativeInside(ownRelative) ? `${OWN_ROOT()}/${ownRelative}` : null;
       if (!target) continue;
-      for (const suffix of ['', '.mjs', '.js', '.ts', '.cjs', '/index.mjs', '/index.js', '/index.ts']) {
+      // Node's file-mode ESM loader does not try extensions or directory
+      // indexes for relative/absolute imports. Packing a plausible neighbor
+      // is not proof that Node will execute it. Require lookups stay deferred.
+      const suffixes = request.how === 'require' ? ['', '.js', '/index.js'] : [''];
+      let resolved = false;
+      for (const suffix of suffixes) {
         const candidate = target + suffix;
         const mapped = toWorkshop(candidate, covers);
         if (mapped?.declared && fileSet.has(mapped.ws) && isCode(mapped.ws)) {
           (deferredModule || request.how === 'dynamic' || request.how === 'require' ? deferredModules : pending).push(candidate);
+          resolved = true;
           break;
         }
+      }
+      if (!resolved) {
+        // Preserve the exact unresolved source request for runtime resolution.
+        // An exact mounted data module needs no source-program walk.
+        const mapped = toWorkshop(target, covers);
+        if (!mapped?.declared || !fileSet.has(mapped.ws))
+          refs.push({ source: source.ws, name: null, how: request.how, start: request.start, end: request.end, specifier: request.specifier, deferred: 'module-address-not-proven' });
       }
     }
   }
