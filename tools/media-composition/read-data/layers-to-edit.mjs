@@ -92,8 +92,13 @@ export function picturesToEdit(pictures = [], { frameWidth }) {
 }
 
 /** The edit fields for a whole set of layers, merged over `edl` (its other sound and picture choices are kept).
- *  `loudness` (LUFS, e.g. -14) evens out the loudness of the finished video. */
-export function layersToEdit({ sounds = [], pictures = [], loudness } = {}, { frameWidth, edl = {} } = {}) {
+ *  `loudness` (LUFS, e.g. -14) evens out the loudness of the finished video.
+ *  Optional `truePeak` (dBTP) sets the existing encoded-master peak gate; a peak needs a loudness target. */
+export function layersToEdit({ sounds = [], pictures = [], loudness, truePeak } = {}, { frameWidth, edl = {} } = {}) {
+  if (truePeak !== undefined) {
+    if (!finite(truePeak) || truePeak <= -9 || truePeak >= 0) throw new Error('True peak must be a finite number greater than -9 and less than 0 (dBTP).');
+    if (!finite(loudness) || loudness < -40 || loudness > -5) throw new Error('True peak requires a loudness target from -40 to -5 (LUFS).');
+  }
   const fields = {};
   if (sounds.length) fields.audio_graph = { ...(edl.audio_graph ?? {}), narration: [...(edl.audio_graph?.narration ?? []), ...soundsToEdit(sounds)] };
   if (pictures.length) {
@@ -103,6 +108,7 @@ export function layersToEdit({ sounds = [], pictures = [], loudness } = {}, { fr
   }
   // Measured once, then one gain over the whole program (video-compose master_loudnorm_linear): the single-pass loudnorm left every lay preview 2.6 to 3.9 LU under its target, which the encoded-master check refused (space-and-editing T11, Dec 9 2026).
   if (finite(loudness)) { fields.master_loudnorm = loudness; fields.master_loudnorm_linear = true; }
+  if (truePeak !== undefined) fields.master_true_peak_dbfs = truePeak;
   return fields;
 }
 

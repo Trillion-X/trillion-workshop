@@ -3,7 +3,7 @@
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -26,7 +26,20 @@ test('layers become the render engine\'s own sound placements and picture overla
   assert.deepEqual(fields.image_overlays, [{ layer_order: 0, start: 0, end: 3, width: 384, x: 'W*1-w/2', y: 'H*0-h/2', opacity: 0.8, image_path: C }]);
   assert.deepEqual(fields.video_overlays, [{ layer_order: 1, start: 2, end: 6, width: 672, x: 'W*0.5-w/2', y: 'H*0.5-h/2', opacity: 1, source_path: A, in: 5, out: 9 }]);
   assert.equal(fields.master_loudnorm, -14);
+  assert.equal(Object.hasOwn(fields, 'master_true_peak_dbfs'), false, 'legacy callers retain the compositor default');
   assert.deepEqual(layersToEdit({}, { frameWidth: 1920 }), {}, 'no layers add nothing');
+});
+
+test('a declared true peak goes through the existing master contract and invalid values fail', () => {
+  const fields = layersToEdit({ sounds: [{ file: A, start: 0 }], loudness: -16, truePeak: -2 }, { frameWidth: 320 });
+  assert.equal(fields.master_loudnorm, -16);
+  assert.equal(fields.master_loudnorm_linear, true);
+  assert.equal(fields.master_true_peak_dbfs, -2);
+  for (const peak of [-9, 0, 1, -10, NaN, '-2', null]) {
+    assert.throws(() => layersToEdit({ loudness: -16, truePeak: peak }), /True peak must be/);
+  }
+  assert.throws(() => layersToEdit({ truePeak: -2 }), /requires a loudness target/);
+  assert.throws(() => layersToEdit({ loudness: -41, truePeak: -2 }), /requires a loudness target/);
 });
 
 test('unusable layers are refused with every reason, and only file identities are laid over a video', () => {
@@ -65,6 +78,31 @@ test('the layering job renders sounds and pictures over a real video', { timeout
     // The logo sits in the top-right corner: a pixel there is red.
     const pixel = execFileSync('ffmpeg', ['-v', 'error', '-ss', '1', '-i', at('layered.mp4'), '-frames:v', '1', '-vf', 'crop=2:2:300:4', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-']);
     assert.ok(pixel[0] > 200 && pixel[1] < 60 && pixel[2] < 60, `expected red, got ${[...pixel]}`);
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+});
+
+test('the sound layering CLI forwards an explicit master true-peak ceiling and verifies the encoded sound', { timeout: 120_000 }, () => {
+  const work = tempFolder(join(tmpdir(), 'layers-peak-'));
+  try {
+    const at = name => join(work, name);
+    const ff = (...args) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
+    ff('-f', 'lavfi', '-i', 'testsrc=duration=6:size=320x240:rate=24', '-f', 'lavfi', '-i', 'sine=frequency=300:duration=6', '-shortest', at('base.mp4'));
+    ff('-f', 'lavfi', '-i', 'sine=frequency=880:duration=6', at('music.wav'));
+    const args = [join(root, 'do-work/layer-over-video.mjs'), '--video', at('base.mp4'), '--sounds',
+      JSON.stringify([{ file: at('music.wav'), start: 0, volume: 0.5, duck: true }]), '--output', at('layered.mp4')];
+    assert.throws(() => execFileSync(process.execPath, [...args, '--true-peak', '-2'], { encoding: 'utf8' }), /requires a loudness target/);
+    const out = execFileSync(process.execPath, [...args, '--loudness', '-16', '--true-peak', '-2'], { encoding: 'utf8' }).trim().split('\n').at(-1);
+    const result = JSON.parse(out).result;
+    assert.equal(result.has_audio, true);
+    assert.ok(Math.abs(result.duration_seconds - result.expected_duration_seconds) < 0.3, out);
+    // Independent meter reads the encoded output, not the requested values.
+    const { stderr, status } = spawnSync('ffmpeg', ['-hide_banner', '-i', at('layered.mp4'), '-vn', '-af', 'loudnorm=I=-16:TP=-2:LRA=11:print_format=json', '-f', 'null', '-'], { encoding: 'utf8' });
+    assert.equal(status, 0, stderr);
+    const meter = JSON.parse(stderr.slice(stderr.lastIndexOf('{'), stderr.lastIndexOf('}') + 1));
+    assert.ok(Number.isFinite(Number(meter.input_i)) && Math.abs(Number(meter.input_i) + 16) <= 1, JSON.stringify(meter));
+    assert.ok(Number.isFinite(Number(meter.input_tp)) && Number(meter.input_tp) <= -2, JSON.stringify(meter));
   } finally {
     rmSync(work, { recursive: true, force: true });
   }

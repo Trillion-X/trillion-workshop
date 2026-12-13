@@ -6094,7 +6094,7 @@
     "label": "Mix sounds under a video",
     "status": "active",
     "job": "Lay music, voice-overs and sound effects under a video at chosen times, each trimmed, with its own volume and fades, music lowering itself under speech",
-    "description": "Plays each sound from `start` seconds into the video, trimmed to `from`..`to` of its file, at its volume with fades; a sound with duck drops while the video's speech or a voice-over is heard. Optionally evens out the whole video's loudness (loudness_lufs, -14 suits most sites). Saves the new video in your files.",
+    "description": "Plays each sound from `start` seconds into the video, trimmed to `from`..`to` of its file, at its volume with fades; a sound with duck drops while the video's speech or a voice-over is heard. Optionally evens out the whole video's loudness (loudness_lufs, -14 suits most sites) and enforces a declared true_peak_dbtp on the encoded master. Saves the new video in your files.",
     "input_schema": {
      "type": "object",
      "required": [
@@ -6177,6 +6177,12 @@
        "minimum": -40,
        "maximum": -5,
        "description": "Even out the finished video's loudness to this level (-14 suits most sites)"
+      },
+      "true_peak_dbtp": {
+       "type": "number",
+       "exclusiveMinimum": -9,
+       "exclusiveMaximum": 0,
+       "description": "Maximum true peak of the encoded master in dBTP, for example -2. Requires loudness_lufs. Omit to retain the existing compositor default."
       }
      }
     },
@@ -6386,6 +6392,13 @@
       "--loudness",
       {
        "from": "loudness_lufs",
+       "otherwise": {
+        "const": ""
+       }
+      },
+      "--true-peak",
+      {
+       "from": "true_peak_dbtp",
        "otherwise": {
         "const": ""
        }
