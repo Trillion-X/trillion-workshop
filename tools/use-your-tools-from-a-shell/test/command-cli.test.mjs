@@ -103,6 +103,11 @@ test('each task command is one read or one move, with the input its Workshop tas
   assert.ok(listed.read.tasks.statuses.includes('To do'), 'a listing by state reads the words that state is written with');
   assert.deepEqual(call(['take-a-task']).input, { as: me.ai_id });
   assert.deepEqual(call(['take-a-task', task, '--only-mine']).input, { as: me.ai_id, id: task, only_mine: true });
+  const ofOneGiver = call(['take-a-task', '--from', 'workflow:pull-in-a-creator']);
+  assert.deepEqual(ofOneGiver.input, { as: me.ai_id }, 'the giver narrows what is read, not what the take is told');
+  assert.deepEqual(ofOneGiver.read.tasks.matching, [{ sent_by: { in: ['workflow:pull-in-a-creator'] } }, { 'source.ref': { in: ['workflow:pull-in-a-creator'] } }],
+    'a take of whatever is next with --from reads only the tasks that giver sent or that producer made');
+  assert.equal(call(['take-a-task']).read.tasks.matching, undefined, 'without --from every task a take may move is read');
   assert.deepEqual(call(['finish-a-task', task, 'done.', 'All', 'green.']), { call: 'finish', input: { as: me.ai_id, id: task, action: 'finish', result: 'done. All green.', summary: 'done. All green.' }, read: { ids: [] } });
   const planned = join(home(), 'acceptance.json');
   writeFileSync(planned, JSON.stringify({ outcome: 'Done', target: { type: 'calendar-task', id: task }, rules: [] }));
@@ -1170,4 +1175,24 @@ test('login for this computer\'s own engine, named, says so when it is not runni
   const seams = { store: { read: () => null, where: 'none' }, grants: grantsKept(null), state: stateOf({ home: home() }), open: openAndReturn(opened), env: {}, agentSocket: () => null, localDoor: () => `http://127.0.0.1:${port}/mcp`, computerName: 'Mac', model: null, wait: noWait };
   await assert.rejects(main(['sign-in', '--origin', `http://127.0.0.1:${port}`], seams), error => error.message === settings.words.not_running);
   assert.equal(opened.length, 0);
+});
+
+test('take-a-task --from takes the next task of one list a workflow made (its source) or one giver sent, even when another sent a more urgent waiting task', async () => {
+  const made = { kind: 'workflow', ref: 'workflow:pull-in-a-creator' };
+  const store = recordStore([
+    ['record:calendar-task:a-other', 'calendar-task', { title: 'Other work', status: 'To do', priority: 'urgent', assignees: [], sent_by: 'workflow:other', sent_at: '2026-11-15T19:00:00.000Z' }],
+    ['record:calendar-task:a-other-made', 'calendar-task', { title: 'Other list', status: 'To do', priority: 'urgent', assignees: [], sent_by: null, source: { kind: 'workflow', ref: 'workflow:other' }, sent_at: '2026-11-15T19:00:00.000Z' }],
+    ['record:calendar-task:pull-2', 'calendar-task', { title: 'Pull two', status: 'To do', priority: 'low', assignees: [], sent_by: null, source: made, sent_at: '2026-11-15T19:00:00.002Z' }],
+    ['record:calendar-task:pull-1', 'calendar-task', { title: 'Pull one', status: 'To do', priority: 'low', assignees: [], sent_by: null, source: made, sent_at: '2026-11-15T19:00:00.001Z' }],
+    ['record:calendar-task:pull-3', 'calendar-task', { title: 'Pull three', status: 'To do', priority: 'low', assignees: [], sent_by: 'workflow:pull-in-a-creator', sent_at: '2026-11-15T19:00:00.003Z' }],
+  ]);
+  const fake = await fakeDoor({ ops: taskDoorOps(store) });
+  try {
+    const seams = () => seamsFor(home(), { localDoor: () => fake.mcp });
+    assert.match(await main(['take-a-task', '--from', 'workflow:pull-in-a-creator'], seams()), /^Took record:calendar-task:pull-1\./, 'the first of the list by its order');
+    assert.equal(store.get('record:calendar-task:a-other').status, 'To do', 'the other giver\'s urgent task is left waiting');
+    assert.match(await main(['take-a-task', '--from', 'workflow:pull-in-a-creator', '--as', 'ai:lane-b'], seams()), /^Took record:calendar-task:pull-2\./);
+    assert.match(await main(['take-a-task', '--from', 'workflow:pull-in-a-creator', '--as', 'ai:lane-b'], seams()), /^Took record:calendar-task:pull-3\./, 'a task that giver sent is of the list too');
+    assert.equal(store.get('record:calendar-task:a-other-made').status, 'To do', 'another workflow\'s list is left waiting');
+  } finally { await fake.close(); }
 });
