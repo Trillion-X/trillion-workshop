@@ -95,7 +95,9 @@ platform :mac do
       keep.call
       File.open(entry[:stdout_path], 'wb') do |out_file|
         File.open(entry[:stderr_path], 'wb') do |err_file|
-          Open3.popen3(*arguments) do |input, output, error, waiter|
+          # Ruby treats a sole string as a command line. The executable/argv0
+          # form preserves the actual program path even when it contains spaces.
+          Open3.popen3([arguments.fetch(0), arguments.fetch(0)], *arguments.drop(1)) do |input, output, error, waiter|
             input.close
             entry[:pid] = waiter.pid
             streams = { output => [out_file, :stdout_bytes], error => [err_file, :stderr_bytes] }
