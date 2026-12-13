@@ -1,0 +1,47 @@
+{
+  "drafted_from": "Existing computer-row make/plan/hold/CAS/apply owner, Better Auth teamMember/organization member owners, the actual declared-file renderer and signed HTTP staging tests. All examples are synthetic.",
+  "start_here": "Use the original claimed computer-change workflow to stage the real client's existing database and actual signed-in owner's team, preserve existing access, verify it on the running product, then activate the same binding.",
+  "lists": [],
+  "no_lists_because": "The original computer row, workflow and calendar tasks retain all coordination; Better Auth retains all users, sessions and membership.",
+  "workflows": [
+    "workflow:change-a-computer-row"
+  ],
+  "tools": [
+    "tool:apply-a-native-review-client-access",
+    "tool:apply-a-native-review-configuration",
+    "tool:read-an-original-workflow-context",
+    "tool:answer-an-original-workflow-step",
+    "tool:move-a-stored-task"
+  ],
+  "instructions": [
+    "1. Read the newest production owner handover, computer row and original workflow. Place the reviewed staging-capable player source through the existing source owner first and obtain its actual installed readback. Do not combine source, policy, sender or identity edits with this operation. Use the existing fixed inspect-host operation to observe the actual wf build; never infer expected_host_commit from a declared pin. Preserve uncertain prior operations and reconcile their original keys.",
+    "2. The normal admitted person signs in through the existing secure browser route and opens /teams. Read an existing organization and its actual team membership, or use that normal UI once to create their organization/default team when none exists. Reconcile an unknown creation before any repeat. No AI access-token substitute, guessed team, everyone grant, extra invite, fabricated user or direct database membership write is admitted. Record only metadata, never credentials, cookies, one-time codes or session tokens.",
+    "3. Name the existing client/database association, actual user id and team id, current player and sign-in units with their exact source pins, and the actual authorized holder of the declared sign-in store. The adapter derives the credential name and configured team claim from that source-bound owner. It reads canonical client metadata and checks verified email, current unexpired session, organization ownership and real teamMember rows through the installed SQL tool with tls=verify-full. Historical unscoped review feedback refuses staging; preserve it through its original owner before continuing.",
+    "4. With phase stage, make adds one client-access.json next to the player's existing owned faces configuration and appends only --staged-client-access. It keeps the full old pass-admit list. The existing row owner guards routing and the complete runs preimage. Plan and differences use the exact made bytes. Follow the original workflow's accepted make, plan, current booking and actual window owner before its apply. A stale accepted make must be corrected through the legitimate guarded original correction owner, retaining historical answers and generated descendant task claims. Do not call a new independent apply or reset old answers.",
+    "5. The stage apply is an intermediate result, not completion of the original access outcome. Keep its full owner receipt and actual deployed source on the original task. Ordinary signed-in URLs retain the old admitted-owner access while every resource, comment, progress read and cache uses the one client binding. GET or HEAD with __review_client_access_check=1 additionally requires the actual signed team; marked mutations refuse. The marker never weakens active access.",
+    "6. Capture actual wire observations on the real origin through the legitimate signed-in session: old-owner GET / returns 200 without the marker; team-member GET /plan.json?piece=ACTUAL&__review_client_access_check=1 returns 200; and a real marked membership denial returns 403 on that configured plan, or a marked other-piece version receives the explicit client-version-excluded 404 decision from VERSION_SQL. A generic missing file or route does not qualify. The latter proves only the recorded scope predicate; an actual known foreign-asset case still needs that asset owner metadata for full production isolation acceptance. Keep actual request URLs, statuses and only x-review-client-access-mode, x-review-client-access-binding, x-review-player-source, x-review-client-access-account x-review-client-access-check, x-review-client-access-evidence-source, x-review-client-access-gate, x-review-client-access-decision and x-review-client-access-receipt response headers. A passed header proves membership admission only, never route success. The file protocol is review-client-access-stage-observation/1, with observed_at, origin, user_id, player_commit and three checks named old-owner, team-member and denied. Save those actual bytes immutably in Files and read them back. Do not manufacture a production observation from a fixture or an assertion. Each qualifying staged GET emits one bounded structured receipt to the existing service journal only after the response finishes. It contains no credential, email, session pass, request body or uncontrolled query. The response returns its opaque receipt id. The activation owner independently reads only these records through the existing configured row SSH target and exact player unit, checking trusted systemd metadata and a stable current invocation. No caller journal/host/command input or new evidence service is accepted.",
+    "7. With phase activate and verification_file naming that immutable observation, make reads the current already-staged row and changes only --staged-client-access to --client-access. The same actual membership must still be valid. The observation must be no older than five minutes and match the exact source, binding, account and origin; missing, stale, changed or incomplete evidence refuses. Retain the stage receipt, correct the original make through its guarded owner to this new exact request and continue its generated plan and booking asks before claiming the actual current apply. Never reuse the stage's stale row or original answers, and never silently mark the partial stage apply as the completed access workflow. If the workflow plan takes longer than the evidence window, keep prior observations as history and capture a fresh set on the same still-staged source/binding; the unchanged made row request remains guarded. Do not freshen timestamps or fabricate receipts.",
+    "8. Apply rechecks claim, heartbeat, original snapshot, accepted request, plan, booking/window, fresh membership and the same source-bound observations and independently matched service journal receipts before invoking the existing held owner once. All proof awaits precede the final original-context and actual-claim read; freshness is checked synchronously afterward. Its receipt always reports verified_live false. Read back the actual active process, admitted-owner playback/comment/progress behavior and negative client boundary on desktop and phone. Record the completed native answer only when its original schema and the real outcome are satisfied; preserve the previous working route and receipt for the original owner's guarded rollback if necessary. Unknown output requires original-key recovery and readback, never a new blind apply."
+  ],
+  "worked_examples": [
+    {
+      "title": "Read the staged access contract without an account or deployment",
+      "ask": "Show the fixed existing-owner access operation and its required observations.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:apply-a-native-review-client-access",
+            "input": {
+              "operation": "contract"
+            }
+          }
+        }
+      },
+      "given": "The packaged local contract fixture supplies no credential, user, original run or live computer and refuses any native invocation.",
+      "hands_back": "protocol native-review-client-access/1, contract true, submitted false, phases stage and activate, verified_live false. No session, membership, row or workflow is changed."
+    }
+  ]
+}

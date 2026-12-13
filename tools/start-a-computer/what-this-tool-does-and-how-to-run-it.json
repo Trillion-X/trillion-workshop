@@ -936,6 +936,7 @@
           "trillion-workshop/move-the-public-door",
           "trillion-workshop/page-critic",
           "trillion-workshop/plan-tasks-and-todo-lists",
+          "trillion-workshop/play-an-edit-from-its-recipe",
           "trillion-workshop/process-session",
           "trillion-workshop/reach-a-computer-with-no-open-incoming-port",
           "trillion-workshop/records-door",
@@ -1699,6 +1700,7 @@
           "trillion-workshop/move-the-public-door",
           "trillion-workshop/page-critic",
           "trillion-workshop/plan-tasks-and-todo-lists",
+          "trillion-workshop/play-an-edit-from-its-recipe",
           "trillion-workshop/process-session",
           "trillion-workshop/reach-a-computer-with-no-open-incoming-port",
           "trillion-workshop/records-door",
@@ -2167,6 +2169,7 @@
           "trillion-workshop/move-the-public-door",
           "trillion-workshop/page-critic",
           "trillion-workshop/plan-tasks-and-todo-lists",
+          "trillion-workshop/play-an-edit-from-its-recipe",
           "trillion-workshop/process-session",
           "trillion-workshop/reach-a-computer-with-no-open-incoming-port",
           "trillion-workshop/records-door",
@@ -2508,6 +2511,7 @@
           "trillion-workshop/move-the-public-door",
           "trillion-workshop/page-critic",
           "trillion-workshop/plan-tasks-and-todo-lists",
+          "trillion-workshop/play-an-edit-from-its-recipe",
           "trillion-workshop/process-session",
           "trillion-workshop/reach-a-computer-with-no-open-incoming-port",
           "trillion-workshop/records-door",
@@ -3712,6 +3716,401 @@
           "trillion-workshop/read-an-original-workflow-context",
           "trillion-workshop/screen-look",
           "trillion-workshop/workflows"
+        ]
+      }
+    },
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "id": "tool:apply-a-native-review-client-access",
+        "status": "active",
+        "licence_class": "licence:maker-own",
+        "maker": "maker:start-a-computer",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "label": "Stage and activate real client access through the original review owner",
+        "job": "Keep existing admitted access while testing one real client/database/team binding, then activate it through the original claimed computer-change workflow",
+        "description": "A fixed two-phase entry through the existing computer-row owner. Stage adds one owned binding JSON file and --staged-client-access to the existing player, preserving the exact prior verified-email admission. All staged requests share the one client scope; marked GET/HEAD requests additionally check actual signed team membership and cannot write. Activate changes only that exact staged flag to --client-access after fresh verified-TLS Better Auth metadata and immutable positive and negative HTTP observations matched to the actual completed-response receipts in the existing player unit journal, with trusted current unit/invocation/process metadata, bounded transport, exact source/helper/admission/mapping/account hashes and freshness. A caller-supplied artifact alone cannot qualify. A recorded VERSION_SQL scope exclusion proves that predicate only, not that a known foreign asset exists. The declared sign-in store credential name, current issuer, audience and team claim are read from the existing pinned owner. It creates no account, session, team or membership, accepts no credential value, command, SQL, CSS, generic row edit or policy. Every operation uses the current original task claimant, heartbeat, workflow snapshot and native host pin. Apply completes membership/Files/journal reads before rereading original authority, rechecks the actual claim after the final context await, and validates evidence freshness synchronously before the existing held row owner runs once. Unknown outcomes require same-key recovery and readback. No task or live-product verdict is fabricated.",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "operation": {
+              "enum": [
+                "contract",
+                "make",
+                "plan",
+                "differences",
+                "apply"
+              ]
+            },
+            "computer": {
+              "type": "object",
+              "required": [
+                "use-this-computer-as-you"
+              ],
+              "properties": {
+                "use-this-computer-as-you": {
+                  "type": "object",
+                  "properties": {},
+                  "required": []
+                }
+              }
+            },
+            "computer_name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "actor": {
+              "type": "string",
+              "minLength": 1
+            },
+            "workshop_commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "targets_file": {
+              "type": "string",
+              "minLength": 1
+            },
+            "request_file": {
+              "type": "string",
+              "minLength": 1
+            },
+            "request_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "expected_plan_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "window_go_from": {
+              "type": "string",
+              "minLength": 1
+            },
+            "original": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "run": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "task_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "taken_at": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "claim_key": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "expected_snapshot": {
+                  "type": "string",
+                  "pattern": "^1f:[0-9a-f]{64}$"
+                },
+                "expected_host_commit": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{40}$"
+                }
+              },
+              "required": [
+                "run",
+                "task_id",
+                "taken_at",
+                "claim_key",
+                "expected_snapshot",
+                "expected_host_commit"
+              ]
+            },
+            "player": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "unit": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_.@-]{1,180}\\.service$"
+                },
+                "source_commit": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{40}$"
+                }
+              },
+              "required": [
+                "unit",
+                "source_commit"
+              ]
+            },
+            "sign_in": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "unit": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_.@-]{1,180}\\.service$"
+                },
+                "source_commit": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{40}$"
+                }
+              },
+              "required": [
+                "unit",
+                "source_commit"
+              ]
+            },
+            "phase": {
+              "enum": [
+                "stage",
+                "activate"
+              ]
+            },
+            "auth_holder": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,255}$",
+              "description": "The actual authorized holder of the existing declared sign-in store, used only for its installed verified-TLS SQL owner."
+            },
+            "binding": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "client": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "database": {
+                  "type": "string",
+                  "pattern": "^[a-z_][a-z0-9_]{0,62}$"
+                },
+                "team": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "user_id": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "client",
+                "database",
+                "team",
+                "user_id"
+              ]
+            },
+            "verification_file": {
+              "type": "string",
+              "pattern": "^1f:[0-9a-f]{64}$",
+              "description": "Activate only: immutable selected HTTP observations with opaque service receipt ids. The actual configured player journal must independently hold every matching completed response from its current invocation; artifact input cannot supply or replace journal records."
+            }
+          },
+          "required": [
+            "operation"
+          ],
+          "anyOf": [
+            {
+              "properties": {
+                "operation": {
+                  "const": "contract"
+                }
+              }
+            },
+            {
+              "required": [
+                "computer_name",
+                "actor",
+                "workshop_commit",
+                "targets_file",
+                "original",
+                "phase",
+                "player",
+                "sign_in",
+                "auth_holder",
+                "binding"
+              ]
+            }
+          ]
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "protocol",
+            "submitted"
+          ],
+          "properties": {
+            "protocol": {
+              "const": "native-review-client-access/1"
+            },
+            "submitted": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "outcome": {
+              "type": "string"
+            },
+            "contract": {
+              "type": "boolean"
+            },
+            "request_file": {
+              "type": "string",
+              "minLength": 1
+            },
+            "request_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "plan_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "original_snapshot": {
+              "type": "string"
+            },
+            "actual_claim": {
+              "type": "object"
+            },
+            "owner": {
+              "type": [
+                "object",
+                "string",
+                "null"
+              ]
+            },
+            "read_only": {
+              "type": "boolean"
+            },
+            "host": {
+              "type": "object"
+            },
+            "verified_live": {
+              "const": false
+            },
+            "phase": {
+              "enum": [
+                "stage",
+                "activate"
+              ]
+            }
+          }
+        },
+        "invoke": {
+          "kind": "computer",
+          "capabilities": [
+            "use-this-computer-as-you"
+          ],
+          "max_run_ms": 3600000,
+          "stdout": "json",
+          "source_tree": {
+            "env": "WORKSHOP_SOURCE"
+          },
+          "run": [
+            "node",
+            "/opt/start-a-computer/do-work/native-review-client-access.mjs",
+            {
+              "fill": {
+                "from": "task",
+                "field": "kept_folder"
+              }
+            }
+          ],
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "files": {
+            "package_files": [
+              {
+                "package": "start-a-computer",
+                "paths": [
+                  "do-work/native-review-client-access.mjs"
+                ],
+                "at": "/opt/start-a-computer"
+              }
+            ]
+          },
+          "programs": {
+            "git": {
+              "search": "git",
+              "search_path": [
+                "/opt/homebrew/bin",
+                "/usr/local/bin",
+                "/usr/bin",
+                "/bin"
+              ]
+            },
+            "ssh": {
+              "search": "ssh",
+              "search_path": [
+                "/opt/homebrew/bin",
+                "/usr/local/bin",
+                "/usr/bin",
+                "/bin"
+              ]
+            },
+            "tar": {
+              "search": "tar",
+              "search_path": [
+                "/opt/homebrew/bin",
+                "/usr/local/bin",
+                "/usr/bin",
+                "/bin"
+              ]
+            },
+            "wf": {
+              "fetch": {
+                "macos-aarch64": {
+                  "unverified": "No pinned download: wf is built from tools/workflow-host for this system and placed on the computer by its own row, and a run uses the wf placed there (search, search_path). A download address would name the store it is kept in, which a shared tool never names."
+                },
+                "macos-x86_64": {
+                  "unverified": "No pinned download: wf is built from tools/workflow-host for this system and placed on the computer by its own row, and a run uses the wf placed there (search, search_path). A download address would name the store it is kept in, which a shared tool never names."
+                },
+                "linux-x86_64": {
+                  "unverified": "No pinned download: wf is built from tools/workflow-host for this system and placed on the computer by its own row, and a run uses the wf placed there (search, search_path). A download address would name the store it is kept in, which a shared tool never names."
+                },
+                "linux-aarch64": {
+                  "unverified": "No pinned download: wf is built from tools/workflow-host for this system and placed on the computer by its own row, and a run uses the wf placed there (search, search_path). A download address would name the store it is kept in, which a shared tool never names."
+                }
+              },
+              "search": "wf",
+              "search_path": [
+                "~/.local/bin",
+                "/usr/local/bin"
+              ]
+            }
+          },
+          "kept_folder": true
+        },
+        "needs": {
+          "expected_seconds": 120,
+          "network_egress": true
+        },
+        "result_selector": "$",
+        "verify": [
+          {
+            "kind": "needs-a-machine",
+            "requires": "The existing native row owner and original claimed workflow, a legitimate admitted user session with a real organization/team, the installed held SQL tool supporting verify-full, and actual staged HTTP positive/negative readback. Local source tests and helper placement alone do not establish production access. Preserve unknown operations and existing email admission. The existing player must log completed response receipts to its normal systemd journal. Missing/truncated/unmatched receipts or a changed invocation refuse activation. No nonexistent-resource response counts as full cross-client production acceptance.",
+            "proved_on": null
+          }
+        ],
+        "provenance": {
+          "source": "The existing apply-a-computer-row owner alone performs make/plan/hold/CAS/apply/probe/recovery. Better Auth teamMember and organization member rows remain the only membership authority; the declared unit owns the one client binding file. Original workflow correction and generated descendants retain every accepted answer."
+        },
+        "uses_tools": [
+          "trillion-workshop/choose-and-publish-screen-looks",
+          "trillion-workshop/read-an-original-workflow-context",
+          "trillion-workshop/screen-look",
+          "trillion-workshop/workflows",
+          "trillion-workshop/run-sql-in-my-database",
+          "trillion-workshop/live-namespace",
+          "trillion-workshop/play-an-edit-from-its-recipe"
         ]
       }
     }

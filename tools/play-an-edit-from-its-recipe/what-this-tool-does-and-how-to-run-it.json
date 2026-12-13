@@ -175,12 +175,12 @@
             "pass_issuer": {
               "type": "string",
               "minLength": 1,
-              "description": "Optional (add --pass-issuer ISSUER, with pass_keys): the exact expected issuer of the front door's signed session pass. Required by the CLI when client_access is supplied; use the existing sign-in owner's declared issuer."
+              "description": "Optional (add --pass-issuer ISSUER, with pass_keys): the exact expected issuer of the front door's signed session pass. Required by the CLI when client_access or staged_client_access is supplied; use the existing sign-in owner's declared issuer."
             },
             "pass_audience": {
               "type": "string",
               "minLength": 1,
-              "description": "Optional (add --pass-audience AUDIENCE, with pass_keys): the exact expected audience of the front door's signed session pass. Required by the CLI when client_access is supplied; use the existing sign-in owner's declared audience."
+              "description": "Optional (add --pass-audience AUDIENCE, with pass_keys): the exact expected audience of the front door's signed session pass. Required by the CLI when client_access or staged_client_access is supplied; use the existing sign-in owner's declared audience."
             },
             "pass_admit": {
               "type": "string",
@@ -193,7 +193,17 @@
             "person_header": {
               "type": "string",
               "description": "Optional (add --person-header NAME, with feedback_database): the header the front door sets after sign-in to name the person; a comment without it keeps nothing."
+            },
+            "staged_client_access": {
+              "type": "string",
+              "description": "Optional (add --staged-client-access FILE): mutually exclusive with client_access, and requires the existing nonempty pass_admit plus signed issuer/audience/keys. The same client/database/team file scopes every request and cache, while ordinary URLs retain admitted-owner access. GET/HEAD with __review_client_access_check=1 also require the signed team; marked writes refuse. Actual staged source/account/binding headers plus HTTP status are verification evidence. Activate only through the existing guarded owner after real positive and negative readback."
             }
+          },
+          "not": {
+            "required": [
+              "client_access",
+              "staged_client_access"
+            ]
           }
         },
         "output_schema": {
@@ -214,7 +224,7 @@
             "the Files stream program and a released Files read label for the piece",
             "a web browser that plays H.264 and VP9 with alpha"
           ],
-          "say": "This runs on the person's own computer, from the root of the Workshop checkout, and keeps running: start it in the background, read the first line for the url, and put the url on the person's screen only from the workflow's person-sees step, after the checks stamp passes. The run template contains the required arguments; append each supplied optional argument using its input description. Preserve an explicit runs_database as --runs-database and an explicit client_access file as --client-access, together with the supplied --pass-keys, --pass-issuer and --pass-audience. Never invent or infer the workflow database, client or team binding. A new version reaches the open page by POST /head on that url, called by the workflow whose fires_when matches the piece's ref move; never poll. Tell the person the picture and sound are a 540p preview, that a source shown as local only is not kept in Files, and that the full size is made once, when they accept."
+          "say": "This runs on the person's own computer, from the root of the Workshop checkout, and keeps running: start it in the background, read the first line for the url, and put the url on the person's screen only from the workflow's person-sees step, after the checks stamp passes. The run template contains the required arguments; append each supplied optional argument using its input description. Preserve an explicit runs_database as --runs-database and an explicit client_access file as --client-access or staged_client_access file as --staged-client-access (never both), together with the supplied --pass-keys, --pass-issuer and --pass-audience. Never invent or infer the workflow database, client or team binding. A new version reaches the open page by POST /head on that url, called by the workflow whose fires_when matches the piece's ref move; never poll. Tell the person the picture and sound are a 540p preview, that a source shown as local only is not kept in Files, and that the full size is made once, when they accept."
         },
         "verify": [
           {
