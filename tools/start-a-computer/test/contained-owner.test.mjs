@@ -199,9 +199,9 @@ test('an arbitrary command, native context, source revision or wrong row baselin
 
 test('canonical apply and hold bytes remain identical to the current source baseline', () => {
   const blob = file => { const b = readFileSync(new URL(file, import.meta.url)); return createHash('sha1').update(`blob ${b.length}\0`).update(b).digest('hex'); };
-  // This correction preserves these complete source blobs from Workshop 74a0e4054a756c140058b2b663acab679f600234.
-  // The prior apply expectation (90b9f313...) was already stale on that main commit; the actual unchanged blob is 87de106d.
-  // This assertion proves preservation, not independent review or production admission of a renderer.
-  assert.equal(blob('../do-work/apply-a-computer-row.mjs'), '87de106dba4fe15af24689194a17b510a9d14a4c');
+  // The bounded public-probe correction advances only the canonical owner's measurement path from blob87de106d.
+  // Its complete reviewed source remains bound here; row mutation/rollback authority and the hold owner stay unchanged.
+  // This assertion proves source identity, not independent review, renderer admission or installation.
+  assert.equal(blob('../do-work/apply-a-computer-row.mjs'), 'b20248838861a5ebee27de334aa113bab1ba4e8f');
   assert.equal(blob('../do-work/hold-a-computer-row.mjs'), '365a8ed86fb2c9bd492dc052aa50080522ca5464');
 });

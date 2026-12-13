@@ -1,5 +1,8 @@
-// probe-while-applying.mjs [--every-ms N] [--slow-ms N] [--lag-ms N] [--log FILE [--log-max-bytes N]] URL...: while a computer's apply runs, one GET
-// every `every-ms` (50), round-robin over the URLs, until SIGTERM; prints one JSON summary on stdout and, with --log, writes
+// probe-while-applying.mjs [--every-ms N] [--max-in-flight N] [--slow-ms N] [--lag-ms N] [--log FILE [--log-max-bytes N]] URL...:
+// while a computer's apply runs, one scheduled slot every `every-ms` (50), round-robin over the URLs, until SIGTERM. At most
+// `max-in-flight` (3) requests are pending, and at most one per origin, including its body read and any connection retry.
+// A busy slot is skipped, never queued for a later burst; the summary records that coverage limit. Prints one JSON summary
+// on stdout and, with --log, writes
 // every request as its own JSON line ({at, url, status, ms, answered_by, lag_ms}), so a slow request names its target and time.
 // The prober's own lateness is measured too: a timer that fires `lag_ms` late means the computer running the probe was busy
 // (Nov 21 2026: a probe run on a Mac at load 54 counted 64 requests over 1 s during an apply that restarted nothing the probe
@@ -16,11 +19,14 @@ import { appendFileSync, realpathSync, renameSync, statSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { pathToFileURL } from 'node:url';
 
+// The owner asks the selected archived program itself, in its own process, before dispatching any observation.
+export const BOUNDED_PROBE_PROTOCOL = 1;
+
 /** The probe's settings from its arguments: flags first, then the URLs. */
 export function parseArgs(argv) {
-  const given = { every_ms: 50, slow_ms: 1000, lag_ms: 250, log: null, log_max_bytes: null, urls: [] };
+  const given = { every_ms: 50, max_in_flight: 3, slow_ms: 1000, lag_ms: 250, log: null, log_max_bytes: null, urls: [] };
   for (let i = 0; i < argv.length; i++) {
-    const flag = argv[i].match(/^--(every-ms|slow-ms|lag-ms|log|log-max-bytes|expected-resource)$/)?.[1];
+    const flag = argv[i].match(/^--(every-ms|max-in-flight|slow-ms|lag-ms|log|log-max-bytes|expected-resource)$/)?.[1];
     if (!flag) { given.urls.push(argv[i]); continue; }
     const value = argv[++i];
     if (value === undefined) throw new Error(`--${flag} needs a value`);
@@ -31,7 +37,10 @@ export function parseArgs(argv) {
     } else if (flag === 'log') given.log = value;
     else {
       const n = Number(value);
-      if (!Number.isInteger(n) || n <= 0) throw new Error(`--${flag} is a whole number of ${flag === 'log-max-bytes' ? 'bytes' : 'milliseconds'} above 0`);
+      const unit = flag === 'log-max-bytes' ? 'bytes' : flag === 'max-in-flight' ? 'requests' : 'milliseconds';
+      if (!Number.isSafeInteger(n) || n <= 0) throw new Error(`--${flag} is a whole number of ${unit} above 0`);
+      // Node clamps a longer interval to 1ms: it would turn an intended slow check into a request burst.
+      if (flag === 'every-ms' && n > 2147483647) throw new Error('--every-ms must fit a Node timer (at most 2147483647 milliseconds)');
       given[flag.replaceAll('-', '_')] = n;
     }
   }
@@ -116,33 +125,68 @@ export function summarize(requests, { slow_ms, lag_ms }, started, stopped) {
   };
 }
 
+/** The existing round-robin window, with bounded overlap. Capacity is held through the whole response and its retry,
+ * not only through headers. Skipped slots are never replayed. The small clock/ask seams let tests hold real scheduling
+ * decisions open without a production load or wall-clock race. A sample/log failure ends the window without a success summary. */
+export function startProbeWindow(given, keep, { ask = askOnce, now = () => performance.now(),
+  interval = setInterval, clear = clearInterval } = {}) {
+  const origins = given.urls.map(url => new URL(url).origin), pending = new Set(), busy = new Set();
+  const schedule = { every_ms: given.every_ms, max_in_flight: given.max_in_flight, one_per_origin: true,
+    slots: 0, skipped: 0, most_in_flight: 0 };
+  let next = 0, due = now(), accepting = true, fault, stopping, finish, fail;
+  const done = new Promise((resolve, reject) => { finish = resolve; fail = reject; });
+  const stop = () => stopping ??= (async () => {
+    accepting = false;
+    clear(timer);
+    await Promise.allSettled([...pending]);
+    if (fault) fail(fault);
+    else finish({ ...schedule });
+  })();
+  const timer = interval(() => {
+    if (!accepting) return;
+    const at = now(), lag = Math.max(0, at - due - given.every_ms);
+    due = at;
+    const index = next++ % given.urls.length, url = given.urls[index], origin = origins[index];
+    schedule.slots++;
+    if (pending.size >= given.max_in_flight || busy.has(origin)) { schedule.skipped++; return; }
+    busy.add(origin);
+    const began = new Date().toISOString();
+    let settled;
+    const request = new Promise(resolve => { settled = resolve; });
+    pending.add(request);
+    schedule.most_in_flight = Math.max(schedule.most_in_flight, pending.size);
+    void (async () => {
+      try { keep({ at: began, url, lag_ms: Math.round(lag), ...await ask(url, undefined, given.expected_resource) }); }
+      catch (error) { fault ??= error; void stop(); }
+      finally { busy.delete(origin); pending.delete(request); settled(); }
+    })();
+  }, given.every_ms);
+  return { done, stop };
+}
+
 async function main() {
+  if (process.argv.length === 3 && process.argv[2] === '--contract') {
+    process.stdout.write(`${JSON.stringify({ bounded_probe_protocol: BOUNDED_PROBE_PROTOCOL })}\n`);
+    return;
+  }
   const given = parseArgs(process.argv.slice(2));
-  const started = new Date().toISOString(), requests = [], inFlight = new Set();
+  const started = new Date().toISOString(), requests = [];
   const standing = Boolean(given.log_max_bytes), log = given.log && keptLog(given.log, given.log_max_bytes);
-  let i = 0, due = performance.now();
-  const once = async (url, lag) => {
-    const kept = { at: new Date().toISOString(), url, lag_ms: Math.round(lag), ...await askOnce(url, fetch, given.expected_resource) };
+  const window = startProbeWindow(given, kept => {
     if (!standing) requests.push(kept);
     if (log) log(`${JSON.stringify(kept)}\n`);
-  };
-  const timer = setInterval(() => {
-    const now = performance.now(), lag = Math.max(0, now - due - given.every_ms);
-    due = now;
-    const p = once(given.urls[i++ % given.urls.length], lag);
-    inFlight.add(p); p.finally(() => inFlight.delete(p));
-  }, given.every_ms);
-  process.on('SIGTERM', async () => {
-    clearInterval(timer);
-    await Promise.allSettled([...inFlight]);
-    if (standing) process.exit(0);
-    // Where it asked from and how: a probe from another computer pays that path's round trip, and a new TLS connection costs
-    // it again (about 0.5 s from a home Mac, 1.2 s when a SYN is dropped), so a baseline says both. Each name is asked as
-    // itself (redirects are not followed), on connections kept open between requests.
-    const how = { from: hostname(), connections: 'kept open between requests; a new one only after the server closes one', redirects: 'not followed' };
-    process.stdout.write(`${JSON.stringify({ ...how, ...summarize(requests, given, started, new Date().toISOString()) })}\n`);
-    process.exit(0);
   });
+  process.once('SIGTERM', window.stop);
+  const schedule = await window.done;
+  if (standing) process.exit(0);
+  // Where it asked from and how: a probe from another computer pays that path's round trip, and a new TLS connection costs
+  // it again (about 0.5 s from a home Mac, 1.2 s when a SYN is dropped), so a baseline says both. Each name is asked as
+  // itself (redirects are not followed), on connections kept open between requests. These are sampled unauthenticated
+  // public responses; a redirect does not prove an authenticated application or an unobserved interval was healthy.
+  const how = { from: hostname(), connections: 'kept open between requests; a new one only after the server closes one',
+    redirects: 'not followed', authenticated: false, schedule };
+  process.stdout.write(`${JSON.stringify({ ...how, ...summarize(requests, given, started, new Date().toISOString()) })}\n`);
+  process.exit(0);
 }
 
 // Run as a program by its real path, so a linked path runs it too (Nov 21 2026: started as /tmp/..., a link to /private/tmp,

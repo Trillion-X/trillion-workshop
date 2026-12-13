@@ -4,7 +4,8 @@
 // Missing machine results need readback; missing final probe evidence is separate and never rolls back a verified switch.
 // Changes a computer's row in its database and applies it to that computer, in one run: read the row, make the request's
 // compare-and-set edits, write it back (read back equal), unpack the Workshop commit whose start-a-computer applies, probe the
-// computer's public addresses while the apply runs, run the apply, and print one JSON summary. The exit code is the apply's.
+// computer's public addresses while the apply runs, run the apply, and print one JSON summary. `apply_exit` keeps the machine's
+// result separately: an unclean or unconfirmed public observation exits 7 after a successful apply, without rolling it back.
 //
 // The request file: { computer, workshop_commit, edits: [{ at, from?, to?, remove?, add? }], links?: { folder, set: { name: target } } }.
 //  - `at` is a path of dotted keys whose array steps may select an element by one of its fields, runs.units[unit=example.service].source.commit,
@@ -425,19 +426,22 @@ async function applyHeld(request, { dryRun, plan, differences, stagePrebuilt }, 
   const preflight = scope ? await renderer.checkScopedEngine(renderer.readRequest(applyRequest)) : undefined;
   const hosts = hostsOf(row).slice(0, deps.targets.probe?.max_urls ?? 6);
   const urls = engineProbe ? [engineProbe.url] : hosts.length ? hosts.map(host => `https://${host}/`) : [`https://${row.address}/`];
-  // The probe's 20 requests a second prove no downtime while something is restarted. An apply the computer's own plan (reads only,
-  // a superset of what the apply does) says restarts and removes nothing is asked at `quiet_every_ms` (1000), not every 50 ms: on
-  // Nov 30 2026 13 applies that restarted nothing sent 2,300 to 3,300 requests each (about 35,000 to the sites in one evening).
-  let everyMs;
+  // Both the pace and pending-request bound are explicit. Ordinary public pages use every_ms (1000); the scoped engine's
+  // small resource document uses engine_every_ms (50). Neither samples an unobserved interval or proves authenticated health.
+  // On Nov 30 2026, 13 applies that restarted nothing sent about 35,000 requests; quiet_every_ms keeps that existing path.
+  // Dec 13 2026: an ordinary apply's slow public target accumulated 33 pending logical requests under the old unbounded timer.
+  let everyMs = scope ? deps.targets.probe?.engine_every_ms ?? 50 : deps.targets.probe?.every_ms ?? 1000;
+  const maxInFlight = deps.targets.probe?.max_in_flight ?? 3;
   if (!scope && typeof renderer?.computerRowPlan === 'function') {
     const planned = await deps.runApply({ tree, requestFile: applyRequest, held, out: join(log, 'plan.out'), err: join(log, 'plan.err'), operation: 'plan' }).catch(() => null);
     const receipt = planned?.exit === 0 ? planned.receipt : undefined;
     if (isObject(receipt) && !receipt.refused && Array.isArray(receipt.restarted) && !receipt.restarted.length && Array.isArray(receipt.removed) && !receipt.removed.length) everyMs = deps.targets.probe?.quiet_every_ms ?? 1000;
   }
   const started = deps.now();
-  const probe = await deps.startProbe({ tree, urls, log: join(log, 'probe-requests.jsonl'), deadlineMs: deps.targets.probe?.startup_deadline_ms, ...(everyMs && { everyMs }), ...(engineProbe && { expectedResource: engineProbe.expectedResource }) });
+  const probe = await deps.startProbe({ tree, urls, log: join(log, 'probe-requests.jsonl'), deadlineMs: deps.targets.probe?.startup_deadline_ms,
+    everyMs, maxInFlight, ...(engineProbe && { expectedResource: engineProbe.expectedResource }) });
   if (typeof probe?.stop !== 'function') throw refused('the apply probe did not confirm startup; no row was written.');
-  let written = false, rowWriteAttempted = false, applyStarted = false, put, code, ended, probed, putBack, failure, probeFailure, engineProof, refusal, childReport, holdLoss;
+  let written = false, rowWriteAttempted = false, applyStarted = false, put, code, ended, probed, putBack, failure, probeFailure, probeOutcome, engineProof, refusal, childReport, holdLoss;
   const problems = [];
   try {
     if (stagePrebuilt) await hold.beginEffects();
@@ -512,8 +516,12 @@ async function applyHeld(request, { dryRun, plan, differences, stagePrebuilt }, 
     try {
       probed = await probe.stop();
       if (!completeProbeSummary(probed)) throw new Error('the probe did not report complete measurement totals.');
-      if (engineProbe && (probed.ok !== probed.sent || probed.failed || probed.retried || probed.resource_checked !== probed.sent)) {
-        probeFailure = 'The engine probe window was not clean: every dispatched request must report matching resource metadata, without a failure or retry.';
+      if (probed.ok !== probed.sent || probed.failed || probed.retried || (engineProbe && probed.resource_checked !== probed.sent)) {
+        probeOutcome = 'observed_unclean';
+        const observed = engineProbe
+          ? 'The engine probe window was not clean: every dispatched request must report matching resource metadata, without a failure or retry.'
+          : 'The public response window contained a failed or retried request. This observation does not establish its cause or authenticated application health.';
+        probeFailure = [probeFailure, observed].filter(Boolean).join(' ');
       }
     } catch (error) { probeFailure = [probeFailure, error.message].filter(Boolean).join(' '); }
     if (stagePrebuilt) {
@@ -543,10 +551,12 @@ async function applyHeld(request, { dryRun, plan, differences, stagePrebuilt }, 
       ...(code === SWITCH_UNCONFIRMED && { apply_outcome: 'slot_switch_unconfirmed' }),
       ...(request.links && { links: code === 1 || code === 2 ? 'put back' : 'set' }),
       ...(elsewhere.length && { names_answering_elsewhere: elsewhere }),
-      ...(probeFailure && { probe_outcome: 'evidence_unconfirmed', probe_error: probeFailure }),
+      probe_outcome: probeFailure ? probeOutcome ?? 'evidence_unconfirmed' : 'observed_clean',
+      ...(probeFailure && { probe_error: probeFailure }),
       ...(scope && { unit: scope.unit, renderer: request.workshop_commit, last_whole_render: row.runs.rendered_from_workshop, engine_scope: engineProof }),
       ...(preparation && { prebuilt_preparation: preparation }),
-      probe: { urls, ...totals },
+      probe: { urls, ...totals, authenticated: false,
+        observation: engineProbe ? 'exact_resource_metadata' : 'completed_public_responses' },
       log_folder: log,
     },
   };
@@ -779,21 +789,44 @@ function completeProbeSummary(value) {
     Number.isFinite(Date.parse(value.started)) && Date.parse(value.stopped) >= Date.parse(value.started);
 }
 
+function completeProbeSchedule(summary, everyMs, maxInFlight, urls) {
+  const value = summary.schedule;
+  const origins = new Set(urls.map(url => new URL(url).origin));
+  return isObject(value) && value.every_ms === everyMs && value.max_in_flight === maxInFlight && value.one_per_origin === true &&
+    ['slots', 'skipped', 'most_in_flight'].every(key => Number.isSafeInteger(value[key]) && value[key] >= 0) &&
+    value.slots === summary.sent + value.skipped && value.most_in_flight > 0 &&
+    value.most_in_flight <= Math.min(maxInFlight, origins.size, summary.sent) && summary.authenticated === false;
+}
+
 /** Admit the apply only after each URL produces a clean, completed response in this run's own probe log. Clean is the probe's own
  * rule for an answer that is up (probe-while-applying.mjs: no error and under 500): a name with no page at / answers 404 and is up,
  * and refusing it kept every apply of a computer that serves one from starting (Nov 24 2026). */
-export async function startApplyProbe({ tree, urls, log, deadlineMs, expectedResource, everyMs }) {
+export async function startApplyProbe({ tree, urls, log, deadlineMs, expectedResource, everyMs = 50, maxInFlight = 3 }) {
   const script = join(tree, 'tools/start-a-computer/do-work/probe-while-applying.mjs');
   if (!existsSync(script)) throw new Error('the archived Workshop commit has no apply probe.');
   if (!Number.isSafeInteger(deadlineMs) || deadlineMs <= 0 || !urls.length) {
     throw refused('the apply probe needs a positive startup deadline and at least one URL.');
   }
+  if (!Number.isSafeInteger(everyMs) || everyMs <= 0 || everyMs > 2147483647 ||
+      !Number.isSafeInteger(maxInFlight) || maxInFlight <= 0) {
+    throw refused('the apply probe needs a positive bounded timer interval and a positive whole pending-request limit.');
+  }
   const until = performance.now() + deadlineMs;
+  // The script belongs to the request's archived renderer, which can be older than this installed owner. An older
+  // CLI treats an unknown bound flag as another URL; do not claim its scheduling is bounded or start a deployment.
+  // Read its fixed contract in the separate no-secret program, never by importing its code into this owner's process.
+  try {
+    const { stdout } = await run(process.execPath, [script, '--contract'], { timeout: Math.min(2000, deadlineMs), maxBuffer: 4096, encoding: 'utf8' });
+    if (!isDeepStrictEqual(JSON.parse(stdout), { bounded_probe_protocol: 1 }) || performance.now() >= until) throw new Error('unconfirmed contract');
+  } catch {
+    throw refused('the selected renderer does not confirm bounded public-probe protocol 1 before startup; choose its reviewed successor and make a fresh plan.');
+  }
   // Exclusive create makes stale lines unusable even if a caller accidentally reuses the run folder.
   const fd = openSync(log, 'wx+', 0o600);
   let child, closed, out = '';
   try {
-    child = spawn(process.execPath, [script, '--log', log, ...(everyMs === undefined ? [] : ['--every-ms', String(everyMs)]), ...(expectedResource === undefined ? [] : ['--expected-resource', expectedResource]), ...urls], { stdio: ['ignore', 'pipe', 'inherit'] });
+    child = spawn(process.execPath, [script, '--log', log, '--every-ms', String(everyMs), '--max-in-flight', String(maxInFlight),
+      ...(expectedResource === undefined ? [] : ['--expected-resource', expectedResource]), ...urls], { stdio: ['ignore', 'pipe', 'inherit'] });
     child.stdout.on('data', chunk => { out += chunk; });
     closed = new Promise(done => child.once('close', (code, signal) => done({ code, signal })));
     await new Promise((done, fail) => child.once('spawn', done).on('error', fail));
@@ -839,6 +872,7 @@ export async function startApplyProbe({ tree, urls, log, deadlineMs, expectedRes
     let summary;
     try { summary = JSON.parse(out); } catch { throw new Error(`the probe produced no valid final summary; see ${log}.`); }
     if (!completeProbeSummary(summary)) throw new Error(`the probe did not report complete measurement totals; see ${log}.`);
+    if (!completeProbeSchedule(summary, everyMs, maxInFlight, urls)) throw new Error(`the probe did not verify its requested scheduling bounds; see ${log}.`);
     return summary;
   } };
 }

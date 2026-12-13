@@ -1,0 +1,26 @@
+{
+  "_what": "Qualify the existing public probe's bounded scheduling and truthful observation outcome with deterministic delayed responses, synthetic local HTTP fixtures and the original apply/contained-session/scoped-engine guards. No production addresses, credentials, server mutation or deployment are used. The complete source binding in contained-owner remains exact; the actual native result is distinct from source review and installation.",
+  "steps": [
+    {
+      "id": "locked-install",
+      "run": ["npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"],
+      "seconds": 600
+    },
+    {
+      "id": "bounded-public-probe-and-original-apply-guards",
+      "run": [
+        "node",
+        "--test",
+        "--test-concurrency=1",
+        "--test-reporter=tap",
+        "--test-reporter-destination={out}/bounded-public-probe.tap",
+        "tools/start-a-computer/test/probe-while-applying.test.mjs",
+        "tools/start-a-computer/test/apply-a-computer-row.test.mjs",
+        "tools/start-a-computer/test/contained-owner.test.mjs",
+        "tools/start-a-computer/test/contained-probe-session.test.mjs",
+        "tools/start-a-computer/test/stage-and-apply-an-engine.test.mjs"
+      ],
+      "seconds": 120
+    }
+  ]
+}

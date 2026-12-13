@@ -242,12 +242,12 @@ test('a request made from the row gives each to and remove edit the from the row
   assert.throws(() => requestFromRow(live, { computer: 'example-box', workshop_commit: TREE, edits: [{ at: 'runs.nothing[unit=x].y', to: 1 }] }), /no nothing to enter|no element|is not an array/);
 });
 
-test('an apply whose plan restarts and removes nothing is probed once a second; one that restarts a unit keeps the probe\'s own pace', async () => {
+test('ordinary apply pacing and overlap are explicit, including a restart, removal or refused plan', async () => {
   for (const [plan, everyMs] of [
     [{ written: ['/etc/example.conf'], restarted: [], removed: [], not_run: [] }, 1000],
-    [{ written: [], restarted: ['example.service'], removed: [], not_run: [] }, undefined],
-    [{ written: [], restarted: [], removed: ['/etc/old.conf'], not_run: [] }, undefined],
-    [{ refused: 'a credential the vault does not hold yet', not_run: [] }, undefined],
+    [{ written: [], restarted: ['example.service'], removed: [], not_run: [] }, 1000],
+    [{ written: [], restarted: [], removed: ['/etc/old.conf'], not_run: [] }, 1000],
+    [{ refused: 'a credential the vault does not hold yet', not_run: [] }, 1000],
   ]) {
     const { deps, seen } = world();
     const operations = [];
@@ -256,7 +256,49 @@ test('an apply whose plan restarts and removes nothing is probed once a second; 
     await applyARow(request(), {}, deps);
     assert.deepEqual(operations, ['plan', 'apply']);
     assert.equal(seen.probes[0].everyMs, everyMs);
+    assert.equal(seen.probes[0].maxInFlight, 3);
   }
+});
+
+test('the existing targets settings control active and quiet pacing without altering the apply plan', async () => {
+  for (const restarted of [[], ['example.service']]) {
+    const { deps, seen } = world();
+    deps.targets.probe = { every_ms: 1250, quiet_every_ms: 2500, max_in_flight: 2 };
+    deps.checkApplyProtocol = async () => ({ computerRowPlan: () => {} });
+    deps.runApply = async ({ operation }) => operation === 'plan'
+      ? { exit: 0, receipt: { restarted, removed: [] } } : { exit: 0, receipt: applyReceipt(0) };
+    const { code } = await applyARow(request(), {}, deps);
+    assert.equal(code, 0);
+    assert.equal(seen.probes[0].everyMs, restarted.length ? 1250 : 2500);
+    assert.equal(seen.probes[0].maxInFlight, 2);
+    assert.equal(seen.writes.length, 1);
+  }
+});
+
+test('unclean public observations retain the verified apply and its links, and never become authenticated health', async t => {
+  for (const [failed, retried] of [[1, 0], [0, 1]]) {
+    const { deps, seen } = world();
+    const { input, present, fresh } = withLinks();
+    t.after(() => rmSync(input.links.folder, { recursive: true, force: true }));
+    deps.startProbe = async () => ({ stop: async () => ({ ...probeTotals, ok: 2, failed, retried }) });
+    const { code, summary } = await applyARow(input, {}, deps);
+    assert.deepEqual([code, summary.apply_exit, summary.probe_outcome], [7, 0, 'observed_unclean']);
+    assert.deepEqual([summary.probe.failed, summary.probe.retried, summary.probe.authenticated], [failed, retried, false]);
+    assert.equal(summary.probe.observation, 'completed_public_responses');
+    assert.equal(summary.row_put_back, undefined);
+    assert.deepEqual([seen.writes.length, seen.applied.length, seen.stored.runs.units[1].source.commit], [1, 1, NEW]);
+    assert.deepEqual([readlinkSync(present), readlinkSync(fresh)], ['new-target', 'new-target']);
+    assert.match(summary.probe_error, /does not establish its cause or authenticated application health/);
+  }
+});
+
+test('a failed apply keeps its own rollback result even when public samples also fail', async () => {
+  const { deps, seen } = world({ exit: 1 });
+  deps.startProbe = async () => ({ stop: async () => ({ ...probeTotals, ok: 2, failed: 1 }) });
+  const { code, summary } = await applyARow(request(), {}, deps);
+  assert.deepEqual([code, summary.apply_exit, summary.probe_outcome], [1, 1, 'observed_unclean']);
+  assert.deepEqual([seen.writes.length, summary.row_put_back], [2, true]);
+  assert.deepEqual(seen.stored, row());
 });
 
 test('a plan unpacks the edited row and runs the computer\'s own plan with the held values, and holds, writes and probes nothing', async () => {
@@ -460,6 +502,8 @@ test('probe startup sees the prepared request and archive, and its failure leave
 });
 
 const probeEntry = tree => join(tree, 'tools/start-a-computer/do-work/probe-while-applying.mjs');
+// These child fixtures model the current fixed protocol before exercising their original failing/unfinished sample.
+const withProbeContract = script => `if (process.argv[2] === '--contract') { process.stdout.write('{"bounded_probe_protocol":1}\\n'); process.exit(0); }\n${script}`;
 
 test('a real apply probe waits for both complete response bodies before the first row or link write', { timeout: 10000 }, async t => {
   const { deps, seen, log } = world({ recorded: OLD });
@@ -508,7 +552,7 @@ test('a real apply probe waits for both complete response bodies before the firs
   await Promise.race([firstRedirect, applying]);
   // Outlast the previous two-second child-survival wait with headers but no complete body.
   await delay(2150);
-  assert.ok(requests > 4, 'round-robin requests continue while an earlier response is open');
+  assert.equal(requests, 2, 'the pending body holds this origin; no overlapping request is added');
   assert.ok(samples().some(sample => sample.url === urls[0] && sample.status === 200));
   assert.ok(samples().every(sample => sample.url !== urls[1]));
   assert.deepEqual([seen.writes.length, seen.applied.length], [0, 0]);
@@ -520,6 +564,61 @@ test('a real apply probe waits for both complete response bodies before the firs
   assert.equal(readlinkSync(present), 'new-target');
 });
 
+test('invalid probe pacing or overlap refuses before its log or child is created', async t => {
+  const tree = mkdtempSync(join(tmpdir(), 'apply-probe-bounds-'));
+  t.after(() => rmSync(tree, { recursive: true, force: true }));
+  const entry = probeEntry(tree);
+  mkdirSync(dirname(entry), { recursive: true });
+  writeFileSync(entry, "throw new Error('this child must never start');\n");
+  for (const limits of [{ everyMs: 0 }, { everyMs: 2147483648 }, { everyMs: '1000' }, { maxInFlight: 0 }, { maxInFlight: 1.5 }]) {
+    const log = join(tree, 'must-not-exist.jsonl');
+    await assert.rejects(startApplyProbe({ tree, urls: ['https://a.example/'], log, deadlineMs: 2000, ...limits }), /positive bounded timer/);
+    assert.throws(() => lstatSync(log), { code: 'ENOENT' });
+  }
+});
+
+test('an older selected renderer cannot silently ignore the new bounds or reach the row write', async t => {
+  for (const contract of [{}, { bounded_probe_protocol: 0 }]) {
+    const { deps, seen, log } = world();
+    t.after(() => rmSync(log, { recursive: true, force: true }));
+    const archive = deps.archive;
+    deps.archive = async (commit, tree) => {
+      await archive(commit, tree);
+      const entry = probeEntry(tree);
+      mkdirSync(dirname(entry), { recursive: true });
+      writeFileSync(entry, `if (process.argv[2] !== '--contract') throw new Error('measurement must not start'); process.stdout.write(${JSON.stringify(JSON.stringify(contract))});\n`);
+    };
+    deps.targets.probe.startup_deadline_ms = 2000;
+    deps.startProbe = startApplyProbe;
+    await assert.rejects(applyARow(request(), {}, deps), /does not confirm bounded public-probe protocol 1/);
+    assert.deepEqual([seen.writes.length, seen.applied.length], [0, 0]);
+    assert.throws(() => lstatSync(join(log, 'probe-requests.jsonl')), { code: 'ENOENT' });
+  }
+});
+
+test('the final probe receipt must bind its real requested cadence, capacity and complete slot counts', async t => {
+  const tree = mkdtempSync(join(tmpdir(), 'apply-probe-schedule-'));
+  t.after(() => rmSync(tree, { recursive: true, force: true }));
+  const entry = probeEntry(tree), urls = ['https://a.example/', 'https://b.example/'];
+  mkdirSync(dirname(entry), { recursive: true });
+  const schedule = { every_ms: 250, max_in_flight: 2, one_per_origin: true, slots: 2, skipped: 0, most_in_flight: 1 };
+  const wrong = [null, { ...schedule, every_ms: 50 }, { ...schedule, max_in_flight: 9 },
+    { ...schedule, one_per_origin: false }, { ...schedule, skipped: 1 }, { ...schedule, most_in_flight: 3 }];
+  for (let index = 0; index <= wrong.length; index++) {
+    const good = index === wrong.length;
+    const summary = { ...probeTotals, sent: 2, ok: 2, authenticated: false, schedule: good ? schedule : wrong[index] };
+    const samples = urls.map(url => JSON.stringify({ at: probeTotals.started, url, status: 200, ms: 1, lag_ms: 0 })).join('\n') + '\n';
+    writeFileSync(entry, withProbeContract(`import { appendFileSync } from 'node:fs';
+appendFileSync(process.argv[3], ${JSON.stringify(samples)});
+const timer = setInterval(() => {}, 25);
+process.once('SIGTERM', () => { clearInterval(timer); process.stdout.write(${JSON.stringify(JSON.stringify(summary) + '\n')}); });
+`));
+    const probe = await startApplyProbe({ tree, urls, log: join(tree, `schedule-${index}.jsonl`), deadlineMs: 2000, everyMs: 250, maxInFlight: 2 });
+    if (good) assert.deepEqual((await probe.stop()).schedule, schedule);
+    else await assert.rejects(probe.stop(), /did not verify its requested scheduling bounds/);
+  }
+});
+
 test('apply probe refuses an exited child, stale log, and unhealthy, retried or unfinished samples', async t => {
   const tree = mkdtempSync(join(tmpdir(), 'apply-probe-fixture-'));
   t.after(() => rmSync(tree, { recursive: true, force: true }));
@@ -527,14 +626,14 @@ test('apply probe refuses an exited child, stale log, and unhealthy, retried or 
   mkdirSync(dirname(entry), { recursive: true });
   const urls = ['status', 'error', 'retry', 'unfinished'].map(name => `https://${name}.example.test/`);
   const log = join(tree, 'requests.jsonl');
-  writeFileSync(entry, 'process.exitCode = 17;\n');
+  writeFileSync(entry, withProbeContract('process.exitCode = 17;\n'));
   await assert.rejects(startApplyProbe({ tree, urls, log, deadlineMs: 2000 }), /probe exited \(17\)/);
   await assert.rejects(startApplyProbe({ tree, urls, log, deadlineMs: 2000 }), { code: 'EEXIST' });
 
   const sample = (url, result) => JSON.stringify({ at: '2026-11-22T06:00:00Z', ms: 12, lag_ms: 0, url, ...result });
   const invalid = [sample(urls[0], { status: 503 }), sample(urls[1], { error: 'TimeoutError' }),
     sample(urls[2], { status: 200, retried: 'UND_ERR_SOCKET' }), sample(urls[3], { status: 200 })].join('\n');
-  writeFileSync(entry, `import { appendFileSync } from 'node:fs';\nappendFileSync(process.argv[3], ${JSON.stringify(invalid)});\nsetInterval(() => {}, 20);\n`);
+  writeFileSync(entry, withProbeContract(`import { appendFileSync } from 'node:fs';\nappendFileSync(process.argv[3], ${JSON.stringify(invalid)});\nsetInterval(() => {}, 20);\n`));
   await assert.rejects(startApplyProbe({ tree, urls, log: join(tree, 'bad.jsonl'), deadlineMs: 500 }), error => {
     assert.match(error.message, /startup deadline/);
     for (const url of urls) assert.ok(error.message.includes(url));
@@ -550,7 +649,7 @@ test('apply probe admits a name that is up but has no page at / (404), as the pr
   const urls = ['https://files.example.test/', 'https://site.example.test/'];
   const sample = (url, status) => JSON.stringify({ at: '2026-11-24T13:00:00Z', ms: 12, lag_ms: 0, url, status });
   const up = `${[sample(urls[0], 404), sample(urls[1], 200)].join('\n')}\n`;
-  writeFileSync(entry, `import { appendFileSync } from 'node:fs';\nappendFileSync(process.argv[3], ${JSON.stringify(up)});\nsetInterval(() => {}, 20);\n`);
+  writeFileSync(entry, withProbeContract(`import { appendFileSync } from 'node:fs';\nappendFileSync(process.argv[3], ${JSON.stringify(up)});\nsetInterval(() => {}, 20);\n`));
   const probe = await startApplyProbe({ tree, urls, log: join(tree, 'up.jsonl'), deadlineMs: 2000 });
   assert.ok(probe);
   await probe.stop().catch(() => {}); // the fixture writes no final summary; admission is what is checked here
@@ -651,11 +750,11 @@ test('losing the final probe receipt does not undo a verified switched row and i
       await archive(commit, tree);
       const entry = probeEntry(tree);
       mkdirSync(dirname(entry), { recursive: true });
-      writeFileSync(entry, `import { appendFileSync } from 'node:fs';
+      writeFileSync(entry, withProbeContract(`import { appendFileSync } from 'node:fs';
 const timer = setInterval(() => {}, 25);
 process.on('SIGTERM', () => { process.exitCode = ${childExit}; clearInterval(timer); });
 for (const url of process.argv.slice(4)) appendFileSync(process.argv[3], JSON.stringify({ at: new Date().toISOString(), url, status: 200, ms: 1, lag_ms: 0 }) + '\\n');
-`);
+`));
     };
     deps.startProbe = startApplyProbe;
     deps.targets.probe.startup_deadline_ms = 3000;
