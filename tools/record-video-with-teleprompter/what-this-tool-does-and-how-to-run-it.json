@@ -1,4 +1,10 @@
 {
+  "invoke": {
+    "pages": {
+      "package": "record-video-with-teleprompter",
+      "folder": "screen"
+    }
+  },
   "records": [
     {
       "payload": {
