@@ -543,7 +543,9 @@ test('a move names the claim read from the task\'s own row when this AI holds it
     assert.equal(store.get('record:calendar-task:lane-a').status, 'Done');
     assert.match(await main(['give-a-task-back', 'record:calendar-task:lane-b', '--because', 'Not mine.', '--as', 'lane-b'], seams()), /: In progress -> To do\./, 'lane b releases its own task');
     store.put('record:calendar-task:lane-c', 'calendar-task', { title: 'Lane c', status: 'In progress', taken_by: 'ai:lane-b', taken_at: new Date().toISOString(), sent_by: 'ai:lane-c', sent_at: '2026-11-15T19:00:00.000Z', priority: 'medium' });
-    await assert.rejects(main(['give-a-task-back', 'record:calendar-task:lane-c', '--because', 'Not mine.', '--as', 'lane-a'], seams()), /does not hold for ai:lane-a \(the task is taken by ai:lane-b/, 'an AI that does not hold a recent task is refused, saying who holds it');
+    await assert.rejects(main(['mark-a-task-failed', 'record:calendar-task:lane-c', 'Not mine.', '--as', 'lane-a'], seams()), /does not hold for ai:lane-a \(the task is taken by ai:lane-b/, 'an AI that does not hold a recent task may not end it, and is told who holds it');
+    // A task someone else holds never stops anyone from taking it back or giving it back (task-moves.json, Dec 12 2026).
+    assert.match(await main(['give-a-task-back', 'record:calendar-task:lane-c', '--because', 'Taking the work back.', '--as', 'lane-a'], seams()), /: In progress -> To do\./, 'anyone may give back a task another AI holds');
   } finally { await fake.close(); }
 });
 

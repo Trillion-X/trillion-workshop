@@ -174,10 +174,12 @@ export function recordsInTables(runSql, { rest, rules = RULES } = {}) {
     const page = rows.slice(0, limit);
     return { records: page.map(row => ({ id: row.id, value: valueOf(kept, row), ...(table.changed_at ? { changed_at: row[table.changed_at] } : {}) })), next: rows.length > limit ? page[page.length - 1].id : null };
   }
-  async function read({ id, with_metadata = false }) {
+  async function read({ id, with_metadata = false, with_type = false }) {
     for (const table of tables.values()) {
       const [row] = await runSql(`select id, ${[...table.columns, table.rest, ...(table.changed_at ? [`${named(table.changed_at)}::text as ${table.changed_at}`] : [])].join(', ')} from ${table.table} where id = $1::text`, [id]);
-      if (row) return with_metadata ? { value: valueOf(table, row), ...(table.changed_at ? { changed_at: row[table.changed_at] } : {}) } : valueOf(table, row);
+      if (row) return with_metadata || with_type ? { value: valueOf(table, row),
+        ...(with_type ? { type: table.type } : {}),
+        ...(with_metadata && table.changed_at ? { changed_at: row[table.changed_at] } : {}) } : valueOf(table, row);
     }
     return null;
   }

@@ -158,7 +158,13 @@ export async function rowsOfRecordings({ places, recordings }, { host, settings 
       const tables = Array.isArray(place.tables) ? place.tables : [...new Set(descriptors.map(kv => kv.table))];
       for (const mapped of tables) {
         const over = descriptors.filter(kv => kv.table === mapped && kv.points_to?.file?.column);
-        if (!over.length) { unread.push({ database: place.database, table: mapped, reason: 'no kept-vectors descriptor in this database says which column names the recording' }); continue; }
+        if (!over.length) {
+          // A table a descriptor joins (a header table such as the entries of segments) is read through that descriptor.
+          if (descriptors.some(kv => (kv.joins ?? []).some(join => join.table === mapped))) continue;
+          const known = where.map.not_read_by_words?.[mapped];
+          unread.push({ database: place.database, table: mapped, reason: known ?? 'no kept-vectors descriptor in this database says which column names the recording' });
+          continue;
+        }
         for (const kv of over) {
           const t = ident(kv.table, 'table');
           const aliases = new Set(['t']);

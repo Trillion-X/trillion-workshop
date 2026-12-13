@@ -196,8 +196,9 @@ const actingForOf = (input, rules) => (input?.acting_for === undefined || input.
 // What the conditions of the rules are judged on, for one caller and one task at one time. `acting_for` is the one actor
 // the caller says it acts for (a computer's taker acting for the chats, programs and person on that computer): a task
 // addressed to that actor is addressed to the caller too, and the take keeps whom it was taken for (taken_for), so the
-// task shows both who did it and for whom. It is said the way `as` is: the caller's own word.
-export function signalsOf(task, as, now, rules = RULED, actingFor = null) {
+// task shows both who did it and for whom. It is said the way `as` is: the caller's own word. `named` is true when the call
+// names this one task by its id (every move, and a take of a chosen task), false for a take of whatever is next.
+export function signalsOf(task, as, now, rules = RULED, actingFor = null, named = false) {
   const signals = {
     intentional_stop: taskHasStop(task),
     is_taker: task.taken_by === as,
@@ -208,6 +209,7 @@ export function signalsOf(task, as, now, rules = RULED, actingFor = null) {
     is_continuation_owner: task.continuation?.owner === as,
     is_releaser: task.released?.by === as,
     resume_due: !task.continuation || Date.parse(task.continuation.after) <= now.getTime(),
+    names_this_task: named === true,
   };
   const taken = Date.parse(task.taken_at ?? '');
   if (Number.isFinite(taken)) signals.taken_minutes = (now.getTime() - taken) / 60000;
@@ -215,9 +217,9 @@ export function signalsOf(task, as, now, rules = RULED, actingFor = null) {
 }
 
 // The declared move of `action` from the task's status that holds for this caller now, or why there is none.
-export function moveFor(task, action, as, now, rules = RULED, actingFor = null) {
+export function moveFor(task, action, as, now, rules = RULED, actingFor = null, named = false) {
   if (!rules.actions.includes(action)) throw new Error(`action must be one of ${rules.actions.join(', ')}.`);
-  const signals = signalsOf(task, as, now, rules, actingFor);
+  const signals = signalsOf(task, as, now, rules, actingFor, named);
   if (action === REMOVE) {
     return conditionHolds(rules.remove_when, signals) ? { edge: null } : { refused: `${as} may not remove a task that is ${task.status}: only whoever gave it may, or anyone once it is finished.` };
   }
@@ -421,7 +423,7 @@ async function moveRead(store, id, before, action, as, input, now, run, rules) {
     }
     return { task_id: id, moved: true, from: replay.from, to: before.status, task: shown(id, before), replayed: true };
   }
-  const { edge, refused } = moveFor(before, action, as, now, rules, actingForOf(input, rules));
+  const { edge, refused } = moveFor(before, action, as, now, rules, actingForOf(input, rules), input.id !== undefined);
   if (refused) throw new Error(refused);
   if (rules.holder_actions.includes(action) && before.taken_by === as && input.taken_at !== before.taken_at) throw new Error('taken_at must name this exact current claim; an old run may not move a newer take.');
   if (action === 'wait' && stateOf(before.status, rules) === rules.start && before.released?.by === as && input.taken_at !== before.released_taken_at) throw new Error('taken_at must name the claim that released this task.');
