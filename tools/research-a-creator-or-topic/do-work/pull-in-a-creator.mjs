@@ -313,6 +313,15 @@ export async function pullInACreator(args, world = realWorld()) {
   const judged = judgeOutliers(items, settings.outliers, now());
   const ranked = new Map(judged.outliers.map(o => [`${o.platform}:${o.id}`, o]));
   const outlierItems = items.filter(it => ranked.has(`${it.platform}:${it.id}`));
+  // A channel's flat list carries views but no dates. An outlier's own page gives its upload day, so its age can be recorded.
+  await Promise.all(outlierItems.filter(it => !it.published && it.platform === 'youtube').map(it => limiter.use(async () => {
+    const done = await run('yt-dlp', ['--skip-download', '--print', '%(upload_date)s', it.url], 120_000);
+    const day = /^(\d{4})(\d{2})(\d{2})$/.exec(done.stdout.trim());
+    if (!day) return;
+    it.published = `${day[1]}-${day[2]}-${day[3]}T00:00:00.000Z`;
+    const o = ranked.get(`${it.platform}:${it.id}`);
+    o.published = it.published; o.age_days = Math.floor((now() - Date.parse(it.published)) / 86_400_000);
+  })));
   const byTier = Object.fromEntries(settings.outliers.tiers.map(edge => [`${edge}x`, judged.outliers.filter(o => o.tier === `${edge}x`).length]));
   let outliersFile = null;
   if (!args.items) {
