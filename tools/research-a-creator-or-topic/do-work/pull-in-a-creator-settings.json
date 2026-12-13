@@ -1,5 +1,5 @@
 {
-  "_what": "Every number and address tool:pull-in-a-creator (do-work/pull-in-a-creator.mjs) uses. `lists` says, per platform, how a creator's whole post list is asked for: `youtube.tabs` are the channel tabs listed with yt-dlp; `x` and `instagram` are treg catalog endpoints (`endpoint`, the body or query field the handle goes in, the cursor field sent back and the answer paths of items, next cursor and whether more exist). `pages_at_most` bounds one account's listing per run. `words.youtube_transcript` is the treg endpoint that answers a YouTube video's own timed captions (YouTube refuses repeated caption downloads from one computer with HTTP 429, Nov 21 2026), its language and the answer path of its lines. `seconds_between_requests` is the polite wait between site requests. `words.remote_transcript` names, per platform, the treg endpoint that answers a post video's spoken words when no captions exist (--words remote); those words carry no times.",
+  "_what": "Every number and address tool:pull-in-a-creator (do-work/pull-in-a-creator.mjs) uses. `lists` says, per platform, how a creator's whole post list is asked for: `youtube.tabs` are the channel tabs listed with yt-dlp; `x` and `instagram` are treg catalog endpoints (`endpoint`, the body or query field the handle goes in, the cursor field sent back and the answer paths of items, next cursor and whether more exist). `pages_at_most` bounds one account's listing per run. `words.youtube_transcript` is the treg endpoint that answers a YouTube video's own timed captions (YouTube refuses repeated caption downloads from one computer with HTTP 429, Nov 21 2026), its language and the answer path of its lines. `seconds_between_requests` is the polite wait between site requests. `words.remote_transcript` names, per platform, the treg endpoint that answers a post video's spoken words when no captions exist (--words remote); those words carry no times. `at_once` is how many items are asked of the sites at once: it starts at `start`, is multiplied by `growth` each time that many in a row were answered, and is halved when a site refuses (`refusal.pattern` is how a refusal reads), after which it waits the refusal's own retry-after or `wait_seconds`. No ceiling is set: it settles at what the sources allow. `outliers` is the bar: a post is an outlier when its views are at least `minimum_views` and at least the first of `tiers` times the median views of the newest `median_of_newest` posts of its own form (YouTube long-form and Shorts apart), the median is at least `minimum_median`, and it is among the newest `candidates_within_newest`; its tier is the highest edge of `tiers` its ratio reaches (the person, Dec 13 2026: \"we wan t the outliars ... 7.5x is jus thte miimum ... there shoudl still be tiers of iloutliaers ... going to 100x\"). Words are pulled only for outliers.",
   "seconds_between_requests": [
     1.5,
     4
@@ -73,5 +73,26 @@
         ]
       }
     }
+  },
+  "at_once": {
+    "start": 1,
+    "growth": 2,
+    "wait_seconds": 30
+  },
+  "refusal": {
+    "pattern": "429|too many requests|rate.?limit|are you a robot|captcha|temporarily blocked"
+  },
+  "outliers": {
+    "minimum_views": 25000,
+    "minimum_median": 1000,
+    "median_of_newest": 30,
+    "candidates_within_newest": 100,
+    "tiers": [
+      7.5,
+      15,
+      30,
+      50,
+      100
+    ]
   }
 }
