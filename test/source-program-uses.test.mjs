@@ -215,3 +215,31 @@ test('an explicit direct runner must match the shared pin exactly before source 
   assert.deepEqual(row('same-explicit-child').uses,[]);
   assert.ok(row('same-explicit-child').refs.some(ref=>ref.name==='common-probe' && ref.deferred===null));
 });
+
+
+test('ESM file resolution never turns a guessed extension or directory index into an eager pin', () => {
+  const repo=fixture();
+  const file=join(repo,'tools/user/what-this-tool-does-and-how-to-run-it.json');
+  const data=JSON.parse(readFileSync(file,'utf8'));
+  const base=data.records.find(row=>row.payload.id==='tool:user');
+  const put=(relative,content)=>{
+    const place=join(repo,relative);
+    mkdirSync(dirname(place),{recursive:true});
+    writeFileSync(place,content);
+  };
+  data.records.push({...base,payload:{...base.payload,id:'tool:exact-esm-address',invoke:{...base.payload.invoke,run:['node','do-work/exact-esm-address.mjs']}}});
+  put('tools/user/do-work/exact-esm-address.mjs',"import './guessed'; import './folder'; import './exact.mjs';");
+  put('tools/user/do-work/guessed.mjs',"import {execFileSync} from 'node:child_process'; execFileSync('probe', []);");
+  put('tools/user/do-work/folder/index.mjs',"import {execFileSync} from 'node:child_process'; execFileSync('hidden-probe', []);");
+  put('tools/user/do-work/exact.mjs',"import {execFileSync} from 'node:child_process'; execFileSync('own-probe', []);");
+  writeFileSync(file,JSON.stringify(data));
+  const git=args=>execFileSync('git',['-C',repo,...args],{env:{...process.env,GIT_AUTHOR_NAME:'check',GIT_AUTHOR_EMAIL:'check@example.test',GIT_COMMITTER_NAME:'check',GIT_COMMITTER_EMAIL:'check@example.test'}});
+  git(['add','-A']); git(['commit','-qm','exact ESM addresses']);
+  assert.throws(()=>execFileSync(process.execPath,[join(repo,'tools/user/do-work/exact-esm-address.mjs')],{stdio:'pipe'}),error=>String(error.stderr).includes('ERR_MODULE_NOT_FOUND'));
+  const result=toolRowFindings({repo,discoverPrograms:true}).results.find(row=>row.id==='tool:exact-esm-address').programReferences;
+  assert.deepEqual(result.uses,['own-probe']);
+  assert.ok(result.refs.some(ref=>ref.source==='tools/user/do-work/exact.mjs' && ref.name==='own-probe' && !ref.deferred));
+  for (const specifier of ['./guessed','./folder'])
+    assert.ok(result.refs.some(ref=>ref.specifier===specifier && ref.deferred==='module-address-not-proven'));
+  assert.ok(!result.refs.some(ref=>ref.name==='probe' || ref.name==='hidden-probe'));
+});
