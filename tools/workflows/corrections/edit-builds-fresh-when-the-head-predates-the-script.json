@@ -1,0 +1,93 @@
+{
+  "recipe": "workflow:make-one-piece-edit",
+  "source_key": "edit_builds_fresh_when_the_head_predates_the_script",
+  "why": "edit#prior-cut continued any piece whose timeline had a head, so a content run that answered a new hook and script after the head was cut from A-roll could only lay its hook over the recorded words, and every such op needed a part the person had named (Dec 13 2026: the four Dec 4 forehand shorts, heads made Dec 11, scripts answered Dec 12 and 13). Now a head made before the wrapping run's script was answered is built fresh from the beats and named in fresh_over; edit#keep hands fresh_over to the cut keeper, which keeps the fresh cut as the next version after that head. The step also finds its SQL reader in this run's Workshop (WF_WORKSHOP_PLACE) instead of a fixed checkout path.",
+  "steps": [
+    {
+      "step": "edit#prior-cut",
+      "original_step_sha256": "373c5bfe3fed84a8284d1dc622993bcafb1825983bfb83cd7dd54dc857c348c8",
+      "corrected_step_sha256": "26934be40262e13bb8d2704eea4fa922b1f1575fcb02bacff8ddd827439f8de3",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "import json, os, pathlib, re, subprocess, sys\n",
+          "text_after": "import json, os, pathlib, re, subprocess, sys\nfrom datetime import datetime\n"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "sys.path.insert(0, \"",
+          "text_through": "/tools/run-sql-in-my-database/do-work\")\n",
+          "text_after": "place = os.environ.get(\"WF_WORKSHOP_PLACE\")\nif not place:\n    sys.exit(\"WF_WORKSHOP_PLACE is not set, so the SQL reader of this run's Workshop cannot be found; nothing was read\")\nsys.path.insert(0, os.path.join(place, \"tools/run-sql-in-my-database/do-work\"))\n"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "v.content->'files'->>'src/rebuild/timeline/edit.json' from public.things p",
+          "text_after": "v.content->'files'->>'src/rebuild/timeline/edit.json', v.made_at from public.things p"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "if found and found[1] and found[3]:\n",
+          "text_after": "# A head made before this run's script was answered is the cut that script replaces (Dec 13 2026: four Dec 4 shorts were\n# cut from their A-roll before their content runs answered a hook and a script; continuing those heads could only lay the hook\n# over the recorded words). When a wrapping run handed script beats answered after the head was made, the edit is built fresh\n# from those beats, the hook a part of the recipe, and the head is named in fresh_over so the keep records the fresh cut as the\n# next version after it. A head made after the script (this run's own earlier cut) is continued.\nif found and found[1] and found[3] and embedded.get(\"beats\"):\n    run_folder = os.environ.get(\"WF_RUN\")\n    if not run_folder:\n        sys.exit(\"WF_RUN is not set, so when this run's script was answered cannot be read; nothing was read\")\n    answered = json.loads((pathlib.Path(run_folder) / \"answered_at.json\").read_text())\n    script_at = next((answered[k] for k in (\"script\", \"script#answer\") if answered.get(k)), None)\n    if not script_at:\n        sys.exit(f\"the wrapping run handed script beats, but {run_folder}/answered_at.json names no script answer; nothing was read\")\n    if found[4] < datetime.fromisoformat(script_at.replace(\"Z\", \"+00:00\")):\n        answer[\"fresh_over\"] = {\"timeline\": found[1], \"head\": found[2], \"head_made_at\": found[4].isoformat(), \"script_answered_at\": script_at}\n        done(None, \"fresh: the timeline head was made before this run's script was answered\")\nif found and found[1] and found[3]:\n"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "Find the cut this piece already has, run directly on this computer: ",
+          "text_after": "Find the cut this piece already has, run directly on this computer (a head made before the wrapping run's script was answered is not continued: the edit is built fresh from that script's beats and the head is named in fresh_over, so the keep records the fresh cut as the next version after it): "
+        }
+      ]
+    },
+    {
+      "step": "edit#keep",
+      "original_step_sha256": "b6c77e7f18a39229eaad86b56bd267240d9a581c14cdc07bfea407436c6d0d8f",
+      "corrected_step_sha256": "8df4e6619941cdcb80f68314eef5487ae4235e0ac9ee6f0b602b16704c4e6b99",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "stdin",
+            "transform",
+            "0",
+            "args",
+            "values",
+            "0",
+            "fresh_over"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "omit_if_missing": true,
+            "select": {
+              "from": "steps",
+              "key": "edit#prior-cut",
+              "path": "output.fresh_over"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
