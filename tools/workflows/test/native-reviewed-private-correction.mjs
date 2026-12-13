@@ -52,6 +52,8 @@ try {
   const before = await owner.runCorrection('inspect', payload.request, deps);
   assert.equal(before.read_only, true); assert.equal(before.mutation_attempted, false);
   assert.equal(before.planned_definition_sha256, payload.request.reviewed_head.corrected_definition_sha256);
+  assert.equal(Object.hasOwn(before, 'claim_key'), false);
+  assert.equal(JSON.stringify(before).includes(payload.request.claim_key), false);
   report.before = before;
   const controls = [
     ['stale-full-row', { ...payload.request, reviewed_head: { ...payload.request.reviewed_head, original_row_md5: '0'.repeat(32) } }, 'current_claim_refused'],
@@ -67,6 +69,8 @@ try {
     report.controls.push({ name, expected, refused: true, ...refusal });
   }
   const after = await owner.runCorrection('inspect', payload.request, deps);
+  assert.equal(Object.hasOwn(after, 'claim_key'), false);
+  assert.equal(JSON.stringify(after).includes(payload.request.claim_key), false);
   assert.equal(after.before_definition_sha256, before.before_definition_sha256);
   assert.equal(after.before_input_schema_sha256, before.before_input_schema_sha256);
   assert.equal(after.before_source_sha256, before.before_source_sha256);

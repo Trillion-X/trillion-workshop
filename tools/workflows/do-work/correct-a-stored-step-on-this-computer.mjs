@@ -2,6 +2,7 @@
 // Inspection reads only. Applying is an explicit operation and keeps the owner's whole-row CAS.
 // Each owner statement shares a transaction with a locked, current task claim and actor heartbeat.
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -17,6 +18,7 @@ const IDENTITY = /^1f:[0-9a-f]{64}$/;
 const COMMIT = /^[0-9a-f]{40}$/;
 const word = (value, limit) => typeof value === 'string' && value.length > 0 && value.length <= limit && !/[\0\r\n]/.test(value);
 const object = value => value && typeof value === 'object' && !Array.isArray(value);
+const admittedRequests = new WeakMap();
 
 // These are witnesses of the existing owner's exact DATA parts, not a second interpreter of its operations.
 export const reviewedPartHashes = rule => rule.steps === undefined ? [hash(rule)]
@@ -107,15 +109,28 @@ export function requestInSource(root, requestPath, expectedCommit, run = execFil
   if (git(['rev-parse', 'HEAD']) !== expectedCommit) throw new Error('source_commit_differs');
   git(['ls-files', '--error-unmatch', '--', path]);
   if (git(['status', '--porcelain', '--untracked-files=all', '--', path])) throw new Error('reviewed_request_is_changed');
-  return join(root, path);
+  // A clean tracked symlink still points at mutable, unreviewed bytes. Read the exact
+  // regular-file blob from the reviewed commit; never reopen its checkout path.
+  const entries = git(['ls-tree', '-z', expectedCommit, '--', path]).split('\0').filter(Boolean);
+  const entry = entries.length === 1 && /^(100644|100755) blob ([0-9a-f]{40})\t(.+)$/.exec(entries[0]);
+  if (!entry || entry[3] !== path) throw new Error('reviewed_request_must_be_a_regular_git_blob');
+  const size = Number(git(['cat-file', '-s', entry[2]]));
+  if (!Number.isSafeInteger(size) || size < 1 || size > 16384) throw new Error('correction_request_is_too_large');
+  const raw = Buffer.from(run('git', ['-C', root, 'cat-file', 'blob', entry[2]], { maxBuffer: 16385 }));
+  const blob = createHash('sha1').update(Buffer.from(`blob ${raw.length}\0`)).update(raw).digest('hex');
+  if (raw.length !== size || blob !== entry[2]) throw new Error('reviewed_request_blob_differs');
+  const admitted = Object.freeze({ path: join(root, path), commit: expectedCommit, git_blob: blob, bytes: size });
+  admittedRequests.set(admitted, { root: realpathSync(root), raw });
+  return admitted;
 }
 
 /** A committed request can name exact private DATA instead of publishing the person's claim and correction bytes.
  * Its reference stays in reviewed source; the existing content-identity owner verifies the complete private file before
  * parsing it. The file supplies no program, SQL reader, source commit or alternative correction implementation. */
-export function readReviewedPayload(path, root) {
-  const raw = readFileSync(path);
-  if (raw.length > 16384) throw new Error('correction_request_is_too_large');
+export function readReviewedPayload(admitted, root) {
+  const kept = admittedRequests.get(admitted);
+  if (!kept || kept.root !== realpathSync(root)) throw new Error('reviewed_request_blob_admission_required');
+  const raw = kept.raw;
   const given = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(raw));
   if (!object(given) || !Object.hasOwn(given, 'private_input')) return { request: checkedRequest(given), private_input: null };
   const ref = given.private_input;
@@ -153,6 +168,7 @@ export async function runCorrection(mode, input, { source, ask, loadRule = corre
   if (!source || !COMMIT.test(source.commit ?? '') || !Array.isArray(source.files)) throw new Error('native_reviewed_source_admission_required');
   if (source.private_input && !request.reviewed_head) throw new Error('exact_reviewed_recipe_head_required');
   if (source.private_input && !IDENTITY.test(source.private_input.identity ?? '')) throw new Error('verified_private_correction_required');
+  if (mode === 'apply' && source.private_input) throw new Error('private_apply_requires_existing_guarded_adoption_owner');
   const rule = loadRule(request.correction_name);
   const { name, ...rawRule } = rule;
   if (name !== request.correction_name || hash(rawRule) !== request.rule_sha256) throw new Error('reviewed_rule_differs');
@@ -161,7 +177,7 @@ export async function runCorrection(mode, input, { source, ask, loadRule = corre
   if (request.part_hashes ? hash(parts) !== hash(request.part_hashes) : hash(steps) !== hash(request.step_hashes)) throw new Error(request.part_hashes ? 'reviewed_parts_differ' : 'reviewed_steps_differ');
   const guarded = guardedRows(request, ask, rule.recipe);
   const base = { protocol: 'native-reviewed-workflow-correction/1', mode, database: request.database, actor: request.by,
-    task_id: request.task_id, taken_at: request.taken_at, claim_key: request.claim_key, source, correction: name, recipe: rule.recipe,
+    task_id: request.task_id, taken_at: request.taken_at, source, correction: name, recipe: rule.recipe,
     reviewed_rule_sha256: request.rule_sha256, ...(request.part_hashes ? { part_hashes: parts } : { step_hashes: steps }),
     ...(request.reviewed_head ? { reviewed_head: request.reviewed_head } : {}) };
   const snapshot = row => row ? { before_definition_sha256: hash(row.definition), before_input_schema_sha256: hash(row.input_schema),
@@ -201,6 +217,7 @@ export async function runCorrection(mode, input, { source, ask, loadRule = corre
     // All mutation SQL, source/schema preservation, full-row CAS and verification remain the unchanged owner's.
     const applied = await applyCorrection({ database: request.database, by: request.by, rule,
       ...(source.private_input ? { source_identity: source.private_input.identity } : {}) }, { sqlRows: rows });
+    if (request.reviewed_head && applied.definition_sha256 !== request.reviewed_head.corrected_definition_sha256) throw new Error('reviewed_candidate_differs');
     return { ...base, ...snapshot(before), mutation_attempted: mutationAttempted, confirmed: true,
       outcome: applied.changed ? 'verified_committed' : 'verified_already_current', applied, read_back: true,
       after_definition_sha256: hash(current.definition), after_input_schema_sha256: hash(current.input_schema),
