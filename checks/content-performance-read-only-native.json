@@ -1,0 +1,63 @@
+{
+  "purpose": "Read-only complete parent and edit workflow structural checks through the existing correction owner and installed checker; retain each exact result; no target workflow, database mutation, engine build or installation",
+  "steps": [
+    {
+      "id": "install-pinned-hash-dependency",
+      "run": [
+        "npm",
+        "install",
+        "--prefix",
+        "{out}/dependencies",
+        "--no-save",
+        "--ignore-scripts",
+        "--no-audit",
+        "--no-fund",
+        "--package-lock=false",
+        "@noble/hashes@2.4.0"
+      ],
+      "seconds": 180
+    },
+    {
+      "id": "check-complete-parent-with-inline-edit",
+      "run": [
+        "node",
+        "tools/workflows/checks/verify-stored-workflow-correction-read-only.mjs",
+        "--out",
+        "{out}",
+        "--dependency-root",
+        "{out}/dependencies/node_modules",
+        "--request-file",
+        "/tmp/ws3-private-performance-parent-cb701a27db13dc68.json",
+        "--request-identity",
+        "1f:cb701a27db13dc68d629e3e6ee532abf9abb76c0ec1f5260f3773b60a8dc4271"
+      ],
+      "seconds": 600
+    },
+    {
+      "id": "retain-parent-native-result",
+      "run": [
+        "node",
+        "-e",
+        "const fs=require('node:fs'),p=require('node:path'),o=process.argv[1]; for(const name of ['verification.json','candidate-definition.json','native-checker']) fs.cpSync(p.join(o,name),p.join(o,'parent-'+name),{recursive:true,errorOnExist:true,force:false});",
+        "{out}"
+      ],
+      "seconds": 30
+    },
+    {
+      "id": "check-complete-standalone-edit",
+      "run": [
+        "node",
+        "tools/workflows/checks/verify-stored-workflow-correction-read-only.mjs",
+        "--out",
+        "{out}",
+        "--dependency-root",
+        "{out}/dependencies/node_modules",
+        "--request-file",
+        "/tmp/ws3-private-performance-edit-53888fc678e08b72.json",
+        "--request-identity",
+        "1f:53888fc678e08b72d3f91acdd6f3d9dd82f992a75f7c72525c113427c340805a"
+      ],
+      "seconds": 600
+    }
+  ]
+}
