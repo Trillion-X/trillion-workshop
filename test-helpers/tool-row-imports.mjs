@@ -296,7 +296,7 @@ function toWorkshop(installed, covers) {
   // that root is: an entry whose `at` is a subfolder of the package maps through its own paths, not the package root.
   let best = null;
   for (const c of covers) {
-    const root = c.at + '/' + c.rel;
+    const root = c.rel === '.' ? c.at : `${c.at}/${c.rel}`;
     if ((installed === root || installed.startsWith(root + '/')) && (!best || root.length > best.root.length)) best = { ...c, root };
   }
   if (best) return { pkg: best.pkg, ws: path.posix.join('tools', best.pkg, best.rel, installed.slice(best.root.length)), declared: true };
@@ -496,7 +496,7 @@ function checkRow(rowFile, desc) {
     if (w && fileSet.has(w.ws)) queue.push({ ws: w.ws, from: 'argv', at: a });
     else if (w && !w.declared) findings.push({ kind: 'argv-target-not-in-tree', target: a });
     // An entry program is a code file in the tree; an output or input path (out, sealed.bin) is not packed.
-    if (w && fileSet.has(w.ws) && /\.(mjs|js|cjs|py|sh)$/.test(w.ws) && !mountedAt(covers, w.pkg, w.ws.split('/').slice(2).join('/'))) findings.push({ kind: 'argv-not-declared', target: a, pkg: w.pkg, needs: w.ws });
+    if (w && fileSet.has(w.ws) && /\.(mjs|js|cjs|py|sh)$/.test(w.ws) && !w.declared) findings.push({ kind: 'argv-not-declared', target: a, pkg: w.pkg, needs: w.ws });
   }
   const visited = new Set();
   const readFiles = new Set();
