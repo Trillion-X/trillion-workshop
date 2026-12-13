@@ -658,7 +658,7 @@ impl Pool {
             if now >= until {
                 return Err(Error::Unavailable(crate::refusal_cause::Cause::__caller_detail(
                     module_path!(),
-                    format!("postgres every one of this store's {} connections stayed held {} s", held.open, self.wait.as_secs()),
+                    format!("postgres all {} connections of this store stayed held {} s", held.open, self.wait.as_secs()),
                 )));
             }
             held = self.returned.wait_timeout(held, ask_again - now).map_err(unavailable)?.0;
@@ -2030,15 +2030,88 @@ mod tests {
         let _ = database.stop();
     }
 
+    /// Reach the actual full-pool refusal with a zero wait and no database connection. The synthetic held count makes the
+    /// first call take the same refusal branch as a store whose connections stayed held; it cannot open the fixture login.
+    fn store_with_a_full_pool() -> (Arc<SqlStore>, Arc<Pool>) {
+        let mut pool = Pool::new("fixture-connection-must-not-be-opened", Duration::ZERO);
+        pool.most = 3;
+        pool.wait = Duration::ZERO;
+        pool.held.get_mut().unwrap().open = pool.most;
+        let pool = Arc::new(pool);
+        let mut store = SqlStore::memory().unwrap();
+        store.links = Arc::new(Links::Opened(pool.clone()));
+        store.dialect = Dialect::Postgres;
+        (Arc::new(store), pool)
+    }
+
     /// A refusal because the store could not be reached says why in its own words, so a caller (a send-files read back) names the
     /// fault, not only "record supply unavailable" (Dec 3 2026: the same words for a full pool, a refused connection and a statement
-    /// past its bound).
+    /// past its bound). The producer's fixed diagnostic uses the cause owner's existing safe alphabet. An apostrophe in the
+    /// earlier sentence made Names omit this cause even though the diagnostic contained only a count and a wait duration.
     #[test]
     fn an_unavailable_refusal_names_its_reason() {
-        let why = "postgres every one of this store's 3 connections stayed held 20 s";
-        let error = Error::Unavailable(crate::refusal_cause::Cause::__caller_detail(module_path!(), why.to_owned()));
+        let (store, pool) = store_with_a_full_pool();
+        let why = "postgres all 3 connections of this store stayed held 0 s";
+        let error = store.get("@namespace/pool-fixture", "one").unwrap_err();
+        assert_eq!(error.kind(), "unavailable");
+        assert_eq!(error.cause().condition(), why);
         let shown = error.to_string();
         assert!(shown.starts_with(&format!("record supply unavailable: {why} (")) && shown.contains("store/mod.rs:"), "{shown}");
+        assert_eq!(crate::refusal_cause::Cause::from_wire(&error.cause().id()).as_ref(), Some(error.cause()));
+        assert!(!shown.contains("fixture-connection"));
+        assert_eq!(pool.opened.load(AtomicOrdering::Relaxed), 0);
+    }
+
+    /// Exercise the real producer and both byte-serialization boundaries of the Names answer. A received refusal remains a
+    /// definite Unavailable for a read or a change; it preserves the pool's source coordinate rather than the adapter's fallback.
+    #[test]
+    fn a_full_pool_refusal_keeps_its_cause_across_names_answer_bytes() {
+        let (store, pool) = store_with_a_full_pool();
+        let direct = store.get("@namespace/pool-fixture", "one").unwrap_err();
+        let calls_made = Arc::new(AtomicUsize::new(0));
+        let count = calls_made.clone();
+        let calls = by_calls::RowsByCalls::new(Box::new(move |operation, arguments, _| {
+            count.fetch_add(1, AtomicOrdering::Relaxed);
+            let bytes = serde_json::to_vec(&by_calls::answer(store.as_ref(), operation, arguments)).unwrap();
+            assert!(!std::str::from_utf8(&bytes).unwrap().contains("fixture-connection"));
+            serde_json::from_slice(&bytes).map_err(unavailable)
+        }));
+        let read = calls.get("@namespace/pool-fixture", "one").unwrap_err();
+        let change = calls.mutate("@namespace/pool-fixture", Mutation {
+            id: "one".into(), expected_version: 0, request_key: "pool-fixture-change".into(), deleted: false, value: json!({}),
+        }).unwrap_err();
+        for error in [read, change] {
+            assert_eq!(error.kind(), "unavailable");
+            assert_eq!(error.cause(), direct.cause());
+        }
+        assert_eq!(calls_made.load(AtomicOrdering::Relaxed), 2, "one call per operation, no retry");
+        assert_eq!(pool.opened.load(AtomicOrdering::Relaxed), 0, "no fixture connection was opened");
+        assert_eq!(pool.held.lock().unwrap().open, 3, "no connection or row changed");
+    }
+
+    /// The same safe producer cause on a failed transport does not turn an uncertain change into a received refusal. Preserve
+    /// the cause while the existing adapter keeps OutcomeUnknown for that change, Unavailable for the read, and no retry.
+    #[test]
+    fn a_failed_names_transport_preserves_the_pool_cause_and_change_uncertainty() {
+        let (store, pool) = store_with_a_full_pool();
+        let cause = store.get("@namespace/pool-fixture", "one").unwrap_err().cause().clone();
+        let expected = cause.clone();
+        let calls_made = Arc::new(AtomicUsize::new(0));
+        let count = calls_made.clone();
+        let calls = by_calls::RowsByCalls::new(Box::new(move |_, _, _| {
+            count.fetch_add(1, AtomicOrdering::Relaxed);
+            Err(Error::Unavailable(cause.clone()))
+        }));
+        let read = calls.get("@namespace/pool-fixture", "one").unwrap_err();
+        let change = calls.mutate("@namespace/pool-fixture", Mutation {
+            id: "one".into(), expected_version: 0, request_key: "pool-fixture-change".into(), deleted: false, value: json!({}),
+        }).unwrap_err();
+        assert_eq!(read.kind(), "unavailable");
+        assert_eq!(change.kind(), "outcome_unknown");
+        assert_eq!(read.cause(), &expected);
+        assert_eq!(change.cause(), &expected);
+        assert_eq!(calls_made.load(AtomicOrdering::Relaxed), 2, "a failed transport is never retried here");
+        assert_eq!(pool.opened.load(AtomicOrdering::Relaxed), 0);
     }
 
     #[test]
