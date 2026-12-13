@@ -14,7 +14,7 @@ assert.match(commit ?? '', /^[0-9a-f]{40}$/);
 assert.ok(isAbsolute(bundlePath ?? '') && isAbsolute(out ?? '') && extra.length === 0);
 assert.match(bundleSha256 ?? '', /^[0-9a-f]{64}$/);
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
-const report = { protocol:'native-private-performance-reader/1', started_at:new Date().toISOString(), ok:false,
+const report = { protocol:'native-private-performance-reader/2', started_at:new Date().toISOString(), ok:false,
   source_commit:commit, scope:'Actual native Python reader execution and explicit source fixtures. No map/recipe installation, original run, content decision, model/provider call or publication.',
   machine:{platform:process.platform,architecture:process.arch,node:process.version,logical_cores:cpus().length,
     load_average:loadavg(),free_memory_bytes:freemem(),total_memory_bytes:totalmem()},
@@ -48,13 +48,35 @@ try {
     report.programs[name]={bytes:Buffer.byteLength(program.source),sha256:program.sha256};
   }
   for(const input of Object.values(payload.inputs)){assert.equal(sha(Buffer.from(input.stdin)),input.sha256);JSON.parse(input.stdin);}
-  const resolved=execFileSync('/usr/bin/which',['python3'],{encoding:'utf8'}).trim();
-  assert.ok(isAbsolute(resolved)&&!resolved.includes('\n'));
-  const real=realpathSync(resolved),before=sha(readFileSync(real));
+  const bootstrap=execFileSync('/usr/bin/which',['python3'],{encoding:'utf8'}).trim();
+  assert.ok(isAbsolute(bootstrap)&&!bootstrap.includes('\n'));
+  const ownerProbe=[
+    'import json,sys,os,hashlib',
+    'sys.path.insert(0,os.path.dirname(sys.argv[1]))',
+    'import agency_database',
+    'command=agency_database.sql_here_command()',
+    'assert command[3]==agency_database.sql_here_entry()',
+    'print(json.dumps({"command":command,"owner_module":agency_database.__file__,"bootstrap_version":sys.version,"bootstrap_executable":sys.executable}))'
+  ].join('\n');
+  const selected=spawnSync(bootstrap,['-I','-B','-c',ownerProbe,dep.path],{encoding:'utf8',timeout:10000,maxBuffer:65536});
+  assert.equal(selected.status,0);assert.equal(selected.signal,null);assert.equal(selected.error,undefined);
+  const route=JSON.parse(selected.stdout);
+  assert.ok(Array.isArray(route.command)&&route.command.length===4);
+  assert.equal(route.command[1],'-I');assert.equal(route.command[2],'-B');
+  assert.ok(isAbsolute(route.command[0])&&isAbsolute(route.command[3]));
+  assert.equal(realpathSync(route.owner_module),realpathSync(dep.path));
+  const resolved=route.command[0],real=realpathSync(resolved),before=sha(readFileSync(real));
+  report.existing_configured_sql_runtime={
+    resolution:'The unchanged observed agency_database.sql_here_command() owner resolves its own DATA sql_here.python. Only its interpreter and placed entry paths are read; no settings or credential values are returned.',
+    command:route.command,owner_module:route.owner_module,owner_sha256:dep.sha256,
+    placed_entry_sha256:sha(readFileSync(route.command[3])),
+    bootstrap:{resolved_path:bootstrap,real_path:realpathSync(bootstrap),sha256:sha(readFileSync(realpathSync(bootstrap))),version:route.bootstrap_version,executable:route.bootstrap_executable},
+    qualification:'This is the existing SQL owner configured runtime. The workflow reader still names bare python3; its installed host uses inherited PATH, so this check does not by itself certify every original run selects this interpreter.'
+  };
   const identity=spawnSync(resolved,['-I','-B','-c','import json,sys,platform;print(json.dumps({"executable":sys.executable,"version":sys.version,"implementation":sys.implementation.name,"platform":platform.system(),"machine":platform.machine(),"prefix":sys.prefix,"base_prefix":sys.base_prefix}))'],{encoding:'utf8',timeout:10000,maxBuffer:65536});
   assert.equal(identity.status,0);assert.equal(identity.signal,null);assert.equal(identity.error,undefined);
   report.python={resolved_path:resolved,real_path:real,executable_sha256:before,identity:JSON.parse(identity.stdout),stderr:identity.stderr,
-    argv_flags:['-I','-B','-c'],resolution:'The existing /usr/bin/which python3 inherited-PATH resolution; -B suppresses bytecode writes only. No private interpreter path is guessed.'};
+    argv_flags:['-I','-B','-c'],resolution:'The existing agency_database.sql_here_command() configured interpreter; -B suppresses bytecode writes only. The retained v1 inherited-PATH runtime failure is not overwritten.'};
   const found=spawnSync('/usr/bin/which',['wf'],{encoding:'utf8',timeout:10000,maxBuffer:65536});
   if(found.status===0&&isAbsolute(found.stdout.trim())&&!found.stdout.trim().includes('\n')){
     const host=found.stdout.trim(),file=realpathSync(host),info=spawnSync(host,['build-info'],{encoding:'utf8',timeout:10000,maxBuffer:65536});
