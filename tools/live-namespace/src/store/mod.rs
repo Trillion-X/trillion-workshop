@@ -2057,7 +2057,7 @@ mod tests {
         assert_eq!(error.cause().condition(), why);
         let shown = error.to_string();
         assert!(shown.starts_with(&format!("record supply unavailable: {why} (")) && shown.contains("store/mod.rs:"), "{shown}");
-        assert_eq!(crate::refusal_cause::Cause::from_wire(&error.cause().id()).as_ref(), Some(error.cause()));
+        assert_eq!(crate::refusal_cause::Cause::from_wire(&error.cause().id()), Some(error.cause()));
         assert!(!shown.contains("fixture-connection"));
         assert_eq!(pool.opened.load(AtomicOrdering::Relaxed), 0);
     }
@@ -2094,7 +2094,7 @@ mod tests {
     #[test]
     fn a_failed_names_transport_preserves_the_pool_cause_and_change_uncertainty() {
         let (store, pool) = store_with_a_full_pool();
-        let cause = store.get("@namespace/pool-fixture", "one").unwrap_err().cause().clone();
+        let cause = store.get("@namespace/pool-fixture", "one").unwrap_err().cause();
         let expected = cause.clone();
         let calls_made = Arc::new(AtomicUsize::new(0));
         let count = calls_made.clone();
@@ -2108,8 +2108,8 @@ mod tests {
         }).unwrap_err();
         assert_eq!(read.kind(), "unavailable");
         assert_eq!(change.kind(), "outcome_unknown");
-        assert_eq!(read.cause(), &expected);
-        assert_eq!(change.cause(), &expected);
+        assert_eq!(read.cause(), expected);
+        assert_eq!(change.cause(), expected);
         assert_eq!(calls_made.load(AtomicOrdering::Relaxed), 2, "a failed transport is never retried here");
         assert_eq!(pool.opened.load(AtomicOrdering::Relaxed), 0);
     }
