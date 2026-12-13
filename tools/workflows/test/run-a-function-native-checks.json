@@ -1,0 +1,36 @@
+{
+  "steps": [
+    {
+      "id": "native-node-runtime",
+      "run": [
+        "node",
+        "--version"
+      ],
+      "seconds": 30
+    },
+    {
+      "id": "install-root-dependencies",
+      "run": [
+        "npm",
+        "ci",
+        "--ignore-scripts",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "seconds": 180
+    },
+    {
+      "id": "run-a-function-diagnostics",
+      "run": [
+        "node",
+        "--test",
+        "--test-reporter=spec",
+        "--test-reporter-destination=stdout",
+        "--test-reporter=tap",
+        "--test-reporter-destination={out}/run-a-function-diagnostics.tap",
+        "tools/workflows/test/run-a-function.test.mjs"
+      ],
+      "seconds": 120
+    }
+  ]
+}
