@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFi
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { cpus, freemem, loadavg, totalmem } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { verifyPreparedHashResolution } from './verify-prepared-hash-resolution.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const [commit, requestPath, out, dependencyRoot, ...extra] = process.argv.slice(2);
@@ -27,15 +28,15 @@ try {
   const link = join(root, 'node_modules', '@noble'); const target = join(dependencyRoot, '@noble');
   if (existsSync(link)) assert.equal(realpathSync(link), realpathSync(target), 'Do not replace a different dependency source.');
   else symlinkSync(target, link, 'dir');
-  report.dependency = dependencyProof;
+  report.dependency = { ...dependencyProof, actual_import_resolution: verifyPreparedHashResolution(root, dependencyRoot) };
   const owner = await import('../do-work/correct-a-stored-step-on-this-computer.mjs');
   const { hash } = await import('../do-work/correct-checks-read-bindings.mjs');
   const path = owner.requestInSource(root, requestPath, commit);
-  const payload = owner.readReviewedPayload(path, root);
+  const payload = await owner.readReviewedPayload(path, root);
   assert.ok(payload.private_input, 'This check must exercise the actual private reference path.');
   const admitted = owner.admittedSource(root, requestPath, payload.request.correction_name, commit, execFileSync, payload.private_input);
-  const tested = ['tools/workflows/test/correct-a-stored-step-on-this-computer.test.mjs', 'tools/workflows/test/correct-reviewed-private-parts.test.mjs', 'tools/workflows/test/correct-original-read-token.test.mjs'];
-  const proofSources = [...tested, 'tools/workflows/test/native-reviewed-private-correction.mjs', 'tools/workflows/test/prepare-reviewed-hash-dependency.mjs', 'checks/reviewed-private-correction-native.json'];
+  const tested = ['tools/workflows/test/correct-a-stored-step-on-this-computer.test.mjs', 'tools/workflows/test/correct-reviewed-private-parts.test.mjs', 'tools/workflows/test/correct-original-read-token.test.mjs', 'tools/workflows/test/verify-prepared-hash-resolution.test.mjs'];
+  const proofSources = [...tested, 'tools/workflows/test/native-reviewed-private-correction.mjs', 'tools/workflows/test/prepare-reviewed-hash-dependency.mjs', 'tools/workflows/test/verify-prepared-hash-resolution.mjs', 'checks/reviewed-private-correction-native.json'];
   const git = args => execFileSync('git', ['--no-replace-objects', '-C', root, ...args], { encoding: 'utf8' }).trim();
   git(['ls-files', '--error-unmatch', '--', ...proofSources]);
   assert.equal(git(['status', '--porcelain', '--untracked-files=all', '--', ...proofSources]), '');

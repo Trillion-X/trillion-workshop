@@ -3,12 +3,11 @@
 // Each owner statement shares a transaction with a locked, current task claim and actor heartbeat.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync, realpathSync, statSync } from 'node:fs';
+import { closeSync, constants, fstatSync, openSync, readFileSync, readSync, realpathSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { applyCorrection, correctedDefinition, correctedInputSchema, correction, hash } from './correct-checks-read-bindings.mjs';
 import { sqlReader } from '../../run-sql-in-my-database/do-work/sql-reader.mjs';
-import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const FIELDS = ['database', 'by', 'task_id', 'taken_at', 'claim_key', 'correction_name', 'rule_sha256', 'step_hashes', 'part_hashes', 'reviewed_head'];
@@ -127,7 +126,7 @@ export function requestInSource(root, requestPath, expectedCommit, run = execFil
 /** A committed request can name exact private DATA instead of publishing the person's claim and correction bytes.
  * Its reference stays in reviewed source; the existing content-identity owner verifies the complete private file before
  * parsing it. The file supplies no program, SQL reader, source commit or alternative correction implementation. */
-export function readReviewedPayload(admitted, root) {
+export async function readReviewedPayload(admitted, root) {
   const kept = admittedRequests.get(admitted);
   if (!kept || kept.root !== realpathSync(root)) throw new Error('reviewed_request_blob_admission_required');
   const raw = kept.raw;
@@ -138,9 +137,22 @@ export function readReviewedPayload(admitted, root) {
   const actualPath = realpathSync(ref.path);
   const within = relative(realpathSync(root), actualPath);
   if (!(within === '..' || within.startsWith('..' + sep) || isAbsolute(within))) throw new Error('private_correction_must_stay_outside_source_checkout');
-  const facts = statSync(actualPath);
-  if (!facts.isFile() || facts.size < 1 || facts.size > 1048576) throw new Error('private_correction_size_refused');
-  const bytes = readFileSync(actualPath);
+  // The committed reference exposes this pathname. Check the opened file itself before
+  // reading any private bytes, and use that same descriptor for the bounded read.
+  const fd = openSync(actualPath, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+  let facts, bytes;
+  try {
+    facts = fstatSync(fd);
+    if (!facts.isFile() || facts.size < 1 || facts.size > 1048576) throw new Error('private_correction_size_refused');
+    if (typeof process.getuid === 'function' && (facts.uid !== process.getuid() || (facts.mode & 0o077) !== 0))
+      throw new Error('private_correction_requires_current_owner_and_owner_only_mode');
+    const buffer = Buffer.alloc(facts.size + 1);
+    let used = 0, count;
+    while (used < buffer.length && (count = readSync(fd, buffer, used, buffer.length - used, null)) > 0) used += count;
+    bytes = buffer.subarray(0, used);
+  } finally { closeSync(fd); }
+  // Legacy public requests return above and retain their dependency-free entry path.
+  const { makeHashCodeHexFromBytes } = await import('../../content-identity/read-data/identity.mjs');
   if (bytes.length !== facts.size || makeHashCodeHexFromBytes(bytes) !== ref.identity) throw new Error('private_correction_identity_differs');
   const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
   let payload;
@@ -153,7 +165,8 @@ export function readReviewedPayload(admitted, root) {
   const rule = { ...payload.correction, name: request.correction_name };
   const { name, ...rawRule } = rule;
   if (hash(rawRule) !== request.rule_sha256) throw new Error('reviewed_rule_differs');
-  return { request, private_input: { path: actualPath, identity: ref.identity, bytes: bytes.length }, loadRule: asked => {
+  return { request, private_input: { path: actualPath, identity: ref.identity, bytes: bytes.length,
+    file_owner_uid: facts.uid, file_mode: (facts.mode & 0o777).toString(8) }, loadRule: asked => {
     if (asked !== name) throw new Error('reviewed_rule_differs');
     return structuredClone(rule);
   } };
@@ -261,7 +274,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const [mode, requestFlag, requestPath, commitFlag, sourceCommit, ...extra] = process.argv.slice(2);
     if (!['inspect', 'apply'].includes(mode) || requestFlag !== '--request' || commitFlag !== '--source-commit' || extra.length) throw new Error('Use explicit inspect or apply, --request a reviewed source JSON file, and --source-commit the exact reviewed commit.');
     const path = requestInSource(ROOT, requestPath, sourceCommit);
-    const payload = readReviewedPayload(path, ROOT);
+    const payload = await readReviewedPayload(path, ROOT);
     const input = payload.request;
     const source = admittedSource(ROOT, requestPath, input.correction_name, sourceCommit, execFileSync, payload.private_input);
     const result = await runCorrection(mode, input, { source, ask: nativeAsk(), ...(payload.loadRule ? { loadRule: payload.loadRule } : {}) });
