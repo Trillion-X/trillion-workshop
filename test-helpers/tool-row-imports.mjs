@@ -287,7 +287,7 @@ function coverageOf(entries) {
 // beside the other tools. An entry for the package at a module-style path (/opt/node_modules/...) is where a bare import of the
 // package name resolves, and leaves the sibling place empty: the program starts without the file, so the package name alone does
 // not cover it.
-const mountedAt = (covers, pkg, rel) => covers.some((c) => c.pkg === pkg && !c.at.startsWith('/opt/node_modules/') && (rel === c.rel || rel.startsWith(c.rel + '/') || c.rel === '.'));
+const mountedAt = (covers, pkg, rel) => covers.some((c) => c.pkg === pkg && c.at === `/opt/${pkg}` && (rel === c.rel || rel.startsWith(c.rel + '/') || c.rel === '.'));
 
 // Map an installed absolute path to its workshop path via the row's declared roots,
 // falling back to the /opt/<pkg>/ convention (installed dir name == tools/<name>).
