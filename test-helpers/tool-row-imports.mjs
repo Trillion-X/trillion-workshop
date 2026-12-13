@@ -507,9 +507,11 @@ function programReferencesOf(desc, covers) {
   const refs = [], uses = new Set();
   const invoke = desc.invoke;
   const argv = programOf(invoke);
-  // Input-selected companion ceilings and variant invocations retain their own owner-defined
-  // selection. We do not flatten every possible variant into a mandatory list.
-  if (invoke.kind !== 'container' || invoke.programs_named_by_input === true || invoke.by_input || !argv.length) return { refs, uses: [] };
+  // Input-selected companion ceilings retain their owner-defined selection.
+  // Preserve source evidence for those rows too, but never promote it to an
+  // eager requirement or widen the input's existing executable ceiling.
+  const inputSelected = invoke.programs_named_by_input === true;
+  if (invoke.kind !== 'container' || invoke.by_input || !argv.length) return { refs, uses: [] };
   // A JS-looking argv value is not necessarily an executed module: it may be an
   // argument to another executable, a positional after --eval, or data passed
   // to a different Node entry. Only prove the direct, file-mode Node grammar.
@@ -576,7 +578,9 @@ function programReferencesOf(desc, covers) {
     for (const request of parsed.programs) {
       const named = typeof request.name === 'string' && Object.hasOwn(pinnedPrograms, request.name);
       const explicit = typeof request.name === 'string' && Object.hasOwn(invoke.programs ?? {}, request.name);
-      const deferred = request.deferred ?? (named || explicit ? (deferredModule ? 'conditional-module' : null) : 'no-shared-program-pin');
+      const deferred = request.deferred ?? (named || explicit
+        ? (inputSelected ? 'input-selected-program' : deferredModule ? 'conditional-module' : null)
+        : 'no-shared-program-pin');
       refs.push({ source: source.ws, ...request, deferred });
       if (named && !deferred && !explicit) uses.add(request.name);
     }
