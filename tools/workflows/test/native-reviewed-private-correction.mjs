@@ -17,11 +17,17 @@ try {
   const packagePath = join(dependencyRoot, '@noble', 'hashes', 'package.json');
   const pkg = JSON.parse(readFileSync(packagePath, 'utf8'));
   assert.equal(pkg.name, '@noble/hashes'); assert.equal(pkg.version, '2.4.0');
+  const dependencyProof = JSON.parse(readFileSync(join(dirname(dependencyRoot), 'dependency-verification.json'), 'utf8'));
+  const sourceLock = execFileSync('git', ['--no-replace-objects', '-C', root, 'rev-parse', `${commit}:package-lock.json`], { encoding: 'utf8' }).trim();
+  assert.equal(dependencyProof.source_commit, commit); assert.equal(dependencyProof.source_lock_git_blob, sourceLock);
+  assert.equal(dependencyProof.dependency.name, pkg.name); assert.equal(dependencyProof.dependency.version, pkg.version);
+  assert.equal(dependencyProof.installer.status, 0); assert.equal(dependencyProof.installer.scripts_disabled, true);
+  assert.equal(dependencyProof.installed_lock_matches_reviewed_entry, true);
   mkdirSync(join(root, 'node_modules'), { recursive: true });
   const link = join(root, 'node_modules', '@noble'); const target = join(dependencyRoot, '@noble');
   if (existsSync(link)) assert.equal(realpathSync(link), realpathSync(target), 'Do not replace a different dependency source.');
   else symlinkSync(target, link, 'dir');
-  report.dependency = { name: pkg.name, version: pkg.version };
+  report.dependency = dependencyProof;
   const owner = await import('../do-work/correct-a-stored-step-on-this-computer.mjs');
   const { hash } = await import('../do-work/correct-checks-read-bindings.mjs');
   const path = owner.requestInSource(root, requestPath, commit);
@@ -29,8 +35,8 @@ try {
   assert.ok(payload.private_input, 'This check must exercise the actual private reference path.');
   const admitted = owner.admittedSource(root, requestPath, payload.request.correction_name, commit, execFileSync, payload.private_input);
   const tested = ['tools/workflows/test/correct-a-stored-step-on-this-computer.test.mjs', 'tools/workflows/test/correct-reviewed-private-parts.test.mjs', 'tools/workflows/test/correct-original-read-token.test.mjs'];
-  const proofSources = [...tested, 'tools/workflows/test/native-reviewed-private-correction.mjs', 'checks/reviewed-private-correction-native.json'];
-  const git = args => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8' }).trim();
+  const proofSources = [...tested, 'tools/workflows/test/native-reviewed-private-correction.mjs', 'tools/workflows/test/prepare-reviewed-hash-dependency.mjs', 'checks/reviewed-private-correction-native.json'];
+  const git = args => execFileSync('git', ['--no-replace-objects', '-C', root, ...args], { encoding: 'utf8' }).trim();
   git(['ls-files', '--error-unmatch', '--', ...proofSources]);
   assert.equal(git(['status', '--porcelain', '--untracked-files=all', '--', ...proofSources]), '');
   admitted.files.push(...proofSources.map(file => ({ path: file, git_blob: git(['rev-parse', `${commit}:${file}`]) })));
@@ -52,6 +58,8 @@ try {
   const before = await owner.runCorrection('inspect', payload.request, deps);
   assert.equal(before.read_only, true); assert.equal(before.mutation_attempted, false);
   assert.equal(before.planned_definition_sha256, payload.request.reviewed_head.corrected_definition_sha256);
+  assert.equal(Object.hasOwn(before, 'claim_key'), false);
+  assert.equal(JSON.stringify(before).includes(payload.request.claim_key), false);
   report.before = before;
   const controls = [
     ['stale-full-row', { ...payload.request, reviewed_head: { ...payload.request.reviewed_head, original_row_md5: '0'.repeat(32) } }, 'current_claim_refused'],
@@ -67,6 +75,8 @@ try {
     report.controls.push({ name, expected, refused: true, ...refusal });
   }
   const after = await owner.runCorrection('inspect', payload.request, deps);
+  assert.equal(Object.hasOwn(after, 'claim_key'), false);
+  assert.equal(JSON.stringify(after).includes(payload.request.claim_key), false);
   assert.equal(after.before_definition_sha256, before.before_definition_sha256);
   assert.equal(after.before_input_schema_sha256, before.before_input_schema_sha256);
   assert.equal(after.before_source_sha256, before.before_source_sha256);

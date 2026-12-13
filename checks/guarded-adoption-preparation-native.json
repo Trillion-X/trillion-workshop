@@ -2,7 +2,7 @@
   "steps": [
     {
       "id": "prepare-pinned-hash-dependency",
-      "run": ["npm", "install", "--prefix", "{out}/dependencies", "--no-save", "--ignore-scripts", "--no-audit", "--no-fund", "--package-lock=false", "@noble/hashes@2.4.0"],
+      "run": ["node", "tools/workflows/test/prepare-reviewed-hash-dependency.mjs", "{commit}", "{out}/dependencies"],
       "seconds": 180
     },
     {

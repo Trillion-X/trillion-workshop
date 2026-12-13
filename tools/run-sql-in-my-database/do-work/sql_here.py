@@ -17,6 +17,7 @@ permissions decide.
     python3 -I sql_here.py --answer [REQUEST]       # the same request, answered as one object: {"result": {...}} or {"error": ...}
     python3 -I sql_here.py --lines                  # one REQUEST per stdin line, each answered as --answer on one line; one open
                                                     # connection per held name for the whole input (a program's many small asks)
+    python3 -I sql_here.py --direct-lines           # the same owner and transaction body, but never forwards a request
 
 A REQUEST names its database by `credential_name` (a held name) or `database` (its held name is DATABASE-connection), and is
 either one statement, `sql` with optional `params` ($1, $2 ... as Postgres numbers them), or a transaction, `statements` (each
@@ -26,6 +27,9 @@ rollback is a trial, each statement behind its own savepoint, so a refused one s
 --answer prints {"result": {columns, rows, row_count}} or {"result": {"statements": [...]}}, the shape the engine's run of the
 tool answers, so a program built on that answer changes only its command; it holds the whole answer, so a big read uses
 --request. A remote answer has the engine's size limit. Imported `connect` opens here and never forwards.
+`direct_only: true` on a REQUEST, or --direct-lines for every line, requires this computer to hold the connection. NotHeld
+then refuses before looking up a holder or sending SQL elsewhere. The request value must be a boolean; a line cannot turn
+off --direct-lines. This does not change the transaction policy or the default forwarding behavior of other callers.
 
 Exit codes, one contract with the vault's reader and wf (Dec 3 2026, settled by team-lead with lane-sql-direct and the vault
 owner): 0 answered; 1 the request or the database refused the SQL (its words); 3 not held: the vault's reader exited 3 (the
@@ -862,10 +866,10 @@ def _forward(request, name, problem, whole):
     pin = _holder(name)
     if pin is None:
         raise problem
-    unsupported = request.keys() - {"credential_name", "database", "sql", "params", "statements", "then"}
+    unsupported = request.keys() - {"credential_name", "database", "sql", "params", "statements", "then", "direct_only"}
     if unsupported:
         raise HeldDatabaseError("only a SQL statement or an explicit transaction is asked of a holder computer")
-    payload = {key: value for key, value in request.items() if key not in {"credential_name", "database"}}
+    payload = {key: value for key, value in request.items() if key not in {"credential_name", "database", "direct_only"}}
     payload["credential_name"] = name
     # No caller-selected pin or credential bytes go to the tool. Never tried again after a refusal or an interruption: a write
     # may already have committed at the holder.
@@ -894,14 +898,20 @@ def _forward(request, name, problem, whole):
     return 0
 
 
-def run_request(request, whole):
+def run_request(request, whole, direct_only=False):
     """The tool's request, run here. `whole`: one answer object; else JSON lines as they come. The connection is this
-    process's kept one for the held name (close() hands it back)."""
+    process's kept one for the held name (close() hands it back). Direct-only callers refuse NotHeld here; they use exactly
+    the same connection, statement and transaction implementation, without a holder lookup or a forwarding path."""
     import psycopg2
+    if type(request.get("direct_only", False)) is not bool:
+        raise HeldDatabaseError("direct_only must be a boolean")
+    direct_only = direct_only or request.get("direct_only", False)
     name = held_name_of(request)
     try:
         conn = connect(name)
     except NotHeld as problem:
+        if direct_only:
+            raise
         return _forward(request, name, problem, whole)
     try:
         if "statements" in request:
@@ -958,7 +968,7 @@ def _words_of(error):
     return f"{type(error).__name__}: {error}".splitlines()[0]
 
 
-def run_lines(lines=None):
+def run_lines(lines=None, direct_only=False):
     """--lines: one request per input line, each answered by one line as --answer answers it, on this process's kept connection
     for each held name. A program that asks many small questions in one run opens the vault and the connection once: each
     --answer process pays both again (about 3.4 s to open and 1.5 s a query to a far server, Dec 3 2026). A line that is not
@@ -967,7 +977,7 @@ def run_lines(lines=None):
         if not raw.strip():
             continue
         try:
-            run_request(json.loads(raw), whole=True)
+            run_request(json.loads(raw), whole=True, direct_only=direct_only)
         except Exception as error:  # psycopg2's words name the statement, never the connection string
             said = {"error": _words_of(error)}
             if getattr(error, "exit_code", 1) != 1:
@@ -999,14 +1009,14 @@ def run_script(name, script):
     return 0
 
 
-USAGE = ("usage: sql_here.py NAME < script.sql | sql_here.py --request|--answer [REQUEST_JSON] | sql_here.py --lines | "
+USAGE = ("usage: sql_here.py NAME < script.sql | sql_here.py --request|--answer [REQUEST_JSON] | sql_here.py --lines|--direct-lines | "
          "sql_here.py --keep-settings SETTINGS_JSON")
 
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
-    if argv == ["--lines"]:
-        return run_lines()
+    if argv in (["--lines"], ["--direct-lines"]):
+        return run_lines(direct_only=argv == ["--direct-lines"])
     if len(argv) == 2 and argv[0] == "--keep-settings":
         try:
             _line(keep_settings(json.loads(argv[1])))

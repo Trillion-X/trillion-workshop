@@ -1,12 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { hash, correctedDefinition, correctedInputSchema, applyCorrection } from '../do-work/correct-checks-read-bindings.mjs';
-import { admittedSource, checkedRequest, readReviewedPayload, reviewedPartHashes, REVIEWED_CLAIM_GUARD, runCorrection } from '../do-work/correct-a-stored-step-on-this-computer.mjs';
+import { admittedSource, checkedRequest, readReviewedPayload, requestInSource, reviewedPartHashes, REVIEWED_CLAIM_GUARD, runCorrection } from '../do-work/correct-a-stored-step-on-this-computer.mjs';
 
 const source = { commit: 'a'.repeat(40), files: [] };
 // A test row witness only; native PostgreSQL tests separately use md5(to_jsonb(actual_row)::text).
@@ -22,6 +23,7 @@ function graphFixture(options = {}) {
   ] };
   let row = { recipe: raw.recipe, definition: { steps: [first, last], edges: [beforeEdge] }, input_schema: { type: 'object' }, source: { prior: 'preserved' }, source_is_sql_null: false, read_kept_at: '2026-12-12 20:00:00.123456+00' };
   const rule = { ...raw, name: 'fixture' };
+  if (options.alreadyCurrent) row.definition = correctedDefinition(row.definition, rule).definition;
   const request = { database: 'fixture', by: 'ai:actual', task_id: 'record:calendar-task:original', taken_at: '2026-12-12T20:00:00Z', claim_key: 'actual-current-claim', correction_name: rule.name,
     rule_sha256: hash(raw), part_hashes: reviewedPartHashes(rule), reviewed_head: { original_row_md5: fixtureRowHash(row), corrected_definition_sha256: hash(correctedDefinition(row.definition, rule).definition) } };
   const calls = []; let writes = 0;
@@ -97,6 +99,25 @@ test('a different complete candidate cannot be inspected as reviewed or sent to 
   }
 });
 
+test('an already-current rule cannot bypass the exact complete candidate check in inspect or direct public apply', async () => {
+  for (const mode of ['inspect', 'apply']) {
+    const f = graphFixture({ alreadyCurrent: true });
+    f.request.reviewed_head.corrected_definition_sha256 = 'b'.repeat(64);
+    if (mode === 'inspect') await assert.rejects(runCorrection(mode, f.request, f.deps), /reviewed_candidate_differs/);
+    else {
+      const result = await runCorrection(mode, f.request, f.deps);
+      assert.equal(result.confirmed, false); assert.equal(result.outcome, 'refused_before_write');
+      assert.equal(result.mutation_attempted, false); assert.match(result.error, /reviewed_candidate_differs/);
+    }
+    assert.equal(f.writes(), 0); assert.equal(f.calls.length, 1);
+  }
+  const f = graphFixture({ alreadyCurrent: true });
+  const result = await runCorrection('apply', f.request, f.deps);
+  assert.equal(result.confirmed, true); assert.equal(result.outcome, 'verified_already_current');
+  assert.equal(result.after_definition_sha256, f.request.reviewed_head.corrected_definition_sha256);
+  assert.equal(f.writes(), 0);
+});
+
 test('a committed effect with missing readback remains distinct from an unknown write', async () => {
   const missing = graphFixture({ readbackLost: true }); const first = await runCorrection('apply', missing.request, missing.deps);
   assert.equal(first.outcome, 'committed_readback_failed'); assert.equal(first.confirmed, false); assert.equal(missing.writes(), 1);
@@ -133,24 +154,36 @@ function privateFixture() {
   const top = mkdtempSync(join(tmpdir(), 'reviewed-correction-'));
   const root = join(top, 'checkout'); mkdirSync(root);
   const f = graphFixture(); const payload = { request: f.request, correction: f.raw };
-  const privatePath = join(top, 'private.json'); const requestPath = join(root, 'request.json');
-  const keep = data => { const bytes = Buffer.from(JSON.stringify(data)); writeFileSync(privatePath, bytes); writeFileSync(requestPath, JSON.stringify({ private_input: { path: privatePath, identity: makeHashCodeHexFromBytes(bytes) } })); };
+  const requestRelative = 'tools/workflows/checks/requests/fixture.request.json';
+  const privatePath = join(top, 'private.json'); const requestPath = join(root, requestRelative);
+  mkdirSync(dirname(requestPath), { recursive: true });
+  const git = args => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim();
+  git(['init', '-q']);
+  const commit = () => {
+    git(['add', '--', requestRelative]);
+    git(['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-q', '--allow-empty', '-m', 'Keep exact request fixture']);
+    return git(['rev-parse', 'HEAD']);
+  };
+  const setReference = given => { writeFileSync(requestPath, JSON.stringify(given)); return commit(); };
+  const keep = data => { const bytes = Buffer.from(JSON.stringify(data)); writeFileSync(privatePath, bytes); setReference({ private_input: { path: privatePath, identity: makeHashCodeHexFromBytes(bytes) } }); };
+  const admit = () => requestInSource(root, requestRelative, git(['rev-parse', 'HEAD']));
+  const read = () => readReviewedPayload(admit(), root);
   keep(payload);
-  return { ...f, top, root, privatePath, requestPath, payload, keep, cleanup: () => rmSync(top, { recursive: true, force: true }) };
+  return { ...f, top, root, privatePath, requestPath, requestRelative, payload, keep, setReference, commit, admit, read, git, cleanup: () => rmSync(top, { recursive: true, force: true }) };
 }
 
-test('a private apply records its verified immutable source identity, never a nonexistent public correction path', async () => {
+test('direct private apply refuses before SQL and inspection reports no raw claim material', async () => {
   const f = privateFixture();
   try {
-    const loaded = readReviewedPayload(f.requestPath, f.root);
-    const result = await runCorrection('apply', loaded.request, { ...f.deps, source: { ...source, private_input: loaded.private_input }, loadRule: loaded.loadRule });
-    assert.equal(result.outcome, 'verified_committed');
-    const provenance = f.current().source.fixture_correction;
-    assert.equal(provenance.source_identity, loaded.private_input.identity);
-    assert.equal(Object.hasOwn(provenance, 'source_path'), false);
-    assert.equal(f.current().source.prior, 'preserved');
-    assert.equal(provenance.by, f.request.by);
-    assert.equal(f.writes(), 1);
+    const loaded = f.read();
+    const deps = { ...f.deps, source: { ...source, private_input: loaded.private_input }, loadRule: loaded.loadRule };
+    await assert.rejects(runCorrection('apply', loaded.request, deps), /private_apply_requires_existing_guarded_adoption_owner/);
+    assert.equal(f.calls.length, 0); assert.equal(f.writes(), 0);
+    const result = await runCorrection('inspect', loaded.request, deps);
+    assert.equal(result.source.private_input.identity, loaded.private_input.identity);
+    assert.equal(Object.hasOwn(result, 'claim_key'), false);
+    assert.equal(JSON.stringify(result).includes(f.request.claim_key), false);
+    assert.equal(f.writes(), 0);
   } finally { f.cleanup(); }
 });
 
@@ -168,7 +201,7 @@ test('an invalid private source identity is refused before any read or write', a
 test('a committed private reference verifies complete bytes, exact rule and original head before admission', () => {
   const f = privateFixture();
   try {
-    const loaded = readReviewedPayload(f.requestPath, f.root);
+    const loaded = f.read();
     assert.deepEqual(loaded.request, f.request); assert.deepEqual(loaded.loadRule('fixture'), f.rule);
     assert.equal(loaded.private_input.identity, makeHashCodeHexFromBytes(readFileSync(f.privatePath)));
     assert.equal(loaded.private_input.bytes, readFileSync(f.privatePath).length);
@@ -188,13 +221,13 @@ test('altered private bytes, unreviewed payload fields, invalid UTF-8 and unboun
   const f = privateFixture();
   try {
     writeFileSync(f.privatePath, readFileSync(f.privatePath, 'utf8') + ' ');
-    assert.throws(() => readReviewedPayload(f.requestPath, f.root), /private_correction_identity_differs/);
+    assert.throws(() => f.read(), /private_correction_identity_differs/);
     for (const mutate of [p => p.sql_reader = ['arbitrary'], p => p.correction.why = 'unreviewed', p => delete p.request.reviewed_head, p => p.request.program = 'arbitrary', p => p.correction.name = 'another']) {
       const payload = structuredClone(f.payload); mutate(payload); f.keep(payload);
-      assert.throws(() => readReviewedPayload(f.requestPath, f.root), /private_correction_payload_required|reviewed_rule_differs|exact_reviewed_recipe_head_required|Only the reviewed/);
+      assert.throws(() => f.read(), /private_correction_payload_required|reviewed_rule_differs|exact_reviewed_recipe_head_required|Only the reviewed/);
     }
-    const invalid = Buffer.from([0xff]); writeFileSync(f.privatePath, invalid); writeFileSync(f.requestPath, JSON.stringify({ private_input: { path: f.privatePath, identity: makeHashCodeHexFromBytes(invalid) } }));
-    assert.throws(() => readReviewedPayload(f.requestPath, f.root), /encoded data was not valid/);
+    const invalid = Buffer.from([0xff]); writeFileSync(f.privatePath, invalid); f.setReference({ private_input: { path: f.privatePath, identity: makeHashCodeHexFromBytes(invalid) } });
+    assert.throws(() => f.read(), /encoded data was not valid/);
   } finally { f.cleanup(); }
 });
 
@@ -204,16 +237,90 @@ test('private data cannot be inside the public checkout, oversized, absent or na
     const inside = join(f.root, 'private.json'); writeFileSync(inside, readFileSync(f.privatePath));
     const link = join(f.top, 'link.json'); symlinkSync(inside, link);
     for (const path of [inside, link]) {
-      writeFileSync(f.requestPath, JSON.stringify({ private_input: { path, identity: makeHashCodeHexFromBytes(readFileSync(inside)) } }));
-      assert.throws(() => readReviewedPayload(f.requestPath, f.root), /outside_source_checkout/);
+      f.setReference({ private_input: { path, identity: makeHashCodeHexFromBytes(readFileSync(inside)) } });
+      assert.throws(() => f.read(), /outside_source_checkout/);
     }
     f.keep(f.payload); writeFileSync(f.privatePath, Buffer.alloc(1048577));
-    assert.throws(() => readReviewedPayload(f.requestPath, f.root), /private_correction_size_refused/);
+    assert.throws(() => f.read(), /private_correction_size_refused/);
     f.keep(f.payload); rmSync(f.privatePath);
-    assert.throws(() => readReviewedPayload(f.requestPath, f.root), /ENOENT/);
+    assert.throws(() => f.read(), /ENOENT/);
     for (const ref of [{ path: '../private.json', identity: '1f:' + 'a'.repeat(64) }, { path: f.privatePath, identity: 'not-an-identity' }, { path: f.privatePath, identity: '1f:' + 'a'.repeat(64), sql: 'SELECT 1' }]) {
-      writeFileSync(f.requestPath, JSON.stringify({ private_input: ref }));
-      assert.throws(() => readReviewedPayload(f.requestPath, f.root), /committed_private_reference_required/);
+      f.setReference({ private_input: ref });
+      assert.throws(() => f.read(), /committed_private_reference_required/);
     }
+  } finally { f.cleanup(); }
+});
+
+test('a real committed request symlink cannot admit mutable external reference bytes', () => {
+  const f = privateFixture();
+  try {
+    const outside = join(f.top, 'mutable-reference.json');
+    writeFileSync(outside, readFileSync(f.requestPath));
+    rmSync(f.requestPath); symlinkSync(outside, f.requestPath); f.commit();
+    assert.equal(f.git(['status', '--porcelain']), '');
+    assert.throws(() => f.admit(), /reviewed_request_must_be_a_regular_git_blob/);
+    writeFileSync(outside, '{}');
+    assert.equal(f.git(['status', '--porcelain']), '');
+    assert.throws(() => f.read(), /reviewed_request_must_be_a_regular_git_blob/);
+  } finally { f.cleanup(); }
+});
+
+test('payload parsing uses the exact admitted Git blob after a checkout change and rejects unadmitted paths', () => {
+  const f = privateFixture();
+  try {
+    const admitted = f.admit();
+    writeFileSync(f.requestPath, '{}');
+    assert.deepEqual(readReviewedPayload(admitted, f.root).request, f.request);
+    assert.equal(admitted.git_blob, f.git(['rev-parse', `${admitted.commit}:${f.requestRelative}`]));
+    assert.throws(() => f.admit(), /reviewed_request_is_changed/);
+    assert.throws(() => readReviewedPayload(f.requestPath, f.root), /reviewed_request_blob_admission_required/);
+    assert.throws(() => readReviewedPayload({ ...admitted }, f.root), /reviewed_request_blob_admission_required/);
+  } finally { f.cleanup(); }
+});
+
+test('a file beginning with two dots inside the checkout is still private data inside the checkout', () => {
+  const f = privateFixture();
+  try {
+    const inside = join(f.root, '..private.json'); writeFileSync(inside, readFileSync(f.privatePath));
+    f.setReference({ private_input: { path: inside, identity: makeHashCodeHexFromBytes(readFileSync(inside)) } });
+    assert.throws(() => f.read(), /private_correction_must_stay_outside_source_checkout/);
+  } finally { f.cleanup(); }
+});
+
+test('digest-matching malformed private JSON never puts its words into a CLI or failure-artifact diagnostic', () => {
+  const f = privateFixture();
+  try {
+    const secret = 'synthetic-sensitive-claim-for-json-failure';
+    const bytes = Buffer.from(`{"${secret}": not-json}`); writeFileSync(f.privatePath, bytes);
+    f.setReference({ private_input: { path: f.privatePath, identity: makeHashCodeHexFromBytes(bytes) } });
+    let failure;
+    try { f.read(); } catch (error) { failure = error; }
+    assert.equal(failure.message, 'private_correction_payload_is_not_valid_json');
+    // These are the unchanged two consumers of this exception, not new writer paths.
+    const cliDiagnostic = JSON.stringify({ error: String(failure.message).slice(0, 1500) });
+    const nativeFailureArtifact = JSON.stringify({ error: { code: failure.code ?? null, message: failure.message } });
+    for (const text of [cliDiagnostic, nativeFailureArtifact, String(failure.stack)]) assert.equal(text.includes(secret), false);
+  } finally { f.cleanup(); }
+});
+
+test('Git replacement refs cannot substitute the request tree of the exact reviewed commit', () => {
+  const f = privateFixture();
+  try {
+    const original = f.git(['rev-parse', 'HEAD']);
+    const replacement = f.setReference({ private_input: { path: f.privatePath, identity: '1f:' + 'b'.repeat(64) } });
+    f.git(['checkout', '--detach', '-q', original]);
+    f.git(['replace', original, replacement]);
+    f.git(['reset', '--hard', '-q', original]);
+    assert.equal(f.git(['rev-parse', 'HEAD']), original);
+    assert.equal(f.git(['status', '--porcelain']), '');
+    const replacedBlob = f.git(['rev-parse', `${original}:${f.requestRelative}`]);
+    const actualBlob = f.git(['--no-replace-objects', 'rev-parse', `${original}:${f.requestRelative}`]);
+    assert.notEqual(replacedBlob, actualBlob);
+    assert.throws(() => requestInSource(f.root, f.requestRelative, original), /reviewed_request_is_changed/);
+    // Restoring the unreplaced tracked bytes admits the original, never the replacement.
+    f.git(['--no-replace-objects', 'reset', '--hard', '-q', original]);
+    const admitted = requestInSource(f.root, f.requestRelative, original);
+    assert.equal(admitted.git_blob, actualBlob);
+    assert.deepEqual(readReviewedPayload(admitted, f.root).request, f.request);
   } finally { f.cleanup(); }
 });

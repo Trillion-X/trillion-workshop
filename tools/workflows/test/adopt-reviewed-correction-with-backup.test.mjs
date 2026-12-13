@@ -2,12 +2,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { applyCorrection, correctedDefinition, hash } from '../do-work/correct-checks-read-bindings.mjs';
 import { reviewedPartHashes, REVIEWED_CLAIM_GUARD } from '../do-work/correct-a-stored-step-on-this-computer.mjs';
 import { BACK_UP_ORIGINAL, EXACT_RECEIPT, FULL_ORIGINAL, prepareAdoption, ROLLBACK_RECEIPT, REFUSED_ROLLBACK_RECEIPT, STOP_ON_ERROR_PROBE, TERMINAL_ROLLBACK,
-  runAdoption } from '../do-work/adopt-reviewed-correction-with-backup.mjs';
+  runAdoption, nativeAdoptionAsk, ADOPTION_SQL_OWNER_SHA256 } from '../do-work/adopt-reviewed-correction-with-backup.mjs';
 
-const fixtureMd5 = value => createHash('md5').update(JSON.stringify(value)).digest('hex');
+const fixtureMd5 = value => createHash('md5').update(typeof value === 'string' ? value : JSON.stringify(value)).digest('hex');
 const SELF = 'tools/workflows/do-work/adopt-reviewed-correction-with-backup.mjs';
 function fixture(options = {}) {
   const first = { id: 'first', kind: 'return', config: { value: 'before' } };
@@ -22,17 +23,20 @@ function fixture(options = {}) {
     changes: [{ path: ['description'], value_after: 'reviewed' }] };
   const rule = { ...raw, name: 'fixture-adoption' };
   if (options.already) row.definition = correctedDefinition(row.definition, rule).definition;
+  if (options.largeMetadata) row.metadata = { exact: '__large_integer__' };
+  const originalText = JSON.stringify(row).replace('"__large_integer__"', '9007199254740993');
+  Object.assign(row, JSON.parse(originalText));
   const original = structuredClone(row);
   const ownerRow = () => ({ recipe: row.recipe, definition: structuredClone(row.definition), input_schema: row.input_schema,
     source: row.source, source_is_sql_null: options.nullSource === true, read_kept_at: '2026-12-12 20:00:00.123456+00' });
   const request = { database: 'fixture', by: 'ai:actual-actor', task_id: 'record:calendar-task:original',
     taken_at: '2026-12-12T20:00:00Z', claim_key: 'actual-claim', correction_name: rule.name,
     rule_sha256: hash(raw), part_hashes: reviewedPartHashes(rule), reviewed_head: {
-      original_row_md5: fixtureMd5(row), corrected_definition_sha256: hash(correctedDefinition(row.definition, rule).definition) } };
+      original_row_md5: fixtureMd5(originalText), corrected_definition_sha256: hash(correctedDefinition(row.definition, rule).definition) } };
   const source = { commit: 'a'.repeat(40), files: [{ path: SELF, git_blob: 'b'.repeat(40) }],
     private_input: { identity: '1f:' + 'c'.repeat(64), path: '/tmp/private-fixture.json', bytes: 1234 } };
   const calls = []; let applications = 0; let emittedMutation = null;
-  const receipt = { verified_exact_receipt: 1, transaction_id: '123', backup_id: '456', history_position: '789',
+  const receipt = { verified_exact_receipt: 1, transaction_id: '123', history_transaction_id: '123', backup_id: '456', history_position: '789',
     read_kept_at: '2026-12-13 00:00:00.654321+00', row_md5: 'd'.repeat(32), definition_md5: 'e'.repeat(32), source_md5: 'f'.repeat(32) };
   const ask = input => {
     calls.push(structuredClone(input));
@@ -42,7 +46,9 @@ function fixture(options = {}) {
       if (input.sql === ROLLBACK_RECEIPT) return { result: { rows: [{ original_restored: !options.restorationMismatch, backup_rolled_back: true, history_rolled_back: true }] } };
       if (input.sql === REFUSED_ROLLBACK_RECEIPT) return { result: { rows: [{ original_restored: !options.restorationMismatch, backup_count_restored: true, history_count_restored: true }] } };
       assert.equal(input.sql, EXACT_RECEIPT);
-      return { result: { rows: [{ ...receipt, ...(options.readbackMismatch ? { row_md5: '0'.repeat(32) } : {}) }] } };
+      assert.equal(input.params[6], receipt.transaction_id, 'A new connection reads the confirmed write transaction, not its own txid.');
+      return { result: { rows: [{ ...receipt, ...(options.readbackMismatch ? { row_md5: '0'.repeat(32) } : {}),
+        ...(options.readbackWrongTransaction ? { history_transaction_id: '122' } : {}) }] } };
     }
     const statements = input.statements;
     if (statements[0].sql === STOP_ON_ERROR_PROBE[0].sql) {
@@ -57,7 +63,8 @@ function fixture(options = {}) {
     if (statements.length === 2) {
       if (options.noClaim) return { error: 'guard refused', result: { statements: [{ statement: 0, error: 'division by zero' }] } };
       let rows;
-      if (statements[1].sql === FULL_ORIGINAL) rows = [{ row_before: structuredClone(row), row_md5: fixtureMd5(row), read_kept_at: ownerRow().read_kept_at,
+      if (statements[1].sql === FULL_ORIGINAL) rows = [{ row_before: structuredClone(row), row_before_text: options.corruptOriginalText ? originalText + ' ' : originalText,
+        row_md5: fixtureMd5(originalText), read_kept_at: ownerRow().read_kept_at,
         source_is_sql_null: options.nullSource === true, claim_signature: options.noSignature ? null : '1f:' + '1'.repeat(64), backup_count: '0', history_from_original_count: '0' }];
       else {
         assert.match(statements[1].sql, /^select recipe,definition,input_schema,source/);
@@ -73,7 +80,7 @@ function fixture(options = {}) {
     assert.equal(input.then, 'commit');
     if (statements.length === 5) assert.deepEqual(statements[4], TERMINAL_ROLLBACK);
     assert.equal(statements[1].sql, BACK_UP_ORIGINAL); assert.equal(statements[3].sql, EXACT_RECEIPT);
-    assert.equal(statements[1].params[1], JSON.stringify(original));
+    assert.equal(statements[1].params[1], originalText);
     assert.equal(statements[1].params[6], '1f:' + '1'.repeat(64));
     assert.match(statements[2].sql, /^update public\.workflow_recipes/);
     emittedMutation = structuredClone(statements[2]);
@@ -87,13 +94,14 @@ function fixture(options = {}) {
       { statement: 3, rows: [{ ...receipt }] },
     ] } };
     if (options.badReceipt) result.result.statements[3].rows[0].backup_id = '999';
+    if (options.wrongHistoryTransaction) result.result.statements[3].rows[0].history_transaction_id = '122';
     if (options.wrongEnd) result.result.then = input.then === 'commit' ? 'rollback' : 'commit';
     if (statements.length === 5) {
       result.error = 'division by zero'; result.result.statements.push({ statement: 4, error: 'division by zero' });
     }
     return result;
   };
-  return { request, source, rule, original, ownerRow, calls, receipt, ask,
+  return { request, source, rule, original, originalText, ownerRow, calls, receipt, ask,
     deps: { source, ask, loadRule: () => structuredClone(rule) }, applications: () => applications,
     emitted: () => emittedMutation };
 }
@@ -128,7 +136,7 @@ test('a diagnostic SQL transport that continues after error is refused before a 
 });
 
 test('changed source, changed exact token, missing actual signature and lost claim refuse during real preparation', async () => {
-  for (const options of [{ changedSource: true }, { changedToken: true }, { noSignature: true }, { noClaim: true }]) {
+  for (const options of [{ changedSource: true }, { changedToken: true }, { noSignature: true }, { noClaim: true }, { corruptOriginalText: true }]) {
     const f = fixture(options);
     await assert.rejects(runAdoption('apply', f.request, f.deps, 'commit'), /owner_original_changed|complete_original_or_actual_claim_missing|refused the current task/);
     assert.equal(f.applications(), 0);
@@ -180,14 +188,14 @@ test('a failure after owner mutation cannot claim rollback restoration from the 
 });
 
 test('lost transport, partial reply, mismatched backup and wrong transaction end remain unknown without replay', async () => {
-  for (const options of [{ transportLost: true }, { partialReply: true }, { badReceipt: true }, { wrongEnd: true }]) {
+  for (const options of [{ transportLost: true }, { partialReply: true }, { badReceipt: true }, { wrongEnd: true }, { wrongHistoryTransaction: true }]) {
     const f = fixture(options); const result = await runAdoption('apply', f.request, f.deps, 'commit');
     assert.equal(result.outcome, 'outcome_unknown'); assert.equal(result.confirmed, false); assert.equal(f.applications(), 1); assert.equal(f.calls.length, 5);
   }
 });
 
 test('a confirmed commit is retained when its later readback is lost or observes a newer row', async () => {
-  for (const options of [{ readbackLost: true }, { readbackMismatch: true }]) {
+  for (const options of [{ readbackLost: true }, { readbackMismatch: true }, { readbackWrongTransaction: true }]) {
     const f = fixture(options); const result = await runAdoption('apply', f.request, f.deps, 'commit');
     assert.equal(result.outcome, 'committed_readback_failed'); assert.equal(result.confirmed, false);
     assert.equal(result.transaction_receipt.history_position, '789'); assert.equal(f.applications(), 1);
@@ -206,4 +214,45 @@ test('an already-current reviewed definition returns the real owner no-op withou
   const f = fixture({ already: true }); const result = await runAdoption('apply', f.request, f.deps, 'commit');
   assert.equal(result.outcome, 'verified_already_current'); assert.equal(result.owner_completed, true);
   assert.equal(result.owner_answer.changed, false); assert.equal(result.owner_stopped_before_mutation, false); assert.equal(f.applications(), 0);
+});
+
+test('raw PostgreSQL full-row text preserves an untouched integer that JavaScript rounds', async () => {
+  const f = fixture({ largeMetadata: true }); const plan = await prepareAdoption(f.request, f.deps);
+  assert.notEqual(JSON.stringify(f.original), f.originalText);
+  assert.match(f.originalText, /9007199254740993/);
+  assert.equal(plan.statements[1].params[1], f.originalText);
+  assert.equal(plan.receiptParams[1], f.originalText);
+  const committed = await runAdoption('apply', f.request, f.deps, 'commit');
+  assert.equal(committed.outcome, 'verified_committed');
+  assert.equal(f.calls.at(-1).params[1], f.originalText);
+});
+
+test('bounded report projections omit raw claim key and signature while SQL keeps the real values', async () => {
+  for (const [mode, end] of [['inspect', undefined], ['apply', 'commit'], ['apply', 'rollback']]) {
+    const f = fixture(); const result = await runAdoption(mode, f.request, f.deps, end);
+    const report = JSON.stringify(result);
+    assert.equal(Object.hasOwn(result, 'claim_key'), false); assert.equal(Object.hasOwn(result, 'claim_signature'), false);
+    assert.equal(report.includes(f.request.claim_key), false); assert.equal(report.includes('1f:' + '1'.repeat(64)), false);
+    assert.equal(f.calls[1].statements[0].params[3], f.request.claim_key);
+  }
+});
+
+test('native application pins the reviewed configured source and uses only its direct-only CLI', () => {
+  const ownerBytes = readFileSync(new URL('../../run-sql-in-my-database/do-work/sql_here.py', import.meta.url));
+  assert.equal(createHash('sha256').update(ownerBytes).digest('hex'), ADOPTION_SQL_OWNER_SHA256);
+  const argv = ['/configured/python3', '-I', '-B', '/configured/sql_here.py', '--lines'];
+  let current = argv, sourceBytes = ownerBytes, programBytes = Buffer.from('configured interpreter'), runs = [];
+  const run = (program, args, options) => { runs.push({ program, args, options }); return '{"result":{"rows":[]}}'; };
+  const read = path => path.endsWith('/sql_here.py') ? sourceBytes : programBytes;
+  const ask = nativeAdoptionAsk(run, () => current, read, path => path);
+  ask({ database: 'fixture', sql: 'select 1' });
+  assert.deepEqual(runs[0].args, ['-I', '-B', '/configured/sql_here.py', '--direct-lines']);
+  assert.equal(ask.direct_owner.checked_before_every_call, true);
+  sourceBytes = Buffer.from('old owner without direct-only support');
+  assert.throws(() => ask({ database: 'fixture', sql: 'update a_fixture set value=1' }), /reviewed_direct_sql_owner_changed/);
+  sourceBytes = ownerBytes; current = [...argv.slice(0, -1), '--answer'];
+  assert.throws(() => ask({ database: 'fixture', sql: 'update a_fixture set value=1' }), /reviewed_direct_sql_owner_changed/);
+  current = argv; programBytes = Buffer.from('changed interpreter');
+  assert.throws(() => ask({ database: 'fixture', sql: 'update a_fixture set value=1' }), /reviewed_direct_sql_owner_changed/);
+  assert.equal(runs.length, 1, 'No mutation is sent after any source, executable or route change.');
 });

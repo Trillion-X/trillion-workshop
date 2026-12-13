@@ -6,18 +6,57 @@
  * No input may choose SQL, a program, a SQL reader or a replacement correction implementation.
  */
 import { execFileSync } from 'node:child_process';
-import { dirname, join, resolve } from 'node:path';
+import { createHash } from 'node:crypto';
+import { readFileSync, realpathSync } from 'node:fs';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { applyCorrection, hash } from './correct-checks-read-bindings.mjs';
 import { admittedSource, checkedRequest, guardedRows, nativeAsk, readReviewedPayload,
   requestInSource, REVIEWED_CLAIM_GUARD, runCorrection } from './correct-a-stored-step-on-this-computer.mjs';
+import { sqlReader } from '../../run-sql-in-my-database/do-work/sql-reader.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const SELF = 'tools/workflows/do-work/adopt-reviewed-correction-with-backup.mjs';
+const SQL_OWNER = 'tools/run-sql-in-my-database/do-work/sql_here.py';
+const bytesHash = value => createHash('sha256').update(value).digest('hex');
 const OWNER_READ = 'select recipe,definition,input_schema,source,source is null as source_is_sql_null,kept_at::text as read_kept_at from public.workflow_recipes where recipe=$1';
 const changing = sql => /^\s*(update public\.workflow_recipes\b|with named as\b)/i.test(sql);
 const same = (a, b) => hash(a) === hash(b);
 const STOP_BEFORE_MUTATION = Symbol('stop-before-owner-mutation');
+export const ADOPTION_SQL_OWNER_SHA256 = '6f0176b7a1cb071a4d1f28637c6047b9c134944950b471d4cb514b8c162b2086';
+
+/** The computer still selects its SQL reader. This path admits only the reviewed existing owner,
+ * runs its explicit direct-only interface, and rechecks source, executable and settings before each
+ * call. A later NotHeld cannot forward the private transaction; the same owner refuses it locally.
+ * No caller-supplied request chooses a program, path, identity, route or transaction interpreter. */
+export function nativeAdoptionAsk(run = execFileSync, readerOf = sqlReader,
+  readBytes = readFileSync, realPath = realpathSync) {
+  const configured = readerOf();
+  if (!Array.isArray(configured) || configured.length < 3 || !configured.every(v => typeof v === 'string' && v)
+      || !isAbsolute(configured[0]) || configured.at(-1) !== '--lines'
+      || !isAbsolute(configured.at(-2)) || !configured.at(-2).endsWith('/sql_here.py')
+      || configured.slice(1, -2).some(v => !['-I', '-B'].includes(v)))
+    throw new Error('reviewed_direct_sql_owner_configuration_required');
+  const reader = [...configured.slice(0, -1), '--direct-lines'];
+  const ownerPath = configured.at(-2), ownerRealPath = realPath(ownerPath), executableRealPath = realPath(configured[0]);
+  const executableSha256 = bytesHash(readBytes(configured[0]));
+  const check = () => {
+    if (JSON.stringify(readerOf()) !== JSON.stringify(configured) || realPath(ownerPath) !== ownerRealPath
+        || realPath(configured[0]) !== executableRealPath || bytesHash(readBytes(configured[0])) !== executableSha256
+        || bytesHash(readBytes(ownerPath)) !== ADOPTION_SQL_OWNER_SHA256)
+      throw Object.assign(new Error('reviewed_direct_sql_owner_changed_or_unavailable'), { code: 'direct_owner_refused_before_send' });
+  };
+  check();
+  const native = nativeAsk(run, () => reader);
+  const ask = request => { check(); return native(request); };
+  Object.defineProperty(ask, 'direct_owner', { value: Object.freeze({
+    route: 'configured-existing-sql-owner-direct-only', argv: Object.freeze(reader),
+    source_sha256: ADOPTION_SQL_OWNER_SHA256, source_real_path: ownerRealPath,
+    executable_sha256: executableSha256, executable_real_path: executableRealPath,
+    checked_before_every_call: true, not_held_refuses_without_forwarding: true,
+  }), enumerable: true });
+  return ask;
+}
 
 // The account's external multi-statement tool may continue after an error for diagnostic reads.
 // This application requires the configured native reader's abort-on-first-error transaction contract.
@@ -37,10 +76,11 @@ export function qualifyTransactionOwner(database, ask) {
       || !/division by zero/i.test(statements[0].error ?? ''))
     throw new Error('native_sql_owner_stop_on_first_error_not_proved');
   return { read_only: true, native_transaction_policy: 'commit-with-rollback-on-first-error', expected_first_statement_refused: true,
-    statements_answered: 1, later_statement_not_executed: true };
+    statements_answered: 1, later_statement_not_executed: true,
+    ...(ask.direct_owner ? { direct_owner: ask.direct_owner } : {}) };
 }
 
-export const FULL_ORIGINAL = `select to_jsonb(r) as row_before, md5(to_jsonb(r)::text) as row_md5,
+export const FULL_ORIGINAL = `select to_jsonb(r) as row_before, to_jsonb(r)::text as row_before_text, md5(to_jsonb(r)::text) as row_md5,
   r.kept_at::text as read_kept_at, r.source is null as source_is_sql_null,
   t.details#>>'{take_request,signature}' as claim_signature,
   (select count(*)::text from public.workflow_recipe_backups b where b.recipe=r.recipe and b.reason=$3) as backup_count,
@@ -65,14 +105,17 @@ select 1/count(*)::integer as verified_backup, min(id)::text as backup_id from m
 
 // The existing history trigger can warn and swallow an insert failure. Require its actual exact
 // before/after row here so that a missing, ambiguous or wrong receipt rolls this transaction back.
-export const EXACT_RECEIPT = `with current_row as materialized (
+export const EXACT_RECEIPT = `with expected_transaction as materialized (
+ select coalesce($7::xid8,pg_current_xact_id()) as txid
+), current_row as materialized (
  select w.*,to_jsonb(w) as whole_row from public.workflow_recipes w where w.recipe=$1 for share
 ), backup_receipt as materialized (
  select b.id from public.workflow_recipe_backups b
  where b.recipe=$1 and b.reason=$4 and b.row_before=$2::jsonb and b.definition=$2::jsonb->'definition'
 ), history_receipt as materialized (
- select h.position from public.row_changes h cross join current_row w
+ select h.position,h.txid from public.row_changes h cross join current_row w cross join expected_transaction t
  where h.table_name='workflow_recipes' and h.op='UPDATE' and h.before=$2::jsonb and h.after=w.whole_row
+   and h.txid=t.txid
 ), integrity as materialized (
  select count(*)=1 and coalesce(bool_and(
    w.definition=$3::jsonb and w.source=$5::jsonb
@@ -84,7 +127,8 @@ export const EXACT_RECEIPT = `with current_row as materialized (
 )
 select 1/((i.okay and (select count(*)=1 from backup_receipt)
                  and (select count(*)=1 from history_receipt))::integer) as verified_exact_receipt,
- txid_current()::text as transaction_id,
+ (select txid::text from expected_transaction) as transaction_id,
+ (select txid::text from history_receipt) as history_transaction_id,
  (select id::text from backup_receipt) as backup_id,
  (select position::text from history_receipt) as history_position,
  (select kept_at::text from current_row) as read_kept_at,
@@ -108,10 +152,12 @@ export const REFUSED_ROLLBACK_RECEIPT = `select
 export function admittedAdoptionSource(root, requestPath, name, commit, run = execFileSync, privateInput) {
   if (!privateInput) throw new Error('byte_bound_private_adoption_required');
   const source = admittedSource(root, requestPath, name, commit, run, privateInput);
-  const git = args => run('git', ['-C', root, ...args], { encoding: 'utf8', maxBuffer: 1 << 20 }).trim();
-  git(['ls-files', '--error-unmatch', '--', SELF]);
-  if (git(['status', '--porcelain', '--untracked-files=all', '--', SELF])) throw new Error('reviewed_adoption_source_is_changed');
-  source.files.push({ path: SELF, git_blob: git(['rev-parse', `${commit}:${SELF}`]) });
+  const git = args => run('git', ['--no-replace-objects', '-C', root, ...args], { encoding: 'utf8', maxBuffer: 1 << 20 }).trim();
+  for (const path of [SELF, SQL_OWNER]) {
+    git(['ls-files', '--error-unmatch', '--', path]);
+    if (git(['status', '--porcelain', '--untracked-files=all', '--', path])) throw new Error('reviewed_adoption_source_is_changed');
+    source.files.push({ path, git_blob: git(['rev-parse', `${commit}:${path}`]) });
+  }
   return source;
 }
 
@@ -129,6 +175,8 @@ export async function prepareAdoption(input, { source, ask, loadRule } = {}) {
   const guarded = guardedRows(request, ask, rule.recipe);
   const originals = guarded(FULL_ORIGINAL, [rule.recipe, request.task_id, reason]);
   if (originals.length !== 1 || originals[0].row_md5 !== request.reviewed_head.original_row_md5
+      || typeof originals[0].row_before_text !== 'string' || !originals[0].row_before_text
+      || createHash('md5').update(originals[0].row_before_text).digest('hex') !== originals[0].row_md5
       || typeof originals[0].read_kept_at !== 'string' || !originals[0].read_kept_at
       || !/^1f:[0-9a-f]{64}$/.test(originals[0].claim_signature ?? '')
       || !/^\d+$/.test(originals[0].backup_count ?? '') || !/^\d+$/.test(originals[0].history_from_original_count ?? ''))
@@ -158,12 +206,12 @@ export async function prepareAdoption(input, { source, ask, loadRule } = {}) {
   } catch (error) {
     if (error.sentinel !== STOP_BEFORE_MUTATION) throw error;
   }
-  const summary = { protocol: 'reviewed-correction-adoption-with-backup/1', database: request.database,
-    actor: request.by, task_id: request.task_id, taken_at: request.taken_at, claim_key: request.claim_key,
-    claim_signature: original.claim_signature, recipe: rule.recipe, correction: request.correction_name,
+  const summary = { protocol: 'reviewed-correction-adoption-with-backup/2', database: request.database,
+    actor: request.by, task_id: request.task_id, taken_at: request.taken_at,
+    recipe: rule.recipe, correction: request.correction_name,
     source, reviewed_rule_sha256: request.rule_sha256, reviewed_head: request.reviewed_head,
     transaction_owner_qualification: transactionOwner,
-    original_read_kept_at: original.read_kept_at, original_whole_row_sha256: hash(original.row_before),
+    original_read_kept_at: original.read_kept_at, original_row_json_text_sha256: bytesHash(original.row_before_text),
     planned_definition_sha256: inspected.planned_definition_sha256, planned_input_schema_sha256: inspected.planned_input_schema_sha256,
     owner_completed: Boolean(ownerAnswer), owner_stopped_before_mutation: Boolean(mutation),
     mutation_attempted: false, read_only: true, change_needed: Boolean(mutation) };
@@ -172,7 +220,7 @@ export async function prepareAdoption(input, { source, ask, loadRule } = {}) {
     return { summary: { ...summary, owner_answer: ownerAnswer }, request, original, mutation: null };
   }
   const schemaParam = mutation.params[5] === null ? mutation.params[6] : mutation.params[5];
-  const receiptParams = [rule.recipe, JSON.stringify(original.row_before), mutation.params[0], reason, mutation.params[1], schemaParam];
+  const receiptParams = [rule.recipe, original.row_before_text, mutation.params[0], reason, mutation.params[1], schemaParam, null];
   const statements = [
     { sql: REVIEWED_CLAIM_GUARD, params: [request.task_id, request.by, request.taken_at, request.claim_key, rule.recipe, request.reviewed_head.original_row_md5] },
     { sql: BACK_UP_ORIGINAL, params: [rule.recipe, receiptParams[1], reason, request.task_id, request.reviewed_head.original_row_md5, original.read_kept_at, original.claim_signature] },
@@ -201,7 +249,15 @@ export async function runAdoption(mode, input, deps, transactionEnd) {
   const sentStatements = transactionEnd === 'rollback' ? [...plan.statements, TERMINAL_ROLLBACK] : plan.statements;
   let response;
   try { response = deps.ask({ database: plan.request.database, statements: sentStatements, then: 'commit' }); }
-  catch (error) { return { ...base, confirmed: false, outcome: 'outcome_unknown', error: String(error.message).slice(0, 1000), next_action: nextAction }; }
+  catch (error) {
+    if (error.code === 'direct_owner_refused_before_send') return { ...base, confirmed: false,
+      mutation_attempted: false, owner_mutation_reached: false, outcome: 'refused_before_owner_mutation',
+      error: 'The exact reviewed direct SQL owner changed before this application was sent.', next_action: nextAction };
+    return { ...base, confirmed: false, outcome: 'outcome_unknown', error: String(error.message).slice(0, 1000), next_action: nextAction };
+  }
+  if (deps.ask.direct_owner && response?.exit === 3 && /^not held:/i.test(response.error ?? ''))
+    return { ...base, confirmed: false, mutation_attempted: false, owner_mutation_reached: false,
+      outcome: 'refused_before_owner_mutation', error: 'The direct SQL owner no longer holds the local connection; no request was forwarded.', next_action: nextAction };
   const statements = response?.result?.statements;
   const errorAt = Array.isArray(statements) ? statements.findIndex(s => s.error) : -1;
   const stoppedRefusal = response?.error && errorAt >= 0 && statements.length === errorAt + 1
@@ -214,7 +270,7 @@ export async function runAdoption(mode, input, deps, transactionEnd) {
     if (errorAt === 0) return { ...refused, outcome: 'refused_before_owner_mutation', owner_mutation_reached: false };
     try {
       const restored = oneRow(deps.ask({ database: plan.request.database, sql: REFUSED_ROLLBACK_RECEIPT,
-        params: [plan.summary.recipe, JSON.stringify(plan.original.row_before), plan.request.reviewed_head.original_row_md5,
+        params: [plan.summary.recipe, plan.original.row_before_text, plan.request.reviewed_head.original_row_md5,
           plan.summary.backup_reason, plan.original.backup_count, plan.original.history_from_original_count] }));
       if (!restored || restored.original_restored !== true || restored.backup_count_restored !== true || restored.history_count_restored !== true)
         throw new Error('The refused application exact original, backup or history restoration was not confirmed.');
@@ -228,19 +284,22 @@ export async function runAdoption(mode, input, deps, transactionEnd) {
     && statements[2].rows[0].recipe === plan.summary.recipe
     && last?.verified_exact_receipt === 1 && last.backup_id === statements[1].rows[0].backup_id
     && /^\d+$/.test(last.backup_id ?? '') && /^\d+$/.test(last.history_position ?? '')
+    && /^\d+$/.test(last.transaction_id ?? '') && last.history_transaction_id === last.transaction_id
     && (response.result.then === undefined || response.result.then === 'commit');
   if (!valid) return { ...base, confirmed: false, outcome: 'outcome_unknown', error: 'The SQL owner did not return the complete exact transaction receipt.', next_action: nextAction };
   try {
     if (transactionEnd === 'rollback') {
       const restored = oneRow(deps.ask({ database: plan.request.database, sql: ROLLBACK_RECEIPT,
-        params: [plan.summary.recipe, JSON.stringify(plan.original.row_before), plan.request.reviewed_head.original_row_md5, last.backup_id, last.history_position] }));
+        params: [plan.summary.recipe, plan.original.row_before_text, plan.request.reviewed_head.original_row_md5, last.backup_id, last.history_position] }));
       if (!restored || restored.original_restored !== true || restored.backup_rolled_back !== true || restored.history_rolled_back !== true)
         throw new Error('The application was rolled back, but exact original restoration was not confirmed.');
       return { ...base, confirmed: true, outcome: 'verified_rolled_back', transaction_receipt: last, after_rollback: restored };
     }
     // After a confirmed commit, a released claim cannot forbid reading the committed effect.
-    const after = oneRow(deps.ask({ database: plan.request.database, sql: EXACT_RECEIPT, params: plan.receiptParams }));
+    const after = oneRow(deps.ask({ database: plan.request.database, sql: EXACT_RECEIPT,
+      params: [...plan.receiptParams.slice(0, 6), last.transaction_id] }));
     if (!after || after.verified_exact_receipt !== 1 || after.backup_id !== last.backup_id || after.history_position !== last.history_position
+        || after.transaction_id !== last.transaction_id || after.history_transaction_id !== last.transaction_id
         || after.row_md5 !== last.row_md5 || after.read_kept_at !== last.read_kept_at) throw new Error('The committed correction exact readback differs or is unavailable.');
     return { ...base, confirmed: true, outcome: 'verified_committed', transaction_receipt: last, independent_readback: after };
   } catch (error) { return { ...base, confirmed: false,
@@ -256,7 +315,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       throw new Error('Use inspect --request COMMITTED_REQUEST --source-commit EXACT_SHA, or explicit apply with --then rollback|commit.');
     const payload = readReviewedPayload(requestInSource(ROOT, requestPath, commit), ROOT);
     const source = admittedAdoptionSource(ROOT, requestPath, payload.request.correction_name, commit, execFileSync, payload.private_input);
-    const result = await runAdoption(mode, payload.request, { source, ask: nativeAsk(), loadRule: payload.loadRule }, transactionEnd);
+    const result = await runAdoption(mode, payload.request, { source, ask: nativeAdoptionAsk(), loadRule: payload.loadRule }, transactionEnd);
     process.stdout.write(JSON.stringify(result) + '\n');
     if (!result.confirmed) process.exitCode = 1;
   } catch (error) {

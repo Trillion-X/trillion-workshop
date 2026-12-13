@@ -20,10 +20,14 @@ let failure;
 try {
   const pkg = JSON.parse(readFileSync(join(dependencyRoot, '@noble', 'hashes', 'package.json'), 'utf8'));
   assert.equal(pkg.name, '@noble/hashes'); assert.equal(pkg.version, '2.4.0');
+  const dependencyProof = JSON.parse(readFileSync(join(dirname(dependencyRoot), 'dependency-verification.json'), 'utf8'));
+  assert.equal(dependencyProof.source_commit, commit);
+  assert.equal(dependencyProof.installed_lock_matches_reviewed_entry, true);
+  assert.equal(dependencyProof.dependency.name, pkg.name); assert.equal(dependencyProof.dependency.version, pkg.version);
   mkdirSync(join(root, 'node_modules'), { recursive: true });
   const link = join(root, 'node_modules', '@noble'), target = join(dependencyRoot, '@noble');
   if (existsSync(link)) assert.equal(realpathSync(link), realpathSync(target)); else symlinkSync(target, link, 'dir');
-  report.dependency = { name: pkg.name, version: pkg.version };
+  report.dependency = dependencyProof;
   const owner = await import('../do-work/correct-a-stored-step-on-this-computer.mjs');
   const adoption = await import('../do-work/adopt-reviewed-correction-with-backup.mjs');
   const { hash } = await import('../do-work/correct-checks-read-bindings.mjs');
@@ -34,8 +38,9 @@ try {
   assert.ok(payload.private_input);
   const admitted = adoption.admittedAdoptionSource(root, requestPath, payload.request.correction_name, commit, execFileSync, payload.private_input);
   const proofFiles = ['tools/workflows/test/native-guarded-adoption-preparation.mjs', 'tools/workflows/test/guarded-adoption-postgres-fixtures.mjs',
-    'tools/workflows/test/adopt-reviewed-correction-with-backup.test.mjs', 'checks/guarded-adoption-preparation-native.json'];
-  const git = args => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8' }).trim();
+    'tools/workflows/test/adopt-reviewed-correction-with-backup.test.mjs', 'checks/guarded-adoption-preparation-native.json',
+    'tools/workflows/test/prepare-reviewed-hash-dependency.mjs', 'tools/run-sql-in-my-database/test/test_direct_only.py'];
+  const git = args => execFileSync('git', ['--no-replace-objects', '-C', root, ...args], { encoding: 'utf8' }).trim();
   git(['ls-files', '--error-unmatch', '--', ...proofFiles]);
   assert.equal(git(['status', '--porcelain', '--untracked-files=all', '--', ...proofFiles]), '');
   admitted.files.push(...proofFiles.map(path => ({ path, git_blob: git(['rev-parse', `${commit}:${path}`]) })));
@@ -46,23 +51,59 @@ try {
   assert.ok(readerSourcePath, 'This scoped proof must use the actual inspected native reader source.');
   const readerBytes = readFileSync(readerSourcePath);
   const readerIdentity = makeHashCodeHexFromBytes(readerBytes);
-  assert.equal(readerIdentity, '1f:5dc80470066d5cfd210b4564167f95884bc49f91e3c58ab616cf34bafc75aa49');
   report.configured_reader = { source: { path: readerSourcePath, real_path: realpathSync(readerSourcePath), bytes: readerBytes.length,
     identity: readerIdentity, sha256: createHash('sha256').update(readerBytes).digest('hex') },
     executable: { path: actualReader[0], real_path: realpathSync(actualReader[0]),
       sha256: createHash('sha256').update(readFileSync(actualReader[0])).digest('hex') },
     interface: '--lines', source_contract: 'commit policy rolls back and returns on first psycopg2.Error; diagnostic rollback policy uses per-statement savepoints; connections are retained in the same process' };
+  // Test the revised EXISTING owner from this exact clean checkout. The installed owner stays intact.
+  // The production default must refuse its older source; a match means a separate owner has installed
+  // these exact reviewed bytes. Neither outcome authorizes or attempts canonical application here.
+  const candidateOwner = join(root, 'tools/run-sql-in-my-database/do-work/sql_here.py');
+  assert.equal(createHash('sha256').update(readFileSync(candidateOwner)).digest('hex'), adoption.ADOPTION_SQL_OWNER_SHA256);
+  try {
+    adoption.nativeAdoptionAsk();
+    assert.equal(report.configured_reader.source.sha256, adoption.ADOPTION_SQL_OWNER_SHA256);
+    report.installed_route_admission = { admitted: true, matching_reviewed_owner: true, sql_sent: false };
+  } catch (error) {
+    assert.match(error.message, /reviewed_direct_sql_owner_changed_or_unavailable/);
+    assert.notEqual(report.configured_reader.source.sha256, adoption.ADOPTION_SQL_OWNER_SHA256);
+    report.installed_route_admission = { admitted: false, refused_before_any_sql: true, reason: error.message };
+  }
+  const candidateReaderOf = () => {
+    const current = sqlReader(); assert.deepEqual(current, actualReader, 'Do not hide changed computer settings during a native check.');
+    return current.map(value => value === readerSourcePath ? candidateOwner : value);
+  };
+  const candidateReader = [...candidateReaderOf().slice(0, -1), '--direct-lines'];
+  report.candidate_owner_route = { source: candidateOwner, source_sha256: adoption.ADOPTION_SQL_OWNER_SHA256,
+    actual_configured_interpreter: actualReader[0], interface: '--direct-lines', installed_source_unchanged: true,
+    scope: 'Explicit clean-checkout source test; not production installation or canonical application' };
   const tests = spawnSync(process.execPath, ['--test', 'tools/workflows/test/adopt-reviewed-correction-with-backup.test.mjs'],
     { cwd: root, encoding: 'utf8', maxBuffer: 4 * 1024 * 1024, timeout: 30000 });
   const text = String(tests.stdout ?? '') + String(tests.stderr ?? '');
   writeFileSync(join(out, 'focused-tests.txt'), text, { flag: 'wx' });
   report.tests = { status: tests.status, signal: tests.signal, error: tests.error?.code ?? null, log_bytes: Buffer.byteLength(text) };
   assert.equal(tests.status, 0); assert.equal(tests.signal, null); assert.equal(tests.error, undefined);
+  const pythonFlags = actualReader.slice(1, actualReader.indexOf(readerSourcePath));
+  const directTest = 'tools/run-sql-in-my-database/test/test_direct_only.py';
+  for (const [name, args] of [
+    ['direct-owner-unit', [join(root, directTest)]],
+    ['direct-owner-native', [join(root, directTest), '--native', payload.request.database, join(out, 'direct-owner-loss-after-qualification.json')]],
+  ]) {
+    const control = spawnSync(actualReader[0], [...pythonFlags, ...args], { cwd: root, encoding: 'utf8', maxBuffer: 4 << 20, timeout: 90000 });
+    const log = String(control.stdout ?? '') + String(control.stderr ?? '');
+    writeFileSync(join(out, name + '.txt'), log, { flag: 'wx' });
+    assert.equal(control.status, 0, name); assert.equal(control.signal, null); assert.equal(control.error, undefined);
+  }
+  report.direct_owner_loss_after_qualification = JSON.parse(readFileSync(join(out, 'direct-owner-loss-after-qualification.json'), 'utf8'));
+  assert.equal(report.direct_owner_loss_after_qualification.owner_sha256, adoption.ADOPTION_SQL_OWNER_SHA256);
+  assert.equal(report.direct_owner_loss_after_qualification.forward_calls, 0);
+  assert.equal(report.direct_owner_loss_after_qualification.mutation_statement_calls, 0);
 
   // The same configured reader process retains the same database connection. Verify an actual
   // temporary write is restored after failure, with an unchanged backend PID and a new transaction.
   // A fresh connection whose old temporary table disappeared cannot pass this control.
-  const shared = keptReader(actualReader);
+  const shared = keptReader(candidateReader);
   try {
     const database = payload.request.database;
     const setup = await shared({ database, statements: [
@@ -92,7 +133,7 @@ try {
       write_restored: true, later_statement_not_executed: true, cleanup_confirmed: true };
   } finally { await shared.close(); }
 
-  const native = owner.nativeAsk();
+  const native = adoption.nativeAdoptionAsk(execFileSync, candidateReaderOf);
   report.native_calls = [];
   const ask = input => {
     const result = native(input);
@@ -102,12 +143,16 @@ try {
       statements_answered: result?.result?.statements?.length ?? null });
     return result;
   };
+  Object.defineProperty(ask, 'direct_owner', { value: native.direct_owner });
   const plan = await adoption.prepareAdoption(payload.request, { source: admitted, ask, loadRule: payload.loadRule });
   assert.equal(plan.summary.mutation_attempted, false); assert.equal(plan.summary.read_only, true);
   assert.equal(plan.summary.owner_completed, false); assert.equal(plan.summary.owner_stopped_before_mutation, true);
   assert.equal(plan.summary.planned_definition_sha256, payload.request.reviewed_head.corrected_definition_sha256);
   assert.equal(plan.statements[2].sql, plan.mutation.sql); assert.deepEqual(plan.statements[2].params, plan.mutation.params);
   report.preparation = plan.summary;
+  for (const key of ['claim_key', 'claim_signature']) assert.equal(Object.hasOwn(report.preparation, key), false);
+  assert.equal(JSON.stringify(report).includes(payload.request.claim_key), false);
+  assert.equal(JSON.stringify(report).includes(plan.original.claim_signature), false);
   report.prepared_transaction = { sent: false, bytes: Buffer.byteLength(JSON.stringify({ database: payload.request.database, statements: plan.statements, then: 'commit' })),
     sha256: hash({ database: payload.request.database, statements: plan.statements, then: 'commit' }),
     owner_sql_unchanged: true, expected_backup: true, expected_exact_history: true };
@@ -127,10 +172,18 @@ try {
     rawCases.push({ name: item.name, expected: item.expected, request: item.input, result });
     const statements = result?.result?.statements;
     assert.ok(Array.isArray(statements));
+    const fullOriginal = statements[item.full_original_index].rows[0];
+    assert.equal(typeof fullOriginal.row_before_text, 'string');
+    assert.match(fullOriginal.row_before_text, /9007199254740993/);
+    assert.equal(createHash('md5').update(fullOriginal.row_before_text).digest('hex'), fullOriginal.row_md5);
+    assert.notEqual(JSON.stringify(fullOriginal.row_before).includes('9007199254740993'), true,
+      'The native JSON projection loses this integer, while the exact PostgreSQL text preserves it.');
     if (item.expected === 'pass') {
       assert.ok(result.error);
       assert.equal(statements.length, item.input.statements.length);
       assert.equal(statements[item.receipt_index].rows[0].verified_exact_receipt, 1);
+      assert.equal(statements[item.receipt_index].rows[0].transaction_id, statements[item.receipt_index].rows[0].history_transaction_id);
+      assert.notEqual(statements[item.receipt_index].rows[0].history_transaction_id, '1');
       assert.equal(statements.at(-1).statement, item.terminal_index);
       assert.match(statements.at(-1).error, /division by zero/i);
     } else {
@@ -139,6 +192,7 @@ try {
       assert.equal(statements.at(-1).statement, at); assert.match(statements.at(-1).error, /division by zero/i);
     }
     report.temporary_postgres_cases.push({ name: item.name, expected: item.expected, passed_expected_control: true,
+      raw_postgres_large_integer_preserved: true, historical_exact_match_seeded: item.historical_exact_match_seeded,
       statements_answered: statements.length, final_statement: statements.at(-1).statement,
       owner_statement_reached: statements.some(s => s.statement === item.owner_index), transaction_requested: 'commit policy with terminal refusal for rollback' });
     // Preserve every completed case even if a later fixture or transport fails.
@@ -151,6 +205,8 @@ try {
   assert.equal(makeHashCodeHexFromBytes(readFileSync(readerSourcePath)), readerIdentity);
   report.configured_reader.source_identity_unchanged_after = true;
   report.final_original = final[0]; report.ok = true;
+  assert.equal(JSON.stringify(report).includes(payload.request.claim_key), false);
+  assert.equal(JSON.stringify(report).includes(plan.original.claim_signature), false);
 } catch (error) {
   failure = error; report.error = { code: error.code ?? null, message: error.message };
 } finally {
