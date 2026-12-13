@@ -1,0 +1,155 @@
+{
+  "_what": "One bounded numeric-only observation of the exact already-cached private source. Compare decoder YUV and RGB conversion across CPU/default and explicit BT.709 bitexact paths. Do not run a model, write media, install or transfer bytes. Preserve the failed original preparation and its fixed neural criteria.",
+  "steps": [
+    {
+      "id": "admitted-private-source-pixel-observation",
+      "run": [
+        "node",
+        "--input-type=module",
+        "-e",
+        "import assert from 'node:assert/strict';\nimport {createHash} from 'node:crypto';\nimport {closeSync,openSync,readFileSync,realpathSync,statSync,writeFileSync} from 'node:fs';\nimport {join} from 'node:path';\nimport {homedir} from 'node:os';\nimport {execFileSync,spawnSync} from 'node:child_process';\nconst [checkout,commit,out]=process.argv.slice(1);\nassert.match(commit,/^[0-9a-f]{40}$/);\nassert.equal(realpathSync(process.cwd()),realpathSync(checkout));\nassert.equal(execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),commit);\nconst sourcePath='tools/track-and-compare-movement/checks/public-onnx-owned-human.json';\nconst sourceBytes=readFileSync(join(checkout,sourcePath));\nassert.deepEqual(sourceBytes,execFileSync('git',['show','HEAD:'+sourcePath],{maxBuffer:1024*1024}));\nassert.equal(createHash('sha1').update(Buffer.from('blob '+sourceBytes.length+'\\0')).update(sourceBytes).digest('hex'),'614356cc97361e1a8c8a0d40a5bbf24c4e517b59','Preserve the failed original preparation exactly');\nconst file='tools/track-and-compare-movement/checks/private-source-pixel-observation.json';\nconst bytes=readFileSync(join(checkout,file));\nassert.deepEqual(bytes,execFileSync('git',['show','HEAD:'+file],{maxBuffer:1024*1024}));\nconst declared=JSON.parse(bytes).observation;\nconst script=join(out,'observe-private-source-pixels.py');\nwriteFileSync(script,declared.program,{flag:'wx'});\nassert.equal(createHash('sha256').update(readFileSync(script)).digest('hex'),declared.program_sha256);\nconst owner=join(homedir(),'dev/ai-command-center/.claude/hooks/native-heavy-work.py');\nassert.ok(statSync(owner).size<=1024*1024);\nconst ownerHash=createHash('sha256').update(readFileSync(owner)).digest('hex');\nconst args=['-I','-S','-B',owner,'--timeout-seconds','120','--admission-timeout-seconds','900',\n            '--','/usr/bin/python3','-I','-S','-B',script,out];\nconst before={kind:'existing-native-heavy-numeric-source-observation',commit,owner,\n  owner_sha256:ownerHash,program:'/usr/bin/python3',arguments:args,source_identity:declared.source_identity,\n  cached_source_only:true,files_materialization:false,media_written:false,model_load:false,inference:false,\n  environment_install:false,source_original_preparation_blob:'614356cc97361e1a8c8a0d40a5bbf24c4e517b59'};\nwriteFileSync(join(out,'pixel-observation-admission-before.json'),JSON.stringify(before,null,2)+'\\n',{flag:'wx'});\nconst stdout=openSync(join(out,'pixel-observation-admission.stdout'),'wx');\nconst stderr=openSync(join(out,'pixel-observation-admission.stderr'),'wx');\nlet ran;\ntry{ran=spawnSync('/usr/bin/python3',args,{stdio:['ignore',stdout,stderr]});}\nfinally{closeSync(stdout);closeSync(stderr);}\nconst stable=createHash('sha256').update(readFileSync(owner)).digest('hex')===ownerHash;\nconst after={...before,exit:ran.status,signal:ran.signal||null,error:ran.error?String(ran.error.message):null,\n owner_unchanged:stable,completed_at:new Date().toISOString(),node_rss_bytes:process.memoryUsage().rss};\nwriteFileSync(join(out,'pixel-observation-admission-result.json'),JSON.stringify(after,null,2)+'\\n',{flag:'wx'});\nconsole.log(JSON.stringify(after));\nif(ran.status!==0||!stable)process.exitCode=ran.status||2;\n",
+        "{checkout}",
+        "{commit}",
+        "{out}"
+      ],
+      "seconds": 1080
+    }
+  ],
+  "observation": {
+    "source_identity": "1f:a6e840aba8301d49a5aba98628d4cb76c8f33f45a1eb65277ff33e5e3fd09247",
+    "source_bytes": 4949845,
+    "source_sha256": "d3e770008e83f01eaf28b84106228e4ec31828cd855f9449f7512585a44435be",
+    "failed_native_commit": "115e229f5aac4acf4db1b43e187264c107e5bd3c",
+    "failed_native_proof": "1f:835e8a426225ecaa0e3180ea75ab4ff2a96e78731f241ab95a1e2b5c0a99b0d3",
+    "program": "\"\"\"Read-only numeric observation of one already-cached private source's decode.\n\nNo media is written, model loaded, network read, profile installed or original\nchanged. The six decoded frames and right-half raster are fixed by the failed\nprivate qualification; measurements do not change its pass criteria.\n\"\"\"\nfrom fractions import Fraction\nimport hashlib\nimport json\nimport os\nfrom pathlib import Path\nimport resource\nimport shutil\nimport stat\nimport subprocess\nimport sys\nimport time\n\nSOURCE_IDENTITY = '1f:a6e840aba8301d49a5aba98628d4cb76c8f33f45a1eb65277ff33e5e3fd09247'\nSOURCE_SHA256 = 'd3e770008e83f01eaf28b84106228e4ec31828cd855f9449f7512585a44435be'\nSOURCE_BYTES = 4949845\nSOURCE_PATH = '/Users/brianakhtar/.cache/files-by-identity/a6e840aba8301d49a5aba98628d4cb76c8f33f45a1eb65277ff33e5e3fd09247/private-motion-source.mp4'\nW, H, COUNT = 1920, 1080, 6\nRATE = Fraction(24000, 1001)\nEXPECTED_OLD_RGB = [\n    '1f87b76a4a88338716687d5bee810eb4acca649fcccf1bfba261c1432484044e',\n    '194452c7e90b3bb107e4caba4f5c83f6c67c305b6eb82a5e06433893f3203a95',\n    'ad6b0deb0868eb48bd19759f1dab58b4ef9d2662971cf9e2d05ae97a4d8c805f',\n    'c69298adce85d783f53736181d89b50faa4d56eb11cd7cc4be49ab4e95b3936b',\n    'cf033e7cd6b0ef81c597fbe51253265f10ef4ee849278800b8774cefe1eb6a93',\n    'd633d31a2e0cb343f2a82a7dd98dfcef6399ba57f1c16a897e2ac19f77a83768',\n]\nVARIANTS = [\n    ('yuv420-default', 'yuv420p', [], None),\n    ('yuv420-cpu0', 'yuv420p', ['-cpuflags', '0'], None),\n    ('rgb24-default', 'rgb24', [], None),\n    ('rgb24-cpu0', 'rgb24', ['-cpuflags', '0'], None),\n    ('rgb24-bt709-bilinear-bitexact-cpu0', 'rgb24', ['-cpuflags', '0'],\n     'scale=iw:ih:flags=bilinear+accurate_rnd+full_chroma_int+bitexact:in_color_matrix=bt709:out_color_matrix=bt709:in_range=tv:out_range=pc:in_h_chr_pos=0:in_v_chr_pos=128,format=rgb24'),\n    ('rgb24-bt709-neighbor-bitexact-cpu0', 'rgb24', ['-cpuflags', '0'],\n     'scale=iw:ih:flags=neighbor+accurate_rnd+full_chroma_int+bitexact:in_color_matrix=bt709:out_color_matrix=bt709:in_range=tv:out_range=pc:in_h_chr_pos=0:in_v_chr_pos=128,format=rgb24'),\n]\n\n\ndef stable(a, b):\n    for name in ['st_dev','st_ino','st_size','st_mtime_ns','st_ctime_ns']:\n        if getattr(a,name) != getattr(b,name):\n            raise RuntimeError('the bound source changed: ' + name)\n\n\ndef source_hash(path):\n    named = path.lstat()\n    if not stat.S_ISREG(named.st_mode) or path.resolve() != path or named.st_size != SOURCE_BYTES:\n        raise RuntimeError('the exact cache entry must be a regular, stable file of the declared size')\n    with path.open('rb') as f:\n        before = os.fstat(f.fileno())\n        data = f.read(SOURCE_BYTES + 1)\n        stable(before,os.fstat(f.fileno()))\n    stable(before,path.lstat())\n    if len(data) != SOURCE_BYTES or hashlib.sha256(data).hexdigest() != SOURCE_SHA256:\n        raise RuntimeError('source bytes do not match the immutable declared original')\n    program = shutil.which('b3sum')\n    if program is None:\n        raise RuntimeError('the existing b3sum identity owner is unavailable')\n    identity = '1f:' + subprocess.check_output([program,str(path)],text=True,timeout=15).split()[0]\n    stable(before,path.lstat())\n    if identity != SOURCE_IDENTITY:\n        raise RuntimeError('the original Files identity differs')\n    return before, {'identity':identity,'bytes':len(data),'sha256':SOURCE_SHA256,\n                    'identity_program':program}\n\n\ndef channel_summary(values):\n    return {'sha256':hashlib.sha256(values).hexdigest(),'min':min(values),'max':max(values),\n            'sum':sum(values),'mean':sum(values)/len(values)}\n\n\ndef right_half(packed, width, height, channels):\n    row = width * channels\n    x = row//2\n    return b''.join(packed[y*row+x:(y+1)*row] for y in range(height))\n\n\ndef summarize_rgb(frame):\n    crop=right_half(frame,W,H,3)\n    return {'sha256':hashlib.sha256(crop).hexdigest(),'bytes':len(crop),\n            'channels':{name:channel_summary(crop[i::3]) for i,name in enumerate(['r','g','b'])}}\n\n\ndef summarize_yuv(frame):\n    planes=[];offset=0\n    for name,w,h in [('y',W,H),('u',W//2,H//2),('v',W//2,H//2)]:\n        size=w*h;plane=frame[offset:offset+size];offset+=size\n        crop=right_half(plane,w,h,1)\n        planes.append((name,crop))\n    return {'sha256':hashlib.sha256(b''.join(p for _,p in planes)).hexdigest(),\n            'planes':{name:channel_summary(p) for name,p in planes}}\n\n\ndef observe(source, out):\n    if out.exists():\n        raise RuntimeError('preserve the existing numeric observation')\n    answer={'kind':'private-source-pixel-portability-observation','completed':False,\n            'source_path':str(source),'source_identity':SOURCE_IDENTITY,\n            'selected_source_frames':[0,6],'crop_xywh':[960,0,960,1080],\n            'model_loaded':False,'inference_run':False,'media_written':False,'network_read':False,\n            'candidate_criteria_changed':False,'variants':[]}\n    started=time.monotonic();before=None\n    try:\n        before,answer['source_before']=source_hash(source)\n        answer['programs']={}\n        for name in ['ffmpeg','ffprobe']:\n            program=shutil.which(name)\n            if not program:raise RuntimeError(name+' is unavailable')\n            answer['programs'][name]={'path':program,'resolved_path':str(Path(program).resolve()),\n                'version':subprocess.check_output([program,'-version'],text=True,timeout=10).splitlines()[0]}\n        probe=json.loads(subprocess.check_output(['ffprobe','-v','error','-show_streams','-show_frames',\n                                                  '-of','json',str(source)],timeout=30))\n        streams=[s for s in probe['streams'] if s['codec_type']=='video']\n        frames=[f for f in probe['frames'] if f['media_type']=='video']\n        if len(streams)!=1:raise RuntimeError('ambiguous original video stream')\n        stream=streams[0];tb=Fraction(stream['time_base'])\n        ticks=[f['best_effort_timestamp'] for f in frames]\n        if ((stream['width'],stream['height'],len(frames))!=(W,H,63)\n                or Fraction(stream['avg_frame_rate'])!=RATE\n                or [Fraction(t)*tb for t in ticks[:6]]!=[Fraction(i,1)/RATE for i in range(COUNT)]):\n            raise RuntimeError('the original source/grid differs')\n        color={k:stream.get(k) for k in ['codec_name','pix_fmt','color_range','color_space','color_transfer','color_primaries','chroma_location']}\n        if color != {'codec_name':'h264','pix_fmt':'yuv420p','color_range':'tv','color_space':'bt709','color_transfer':'bt709','color_primaries':'bt709','chroma_location':'left'}:\n            raise RuntimeError('explicit conversion requires the observed BT.709 limited-range left-sited source')\n        answer['source_metadata']={**color,'width':W,'height':H,'decoded_frames':len(frames),\n            'avg_frame_rate':stream['avg_frame_rate'],'r_frame_rate':stream['r_frame_rate'],\n            'time_base':stream['time_base'],'selected_pts_ticks':ticks[:6],\n            'selected_frame_duration_ticks':[f.get('duration',f.get('pkt_duration')) for f in frames[:6]]}\n        for name,format,global_options,filter in VARIANTS:\n            command=['ffmpeg','-nostdin','-v','error',*global_options,'-threads','1','-i',str(source),\n                     '-map','0:v:0','-frames:v',str(COUNT),'-fps_mode','passthrough']\n            if filter:command += ['-vf',filter]\n            command += ['-threads','1','-f','rawvideo','-pix_fmt',format,'-']\n            t=time.monotonic();run=subprocess.run(command,check=True,capture_output=True,timeout=45)\n            stride=W*H*3 if format=='rgb24' else W*H*3//2\n            if len(run.stdout)!=COUNT*stride:raise RuntimeError('decoded byte count differs: '+name)\n            frames_out=[]\n            for i in range(COUNT):\n                frame=run.stdout[i*stride:(i+1)*stride]\n                measurement=summarize_rgb(frame) if format=='rgb24' else summarize_yuv(frame)\n                frames_out.append({'i':i,'pts_ticks':ticks[i],**measurement})\n            answer['variants'].append({'name':name,'format':format,'command':command,\n                'decoded_bytes':len(run.stdout),'decoded_sha256':hashlib.sha256(run.stdout).hexdigest(),\n                'seconds':time.monotonic()-t,'frames':frames_out,'stderr':run.stderr.decode()})\n            del run,frame\n        rgb=next(v for v in answer['variants'] if v['name']=='rgb24-default')\n        answer['default_rgb_matches_original_cloud_precondition']=[f['sha256'] for f in rgb['frames']]==EXPECTED_OLD_RGB\n        after,answer['source_after']=source_hash(source);stable(before,after)\n        answer.update(completed=True,original_source_unchanged=True,\n                      conclusion='Numeric observation only; source/target preparation and model qualification verdicts are unchanged.')\n    except Exception as error:\n        answer['refusal']=f'{type(error).__name__}: {error}'\n    finally:\n        if before is not None:\n            try:stable(before,source.lstat());answer['named_source_stable_after_observation']=True\n            except Exception as error:answer['named_source_stable_after_observation']=False;answer['final_name_refusal']=str(error);answer['completed']=False\n        answer['elapsed_s']=time.monotonic()-started\n        answer['peak_rss']={'value':resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,\n            'units':'bytes' if sys.platform=='darwin' else 'KiB','scope':'this numeric observation process only'}\n        answer['waited_child_peak_rss']={'value':resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss,\n            'units':'bytes' if sys.platform=='darwin' else 'KiB','scope':'maximum waited FFmpeg/FFprobe/hash child, not total machine memory'}\n        out.write_text(json.dumps(answer,indent=2)+'\\n')\n    return answer\n\n\nif __name__=='__main__':\n    source=Path(SOURCE_PATH)\n    output=Path(sys.argv[1])/'private-source-pixel-observation.json'\n    answer=observe(source,output)\n    print(json.dumps({'completed':answer['completed'],'report':str(output),'variants':len(answer['variants']),\n                      'inference_run':False,'media_written':False,'refusal':answer.get('refusal')}))\n    raise SystemExit(0 if answer['completed'] else 2)\n\n",
+    "program_sha256": "381727c5fdacce6951a47ceb84ca2808dc0909b557dc28a74d606cd8f4108e9f",
+    "cloud_observation": {
+      "scope": "Exact numeric observer under cloud FFmpeg7.1.6, test-only real BLAKE3 adapter for absent CLI; no inference/native job/Files transfer/media write. Adapter is not part of native program.",
+      "completed": true,
+      "elapsed_s": 8.47801262700159,
+      "source_before": {
+        "identity": "1f:a6e840aba8301d49a5aba98628d4cb76c8f33f45a1eb65277ff33e5e3fd09247",
+        "bytes": 4949845,
+        "sha256": "d3e770008e83f01eaf28b84106228e4ec31828cd855f9449f7512585a44435be",
+        "identity_program": "/test-only/real-blake3-adapter"
+      },
+      "source_metadata": {
+        "codec_name": "h264",
+        "pix_fmt": "yuv420p",
+        "color_range": "tv",
+        "color_space": "bt709",
+        "color_transfer": "bt709",
+        "color_primaries": "bt709",
+        "chroma_location": "left",
+        "width": 1920,
+        "height": 1080,
+        "decoded_frames": 63,
+        "avg_frame_rate": "24000/1001",
+        "r_frame_rate": "24000/1001",
+        "time_base": "1/24000",
+        "selected_pts_ticks": [
+          0,
+          1001,
+          2002,
+          3003,
+          4004,
+          5005
+        ],
+        "selected_frame_duration_ticks": [
+          1001,
+          1001,
+          1001,
+          1001,
+          1001,
+          1001
+        ]
+      },
+      "source_unchanged": true,
+      "default_matches_prior": true,
+      "variants": [
+        {
+          "name": "yuv420-default",
+          "decoded_sha256": "0b6da93950598840a374543253211b92892ec34e0494b56b2261413caeab9822",
+          "frame_crop_hashes": [
+            "db76675e39bb35c1e25c53a90701c256101de2baec266645dde6578993b0e7b0",
+            "2667899716ae5970473322f1f26f896ec50b2ca575bbe4dfbdf77c260665faab",
+            "97f23533e9b45ca6d37bb4a89c9408ee931764d852d4c5823b9cf801e6d6913f",
+            "d7606b7ee4e15604f13d8cdc816cda89f1027fbf23686dcb8b1f49f5aa4fa4f3",
+            "232f84bca2bcb3ed102de60498381ce78b1ca9b6eef18613dabf9ee66f5f2de3",
+            "ec1a3826b555d54799cde8be22c356ef57f169d96d68cdf85c105ed32fe793f6"
+          ],
+          "seconds": 0.8306113639991963
+        },
+        {
+          "name": "yuv420-cpu0",
+          "decoded_sha256": "0b6da93950598840a374543253211b92892ec34e0494b56b2261413caeab9822",
+          "frame_crop_hashes": [
+            "db76675e39bb35c1e25c53a90701c256101de2baec266645dde6578993b0e7b0",
+            "2667899716ae5970473322f1f26f896ec50b2ca575bbe4dfbdf77c260665faab",
+            "97f23533e9b45ca6d37bb4a89c9408ee931764d852d4c5823b9cf801e6d6913f",
+            "d7606b7ee4e15604f13d8cdc816cda89f1027fbf23686dcb8b1f49f5aa4fa4f3",
+            "232f84bca2bcb3ed102de60498381ce78b1ca9b6eef18613dabf9ee66f5f2de3",
+            "ec1a3826b555d54799cde8be22c356ef57f169d96d68cdf85c105ed32fe793f6"
+          ],
+          "seconds": 1.0106515339975886
+        },
+        {
+          "name": "rgb24-default",
+          "decoded_sha256": "2c49abbe53bc5cb96bc71a465c6edf72146a28b3e0b9b3c18b639ac6a824714b",
+          "frame_crop_hashes": [
+            "1f87b76a4a88338716687d5bee810eb4acca649fcccf1bfba261c1432484044e",
+            "194452c7e90b3bb107e4caba4f5c83f6c67c305b6eb82a5e06433893f3203a95",
+            "ad6b0deb0868eb48bd19759f1dab58b4ef9d2662971cf9e2d05ae97a4d8c805f",
+            "c69298adce85d783f53736181d89b50faa4d56eb11cd7cc4be49ab4e95b3936b",
+            "cf033e7cd6b0ef81c597fbe51253265f10ef4ee849278800b8774cefe1eb6a93",
+            "d633d31a2e0cb343f2a82a7dd98dfcef6399ba57f1c16a897e2ac19f77a83768"
+          ],
+          "seconds": 1.1937768480020168
+        },
+        {
+          "name": "rgb24-cpu0",
+          "decoded_sha256": "87cf8ab1575384df7e54fe975c4aea28abeaa956636da3d490d8049df3735868",
+          "frame_crop_hashes": [
+            "84f69cbc2bf9e2917e49fc45df5181f226967d2e709c83aa7b96beeb35d91c49",
+            "859ace2d63252d127b87f67e258913717bbeaf763c726a3274c4ab31714ca389",
+            "90a1def1aca3ff0c312f6a4e0a75185d2e14bf5452e77c37d8f677f52eca1dbe",
+            "d6c93aeb5dfb1ef95951c5fb7cf0cd28ab19df6f8c05701160c24c5028ad11a3",
+            "107e2fbc70c9c030b015e74532ca382f05b88bba1357b79531c948ed45c69fa4",
+            "be9072fe188fc8979ccd174937e2e2b27bf799a2174db2bba2191c93f3fa9037"
+          ],
+          "seconds": 1.3353296729983413
+        },
+        {
+          "name": "rgb24-bt709-bilinear-bitexact-cpu0",
+          "decoded_sha256": "f05f63c99ac293853ccab3d34240104a1e1165a36c05542ca9b8970c1fe76c12",
+          "frame_crop_hashes": [
+            "ca2aeb1d389e0534f81e2c109a87d66209307a575628d21b66d2bbc838658709",
+            "0d845d377c6a93fff547bb4b63bc853b1f46dd4c6f4cbc5031c0fa72e7db8b23",
+            "1001ab90767ac47cfb5ef42996b6ce8c47610ff7590337c226647892c0d684e6",
+            "5fdd5e9e84751e8fb62f54b9887b25e4210dc8ca2365d7f58b8b84e07d4e6cb0",
+            "a31f114ae2ca69067a4a7467db16e9c8c8102a0ace816876c22045034479af01",
+            "d4126cf23e23dac634beb2b7790f6f7d1056b7687d875aefab4368410a68d20e"
+          ],
+          "seconds": 1.265916833999654
+        },
+        {
+          "name": "rgb24-bt709-neighbor-bitexact-cpu0",
+          "decoded_sha256": "718cc4044f94bff88fc190a445f61284f001e6331c10937891add6137f12e048",
+          "frame_crop_hashes": [
+            "7805fa19cf6d06ec6b775f1081462428af8c67a59eb99801a5e7afbed4b3aefd",
+            "b221740190bc77d0d9a9bb549f243a2bb3e69429915fdee6c0c1002d43ef99b1",
+            "cb213d06af3f16034e7931e1cc80ffb7e14ed3a2d924a88070ba44e73854d8c4",
+            "55683364a9c9922591b98ca7f76d6354a24cb6f13d841816142c4e702ecdd080",
+            "301428aabf93e375af81ea5b834da0fdd386b5eeec7b34282b81cacceaaafc19",
+            "58b17ef8a15bd98906f2bec1737296165f30993a9b152abe2b2b1ac45fa7f7aa"
+          ],
+          "seconds": 1.2681924149983388
+        }
+      ],
+      "refusal": null
+    },
+    "no_private_media_in_manifest": true,
+    "resource_bound": "Six serial FFmpeg decodes, each exactly six frames, one source probe. Largest decoded RGB payload is37,324,800bytes; subprocess capture can temporarily duplicate that buffer, and frame/crop summaries add transient memory. Actual process and waited-child peak RSS are reported, not claimed as total machine memory. Existing owner caps the entire worker at120s. Source hashing reads two4,949,845-byte originals in Python plus existing b3sum twice. Decoder/probe source reads are separate and confined to these fixed calls. No model memory.",
+    "decision": "A numeric observation, not a corrected preparation or neural verdict. Retain source identity, ordered frame indices, crop/raster, rational clock and existing model criteria; compare native to this cloud packet before choosing an explicit conversion."
+  }
+}
