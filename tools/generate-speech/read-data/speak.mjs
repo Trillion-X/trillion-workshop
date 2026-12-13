@@ -160,6 +160,10 @@ export function askSpeaker(request, { settings = speakSettings(), python = null,
   return new Promise((resolve, reject) => {
     const child = execFile(command, args, { env: speakerEnvironment(row, models), maxBuffer: 64 * 1024 * 1024, timeout: settings.most_seconds * 1000 }, (error, stdout, stderr) => {
       if (error?.code === 'ENOENT') return reject(said(settings.words.no_program));
+      if (error) {
+        const message = String(stderr).trim().split('\n').pop() || error.message || 'the speech program did not answer';
+        return reject(Object.assign(new Error(message), error));
+      }
       try { resolve(JSON.parse(String(stdout).trim().split('\n').pop())); }
       catch { reject(new Error(String(stderr).trim().split('\n').pop() || error?.message || 'the speech program did not answer')); }
     });
