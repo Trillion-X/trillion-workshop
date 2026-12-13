@@ -195,7 +195,7 @@ const mapHost = () => ({ asked: [], run: async function run(tool, input) {
   this.asked.push({ tool, ...input });
   if (input.statements) return { rows: [{ statement: 0, rows: [] }, { statement: 1, rows: [] }] };
   if (/where_each_kind_lives/.test(input.sql)) return { rows: [
-    { database: 'owner_db', source_table: 'transcript_segment' }, { database: 'second_db', source_table: 'passages' }, { database: 'second_db', source_table: 'lesson_words' }] };
+    { database: 'owner_db', source_table: 'transcript_segment' }, { database: 'owner_db', source_table: 'transcript_entry' }, { database: 'owner_db', source_table: 'recording_facts' }, { database: 'second_db', source_table: 'passages' }, { database: 'second_db', source_table: 'lesson_words' }] };
   if (/kept_vectors/.test(input.sql) && input.params?.[0] === 'semantic-index-descriptor') return { rows: input.database === 'owner_db'
     ? [{ facts: { index_id: 'semantic-index-descriptor:owner-segments', kept_vectors: { table: 'transcript_segment', id: 'id', text: 'text', joins: [{ table: 'transcript_entry', alias: 'e', on: ['id', 'transcript_ref'] }], points_to: { file: { alias: 'e', column: 'media_ref' }, start: { column: 'start_ms' }, end: { column: 'end_ms' } }, seconds_per_unit: 0.001, vector_column: 'meaning_vector', digest_column: 'meaning_vector_of' } } }]
     : [{ facts: JSON.stringify({ index_id: 'semantic-index-descriptor:second-recording-transcripts', kept_vectors: { table: 'passages', id: 'id', text: 'words', points_to: { file: { column: 'media' }, name: { column: 'title' }, start: { column: 'start_s' }, end: { column: 'end_s' } }, only_rows_with: ['media'], seconds_per_unit: 1, vector_column: 'meaning_vector', digest_column: 'meaning_vector_of' } }) }] };
@@ -217,6 +217,10 @@ test('map_in: a recording kept only in the second place the map lists is read an
   assert.equal(found.time_basis, 'word');
   assert.equal(found.start, 7.8);
   assert.ok(prepared.unavailable.some(item => item.lane === 'said' && item.database === 'second_db' && item.table === 'lesson_words'), JSON.stringify(prepared.unavailable));
+  // a table a descriptor joins is read through it; a table the settings name as holding no words says so
+  assert.ok(!prepared.unavailable.some(item => item.table === 'transcript_entry'), JSON.stringify(prepared.unavailable));
+  assert.ok(prepared.unavailable.some(item => item.table === 'recording_facts' && /seen lane/.test(item.reason)), JSON.stringify(prepared.unavailable));
+  assert.ok(prepared.unavailable.some(item => item.table === 'lesson_words' && /no kept-vectors descriptor/.test(item.reason)));
   // the meaning lane asked both mapped databases
   const meaning = host.asked.filter(call => call.statements).map(call => call.database);
   assert.deepEqual([...new Set(meaning)].sort(), ['owner_db', 'second_db']);
