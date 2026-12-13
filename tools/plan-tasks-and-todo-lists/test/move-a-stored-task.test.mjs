@@ -168,10 +168,45 @@ test('an abnormal reader shutdown cannot be returned as a successful receipt', a
   assert.equal(store.written(), 1, 'the caller must reconcile the canonical write after a failed shutdown');
 });
 
-// A stopped holder kept tasks for hours; anyone may release a task held 120 minutes or more (task-moves.json, release).
-const heldFor = minutes => ({ ...original(), status: 'In progress', taken_by: 'ai:stopped-holder',
+// A task someone else holds never stops anyone from taking or releasing it, at any age (the person's own correction, Dec 12 2026:
+// "the dhumb thing would just be like 'ah shit that ai has it i cant take it'"; task-moves.json, take and release).
+const holder = 'ai:chatgpt-63afea118293-video-a';
+const heldFor = minutes => ({ ...original(), status: 'In progress', assignees: [holder], taken_by: holder,
   taken_at: new Date(Date.parse('2026-12-12T10:01:00Z') - minutes * 60000).toISOString() });
-const release = { ...request, action: 'release', claim_key: 'release-original-large-reviewer', because: 'The holder stopped; the lease ran out.' };
+const release = { ...request, action: 'release', claim_key: 'release-original-large-reviewer', because: 'Taking the work back from its holder.' };
+
+test('the known bad: another actor takes a task a ChatGPT session holds and is assigned to, 5 minutes after it took it', async () => {
+  const store = account({ task: heldFor(5) });
+  const result = await moveStoredTask(request, store.deps);
+  assert.equal(result.claimed, true);
+  assert.equal(result.written_record_verified, true);
+  const after = store.rows.get(id).value;
+  assert.equal(after.status, 'In progress');
+  assert.equal(after.taken_by, actor);
+  assert.equal(after.taken_at, '2026-12-12T10:01:00.000Z');
+  assert.deepEqual(after.assignees, [holder], 'taking changes the holder, never the assignees');
+  assert.equal(store.history.length, 1);
+  assert.equal(store.history[0].kind, 'take');
+  assert.equal(store.history[0].by, actor);
+  assert.equal(store.history[0].taken_from, holder, 'the history row says whom it was taken from');
+});
+
+test('after the take the former holder no longer holds the task: its finish is refused and nothing is written', async () => {
+  const store = account({ task: heldFor(5) });
+  const heldAt = store.rows.get(id).value.taken_at;
+  await moveStoredTask(request, store.deps);
+  const finish = await changeATask({ input: { as: holder, id, action: 'finish', taken_at: heldAt, result: 'Finished by the former holder',
+    records: [{ id, type: 'calendar-task', value: store.rows.get(id).value }] } }, { now: () => new Date('2026-12-12T10:02:00Z') }).then(() => null, error => error);
+  assert.match(finish?.message ?? '', /rule for "finish"/);
+  assert.equal(store.rows.get(id).value.taken_by, actor);
+});
+
+test('the holder taking its own task again writes no taken_from', async () => {
+  const store = account({ task: { ...heldFor(5), taken_by: actor } });
+  const result = await moveStoredTask(request, store.deps);
+  assert.equal(result.claimed, true);
+  assert.equal('taken_from' in store.history[0], false);
+});
 
 test('a non-taker releases a task held 121 minutes: To do, released by the caller, taker cleared, a release history row', async () => {
   const store = account({ task: heldFor(121) });
@@ -196,11 +231,13 @@ test('a non-taker releases a task held 121 minutes: To do, released by the calle
   assert.ok(Buffer.byteLength(JSON.stringify(result)) < 4096);
 });
 
-test('a non-taker may not release a task held under 120 minutes: refused, nothing written', async () => {
-  const store = account({ task: heldFor(119) });
-  await assert.rejects(moveStoredTask(release, store.deps), /rule for "release"/);
-  assert.equal(store.written(), 0);
-  assert.equal(store.history.length, 0);
+test('a non-taker releases a task held 1 minute: To do, and the history row names the holder it was released from', async () => {
+  const store = account({ task: heldFor(1) });
+  const result = await moveStoredTask(release, store.deps);
+  assert.equal(result.moved, true);
+  assert.equal(store.rows.get(id).value.status, 'To do');
+  assert.equal(store.history[0].kind, 'release');
+  assert.equal(store.history[0].taken_from, holder);
 });
 
 test('releasing an In-progress task with no taker and no taken time is refused with the move rules\' words, nothing written', async () => {

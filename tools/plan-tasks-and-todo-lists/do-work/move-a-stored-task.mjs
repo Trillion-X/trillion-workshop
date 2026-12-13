@@ -74,7 +74,9 @@ export async function moveStoredTask(input, { runSql, recordsInTables, readFor, 
   }
   // Registration and heartbeat changes must fence the transfer as well as the original task.
   const guards = [...records];
-  const history = { by: as, kind: action, request_key: key, tool: 'tool:move-a-stored-task' };
+  // A move of a task someone else holds names that holder, so the history row says who took it from whom and when.
+  const holder = typeof original.value.taken_by === 'string' && original.value.taken_by !== as ? original.value.taken_by : null;
+  const history = { by: as, kind: action, request_key: key, tool: 'tool:move-a-stored-task', ...(holder ? { taken_from: holder } : {}) };
   const prepared = { tool: TOOL, key, input: { ...given, records }, guards, history };
   const moved = await runTaskMove(resource, { tool: TOOL, input: given, key, guards, history, prepared });
   const beforeHash = digest(original.value);
