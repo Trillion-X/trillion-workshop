@@ -46,7 +46,7 @@ const visible = () => document.querySelector('.page-section:not([hidden]) .page-
 const status = text => { const box = visible(); if (box) box.textContent = text; };
 // Trouble is never a quiet line. It is the shared FormAlert (tools/ui/show/form-alert), drawn right above the control that failed, in the danger
 // colour at reading size, with the one next action as a button that takes focus; with no action the alert itself takes it. The control is the
-// last one the person pressed or typed in. `next` names an action of words.alert_actions, which the table below does.
+// last one the person pressed or typed in only chooses placement. Retrying an operation requires its caller to pass the operation explicitly.
 let lastControl = null;
 for (const type of ['click', 'keydown', 'input', 'submit']) document.addEventListener(type, event => {
   const control = event.target?.closest?.('button, input, form');
@@ -57,20 +57,17 @@ const clearAlerts = () => { for (const old of document.querySelectorAll('[data-f
 const nextActions = {
   // The email-code form of this page: send the code when the address is typed, else take the person to the box for it.
   'email-code': () => { const form = document.querySelector('form[action="/sign-in/way/send"]'); const box = form?.querySelector('[name="sign_in_email"]'); if (form && box?.value.trim()) form.requestSubmit(); else if (box) box.focus(); else go('/sign-in'); },
-  // The same control again.
-  // With no control to repeat (a page that failed as it loaded), the page is read again.
-  'try-again': (control) => {
-    if (!control?.isConnected) return location.reload();
-    if (control.matches('form')) return control.requestSubmit();
-    if (control.matches('button')) return control.click();
-    if (control.form) return control.form.requestSubmit();
-    return location.reload();
-  },
+  // A read/refresh failure must not replay the last write. Only a returned sign-in refusal supplies a form retry.
+  'try-again': (retry) => retry ? retry() : readCurrentPage(),
 };
-function fail(text, next, focus) {
+const retryForm = form => ({ control: form, retry: () => {
+  if (!form?.isConnected || form.closest('[hidden]')) return readCurrentPage();
+  form.requestSubmit();
+} });
+function fail(text, next, focus, recovery = {}) {
   if (signedIn) return;
-  // Keep the origin on this alert; a later interaction must not retarget its retry.
-  const failedControl = lastControl;
+  // The caller captures its origin before awaiting the response. Other input cannot retarget this alert.
+  const failedControl = recovery.control ?? lastControl;
   const section = failedControl?.closest('.page-section') ?? document.querySelector('.page-section:not([hidden])') ?? document.body;
   // The alert is one more item of the stack the failed control stands in (above a whole field, never inside one), so it is spaced as that
   // stack spaces its items: the six code boxes no longer touch it.
@@ -84,13 +81,21 @@ function fail(text, next, focus) {
   alert.dataset.formAlert = '';
   alert.tabIndex = -1;
   const button = alert.querySelector('button');
-  if (button) button.addEventListener('click', () => nextActions[next]?.(failedControl));
+  let used = false;
+  if (button) button.addEventListener('click', () => {
+    if (used || !button.isConnected) return;
+    used = true;
+    button.disabled = true;
+    clearAlerts();
+    // Consume this alert before doing anything asynchronous, including a read. Old/double clicks have no second effect.
+    Promise.resolve().then(() => nextActions[next]?.(recovery.retry)).catch(() => fail(words.unavailable, 'try-again'));
+  });
   above?.parentNode ? above.parentNode.insertBefore(alert, above) : section.append(alert);
   (focus ?? button ?? alert).focus();
 }
 // Any answer that failed goes through here: a busy server (429 or a 5xx) is said in the terminal's busy words, with Try again (the sign-in is kept);
 // anything else is the fallback words with the action the caller names.
-const refusal = (error, fallback = words.failed, next) => isBusy(error?.status) ? fail(busyWords(busySentence, siteName), 'try-again') : fail(fallback, next);
+const refusal = (error, fallback = words.failed, next, recovery) => isBusy(error?.status) ? fail(busyWords(busySentence, siteName), 'try-again', undefined, recovery) : fail(fallback, next, undefined, recovery);
 const field = (form, name) => form.querySelector(`[name="${name}"]`)?.value?.trim() ?? '';
 const show = name => { for (const step of document.querySelectorAll('[data-step]')) step.hidden = step.dataset.step !== name; };
 const json = async (path, options) => {
@@ -164,8 +169,8 @@ async function afterSignIn() {
 // The words for how a passkey step ended, by step and the error code Better Auth's client gives.
 const passkeyEnd = (step, error) => words.passkey_errors[step]?.[error?.code] ?? words.passkey_errors.any[error?.code] ?? { said: words.passkey_unknown, kind: 'error' };
 // An error from an email-code sign-in, in the words for what went wrong.
-const codeRefusal = error => {
-  if (isBusy(error?.status)) return refusal(error);
+const codeRefusal = (error, recovery) => {
+  if (isBusy(error?.status)) return refusal(error, undefined, undefined, recovery);
   if (error?.code === 'OTP_EXPIRED') return fail(words.code_ran_out, 'email-code');
   if (error?.code === 'TOO_MANY_ATTEMPTS') return fail(words.code_tries, 'email-code');
   // A wrong code: the boxes are emptied and the first takes focus, so the person types it again where they were looking.
@@ -186,6 +191,7 @@ if (email) {
 // Each form, by where the engine's page posted it: the same addresses, now answered by Better Auth.
 async function submit(form) {
   clearAlerts();
+  const recovery = retryForm(form);
   const action = new URL(form.action, location.origin).pathname;
   const way = field(form, 'way');
   const reset = field(form, 'reset') === '1';
@@ -198,12 +204,12 @@ async function submit(form) {
     const to = field(form, 'sign_in_email') || email;
     if (!to) return fail(words.email_needed, undefined, document.querySelector('[name="sign_in_email"]'));
     const { error } = await client.emailOtp.sendVerificationOtp({ email: to, type: reset ? 'forget-password' : 'sign-in' });
-    if (error) return refusal(error, words.not_sent);
+    if (error) return refusal(error, words.not_sent, undefined, recovery);
     return reset ? go('/sign-in/forgot-password', { sent: '1', email: to }) : go('/sign-in/way', { way: 'email-code', sent: '1', email: to });
   }
   if (action === '/sign-in/way' && way === 'password') {
     const { data, error } = await client.signIn.email({ email: field(form, 'sign_in_email'), password: form.querySelector('[name="password"]').value });
-    if (error) return refusal(error, words.password_errors[error.code] ?? words.failed, 'email-code');
+    if (error) return refusal(error, words.password_errors[error.code] ?? words.failed, 'email-code', recovery);
     return data?.twoFactorRedirect ? go('/sign-in/way', { way: 'authenticator' }) : afterSignIn();
   }
   if (action === '/sign-in/way' && way === 'email-code' && reset) {
@@ -215,15 +221,15 @@ async function submit(form) {
   }
   if (action === '/sign-in/way' && way === 'email-code') {
     const { error } = await client.signIn.emailOtp({ email: field(form, 'sign_in_email') || email, otp: field(form, 'code') });
-    return error ? codeRefusal(error) : afterSignIn();
+    return error ? codeRefusal(error, recovery) : afterSignIn();
   }
   if (action === '/sign-in/way' && way === 'authenticator') {
     const { error } = await client.twoFactor.verifyTotp({ code: field(form, 'code') });
-    return error ? refusal(error) : afterSignIn();
+    return error ? refusal(error, undefined, undefined, recovery) : afterSignIn();
   }
   if (action === '/sign-in/way' && way === 'backup-codes') {
     const { error } = await client.twoFactor.verifyBackupCode({ code: field(form, 'code') });
-    return error ? refusal(error) : afterSignIn();
+    return error ? refusal(error, undefined, undefined, recovery) : afterSignIn();
   }
   if (action === '/sign-in/your-name') {
     const name = [field(form, 'first_name'), field(form, 'last_name')].join(' ').trim();
@@ -792,3 +798,17 @@ nameTheAsker().catch(() => {});
 const needsSession = async () => { await signedInPerson(); };
 const connectPage = { '/consent': consentPage, '/connected': connectedPage, '/account': accountPage, '/teams': teamsPage, '/grants': grantsPage, '/device': devicePage, '/sign-in/add-passkey': needsSession, '/sign-in/change-email': needsSession, '/sign-in/your-name': needsSession }[location.pathname];
 connectPage?.().catch(() => fail(words.unavailable, 'try-again'));
+
+// Read the authoritative page after an unconfirmed write or failed refresh. Never infer a write to repeat from the last touched control.
+// Consent has automatic effects during initialization, so its recovery only checks the session and leaves the decision to the person.
+async function readCurrentPage() {
+  clearAlerts();
+  const read = { '/connected': connectedPage, '/account': accountPage, '/teams': teamsPage, '/grants': grantsPage, '/device': devicePage }[location.pathname];
+  if (read) return read();
+  const session = await client.getSession();
+  if (session.error) return refusal(session.error, words.unavailable, 'try-again');
+  if (session.data && location.pathname.startsWith('/sign-in/way')) return afterSignIn();
+  // Keep entered form values and remain on the same page when there is no confirmed session or page read to perform.
+  return fail(words.unavailable);
+}
+

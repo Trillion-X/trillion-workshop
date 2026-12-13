@@ -32,7 +32,7 @@ test('the quiet status line is used only for news, and every action a failure na
   for (const argument of quiet) assert.ok(news.some(word => argument.includes(word)), `status(${argument}) is trouble: use fail()`);
   for (const next of [...client.matchAll(/fail\([^;]*?, '([a-z-]+)'/g)].map(found => found[1])) {
     assert.ok(words.alert_actions[next], `${next} has its words`);
-    assert.match(client, new RegExp(`'?${next}'?: \\((?:control)?\\) =>`), `${next} has its doing`);
+    assert.match(client, new RegExp(`'?${next}'?: \\((?:retry)?\\) =>`), `${next} has its doing`);
   }
 });
 
@@ -43,25 +43,25 @@ test('every password sign-in refusal Better Auth gives has plain words', () => {
 test('a code is sent once: one send at a time per form, and after a sign-in went through no later answer is shown as trouble', () => {
   assert.match(client, /const sending = new WeakSet\(\);/);
   assert.match(client, /if \(signedIn \|\| sending\.has\(form\)\) return;/);
-  assert.match(client, /function fail\(text, next, focus\) \{\n  if \(signedIn\) return;/);
+  assert.match(client, /function fail\(text, next, focus, recovery = \{\}\) \{\n  if \(signedIn\) return;/);
 });
 
 // Exercise the actual shared capture/alert/retry code with only its DOM and
 // authentication effect replaced. Chromium qualification separately measures
 // real click/keyboard dispatch and alert geometry at narrow/wide viewports.
-function retryFixture() {
+function retryFixture({ script = '', effects = {} } = {}) {
   const start = client.indexOf('let lastControl = null;');
   const end = client.indexOf('// Any answer that failed goes through here:', start);
   assert.ok(start >= 0 && end > start, 'the real capture and alert action are available');
   const capture = new Map();
-  let currentAlert, requests = 0, passkeys = 0, unrelated = 0, reloads = 0;
+  let currentAlert, requests = 0, passkeys = 0, unrelated = 0, reads = 0;
   const clicksInProgress = new Set();
   const section = { querySelector: () => null, append: item => { currentAlert = item; } };
   const dispatch = (type, target) => capture.get(type)?.({ type, target });
   const control = (kind, effect = () => {}, inAlert = false) => {
     const item = {
-      isConnected: true, matches: selector => selector === kind,
-      closest: selector => selector === 'button, input, form' ? item : selector === '[data-form-alert]' ? (inAlert ? currentAlert ?? true : null) : selector === '.page-section' ? section : null,
+      isConnected: true, hidden: false, matches: selector => selector === kind,
+      closest: selector => selector === 'button, input, form' ? item : selector === '[data-form-alert]' ? (inAlert ? currentAlert ?? true : null) : selector === '.page-section' ? section : selector === '[hidden]' ? (item.hidden ? item : null) : null,
       focus() {},
       addEventListener(type, fn) { if (type === 'click') effect = fn; },
       click() { if (clicksInProgress.has(item)) return; clicksInProgress.add(item); try { dispatch('click', item); effect(); } finally { clicksInProgress.delete(item); } },
@@ -69,6 +69,8 @@ function retryFixture() {
     return item;
   };
   const form = control('form');
+  form.action = '/sign-in/way'; form.fields = { way: 'password', sign_in_email: 'owner@example.test', password: 'synthetic-password' };
+  form.querySelector = selector => ({ value: form.fields[selector.match(/name="([^"]+)"/)?.[1]] ?? '' });
   form.requestSubmit = () => { dispatch('submit', form); requests++; };
   const input = control('input'); input.form = form;
   const passkey = control('button', () => { passkeys++; });
@@ -83,31 +85,127 @@ function retryFixture() {
       return { firstElementChild: alert };
     },
   };
-  const fail = runInNewContext(client.slice(start, end) + '\nfail;', {
-    document, location: { reload() { reloads++; } }, signedIn: false,
-    words: { alert_actions: { 'try-again': 'Try again' } }, renderToStaticMarkup: () => '', createElement: () => ({}), FormAlert: () => null,
+  const api = runInNewContext(client.slice(start, end) + script + '\n({ fail, retryForm, invoke: typeof invoke === \"undefined\" ? undefined : invoke });', {
+    document, readCurrentPage: () => { reads++; }, signedIn: false,
+    words: { failed: 'Failed', unavailable: 'Unavailable', not_sent: 'Not sent', password_errors: {}, alert_actions: { 'try-again': 'Try again' } }, renderToStaticMarkup: () => '', createElement: () => ({}), FormAlert: () => null, ...effects,
   });
-  return { form, input, passkey, other, dispatch, fail: () => fail('busy', 'try-again'), retry: () => currentAlert.querySelector('button'), counts: () => ({ requests, passkeys, unrelated, reloads }) };
+  return { form, input, passkey, other, dispatch, invoke: api.invoke, begin: () => api.retryForm(form), fail: recovery => api.fail('busy', 'try-again', undefined, recovery), retry: () => currentAlert.querySelector('button'), counts: () => ({ requests, passkeys, unrelated, reads }) };
 }
+const settled = () => new Promise(resolve => setImmediate(resolve));
 
-test('Try again replays a failed form once, not the alert button or a reload', () => {
-  const f = retryFixture(); f.form.requestSubmit(); f.fail(); f.retry().click();
-  assert.deepEqual(f.counts(), { requests: 2, passkeys: 0, unrelated: 0, reloads: 0 });
+test('Try again replays the explicitly failed sign-in form once', async () => {
+  const f = retryFixture(); const recovery = f.begin(); f.form.requestSubmit(); f.fail(recovery); f.retry().click(); await settled();
+  assert.deepEqual(f.counts(), { requests: 2, passkeys: 0, unrelated: 0, reads: 0 });
 });
-test('Try again after keyboard input retains the original form', () => {
-  const f = retryFixture(); f.dispatch('keydown', f.input); f.fail();
-  f.dispatch('keydown', f.retry()); f.retry().click();
-  assert.deepEqual(f.counts(), { requests: 1, passkeys: 0, unrelated: 0, reloads: 0 });
+test('Try again after keyboard input retains the initiating form', async () => {
+  const f = retryFixture(); const recovery = f.begin(); f.dispatch('keydown', f.input); f.fail(recovery);
+  f.dispatch('keydown', f.retry()); f.retry().click(); await settled();
+  assert.deepEqual(f.counts(), { requests: 1, passkeys: 0, unrelated: 0, reads: 0 });
 });
-test('Try again retains the failed button instead of the most recently touched control', () => {
-  const f = retryFixture(); f.passkey.click(); f.fail(); f.other.click(); f.retry().click();
-  assert.deepEqual(f.counts(), { requests: 0, passkeys: 2, unrelated: 1, reloads: 0 });
+test('a delayed response cannot retarget retry to an unrelated control touched while pending', async () => {
+  const f = retryFixture(); const recovery = f.begin(); f.form.requestSubmit(); f.other.click(); f.fail(recovery); f.retry().click(); await settled();
+  assert.deepEqual(f.counts(), { requests: 2, passkeys: 0, unrelated: 1, reads: 0 });
 });
-test('Try again reloads only when there is no connected failed control', () => {
-  const f = retryFixture(); f.passkey.click(); f.fail(); f.passkey.isConnected = false; f.retry().click();
-  assert.deepEqual(f.counts(), { requests: 0, passkeys: 1, unrelated: 0, reloads: 1 });
+test('an unconfirmed mutation retries the read and never the last button', async () => {
+  const f = retryFixture(); f.passkey.click(); f.fail(); f.other.click(); f.retry().click(); await settled();
+  assert.deepEqual(f.counts(), { requests: 0, passkeys: 1, unrelated: 1, reads: 1 });
 });
+test('a detached failed form is read again without another submission', async () => {
+  const f = retryFixture(); const recovery = f.begin(); f.form.requestSubmit(); f.fail(recovery); f.form.isConnected = false; f.retry().click(); await settled();
+  assert.deepEqual(f.counts(), { requests: 1, passkeys: 0, unrelated: 0, reads: 1 });
+});
+test('a hidden or cancelled failed form cannot be resubmitted', async () => {
+  const f = retryFixture(); const recovery = f.begin(); f.form.requestSubmit(); f.fail(recovery); f.form.hidden = true; f.retry().click(); await settled();
+  assert.deepEqual(f.counts(), { requests: 1, passkeys: 0, unrelated: 0, reads: 1 });
+});
+test('two clicks on one retry perform only one action', async () => {
+  const f = retryFixture(); const recovery = f.begin(); f.form.requestSubmit(); f.fail(recovery); const button = f.retry(); button.click(); button.click(); await settled();
+  assert.deepEqual(f.counts(), { requests: 2, passkeys: 0, unrelated: 0, reads: 0 });
+});
+test('an old removed alert cannot repeat an operation after a replacement error', async () => {
+  const f = retryFixture(); f.fail(f.begin()); const stale = f.retry(); f.fail(); stale.click(); await settled();
+  assert.deepEqual(f.counts(), { requests: 0, passkeys: 0, unrelated: 0, reads: 0 });
+});
+const refusalSource = client.slice(client.indexOf('const refusal = '), client.indexOf('const field = '));
+const submitSource = client.slice(client.indexOf('async function submit(form)'), client.indexOf('// Each passkey button'));
+const submitScript = '\n' + refusalSource + submitSource + '\nconst invoke = submit;';
+const authEffects = overrides => ({
+  URL, location: { origin: 'https://auth.example.test' }, email: '',
+  field: (form, name) => form.fields[name] ?? '',
+  isBusy: status => status === 429 || status >= 500, busyWords: () => 'Busy', busySentence: '', siteName: 'Fixture',
+  afterSignIn: () => {}, go: () => {}, ...overrides,
+});
+
+test('the actual password handler binds retry before its pending response arrives', async () => {
+  let answer;
+  const f = retryFixture({ script: submitScript, effects: authEffects({ client: { signIn: { email: () => new Promise(resolve => { answer = resolve; }) } } }) });
+  f.form.requestSubmit(); const pending = f.invoke(f.form); f.other.click(); answer({ error: { status: 503 } }); await pending;
+  f.retry().click(); await settled();
+  assert.deepEqual(f.counts(), { requests: 2, passkeys: 0, unrelated: 1, reads: 0 });
+});
+
+test('the actual OTP-send handler retries its original form once after a returned refusal', async () => {
+  const f = retryFixture({ script: submitScript, effects: authEffects({ client: { emailOtp: { sendVerificationOtp: async () => ({ error: { status: 429 } }) } } }) });
+  f.form.action = '/sign-in/way/send'; f.form.requestSubmit(); await f.invoke(f.form); const button = f.retry(); button.click(); button.click(); await settled();
+  assert.equal(f.counts().requests, 2);
+  assert.equal(f.counts().reads, 0);
+});
+
+test('a successful password reset followed by transport failure never repeats the reset', async () => {
+  let resets = 0, signIns = 0;
+  const f = retryFixture({ script: submitScript, effects: authEffects({ client: {
+    emailOtp: { resetPassword: async () => { resets++; return {}; } },
+    signIn: { email: async () => { signIns++; throw new Error('response unavailable'); } },
+  } }) });
+  Object.assign(f.form.fields, { way: 'email-code', reset: '1', new_password: 'synthetic-new-password', code: '123456' });
+  f.form.requestSubmit(); await f.invoke(f.form).catch(() => f.fail()); f.retry().click(); await settled();
+  assert.equal(resets, 1); assert.equal(signIns, 1); assert.equal(f.counts().requests, 1); assert.equal(f.counts().reads, 1);
+});
+
+test('the actual team handler rereads after a failed refresh instead of repeating its acknowledged write', async () => {
+  const source = client.slice(client.indexOf('async function teamAction('), client.indexOf('// /grants:', client.indexOf('async function teamAction(')));
+  let writes = 0, refreshes = 0, f;
+  f = retryFixture({ script: '\n' + source + '\nconst invoke = teamAction;', effects: {
+    teamRequest: () => ({ path: '/organization/create', body: {} }),
+    authBase: '/api/auth', crypto: { getRandomValues: values => values }, TEAM_ACTIONS: { invite: 'invite' },
+    post: async () => { writes++; return { ok: true, data: {} }; },
+    teamsPage: async () => { refreshes++; if (refreshes === 1) f.fail(); },
+    readCurrentPage: async () => { refreshes++; },
+  } });
+  f.form.requestSubmit(); await f.invoke('makeTeam', {}, {}); f.retry().click(); await settled();
+  assert.equal(writes, 1); assert.equal(refreshes, 2); assert.equal(f.counts().requests, 1);
+});
+
+const readScript = '\n' + client.slice(client.indexOf('async function readCurrentPage()')) + '\nconst invoke = readCurrentPage;';
+test('read recovery checks an uncertain sign-in without resending it or clearing input', async () => {
+  let sessions = 0, finishes = 0;
+  const f = retryFixture({ script: readScript, effects: { location: { pathname: '/sign-in/way' },
+    connectedPage() {}, accountPage() {}, teamsPage() {}, grantsPage() {}, devicePage() {},
+    client: { getSession: async () => { sessions++; return { data: null }; } }, afterSignIn: () => { finishes++; },
+  } });
+  const before = { ...f.form.fields }; await f.invoke();
+  assert.equal(sessions, 1); assert.equal(finishes, 0); assert.equal(f.counts().requests, 0); assert.deepEqual(f.form.fields, before);
+});
+test('read recovery recognizes a completed sign-in after a lost response', async () => {
+  let finishes = 0;
+  const f = retryFixture({ script: readScript, effects: { location: { pathname: '/sign-in/way' },
+    connectedPage() {}, accountPage() {}, teamsPage() {}, grantsPage() {}, devicePage() {},
+    client: { getSession: async () => ({ data: { user: {} } }) }, afterSignIn: () => { finishes++; },
+  } });
+  await f.invoke(); assert.equal(finishes, 1); assert.equal(f.counts().requests, 0);
+});
+test('read recovery does not invoke automatic consent initialization', async () => {
+  let sessions = 0, consents = 0;
+  const f = retryFixture({ script: readScript, effects: { location: { pathname: '/consent' },
+    connectedPage() {}, accountPage() {}, teamsPage() {}, grantsPage() {}, devicePage() {},
+    consentPage: () => { consents++; }, connectPage: () => { consents++; },
+    client: { getSession: async () => { sessions++; return { data: { user: {} } }; } }, afterSignIn() {},
+  } });
+  await f.invoke(); assert.equal(sessions, 1); assert.equal(consents, 0);
+});
+
 test('the shared FormAlert explicitly aligns text at the same leading edge as its action, even inside a centered sign-in page', () => {
   assert.match(alertSource, /textAlign:\s*'start'/);
   assert.match(alertSource, /minHeight:\s*'max\(var\(--control-height-lg, 0px\), 2\.75rem\)'/);
 });
+
