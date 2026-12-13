@@ -88,6 +88,25 @@ export const FEEDBACK_SQL = 'with ins as (insert into seeds (id, words, came_fro
 export const FEEDBACK_WORDS_MOST = 4000;
 const refused = (status, message) => Object.assign(new Error(message), { status });
 
+// The prompt view (`/prompt`): what the person says on camera next, read from --database's own things rows. A script is its
+// spoken lines (or its words, when it keeps them whole); a content idea is its hook and what it is about. A row the person has recorded (facts.recorded) is not shown
+// again. The pieces the player follows (the effortless forehands series) come first, then every other script, then ideas.
+export const PROMPTS_SQL = `select id, kind, title,
+    case when kind = 'script' then coalesce((select jsonb_agg(line->>'text') from jsonb_array_elements(case when jsonb_typeof(facts->'lines') = 'array' then facts->'lines' else '[]'::jsonb end) line where coalesce(line->>'text', '') <> ''), jsonb_build_array(facts->>'words'))
+         else jsonb_build_array(facts->>'hook', facts->>'core_idea') end as lines
+  from things
+  where kind in ('script', 'content_idea') and coalesce(state, '') in ('draft', 'working') and not (facts ? 'recorded')
+  order by (coalesce(facts->>'piece', id) like '%effortless-forehands%') desc, (kind = 'script') desc, made_at desc
+  limit 200`;
+// Marks one prompt recorded, once: the content workflow reads facts.recorded ({at, by, via}) to pick the recording up.
+export const PROMPT_RECORDED_SQL = `update things set facts = facts || jsonb_build_object('recorded', jsonb_build_object('at', now(), 'by', $2::text, 'via', 'prompt-screen')), changed_at = now()
+  where id = $1 and kind in ('script', 'content_idea') and not (facts ? 'recorded')
+  returning id, facts->'recorded'->>'at' as recorded_at`;
+/** The prompts as the page shows them: each with at least one line to say. */
+export const promptsOf = rows => rows.map(row => ({ id: row.id, kind: row.kind, title: row.title,
+  lines: (Array.isArray(row.lines) ? row.lines : JSON.parse(row.lines ?? '[]')).filter(line => typeof line === 'string' && line.trim()) }))
+  .filter(prompt => prompt.lines.length);
+
 /** The row one comment keeps ({id, params} for FEEDBACK_SQL), or a refusal with its HTTP status. */
 export function feedbackRow(asked, { person, at = new Date(), host = '', clientAccess = null }) {
   if (typeof person !== 'string' || !person.trim()) throw refused(401, 'Sign in to leave a comment.');
@@ -1177,6 +1196,26 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
         // One page: at the bare address it is the home view (every piece at once); naming a piece or a ref plays it.
         response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
         response.end(page);
+      } else if (url.pathname === '/prompt') {
+        // The same page in its prompt view: big words to read on camera (a teleprompter mirrored from a phone), for the owner only.
+        if (clientAccess) { response.writeHead(404); response.end(); return; }
+        response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+        response.end(page);
+      } else if (url.pathname === '/prompts.json') {
+        if (clientAccess) { response.writeHead(404); response.end(); return; }
+        json(response, 200, { prompts: promptsOf(await ask(database, PROMPTS_SQL, [])) });
+      } else if (url.pathname === '/prompts/recorded' && request.method === 'POST') {
+        // Only a signed-in person marks a prompt recorded, and the mark names them.
+        const person = signedIn ? signedIn.person : (personHeader ? request.headers[personHeader.toLowerCase()] : null);
+        if (clientAccess || !person) { response.writeHead(clientAccess ? 404 : 401); response.end(); return; }
+        let body = '';
+        for await (const chunk of request) { body += chunk; if (body.length > 1000) { json(response, 413, { error: 'The body is {id}.' }); return; } }
+        let id;
+        try { ({ id } = JSON.parse(body)); } catch { json(response, 400, { error: 'The body is JSON: {id}.' }); return; }
+        if (typeof id !== 'string' || !/^thing:[a-z0-9_:.-]+$/i.test(id)) { json(response, 400, { error: 'id is the prompt\'s thing id.' }); return; }
+        const kept = (await (reads?.write ?? writeDatabase)(database, PROMPT_RECORDED_SQL, [id, person]))[0];
+        if (!kept) { json(response, 409, { error: 'That prompt is not waiting to be recorded.' }); return; }
+        json(response, 200, { id: kept.id, recorded_at: kept.recorded_at });
       } else if (url.pathname === '/home.json') {
         json(response, 200, { pieces: await readPieces() });
       } else if (url.pathname === '/home-events') {
