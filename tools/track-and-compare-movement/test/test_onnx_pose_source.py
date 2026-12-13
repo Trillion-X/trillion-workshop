@@ -34,7 +34,7 @@ class OnnxPoseSource(unittest.TestCase):
         self.sessions = 0
         self.frames = 0
 
-    def run_producer(self, *, stream=False, after_frame=None, forbid_inference=False):
+    def run_producer(self, *, stream=False, after_frame=None, forbid_inference=False, metadata=(40, 32, 10.0)):
         def session(*args, **kwargs):
             if forbid_inference:
                 raise AssertionError('a bound cache must not initialize inference')
@@ -59,7 +59,7 @@ class OnnxPoseSource(unittest.TestCase):
             argv.extend(['--media-url', 'http://127.0.0.1:12345/fixture', '--source-identity', '1f:' + '7' * 64])
         with patch.object(sys, 'argv', argv), \
                 patch.dict(sys.modules, {'onnxruntime': SimpleNamespace(__version__='model-free-fixture', InferenceSession=session)}), \
-                patch.object(producer, '_probe_video', return_value=(40, 32, 10.0)), \
+                patch.object(producer, '_probe_video', return_value=metadata), \
                 patch.object(producer, 'stream_video_info', return_value=(40, 32, 10.0, 2)), \
                 patch.object(producer, '_iter_frames', side_effect=frames), \
                 patch.object(producer.pose_onnx, 'providers', return_value=['CPUExecutionProvider']), \
@@ -112,6 +112,23 @@ except module.Refusal as error:
         self.assertEqual(self.run_producer(), 0)
         self.assertEqual((self.sessions, self.frames), (2, 4))
         self.assertEqual(json.loads(self.output.read_text())['video']['content_digest'], content_digest(self.source))
+
+    def test_local_cache_with_rounded_rate_or_wrong_raster_is_regenerated(self):
+        metadata = (40, 32, 24000 / 1001)
+        self.assertEqual(self.run_producer(metadata=metadata), 0)
+        for field, value in (('fps', 23.98), ('width', 41)):
+            with self.subTest(field=field):
+                old = json.loads(self.output.read_text())
+                old['video'][field] = value
+                self.output.write_text(json.dumps(old))
+                self.assertEqual(self.run_producer(metadata=metadata), 0)
+                track = json.loads(self.output.read_text())
+                self.assertEqual((track['video']['width'], track['video']['height'], track['video']['fps']),
+                                 (40, 32, 23.976))
+        self.assertEqual((self.sessions, self.frames), (3, 6))
+        before = self.output.read_bytes()
+        self.assertEqual(self.run_producer(metadata=metadata, forbid_inference=True), 0)
+        self.assertEqual(self.output.read_bytes(), before)
 
     def test_an_incorrect_digest_cannot_reuse_a_cache_with_matching_legacy_md5(self):
         self.run_producer()

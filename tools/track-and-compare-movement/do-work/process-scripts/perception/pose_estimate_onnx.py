@@ -3,8 +3,9 @@
 #
 # PURPOSE: The FLY-DEPLOYABLE pose producer. Emits the EXACT same `pose.keypoints.v1` contract as
 #          `pose_estimate.py`, but using ZERO heavy deps — no torch, no ultralytics, no cv2 — so it
-#          runs on the bare Fly host where the CV runtime is delivered as mounted bytes (numpy +
-#          onnxruntime wheels + the static ffmpeg binary + the ONNX pose model). See plan
+#          uses the existing lightweight runtime (numpy + onnxruntime + FFmpeg + FFprobe +
+#          the supplied ONNX pose model). FFprobe supplies the exact rational rate and displayed
+#          raster; a mounted FFmpeg binary alone is insufficient. See the original deployment plan
 #          `2026-06-29-fly-live-motion-comparison-pipeline` (W2) + observation
 #          `2026-06-29-fly-host-compute-process-capabilities-proven.md`.
 #
@@ -21,14 +22,14 @@
 # NON-NEGOTIABLE INVARIANTS (shared with pose_estimate.py):
 #   - Output is pose.keypoints.v1 with COCO-17 keypoint order.
 #   - Multi-person aware: persons[] with a stable track_id and per-frame keypoints.
-#   - Content-addressed cache keyed on (full content_md5 + engine.checkpoint) — reuse, never recompute.
+#   - Local cache requires the complete source digests, checkpoint and measured rate/raster.
 #
 # USAGE:
 #   pose_estimate_onnx.py --video IN.mp4 --out kp.json [--checkpoint yolo11n-pose.onnx]
 #                         [--ffmpeg ffmpeg] [--conf 0.25] [--iou 0.7] [--max-frames N] [--no-cache]
 
 from __future__ import annotations
-import argparse, json, os, re, subprocess, sys, tempfile, time
+import argparse, json, math, os, subprocess, sys, tempfile, time
 from pathlib import Path
 
 import numpy as np
@@ -54,18 +55,22 @@ def log(m): print(f"[pose-onnx] {m}", file=sys.stderr, flush=True)
 
 
 def _probe_video(ffmpeg: str, video: str):
-    """Get (width, height, fps) by parsing `ffmpeg -i` stderr — works with the static ffmpeg that
-    ships NO ffprobe. Fail-closed: a stream line we can't parse raises (never guess geometry)."""
-    p = subprocess.run([ffmpeg, "-hide_banner", "-i", video],
-                       stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
-    err = p.stderr.decode("utf-8", "replace")
-    mwh = re.search(r"Video:.*?(\d{2,5})x(\d{2,5})", err)
-    if not mwh:
-        raise RuntimeError(f"could not parse WxH from ffmpeg -i:\n{err[-800:]}")
-    w, h = int(mwh.group(1)), int(mwh.group(2))
-    mfps = re.search(r"(\d+(?:\.\d+)?)\s*fps", err)
-    fps = float(mfps.group(1)) if mfps else 30.0
-    return w, h, fps
+    """Use the existing FFprobe owner for the rational rate and displayed raster.
+
+    FFmpeg's human-readable stderr rounds 24000/1001 to 23.98, which fails the
+    existing strict source-grid consumer. Missing metadata must not become 30fps.
+    The ffmpeg argument remains the decoder selector at the existing call sites;
+    FFprobe on PATH is the same metadata dependency used by the stream path.
+    """
+    width, height, fps, _ = stream_video_info(video)
+    return width, height, fps
+
+
+def _local_metadata_matches(video, width, height, fps):
+    rate = video.get("fps") if isinstance(video, dict) else None
+    return (isinstance(rate, (int, float)) and not isinstance(rate, bool) and math.isfinite(rate)
+            and math.isclose(rate, fps, rel_tol=1e-5)
+            and (video.get("width"), video.get("height")) == (width, height))
 
 
 def _iter_frames(ffmpeg: str, video: str, w: int, h: int, *, streamed=False,
@@ -254,6 +259,7 @@ def main() -> int:
     else:
         source_record = {"source_fingerprint": fingerprint(a.video), "content_md5": full_content_md5(a.video),
                          "content_digest": content_digest(a.video)}
+        w, h, fps = _probe_video(a.ffmpeg, source)
 
     # cache: reuse ONLY a pose of the SAME video CONTENT by the SAME checkpoint (iter117 discipline)
     if not limits and not a.no_cache and os.path.exists(a.out):
@@ -269,7 +275,8 @@ def main() -> int:
                 )
             else:
                 cached = (_cache_valid(prev, source_record["content_md5"], a.checkpoint)
-                          and prev.get("video", {}).get("content_digest") == source_record["content_digest"])
+                          and prev.get("video", {}).get("content_digest") == source_record["content_digest"]
+                          and _local_metadata_matches(prev.get("video"), w, h, fps))
             if cached:
                 log(f"cache hit -> {a.out} ({sum(len(p['frames']) for p in prev.get('persons',[]))} person-frames)")
                 return 0
@@ -281,8 +288,6 @@ def main() -> int:
         w, h, fps, expected_frames = stream_video_info(source, limits)
         if expected_frames and a.max_frames:
             expected_frames = min(expected_frames, a.max_frames)
-    else:
-        w, h, fps = _probe_video(a.ffmpeg, source)
     log(f"video {w}x{h} @ {fps:.3f}fps; engine=onnx checkpoint={os.path.basename(a.checkpoint)}")
 
     # CoreML (Apple GPU / Neural Engine) when this host has it: 1175 -> 409 ms a frame on a loaded 18-core Mac,

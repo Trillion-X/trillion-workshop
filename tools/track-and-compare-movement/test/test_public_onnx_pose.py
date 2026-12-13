@@ -4,6 +4,7 @@ These are contract/cache/refusal controls, not neural pose accuracy evidence. Th
 separate admitted model fixture keeps the actual model output and its attribution.
 """
 import hashlib
+from fractions import Fraction
 import json
 import os
 from pathlib import Path
@@ -15,6 +16,8 @@ import unittest
 
 HERE = Path(__file__).resolve().parent.parent
 SCRIPT = HERE / 'do-work/estimate_pose.py'
+sys.path.insert(0, str(HERE / 'read-data'))
+from same_time_pose import validate_pose_track_grid
 
 
 FAKE_ORT = '''
@@ -51,7 +54,7 @@ def digest(path):
     return 'blake2b:' + hashlib.blake2b(Path(path).read_bytes(), digest_size=32).hexdigest()
 
 
-@unittest.skipUnless(shutil.which('ffmpeg'), 'the real FFmpeg decoder is required')
+@unittest.skipUnless(shutil.which('ffmpeg') and shutil.which('ffprobe'), 'real FFmpeg and FFprobe are required')
 class PublicOnnxPose(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
@@ -86,6 +89,16 @@ class PublicOnnxPose(unittest.TestCase):
     def calls(self):
         return [json.loads(line) for line in self.log.read_text().splitlines()] if self.log.exists() else []
 
+    def fractional_source(self, rate):
+        self.video = self.folder / ('source-' + rate.replace('/', '-') + '.mp4')
+        subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i',
+                        f'testsrc2=size=64x48:rate={rate}', '-frames:v', '6', '-an', '-c:v', 'libx264',
+                        '-threads', '1', str(self.video)], check=True, capture_output=True, timeout=20)
+        read = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries',
+                               'stream=width,height,avg_frame_rate:frame=best_effort_timestamp_time',
+                               '-of', 'json', str(self.video)], check=True, capture_output=True, text=True, timeout=20)
+        return json.loads(read.stdout)
+
     def assert_success(self, ran, answer, *, frames=4, cached=False):
         self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
         self.assertEqual(answer['result'], {'out': str(self.output), 'persons': 1, 'frames': frames, 'cached': cached})
@@ -110,6 +123,63 @@ class PublicOnnxPose(unittest.TestCase):
         self.assert_success(*self.run_pose(), cached=True)
         self.assertEqual(self.output.read_bytes(), before)
         self.assertEqual(self.calls(), calls)
+
+    def test_fractional_camera_rates_pass_the_unchanged_measured_grid_consumer(self):
+        for rate in ('24000/1001', '30000/1001', '60000/1001'):
+            with self.subTest(rate=rate):
+                probe = self.fractional_source(rate)
+                stream = probe['streams'][0]
+                fps = float(Fraction(stream['avg_frame_rate']))
+                self.assertEqual(fps, float(Fraction(rate)))
+                self.assert_success(*self.run_pose('--device', 'cpu'), frames=6)
+                track = json.loads(self.output.read_text())
+                self.assertEqual(track['video']['fps'], round(fps, 4))
+                frames, _ = validate_pose_track_grid(track, track['persons'][0]['track_id'],
+                    expected_frames=len(probe['frames']), expected_fps=fps,
+                    size=(stream['width'], stream['height']), tolerance=0.0001)
+                self.assertEqual(len(frames), 6)
+                self.assertLessEqual(max(abs(frame['t'] - float(actual['best_effort_timestamp_time']))
+                    for frame, actual in zip(frames, probe['frames'])), 0.0001)
+                calls = self.calls()
+                self.assert_success(*self.run_pose('--device', 'cpu'), frames=6, cached=True)
+                self.assertEqual(self.calls(), calls)
+
+    def test_old_rounded_rate_cache_is_regenerated_before_being_reused(self):
+        self.fractional_source('24000/1001')
+        self.assert_success(*self.run_pose(), frames=6)
+        old = json.loads(self.output.read_text())
+        old['video']['fps'] = 23.98
+        self.output.write_text(json.dumps(old))
+        self.assert_success(*self.run_pose(), frames=6)
+        self.assertEqual(json.loads(self.output.read_text())['video']['fps'], 23.976)
+        self.assertEqual(len([x for x in self.calls() if x['event'] == 'session']), 2)
+        self.assert_success(*self.run_pose(), frames=6, cached=True)
+
+    def test_wrong_raster_cache_is_regenerated(self):
+        self.assert_success(*self.run_pose())
+        old = json.loads(self.output.read_text())
+        old['video']['width'] += 1
+        self.output.write_text(json.dumps(old))
+        self.assert_success(*self.run_pose())
+        self.assertEqual(json.loads(self.output.read_text())['video']['width'], 64)
+        self.assertEqual(len([x for x in self.calls() if x['event'] == 'session']), 2)
+
+    def test_unavailable_or_invalid_metadata_refuses_without_inference_or_replacing_output(self):
+        self.assert_success(*self.run_pose())
+        before, calls = self.output.read_bytes(), self.calls()
+        bin_dir = self.folder / 'probe-failure'
+        bin_dir.mkdir()
+        for response in (None, '{"streams":[{"width":64,"height":48,"avg_frame_rate":"0/0","r_frame_rate":"0/0"}]}'):
+            with self.subTest(response=response):
+                if response:
+                    probe = bin_dir / 'ffprobe'
+                    probe.write_text("#!/bin/sh\nprintf '%s\\n' '" + response + "'\n")
+                    probe.chmod(0o700)
+                ran, answer = self.run_pose(env={'PATH': str(bin_dir)})
+                self.assertEqual(ran.returncode, 2, ran.stdout + ran.stderr)
+                self.assertIn('source metadata', answer['error'])
+                self.assertEqual(self.output.read_bytes(), before)
+                self.assertEqual(self.calls(), calls)
 
     def test_changed_checkpoint_bytes_at_the_same_path_cannot_reuse_old_variant(self):
         self.assert_success(*self.run_pose())

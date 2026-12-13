@@ -76,6 +76,8 @@ def run_onnx(args, checkpoint_identity, digest):
     try:
         import onnxruntime as ort
         import pose_onnx
+        from pose_estimate_onnx import _local_metadata_matches
+        from window_frames import stream_video_info
     except ImportError as error:
         return refuse(f"the ONNX pose runtime is missing: {error}; use the existing owned numpy/onnxruntime environment")
 
@@ -89,6 +91,10 @@ def run_onnx(args, checkpoint_identity, digest):
                                     "requested_providers": providers}))
     checkpoint_digest = content_digest(args.checkpoint)
     version = f"onnxruntime-{ort.__version__}"
+    try:
+        width, height, fps, _ = stream_video_info(args.video)
+    except RuntimeError as error:
+        return refuse(f"the ONNX source metadata could not be read: {error}; FFprobe is required")
 
     def bound(track):
         engine = track.get("engine", {})
@@ -100,6 +106,7 @@ def run_onnx(args, checkpoint_identity, digest):
                 and engine.get("checkpoint_digest") == checkpoint_digest
                 and engine.get("checkpoint_identity") == checkpoint_identity
                 and engine.get("request") == request
+                and _local_metadata_matches(video, width, height, fps)
                 and isinstance(video.get("frames"), int) and video["frames"] > 0
                 and (not args.max_frames or video["frames"] <= args.max_frames)
                 and isinstance(track.get("persons"), list))
