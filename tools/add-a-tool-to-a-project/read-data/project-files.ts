@@ -213,7 +213,7 @@ function missingWorkspaceMembers(file: string, bytes: Buffer, source: string,
     if (request.how !== 'manifest-member-pattern') continue;
     const specifier = request.specifier;
     const parts = specifier.split('/');
-    const pattern = posix.normalize(posix.join(posix.dirname(file),specifier));
+    const pattern = posix.normalize(posix.join(posix.dirname(file),specifier)).replace(/\/$/u,'');
     // A pattern outside the acquired source needs an actual cross-root
     // workspace placement; do not claim a whole-folder copy satisfies it.
     if (posix.isAbsolute(specifier) || /^[A-Za-z]:/u.test(specifier) ||
