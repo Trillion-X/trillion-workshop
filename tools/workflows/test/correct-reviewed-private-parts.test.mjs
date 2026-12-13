@@ -277,3 +277,50 @@ test('payload parsing uses the exact admitted Git blob after a checkout change a
     assert.throws(() => readReviewedPayload({ ...admitted }, f.root), /reviewed_request_blob_admission_required/);
   } finally { f.cleanup(); }
 });
+
+test('a file beginning with two dots inside the checkout is still private data inside the checkout', () => {
+  const f = privateFixture();
+  try {
+    const inside = join(f.root, '..private.json'); writeFileSync(inside, readFileSync(f.privatePath));
+    f.setReference({ private_input: { path: inside, identity: makeHashCodeHexFromBytes(readFileSync(inside)) } });
+    assert.throws(() => f.read(), /private_correction_must_stay_outside_source_checkout/);
+  } finally { f.cleanup(); }
+});
+
+test('digest-matching malformed private JSON never puts its words into a CLI or failure-artifact diagnostic', () => {
+  const f = privateFixture();
+  try {
+    const secret = 'synthetic-sensitive-claim-for-json-failure';
+    const bytes = Buffer.from(`{"${secret}": not-json}`); writeFileSync(f.privatePath, bytes);
+    f.setReference({ private_input: { path: f.privatePath, identity: makeHashCodeHexFromBytes(bytes) } });
+    let failure;
+    try { f.read(); } catch (error) { failure = error; }
+    assert.equal(failure.message, 'private_correction_payload_is_not_valid_json');
+    // These are the unchanged two consumers of this exception, not new writer paths.
+    const cliDiagnostic = JSON.stringify({ error: String(failure.message).slice(0, 1500) });
+    const nativeFailureArtifact = JSON.stringify({ error: { code: failure.code ?? null, message: failure.message } });
+    for (const text of [cliDiagnostic, nativeFailureArtifact, String(failure.stack)]) assert.equal(text.includes(secret), false);
+  } finally { f.cleanup(); }
+});
+
+test('Git replacement refs cannot substitute the request tree of the exact reviewed commit', () => {
+  const f = privateFixture();
+  try {
+    const original = f.git(['rev-parse', 'HEAD']);
+    const replacement = f.setReference({ private_input: { path: f.privatePath, identity: '1f:' + 'b'.repeat(64) } });
+    f.git(['checkout', '--detach', '-q', original]);
+    f.git(['replace', original, replacement]);
+    f.git(['reset', '--hard', '-q', original]);
+    assert.equal(f.git(['rev-parse', 'HEAD']), original);
+    assert.equal(f.git(['status', '--porcelain']), '');
+    const replacedBlob = f.git(['rev-parse', `${original}:${f.requestRelative}`]);
+    const actualBlob = f.git(['--no-replace-objects', 'rev-parse', `${original}:${f.requestRelative}`]);
+    assert.notEqual(replacedBlob, actualBlob);
+    assert.throws(() => requestInSource(f.root, f.requestRelative, original), /reviewed_request_is_changed/);
+    // Restoring the unreplaced tracked bytes admits the original, never the replacement.
+    f.git(['--no-replace-objects', 'reset', '--hard', '-q', original]);
+    const admitted = requestInSource(f.root, f.requestRelative, original);
+    assert.equal(admitted.git_blob, actualBlob);
+    assert.deepEqual(readReviewedPayload(admitted, f.root).request, f.request);
+  } finally { f.cleanup(); }
+});
