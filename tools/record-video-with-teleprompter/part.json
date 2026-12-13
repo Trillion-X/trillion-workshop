@@ -85,9 +85,59 @@
           "actions": []
         }
       }
+    },
+    {
+      "kind": "ai-tool-descriptor",
+      "id": "tool:screen-say-next-on-camera",
+      "listed_on": "2026-12-13T16:00:00Z",
+      "label": "Say next",
+      "job": "One card with the words to say on camera next, nothing else on the screen; mark it recorded or skip it.",
+      "description": "One card with the words to say on camera next, as big as a teleprompter shows them: a script's lines or an idea's hook, read from your own rows. I recorded this marks it once and brings the next; a skip is kept on the row.",
+      "status": "active",
+      "licence_class": "licence:maker-own",
+      "screen": {
+        "kind": "module",
+        "module": {
+          "package": "record-video-with-teleprompter",
+          "entry": "screen/say-next.ts"
+        },
+        "page": "/pages/tool:record-video-with-teleprompter/index.html",
+        "icon": "Video",
+        "surface": {
+          "id": "say-next",
+          "surface_id": "say-next",
+          "control": "screens.say-next",
+          "kind": "placeable-surface",
+          "listed": true,
+          "sidebar_collection": "things-you-do-as-input",
+          "order": 0.55,
+          "placement_labels": [],
+          "placement_order_key": "000000000:say-next",
+          "wrap_material": false,
+          "material_target": "component:say-next",
+          "route_paths": [
+            "/prompt"
+          ],
+          "route_prefix": "/prompt/",
+          "actions": []
+        }
+      }
     }
   ],
   "public": [
     "web/src/workspace/write-with-my-ai.tsx"
-  ]
+  ],
+  "workspace_pages": {
+    "outputs": [
+      {
+        "file": "say-next.mjs",
+        "source": "screen/say-next.ts",
+        "page": true
+      },
+      {
+        "file": "open-page.mjs",
+        "source": "screen/open-page.ts"
+      }
+    ]
+  }
 }
