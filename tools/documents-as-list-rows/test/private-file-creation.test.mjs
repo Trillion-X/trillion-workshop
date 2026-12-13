@@ -1,15 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { lstat, readFile, readdir, writeFile } from 'node:fs/promises';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { lstat, mkdir, readFile, readdir, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import { changeDocumentRows } from '../read-data/rows.mjs';
 import { folderFiles } from '../read-data/folder-files.mjs';
 import { documentRowSources } from '../read-data/document-properties.mjs';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
+import { createPrivateEvidence, readPrivateQualification, reconcileAttempt, SOURCE_FILES, verifyNativeSource } from './private-file-staging.native.mjs';
 
 const scratch = () => tempFolder(join(tmpdir(), 'private-document-creation-'));
 const selected = (root, path = '/new.json') => ({ root, paths: [path], text_extensions: ['json'] });
@@ -123,4 +124,58 @@ test('the registered writer card declares the private creation option and its pr
   assert.equal(row.input_schema.properties.rows.items.properties.private_file.type, 'boolean');
   assert.match(row.description, /inherited ACLs/);
   assert.match(row.description, /ordinary folder concurrency contract/);
+});
+
+test('private catalogue creation returns its exact identity after publication without conflicting selection fields', async () => {
+  const root = scratch();
+  const row = creation();
+  await writeFile(join(root, 'selection.json'), JSON.stringify([row.id]));
+  const result = await changeDocumentRows({ root, paths_file: '/selection.json', text_extensions: ['json'], rows: [row] });
+  const bytes = await readFile(join(root, 'new.json'));
+  assert.equal(result.kept[0].identity, makeHashCodeHexFromBytes(bytes));
+  assert.equal(bytes.toString('utf8'), row.text);
+  assert.equal((await lstat(join(root, 'new.json'))).mode & 0o777, 0o600);
+});
+
+test('native source qualification refuses changed runtime data and fixture helper bytes from a real committed fixture', async () => {
+  const root = scratch();
+  for (const path of SOURCE_FILES) { await mkdir(dirname(join(root, path)), { recursive: true }); await writeFile(join(root, path), 'fixture\n'); }
+  const git = args => execFileSync('git', ['--no-replace-objects', '-C', root, ...args], { encoding: 'utf8' }).trim();
+  git(['init', '--quiet']); git(['add', '.']);
+  git(['-c', 'user.name=Document fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '--quiet', '-m', 'Isolated source-guard fixture']);
+  const commit = git(['rev-parse', 'HEAD']);
+  assert.equal(verifyNativeSource(root, commit).length, SOURCE_FILES.length);
+  for (const path of ['tools/documents-as-list-rows/read-data/document-properties.json', 'test-helpers/temp-folder.mjs']) {
+    await writeFile(join(root, path), 'changed fixture\n');
+    assert.throws(() => verifyNativeSource(root, commit));
+    await writeFile(join(root, path), 'fixture\n');
+  }
+});
+
+test('native evidence is fresh and descriptor-bound; existing directories, report symlinks and broad-mode qualification are refused', async () => {
+  const root = scratch();
+  const evidence = createPrivateEvidence(root, 'qualify');
+  evidence.save({ state: 'started' }); evidence.save({ state: 'qualified' }); evidence.close();
+  assert.equal((await lstat(evidence.folder)).mode & 0o777, 0o700);
+  assert.equal((await lstat(evidence.path)).mode & 0o777, 0o600);
+  assert.equal(readPrivateQualification(evidence.folder).state, 'qualified');
+  assert.throws(() => createPrivateEvidence(root, 'qualify'), error => error.code === 'EEXIST');
+  const victim = join(root, 'untouched.json'); await writeFile(victim, 'original');
+  await symlink(victim, join(evidence.folder, 'private-document-staging.json'));
+  assert.throws(() => createPrivateEvidence(root, 'stage-reviewed-inputs'), error => error.code === 'EEXIST');
+  assert.equal(await readFile(victim, 'utf8'), 'original');
+  const other = scratch(); const folder = join(other, 'private-document-evidence'); await mkdir(folder, { mode: 0o700 });
+  await writeFile(join(folder, 'private-document-owner-qualification.json'), '{}', { mode: 0o644 });
+  assert.throws(() => readPrivateQualification(folder));
+});
+
+test('a real publish-then-formula-readback failure is reported as published but unverified, distinct from absent or different bytes', async () => {
+  const root = scratch(); const row = creation();
+  await writeFile(join(root, 'property-types.json'), JSON.stringify({ formulas: { sample: { kind: 'text', binding: {} } } }));
+  const attempt = { destination: join(root, 'new.json'), identity: makeHashCodeHexFromBytes(Buffer.from(row.text)), bytes: Buffer.byteLength(row.text) };
+  assert.equal(reconcileAttempt(attempt, makeHashCodeHexFromBytes).state, 'absent');
+  await assert.rejects(changeDocumentRows({ ...selected(root), rows: [row] }), error => error.code === 'bad_document_types');
+  const result = reconcileAttempt(attempt, makeHashCodeHexFromBytes);
+  assert.equal(result.state, 'published_not_verified'); assert.equal(result.exact_requested_bytes, true);
+  assert.equal(reconcileAttempt({ ...attempt, identity: '1f:wrong' }, makeHashCodeHexFromBytes).state, 'destination_differs');
 });
