@@ -1,0 +1,15 @@
+{
+  "by": "ai:ca36ca93-9964-4598-8a36-c6704b72dca9/agent-acreator-pull-batcher-07d20dd2cf582b66",
+  "task_id": "record:calendar-task:apply-pull-in-a-creator-pulls-outliers-only",
+  "taken_at": "2026-12-13T20:30:50.380Z",
+  "claim_key": "9507aac6-f74c-4689-ae80-d07c31b5073e:take:record:calendar-task:apply-pull-in-a-creator-pulls-outliers-only",
+  "correction_name": "pull-in-a-creator-pulls-outliers-only",
+  "rule_sha256": "063668f1da65540acf9e26727e78a723b97a3a82190ae826c19cae5900438584",
+  "step_hashes": [
+    {
+      "step": "pull-everything",
+      "original": "c6642c25a1755a8aeeb7d9b0c079b8b7b87022828901a881f070b54dc017500e",
+      "corrected": "1a0dd97533a85cfda4794a488a4ee42eefab01f995518b2008fc3cb87e723664"
+    }
+  ]
+}
