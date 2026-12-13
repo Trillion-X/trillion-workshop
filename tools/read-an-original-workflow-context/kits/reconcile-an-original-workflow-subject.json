@@ -1,0 +1,18 @@
+{
+  "drafted_from": "The fixed original recorder metadata owner and its actual SQL/adapter regressions; native qualification and installation remain separate receipts.",
+  "start_here": "Recover only the known original run input subject without advancing the content workflow.",
+  "lists": [],
+  "no_lists_because": "The original native run and canonical coordination task remain the only source of truth.",
+  "workflows": [],
+  "tools": [
+    "tool:read-an-original-workflow-context",
+    "tool:reconcile-an-original-workflow-subject"
+  ],
+  "instructions": [
+    "Read the original native context and the actual held coordination task claim. Both client database and piece must already be explicit in the original input; no request-text or output inference is accepted.",
+    "Verify the selected installed host commit and native-run-subject-reconciliation/1 capability. The existing recorder must have installed its typed subject schema through its normal owner.",
+    "Use the exact logical run, actor, coordination task, full claim witness, expected snapshot and reviewed installed host with a stable request_key. Use apply:false to inspect; only apply:true submits the bounded guarded UPDATE.",
+    "Read the returned native row and unchanged original context. An acknowledged pair-only write is distinct from a matching pair observed after a lost response. Keep every uncertain operation identity and inspect with apply:false; do not resubmit the UPDATE, reset a task or walk the workflow.",
+    "The existing review task page polls stages through its bounded cache. After reviewed reader and runs-database configuration placement, verify the original tasks appear with their real owner and evidence; preserve client isolation and original media."
+  ]
+}

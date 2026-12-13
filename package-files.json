@@ -13858,6 +13858,15 @@
    "at": "/opt/node_modules/@noble/hashes"
   }
  ],
+ "tool:correct-an-original-workflow-step": [
+  {
+   "package": "read-an-original-workflow-context",
+   "paths": [
+    "do-work"
+   ],
+   "at": "/opt/read-an-original-workflow-context"
+  }
+ ],
  "tool:correct-resource-usage-settlement": [
   {
    "package": "take-payments",
@@ -57469,6 +57478,15 @@
  "tool:rebuild-files-derived-from-my-records": [],
  "tool:receive-files-over-ftp": [],
  "tool:recognise-a-repeat": [],
+ "tool:reconcile-an-original-workflow-subject": [
+  {
+   "package": "read-an-original-workflow-context",
+   "paths": [
+    "do-work"
+   ],
+   "at": "/opt/read-an-original-workflow-context"
+  }
+ ],
  "tool:reconcile-lines-against-a-statement": [
   {
    "package": "settle-amounts-and-reconcile",

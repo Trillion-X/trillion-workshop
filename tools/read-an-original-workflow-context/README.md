@@ -138,3 +138,53 @@ resume refusal cases, both published entry layouts, and the existing reader and
 answer tests. A successful test is still separate from a successful continuation
 of a person's original run.
 
+
+## Correcting an accepted ancestor
+
+`tool:correct-an-original-workflow-step` uses only the fixed native
+`wf correct-guarded ORIGINAL_RUN -` owner. Its immutable Files answer, exact
+original snapshot, reviewed compiled host commit, actual actor and exact current
+claim are explicit inputs. The authority task must be the original currently
+waiting descendant of the accepted target, as the held definition proves. Claim
+that original waiting task through its existing task mover; do not reopen a Done
+ancestor, borrow a project-level claim, or impersonate its original answerer.
+
+The host must advertise `native-guarded-correction/1`. It acquires the existing
+exclusive native walk lock, checks the exact snapshot before lease renewal or
+legacy-answer migration, verifies the current claim and dependency, then delegates
+to the existing correction implementation. Old hosts reject this separate verb;
+there is no fallback to legacy `correct` with a flag an old parser could ignore.
+The private configured Python companion is prepared through the existing SQL
+owner. No caller program, environment, held key or source directory is accepted.
+
+A changed accepted answer retains the old answer, stale descendant answers,
+reason, actor, time and exact claim witness in the original correction history.
+The native engine owns new task generations and its existing schema/review gates.
+The current waiting authority task is not answered or forcibly settled by this
+operation. The claim is a native pre-mutation witness, not a claim of one atomic
+transaction across the database and local filesystem. A later or foreign claim
+cannot be settled through this earlier witness.
+
+The adapter reads the same original run after submission. It reports an exact
+recorded correction, a verified unchanged no-op, a proved refusal, or an unknown
+outcome. Lost acknowledgement never causes an automatic retry. If the exact
+original snapshot and claim witness already appear in retained correction history
+with this actor, reason and answer, a repeated adapter inspection returns
+`already-corrected` without another native correction. A stale request without
+that proof is refused. Use fresh original waiting instructions for continuation.
+
+A legitimate native correction may refresh unreached used definitions or release
+new Files labels in the run input. The receipt reports exact changed native file
+identities and separately verifies the original run/person/Workshop identity; it
+does not mislabel all input or definition bytes as unchanged. Local adapter tests
+exercise this protocol with a native-owner fixture. The committed engine tests,
+installed build, real claim and production behavior require their own evidence.
+# Original input subject reconciliation
+
+`tool:reconcile-an-original-workflow-subject` calls the installed native recorder's fixed `reconcile-run-subject` operation. It requires the exact reviewed compiled host, original native snapshot, registered actor, existing coordination task claim and stable request key. The existing native run lock protects the read without renewing its lease or walking a workflow. The original input must already contain both its database and piece. A conflicting recorded field or missing typed recorder schema is refused.
+
+With `apply:false`, the operation only reads whether that pair is present. With `apply:true`, it conditionally changes only `wf_runs.piece` and `wf_runs.input_database` on the exact existing row. It preserves status, claim, waiting/failed state, timestamps, build provenance, original files, accepted answers and content work. Schema installation remains the existing recorder owner's responsibility. The adapter reuses the configured SQL Python companion and accepts no caller SQL, subject values, program or environment.
+
+The returned `write_confirmed` is true only for an acknowledged native pair-only write with exact unchanged original evidence and a successful read-only result. A matching pair after a lost acknowledgement is reported as `subject-present-after-unknown`; it does not prove which operation wrote it. Preserve the original request key and use `apply:false` to reconcile uncertainty. Never use a content answer, `show`, resume, claim change or another UPDATE to refresh metadata.
+
+The review task page already polls `/stages.json` through its existing 15-second server cache. Once the reviewed consumer and explicit `runs_database` configuration are installed, that normal refresh reads the new pair. No status measurement or task history event is fabricated merely to cause a refresh.

@@ -40,7 +40,9 @@
         "--test",
         "tools/read-an-original-workflow-context/test/answer-step.test.mjs",
         "tools/read-an-original-workflow-context/test/configured-native-runtime.test.mjs",
-        "tools/read-an-original-workflow-context/test/resume-run.test.mjs"
+        "tools/read-an-original-workflow-context/test/resume-run.test.mjs",
+        "tools/read-an-original-workflow-context/test/correct-step.test.mjs",
+        "tools/read-an-original-workflow-context/test/reconcile-subject.test.mjs"
       ],
       "seconds": 120
     },

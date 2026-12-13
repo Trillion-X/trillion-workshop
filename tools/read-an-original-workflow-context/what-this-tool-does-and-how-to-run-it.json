@@ -688,6 +688,527 @@
           }
         ]
       }
+    },
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "id": "tool:correct-an-original-workflow-step",
+        "status": "active",
+        "licence_class": "licence:maker-own",
+        "maker": "maker:read-an-original-workflow-context",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "needs": {
+          "expected_seconds": 30,
+          "network_egress": true
+        },
+        "label": "Correct an accepted answer in the original workflow",
+        "job": "Replace one accepted ancestor under its exact native snapshot and current waiting descendant claim while preserving original history",
+        "description": "Read the immutable Files answer and the reviewed installed host. Require native-guarded-correction/1; old hosts refuse without falling back to legacy correct. The native host holds its existing exclusive run lock, checks the exact snapshot before lease renewal or answer migration, verifies the actual current claim on the original waiting descendant and its dependency on the accepted target, then delegates to existing correction history and generation rules. It reads the original correction history afterward. A lost acknowledgement remains unknown unless that exact history proves the result; it never automatically retries, resets, rewrites Done tasks or answers the authority task. Use the existing task mover to hold the original waiting descendant first. Full computer reach is required by the original native workflow, with no caller program, environment, credential, alternate run or starter. Native steps retain their current access, consent, parent, schema and review gates. The native claim is a pre-mutation witness; no cross-database/filesystem transaction or forced task settlement is claimed.",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "run",
+            "step",
+            "actor",
+            "task_id",
+            "answer_file",
+            "expected_snapshot",
+            "expected_host_commit",
+            "authority_step",
+            "why",
+            "expected_claim"
+          ],
+          "properties": {
+            "computer": {
+              "type": "object",
+              "description": "The native workflow continues on the person's computer with its own account configuration; no held key is handed to this full-reach tool.",
+              "required": [
+                "use-this-computer-as-you"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "use-this-computer-as-you": {
+                  "type": "object",
+                  "description": "Run this fixed native workflow operation with the same reach as when the person starts it; never receives held keys.",
+                  "required": [],
+                  "additionalProperties": false,
+                  "properties": {}
+                }
+              }
+            },
+            "run": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "description": "Exact absolute original native run folder, as read by the context tool."
+            },
+            "step": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048,
+              "description": "Exact accepted ancestor to correct, as held by the original run."
+            },
+            "actor": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024,
+              "description": "Actual registered AI/actor holding this canonical task; passed only as WF_ACTOR for this native command."
+            },
+            "task_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "description": "Exact calendar task named by that original waiting step and held by actor."
+            },
+            "answer_file": {
+              "type": "string",
+              "pattern": "^1f:[0-9a-f]{64}$",
+              "description": "Immutable Files object containing the full JSON answer; existing Files transport verifies its BLAKE3. At most 4 MiB for exact selected-answer readback."
+            },
+            "expected_snapshot": {
+              "type": "string",
+              "pattern": "^1f:[0-9a-f]{64}$",
+              "description": "Fresh original native context snapshot, compared again inside its exclusive lock before any lease renewal or answer migration."
+            },
+            "expected_host_commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$",
+              "description": "Reviewed installed workflow-host commit; a mismatch returns actual build-info before any answer is submitted."
+            },
+            "authority_step": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048,
+              "description": "Exact original waiting descendant whose current task is claimed by this actor."
+            },
+            "why": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 8192,
+              "description": "The concrete reason the accepted answer changes, on one line; retained by the existing native correction history."
+            },
+            "expected_claim": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "taken_by",
+                "taken_at",
+                "take_request"
+              ],
+              "properties": {
+                "taken_by": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1024
+                },
+                "taken_at": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "take_request": {
+                  "type": "object",
+                  "required": [
+                    "key",
+                    "signature",
+                    "taken_at"
+                  ],
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 4096
+                    },
+                    "signature": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 4096
+                    },
+                    "taken_at": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  }
+                }
+              },
+              "description": "Exact actual canonical native claim witness. A foreign or later claim is refused; this is not permission to invent or move a claim."
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "protocol",
+            "submitted",
+            "outcome"
+          ],
+          "properties": {
+            "protocol": {
+              "const": "original-native-step-correction/1"
+            },
+            "submitted": {
+              "type": "boolean"
+            },
+            "outcome": {
+              "type": "string"
+            },
+            "correction_kept": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "history_verified": {
+              "type": "boolean"
+            },
+            "original_identity_preserved": {
+              "type": "boolean"
+            },
+            "actual_correction": {
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "before": {
+              "type": "object"
+            },
+            "after": {
+              "type": "object"
+            }
+          }
+        },
+        "result_selector": "$",
+        "invoke": {
+          "kind": "computer",
+          "capabilities": [
+            "use-this-computer-as-you"
+          ],
+          "max_run_ms": 3600000,
+          "stdout": "json",
+          "source_tree": {
+            "env": "WORKSHOP_SOURCE"
+          },
+          "programs": {
+            "wf": {
+              "fetch": {
+                "macos-aarch64": {
+                  "unverified": "No pinned download: wf is built from tools/workflow-host for this system and placed on the computer by its own row, and a run uses the wf placed there (search, search_path). A download address would name the store it is kept in, which a shared tool never names."
+                },
+                "macos-x86_64": {
+                  "unverified": "No pinned download: wf is built from tools/workflow-host for this system and placed on the computer by its own row, and a run uses the wf placed there (search, search_path). A download address would name the store it is kept in, which a shared tool never names."
+                },
+                "linux-x86_64": {
+                  "unverified": "No pinned download: wf is built from tools/workflow-host for this system and placed on the computer by its own row, and a run uses the wf placed there (search, search_path). A download address would name the store it is kept in, which a shared tool never names."
+                },
+                "linux-aarch64": {
+                  "unverified": "No pinned download: wf is built from tools/workflow-host for this system and placed on the computer by its own row, and a run uses the wf placed there (search, search_path). A download address would name the store it is kept in, which a shared tool never names."
+                }
+              },
+              "search": "wf",
+              "search_path": [
+                "~/.local/bin",
+                "/usr/local/bin"
+              ]
+            }
+          },
+          "run": [
+            "node",
+            "/opt/read-an-original-workflow-context/do-work/correct-step.mjs"
+          ],
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "files": {
+            "package_files": [
+              {
+                "package": "read-an-original-workflow-context",
+                "paths": [
+                  "do-work"
+                ],
+                "at": "/opt/read-an-original-workflow-context"
+              }
+            ]
+          }
+        },
+        "provenance": {
+          "source": "The guarded native workflow-host correct-guarded command delegates to the existing correction implementation and original correction history. This fixed adapter reuses the original Files transport and configured Python owner, and owns no workflow parser, local answer writer or canonical task settlement."
+        },
+        "uses_tools": [
+          "trillion-workshop/live-namespace",
+          "trillion-workshop/run-sql-in-my-database"
+        ],
+        "verify": [
+          {
+            "kind": "needs-a-machine",
+            "requires": "An authorized native computer with reviewed installed workflow-host advertising native-guarded-correction/1, the existing Files transport and configured native Python, and the exact current original waiting-task claim. Local adapter fixtures do not prove native, installed or live execution.",
+            "proved_on": null
+          }
+        ]
+      }
+    },
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "id": "tool:reconcile-an-original-workflow-subject",
+        "status": "active",
+        "licence_class": "licence:maker-own",
+        "maker": "maker:read-an-original-workflow-context",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "needs": {
+          "expected_seconds": 10,
+          "network_egress": true
+        },
+        "label": "Recover the original workflow subject",
+        "job": "Recover the exact client database and piece from an existing native run input without advancing its workflow",
+        "description": "Use the fixed native-run-subject-reconciliation/1 owner on the reviewed installed host. With apply:false, inspect only; a matching pair does not prove a previous operation succeeded. With apply:true, the native owner holds its existing original run lock, checks the exact original snapshot and actual coordination claim, derives both fields only from held input, rejects conflicting recorded subjects and conditionally updates only piece/input_database on the exact existing row. No task claim, status, waiting, failure, timestamp, history, native input or answer is rewritten, no schema is migrated and no workflow is walked. The native owner refuses missing typed schema for its normal installation owner. The adapter reads the original context and a fixed read-only native result afterward; an uncertain acknowledgement is never retried as an UPDATE. Preserve request_key and use apply:false to reconcile. Caller programs, environments, SQL, databases, pieces, credentials and replacement inputs are refused. This is a coordination metadata operation, not authority to answer another worker’s content step.",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "run",
+            "actor",
+            "task_id",
+            "expected_claim",
+            "expected_snapshot",
+            "expected_host_commit",
+            "request_key",
+            "apply"
+          ],
+          "properties": {
+            "computer": {
+              "type": "object",
+              "description": "The native workflow continues on the person's computer with its own account configuration; no held key is handed to this full-reach tool.",
+              "required": [
+                "use-this-computer-as-you"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "use-this-computer-as-you": {
+                  "type": "object",
+                  "description": "Run this fixed native workflow operation with the same reach as when the person starts it; never receives held keys.",
+                  "required": [],
+                  "additionalProperties": false,
+                  "properties": {}
+                }
+              }
+            },
+            "run": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "description": "Exact absolute original native run folder, as read by the context tool."
+            },
+            "actor": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024,
+              "description": "Actual registered AI/actor holding this canonical task; passed only as WF_ACTOR for this native command."
+            },
+            "task_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "description": "Existing claimed coordination task authorizing this scoped metadata repair; no content-step claim is moved or answered."
+            },
+            "expected_claim": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "taken_by",
+                "taken_at",
+                "take_request"
+              ],
+              "properties": {
+                "taken_by": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1024
+                },
+                "taken_at": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "take_request": {
+                  "type": "object",
+                  "required": [
+                    "key",
+                    "signature",
+                    "taken_at"
+                  ],
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 4096
+                    },
+                    "signature": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 4096
+                    },
+                    "taken_at": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  }
+                }
+              },
+              "description": "Actual current canonical coordination claim witness. It is checked without taking, renewing or settling the task."
+            },
+            "expected_snapshot": {
+              "type": "string",
+              "pattern": "^1f:[0-9a-f]{64}$",
+              "description": "Fresh original native context snapshot, compared again inside its exclusive lock before any lease renewal or answer migration."
+            },
+            "expected_host_commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$",
+              "description": "Reviewed installed workflow-host commit; a mismatch returns actual build-info before any answer is submitted."
+            },
+            "request_key": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_:/.-]{1,200}$",
+              "description": "Stable original metadata operation identity. Preserve it when inspecting an uncertain result."
+            },
+            "apply": {
+              "type": "boolean",
+              "description": "False reads the same original row without any UPDATE; true submits one guarded pair-only UPDATE and then reads its result. After uncertainty use false."
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "protocol",
+            "submitted",
+            "outcome",
+            "write_confirmed"
+          ],
+          "properties": {
+            "protocol": {
+              "const": "original-native-run-subject/1"
+            },
+            "submitted": {
+              "type": "boolean"
+            },
+            "outcome": {
+              "type": "string"
+            },
+            "write_confirmed": {
+              "type": "boolean"
+            },
+            "subject_present": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "previous_attempt_outcome": {
+              "type": "string"
+            },
+            "original_unchanged": {
+              "type": "boolean"
+            },
+            "operation_identity": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "native_result": {
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "native_readback": {
+              "type": [
+                "object",
+                "null"
+              ]
+            }
+          }
+        },
+        "result_selector": "$",
+        "invoke": {
+          "kind": "computer",
+          "capabilities": [
+            "use-this-computer-as-you"
+          ],
+          "max_run_ms": 600000,
+          "stdout": "json",
+          "source_tree": {
+            "env": "WORKSHOP_SOURCE"
+          },
+          "programs": {
+            "wf": {
+              "fetch": {
+                "macos-aarch64": {
+                  "unverified": "No pinned download: wf is built from tools/workflow-host for this system and placed on the computer by its own row, and a run uses the wf placed there (search, search_path). A download address would name the store it is kept in, which a shared tool never names."
+                },
+                "macos-x86_64": {
+                  "unverified": "No pinned download: wf is built from tools/workflow-host for this system and placed on the computer by its own row, and a run uses the wf placed there (search, search_path). A download address would name the store it is kept in, which a shared tool never names."
+                },
+                "linux-x86_64": {
+                  "unverified": "No pinned download: wf is built from tools/workflow-host for this system and placed on the computer by its own row, and a run uses the wf placed there (search, search_path). A download address would name the store it is kept in, which a shared tool never names."
+                },
+                "linux-aarch64": {
+                  "unverified": "No pinned download: wf is built from tools/workflow-host for this system and placed on the computer by its own row, and a run uses the wf placed there (search, search_path). A download address would name the store it is kept in, which a shared tool never names."
+                }
+              },
+              "search": "wf",
+              "search_path": [
+                "~/.local/bin",
+                "/usr/local/bin"
+              ]
+            }
+          },
+          "run": [
+            "node",
+            "/opt/read-an-original-workflow-context/do-work/reconcile-subject.mjs"
+          ],
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "files": {
+            "package_files": [
+              {
+                "package": "read-an-original-workflow-context",
+                "paths": [
+                  "do-work"
+                ],
+                "at": "/opt/read-an-original-workflow-context"
+              }
+            ]
+          }
+        },
+        "provenance": {
+          "source": "The original workflow-host recorder owns reconcile-run-subject and its existing native lock/context/claim readers. This adapter calls only build-info, context and that fixed operation, reusing the declared SQL Python companion; it adds no SQL writer, workflow parser, progress database or migration owner."
+        },
+        "uses_tools": [
+          "trillion-workshop/run-sql-in-my-database"
+        ],
+        "verify": [
+          {
+            "kind": "needs-a-machine",
+            "requires": "Exact reviewed installed native host advertising native-run-subject-reconciliation/1, its original recorder schema and SQL owner, explicit original input pair, current native snapshot and actual coordination claim. Source and local fixtures do not prove installation or real original-run reconciliation.",
+            "proved_on": null
+          }
+        ]
+      }
     }
   ]
 }

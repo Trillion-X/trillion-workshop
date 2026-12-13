@@ -1,0 +1,17 @@
+{
+  "drafted_from": "The fixed guarded native correction owner and test/correct-step.test.mjs; native tests and actual installation remain a separate required receipt.",
+  "start_here": "Correct the superseded accepted answer in the original run using its immutable reviewed replacement and exact current waiting-task claim.",
+  "lists": [],
+  "no_lists_because": "The existing native run and canonical calendar task remain the only progress authority.",
+  "workflows": [],
+  "tools": [
+    "tool:read-an-original-workflow-context",
+    "tool:correct-an-original-workflow-step"
+  ],
+  "instructions": [
+    "Read the original native context and the current canonical original waiting-task claim. Preserve the logical run identity, accepted target, waiting authority descendant, snapshot and complete take_request witness.",
+    "Verify the installed host through the existing owner metadata route. It must match the reviewed compiled commit and advertise native-guarded-correction/1.",
+    "Keep the complete JSON replacement as an immutable Files object. Give the fixed correction tool run, step, authority_step, actor, task_id, answer_file, why, expected_claim, expected_snapshot and expected_host_commit. Do not supply a program or environment.",
+    "Read the native correction history and next waiting generations in the returned receipt. An unknown outcome requires reading the same original history, without replay, reset, or a new answer. The authority task has not been answered or completed by the correction."
+  ]
+}
