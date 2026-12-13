@@ -75,6 +75,7 @@ import { gitEnv, runGit, withGitAccess } from '../../add-a-tool-to-a-project/rea
 import { isCode, isRelative, replaceRequests, requestsIn, resolveRequest } from '../../move-code-between-trees/read-data/imports.mjs';
 import { classifyTool, type Rename, type ToolVerdict, type Verdict } from '../read-data/classify.ts';
 import { mergeText, threeWayDiff } from '../read-data/merge-text.ts';
+import { namesAFile } from '../read-data/names-a-file.ts';
 import { githubReviewedSelection, type ReviewedGitHubPolicy } from '../read-data/github-reviewed-edit.ts';
 import { projectedBaseAtRecordedIdentity } from '../read-data/projected-base.ts';
 import { checkPublished, projectFolder, projectSourceFile } from '../../notice-when-something-shows-up/read-data/workshop-projection.mjs';
@@ -1237,7 +1238,7 @@ export async function propose(input: ProposalInput, io: Io = realIo(input.clones
         test_paths: [...manifest.test_paths, ...[...needed.test_paths].filter(one => !manifest.test_paths.includes(one) && !manifest.paths.includes(one) && !needed.paths.has(one))] };
     };
     const outsideOf = (path: string) => (specifier: string): string | null => {
-      if (!published || !isRelative(specifier)) return null;
+      if (!published || !isRelative(specifier) || !namesAFile(specifier)) return null;
       const target = posix.normalize(posix.join(posix.dirname(posix.join(line.at, path)), specifier));
       // A request of the copy's own tool, or of another tool the source publishes too, is written the same in both.
       if (target.startsWith('../') || published.list.tools.some((tool: { folder: string }) => target === tool.folder || target.startsWith(`${tool.folder}/`))) return null;

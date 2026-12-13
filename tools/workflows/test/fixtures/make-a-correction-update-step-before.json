@@ -1,0 +1,131 @@
+{
+  "id": "update-skills-sops-and-instructions",
+  "kind": "ask",
+  "config": {
+    "name": "anyone",
+    "input": {
+      "do": "For each rule, change every skill row, SOP, instruction row and lesson found for it, in the store its where_each_kind_lives row names (skill rows and their copies through the list-copy sync, instruction rows setting:ai-instruction:*), so a person or AI reading it makes the GOOD case. Give the words before and after for each.",
+      "checks": [
+        "Every rule reached its skills, SOPs or instructions",
+        "Skills and instruction rows were both updated"
+      ],
+      "submit": {
+        "type": "object",
+        "required": [
+          "updates"
+        ],
+        "properties": {
+          "updates": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "rule_id",
+                "place_kind",
+                "id",
+                "store",
+                "before",
+                "after"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 3
+                },
+                "after": {
+                  "type": "string",
+                  "minLength": 3
+                },
+                "store": {
+                  "type": "string",
+                  "minLength": 3
+                },
+                "before": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "rule_id": {
+                  "type": "string",
+                  "minLength": 2
+                },
+                "place_kind": {
+                  "enum": [
+                    "skill",
+                    "sop",
+                    "instruction",
+                    "lesson"
+                  ],
+                  "type": "string"
+                }
+              }
+            },
+            "minItems": 1
+          }
+        }
+      }
+    },
+    "context": {
+      "do": "For each rule, change every skill row, SOP, instruction row and lesson found for it, in the store its where_each_kind_lives row names (skill rows and their copies through the list-copy sync, instruction rows setting:ai-instruction:*), so a person or AI reading it makes the GOOD case. Give the words before and after for each.",
+      "title": "Update each skill, SOP and instruction in its owner's store",
+      "checks": [
+        "Every rule reached its skills, SOPs or instructions",
+        "Skills and instruction rows were both updated"
+      ],
+      "submit": {
+        "type": "object",
+        "required": [
+          "updates"
+        ],
+        "properties": {
+          "updates": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "rule_id",
+                "place_kind",
+                "id",
+                "store",
+                "before",
+                "after"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 3
+                },
+                "after": {
+                  "type": "string",
+                  "minLength": 3
+                },
+                "store": {
+                  "type": "string",
+                  "minLength": 3
+                },
+                "before": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "rule_id": {
+                  "type": "string",
+                  "minLength": 2
+                },
+                "place_kind": {
+                  "enum": [
+                    "skill",
+                    "sop",
+                    "instruction",
+                    "lesson"
+                  ],
+                  "type": "string"
+                }
+              }
+            },
+            "minItems": 1
+          }
+        }
+      },
+      "step_id": "update-skills-sops-and-instructions"
+    }
+  }
+}

@@ -136,6 +136,65 @@ export async function placesFromMap({ map_in: mapIn, computer = null }, { host, 
   return [...places.values()];
 }
 
+// The rows of the given recordings in every place `places` names (placesFromMap's answer), read the way each place's own
+// kept-vectors descriptors describe them: the descriptor names the table, its id and text columns, the joins, and which
+// columns point to the recording, its name, start and end (with seconds_per_unit), and its membership filters. Each
+// descriptor over a named table is one select limited to the recordings (a parameter, never SQL); a row two descriptors
+// share comes back once. Answers { records: [{ id: "DATABASE.TABLE:ROW_ID", type: TABLE, index_id: the descriptor's index, value: the row, plus media,
+// name, start_s, end_s and text from the descriptor's columns }], unread: [{ database, table?, reason }] }: a mapped
+// table no descriptor describes, or a database that cannot be read, is named in unread, never filled from another place.
+export async function rowsOfRecordings({ places, recordings }, { host, settings }) {
+  if (typeof host?.run !== 'function') throw fail('no_database_reach', 'This run cannot run tool:run-sql-in-my-database, so it cannot read the mapped places.');
+  if (!Array.isArray(recordings) || !recordings.length || !recordings.every(item => typeof item === 'string' && item)) throw fail('no_recordings', 'recordings is required: the Files identities whose rows are read.');
+  const where = settings.kept_vectors;
+  const [table, facts, kind] = [ident(where.descriptor_table, 'descriptor_table'), ident(where.facts_column, 'facts_column'), ident(where.kind_column, 'kind_column')];
+  const records = new Map();
+  const unread = [];
+  await Promise.all((places ?? []).map(async place => {
+    const run = body => host.run(where.sql_tool, { database: place.database, ...body }, { pin: place.computer ?? null }).then(resultOf);
+    try {
+      const found = await run({ sql: `select ${facts}::jsonb as facts from ${table} where ${kind} = $1 and ${facts}::jsonb ? 'kept_vectors'`, params: [where.kind] });
+      const descriptors = (found?.rows ?? []).map(row => typeof row.facts === 'string' ? JSON.parse(row.facts) : row.facts).map(given => ({ ...given.kept_vectors, index_id: given.index_id ?? null }));
+      const tables = Array.isArray(place.tables) ? place.tables : [...new Set(descriptors.map(kv => kv.table))];
+      for (const mapped of tables) {
+        const over = descriptors.filter(kv => kv.table === mapped && kv.points_to?.file?.column);
+        if (!over.length) {
+          // A table a descriptor joins (a header table such as the entries of segments) is read through that descriptor.
+          if (descriptors.some(kv => (kv.joins ?? []).some(join => join.table === mapped))) continue;
+          const known = where.map.not_read_by_words?.[mapped];
+          unread.push({ database: place.database, table: mapped, reason: known ?? 'no kept-vectors descriptor in this database says which column names the recording' });
+          continue;
+        }
+        for (const kv of over) {
+          const t = ident(kv.table, 'table');
+          const aliases = new Set(['t']);
+          const joins = (kv.joins ?? []).map(join => {
+            const alias = ident(join.alias, 'joins.alias');
+            aliases.add(alias);
+            return ` left join ${ident(join.table, 'joins.table')} ${alias} on ${alias}.${ident(join.on?.[0], 'joins.on')} = t.${ident(join.on?.[1], 'joins.on')}`;
+          }).join('');
+          const ref = point => {
+            if (!point?.column) return 'null';
+            const alias = ident(point.alias ?? 't', 'points_to.alias');
+            if (!aliases.has(alias)) throw fail('bad_descriptor', `points_to names the alias ${alias}, which no join makes.`);
+            return `(${alias}.${ident(point.column, 'points_to.column')})::text`;
+          };
+          const number = point => `case when ${ref(point)} ~ '^-?[0-9]+(\\.[0-9]+)?$' then (${ref(point)})::float8 * $2::float8 end`;
+          const membership = rowConditions(kv, 't.', 3);
+          const answer = await run({ sql: `select ((to_jsonb(t) - $3::text[]) || jsonb_build_object('media', ${ref(kv.points_to.file)}, 'name', ${ref(kv.points_to.name)}, 'start_s', ${number(kv.points_to.start)}, 'end_s', ${number(kv.points_to.end)}, 'text', (t.${ident(kv.text, 'text')})::text))::text as value, (t.${ident(kv.id, 'id')})::text as row_id from ${t} t${joins} where ${ref(kv.points_to.file)} = any($1::text[])${membership.sql}`,
+            params: [recordings, Number(kv.seconds_per_unit ?? 1), [kv.vector_column, kv.digest_column].filter(Boolean), ...membership.params] });
+          for (const row of answer?.rows ?? []) {
+            const id = `${place.database}.${t}:${row.row_id}`;
+            if (records.has(id)) continue;
+            records.set(id, { id, type: t, ...(kv.index_id ? { index_id: kv.index_id } : {}), value: JSON.parse(row.value) });
+          }
+        }
+      }
+    } catch (error) { unread.push({ database: place.database, reason: error.message }); }
+  }));
+  return { records: [...records.values()], unread };
+}
+
 // One question over every kept-vectors index of the owner databases named in `places` ([{ database, computer?, tables? }];
 // with tables, only the descriptors over those tables):
 // { hits: [{ index_id, place, row, text, file, name, start, end, score }], missing: [{ index_id, database, missing }],

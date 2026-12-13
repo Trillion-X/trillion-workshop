@@ -327,21 +327,6 @@
    "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   },
   {
-   "package": "live-namespace",
-   "paths": [
-    "do-work/audio-only.mjs",
-    "do-work/build-the-placed-program.mjs",
-    "do-work/caller-read-budget.mjs",
-    "do-work/files-stream.mjs",
-    "do-work/make-proxies.mjs",
-    "do-work/proxies.json",
-    "do-work/send-files-from-this-computer.mjs",
-    "do-work/vault-reader.mjs",
-    "on-a-computer/send-files-settings.json"
-   ],
-   "at": "/opt/live-namespace"
-  },
-  {
    "package": "media-composition",
    "paths": [
     "records.json",
@@ -351,18 +336,10 @@
    "at": "/opt/media-composition"
   },
   {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
-  },
-  {
    "package": "process-session",
    "paths": [
     "do-work/computer-cache-folder.mjs",
     "do-work/heavy-work.mjs",
-    "do-work/owned-process-lifetime.mjs",
     "do-work/process-admission.mjs",
     "do-work/run-owned-process.mjs"
    ],
@@ -402,27 +379,6 @@
     "show/dockable-placement/dockable-placement.ts"
    ],
    "at": "/opt/ui"
-  },
-  {
-   "package": "use-your-tools-from-a-shell",
-   "paths": [
-    "do-work/ag-ui-agent.mjs",
-    "do-work/ag-ui-wire.mjs",
-    "do-work/command.json",
-    "do-work/command.mjs",
-    "do-work/keep-result.mjs",
-    "do-work/keep-the-connection.mjs",
-    "do-work/local-door.mjs",
-    "do-work/local-state-transaction.mjs",
-    "do-work/packs/read-data/blake3.mjs",
-    "do-work/packs/read-data/identity.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/run-a-task-move.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/task-moves.json",
-    "do-work/replay-recorded-writes.json",
-    "do-work/replay-recorded-writes.mjs",
-    "do-work/settled-write.mjs"
-   ],
-   "at": "/opt/use-your-tools-from-a-shell"
   },
   {
    "package": "where-a-person-stands",
@@ -3631,13 +3587,6 @@
     "do-work/serve-sql-calls.mjs"
    ],
    "at": "/opt/run-sql-in-my-database"
-  },
-  {
-   "package": "running-programs",
-   "paths": [
-    "read-data/read-programs.js"
-   ],
-   "at": "/opt/running-programs"
   }
  ],
  "tool:apply-a-native-engine-build": [
@@ -3735,7 +3684,6 @@
     "do-work/author-effect-stack.mjs",
     "do-work/author-reel-plan.mjs",
     "do-work/auto-reframe.mjs",
-    "do-work/batch-produce-reels.mjs",
     "do-work/beat-onset-picker.mjs",
     "do-work/choose-by-threshold.mjs",
     "do-work/color-match.mjs",
@@ -3749,7 +3697,6 @@
     "do-work/detect-track.mjs",
     "do-work/edit-op-schemas.ts",
     "do-work/effect-registry.mjs",
-    "do-work/extract-poster.mjs",
     "do-work/keyframe-curve.mjs",
     "do-work/keyframe-curves.json",
     "do-work/measure-loudness.mjs",
@@ -3762,7 +3709,6 @@
     "do-work/segment-person-matte.py",
     "do-work/segment_a_still_picture.py",
     "do-work/stage-reuse.mjs",
-    "do-work/tts-narrate.mjs",
     "do-work/video-compose.mjs",
     "do-work/visual-overlay-order.mjs",
     "records.json"
@@ -4365,21 +4311,6 @@
    "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   },
   {
-   "package": "live-namespace",
-   "paths": [
-    "do-work/audio-only.mjs",
-    "do-work/build-the-placed-program.mjs",
-    "do-work/caller-read-budget.mjs",
-    "do-work/files-stream.mjs",
-    "do-work/make-proxies.mjs",
-    "do-work/proxies.json",
-    "do-work/send-files-from-this-computer.mjs",
-    "do-work/vault-reader.mjs",
-    "on-a-computer/send-files-settings.json"
-   ],
-   "at": "/opt/live-namespace"
-  },
-  {
    "package": "media-composition",
    "paths": [
     "records.json",
@@ -4389,18 +4320,10 @@
    "at": "/opt/media-composition"
   },
   {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
-  },
-  {
    "package": "process-session",
    "paths": [
     "do-work/computer-cache-folder.mjs",
     "do-work/heavy-work.mjs",
-    "do-work/owned-process-lifetime.mjs",
     "do-work/process-admission.mjs",
     "do-work/run-owned-process.mjs"
    ],
@@ -4440,27 +4363,6 @@
     "show/dockable-placement/dockable-placement.ts"
    ],
    "at": "/opt/ui"
-  },
-  {
-   "package": "use-your-tools-from-a-shell",
-   "paths": [
-    "do-work/ag-ui-agent.mjs",
-    "do-work/ag-ui-wire.mjs",
-    "do-work/command.json",
-    "do-work/command.mjs",
-    "do-work/keep-result.mjs",
-    "do-work/keep-the-connection.mjs",
-    "do-work/local-door.mjs",
-    "do-work/local-state-transaction.mjs",
-    "do-work/packs/read-data/blake3.mjs",
-    "do-work/packs/read-data/identity.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/run-a-task-move.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/task-moves.json",
-    "do-work/replay-recorded-writes.json",
-    "do-work/replay-recorded-writes.mjs",
-    "do-work/settled-write.mjs"
-   ],
-   "at": "/opt/use-your-tools-from-a-shell"
   },
   {
    "package": "where-a-person-stands",
@@ -4857,10 +4759,7 @@
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
-    "read-data/ffmpeg",
-    "read-data/ffmpeg.mjs",
-    "read-data/identity.mjs",
-    "read-data/made-from.mjs"
+    "read-data/identity.mjs"
    ],
    "at": "/opt/content-identity"
   },
@@ -4871,9 +4770,7 @@
     "do-work/build-the-placed-program.mjs",
     "do-work/caller-read-budget.mjs",
     "do-work/files-stream.mjs",
-    "do-work/make-proxies.mjs",
     "do-work/proxies.json",
-    "do-work/send-files-from-this-computer.mjs",
     "do-work/vault-reader.mjs",
     "on-a-computer/send-files-settings.json"
    ],
@@ -4886,27 +4783,6 @@
     "read-data/raw-pieces.mjs"
    ],
    "at": "/opt/records-door"
-  },
-  {
-   "package": "use-your-tools-from-a-shell",
-   "paths": [
-    "do-work/ag-ui-agent.mjs",
-    "do-work/ag-ui-wire.mjs",
-    "do-work/command.json",
-    "do-work/command.mjs",
-    "do-work/keep-result.mjs",
-    "do-work/keep-the-connection.mjs",
-    "do-work/local-door.mjs",
-    "do-work/local-state-transaction.mjs",
-    "do-work/packs/read-data/blake3.mjs",
-    "do-work/packs/read-data/identity.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/run-a-task-move.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/task-moves.json",
-    "do-work/replay-recorded-writes.json",
-    "do-work/replay-recorded-writes.mjs",
-    "do-work/settled-write.mjs"
-   ],
-   "at": "/opt/use-your-tools-from-a-shell"
   },
   {
    "package": "workflows",
@@ -5557,21 +5433,6 @@
    "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   },
   {
-   "package": "live-namespace",
-   "paths": [
-    "do-work/audio-only.mjs",
-    "do-work/build-the-placed-program.mjs",
-    "do-work/caller-read-budget.mjs",
-    "do-work/files-stream.mjs",
-    "do-work/make-proxies.mjs",
-    "do-work/proxies.json",
-    "do-work/send-files-from-this-computer.mjs",
-    "do-work/vault-reader.mjs",
-    "on-a-computer/send-files-settings.json"
-   ],
-   "at": "/opt/live-namespace"
-  },
-  {
    "package": "media-composition",
    "paths": [
     "read-data/adjustment-layers.mjs",
@@ -5595,18 +5456,10 @@
    "at": "/opt/media-composition"
   },
   {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
-  },
-  {
    "package": "process-session",
    "paths": [
     "do-work/computer-cache-folder.mjs",
     "do-work/heavy-work.mjs",
-    "do-work/owned-process-lifetime.mjs",
     "do-work/process-admission.mjs",
     "do-work/run-owned-process.mjs"
    ],
@@ -5625,27 +5478,6 @@
     "do-work/process-scripts/reel/detect_subject_track.py"
    ],
    "at": "/opt/track-and-compare-movement"
-  },
-  {
-   "package": "use-your-tools-from-a-shell",
-   "paths": [
-    "do-work/ag-ui-agent.mjs",
-    "do-work/ag-ui-wire.mjs",
-    "do-work/command.json",
-    "do-work/command.mjs",
-    "do-work/keep-result.mjs",
-    "do-work/keep-the-connection.mjs",
-    "do-work/local-door.mjs",
-    "do-work/local-state-transaction.mjs",
-    "do-work/packs/read-data/blake3.mjs",
-    "do-work/packs/read-data/identity.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/run-a-task-move.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/task-moves.json",
-    "do-work/replay-recorded-writes.json",
-    "do-work/replay-recorded-writes.mjs",
-    "do-work/settled-write.mjs"
-   ],
-   "at": "/opt/use-your-tools-from-a-shell"
   },
   {
    "package": "where-a-person-stands",
@@ -5771,21 +5603,6 @@
    "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   },
   {
-   "package": "live-namespace",
-   "paths": [
-    "do-work/audio-only.mjs",
-    "do-work/build-the-placed-program.mjs",
-    "do-work/caller-read-budget.mjs",
-    "do-work/files-stream.mjs",
-    "do-work/make-proxies.mjs",
-    "do-work/proxies.json",
-    "do-work/send-files-from-this-computer.mjs",
-    "do-work/vault-reader.mjs",
-    "on-a-computer/send-files-settings.json"
-   ],
-   "at": "/opt/live-namespace"
-  },
-  {
    "package": "media-composition",
    "paths": [
     "read-data/adjustment-layers.mjs",
@@ -5809,18 +5626,10 @@
    "at": "/opt/media-composition"
   },
   {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
-  },
-  {
    "package": "process-session",
    "paths": [
     "do-work/computer-cache-folder.mjs",
     "do-work/heavy-work.mjs",
-    "do-work/owned-process-lifetime.mjs",
     "do-work/process-admission.mjs",
     "do-work/run-owned-process.mjs"
    ],
@@ -5839,27 +5648,6 @@
     "do-work/process-scripts/reel/detect_subject_track.py"
    ],
    "at": "/opt/track-and-compare-movement"
-  },
-  {
-   "package": "use-your-tools-from-a-shell",
-   "paths": [
-    "do-work/ag-ui-agent.mjs",
-    "do-work/ag-ui-wire.mjs",
-    "do-work/command.json",
-    "do-work/command.mjs",
-    "do-work/keep-result.mjs",
-    "do-work/keep-the-connection.mjs",
-    "do-work/local-door.mjs",
-    "do-work/local-state-transaction.mjs",
-    "do-work/packs/read-data/blake3.mjs",
-    "do-work/packs/read-data/identity.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/run-a-task-move.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/task-moves.json",
-    "do-work/replay-recorded-writes.json",
-    "do-work/replay-recorded-writes.mjs",
-    "do-work/settled-write.mjs"
-   ],
-   "at": "/opt/use-your-tools-from-a-shell"
   },
   {
    "package": "where-a-person-stands",
@@ -7976,21 +7764,6 @@
    "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   },
   {
-   "package": "live-namespace",
-   "paths": [
-    "do-work/audio-only.mjs",
-    "do-work/build-the-placed-program.mjs",
-    "do-work/caller-read-budget.mjs",
-    "do-work/files-stream.mjs",
-    "do-work/make-proxies.mjs",
-    "do-work/proxies.json",
-    "do-work/send-files-from-this-computer.mjs",
-    "do-work/vault-reader.mjs",
-    "on-a-computer/send-files-settings.json"
-   ],
-   "at": "/opt/live-namespace"
-  },
-  {
    "package": "media-composition",
    "paths": [
     "records.json",
@@ -8000,18 +7773,10 @@
    "at": "/opt/media-composition"
   },
   {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
-  },
-  {
    "package": "process-session",
    "paths": [
     "do-work/computer-cache-folder.mjs",
     "do-work/heavy-work.mjs",
-    "do-work/owned-process-lifetime.mjs",
     "do-work/process-admission.mjs",
     "do-work/run-owned-process.mjs"
    ],
@@ -8051,27 +7816,6 @@
     "show/dockable-placement/dockable-placement.ts"
    ],
    "at": "/opt/ui"
-  },
-  {
-   "package": "use-your-tools-from-a-shell",
-   "paths": [
-    "do-work/ag-ui-agent.mjs",
-    "do-work/ag-ui-wire.mjs",
-    "do-work/command.json",
-    "do-work/command.mjs",
-    "do-work/keep-result.mjs",
-    "do-work/keep-the-connection.mjs",
-    "do-work/local-door.mjs",
-    "do-work/local-state-transaction.mjs",
-    "do-work/packs/read-data/blake3.mjs",
-    "do-work/packs/read-data/identity.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/run-a-task-move.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/task-moves.json",
-    "do-work/replay-recorded-writes.json",
-    "do-work/replay-recorded-writes.mjs",
-    "do-work/settled-write.mjs"
-   ],
-   "at": "/opt/use-your-tools-from-a-shell"
   },
   {
    "package": "where-a-person-stands",
@@ -8728,6 +8472,14 @@
     "do-work"
    ],
    "at": "/opt/check-a-commit-in-a-clean-checkout"
+  },
+  {
+   "package": "process-session",
+   "paths": [
+    "do-work/run-owned-process.mjs",
+    "do-work/owned-process-lifetime.mjs"
+   ],
+   "at": "/opt/process-session"
   }
  ],
  "tool:check-a-compiled-packaging-template-against-the-ledger": [],
@@ -10101,8 +9853,6 @@
   {
    "package": "live-namespace",
    "paths": [
-    "do-work/make-proxies.mjs",
-    "do-work/send-files-from-this-computer.mjs",
     "do-work/vault-reader.mjs",
     "on-a-computer/send-files-settings.json"
    ],
@@ -10114,27 +9864,6 @@
     "read-data/content-media-evidence.ts"
    ],
    "at": "/opt/record-voice-and-meetings"
-  },
-  {
-   "package": "use-your-tools-from-a-shell",
-   "paths": [
-    "do-work/ag-ui-agent.mjs",
-    "do-work/ag-ui-wire.mjs",
-    "do-work/command.json",
-    "do-work/command.mjs",
-    "do-work/keep-result.mjs",
-    "do-work/keep-the-connection.mjs",
-    "do-work/local-door.mjs",
-    "do-work/local-state-transaction.mjs",
-    "do-work/packs/read-data/blake3.mjs",
-    "do-work/packs/read-data/identity.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/run-a-task-move.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/task-moves.json",
-    "do-work/replay-recorded-writes.json",
-    "do-work/replay-recorded-writes.mjs",
-    "do-work/settled-write.mjs"
-   ],
-   "at": "/opt/use-your-tools-from-a-shell"
   },
   {
    "packages": [
@@ -12327,6 +12056,66 @@
    "at": "/opt/node_modules/@noble/hashes"
   }
  ],
+ "tool:check-the-work-place-of-a-kept-thing": [
+  {
+   "package": "page-critic",
+   "paths": [
+    "do-work/check-kept-work-place.mjs",
+    "do-work/judge-database-rules.mjs",
+    "do-work/judge-words.mjs",
+    "do-work/read-values-of-a-subject.mjs"
+   ],
+   "at": "/opt/page-critic"
+  },
+  {
+   "package": "records-door",
+   "paths": [
+    "read-data/records-door.mjs",
+    "read-data/byte-pages.mjs",
+    "read-data/settled-write.mjs",
+    "read-data/raw-pieces.mjs",
+    "read-data/large-file.json"
+   ],
+   "at": "/opt/records-door"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data/identity.mjs",
+    "read-data/blake3.mjs"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "package": "live-namespace",
+   "paths": [
+    "do-work/files-stream.mjs",
+    "do-work/build-the-placed-program.mjs",
+    "do-work/vault-reader.mjs",
+    "do-work/audio-only.mjs",
+    "do-work/caller-read-budget.mjs",
+    "do-work/proxies.json",
+    "on-a-computer/send-files-settings.json"
+   ],
+   "at": "/opt/live-namespace"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "paths": [
+    "LICENSE",
+    "package.json",
+    "blake3.js",
+    "blake2.js",
+    "_blake.js",
+    "_md.js",
+    "_u64.js",
+    "utils.js"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
+  }
+ ],
  "tool:check-the-x-connection": [],
  "tool:check-what-a-buyer-paid": [
   {
@@ -12557,58 +12346,6 @@
     "do-work"
    ],
    "at": "/opt/check-where-work-is-kept"
-  },
-  {
-   "package": "ask-a-small-model-for-a-verdict",
-   "paths": [
-    "do-work/answer-state-questions.mjs",
-    "do-work/answer-with-a-downloaded-model.mjs",
-    "do-work/answer_with_a_downloaded_model.py",
-    "do-work/ask-a-hosted-classifier.mjs",
-    "do-work/ask-a-locally-served-model.mjs",
-    "do-work/ask-a-small-model.mjs",
-    "do-work/ask-for-a-verdict.mjs",
-    "do-work/ask-through-model-response.mjs",
-    "do-work/ask-through-the-model-proxy.mjs",
-    "do-work/find-where-the-line-should-go.mjs",
-    "do-work/fit-pass-and-fail-lines.mjs",
-    "do-work/fresh-local-classifier-fetch.mjs",
-    "do-work/judge-content.mjs",
-    "do-work/judge-log-frontier.mjs",
-    "do-work/remember-what-was-already-said.mjs",
-    "do-work/route-to-the-owner-that-answers.mjs",
-    "do-work/see-which-models-can-judge.mjs",
-    "do-work/tell-it-when-it-was-wrong.mjs",
-    "do-work/who-can-be-asked.mjs"
-   ],
-   "at": "/opt/ask-a-small-model-for-a-verdict"
-  },
-  {
-   "package": "content-identity",
-   "paths": [
-    "read-data/blake3.mjs",
-    "read-data/identity.mjs"
-   ],
-   "at": "/opt/content-identity"
-  },
-  {
-   "package": "settings",
-   "paths": [
-    "read-data/settings.mjs"
-   ],
-   "at": "/opt/settings"
-  },
-  {
-   "packages": [
-    "node_modules/@noble/hashes"
-   ],
-   "at": "/opt/node_modules/@noble/hashes"
-  },
-  {
-   "packages": [
-    "blake3"
-   ],
-   "at": "/opt/ask-a-small-model-for-a-verdict/do-work"
   }
  ],
  "tool:check-words-against-a-word-template": [],
@@ -15392,10 +15129,7 @@
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
-    "read-data/ffmpeg",
-    "read-data/ffmpeg.mjs",
-    "read-data/identity.mjs",
-    "read-data/made-from.mjs"
+    "read-data/identity.mjs"
    ],
    "at": "/opt/content-identity"
   },
@@ -15406,13 +15140,22 @@
     "do-work/build-the-placed-program.mjs",
     "do-work/caller-read-budget.mjs",
     "do-work/files-stream.mjs",
-    "do-work/make-proxies.mjs",
     "do-work/proxies.json",
-    "do-work/send-files-from-this-computer.mjs",
     "do-work/vault-reader.mjs",
     "on-a-computer/send-files-settings.json"
    ],
    "at": "/opt/live-namespace"
+  },
+  {
+   "package": "records-door",
+   "paths": [
+    "read-data/byte-pages.mjs",
+    "read-data/large-file.json",
+    "read-data/raw-pieces.mjs",
+    "read-data/records-door.mjs",
+    "read-data/settled-write.mjs"
+   ],
+   "at": "/opt/records-door"
   },
   {
    "package": "run-sql-in-my-database",
@@ -15425,27 +15168,6 @@
     "what-this-tool-does-and-how-to-run-it.json"
    ],
    "at": "/opt/run-sql-in-my-database"
-  },
-  {
-   "package": "use-your-tools-from-a-shell",
-   "paths": [
-    "do-work/ag-ui-agent.mjs",
-    "do-work/ag-ui-wire.mjs",
-    "do-work/command.json",
-    "do-work/command.mjs",
-    "do-work/keep-result.mjs",
-    "do-work/keep-the-connection.mjs",
-    "do-work/local-door.mjs",
-    "do-work/local-state-transaction.mjs",
-    "do-work/packs/read-data/blake3.mjs",
-    "do-work/packs/read-data/identity.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/run-a-task-move.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/task-moves.json",
-    "do-work/replay-recorded-writes.json",
-    "do-work/replay-recorded-writes.mjs",
-    "do-work/settled-write.mjs"
-   ],
-   "at": "/opt/use-your-tools-from-a-shell"
   },
   {
    "packages": [
@@ -15636,21 +15358,6 @@
    "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   },
   {
-   "package": "live-namespace",
-   "paths": [
-    "do-work/audio-only.mjs",
-    "do-work/build-the-placed-program.mjs",
-    "do-work/caller-read-budget.mjs",
-    "do-work/files-stream.mjs",
-    "do-work/make-proxies.mjs",
-    "do-work/proxies.json",
-    "do-work/send-files-from-this-computer.mjs",
-    "do-work/vault-reader.mjs",
-    "on-a-computer/send-files-settings.json"
-   ],
-   "at": "/opt/live-namespace"
-  },
-  {
    "package": "media-composition",
    "paths": [
     "records.json",
@@ -15660,18 +15367,10 @@
    "at": "/opt/media-composition"
   },
   {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
-  },
-  {
    "package": "process-session",
    "paths": [
     "do-work/computer-cache-folder.mjs",
     "do-work/heavy-work.mjs",
-    "do-work/owned-process-lifetime.mjs",
     "do-work/process-admission.mjs",
     "do-work/run-owned-process.mjs"
    ],
@@ -15711,27 +15410,6 @@
     "show/dockable-placement/dockable-placement.ts"
    ],
    "at": "/opt/ui"
-  },
-  {
-   "package": "use-your-tools-from-a-shell",
-   "paths": [
-    "do-work/ag-ui-agent.mjs",
-    "do-work/ag-ui-wire.mjs",
-    "do-work/command.json",
-    "do-work/command.mjs",
-    "do-work/keep-result.mjs",
-    "do-work/keep-the-connection.mjs",
-    "do-work/local-door.mjs",
-    "do-work/local-state-transaction.mjs",
-    "do-work/packs/read-data/blake3.mjs",
-    "do-work/packs/read-data/identity.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/run-a-task-move.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/task-moves.json",
-    "do-work/replay-recorded-writes.json",
-    "do-work/replay-recorded-writes.mjs",
-    "do-work/settled-write.mjs"
-   ],
-   "at": "/opt/use-your-tools-from-a-shell"
   },
   {
    "package": "where-a-person-stands",
@@ -18413,35 +18091,6 @@
    "at": "/opt/know-who-is-in-this"
   },
   {
-   "package": "live-namespace",
-   "paths": [
-    "do-work/audio-only.mjs",
-    "do-work/build-the-placed-program.mjs",
-    "do-work/caller-read-budget.mjs",
-    "do-work/files-stream.mjs",
-    "do-work/make-proxies.mjs",
-    "do-work/proxies.json",
-    "do-work/send-files-from-this-computer.mjs",
-    "do-work/vault-reader.mjs",
-    "on-a-computer/send-files-settings.json"
-   ],
-   "at": "/opt/live-namespace"
-  },
-  {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
-  },
-  {
-   "package": "process-session",
-   "paths": [
-    "do-work/owned-process-lifetime.mjs"
-   ],
-   "at": "/opt/process-session"
-  },
-  {
    "package": "running-programs",
    "paths": [
     "read-data/mac-process-inspection.py"
@@ -18454,27 +18103,6 @@
     "do-work/process-scripts/reel/detect_subject_track.py"
    ],
    "at": "/opt/track-and-compare-movement"
-  },
-  {
-   "package": "use-your-tools-from-a-shell",
-   "paths": [
-    "do-work/ag-ui-agent.mjs",
-    "do-work/ag-ui-wire.mjs",
-    "do-work/command.json",
-    "do-work/command.mjs",
-    "do-work/keep-result.mjs",
-    "do-work/keep-the-connection.mjs",
-    "do-work/local-door.mjs",
-    "do-work/local-state-transaction.mjs",
-    "do-work/packs/read-data/blake3.mjs",
-    "do-work/packs/read-data/identity.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/run-a-task-move.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/task-moves.json",
-    "do-work/replay-recorded-writes.json",
-    "do-work/replay-recorded-writes.mjs",
-    "do-work/settled-write.mjs"
-   ],
-   "at": "/opt/use-your-tools-from-a-shell"
   },
   {
    "packages": [
@@ -18702,21 +18330,6 @@
    "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   },
   {
-   "package": "live-namespace",
-   "paths": [
-    "do-work/audio-only.mjs",
-    "do-work/build-the-placed-program.mjs",
-    "do-work/caller-read-budget.mjs",
-    "do-work/files-stream.mjs",
-    "do-work/make-proxies.mjs",
-    "do-work/proxies.json",
-    "do-work/send-files-from-this-computer.mjs",
-    "do-work/vault-reader.mjs",
-    "on-a-computer/send-files-settings.json"
-   ],
-   "at": "/opt/live-namespace"
-  },
-  {
    "package": "media-composition",
    "paths": [
     "records.json",
@@ -18726,18 +18339,10 @@
    "at": "/opt/media-composition"
   },
   {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
-  },
-  {
    "package": "process-session",
    "paths": [
     "do-work/computer-cache-folder.mjs",
     "do-work/heavy-work.mjs",
-    "do-work/owned-process-lifetime.mjs",
     "do-work/process-admission.mjs",
     "do-work/run-owned-process.mjs"
    ],
@@ -18777,27 +18382,6 @@
     "show/dockable-placement/dockable-placement.ts"
    ],
    "at": "/opt/ui"
-  },
-  {
-   "package": "use-your-tools-from-a-shell",
-   "paths": [
-    "do-work/ag-ui-agent.mjs",
-    "do-work/ag-ui-wire.mjs",
-    "do-work/command.json",
-    "do-work/command.mjs",
-    "do-work/keep-result.mjs",
-    "do-work/keep-the-connection.mjs",
-    "do-work/local-door.mjs",
-    "do-work/local-state-transaction.mjs",
-    "do-work/packs/read-data/blake3.mjs",
-    "do-work/packs/read-data/identity.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/run-a-task-move.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/task-moves.json",
-    "do-work/replay-recorded-writes.json",
-    "do-work/replay-recorded-writes.mjs",
-    "do-work/settled-write.mjs"
-   ],
-   "at": "/opt/use-your-tools-from-a-shell"
   },
   {
    "package": "where-a-person-stands",
@@ -18957,21 +18541,6 @@
    "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   },
   {
-   "package": "live-namespace",
-   "paths": [
-    "do-work/audio-only.mjs",
-    "do-work/build-the-placed-program.mjs",
-    "do-work/caller-read-budget.mjs",
-    "do-work/files-stream.mjs",
-    "do-work/make-proxies.mjs",
-    "do-work/proxies.json",
-    "do-work/send-files-from-this-computer.mjs",
-    "do-work/vault-reader.mjs",
-    "on-a-computer/send-files-settings.json"
-   ],
-   "at": "/opt/live-namespace"
-  },
-  {
    "package": "media-composition",
    "paths": [
     "records.json",
@@ -18981,18 +18550,10 @@
    "at": "/opt/media-composition"
   },
   {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
-  },
-  {
    "package": "process-session",
    "paths": [
     "do-work/computer-cache-folder.mjs",
     "do-work/heavy-work.mjs",
-    "do-work/owned-process-lifetime.mjs",
     "do-work/process-admission.mjs",
     "do-work/run-owned-process.mjs"
    ],
@@ -19032,27 +18593,6 @@
     "show/dockable-placement/dockable-placement.ts"
    ],
    "at": "/opt/ui"
-  },
-  {
-   "package": "use-your-tools-from-a-shell",
-   "paths": [
-    "do-work/ag-ui-agent.mjs",
-    "do-work/ag-ui-wire.mjs",
-    "do-work/command.json",
-    "do-work/command.mjs",
-    "do-work/keep-result.mjs",
-    "do-work/keep-the-connection.mjs",
-    "do-work/local-door.mjs",
-    "do-work/local-state-transaction.mjs",
-    "do-work/packs/read-data/blake3.mjs",
-    "do-work/packs/read-data/identity.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/run-a-task-move.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/task-moves.json",
-    "do-work/replay-recorded-writes.json",
-    "do-work/replay-recorded-writes.mjs",
-    "do-work/settled-write.mjs"
-   ],
-   "at": "/opt/use-your-tools-from-a-shell"
   },
   {
    "package": "where-a-person-stands",
@@ -19268,21 +18808,6 @@
    "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   },
   {
-   "package": "live-namespace",
-   "paths": [
-    "do-work/audio-only.mjs",
-    "do-work/build-the-placed-program.mjs",
-    "do-work/caller-read-budget.mjs",
-    "do-work/files-stream.mjs",
-    "do-work/make-proxies.mjs",
-    "do-work/proxies.json",
-    "do-work/send-files-from-this-computer.mjs",
-    "do-work/vault-reader.mjs",
-    "on-a-computer/send-files-settings.json"
-   ],
-   "at": "/opt/live-namespace"
-  },
-  {
    "package": "media-composition",
    "paths": [
     "records.json",
@@ -19292,18 +18817,10 @@
    "at": "/opt/media-composition"
   },
   {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
-  },
-  {
    "package": "process-session",
    "paths": [
     "do-work/computer-cache-folder.mjs",
     "do-work/heavy-work.mjs",
-    "do-work/owned-process-lifetime.mjs",
     "do-work/process-admission.mjs",
     "do-work/run-owned-process.mjs"
    ],
@@ -19343,27 +18860,6 @@
     "show/dockable-placement/dockable-placement.ts"
    ],
    "at": "/opt/ui"
-  },
-  {
-   "package": "use-your-tools-from-a-shell",
-   "paths": [
-    "do-work/ag-ui-agent.mjs",
-    "do-work/ag-ui-wire.mjs",
-    "do-work/command.json",
-    "do-work/command.mjs",
-    "do-work/keep-result.mjs",
-    "do-work/keep-the-connection.mjs",
-    "do-work/local-door.mjs",
-    "do-work/local-state-transaction.mjs",
-    "do-work/packs/read-data/blake3.mjs",
-    "do-work/packs/read-data/identity.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/run-a-task-move.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/task-moves.json",
-    "do-work/replay-recorded-writes.json",
-    "do-work/replay-recorded-writes.mjs",
-    "do-work/settled-write.mjs"
-   ],
-   "at": "/opt/use-your-tools-from-a-shell"
   },
   {
    "package": "where-a-person-stands",
@@ -19898,21 +19394,6 @@
    "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   },
   {
-   "package": "live-namespace",
-   "paths": [
-    "do-work/audio-only.mjs",
-    "do-work/build-the-placed-program.mjs",
-    "do-work/caller-read-budget.mjs",
-    "do-work/files-stream.mjs",
-    "do-work/make-proxies.mjs",
-    "do-work/proxies.json",
-    "do-work/send-files-from-this-computer.mjs",
-    "do-work/vault-reader.mjs",
-    "on-a-computer/send-files-settings.json"
-   ],
-   "at": "/opt/live-namespace"
-  },
-  {
    "package": "media-composition",
    "paths": [
     "records.json",
@@ -19922,18 +19403,10 @@
    "at": "/opt/media-composition"
   },
   {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
-  },
-  {
    "package": "process-session",
    "paths": [
     "do-work/computer-cache-folder.mjs",
     "do-work/heavy-work.mjs",
-    "do-work/owned-process-lifetime.mjs",
     "do-work/process-admission.mjs",
     "do-work/run-owned-process.mjs"
    ],
@@ -19973,27 +19446,6 @@
     "show/dockable-placement/dockable-placement.ts"
    ],
    "at": "/opt/ui"
-  },
-  {
-   "package": "use-your-tools-from-a-shell",
-   "paths": [
-    "do-work/ag-ui-agent.mjs",
-    "do-work/ag-ui-wire.mjs",
-    "do-work/command.json",
-    "do-work/command.mjs",
-    "do-work/keep-result.mjs",
-    "do-work/keep-the-connection.mjs",
-    "do-work/local-door.mjs",
-    "do-work/local-state-transaction.mjs",
-    "do-work/packs/read-data/blake3.mjs",
-    "do-work/packs/read-data/identity.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/run-a-task-move.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/task-moves.json",
-    "do-work/replay-recorded-writes.json",
-    "do-work/replay-recorded-writes.mjs",
-    "do-work/settled-write.mjs"
-   ],
-   "at": "/opt/use-your-tools-from-a-shell"
   },
   {
    "package": "where-a-person-stands",
@@ -20152,21 +19604,6 @@
    "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   },
   {
-   "package": "live-namespace",
-   "paths": [
-    "do-work/audio-only.mjs",
-    "do-work/build-the-placed-program.mjs",
-    "do-work/caller-read-budget.mjs",
-    "do-work/files-stream.mjs",
-    "do-work/make-proxies.mjs",
-    "do-work/proxies.json",
-    "do-work/send-files-from-this-computer.mjs",
-    "do-work/vault-reader.mjs",
-    "on-a-computer/send-files-settings.json"
-   ],
-   "at": "/opt/live-namespace"
-  },
-  {
    "package": "media-composition",
    "paths": [
     "records.json",
@@ -20176,18 +19613,10 @@
    "at": "/opt/media-composition"
   },
   {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
-  },
-  {
    "package": "process-session",
    "paths": [
     "do-work/computer-cache-folder.mjs",
     "do-work/heavy-work.mjs",
-    "do-work/owned-process-lifetime.mjs",
     "do-work/process-admission.mjs",
     "do-work/run-owned-process.mjs"
    ],
@@ -20227,27 +19656,6 @@
     "show/dockable-placement/dockable-placement.ts"
    ],
    "at": "/opt/ui"
-  },
-  {
-   "package": "use-your-tools-from-a-shell",
-   "paths": [
-    "do-work/ag-ui-agent.mjs",
-    "do-work/ag-ui-wire.mjs",
-    "do-work/command.json",
-    "do-work/command.mjs",
-    "do-work/keep-result.mjs",
-    "do-work/keep-the-connection.mjs",
-    "do-work/local-door.mjs",
-    "do-work/local-state-transaction.mjs",
-    "do-work/packs/read-data/blake3.mjs",
-    "do-work/packs/read-data/identity.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/run-a-task-move.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/task-moves.json",
-    "do-work/replay-recorded-writes.json",
-    "do-work/replay-recorded-writes.mjs",
-    "do-work/settled-write.mjs"
-   ],
-   "at": "/opt/use-your-tools-from-a-shell"
   },
   {
    "package": "where-a-person-stands",
@@ -20492,21 +19900,6 @@
    "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   },
   {
-   "package": "live-namespace",
-   "paths": [
-    "do-work/audio-only.mjs",
-    "do-work/build-the-placed-program.mjs",
-    "do-work/caller-read-budget.mjs",
-    "do-work/files-stream.mjs",
-    "do-work/make-proxies.mjs",
-    "do-work/proxies.json",
-    "do-work/send-files-from-this-computer.mjs",
-    "do-work/vault-reader.mjs",
-    "on-a-computer/send-files-settings.json"
-   ],
-   "at": "/opt/live-namespace"
-  },
-  {
    "package": "media-composition",
    "paths": [
     "records.json",
@@ -20516,18 +19909,10 @@
    "at": "/opt/media-composition"
   },
   {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
-  },
-  {
    "package": "process-session",
    "paths": [
     "do-work/computer-cache-folder.mjs",
     "do-work/heavy-work.mjs",
-    "do-work/owned-process-lifetime.mjs",
     "do-work/process-admission.mjs",
     "do-work/run-owned-process.mjs"
    ],
@@ -20567,27 +19952,6 @@
     "show/dockable-placement/dockable-placement.ts"
    ],
    "at": "/opt/ui"
-  },
-  {
-   "package": "use-your-tools-from-a-shell",
-   "paths": [
-    "do-work/ag-ui-agent.mjs",
-    "do-work/ag-ui-wire.mjs",
-    "do-work/command.json",
-    "do-work/command.mjs",
-    "do-work/keep-result.mjs",
-    "do-work/keep-the-connection.mjs",
-    "do-work/local-door.mjs",
-    "do-work/local-state-transaction.mjs",
-    "do-work/packs/read-data/blake3.mjs",
-    "do-work/packs/read-data/identity.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/run-a-task-move.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/task-moves.json",
-    "do-work/replay-recorded-writes.json",
-    "do-work/replay-recorded-writes.mjs",
-    "do-work/settled-write.mjs"
-   ],
-   "at": "/opt/use-your-tools-from-a-shell"
   },
   {
    "package": "where-a-person-stands",
@@ -20835,35 +20199,6 @@
    "at": "/opt/know-who-is-in-this"
   },
   {
-   "package": "live-namespace",
-   "paths": [
-    "do-work/audio-only.mjs",
-    "do-work/build-the-placed-program.mjs",
-    "do-work/caller-read-budget.mjs",
-    "do-work/files-stream.mjs",
-    "do-work/make-proxies.mjs",
-    "do-work/proxies.json",
-    "do-work/send-files-from-this-computer.mjs",
-    "do-work/vault-reader.mjs",
-    "on-a-computer/send-files-settings.json"
-   ],
-   "at": "/opt/live-namespace"
-  },
-  {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
-  },
-  {
-   "package": "process-session",
-   "paths": [
-    "do-work/owned-process-lifetime.mjs"
-   ],
-   "at": "/opt/process-session"
-  },
-  {
    "package": "running-programs",
    "paths": [
     "read-data/mac-process-inspection.py"
@@ -20876,27 +20211,6 @@
     "do-work/process-scripts/reel/detect_subject_track.py"
    ],
    "at": "/opt/track-and-compare-movement"
-  },
-  {
-   "package": "use-your-tools-from-a-shell",
-   "paths": [
-    "do-work/ag-ui-agent.mjs",
-    "do-work/ag-ui-wire.mjs",
-    "do-work/command.json",
-    "do-work/command.mjs",
-    "do-work/keep-result.mjs",
-    "do-work/keep-the-connection.mjs",
-    "do-work/local-door.mjs",
-    "do-work/local-state-transaction.mjs",
-    "do-work/packs/read-data/blake3.mjs",
-    "do-work/packs/read-data/identity.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/run-a-task-move.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/task-moves.json",
-    "do-work/replay-recorded-writes.json",
-    "do-work/replay-recorded-writes.mjs",
-    "do-work/settled-write.mjs"
-   ],
-   "at": "/opt/use-your-tools-from-a-shell"
   },
   {
    "packages": [
@@ -21970,21 +21284,6 @@
    "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   },
   {
-   "package": "live-namespace",
-   "paths": [
-    "do-work/audio-only.mjs",
-    "do-work/build-the-placed-program.mjs",
-    "do-work/caller-read-budget.mjs",
-    "do-work/files-stream.mjs",
-    "do-work/make-proxies.mjs",
-    "do-work/proxies.json",
-    "do-work/send-files-from-this-computer.mjs",
-    "do-work/vault-reader.mjs",
-    "on-a-computer/send-files-settings.json"
-   ],
-   "at": "/opt/live-namespace"
-  },
-  {
    "package": "media-composition",
    "paths": [
     "records.json",
@@ -21994,18 +21293,10 @@
    "at": "/opt/media-composition"
   },
   {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
-  },
-  {
    "package": "process-session",
    "paths": [
     "do-work/computer-cache-folder.mjs",
     "do-work/heavy-work.mjs",
-    "do-work/owned-process-lifetime.mjs",
     "do-work/process-admission.mjs",
     "do-work/run-owned-process.mjs"
    ],
@@ -22045,27 +21336,6 @@
     "show/dockable-placement/dockable-placement.ts"
    ],
    "at": "/opt/ui"
-  },
-  {
-   "package": "use-your-tools-from-a-shell",
-   "paths": [
-    "do-work/ag-ui-agent.mjs",
-    "do-work/ag-ui-wire.mjs",
-    "do-work/command.json",
-    "do-work/command.mjs",
-    "do-work/keep-result.mjs",
-    "do-work/keep-the-connection.mjs",
-    "do-work/local-door.mjs",
-    "do-work/local-state-transaction.mjs",
-    "do-work/packs/read-data/blake3.mjs",
-    "do-work/packs/read-data/identity.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/run-a-task-move.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/task-moves.json",
-    "do-work/replay-recorded-writes.json",
-    "do-work/replay-recorded-writes.mjs",
-    "do-work/settled-write.mjs"
-   ],
-   "at": "/opt/use-your-tools-from-a-shell"
   },
   {
    "package": "where-a-person-stands",
@@ -22322,21 +21592,6 @@
    "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   },
   {
-   "package": "live-namespace",
-   "paths": [
-    "do-work/audio-only.mjs",
-    "do-work/build-the-placed-program.mjs",
-    "do-work/caller-read-budget.mjs",
-    "do-work/files-stream.mjs",
-    "do-work/make-proxies.mjs",
-    "do-work/proxies.json",
-    "do-work/send-files-from-this-computer.mjs",
-    "do-work/vault-reader.mjs",
-    "on-a-computer/send-files-settings.json"
-   ],
-   "at": "/opt/live-namespace"
-  },
-  {
    "package": "media-composition",
    "paths": [
     "records.json",
@@ -22346,18 +21601,10 @@
    "at": "/opt/media-composition"
   },
   {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
-  },
-  {
    "package": "process-session",
    "paths": [
     "do-work/computer-cache-folder.mjs",
     "do-work/heavy-work.mjs",
-    "do-work/owned-process-lifetime.mjs",
     "do-work/process-admission.mjs",
     "do-work/run-owned-process.mjs"
    ],
@@ -22397,27 +21644,6 @@
     "show/dockable-placement/dockable-placement.ts"
    ],
    "at": "/opt/ui"
-  },
-  {
-   "package": "use-your-tools-from-a-shell",
-   "paths": [
-    "do-work/ag-ui-agent.mjs",
-    "do-work/ag-ui-wire.mjs",
-    "do-work/command.json",
-    "do-work/command.mjs",
-    "do-work/keep-result.mjs",
-    "do-work/keep-the-connection.mjs",
-    "do-work/local-door.mjs",
-    "do-work/local-state-transaction.mjs",
-    "do-work/packs/read-data/blake3.mjs",
-    "do-work/packs/read-data/identity.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/run-a-task-move.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/task-moves.json",
-    "do-work/replay-recorded-writes.json",
-    "do-work/replay-recorded-writes.mjs",
-    "do-work/settled-write.mjs"
-   ],
-   "at": "/opt/use-your-tools-from-a-shell"
   },
   {
    "package": "where-a-person-stands",
@@ -22576,21 +21802,6 @@
    "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   },
   {
-   "package": "live-namespace",
-   "paths": [
-    "do-work/audio-only.mjs",
-    "do-work/build-the-placed-program.mjs",
-    "do-work/caller-read-budget.mjs",
-    "do-work/files-stream.mjs",
-    "do-work/make-proxies.mjs",
-    "do-work/proxies.json",
-    "do-work/send-files-from-this-computer.mjs",
-    "do-work/vault-reader.mjs",
-    "on-a-computer/send-files-settings.json"
-   ],
-   "at": "/opt/live-namespace"
-  },
-  {
    "package": "media-composition",
    "paths": [
     "records.json",
@@ -22600,18 +21811,10 @@
    "at": "/opt/media-composition"
   },
   {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
-  },
-  {
    "package": "process-session",
    "paths": [
     "do-work/computer-cache-folder.mjs",
     "do-work/heavy-work.mjs",
-    "do-work/owned-process-lifetime.mjs",
     "do-work/process-admission.mjs",
     "do-work/run-owned-process.mjs"
    ],
@@ -22651,27 +21854,6 @@
     "show/dockable-placement/dockable-placement.ts"
    ],
    "at": "/opt/ui"
-  },
-  {
-   "package": "use-your-tools-from-a-shell",
-   "paths": [
-    "do-work/ag-ui-agent.mjs",
-    "do-work/ag-ui-wire.mjs",
-    "do-work/command.json",
-    "do-work/command.mjs",
-    "do-work/keep-result.mjs",
-    "do-work/keep-the-connection.mjs",
-    "do-work/local-door.mjs",
-    "do-work/local-state-transaction.mjs",
-    "do-work/packs/read-data/blake3.mjs",
-    "do-work/packs/read-data/identity.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/run-a-task-move.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/task-moves.json",
-    "do-work/replay-recorded-writes.json",
-    "do-work/replay-recorded-writes.mjs",
-    "do-work/settled-write.mjs"
-   ],
-   "at": "/opt/use-your-tools-from-a-shell"
   },
   {
    "package": "where-a-person-stands",
@@ -24743,21 +23925,6 @@
    "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   },
   {
-   "package": "live-namespace",
-   "paths": [
-    "do-work/audio-only.mjs",
-    "do-work/build-the-placed-program.mjs",
-    "do-work/caller-read-budget.mjs",
-    "do-work/files-stream.mjs",
-    "do-work/make-proxies.mjs",
-    "do-work/proxies.json",
-    "do-work/send-files-from-this-computer.mjs",
-    "do-work/vault-reader.mjs",
-    "on-a-computer/send-files-settings.json"
-   ],
-   "at": "/opt/live-namespace"
-  },
-  {
    "package": "media-composition",
    "paths": [
     "records.json",
@@ -24767,18 +23934,10 @@
    "at": "/opt/media-composition"
   },
   {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
-  },
-  {
    "package": "process-session",
    "paths": [
     "do-work/computer-cache-folder.mjs",
     "do-work/heavy-work.mjs",
-    "do-work/owned-process-lifetime.mjs",
     "do-work/process-admission.mjs",
     "do-work/run-owned-process.mjs"
    ],
@@ -24818,27 +23977,6 @@
     "show/dockable-placement/dockable-placement.ts"
    ],
    "at": "/opt/ui"
-  },
-  {
-   "package": "use-your-tools-from-a-shell",
-   "paths": [
-    "do-work/ag-ui-agent.mjs",
-    "do-work/ag-ui-wire.mjs",
-    "do-work/command.json",
-    "do-work/command.mjs",
-    "do-work/keep-result.mjs",
-    "do-work/keep-the-connection.mjs",
-    "do-work/local-door.mjs",
-    "do-work/local-state-transaction.mjs",
-    "do-work/packs/read-data/blake3.mjs",
-    "do-work/packs/read-data/identity.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/run-a-task-move.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/task-moves.json",
-    "do-work/replay-recorded-writes.json",
-    "do-work/replay-recorded-writes.mjs",
-    "do-work/settled-write.mjs"
-   ],
-   "at": "/opt/use-your-tools-from-a-shell"
   },
   {
    "package": "where-a-person-stands",
@@ -25601,35 +24739,6 @@
    "at": "/opt/generate-speech"
   },
   {
-   "package": "live-namespace",
-   "paths": [
-    "do-work/audio-only.mjs",
-    "do-work/build-the-placed-program.mjs",
-    "do-work/caller-read-budget.mjs",
-    "do-work/files-stream.mjs",
-    "do-work/make-proxies.mjs",
-    "do-work/proxies.json",
-    "do-work/send-files-from-this-computer.mjs",
-    "do-work/vault-reader.mjs",
-    "on-a-computer/send-files-settings.json"
-   ],
-   "at": "/opt/live-namespace"
-  },
-  {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
-  },
-  {
-   "package": "process-session",
-   "paths": [
-    "do-work/owned-process-lifetime.mjs"
-   ],
-   "at": "/opt/process-session"
-  },
-  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
@@ -25650,27 +24759,6 @@
     "do-work/process-scripts/reel/detect_subject_track.py"
    ],
    "at": "/opt/track-and-compare-movement"
-  },
-  {
-   "package": "use-your-tools-from-a-shell",
-   "paths": [
-    "do-work/ag-ui-agent.mjs",
-    "do-work/ag-ui-wire.mjs",
-    "do-work/command.json",
-    "do-work/command.mjs",
-    "do-work/keep-result.mjs",
-    "do-work/keep-the-connection.mjs",
-    "do-work/local-door.mjs",
-    "do-work/local-state-transaction.mjs",
-    "do-work/packs/read-data/blake3.mjs",
-    "do-work/packs/read-data/identity.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/run-a-task-move.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/task-moves.json",
-    "do-work/replay-recorded-writes.json",
-    "do-work/replay-recorded-writes.mjs",
-    "do-work/settled-write.mjs"
-   ],
-   "at": "/opt/use-your-tools-from-a-shell"
   },
   {
    "package": "workflows",
@@ -25931,35 +25019,6 @@
    "at": "/opt/generate-speech"
   },
   {
-   "package": "live-namespace",
-   "paths": [
-    "do-work/audio-only.mjs",
-    "do-work/build-the-placed-program.mjs",
-    "do-work/caller-read-budget.mjs",
-    "do-work/files-stream.mjs",
-    "do-work/make-proxies.mjs",
-    "do-work/proxies.json",
-    "do-work/send-files-from-this-computer.mjs",
-    "do-work/vault-reader.mjs",
-    "on-a-computer/send-files-settings.json"
-   ],
-   "at": "/opt/live-namespace"
-  },
-  {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
-  },
-  {
-   "package": "process-session",
-   "paths": [
-    "do-work/owned-process-lifetime.mjs"
-   ],
-   "at": "/opt/process-session"
-  },
-  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
@@ -25980,27 +25039,6 @@
     "do-work/process-scripts/reel/detect_subject_track.py"
    ],
    "at": "/opt/track-and-compare-movement"
-  },
-  {
-   "package": "use-your-tools-from-a-shell",
-   "paths": [
-    "do-work/ag-ui-agent.mjs",
-    "do-work/ag-ui-wire.mjs",
-    "do-work/command.json",
-    "do-work/command.mjs",
-    "do-work/keep-result.mjs",
-    "do-work/keep-the-connection.mjs",
-    "do-work/local-door.mjs",
-    "do-work/local-state-transaction.mjs",
-    "do-work/packs/read-data/blake3.mjs",
-    "do-work/packs/read-data/identity.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/run-a-task-move.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/task-moves.json",
-    "do-work/replay-recorded-writes.json",
-    "do-work/replay-recorded-writes.mjs",
-    "do-work/settled-write.mjs"
-   ],
-   "at": "/opt/use-your-tools-from-a-shell"
   },
   {
    "package": "workflows",
@@ -30108,10 +29146,7 @@
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
-    "read-data/ffmpeg",
-    "read-data/ffmpeg.mjs",
-    "read-data/identity.mjs",
-    "read-data/made-from.mjs"
+    "read-data/identity.mjs"
    ],
    "at": "/opt/content-identity"
   },
@@ -30129,34 +29164,22 @@
     "do-work/build-the-placed-program.mjs",
     "do-work/caller-read-budget.mjs",
     "do-work/files-stream.mjs",
-    "do-work/make-proxies.mjs",
     "do-work/proxies.json",
-    "do-work/send-files-from-this-computer.mjs",
     "do-work/vault-reader.mjs",
     "on-a-computer/send-files-settings.json"
    ],
    "at": "/opt/live-namespace"
   },
   {
-   "package": "use-your-tools-from-a-shell",
+   "package": "records-door",
    "paths": [
-    "do-work/ag-ui-agent.mjs",
-    "do-work/ag-ui-wire.mjs",
-    "do-work/command.json",
-    "do-work/command.mjs",
-    "do-work/keep-result.mjs",
-    "do-work/keep-the-connection.mjs",
-    "do-work/local-door.mjs",
-    "do-work/local-state-transaction.mjs",
-    "do-work/packs/read-data/blake3.mjs",
-    "do-work/packs/read-data/identity.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/run-a-task-move.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/task-moves.json",
-    "do-work/replay-recorded-writes.json",
-    "do-work/replay-recorded-writes.mjs",
-    "do-work/settled-write.mjs"
+    "read-data/byte-pages.mjs",
+    "read-data/large-file.json",
+    "read-data/raw-pieces.mjs",
+    "read-data/records-door.mjs",
+    "read-data/settled-write.mjs"
    ],
-   "at": "/opt/use-your-tools-from-a-shell"
+   "at": "/opt/records-door"
   },
   {
    "packages": [
@@ -31463,21 +30486,6 @@
    "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   },
   {
-   "package": "live-namespace",
-   "paths": [
-    "do-work/audio-only.mjs",
-    "do-work/build-the-placed-program.mjs",
-    "do-work/caller-read-budget.mjs",
-    "do-work/files-stream.mjs",
-    "do-work/make-proxies.mjs",
-    "do-work/proxies.json",
-    "do-work/send-files-from-this-computer.mjs",
-    "do-work/vault-reader.mjs",
-    "on-a-computer/send-files-settings.json"
-   ],
-   "at": "/opt/live-namespace"
-  },
-  {
    "package": "media-composition",
    "paths": [
     "records.json",
@@ -31487,18 +30495,10 @@
    "at": "/opt/media-composition"
   },
   {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
-  },
-  {
    "package": "process-session",
    "paths": [
     "do-work/computer-cache-folder.mjs",
     "do-work/heavy-work.mjs",
-    "do-work/owned-process-lifetime.mjs",
     "do-work/process-admission.mjs",
     "do-work/run-owned-process.mjs"
    ],
@@ -31538,27 +30538,6 @@
     "show/dockable-placement/dockable-placement.ts"
    ],
    "at": "/opt/ui"
-  },
-  {
-   "package": "use-your-tools-from-a-shell",
-   "paths": [
-    "do-work/ag-ui-agent.mjs",
-    "do-work/ag-ui-wire.mjs",
-    "do-work/command.json",
-    "do-work/command.mjs",
-    "do-work/keep-result.mjs",
-    "do-work/keep-the-connection.mjs",
-    "do-work/local-door.mjs",
-    "do-work/local-state-transaction.mjs",
-    "do-work/packs/read-data/blake3.mjs",
-    "do-work/packs/read-data/identity.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/run-a-task-move.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/task-moves.json",
-    "do-work/replay-recorded-writes.json",
-    "do-work/replay-recorded-writes.mjs",
-    "do-work/settled-write.mjs"
-   ],
-   "at": "/opt/use-your-tools-from-a-shell"
   },
   {
    "package": "where-a-person-stands",
@@ -32100,10 +31079,7 @@
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
-    "read-data/ffmpeg",
-    "read-data/ffmpeg.mjs",
-    "read-data/identity.mjs",
-    "read-data/made-from.mjs"
+    "read-data/identity.mjs"
    ],
    "at": "/opt/content-identity"
   },
@@ -32114,9 +31090,7 @@
     "do-work/build-the-placed-program.mjs",
     "do-work/caller-read-budget.mjs",
     "do-work/files-stream.mjs",
-    "do-work/make-proxies.mjs",
     "do-work/proxies.json",
-    "do-work/send-files-from-this-computer.mjs",
     "do-work/vault-reader.mjs",
     "on-a-computer/send-files-settings.json"
    ],
@@ -32129,27 +31103,6 @@
     "read-data/raw-pieces.mjs"
    ],
    "at": "/opt/records-door"
-  },
-  {
-   "package": "use-your-tools-from-a-shell",
-   "paths": [
-    "do-work/ag-ui-agent.mjs",
-    "do-work/ag-ui-wire.mjs",
-    "do-work/command.json",
-    "do-work/command.mjs",
-    "do-work/keep-result.mjs",
-    "do-work/keep-the-connection.mjs",
-    "do-work/local-door.mjs",
-    "do-work/local-state-transaction.mjs",
-    "do-work/packs/read-data/blake3.mjs",
-    "do-work/packs/read-data/identity.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/run-a-task-move.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/task-moves.json",
-    "do-work/replay-recorded-writes.json",
-    "do-work/replay-recorded-writes.mjs",
-    "do-work/settled-write.mjs"
-   ],
-   "at": "/opt/use-your-tools-from-a-shell"
   },
   {
    "package": "workflows",
@@ -35572,35 +34525,6 @@
    "at": "/opt/generate-speech"
   },
   {
-   "package": "live-namespace",
-   "paths": [
-    "do-work/audio-only.mjs",
-    "do-work/build-the-placed-program.mjs",
-    "do-work/caller-read-budget.mjs",
-    "do-work/files-stream.mjs",
-    "do-work/make-proxies.mjs",
-    "do-work/proxies.json",
-    "do-work/send-files-from-this-computer.mjs",
-    "do-work/vault-reader.mjs",
-    "on-a-computer/send-files-settings.json"
-   ],
-   "at": "/opt/live-namespace"
-  },
-  {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
-  },
-  {
-   "package": "process-session",
-   "paths": [
-    "do-work/owned-process-lifetime.mjs"
-   ],
-   "at": "/opt/process-session"
-  },
-  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
@@ -35621,27 +34545,6 @@
     "do-work/process-scripts/reel/detect_subject_track.py"
    ],
    "at": "/opt/track-and-compare-movement"
-  },
-  {
-   "package": "use-your-tools-from-a-shell",
-   "paths": [
-    "do-work/ag-ui-agent.mjs",
-    "do-work/ag-ui-wire.mjs",
-    "do-work/command.json",
-    "do-work/command.mjs",
-    "do-work/keep-result.mjs",
-    "do-work/keep-the-connection.mjs",
-    "do-work/local-door.mjs",
-    "do-work/local-state-transaction.mjs",
-    "do-work/packs/read-data/blake3.mjs",
-    "do-work/packs/read-data/identity.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/run-a-task-move.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/task-moves.json",
-    "do-work/replay-recorded-writes.json",
-    "do-work/replay-recorded-writes.mjs",
-    "do-work/settled-write.mjs"
-   ],
-   "at": "/opt/use-your-tools-from-a-shell"
   },
   {
    "package": "workflows",
@@ -37052,21 +35955,6 @@
    "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   },
   {
-   "package": "live-namespace",
-   "paths": [
-    "do-work/audio-only.mjs",
-    "do-work/build-the-placed-program.mjs",
-    "do-work/caller-read-budget.mjs",
-    "do-work/files-stream.mjs",
-    "do-work/make-proxies.mjs",
-    "do-work/proxies.json",
-    "do-work/send-files-from-this-computer.mjs",
-    "do-work/vault-reader.mjs",
-    "on-a-computer/send-files-settings.json"
-   ],
-   "at": "/opt/live-namespace"
-  },
-  {
    "package": "media-composition",
    "paths": [
     "records.json",
@@ -37076,18 +35964,10 @@
    "at": "/opt/media-composition"
   },
   {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
-  },
-  {
    "package": "process-session",
    "paths": [
     "do-work/computer-cache-folder.mjs",
     "do-work/heavy-work.mjs",
-    "do-work/owned-process-lifetime.mjs",
     "do-work/process-admission.mjs",
     "do-work/run-owned-process.mjs"
    ],
@@ -37127,27 +36007,6 @@
     "show/dockable-placement/dockable-placement.ts"
    ],
    "at": "/opt/ui"
-  },
-  {
-   "package": "use-your-tools-from-a-shell",
-   "paths": [
-    "do-work/ag-ui-agent.mjs",
-    "do-work/ag-ui-wire.mjs",
-    "do-work/command.json",
-    "do-work/command.mjs",
-    "do-work/keep-result.mjs",
-    "do-work/keep-the-connection.mjs",
-    "do-work/local-door.mjs",
-    "do-work/local-state-transaction.mjs",
-    "do-work/packs/read-data/blake3.mjs",
-    "do-work/packs/read-data/identity.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/run-a-task-move.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/task-moves.json",
-    "do-work/replay-recorded-writes.json",
-    "do-work/replay-recorded-writes.mjs",
-    "do-work/settled-write.mjs"
-   ],
-   "at": "/opt/use-your-tools-from-a-shell"
   },
   {
    "package": "where-a-person-stands",
@@ -37605,21 +36464,6 @@
    "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   },
   {
-   "package": "live-namespace",
-   "paths": [
-    "do-work/audio-only.mjs",
-    "do-work/build-the-placed-program.mjs",
-    "do-work/caller-read-budget.mjs",
-    "do-work/files-stream.mjs",
-    "do-work/make-proxies.mjs",
-    "do-work/proxies.json",
-    "do-work/send-files-from-this-computer.mjs",
-    "do-work/vault-reader.mjs",
-    "on-a-computer/send-files-settings.json"
-   ],
-   "at": "/opt/live-namespace"
-  },
-  {
    "package": "media-composition",
    "paths": [
     "records.json",
@@ -37629,18 +36473,10 @@
    "at": "/opt/media-composition"
   },
   {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
-  },
-  {
    "package": "process-session",
    "paths": [
     "do-work/computer-cache-folder.mjs",
     "do-work/heavy-work.mjs",
-    "do-work/owned-process-lifetime.mjs",
     "do-work/process-admission.mjs",
     "do-work/run-owned-process.mjs"
    ],
@@ -37680,27 +36516,6 @@
     "show/dockable-placement/dockable-placement.ts"
    ],
    "at": "/opt/ui"
-  },
-  {
-   "package": "use-your-tools-from-a-shell",
-   "paths": [
-    "do-work/ag-ui-agent.mjs",
-    "do-work/ag-ui-wire.mjs",
-    "do-work/command.json",
-    "do-work/command.mjs",
-    "do-work/keep-result.mjs",
-    "do-work/keep-the-connection.mjs",
-    "do-work/local-door.mjs",
-    "do-work/local-state-transaction.mjs",
-    "do-work/packs/read-data/blake3.mjs",
-    "do-work/packs/read-data/identity.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/run-a-task-move.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/task-moves.json",
-    "do-work/replay-recorded-writes.json",
-    "do-work/replay-recorded-writes.mjs",
-    "do-work/settled-write.mjs"
-   ],
-   "at": "/opt/use-your-tools-from-a-shell"
   },
   {
    "package": "where-a-person-stands",
@@ -37853,21 +36668,6 @@
    "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   },
   {
-   "package": "live-namespace",
-   "paths": [
-    "do-work/audio-only.mjs",
-    "do-work/build-the-placed-program.mjs",
-    "do-work/caller-read-budget.mjs",
-    "do-work/files-stream.mjs",
-    "do-work/make-proxies.mjs",
-    "do-work/proxies.json",
-    "do-work/send-files-from-this-computer.mjs",
-    "do-work/vault-reader.mjs",
-    "on-a-computer/send-files-settings.json"
-   ],
-   "at": "/opt/live-namespace"
-  },
-  {
    "package": "media-composition",
    "paths": [
     "records.json",
@@ -37877,18 +36677,10 @@
    "at": "/opt/media-composition"
   },
   {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
-  },
-  {
    "package": "process-session",
    "paths": [
     "do-work/computer-cache-folder.mjs",
     "do-work/heavy-work.mjs",
-    "do-work/owned-process-lifetime.mjs",
     "do-work/process-admission.mjs",
     "do-work/run-owned-process.mjs"
    ],
@@ -37928,27 +36720,6 @@
     "show/dockable-placement/dockable-placement.ts"
    ],
    "at": "/opt/ui"
-  },
-  {
-   "package": "use-your-tools-from-a-shell",
-   "paths": [
-    "do-work/ag-ui-agent.mjs",
-    "do-work/ag-ui-wire.mjs",
-    "do-work/command.json",
-    "do-work/command.mjs",
-    "do-work/keep-result.mjs",
-    "do-work/keep-the-connection.mjs",
-    "do-work/local-door.mjs",
-    "do-work/local-state-transaction.mjs",
-    "do-work/packs/read-data/blake3.mjs",
-    "do-work/packs/read-data/identity.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/run-a-task-move.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/task-moves.json",
-    "do-work/replay-recorded-writes.json",
-    "do-work/replay-recorded-writes.mjs",
-    "do-work/settled-write.mjs"
-   ],
-   "at": "/opt/use-your-tools-from-a-shell"
   },
   {
    "package": "where-a-person-stands",
@@ -38101,21 +36872,6 @@
    "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   },
   {
-   "package": "live-namespace",
-   "paths": [
-    "do-work/audio-only.mjs",
-    "do-work/build-the-placed-program.mjs",
-    "do-work/caller-read-budget.mjs",
-    "do-work/files-stream.mjs",
-    "do-work/make-proxies.mjs",
-    "do-work/proxies.json",
-    "do-work/send-files-from-this-computer.mjs",
-    "do-work/vault-reader.mjs",
-    "on-a-computer/send-files-settings.json"
-   ],
-   "at": "/opt/live-namespace"
-  },
-  {
    "package": "media-composition",
    "paths": [
     "records.json",
@@ -38125,18 +36881,10 @@
    "at": "/opt/media-composition"
   },
   {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
-  },
-  {
    "package": "process-session",
    "paths": [
     "do-work/computer-cache-folder.mjs",
     "do-work/heavy-work.mjs",
-    "do-work/owned-process-lifetime.mjs",
     "do-work/process-admission.mjs",
     "do-work/run-owned-process.mjs"
    ],
@@ -38176,27 +36924,6 @@
     "show/dockable-placement/dockable-placement.ts"
    ],
    "at": "/opt/ui"
-  },
-  {
-   "package": "use-your-tools-from-a-shell",
-   "paths": [
-    "do-work/ag-ui-agent.mjs",
-    "do-work/ag-ui-wire.mjs",
-    "do-work/command.json",
-    "do-work/command.mjs",
-    "do-work/keep-result.mjs",
-    "do-work/keep-the-connection.mjs",
-    "do-work/local-door.mjs",
-    "do-work/local-state-transaction.mjs",
-    "do-work/packs/read-data/blake3.mjs",
-    "do-work/packs/read-data/identity.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/run-a-task-move.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/task-moves.json",
-    "do-work/replay-recorded-writes.json",
-    "do-work/replay-recorded-writes.mjs",
-    "do-work/settled-write.mjs"
-   ],
-   "at": "/opt/use-your-tools-from-a-shell"
   },
   {
    "package": "where-a-person-stands",
@@ -38349,21 +37076,6 @@
    "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   },
   {
-   "package": "live-namespace",
-   "paths": [
-    "do-work/audio-only.mjs",
-    "do-work/build-the-placed-program.mjs",
-    "do-work/caller-read-budget.mjs",
-    "do-work/files-stream.mjs",
-    "do-work/make-proxies.mjs",
-    "do-work/proxies.json",
-    "do-work/send-files-from-this-computer.mjs",
-    "do-work/vault-reader.mjs",
-    "on-a-computer/send-files-settings.json"
-   ],
-   "at": "/opt/live-namespace"
-  },
-  {
    "package": "media-composition",
    "paths": [
     "records.json",
@@ -38373,18 +37085,10 @@
    "at": "/opt/media-composition"
   },
   {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
-  },
-  {
    "package": "process-session",
    "paths": [
     "do-work/computer-cache-folder.mjs",
     "do-work/heavy-work.mjs",
-    "do-work/owned-process-lifetime.mjs",
     "do-work/process-admission.mjs",
     "do-work/run-owned-process.mjs"
    ],
@@ -38424,27 +37128,6 @@
     "show/dockable-placement/dockable-placement.ts"
    ],
    "at": "/opt/ui"
-  },
-  {
-   "package": "use-your-tools-from-a-shell",
-   "paths": [
-    "do-work/ag-ui-agent.mjs",
-    "do-work/ag-ui-wire.mjs",
-    "do-work/command.json",
-    "do-work/command.mjs",
-    "do-work/keep-result.mjs",
-    "do-work/keep-the-connection.mjs",
-    "do-work/local-door.mjs",
-    "do-work/local-state-transaction.mjs",
-    "do-work/packs/read-data/blake3.mjs",
-    "do-work/packs/read-data/identity.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/run-a-task-move.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/task-moves.json",
-    "do-work/replay-recorded-writes.json",
-    "do-work/replay-recorded-writes.mjs",
-    "do-work/settled-write.mjs"
-   ],
-   "at": "/opt/use-your-tools-from-a-shell"
   },
   {
    "package": "where-a-person-stands",
@@ -39383,21 +38066,6 @@
    "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   },
   {
-   "package": "live-namespace",
-   "paths": [
-    "do-work/audio-only.mjs",
-    "do-work/build-the-placed-program.mjs",
-    "do-work/caller-read-budget.mjs",
-    "do-work/files-stream.mjs",
-    "do-work/make-proxies.mjs",
-    "do-work/proxies.json",
-    "do-work/send-files-from-this-computer.mjs",
-    "do-work/vault-reader.mjs",
-    "on-a-computer/send-files-settings.json"
-   ],
-   "at": "/opt/live-namespace"
-  },
-  {
    "package": "media-composition",
    "paths": [
     "records.json",
@@ -39407,18 +38075,10 @@
    "at": "/opt/media-composition"
   },
   {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
-  },
-  {
    "package": "process-session",
    "paths": [
     "do-work/computer-cache-folder.mjs",
     "do-work/heavy-work.mjs",
-    "do-work/owned-process-lifetime.mjs",
     "do-work/process-admission.mjs",
     "do-work/run-owned-process.mjs"
    ],
@@ -39458,27 +38118,6 @@
     "show/dockable-placement/dockable-placement.ts"
    ],
    "at": "/opt/ui"
-  },
-  {
-   "package": "use-your-tools-from-a-shell",
-   "paths": [
-    "do-work/ag-ui-agent.mjs",
-    "do-work/ag-ui-wire.mjs",
-    "do-work/command.json",
-    "do-work/command.mjs",
-    "do-work/keep-result.mjs",
-    "do-work/keep-the-connection.mjs",
-    "do-work/local-door.mjs",
-    "do-work/local-state-transaction.mjs",
-    "do-work/packs/read-data/blake3.mjs",
-    "do-work/packs/read-data/identity.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/run-a-task-move.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/task-moves.json",
-    "do-work/replay-recorded-writes.json",
-    "do-work/replay-recorded-writes.mjs",
-    "do-work/settled-write.mjs"
-   ],
-   "at": "/opt/use-your-tools-from-a-shell"
   },
   {
    "package": "where-a-person-stands",
@@ -39765,27 +38404,6 @@
     "read-data/raw-pieces.mjs"
    ],
    "at": "/opt/records-door"
-  },
-  {
-   "package": "use-your-tools-from-a-shell",
-   "paths": [
-    "do-work/ag-ui-agent.mjs",
-    "do-work/ag-ui-wire.mjs",
-    "do-work/command.json",
-    "do-work/command.mjs",
-    "do-work/keep-result.mjs",
-    "do-work/keep-the-connection.mjs",
-    "do-work/local-door.mjs",
-    "do-work/local-state-transaction.mjs",
-    "do-work/packs/read-data/blake3.mjs",
-    "do-work/packs/read-data/identity.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/run-a-task-move.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/task-moves.json",
-    "do-work/replay-recorded-writes.json",
-    "do-work/replay-recorded-writes.mjs",
-    "do-work/settled-write.mjs"
-   ],
-   "at": "/opt/use-your-tools-from-a-shell"
   },
   {
    "packages": [
@@ -40169,8 +38787,6 @@
   {
    "package": "live-namespace",
    "paths": [
-    "do-work/make-proxies.mjs",
-    "do-work/send-files-from-this-computer.mjs",
     "do-work/vault-reader.mjs",
     "on-a-computer/send-files-settings.json"
    ],
@@ -40182,27 +38798,6 @@
     "read-data/content-media-evidence.ts"
    ],
    "at": "/opt/record-voice-and-meetings"
-  },
-  {
-   "package": "use-your-tools-from-a-shell",
-   "paths": [
-    "do-work/ag-ui-agent.mjs",
-    "do-work/ag-ui-wire.mjs",
-    "do-work/command.json",
-    "do-work/command.mjs",
-    "do-work/keep-result.mjs",
-    "do-work/keep-the-connection.mjs",
-    "do-work/local-door.mjs",
-    "do-work/local-state-transaction.mjs",
-    "do-work/packs/read-data/blake3.mjs",
-    "do-work/packs/read-data/identity.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/run-a-task-move.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/task-moves.json",
-    "do-work/replay-recorded-writes.json",
-    "do-work/replay-recorded-writes.mjs",
-    "do-work/settled-write.mjs"
-   ],
-   "at": "/opt/use-your-tools-from-a-shell"
   },
   {
    "packages": [
@@ -40333,13 +38928,6 @@
    "paths": [
     "read-data/process-snapshot.mjs",
     "read-data/running-programs.json"
-   ],
-   "at": "/opt/running-programs"
-  },
-  {
-   "package": "running-programs",
-   "paths": [
-    "read-data/read-programs.js"
    ],
    "at": "/opt/running-programs"
   }
@@ -41271,18 +39859,9 @@
   {
    "package": "live-namespace",
    "paths": [
-    "do-work/audio-only.mjs",
     "do-work/build-the-placed-program.mjs",
-    "do-work/caller-read-budget.mjs",
-    "do-work/files-stream.mjs",
     "do-work/kept-bytes-on-this-computer.mjs",
-    "do-work/local-identity-cache.mjs",
-    "do-work/make-proxies.mjs",
-    "do-work/proxies.json",
-    "do-work/read-a-whole-file.mjs",
-    "do-work/send-files-from-this-computer.mjs",
-    "do-work/vault-reader.mjs",
-    "on-a-computer/send-files-settings.json"
+    "do-work/local-identity-cache.mjs"
    ],
    "at": "/opt/live-namespace"
   },
@@ -41293,27 +39872,6 @@
     "read-data/sql-here.json"
    ],
    "at": "/opt/run-sql-in-my-database"
-  },
-  {
-   "package": "use-your-tools-from-a-shell",
-   "paths": [
-    "do-work/ag-ui-agent.mjs",
-    "do-work/ag-ui-wire.mjs",
-    "do-work/command.json",
-    "do-work/command.mjs",
-    "do-work/keep-result.mjs",
-    "do-work/keep-the-connection.mjs",
-    "do-work/local-door.mjs",
-    "do-work/local-state-transaction.mjs",
-    "do-work/packs/read-data/blake3.mjs",
-    "do-work/packs/read-data/identity.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/run-a-task-move.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/task-moves.json",
-    "do-work/replay-recorded-writes.json",
-    "do-work/replay-recorded-writes.mjs",
-    "do-work/settled-write.mjs"
-   ],
-   "at": "/opt/use-your-tools-from-a-shell"
   }
  ],
  "tool:merge-edits-by-replaying-their-plans": [],
@@ -41423,21 +39981,6 @@
    "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   },
   {
-   "package": "live-namespace",
-   "paths": [
-    "do-work/audio-only.mjs",
-    "do-work/build-the-placed-program.mjs",
-    "do-work/caller-read-budget.mjs",
-    "do-work/files-stream.mjs",
-    "do-work/make-proxies.mjs",
-    "do-work/proxies.json",
-    "do-work/send-files-from-this-computer.mjs",
-    "do-work/vault-reader.mjs",
-    "on-a-computer/send-files-settings.json"
-   ],
-   "at": "/opt/live-namespace"
-  },
-  {
    "package": "media-composition",
    "paths": [
     "records.json",
@@ -41447,18 +39990,10 @@
    "at": "/opt/media-composition"
   },
   {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
-  },
-  {
    "package": "process-session",
    "paths": [
     "do-work/computer-cache-folder.mjs",
     "do-work/heavy-work.mjs",
-    "do-work/owned-process-lifetime.mjs",
     "do-work/process-admission.mjs",
     "do-work/run-owned-process.mjs"
    ],
@@ -41498,27 +40033,6 @@
     "show/dockable-placement/dockable-placement.ts"
    ],
    "at": "/opt/ui"
-  },
-  {
-   "package": "use-your-tools-from-a-shell",
-   "paths": [
-    "do-work/ag-ui-agent.mjs",
-    "do-work/ag-ui-wire.mjs",
-    "do-work/command.json",
-    "do-work/command.mjs",
-    "do-work/keep-result.mjs",
-    "do-work/keep-the-connection.mjs",
-    "do-work/local-door.mjs",
-    "do-work/local-state-transaction.mjs",
-    "do-work/packs/read-data/blake3.mjs",
-    "do-work/packs/read-data/identity.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/run-a-task-move.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/task-moves.json",
-    "do-work/replay-recorded-writes.json",
-    "do-work/replay-recorded-writes.mjs",
-    "do-work/settled-write.mjs"
-   ],
-   "at": "/opt/use-your-tools-from-a-shell"
   },
   {
    "package": "where-a-person-stands",
@@ -41655,6 +40169,15 @@
     "read-data/whole-file.mjs"
    ],
    "at": "/opt/workflows"
+  }
+ ],
+ "tool:move-a-stored-task": [
+  {
+   "package": "plan-tasks-and-todo-lists",
+   "paths": [
+    "do-work/move-a-stored-task.mjs"
+   ],
+   "at": "/opt/plan-tasks-and-todo-lists"
   }
  ],
  "tool:move-code-between-trees": [
@@ -42478,21 +41001,6 @@
    "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   },
   {
-   "package": "live-namespace",
-   "paths": [
-    "do-work/audio-only.mjs",
-    "do-work/build-the-placed-program.mjs",
-    "do-work/caller-read-budget.mjs",
-    "do-work/files-stream.mjs",
-    "do-work/make-proxies.mjs",
-    "do-work/proxies.json",
-    "do-work/send-files-from-this-computer.mjs",
-    "do-work/vault-reader.mjs",
-    "on-a-computer/send-files-settings.json"
-   ],
-   "at": "/opt/live-namespace"
-  },
-  {
    "package": "media-composition",
    "paths": [
     "records.json",
@@ -42502,18 +41010,10 @@
    "at": "/opt/media-composition"
   },
   {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
-  },
-  {
    "package": "process-session",
    "paths": [
     "do-work/computer-cache-folder.mjs",
     "do-work/heavy-work.mjs",
-    "do-work/owned-process-lifetime.mjs",
     "do-work/process-admission.mjs",
     "do-work/run-owned-process.mjs"
    ],
@@ -42553,27 +41053,6 @@
     "show/dockable-placement/dockable-placement.ts"
    ],
    "at": "/opt/ui"
-  },
-  {
-   "package": "use-your-tools-from-a-shell",
-   "paths": [
-    "do-work/ag-ui-agent.mjs",
-    "do-work/ag-ui-wire.mjs",
-    "do-work/command.json",
-    "do-work/command.mjs",
-    "do-work/keep-result.mjs",
-    "do-work/keep-the-connection.mjs",
-    "do-work/local-door.mjs",
-    "do-work/local-state-transaction.mjs",
-    "do-work/packs/read-data/blake3.mjs",
-    "do-work/packs/read-data/identity.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/run-a-task-move.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/task-moves.json",
-    "do-work/replay-recorded-writes.json",
-    "do-work/replay-recorded-writes.mjs",
-    "do-work/settled-write.mjs"
-   ],
-   "at": "/opt/use-your-tools-from-a-shell"
   },
   {
    "package": "where-a-person-stands",
@@ -45735,21 +44214,6 @@
    "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   },
   {
-   "package": "live-namespace",
-   "paths": [
-    "do-work/audio-only.mjs",
-    "do-work/build-the-placed-program.mjs",
-    "do-work/caller-read-budget.mjs",
-    "do-work/files-stream.mjs",
-    "do-work/make-proxies.mjs",
-    "do-work/proxies.json",
-    "do-work/send-files-from-this-computer.mjs",
-    "do-work/vault-reader.mjs",
-    "on-a-computer/send-files-settings.json"
-   ],
-   "at": "/opt/live-namespace"
-  },
-  {
    "package": "media-composition",
    "paths": [
     "records.json",
@@ -45759,18 +44223,10 @@
    "at": "/opt/media-composition"
   },
   {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
-  },
-  {
    "package": "process-session",
    "paths": [
     "do-work/computer-cache-folder.mjs",
     "do-work/heavy-work.mjs",
-    "do-work/owned-process-lifetime.mjs",
     "do-work/process-admission.mjs",
     "do-work/run-owned-process.mjs"
    ],
@@ -45810,27 +44266,6 @@
     "show/dockable-placement/dockable-placement.ts"
    ],
    "at": "/opt/ui"
-  },
-  {
-   "package": "use-your-tools-from-a-shell",
-   "paths": [
-    "do-work/ag-ui-agent.mjs",
-    "do-work/ag-ui-wire.mjs",
-    "do-work/command.json",
-    "do-work/command.mjs",
-    "do-work/keep-result.mjs",
-    "do-work/keep-the-connection.mjs",
-    "do-work/local-door.mjs",
-    "do-work/local-state-transaction.mjs",
-    "do-work/packs/read-data/blake3.mjs",
-    "do-work/packs/read-data/identity.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/run-a-task-move.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/task-moves.json",
-    "do-work/replay-recorded-writes.json",
-    "do-work/replay-recorded-writes.mjs",
-    "do-work/settled-write.mjs"
-   ],
-   "at": "/opt/use-your-tools-from-a-shell"
   },
   {
    "package": "where-a-person-stands",
@@ -48903,34 +47338,11 @@
     "do-work/build-the-placed-program.mjs",
     "do-work/caller-read-budget.mjs",
     "do-work/files-stream.mjs",
-    "do-work/make-proxies.mjs",
     "do-work/proxies.json",
-    "do-work/send-files-from-this-computer.mjs",
     "do-work/vault-reader.mjs",
     "on-a-computer/send-files-settings.json"
    ],
    "at": "/opt/live-namespace"
-  },
-  {
-   "package": "use-your-tools-from-a-shell",
-   "paths": [
-    "do-work/ag-ui-agent.mjs",
-    "do-work/ag-ui-wire.mjs",
-    "do-work/command.json",
-    "do-work/command.mjs",
-    "do-work/keep-result.mjs",
-    "do-work/keep-the-connection.mjs",
-    "do-work/local-door.mjs",
-    "do-work/local-state-transaction.mjs",
-    "do-work/packs/read-data/blake3.mjs",
-    "do-work/packs/read-data/identity.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/run-a-task-move.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/task-moves.json",
-    "do-work/replay-recorded-writes.json",
-    "do-work/replay-recorded-writes.mjs",
-    "do-work/settled-write.mjs"
-   ],
-   "at": "/opt/use-your-tools-from-a-shell"
   }
  ],
  "tool:pull-my-discord-messages": [
@@ -60646,21 +59058,6 @@
    "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   },
   {
-   "package": "live-namespace",
-   "paths": [
-    "do-work/audio-only.mjs",
-    "do-work/build-the-placed-program.mjs",
-    "do-work/caller-read-budget.mjs",
-    "do-work/files-stream.mjs",
-    "do-work/make-proxies.mjs",
-    "do-work/proxies.json",
-    "do-work/send-files-from-this-computer.mjs",
-    "do-work/vault-reader.mjs",
-    "on-a-computer/send-files-settings.json"
-   ],
-   "at": "/opt/live-namespace"
-  },
-  {
    "package": "media-composition",
    "paths": [
     "records.json",
@@ -60670,18 +59067,10 @@
    "at": "/opt/media-composition"
   },
   {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
-  },
-  {
    "package": "process-session",
    "paths": [
     "do-work/computer-cache-folder.mjs",
     "do-work/heavy-work.mjs",
-    "do-work/owned-process-lifetime.mjs",
     "do-work/process-admission.mjs",
     "do-work/run-owned-process.mjs"
    ],
@@ -60721,27 +59110,6 @@
     "show/dockable-placement/dockable-placement.ts"
    ],
    "at": "/opt/ui"
-  },
-  {
-   "package": "use-your-tools-from-a-shell",
-   "paths": [
-    "do-work/ag-ui-agent.mjs",
-    "do-work/ag-ui-wire.mjs",
-    "do-work/command.json",
-    "do-work/command.mjs",
-    "do-work/keep-result.mjs",
-    "do-work/keep-the-connection.mjs",
-    "do-work/local-door.mjs",
-    "do-work/local-state-transaction.mjs",
-    "do-work/packs/read-data/blake3.mjs",
-    "do-work/packs/read-data/identity.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/run-a-task-move.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/task-moves.json",
-    "do-work/replay-recorded-writes.json",
-    "do-work/replay-recorded-writes.mjs",
-    "do-work/settled-write.mjs"
-   ],
-   "at": "/opt/use-your-tools-from-a-shell"
   },
   {
    "package": "where-a-person-stands",
@@ -62282,21 +60650,6 @@
    "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   },
   {
-   "package": "live-namespace",
-   "paths": [
-    "do-work/audio-only.mjs",
-    "do-work/build-the-placed-program.mjs",
-    "do-work/caller-read-budget.mjs",
-    "do-work/files-stream.mjs",
-    "do-work/make-proxies.mjs",
-    "do-work/proxies.json",
-    "do-work/send-files-from-this-computer.mjs",
-    "do-work/vault-reader.mjs",
-    "on-a-computer/send-files-settings.json"
-   ],
-   "at": "/opt/live-namespace"
-  },
-  {
    "package": "media-composition",
    "paths": [
     "records.json",
@@ -62306,18 +60659,10 @@
    "at": "/opt/media-composition"
   },
   {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
-  },
-  {
    "package": "process-session",
    "paths": [
     "do-work/computer-cache-folder.mjs",
     "do-work/heavy-work.mjs",
-    "do-work/owned-process-lifetime.mjs",
     "do-work/process-admission.mjs",
     "do-work/run-owned-process.mjs"
    ],
@@ -62357,27 +60702,6 @@
     "show/dockable-placement/dockable-placement.ts"
    ],
    "at": "/opt/ui"
-  },
-  {
-   "package": "use-your-tools-from-a-shell",
-   "paths": [
-    "do-work/ag-ui-agent.mjs",
-    "do-work/ag-ui-wire.mjs",
-    "do-work/command.json",
-    "do-work/command.mjs",
-    "do-work/keep-result.mjs",
-    "do-work/keep-the-connection.mjs",
-    "do-work/local-door.mjs",
-    "do-work/local-state-transaction.mjs",
-    "do-work/packs/read-data/blake3.mjs",
-    "do-work/packs/read-data/identity.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/run-a-task-move.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/task-moves.json",
-    "do-work/replay-recorded-writes.json",
-    "do-work/replay-recorded-writes.mjs",
-    "do-work/settled-write.mjs"
-   ],
-   "at": "/opt/use-your-tools-from-a-shell"
   },
   {
    "package": "where-a-person-stands",
@@ -63971,13 +62295,6 @@
    "paths": [
     "read-data/process-snapshot.mjs",
     "read-data/running-programs.json"
-   ],
-   "at": "/opt/running-programs"
-  },
-  {
-   "package": "running-programs",
-   "paths": [
-    "read-data/read-programs.js"
    ],
    "at": "/opt/running-programs"
   }
@@ -75213,15 +73530,6 @@
    "at": "/opt/workflows"
   }
  ],
- "tool:take-a-stored-task": [
-  {
-   "package": "plan-tasks-and-todo-lists",
-   "paths": [
-    "do-work/take-a-stored-task.mjs"
-   ],
-   "at": "/opt/plan-tasks-and-todo-lists"
-  }
- ],
  "tool:take-a-task": [
   {
    "package": "plan-tasks-and-todo-lists",
@@ -77482,13 +75790,6 @@
     "one-look-rules.json"
    ],
    "at": "/opt/screen-look"
-  },
-  {
-   "package": "running-programs",
-   "paths": [
-    "read-data/read-programs.js"
-   ],
-   "at": "/opt/running-programs"
   }
  ],
  "tool:verify-waiting-on-me-completion": [
@@ -78628,35 +76929,6 @@
    "at": "/opt/know-who-is-in-this"
   },
   {
-   "package": "live-namespace",
-   "paths": [
-    "do-work/audio-only.mjs",
-    "do-work/build-the-placed-program.mjs",
-    "do-work/caller-read-budget.mjs",
-    "do-work/files-stream.mjs",
-    "do-work/make-proxies.mjs",
-    "do-work/proxies.json",
-    "do-work/send-files-from-this-computer.mjs",
-    "do-work/vault-reader.mjs",
-    "on-a-computer/send-files-settings.json"
-   ],
-   "at": "/opt/live-namespace"
-  },
-  {
-   "package": "play-an-edit-from-its-recipe",
-   "paths": [
-    "do-work/files-road.mjs"
-   ],
-   "at": "/opt/play-an-edit-from-its-recipe"
-  },
-  {
-   "package": "process-session",
-   "paths": [
-    "do-work/owned-process-lifetime.mjs"
-   ],
-   "at": "/opt/process-session"
-  },
-  {
    "package": "running-programs",
    "paths": [
     "read-data/mac-process-inspection.py"
@@ -78669,27 +76941,6 @@
     "do-work/process-scripts/reel/detect_subject_track.py"
    ],
    "at": "/opt/track-and-compare-movement"
-  },
-  {
-   "package": "use-your-tools-from-a-shell",
-   "paths": [
-    "do-work/ag-ui-agent.mjs",
-    "do-work/ag-ui-wire.mjs",
-    "do-work/command.json",
-    "do-work/command.mjs",
-    "do-work/keep-result.mjs",
-    "do-work/keep-the-connection.mjs",
-    "do-work/local-door.mjs",
-    "do-work/local-state-transaction.mjs",
-    "do-work/packs/read-data/blake3.mjs",
-    "do-work/packs/read-data/identity.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/run-a-task-move.mjs",
-    "do-work/packs/tools/plan-tasks-and-todo-lists/task-moves.json",
-    "do-work/replay-recorded-writes.json",
-    "do-work/replay-recorded-writes.mjs",
-    "do-work/settled-write.mjs"
-   ],
-   "at": "/opt/use-your-tools-from-a-shell"
   },
   {
    "packages": [

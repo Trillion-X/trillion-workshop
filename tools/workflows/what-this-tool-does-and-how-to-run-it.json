@@ -1335,27 +1335,59 @@
             "env": "WF_INSTALLED_ARTEFACTS"
           },
           "programs": {
+            "node": {
+              "fetch": {
+                "macos-aarch64": {
+                  "url": "https://nodejs.org/dist/v26.13.0/node-v26.13.0-darwin-arm64.tar.gz",
+                  "version": "26.13.0",
+                  "blake3": "83953e43803ef8cc00a350d6bc55d5f466281ea51268c8d06740dde84b8e3333",
+                  "executable": "bin/node",
+                  "checked_against": "https://nodejs.org/dist/v26.13.0/SHASUMS256.txt"
+                },
+                "macos-x86_64": {
+                  "url": "https://nodejs.org/dist/v26.13.0/node-v26.13.0-darwin-x64.tar.gz",
+                  "version": "26.13.0",
+                  "blake3": "be2a02e1ee47044688e916fa5950836e3082cbf935abe0f0d066aefc6f400daf",
+                  "executable": "bin/node",
+                  "checked_against": "https://nodejs.org/dist/v26.13.0/SHASUMS256.txt"
+                },
+                "linux-x86_64": {
+                  "url": "https://nodejs.org/dist/v26.13.0/node-v26.13.0-linux-x64.tar.gz",
+                  "version": "26.13.0",
+                  "blake3": "fe87dbd0d76de1168c42ae26a2a0eee3aabd698b641e126dfae1f497c8dfa102",
+                  "executable": "bin/node",
+                  "checked_against": "https://nodejs.org/dist/v26.13.0/SHASUMS256.txt"
+                },
+                "linux-aarch64": {
+                  "url": "https://nodejs.org/dist/v26.13.0/node-v26.13.0-linux-arm64.tar.gz",
+                  "version": "26.13.0",
+                  "blake3": "33e1c0deeca64f313b18beca4c00a406cb21b5d1aa9bbb3d6e4bd995af2cf424",
+                  "executable": "bin/node",
+                  "checked_against": "https://nodejs.org/dist/v26.13.0/SHASUMS256.txt"
+                }
+              }
+            },
             "wf": {
               "fetch": {
                 "macos-aarch64": {
-                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f107a631cec235d29_d20261212_m074656_c005_v0501014_t0030_u01797061616512",
-                  "version": "0.1.0-main-7ef75b8",
-                  "blake3": "b3538e5294fa0c63d5737f0db513371491ffccac844aabf6e0c835628474e6f6",
+                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f11057b703d9174de_d20261212_m134802_c005_v0501055_t0024_u01797083282844",
+                  "version": "0.1.0-main-d8e37f9",
+                  "blake3": "3000ee5499d2b8fc07bfe506abbffe22b7ca9580c566b009ac78490727fba683",
                   "executable": "wf",
-                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1010c039984151d9_d20261212_m074701_c005_v0501055_t0000_u01797061621262"
+                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f100473a6c5a5881c_d20261212_m134806_c005_v0501036_t0004_u01797083286388"
                 },
                 "macos-x86_64": {
-                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.0-main-7ef75b8 in the B2 downloads store). A computer of this system uses the wf found on it (search, search_path)."
+                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.0-main-d8e37f9 in the B2 downloads store). A computer of this system uses the wf found on it (search, search_path)."
                 },
                 "linux-x86_64": {
-                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f114c9b6253efb6b0_d20261212_m074706_c005_v0501053_t0054_u01797061626293",
-                  "version": "0.1.0-main-7ef75b8",
-                  "blake3": "ccf317cbab1ac396437f6a77a076a793d681d37270256eec804dcdef22a35f41",
+                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f119f32004ac1410a_d20261212_m134809_c005_v0501056_t0041_u01797083289897",
+                  "version": "0.1.0-main-d8e37f9",
+                  "blake3": "42018b81a05bb8a95d7bf06c9ad1c6887ae493cf55efd390cc01dfe1113e384d",
                   "executable": "wf",
-                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f10116c4a7ee78d13_d20261212_m074711_c005_v0501036_t0011_u01797061631973"
+                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f101d6cab1de22279_d20261212_m134813_c005_v0501020_t0010_u01797083293677"
                 },
                 "linux-aarch64": {
-                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.0-main-7ef75b8 in the B2 downloads store). A computer of this system uses the wf found on it (search, search_path)."
+                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.0-main-d8e37f9 in the B2 downloads store). A computer of this system uses the wf found on it (search, search_path)."
                 }
               },
               "search": "wf",
@@ -2406,8 +2438,8 @@
         "id": "tool:workflow-run-cancel",
         "label": "Withdraw waiting tasks from a workflow run",
         "status": "active",
-        "job": "Withdraw one workflow run's waiting-step tasks so their later answers are refused",
-        "description": "Give run_key (the run's key, from show), caller (the run's starter), database (the person's database the run is in), and why (optional). Answers result {run_key, withdrawn: the number of waiting tasks withdrawn}. The holder check runs before any change. Only that run's unfinished tasks are withdrawn. No engine cancellation is requested; this tool does not cancel or resume the engine run. Runs on the person's own computer through the run's door.",
+        "job": "Stop one workflow run for good: withdraw its waiting-step tasks and mark its parked wf_runs row cancelled with the reason",
+        "description": "Give run_key (the run's key, from show), caller (the run's starter), database (the person's database the run is in), and why (optional). Answers result {run_key, withdrawn: the number of waiting tasks withdrawn, run_row: 'cancelled' when the run's wf_runs row was paused or started and is now cancelled with the reason kept, 'already-ended' when the row was not parked (it is never rewritten), 'no-row' when the database has no wf_runs row for the run}. The holder check runs before any change; a run with no waiting task left (its tasks were withdrawn earlier) is checked against the starter on its wf_runs row. Only that run's unfinished tasks are withdrawn. The Withdrawn status is one of the kept statuses every pursuit database is made with. No engine cancellation is requested; this tool does not cancel or resume the engine run, and marks the run's wf_runs row cancelled with its reason. Runs on the person's own computer through the run's door.",
         "input_schema": {
           "type": "object",
           "required": [
@@ -2439,7 +2471,8 @@
           "type": "object",
           "required": [
             "run_key",
-            "withdrawn"
+            "withdrawn",
+            "run_row"
           ],
           "properties": {
             "run_key": {
@@ -2447,6 +2480,13 @@
             },
             "withdrawn": {
               "type": "integer"
+            },
+            "run_row": {
+              "enum": [
+                "cancelled",
+                "already-ended",
+                "no-row"
+              ]
             }
           }
         },

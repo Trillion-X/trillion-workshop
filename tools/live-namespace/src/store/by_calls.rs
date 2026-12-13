@@ -326,18 +326,28 @@ fn answered(store: &dyn Rows, operation: &str, a: &Value) -> Result<Value, Error
     })
 }
 
-/// A refusal as it crosses: its kind and the store's own words for it.
+/// A refusal as it crosses: its kind, words, and original bounded producer cause. Older peers ignore this added
+/// field. Only the cause owner's wire coordinates cross here, never an arbitrary dynamic foreign-error detail.
 fn refusal(error: &Error) -> Value {
-    json!({"kind": error.kind(), "words": error.to_string()})
+    let mut refused = json!({"kind": error.kind(), "words": error.to_string()});
+    let cause = error.cause().id();
+    if crate::refusal_cause::Cause::from_wire(&cause).is_some() {
+        refused["cause"] = json!(cause);
+    }
+    refused
 }
 
 /// A refusal that crossed, as the store's error. Its words stay with the run that refused; an invalid call is said here in
-/// words of its own.
+/// words of its own. Preserve a valid producer coordinate so a version conflict can still be distinguished from a
+/// request-identity conflict. The old local fallback remains for an older peer or a malformed cause; neither kind
+/// nor uncertainty/retry behavior changes.
 fn refusal_of(refused: &Value) -> Error {
+    let original = refused.get("cause").and_then(Value::as_str).and_then(crate::refusal_cause::Cause::from_wire);
     match refused["kind"].as_str() {
-        Some("conflict") => crate::cause!(Error::Conflict),
-        Some("invalid") => Error::Invalid("the run that keeps the names refused the call as not valid", crate::cause!()),
-        Some("outcome_unknown") => crate::cause!(Error::OutcomeUnknown),
+        Some("conflict") => Error::Conflict(original.unwrap_or_else(|| crate::cause!())),
+        Some("invalid") => Error::Invalid("the run that keeps the names refused the call as not valid", original.unwrap_or_else(|| crate::cause!())),
+        Some("outcome_unknown") => Error::OutcomeUnknown(original.unwrap_or_else(|| crate::cause!())),
+        Some("unavailable") => Error::Unavailable(original.unwrap_or_else(|| crate::cause!())),
         _ => crate::cause!(Error::Unavailable),
     }
 }
@@ -474,6 +484,40 @@ mod tests {
         let made = put(&calls, scope, "one", 0, "k1", json!({"name": "x"})).unwrap();
         assert_eq!(put(&calls, scope, "one", 0, "k1", json!({"name": "x"})).unwrap(), made);
         assert!(matches!(put(&calls, scope, "one", 0, "k9", json!({"name": "y"})), Err(Error::Conflict(_))));
+    }
+
+    #[test]
+    fn recent_refusal_keeps_the_actual_cas_or_request_identity_cause_across_names_calls() {
+        let store = Arc::new(SqlStore::memory().unwrap());
+        let calls = by_calls(store.clone());
+        let scope = "@account-files/recent/files";
+        put(store.as_ref(), scope, "one", 0, "first", json!({"kind": "fixture"})).unwrap();
+        let mut causes = Vec::new();
+        for key in ["another-writer", "first"] {
+            let direct = put(store.as_ref(), scope, "one", 0, key, json!({"kind": "changed"})).unwrap_err();
+            let crossed = put(&calls, scope, "one", 0, key, json!({"kind": "changed"})).unwrap_err();
+            assert_eq!(crossed.kind(), "conflict");
+            assert_eq!(crossed.cause(), direct.cause(), "the actual names producer, not the by-calls adapter");
+            causes.push(crossed.cause().id());
+        }
+        assert_ne!(causes[0], causes[1], "a stale version and reuse of a request key have different producer sites");
+        assert_eq!(calls.get(scope, "one").unwrap().record.unwrap().version, 1, "both refused writes changed nothing");
+    }
+
+    #[test]
+    fn recent_refusal_keeps_kinds_and_old_peer_fallback_without_accepting_arbitrary_cause_text() {
+        for error in [crate::cause!(Error::Conflict), Error::Invalid("fixture", crate::cause!()),
+            crate::cause!(Error::Unavailable), crate::cause!(Error::OutcomeUnknown)] {
+            let crossed = refusal_of(&refusal(&error));
+            assert_eq!(crossed.kind(), error.kind());
+            assert_eq!(crossed.cause(), error.cause());
+            for cause in [Value::Null, json!("https://example.test/fixture-secret"), json!("x".repeat(crate::refusal_cause::wire_bytes() + 1))] {
+                let older = refusal_of(&json!({"kind": error.kind(), "cause": cause}));
+                assert_eq!(older.kind(), error.kind());
+                assert!(!older.cause().id().contains("fixture-secret"));
+                assert!(older.cause().file().ends_with("store/by_calls.rs"));
+            }
+        }
     }
 
     #[test]

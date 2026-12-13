@@ -2,7 +2,7 @@
   "drafted_from": "tool row in tools/check-a-script-teaches-one-topic/what-this-tool-does-and-how-to-run-it.json, do-work/check_a_script_teaches_one_topic.py and test/test_check_a_script_teaches_one_topic.py",
   "start_here": "Say to your AI: \"Check that this script teaches only one topic.\"",
   "lists": [],
-  "no_lists_because": "The program keeps nothing: the script and the format's topics are handed in from the caller's own rows and the problems are returned to the caller.",
+  "no_lists_because": "The program keeps nothing: the caller supplies its accepted script and format, and, only for a legacy short format without topics, its actual format-row observation and accepted chosen idea. Problems and explicit binding provenance are returned.",
   "workflows": [
     "workflow:make-one-piece-of-content-from-audience-to-publish"
   ],
@@ -10,9 +10,10 @@
     "tool:check-a-script-teaches-one-topic"
   ],
   "instructions": [
-    "1. Hand in the script as answer and the format as format.",
-    "2. Read problems. An empty list means one topic; each problem names the beat or topic to fix.",
-    "3. Fix the script and run again. A later episode's topic never goes in this script."
+    "1. Hand in the script as answer and the accepted format as format. An explicit format.topics list must mark exactly one item this.",
+    "2. For a legacy accepted short format whose topics field is absent, also supply the actual format_evidence from the existing format-row reader and the accepted idea answer. The exact source identity and held short-form classification must match; a bare format reference needs the run database. Do not invent or edit an accepted answer to fill this evidence.",
+    "3. Read problems and topic_binding. An empty problems list means that the script and beat labels match the bound topic; it does not approve the content or prove semantic support. A legacy short binding leaves topics at zero and records idea#answer.chosen plus its format source.",
+    "4. Fix the script and run again. An explicit malformed topics field, an unread or mismatched source, multiple chosen-idea matches, and another beat topic remain problems. A later episode's topic never goes in this script."
   ],
   "worked_examples": [
     {
@@ -29,7 +30,7 @@
         }
       },
       "given": "A format whose topics mark \"Drag the racket to the pole\" piece 'this' and \"Hips\" a later episode, and a script on the first topic with one beat whose topic is \"Hips\". Run: python3 -I tools/check-a-script-teaches-one-topic/do-work/check_a_script_teaches_one_topic.py < request.json",
-      "hands_back": "{\"problems\":[\"b2: teaches 'Hips', another topic (leave it for its own episode)\"],\"topic\":\"Drag the racket to the pole\",\"topics\":2,\"beats\":2}"
+      "hands_back": "{\"problems\":[\"b2: teaches 'Hips', another topic (leave it for its own episode)\"],\"topic\":\"Drag the racket to the pole\",\"topics\":2,\"beats\":2,\"topic_binding\":{\"source\":\"format#answer.topics\",\"expected_topic\":\"Drag the racket to the pole\"}}"
     }
   ]
 }

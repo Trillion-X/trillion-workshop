@@ -1,0 +1,33 @@
+{
+  "_what": "Where the progress screen reads and keeps its numbers. Nothing here names a person's database: the role `progress` of the person's owner-places record (home-sources.json roles_credential and roles_label, the same record Home reads) names the connection that holds their progress_readings (every number: a held connection, one statement answering at, key and value, its unit, the reading it is measured against, its source; a row with no statement is a source not read yet) and progress_answers (each whole answer, kept when it is read). The screen draws the newest kept answer at once, and reads every reading again only when that answer is older than refresh_after_minutes (decided once per expiry, never per view). Every statement runs through `tool` with statement_timeout_ms.",
+  "tool": "tool:run-sql-in-my-database",
+  "statement_timeout_ms": 8000,
+  "role": "progress",
+  "refresh_after_minutes": 30,
+  "time_zone": "America/Chicago",
+  "newest_sql": "select read_at, answer from progress_answers order by read_at desc limit 1",
+  "readings_sql": "select id, pursuit, part, place, name, credential_name, sql, unit, against, is_target, figure, source, why_not_read from progress_readings order by part, place, id",
+  "keep_sql": "insert into progress_answers (answer, read_by) values ($1::jsonb, $2) returning read_at",
+  "read_by": "tool:screen-numbers-against-goals",
+  "parts": ["goal", "input", "pipeline", "funnel"],
+  "words": {
+    "title": "Progress",
+    "parts": { "goal": "Goals", "input": "Today", "pipeline": "Pipeline", "funnel": "Funnel" },
+    "back": "Back",
+    "open": "Open",
+    "not_read": "—",
+    "of": " / ",
+    "kept": " → ",
+    "unreadable": "The progress rows could not be read."
+  },
+  "route": "/progress/numbers",
+  "value_kinds": { "usd": "money", "count": "count", "people": "count", "minutes": "number", "hours": "number" },
+  "ranges": [
+    { "id": "1w", "label": "1W", "days": 7 },
+    { "id": "1m", "label": "1M", "since": { "months": 1 } },
+    { "id": "3m", "label": "3M", "since": { "months": 3 } },
+    { "id": "all", "label": "All" }
+  ],
+  "dated": { "mark": "bar", "reading": "value", "formula": "sum", "over": { "field": "at", "bucket": "day", "buckets": ["day", "week", "month"] }, "range_change": true },
+  "keyed": { "mark": "ranked-bar", "reading": "value", "group": "key", "formula": "sum", "limit": 24 }
+}

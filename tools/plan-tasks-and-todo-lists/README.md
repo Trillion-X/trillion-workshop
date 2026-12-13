@@ -10,7 +10,7 @@ The task rows read no store. The caller reads the records a move needs and hands
 
 | File | Purpose |
 |------|---------|
-| `task-moves.json` | DATA: the task rules. States: To do, In progress, Waiting, Done, Broken, Not needed (Done, Broken and Not needed are terminal). `read_as` maps the words "Not started" to To do and "Blocked" to Waiting. Transitions, each `{ action, from, to, when, set, clear }`, cover take, release, hand-on, finish, fail, stuck, unstuck, withdraw, wait, resume, edit and plan. Priorities rank urgent, high, medium, low; the stale-take time is 120 minutes (the `taken_minutes` value of the take and release rows). |
+| `task-moves.json` | DATA: the task rules. States: To do, In progress, Waiting, Done, Broken, Not needed (Done, Broken and Not needed are terminal). `read_as` maps the words "Not started" to To do and "Blocked" to Waiting. Transitions, each `{ action, from, to, when, set, clear }`, cover take, release, hand-on, finish, fail, stuck, unstuck, withdraw, wait, resume, edit and plan. Priorities rank urgent, high, medium, low; a task someone else holds never stops anyone from taking it: a take that names a task, waiting or in progress, holds for anyone at any age and whoever it is addressed to, and its history row keeps whom it was taken from (taken_from) and whom it was addressed to (addressed_to); a take of whatever is next takes held work only past the stale-take time, 120 minutes (the `taken_minutes` value of the In progress take row), so no automatic taker pulls live work from its holder. |
 | `task-moves.mjs` | The task rows: `giveATask`, `seeTasks`, `takeATask`, `changeATask`, `finishATask`, `seeWhoCanTakeWork`, and the functions they share (`taskRules`, `moveFor`, `movedTask`, `signalsOf`, `checkOutcome`, `checkContinuation`, `requestedOutcome`, `prepareProducedTask`). |
 | `run-a-task-move.mjs` | The one caller for addressed operations: `readFor` reads the records a move needs, `runTaskMove` runs the row with `tools:run` and keeps its writes with one `records:write`. A record changed meanwhile answers `{ kept: false, reason: 'changed' }`. |
 | `what-this-tool-does-and-how-to-run-it.json` | The six task rows (below) and the row `tool:sort-mail-into-built-in-task-lists`. |
@@ -53,7 +53,7 @@ A task's steps are not a gate. Steps and the time slices a task is planned into 
 
 ## Taking an existing task with large evidence
 
-`tool:take-a-stored-task` takes `{ database, as, id, claim_key }` on the person's computer. Its full-computer grant uses the already configured local SQL reader; callers cannot choose a reader, SQL text, credential, record bytes, or an `acting_for` alias. The engine supplies the installed Workshop source tree.
+`tool:move-a-stored-task` moves one stored task (`action` is any action of task-moves.json, `take` when absent): `{ database, as, id, claim_key, action, ...the move's fields }` on the person's computer. Its full-computer grant uses the already configured local SQL reader; callers cannot choose a reader, SQL text, credential, record bytes, or an `acting_for` alias. The engine supplies the installed Workshop source tree.
 
 The existing `readFor` and `recordsInTables` owners read the complete task and actual registered actor. The existing `takeATask` function runs in the same process, and `runTaskMove` keeps its full-record conditional write with both original-task and actor guards. The original before/after records are recorded in the existing `task_changes` history in that same database statement. There is no second task store or replacement claim rule.
 

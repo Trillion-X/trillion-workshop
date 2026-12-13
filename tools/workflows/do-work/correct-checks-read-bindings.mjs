@@ -263,11 +263,13 @@ export async function applyCorrection({database,by,rule},{sqlRows}={}) {
   if(typeof rule?.name!=='string'||typeof rule.source_key!=='string'||!rule.source_key)throw new Error('correction_record_required');
   sqlRows??=(await import('../read-data/workflow-rows.mjs')).sqlRows;
   const rows=(sql,params)=>sqlRows(sql,params,{setting:{database,command:'trillion',tries:4}});
-  const found=rows('select recipe,definition,input_schema,source,source is null as source_is_sql_null from public.workflow_recipes where recipe=$1',[rule.recipe]);
+  const found=rows('select recipe,definition,input_schema,source,source is null as source_is_sql_null,kept_at::text as read_kept_at from public.workflow_recipes where recipe=$1',[rule.recipe]);
   if(found.length!==1)throw new Error('original_recipe_missing');
   const before=found[0],fixed=correctedDefinition(before.definition,rule),schema=correctedInputSchema(before.input_schema,rule);
   const shas={definition_sha256:hash(fixed.definition),...(rule.input_schema===undefined?{}:{input_schema_sha256:hash(schema.input_schema)})};
   if(!fixed.changed&&!schema.changed)return {recipe:rule.recipe,correction:rule.name,changed:false,...shas};
+  // Carry the exact timestamp read with this definition; JSON timestamp decoding can lose PostgreSQL microseconds.
+  if(typeof before.read_kept_at!=='string'||!before.read_kept_at)throw new Error('original_recipe_read_time_missing');
   const source={...(before.source??{}),[rule.source_key]:{by,
     source_path:`tools/workflows/corrections/${rule.name}.json`,
     why:rule.why,original_definition_sha256:hash(before.definition),
@@ -277,10 +279,13 @@ export async function applyCorrection({database,by,rule},{sqlRows}={}) {
   // refuse_stale_recipe_writes, which refuses a write that drops a step it does not name: Dec 10 2026, wave1-cascade-builder).
   const removing=removedStepIds(before.definition,fixed.definition);
   const named=removing.length?'with named as (select set_config(\'recipes.removes_steps\', $8::text, true) as removes) ':'';
-  const wrote=rows(named+'update public.workflow_recipes set definition=$1::jsonb,input_schema=coalesce($6::jsonb,input_schema),source=$2::jsonb where recipe=$3 and definition=$4::jsonb and input_schema is not distinct from $7::jsonb and source is not distinct from $5::jsonb'+(removing.length?' and (select removes from named) is not null':'')+' returning recipe',
+  // Carry the exact timestamp from the same original read as the payload. A later timestamp must never authorize this copy.
+  // kept_at::text preserves PostgreSQL microseconds; JSON date serialization can truncate them to milliseconds.
+  const readTimeParam=removing.length?9:8;
+  const wrote=rows(named+`update public.workflow_recipes set kept_at=set_config('recipes.read_kept_at', $${readTimeParam}::text, true)::timestamptz,definition=$1::jsonb,input_schema=coalesce($6::jsonb,input_schema),source=$2::jsonb where recipe=$3 and definition=$4::jsonb and input_schema is not distinct from $7::jsonb and source is not distinct from $5::jsonb and kept_at=$${readTimeParam}::timestamptz`+(removing.length?' and (select removes from named) is not null':'')+' returning recipe',
     [JSON.stringify(fixed.definition),JSON.stringify(source),rule.recipe,JSON.stringify(before.definition),sourceCompareParam(before),
       schema.changed?JSON.stringify(schema.input_schema):null,before.input_schema==null?null:JSON.stringify(before.input_schema),
-      ...(removing.length?[removing.join(',')]:[])]);
+      ...(removing.length?[removing.join(',')]:[]),before.read_kept_at]);
   if(wrote.length!==1)throw new Error('original_recipe_changed');
   const read=rows('select recipe,definition,input_schema,source from public.workflow_recipes where recipe=$1',[rule.recipe]);
   if(read.length!==1||!same(read[0].definition,fixed.definition)||!same(read[0].input_schema,schema.input_schema)||!same(read[0].source,source))
@@ -296,3 +301,4 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
     .then(answer=>process.stdout.write(JSON.stringify(answer)+'\n'),
       error=>{process.stderr.write(`The original recipe was not confirmed corrected (${error.message}); inspect its current row before retrying.\n`);process.exitCode=1;});
 }
+

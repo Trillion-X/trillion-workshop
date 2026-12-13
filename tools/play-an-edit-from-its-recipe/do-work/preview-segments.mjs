@@ -266,20 +266,14 @@ async function composeSound({ edl, graph, master, seconds, resolveFile, root, ca
 /**
  * One placement's unmastered sound, lossless, `seconds` long: video-compose's own narration chain with no picture (sound_only).
  * It is kept only when no read was refused while it was made and it holds sound where its placement plays; otherwise it is
- * refused by name and nothing is kept. A placement whose source holds no sound stream (a picture shown with its sound off) is
- * `seconds` of silence, kept as silent on purpose without asking video-compose, whose mix has no sound of it to take.
+ * refused by name and nothing is kept. A placement whose source holds no sound stream is mixed as silence by video-compose and
+ * kept as silent on purpose (stemIsHeard, `source-has-no-sound`).
  */
 async function composeStem({ edl, graph, seconds, resolveFile, root, work, out }) {
   mkdirSync(join(work, 'pieces'), { recursive: true });
   const one = { encode: { width: 64, height: 112, fps: edl.encode.fps ?? framesPerSecond(edl.encode) }, sound_only: true, sound_seconds: seconds, spine: { segments: [] }, audio_graph: await withSoundAddresses(graph, resolveFile) };
   const source = sourceAddress(one.audio_graph.narration[0].artifact, resolveFile);
   const part = `${out}.part.flac`;
-  if (holdsSound(source) === false) {
-    execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-t', String(seconds), '-c:a', 'flac', part]);
-    writeFileSync(`${out}.heard.json`, `${JSON.stringify({ heard: true, peak_db: null, silent_on_purpose: 'source-has-no-sound' })}\n`);
-    renameSync(part, out);
-    return;
-  }
   const stream = streamOf(resolveFile);
   const before = stream ? await streamState(stream) : null;
   await new Promise((done, fail) => {

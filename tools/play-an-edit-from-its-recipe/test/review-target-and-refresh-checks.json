@@ -1,5 +1,5 @@
 {
-  "_what": "Focused existing-owner review correction and freshness checks. The native checker runs this exact committed source in its isolated checkout. Tests exercise actual page handlers, real feedback SQL, the existing HTTP handler and mounted React polling. No app service or user comment is written by these tests.",
+  "_what": "Focused existing-owner review correction and freshness checks. The native checker runs this exact committed source in its isolated checkout. Tests exercise actual page handlers, real feedback SQL, final byte ranges across a head move, the existing HTTP handler and mounted React polling. No production service, media or user comment is written by these tests.",
   "steps": [
     {
       "id": "install-root-dependencies",
@@ -26,12 +26,17 @@
       "seconds": 900
     },
     {
-      "id": "comment-target-and-database-retry",
+      "id": "comment-target-version-choice-and-database-retry",
       "run": [
         "node",
         "--test",
         "tools/play-an-edit-from-its-recipe/test/comment-target-retry.test.mjs",
-        "tools/play-an-edit-from-its-recipe/test/feedback-retry-sql.test.mjs"
+        "tools/play-an-edit-from-its-recipe/test/comment-progress-refresh.test.mjs",
+        "tools/play-an-edit-from-its-recipe/test/feedback-retry-sql.test.mjs",
+        "tools/play-an-edit-from-its-recipe/test/version-choices.test.mjs",
+        "tools/play-an-edit-from-its-recipe/test/timed-feedback-order.test.mjs",
+        "tools/play-an-edit-from-its-recipe/test/player-recovery-and-exit.test.mjs",
+        "tools/play-an-edit-from-its-recipe/test/final-identity.test.mjs"
       ],
       "seconds": 240
     },
@@ -41,7 +46,7 @@
         "node",
         "--test",
         "--test-name-pattern",
-        "comment|behind a door|page script",
+        "comment|behind a door|page script|player verdict tie|page lists every line|piece whose final",
         "tools/play-an-edit-from-its-recipe/test/head.test.mjs"
       ],
       "seconds": 240

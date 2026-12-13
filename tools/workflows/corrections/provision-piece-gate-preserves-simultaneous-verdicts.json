@@ -1,0 +1,52 @@
+{
+  "recipe": "workflow:make-a-database-for-each-pursuit",
+  "source_key": "piece_gate_preserves_simultaneous_verdicts",
+  "why": "Reconcile existing PR117 with the original new-pursuit provisioner: retain opposite pass and fail verdicts at one instant, select failure first on that tie, and migrate only the recognized old verdict key. Preserve PR116 decision constraints, the stronger current-evidence reader, the required-check snapshot, results tables, release door, newer consent Withdrawn provisioning and every other workflow field. This is a bounded correction of the original step, not a replacement workflow.",
+  "observed_definition_md5": "2c2024dc6c15670e1232d111f2afc096",
+  "observed_kept_at": "2026-12-12T17:30:34.940Z",
+  "source": {
+    "repository": "Trillion-X/trillion-x",
+    "pr": 117,
+    "commit": "02594a1de8e97961fe25c1e089d92830144d2b28",
+    "path": "tools/workflows/sql/piece-gate-tables.sql",
+    "blob": "97f2cee38757bbcb05b30a0b751941ede6f85ef3",
+    "observed_source_md5": "72c7bd3698c7846547d591255d4af5b1",
+    "release_door_unchanged_blob": "78c9e821ce8f13ac35523243f0183f22636ffb28"
+  },
+  "steps": [
+    {
+      "step": "piece-gate-tables",
+      "original_step_sha256": "e93455beece8fd9ac3f94764cf36793c76f2a83ebb757042edc7cc73d5aa7120",
+      "corrected_step_sha256": "ed088f1055f4f522f7ae9679ba2d58c8f5587470f7be6acf180aea99a8c1ee9f",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "sql"
+          ],
+          "text_before": "PRIMARY KEY (file_identity, check_id, at)",
+          "text_after": "PRIMARY KEY (file_identity, check_id, at, passed)"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "sql"
+          ],
+          "text_before": "ORDER BY v.check_id, v.at DESC",
+          "text_after": "ORDER BY v.check_id, v.at DESC, v.passed ASC"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "sql"
+          ],
+          "text_before": "CREATE OR REPLACE FUNCTION public.piece_required_check_snapshot(p_kind text, p_check_id text)",
+          "text_after": "DO $verdict_key$\nDECLARE old_columns text[];\nBEGIN\n  LOCK TABLE public.piece_check_verdicts IN ACCESS EXCLUSIVE MODE;\n  SELECT array_agg(a.attname::text ORDER BY k.ord) INTO old_columns\n    FROM pg_constraint c\n    CROSS JOIN LATERAL unnest(c.conkey) WITH ORDINALITY AS k(attnum, ord)\n    JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = k.attnum\n    WHERE c.conrelid = 'public.piece_check_verdicts'::regclass AND c.contype = 'p' AND c.conname = 'piece_check_verdicts_pkey';\n  IF old_columns = ARRAY['file_identity','check_id','at'] THEN\n    ALTER TABLE public.piece_check_verdicts DROP CONSTRAINT piece_check_verdicts_pkey,\n      ADD CONSTRAINT piece_check_verdicts_pkey PRIMARY KEY (file_identity, check_id, at, passed);\n  ELSIF old_columns IS DISTINCT FROM ARRAY['file_identity','check_id','at','passed'] THEN\n    RAISE EXCEPTION 'unexpected piece_check_verdicts primary key: %', old_columns;\n  END IF;\nEND\n$verdict_key$;\n\nCREATE OR REPLACE FUNCTION public.piece_required_check_snapshot(p_kind text, p_check_id text)"
+        }
+      ]
+    }
+  ]
+}

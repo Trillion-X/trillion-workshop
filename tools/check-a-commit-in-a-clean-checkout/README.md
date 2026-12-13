@@ -11,16 +11,20 @@ The repository may be an HTTPS address ending in `.git` or an absolute path to a
 | Part | How |
 |------|-----|
 | Clone | One bare repository in `clone_folder`, made there when the folder is empty (a folder that holds other files is refused). The commit is fetched from `repo` when the clone does not hold it. |
-| Checkout | `git worktree add --detach <clone_folder>/checkouts/<commit> <commit>`, made fresh each run. Any older checkout this tool made is removed first (`git worktree remove --force`), so one stays. |
-| Steps | `steps_file` is the path of a JSON file inside the repository, `{ "steps": [...] }`, read from the checkout of the commit (a file that is missing, is not JSON, leads out of the checkout or lists no steps refuses the run). Each `{ id, run: [program, ...arguments], env?, seconds? }` runs in the checkout, in order, with the person's environment plus its `env`. A step's words may name `{checkout}`, `{commit}`, `{short}` (the first 12 characters) and `{out}`. A step past its `seconds` (1800 unless given) is stopped with its process group. The first step that ends with anything but 0 is the last step run. |
+| Checkout | Each run uses a fresh standalone Git checkout under `<clone_folder>/checkouts`, with its own detached HEAD and index and the bare cache's objects. A later run removes checkouts recorded as completed by the checker. Active runs, checkouts whose group cleanup is unconfirmed, and unrelated directory entries are left alone. |
+| Steps | `steps_file` is the path of a JSON file inside the repository, `{ "steps": [...] }`, read from the checkout of the commit (a file that is missing, is not JSON, leads out of the checkout or lists no steps refuses the run). Each `{ id, run: [program, ...arguments], env?, seconds? }` runs in the checkout, in order, with the person's environment plus its `env`. A step's words may name `{checkout}`, `{commit}`, `{short}` (the first 12 characters) and `{out}`. A step runs through the public `process-session/do-work/run-owned-process.mjs` owner. A step past its `seconds` (1800 unless given) is cancelled through that owner, which escalates within its existing grace and verifies process-group absence. The private ownership pipe also ends the group if the checker is killed before its own timer runs. The first failed step is the last step run. |
 | Read back | `read_back: [{ name, path, as: json \| text }]`: files the run itself needs (a step's own result file, a rules file), read after the steps and answered under `read.<name>`; a path may start with `{checkout}` or `{out}`; a file that is not there, or is over 4 MB, is `null`. |
-| Out | `{out}` is a new folder in `out_folder` named for the commit and the time (`<short>-<UTC time>`), for what the steps make. Every file left in it is handed back with its path and bytes. |
+| Out | `{out}` is a new folder in `out_folder` named for the commit and time with a unique suffix, for what the steps make. Every file left in it is handed back with its path and bytes. |
 
 It answers:
 - `ok`: every step ended 0;
 - `failed_step`;
 - for each step, its `exit`, `seconds` and last 20 lines;
 - `files`.
+
+Each step also returns `process_group_stopped` and the shared owner's separate worker/supervisor termination result. An uncertain cleanup is a failure even when the worker reported exit 0. It leaves the checkout unmarked so the next invocation cannot delete a workspace still held by children. Output remains the last 20 lines; the lifetime owner additionally bounds combined output at 64 MiB. The tool card packages the two exact process-session owner files used by the public embedding adapter. No permission, network destination, command source, queue or admission rule changes.
+
+This repairs future checker lifetimes. It does not retroactively admit a previously unregistered orphan session into a process owner, and it does not grant authority to stop a process from its PID alone.
 
 A refused input is answered as `refused: {said}`.
 
@@ -39,7 +43,10 @@ The card also declares exactly three private targets, all on `127.0.0.1`: port `
 - read_back;
 - a failing step that stops the rest;
 - a step past its seconds;
-- a second commit that replaces the first checkout and runs its own steps;
+- owned descendant cleanup after normal completion, a deadline and checker parent death;
+- checkout retention when the shared owner cannot confirm group cleanup;
+- a second commit that replaces the first checkout, works with an unrelated Finder entry, and runs its own steps;
+- overlapping checks with independent Git directories and output;
 - a `steps` input refused by name before anything is fetched;
 - a commit with no steps file, one that is not JSON, one with no steps, a bad step, and a steps file that links out of the checkout;
 - refused inputs (`steps_file` absolute, with `..`, not `.json`, or missing).

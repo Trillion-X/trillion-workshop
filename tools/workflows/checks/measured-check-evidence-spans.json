@@ -1,0 +1,8 @@
+{
+  "_what": "Exercise only the existing workflow verdict keeper corrections against immutable original definitions, real compiled-engine bindings and disposable PGlite. No original workflow, production database, media, review verdict or publication is changed.",
+  "steps": [
+    {"id": "runtime-version", "run": ["node", "--version"], "seconds": 30},
+    {"id": "locked-root-dependencies", "run": ["npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"], "seconds": 900},
+    {"id": "measured-evidence-spans", "run": ["node", "--test", "--test-concurrency=1", "--test-reporter-destination={out}/measured-check-evidence-spans.tap", "--test-reporter=tap", "tools/workflows/test/measured-check-evidence-spans.test.mjs"], "seconds": 300}
+  ]
+}

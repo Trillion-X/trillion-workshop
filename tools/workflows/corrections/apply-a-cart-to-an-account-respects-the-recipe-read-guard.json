@@ -1,0 +1,24 @@
+{
+  "name": "apply-a-cart-to-an-account-respects-the-recipe-read-guard",
+  "recipe": "workflow:apply-a-cart-to-an-account",
+  "source_key": "apply_a_cart_to_an_account_recipe_read_guard",
+  "why": "Keep this existing recipe writer compatible with the required original read guard. Snapshot payloads retain their original exact kept_at; atomic transforms bind the locked row they compute from. Do not refresh a token on an older payload.",
+  "steps": [
+    {
+      "step": "stamp-versions",
+      "original_step_sha256": "7b7a402cd46ce120f21b4b40713016eed3573cc2efeb0ab03b8b915d971fe8d9",
+      "corrected_step_sha256": "09ff0e4973c627652aa72a4b79c2b6bf28417de0b85e0968848b4fd2a85ef1a9",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "sql"
+          ],
+          "value_before": "UPDATE workflow_recipes d SET source = CASE WHEN d.source IS NULL THEN '{}'::jsonb WHEN jsonb_typeof(d.source) = 'object' THEN d.source ELSE jsonb_build_object('from', d.source) END || jsonb_build_object('installed_from', jsonb_build_object('toolkit', $1::text, 'version', k ->> 'source_version'))\nFROM jsonb_array_elements($2::jsonb) k\nWHERE d.recipe = k ->> 'key' AND k ->> 'result' = 'copied'\nRETURNING d.recipe",
+          "value_after": "UPDATE workflow_recipes d SET kept_at = set_config('recipes.read_kept_at', d.kept_at::text, true)::timestamptz, source = CASE WHEN d.source IS NULL THEN '{}'::jsonb WHEN jsonb_typeof(d.source) = 'object' THEN d.source ELSE jsonb_build_object('from', d.source) END || jsonb_build_object('installed_from', jsonb_build_object('toolkit', $1::text, 'version', k ->> 'source_version'))\nFROM jsonb_array_elements($2::jsonb) k\nWHERE d.recipe = k ->> 'key' AND k ->> 'result' = 'copied'\nRETURNING d.recipe"
+        }
+      ]
+    }
+  ]
+}

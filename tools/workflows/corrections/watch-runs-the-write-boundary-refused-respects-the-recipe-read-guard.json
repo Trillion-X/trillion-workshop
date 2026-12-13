@@ -1,0 +1,24 @@
+{
+  "name": "watch-runs-the-write-boundary-refused-respects-the-recipe-read-guard",
+  "recipe": "workflow:watch-runs-the-write-boundary-refused",
+  "source_key": "watch_runs_the_write_boundary_refused_recipe_read_guard",
+  "why": "Keep this existing recipe writer compatible with the required original read guard. Snapshot payloads retain their original exact kept_at; atomic transforms bind the locked row they compute from. Do not refresh a token on an older payload.",
+  "steps": [
+    {
+      "step": "close",
+      "original_step_sha256": "887e54c3e2f119ab5f403f604999855c1f162912ba2f2afdcdfaba84a6cd7675",
+      "corrected_step_sha256": "9f6c39c889d4bec297b7f7172228f55eec71e427f015fc3a37b87a23d006d32a",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "sql"
+          ],
+          "value_before": "update public.workflow_recipes set wakes = (select jsonb_agg(case when w->>'id' = $2::text then w || '{\"switched_on\": false}'::jsonb else w end) from jsonb_array_elements(wakes) w)\nwhere recipe = 'workflow:watch-runs-the-write-boundary-refused' and now() >= to_timestamp($1::bigint / 1000.0)\nreturning recipe, $2::text as wake, now()::text as switched_off_at",
+          "value_after": "update public.workflow_recipes set kept_at = set_config('recipes.read_kept_at', workflow_recipes.kept_at::text, true)::timestamptz, wakes = (select jsonb_agg(case when w->>'id' = $2::text then w || '{\"switched_on\": false}'::jsonb else w end) from jsonb_array_elements(wakes) w)\nwhere recipe = 'workflow:watch-runs-the-write-boundary-refused' and now() >= to_timestamp($1::bigint / 1000.0)\nreturning recipe, $2::text as wake, now()::text as switched_off_at"
+        }
+      ]
+    }
+  ]
+}

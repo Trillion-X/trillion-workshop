@@ -1,5 +1,5 @@
 {
-  "_what": "Settings of filmed-points.mjs, the program of the filmed-points step: which words are not content words, how many candidates a need keeps, the markers that say a row's times are word times, and the sizes of the judge asks. Which index each kind of transcript row belongs to is an input (index_by_type), read by the caller from the person's own map.",
+  "_what": "Settings of filmed-points.mjs, the program of the filmed-points step: which words are not content words, how many candidates a need keeps, the markers and columns that say a row's times are word times, and the sizes of the judge asks. Which index each kind of transcript row belongs to is an input (index_by_type), read by the caller from the person's own map.",
   "k": 20,
   "window_rows": 3,
   "max_slot_needs": 12,
@@ -9,6 +9,9 @@
   "media_location": "Files (Backblaze) by identity {identity}, readable today as byte ranges",
   "word_time_markers": [
     "word timestamps"
+  ],
+  "word_time_columns": [
+    "word_timings"
   ],
   "seen_sources": [
     "media_index_vectors",

@@ -74,11 +74,17 @@ def run():
     subprocess.run([FFMPEG,'-v','error','-framerate',str(args.fps),'-i',str(masks_dir/'%05d.png'),'-c:v','ffv1','-pix_fmt','gray',str(root/'mask.mkv')],check=True)
     result={'start':args.start,'end':args.end,'fps':args.fps,'frames':len(frames),'width':width,'height':height,'selected_frame':selected,'pixels':[counts[i] for i in range(len(frames))],'model':args.model}
     (root/'result.json').write_text(json.dumps(result))
-    # Only disposable frames created by this invocation are removed.
+    forget_extracted_frames(frames_dir, files)
+    print(json.dumps({"result": result}))
+
+
+def forget_extracted_frames(frames_dir, files):
+    """Remove the disposable frames this invocation extracted, each with the made-from record that made_from.FFMPEG wrote
+    beside it (<frame>.made-from.json), then their folder. Any other file in the folder is left and stops the removal."""
     for file in files:
         file.unlink()
+        Path(str(file) + '.made-from.json').unlink(missing_ok=True)
     frames_dir.rmdir()
-    print(json.dumps({"result": result}))
 
 def main():
     try:

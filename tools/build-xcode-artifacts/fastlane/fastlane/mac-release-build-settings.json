@@ -1,0 +1,5 @@
+{
+  "timeout_seconds": 720,
+  "retries": 0,
+  "why": "The retained native settings proof completed in 171.022 seconds. The real app resolver returned after about 679 seconds, then the default settings attempts all timed out at 3, 6, 12 and 24 seconds. One 720-second call remains inside the unchanged 900-second focused native worker and 5400-second release owner; it avoids overlapping repeated settings attempts. This is a finite allowance, not a claim that the underlying Xcode return delay is explained."
+}

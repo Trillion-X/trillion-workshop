@@ -1,6 +1,6 @@
 {
   "steps": [
     { "id": "locked-node-dependencies", "run": ["npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"], "seconds": 600 },
-    { "id": "real-reader-lifecycle-and-task-claims", "run": ["node", "--test", "--test-reporter=tap", "--test-reporter-destination={out}/stored-task-close.tap", "tools/run-sql-in-my-database/test/kept-reader-close.test.mjs", "tools/plan-tasks-and-todo-lists/test/take-a-stored-task.test.mjs", "tools/plan-tasks-and-todo-lists/test/run-a-task-move.test.mjs"], "seconds": 300 }
+    { "id": "real-reader-lifecycle-and-task-claims", "run": ["node", "--test", "--test-reporter=tap", "--test-reporter-destination={out}/stored-task-close.tap", "tools/run-sql-in-my-database/test/kept-reader-close.test.mjs", "tools/plan-tasks-and-todo-lists/test/move-a-stored-task.test.mjs", "tools/plan-tasks-and-todo-lists/test/run-a-task-move.test.mjs"], "seconds": 300 }
   ]
 }

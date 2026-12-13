@@ -1227,7 +1227,7 @@
         "id": "tool:take-a-task",
         "label": "Take the next task waiting for me, or one task by its id",
         "job": "Take the next task that is waiting for me or for anyone, so no one else does it too",
-        "description": "Without id, reads the tasks a take may move (waiting ones that name `as` or no one, and taken ones held longer than the stale-take time), sorts them by take_order (priority, then oldest first), and takes the first: one write of the whole task as taken by as at this time, conditioned on the value it read. When someone else took that task first the write is refused and changes nothing, and the next one is tried, at most take_tries. only_mine keeps only tasks that name as. With id, takes that task, or answers taken null with reason changed (and the task as it now is) when someone else won it. taken is null when there was nothing to take. The same request key gives back the same claim. The caller hands in every record it reads as input.records; this tool reads no store and names no store method. Each write it makes comes back as keep, for the caller to keep in the person's own store.",
+        "description": "Without id, reads the tasks a take may move (waiting ones that name `as` or no one, and taken ones held longer than the stale-take time; a take of one named task takes it from whoever holds it and whoever it is addressed to, at any age), sorts them by take_order (priority, then oldest first), and takes the first: one write of the whole task as taken by as at this time, conditioned on the value it read. When someone else took that task first the write is refused and changes nothing, and the next one is tried, at most take_tries. only_mine keeps only tasks that name as. With id, takes that task, or answers taken null with reason changed (and the task as it now is) when someone else won it. taken is null when there was nothing to take. The same request key gives back the same claim. The caller hands in every record it reads as input.records; this tool reads no store and names no store method. Each write it makes comes back as keep, for the caller to keep in the person's own store.",
         "input_schema": {
           "type": "object",
           "required": [
@@ -1514,7 +1514,7 @@
         "id": "tool:change-a-task",
         "label": "Finish, fail, give back, hand on, withdraw, flag or remove a task",
         "job": "Record what happened to a task: finish it with its result, say it failed, give it back, hand it on to someone else, say what blocks it, take back one I gave, or remove it",
-        "description": "Reads the task id and makes the move action names, by the rules in task-moves.json: finish (the taker; needs result, may add summary and check) and fail (the taker; needs result: why) end it as Done or Broken; release gives it back to To do (the taker, or anyone once it is held longer than the stale-take time; because says why); hand-on replaces the assignees (required) and gives the task back to To do with no taker (the taker, or the giver while it waits); stuck says what blocks it (anyone, so a watcher can flag it; needs words) and unstuck clears that; withdraw takes back a task still waiting (its giver; because); wait keeps recoverable work blocked on this same task with continuation {owner, action, after, reason}; resume returns it to waiting when due (its taker, giver or continuation owner); plan saves the acceptance a finish checks (the taker); edit changes a waiting task's words, assignees or acceptance (its giver); remove deletes the record (its giver, or anyone once it is finished). The move is one write of the whole task conditioned on the value just read: when the task changed meanwhile nothing is written and the answer is moved false with reason changed and the task as it now is. A move the rules do not allow is refused, saying why. A finish also needs check: the exact saved outcome, checked_at during this take, consumer evidence ({ref, observation}), and one matching check per saved obligation. This records accountable observation and does not itself prove its truth. The caller hands in every record it reads as input.records; this tool reads no store and names no store method. Each write it makes comes back as keep, for the caller to keep in the person's own store.",
+        "description": "Reads the task id and makes the move action names, by the rules in task-moves.json: finish (the taker; needs result, may add summary and check) and fail (the taker; needs result: why) end it as Done or Broken; release gives it back to To do (anyone, while someone holds it; because says why); hand-on replaces the assignees (required) and gives the task back to To do with no taker (the taker, or the giver while it waits); stuck says what blocks it (anyone, so a watcher can flag it; needs words) and unstuck clears that; withdraw takes back a task still waiting (its giver; because); wait keeps recoverable work blocked on this same task with continuation {owner, action, after, reason}; resume returns it to waiting when due (its taker, giver or continuation owner); plan saves the acceptance a finish checks (the taker); edit changes a waiting task's words, assignees or acceptance (its giver); remove deletes the record (its giver, or anyone once it is finished). The move is one write of the whole task conditioned on the value just read: when the task changed meanwhile nothing is written and the answer is moved false with reason changed and the task as it now is. A move the rules do not allow is refused, saying why. A finish also needs check: the exact saved outcome, checked_at during this take, consumer evidence ({ref, observation}), and one matching check per saved obligation. This records accountable observation and does not itself prove its truth. The caller hands in every record it reads as input.records; this tool reads no store and names no store method. Each write it makes comes back as keep, for the caller to keep in the person's own store.",
         "input_schema": {
           "type": "object",
           "required": [
@@ -2552,7 +2552,7 @@
     {
       "payload": {
         "kind": "ai-tool-descriptor",
-        "id": "tool:take-a-stored-task",
+        "id": "tool:move-a-stored-task",
         "status": "active",
         "licence_class": "licence:maker-own",
         "maker": "maker:plan-tasks-and-todo-lists",
@@ -2563,9 +2563,9 @@
           "expected_seconds": 10,
           "network_egress": true
         },
-        "label": "Take one existing task by its stored identity",
-        "job": "Claim one existing task without resending its full original evidence through HTTP",
-        "description": "Reads the complete original calendar task and actual actor through this computer's configured SQL owner, calls the existing pure take-a-task rule in process, and saves its whole-record conditional write and existing task_changes history together. A readback must verify the same current claim before claimed is true. Returns only bounded claim metadata and evidence digests; the full asks, original run, author and evidence remain in the canonical row. Reuse claim_key unchanged after an uncertain reply. This performs no task answer, status override, assignment change or acting-for alias. It requires the person's full computer reach because the existing private SQL reader runs in their OS account. The caller supplies no SQL, connection, reader program, settings path or record bytes.",
+        "label": "Move one existing task by its stored identity",
+        "job": "Take, release, hand on, finish or otherwise move one existing task without resending its full original evidence through HTTP",
+        "description": "Reads the complete original calendar task and actual actor through this computer's configured SQL owner; a hand-on also reads each named recipient with its actual stored record type. It then applies one move of task-moves.json in process: action take (the default when action is absent) calls the existing take-a-task rule; every other action (release, hand-on, withdraw, finish, ...) calls the existing change-a-task rule with the move fields because, result, summary, check, assignees, taken_at, continuation and words. The original task, actor and read recipient records guard one whole-record conditional write and the existing task_changes history (kind = the action), saved together. A readback must verify the same task before moved or claimed is true. The move rules decide who may do it: for example anyone may take a task someone else holds or that is addressed to someone else, or release a held task, at any age, and the history row then names the former holder as taken_from and the addressees as addressed_to; a refused move writes nothing. Reuse claim_key unchanged after an uncertain reply. No task answer, status override or acting-for alias is accepted; hand-on changes assignees only through the existing move rules. It requires the person's full computer reach because the existing private SQL reader runs in their OS account. The caller supplies no SQL, connection, reader program, settings path or record bytes.",
         "uses_tools": [
           "trillion-workshop/run-sql-in-my-database",
           "trillion-workshop/plan-tasks-and-todo-lists"
@@ -2605,18 +2605,69 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 200,
-              "description": "The actual registered actor taking this task."
+              "description": "The actual registered actor making this move."
             },
             "id": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 200,
-              "description": "The exact existing record:calendar-task identity."
+              "maxLength": 4096,
+              "anyOf": [
+                {"maxLength": 200},
+                {"pattern": "^record:calendar-task:step-"}
+              ],
+              "description": "The exact existing record:calendar-task identity. Ordinary IDs remain limited to 200 characters; longer native waiting-step IDs require the original stored event envelope at the pure move owner."
             },
             "claim_key": {
               "type": "string",
               "pattern": "^[A-Za-z0-9._:-]{1,200}$",
-              "description": "Stable logical request key of this take. Reuse unchanged when recovering an uncertain result."
+              "description": "Stable logical request key of this move. Reuse unchanged when recovering an uncertain result."
+            },
+            "action": {
+              "type": "string",
+              "pattern": "^[a-z][a-z-]{0,40}$",
+              "description": "Any action of task-moves.json (take, release, hand-on, withdraw, finish, ...). Absent means take."
+            },
+            "because": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000,
+              "description": "A move field read by the action's row in task-moves.json (one line)."
+            },
+            "result": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000,
+              "description": "A move field read by the action's row in task-moves.json (one line)."
+            },
+            "summary": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000,
+              "description": "A move field read by the action's row in task-moves.json (one line)."
+            },
+            "words": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000,
+              "description": "A move field read by the action's row in task-moves.json (one line)."
+            },
+            "taken_at": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000,
+              "description": "A move field read by the action's row in task-moves.json (one line)."
+            },
+            "check": {
+              "type": "object",
+              "description": "A move field read by the action's row in task-moves.json (at most 8 KiB)."
+            },
+            "continuation": {
+              "type": "object",
+              "description": "A move field read by the action's row in task-moves.json (at most 8 KiB)."
+            },
+            "assignees": {
+              "type": "array",
+              "description": "The assignees a hand-on sets (at most 8 KiB)."
             }
           }
         },
@@ -2628,12 +2679,14 @@
             "task_id",
             "actor",
             "claim_key",
-            "kept",
-            "claimed"
+            "kept"
           ],
           "properties": {
             "protocol": {
-              "const": "stored-task-take/1"
+              "enum": [
+                "stored-task-take/1",
+                "stored-task-move/1"
+              ]
             },
             "database": {
               "type": "string"
@@ -2664,6 +2717,39 @@
             },
             "original_asks_preserved": {
               "type": "boolean"
+            },
+            "action": {
+              "type": "string"
+            },
+            "moved": {
+              "type": "boolean"
+            },
+            "from": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "to": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "status": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "before_sha256": {
+              "type": "string"
+            },
+            "after_sha256": {
+              "type": [
+                "string",
+                "null"
+              ]
             }
           }
         },
@@ -2680,7 +2766,7 @@
           },
           "run": [
             "node",
-            "/opt/plan-tasks-and-todo-lists/do-work/take-a-stored-task.mjs"
+            "/opt/plan-tasks-and-todo-lists/do-work/move-a-stored-task.mjs"
           ],
           "stdin": {
             "fill": {
@@ -2692,7 +2778,7 @@
               {
                 "package": "plan-tasks-and-todo-lists",
                 "paths": [
-                  "do-work/take-a-stored-task.mjs"
+                  "do-work/move-a-stored-task.mjs"
                 ],
                 "at": "/opt/plan-tasks-and-todo-lists"
               }

@@ -1,0 +1,41 @@
+{
+  "steps": [
+    {
+      "id": "retained-topic-contract",
+      "run": [
+        "python3",
+        "-I",
+        "tools/check-a-script-teaches-one-topic/test/test_check_a_script_teaches_one_topic.py"
+      ],
+      "seconds": 60
+    },
+    {
+      "id": "legacy-short-topic-boundaries",
+      "run": [
+        "python3",
+        "-I",
+        "tools/check-a-script-teaches-one-topic/test/test_short_format_topic_binding.py"
+      ],
+      "seconds": 60
+    },
+    {
+      "id": "install-locked-contribution-dependencies",
+      "run": [
+        "npm",
+        "ci",
+        "--ignore-scripts",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "seconds": 600
+    },
+    {
+      "id": "workshop-contribution-suite",
+      "run": [
+        "npm",
+        "test"
+      ],
+      "seconds": 1800
+    }
+  ]
+}
