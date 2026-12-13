@@ -696,8 +696,23 @@ function checkRow(rowFile, desc) {
       const file = path.posix.normalize(path.posix.join(path.posix.dirname(ws), read));
       const code = /\.(mjs|js|cjs|ts)$/.test(file);
       if (!fileSet.has(file) || (code && !codeUrls.has(read))) continue;
-      const [, pkg, ...rest] = file.split('/');
       const place = path.posix.normalize(path.posix.join(path.posix.dirname(installed), read));
+      // A source-relative spelling is not proof of the installed source identity.
+      // If the owner mounted a different package at that address, the declared
+      // layout owns those bytes and its existing walk; never acquire the guessed
+      // sibling from the source tree as a second dependency at that same place.
+      if (code) {
+        const actual = toWorkshop(place, covers);
+        if (actual?.declared && actual.ws !== file) {
+          const key = `source-url-address|${installed}|${read}`;
+          if (!seen.has(key)) {
+            seen.add(key);
+            findings.push({ kind: 'source-url-address-conflict', from: ws, read, place, source_candidate: file, declared_source: actual.ws });
+          }
+          continue;
+        }
+      }
+      const [, pkg, ...rest] = file.split('/');
       const placeRoot = rootOf(place, file);
       const own = placeRoot !== '/opt';
       if (own ? !laidAtPlace(place) : !mountedAt(covers, pkg, rest.join('/'))) {
