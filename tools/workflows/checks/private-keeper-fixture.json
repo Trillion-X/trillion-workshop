@@ -18,13 +18,13 @@
     }
   ],
   "private_fixture": {
-    "files_identity": "1f:97fa045c850c14fbf30b4cc656ff0f3cabe197a22566b5d1130274494c958a0d",
-    "gzip_bytes": 145657,
-    "gzip_sha256": "8df7bdff272fcd619153332379a434e4aabb0b41c8f322268155bd006b9e7a7b",
-    "json_bytes": 650768,
-    "json_sha256": "6b090a6357c1c4b620c51b4dd19700b01bd3cfd55c594fb3ac7d4090bff30a46",
-    "bundle_schema": "ws9-helper-source-review-bundle/3",
-    "patch_sha256": "7e8e1bb73bd81214cfbc307ddcbef2cb9b9c15e0870ae6d395bfe491b4d7bbb0",
+    "files_identity": "1f:b3d55d85655bfd97e20db8e89344878650105fc1eb26470f1281dbbc66136047",
+    "gzip_bytes": 160817,
+    "gzip_sha256": "58e65298b6dcd1b94c047811a2b4b4188ec5f01bcd38cceab229c0948d21f1a5",
+    "json_bytes": 753832,
+    "json_sha256": "2d61b97a17289ca8a67dfbd248a7b228a6b5f7d53915afc3017507bea99cb1e0",
+    "bundle_schema": "ws9-helper-source-review-bundle/4",
+    "patch_sha256": "9547ae20a233a0a6b06d68fd05ebbfc06e55e61c89da812c1e47b28aa90447e0",
     "base_commit": "c0fa55fb5ffed423122913826218ba083cfbc959",
     "hooks_tree": "3ad0b08558119f926a8914e2b63185f3a186a863",
     "branch": "master",
@@ -60,9 +60,9 @@
       {
         "path": ".claude/hooks/__tests__/keep-handed-cut-committed-entry.test.py",
         "base_blob": null,
-        "git_blob": "e4efd34a14c188f1cfbee178cd29159f47037532",
-        "sha256": "ae376a8b9566f09a6606d373b15d714af2effb2e69ebd201321438be0f35741f",
-        "bytes": 5979
+        "git_blob": "e6dbd9bf858a5facaf24acd1adc5426822028845",
+        "sha256": "13a863cea38c1d12ec8deab1a2798e40b515ec15b3f92f8b7e1e8ccd79e1b0c9",
+        "bytes": 6402
       },
       {
         "path": ".claude/hooks/__tests__/fixtures/keep-handed-cut-workflow-origin.json",
@@ -142,6 +142,11 @@
         "path": ".ai-orchestra/data/what-an-agent-may-do.json",
         "git_blob": "f97dc2886cbb01c8c7a0729d0e3e730e4d8f2713",
         "sha256": "2fe24d065d900d9e81cd6ca476c22253ea23714b7b5287646159e580d08edf67"
+      },
+      {
+        "path": ".claude/hooks/lib/macos_processes.py",
+        "git_blob": "ed13b0df01ac84f0629439cf7a91321174f86932",
+        "sha256": "386b999740266d06cdf0e43f517a51b92a41a1afa8995ec5be572c8a4c6d1036"
       }
     ],
     "export_owners": [
@@ -164,6 +169,10 @@
       {
         "path": "lib/keep_a_handed_cut.py",
         "sha256": "8c19ee221c45cf3a9661ab1ffe7ffc4e6743efe0e70e7748c4fcc1b40e4b132d"
+      },
+      {
+        "path": "lib/macos_processes.py",
+        "sha256": "386b999740266d06cdf0e43f517a51b92a41a1afa8995ec5be572c8a4c6d1036"
       }
     ],
     "suites": [
