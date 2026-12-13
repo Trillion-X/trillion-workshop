@@ -1,0 +1,16 @@
+{
+  "_what": "Read the exact retained a1 failing fixture with the unchanged committed observer. The preceding terminal observation20d82d3 exited0 but its single stdout line was truncated by clean-checkout last_lines. Reuse the existing capture owner to retain the complete stdout and read it back. This is a second read-only observation, not a render, test rerun, model load, reset or source mutation.",
+  "steps": [
+    {
+      "id": "capture-retained-a1-observation",
+      "run": [
+        "node",
+        "checks/capture-existing-check.mjs",
+        "checks/workshop-retained-audio-gap.json",
+        "observe-retained-a1-audio-gap-clock",
+        "{out}/gap-observation"
+      ],
+      "seconds": 90
+    }
+  ]
+}
