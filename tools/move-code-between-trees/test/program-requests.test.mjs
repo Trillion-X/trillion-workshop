@@ -97,3 +97,17 @@ test('a caught executable failure must not become a prerequisite of its own fall
     ['required',null], ['cleanup',null], ['after',null],
   ]);
 });
+
+test('writes through child_process bindings cannot be projected as proven executable requests', () => {
+  for (const source of [
+    "import cp from 'node:child_process'; cp.spawnSync = fake; cp.spawnSync('not-proven', []);",
+    "import cp from 'node:child_process'; cp[key] = fake; cp.spawnSync('not-proven', []);",
+    "import cp from 'node:child_process'; delete cp.spawnSync; cp.spawnSync('not-proven', []);",
+    "import cp from 'node:child_process'; ({value: cp.spawnSync} = replacement); cp.spawnSync('not-proven', []);",
+    "import cp from 'node:child_process'; for (cp.spawnSync of replacements) {} cp.spawnSync('not-proven', []);",
+  ]) {
+    assert.deepEqual(observed(source), [{name:null,how:'spawnSync',deferred:'shadowed-binding'}], source);
+  }
+  assert.deepEqual(observed("import cp from 'node:child_process'; cp.spawnSync('real', []);"),
+    [{name:'real',how:'spawnSync',deferred:null}]);
+});
