@@ -12,7 +12,7 @@
  *    with ffprobe from the files themselves, never assumed.
  * 3. Unusable layers are refused with every reason at once, before anything renders.
  *
- * Usage: node layer-over-video.mjs --video FILE [--sounds JSON] [--pictures JSON] [--loudness LUFS] --output FILE
+ * Usage: node layer-over-video.mjs --video FILE [--sounds JSON] [--pictures JSON] [--loudness LUFS] [--true-peak DBTP] --output FILE
  * Output (stdout, JSON, last line): { result: { duration_seconds, expected_duration_seconds, width, height, has_audio,
  *   bytes, sounds, pictures } }
  */
@@ -49,13 +49,13 @@ export function withMeasuredPictures(pictures, videoSeconds, probe = probeFile) 
 }
 
 /** The edit that plays the whole `video` with these layers over it. */
-export function layeredEdit({ video, videoSeconds, frameWidth, sounds = [], pictures = [], loudness }) {
+export function layeredEdit({ video, videoSeconds, frameWidth, sounds = [], pictures = [], loudness, truePeak }) {
   const problems = layerProblems({ sounds, pictures });
   if (!sounds.length && !pictures.length) problems.push('Add at least one sound or picture to lay over the video.');
   if (problems.length) throw new Error(problems.join(' '));
   return {
     spine: { segments: [{ kind: 'clip', id: 'video', source: video, in: 0, out: videoSeconds }] },
-    ...layersToEdit({ sounds, pictures, loudness }, { frameWidth }),
+    ...layersToEdit({ sounds, pictures, loudness, truePeak }, { frameWidth }),
   };
 }
 
@@ -71,14 +71,15 @@ if (import.meta.url === (process.argv[1] ? pathToFileURL(realpathSync(process.ar
   const args = new Map();
   for (let at = 2; at < process.argv.length; at += 2) args.set(process.argv[at].replace(/^--/, ''), process.argv[at + 1]);
   try {
-    if (!args.get('video') || !args.get('output')) throw new Error('usage: layer-over-video.mjs --video FILE [--sounds JSON] [--pictures JSON] [--loudness LUFS] --output FILE');
+    if (!args.get('video') || !args.get('output')) throw new Error('usage: layer-over-video.mjs --video FILE [--sounds JSON] [--pictures JSON] [--loudness LUFS] [--true-peak DBTP] --output FILE');
     const video = probeFile(args.get('video'));
     if (!Number.isFinite(video.duration) || video.duration <= 0 || !video.width) throw new Error('The video has no pictures or no length to lay anything over.');
     const loudness = args.get('loudness') === undefined || args.get('loudness') === '' ? undefined : Number(args.get('loudness'));
     if (loudness !== undefined && (!Number.isFinite(loudness) || loudness < -40 || loudness > -5)) throw new Error('Loudness is a number from -40 to -5 (LUFS); -14 suits most sites.');
+    const truePeak = args.get('true-peak') === undefined || args.get('true-peak') === '' ? undefined : Number(args.get('true-peak'));
     const sounds = jsonArg(args.get('sounds'), 'sounds');
     const pictures = withMeasuredPictures(jsonArg(args.get('pictures'), 'pictures'), video.duration);
-    const edl = layeredEdit({ video: args.get('video'), videoSeconds: video.duration, frameWidth: video.width, sounds, pictures, loudness });
+    const edl = layeredEdit({ video: args.get('video'), videoSeconds: video.duration, frameWidth: video.width, sounds, pictures, loudness, truePeak });
     const result = renderEdl(edl, args.get('output'));
     process.stdout.write(`${JSON.stringify({ result: { ...result, expected_duration_seconds: Math.round(video.duration * 1000) / 1000, sounds: sounds.length, pictures: pictures.length } })}\n`);
   } catch (error) {
