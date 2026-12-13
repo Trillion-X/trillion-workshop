@@ -1,0 +1,17 @@
+{
+  "purpose": "Execute the exact private original/candidate Python reader and read-only live source controls on the actual Mac; retain complete output; no content run or installation.",
+  "steps": [
+    {
+      "id": "verify-exact-private-performance-reader",
+      "run": [
+        "node",
+        "tools/workflows/checks/verify-private-performance-reader.mjs",
+        "{commit}",
+        "/tmp/ws3-private-performance-reader-094f6c2c6f7ab9aa.json",
+        "094f6c2c6f7ab9aa72826d895e325d3f3f2c97f633546d1c956edba5e06c844e",
+        "{out}"
+      ],
+      "seconds": 300
+    }
+  ]
+}
