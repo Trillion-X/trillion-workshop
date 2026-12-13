@@ -46,7 +46,7 @@ test('answers that are not busy never get the busy words', async () => {
 test('the page takes the sentence from the build and routes every failed answer through refusal', () => {
   assert.match(client, /import busySentence from 'sign-in-busy-sentence';/);
   assert.match(client, /from '\.\/busy\.mjs'/);
-  assert.match(client, /const refusal = \(error, fallback = words\.failed, next\) => isBusy\(error\?\.status\) \? fail\(busyWords\(busySentence, siteName\), 'try-again'\) : fail\(fallback, next\);/);
+  assert.match(client, /const refusal = \(error, fallback = words\.failed, next, recovery\) => isBusy\(error\?\.status\) \? fail\(busyWords\(busySentence, siteName\), 'try-again', undefined, recovery\) : fail\(fallback, next, undefined, recovery\);/);
   assert.doesNotMatch(client, /status === 429|status >= 500|too_many/);
 });
 
@@ -55,3 +55,4 @@ test('the bundle holds the busy sentence and none of the terminal\'s other words
   assert.ok(bundle.includes(JSON.stringify(sentence).slice(1, -1)), 'the sentence is in the bundle');
   assert.ok(!bundle.includes(command.words.no_credential), 'another terminal word is not');
 });
+

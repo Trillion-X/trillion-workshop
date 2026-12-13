@@ -1,0 +1,34 @@
+{
+  "steps": [
+    {
+      "id": "install-shared-ui-dependencies",
+      "run": ["/usr/bin/env", "npm", "ci", "--prefix", "{checkout}", "--ignore-scripts", "--no-audit", "--no-fund", "--fetch-retries=0"],
+      "seconds": 600
+    },
+    {
+      "id": "install-owned-auth-dependencies",
+      "run": ["/usr/bin/env", "npm", "ci", "--prefix", "{checkout}/tools/better-auth-official", "--workspaces=false", "--ignore-scripts", "--no-audit", "--no-fund", "--fetch-retries=0"],
+      "seconds": 600
+    },
+    {
+      "id": "retry-alert-and-committed-bundle",
+      "run": [
+        "/usr/bin/env", "node", "{checkout}/tools/better-auth-official/checks/run-tests-with-log.mjs",
+        "{out}/retry-alert-and-committed-bundle.log", "240000", "60000",
+        "{checkout}/tools/better-auth-official/test/form-alert.test.mjs",
+        "{checkout}/tools/better-auth-official/test/busy.test.mjs",
+        "{checkout}/tools/better-auth-official/test/pages.test.mjs"
+      ],
+      "seconds": 300
+    },
+    {
+      "id": "sign-in-edge-regressions",
+      "run": [
+        "/usr/bin/env", "node", "{checkout}/tools/better-auth-official/checks/run-tests-with-log.mjs",
+        "{out}/sign-in-edge-regressions.log", "540000", "180000",
+        "{checkout}/tools/better-auth-official/test/sign-in-edge.test.mjs"
+      ],
+      "seconds": 600
+    }
+  ]
+}
