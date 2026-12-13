@@ -162,19 +162,27 @@ test('a true client-version exclusion is distinguished from a missing owned prev
   } finally { await f.close(); }
 });
 
-test('aborting an actual pending HTTP response produces no completed-response receipt after its metadata read settles', async () => {
+test('aborting an actual pending HTTP response produces no completed-response receipt after its metadata read settles', async t => {
+  t.diagnostic(JSON.stringify({ node: process.version, platform: process.platform, arch: process.arch }));
   const entered = deferred(), release = deferred(), closed = deferred(), endAttempted = deferred();
   const f = await fixture({ readHead: async (request, ordinary) => {
     if (request.piece === 'q') { entered.resolve(); await release.promise; }
     return ordinary();
   } });
-  let targetResponse, client;
+  let targetResponse, client, finishes = 0;
+  const lifecycle = [];
+  const observe = event => lifecycle.push({ event, writableFinished: targetResponse.writableFinished,
+    writableEnded: targetResponse.writableEnded, destroyed: targetResponse.destroyed });
   f.server.prependListener('request', (request, response) => {
     if (!request.url.startsWith('/plan.json?piece=q&')) return;
     targetResponse = response;
-    response.once('close', () => closed.resolve());
+    response.once('close', () => { observe('close'); closed.resolve(); });
+    response.on('finish', () => { finishes++; observe('finish'); });
+    response.on('prefinish', () => observe('prefinish'));
     const end = response.end;
-    response.end = function (...args) { const value = end.apply(this, args); endAttempted.resolve(); return value; };
+    response.end = function (...args) {
+      observe('end-attempt'); const value = end.apply(this, args); observe('end-return'); endAttempted.resolve(); return value;
+    };
   });
   try {
     client = httpRequest(f.url + planPath('q'), { headers: { Authorization: signed(account(['team-a'])) } });
@@ -182,14 +190,19 @@ test('aborting an actual pending HTTP response produces no completed-response re
     await bounded(entered.promise, 'request did not reach held metadata');
     assert.equal(f.events.length, 0, 'nothing is journaled while the response is still pending');
     client.destroy(); await bounded(closed.promise, 'client abort did not close the response');
-    assert.equal(targetResponse.writableFinished, false);
+    t.diagnostic(JSON.stringify({ stage: 'closed-before-end', lifecycle, finishes, receipts: f.events.length }));
+    assert.equal(finishes, 0, 'the disconnected response has not emitted finish');
     release.resolve(); await bounded(endAttempted.promise, 'settled metadata did not finish the server handler');
     await nextTurn();
-    assert.equal(targetResponse.writableFinished, false);
+    // Some Node releases derive writableFinished from end() plus empty buffers,
+    // even after disconnect. Actual finish events and receipts are the contract.
+    t.diagnostic(JSON.stringify({ stage: 'settled-after-end', lifecycle, finishes, receipts: f.events.length }));
+    assert.equal(finishes, 0, 'ending the disconnected response must not emit finish');
     assert.equal(f.events.length, 0, 'attempting end after disconnect cannot mint a completed response');
     const stillWorks = await f.get();
     assertReceipt(f, stillWorks, f.events[0], { target: '/', decision: 'email-admitted' });
     assert.equal(f.events.length, 1);
+    assert.equal(finishes, 0, 'the disconnected response must not finish during the ordinary follow-up');
   } finally { client?.destroy(); release.resolve(); await f.close(); }
 });
 
