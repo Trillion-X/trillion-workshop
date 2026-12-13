@@ -625,9 +625,6 @@
           "placement_order_key": "000000030:trillion.progress",
           "wrap_material": false,
           "material_target": "component:trillion-guide",
-          "route_paths": [
-            "/progress"
-          ],
           "route_prefix": "/pursuits/",
           "route_input": "pursuit",
           "actions": []
@@ -657,9 +654,9 @@
           "order": 29,
           "wrap_material": false,
           "route_paths": [
-            "/progress/numbers"
+            "/progress"
           ],
-          "route_prefix": "/progress/numbers/",
+          "route_prefix": "/progress/",
           "route_input": "view",
           "actions": []
         }
