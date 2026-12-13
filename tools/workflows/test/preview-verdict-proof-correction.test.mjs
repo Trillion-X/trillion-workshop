@@ -54,6 +54,16 @@ test('initial writer refuses incomplete persistence and uses existing quality pa
  assert.ok(sql.includes('((SELECT count(*) FROM k)=1 AND (SELECT count(*) FROM ins)>0 AND NOT EXISTS'));
  assert.ok(sql.endsWith('AS verdicts_complete'));
 });
+test('initial writer derives required checks only from a single declared artifact before writes',()=>{
+ const sql=correctedDefinition(fixture(),rule).definition.steps[2].config.input.sql;
+ assert.ok(sql.includes("x->>'file_identity' fid"));
+ assert.ok(sql.includes("scope AS (SELECT k.* FROM k,m WHERE (SELECT count(*) FROM k)=1 AND jsonb_array_length(m.made)=1"));
+ assert.ok(sql.includes("nullif(btrim(k.piece),'') IS NOT NULL"));
+ assert.ok(sql.includes("SELECT coalesce(k.version,k.fid) fid"));
+ assert.ok(sql.includes("FROM scope k JOIN public.piece_required_checks"));
+ assert.ok(!sql.includes("FROM cuts CROSS JOIN k"));
+ assert.ok(!sql.includes("cuts AS (SELECT DISTINCT x->>'cut'"));
+});
 test('initial writer edge drift is refused rather than overwritten',()=>{
  const before=fixture();
  before.edges[1].kind='on_result';
