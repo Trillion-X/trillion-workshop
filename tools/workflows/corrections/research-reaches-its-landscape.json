@@ -1,0 +1,2948 @@
+{
+  "version": 1,
+  "recipe": "workflow:research-brief-and-study",
+  "why": "A named example is one dot of a landscape (Jibran, Dec 12 2026; standing_rule:a-named-example-is-one-dot-cover-the-whole-landscape). The research step checked only that five different sources were read, a handful whatever the subject. It now states the landscape (the whole, its size, how that size was counted, the person's examples as points in it, each node with what it gathered), and its checks count the different sources read against the declared size.",
+  "source_key": "research_reaches_its_landscape",
+  "steps": [
+    {
+      "step": "research",
+      "original_step_sha256": "55e38e508487f06200bcaaaf38d0ce90755484ea651c63814e961cbf6b936461",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "value_before": "Find what is current and worth knowing about the subject, beyond what the person already has: search the open web, video sites (YouTube and others, reading captions or transcripts), social posts and papers with your own search, read each page (tool:read-public-web-page reads a public page when you cannot), and include the person's own notes in their files when they bear on it. When since_briefing is given, read it first and look for what changed since. Keep only sources you actually read, each with the exact words you rely on. List any source you tried and could not read under unread, never guessing what it says.",
+          "value_after": "Before any search, name the landscape the subject sits in: what the whole is, its size and how that size was counted (search result counts, a catalogue or registry total, a list), and the examples the person named as points inside it, never the whole subject. Then read across the whole landscape and every node of it (for content: transcripts, titles, outliers, non-outliers, opposites of outliers, packaging, hooks, scripts, templates), and give each node with the number gathered from it. The different sources read must reach the size you declared (standing_rule:a-named-example-is-one-dot-cover-the-whole-landscape). Find what is current and worth knowing about the subject, beyond what the person already has: search the open web, video sites (YouTube and others, reading captions or transcripts), social posts and papers with your own search, read each page (tool:read-public-web-page reads a public page when you cannot), and include the person's own notes in their files when they bear on it. When since_briefing is given, read it first and look for what changed since. Keep only sources you actually read, each with the exact words you rely on. List any source you tried and could not read under unread, never guessing what it says."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "checks"
+          ],
+          "value_before": [
+            "At least five different sources were read"
+          ],
+          "value_after": [
+            "The answer states the landscape it covers",
+            "The brief names the whole landscape, its size, how that size was counted and its nodes",
+            "The different sources read reach the landscape size the brief declared"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit"
+          ],
+          "value_before": {
+            "type": "object",
+            "required": [
+              "sources"
+            ],
+            "properties": {
+              "unread": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "url",
+                    "why"
+                  ],
+                  "properties": {
+                    "url": {
+                      "type": "string"
+                    },
+                    "why": {
+                      "type": "string",
+                      "minLength": 3
+                    }
+                  }
+                }
+              },
+              "sources": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "url",
+                    "kind",
+                    "title",
+                    "quote",
+                    "read_at"
+                  ],
+                  "properties": {
+                    "url": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "The page, video or post read"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "minLength": 2,
+                      "description": "What it is in plain words: an article, a video, a post, a paper, one of the person's own notes"
+                    },
+                    "quote": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Exact words copied from it (for a video, from its captions or transcript), so anyone can find them there"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 2
+                    },
+                    "read_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "When it was read in this run"
+                    }
+                  }
+                },
+                "minItems": 5
+              }
+            }
+          },
+          "value_after": {
+            "type": "object",
+            "required": [
+              "sources",
+              "landscape"
+            ],
+            "properties": {
+              "unread": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "url",
+                    "why"
+                  ],
+                  "properties": {
+                    "url": {
+                      "type": "string"
+                    },
+                    "why": {
+                      "type": "string",
+                      "minLength": 3
+                    }
+                  }
+                }
+              },
+              "sources": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "url",
+                    "kind",
+                    "title",
+                    "quote",
+                    "read_at"
+                  ],
+                  "properties": {
+                    "url": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "The page, video or post read"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "minLength": 2,
+                      "description": "What it is in plain words: an article, a video, a post, a paper, one of the person's own notes"
+                    },
+                    "quote": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Exact words copied from it (for a video, from its captions or transcript), so anyone can find them there"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 2
+                    },
+                    "read_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "When it was read in this run"
+                    }
+                  }
+                }
+              },
+              "landscape": {
+                "type": "object",
+                "required": [
+                  "whole",
+                  "size",
+                  "size_from",
+                  "named_examples",
+                  "nodes"
+                ],
+                "properties": {
+                  "whole": {
+                    "type": "string",
+                    "minLength": 10,
+                    "description": "What the whole landscape is, in plain words"
+                  },
+                  "size": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "How many members the landscape has, as counted"
+                  },
+                  "size_from": {
+                    "type": "string",
+                    "minLength": 10,
+                    "description": "How the size was counted: the search, catalogue or list and its count"
+                  },
+                  "named_examples": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "The examples the person named, each one point inside the landscape"
+                  },
+                  "nodes": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "node",
+                        "gathered"
+                      ],
+                      "properties": {
+                        "node": {
+                          "type": "string",
+                          "minLength": 2
+                        },
+                        "gathered": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "value_before": "Find what is current and worth knowing about the subject, beyond what the person already has: search the open web, video sites (YouTube and others, reading captions or transcripts), social posts and papers with your own search, read each page (tool:read-public-web-page reads a public page when you cannot), and include the person's own notes in their files when they bear on it. When since_briefing is given, read it first and look for what changed since. Keep only sources you actually read, each with the exact words you rely on. List any source you tried and could not read under unread, never guessing what it says.",
+          "value_after": "Before any search, name the landscape the subject sits in: what the whole is, its size and how that size was counted (search result counts, a catalogue or registry total, a list), and the examples the person named as points inside it, never the whole subject. Then read across the whole landscape and every node of it (for content: transcripts, titles, outliers, non-outliers, opposites of outliers, packaging, hooks, scripts, templates), and give each node with the number gathered from it. The different sources read must reach the size you declared (standing_rule:a-named-example-is-one-dot-cover-the-whole-landscape). Find what is current and worth knowing about the subject, beyond what the person already has: search the open web, video sites (YouTube and others, reading captions or transcripts), social posts and papers with your own search, read each page (tool:read-public-web-page reads a public page when you cannot), and include the person's own notes in their files when they bear on it. When since_briefing is given, read it first and look for what changed since. Keep only sources you actually read, each with the exact words you rely on. List any source you tried and could not read under unread, never guessing what it says."
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "checks"
+          ],
+          "value_before": [
+            {
+              "kind": "distinct-at-least",
+              "path": [
+                "this",
+                "sources",
+                "*",
+                "url"
+              ],
+              "says": "At least five different sources were read",
+              "count": 5
+            }
+          ],
+          "value_after": [
+            {
+              "kind": "fields-present",
+              "path": [
+                "this"
+              ],
+              "fields": [
+                "landscape"
+              ],
+              "says": "The answer states the landscape it covers"
+            },
+            {
+              "kind": "fields-present",
+              "path": [
+                "this",
+                "landscape"
+              ],
+              "fields": [
+                "whole",
+                "size",
+                "size_from",
+                "nodes"
+              ],
+              "says": "The brief names the whole landscape, its size, how that size was counted and its nodes"
+            },
+            {
+              "kind": "distinct-reach-the-number-at",
+              "path": [
+                "this",
+                "sources",
+                "*",
+                "url"
+              ],
+              "of": [
+                "this",
+                "landscape",
+                "size"
+              ],
+              "says": "The different sources read reach the landscape size the brief declared"
+            }
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "submit"
+          ],
+          "value_before": {
+            "type": "object",
+            "required": [
+              "sources"
+            ],
+            "properties": {
+              "unread": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "url",
+                    "why"
+                  ],
+                  "properties": {
+                    "url": {
+                      "type": "string"
+                    },
+                    "why": {
+                      "type": "string",
+                      "minLength": 3
+                    }
+                  }
+                }
+              },
+              "sources": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "url",
+                    "kind",
+                    "title",
+                    "quote",
+                    "read_at"
+                  ],
+                  "properties": {
+                    "url": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "The page, video or post read"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "minLength": 2,
+                      "description": "What it is in plain words: an article, a video, a post, a paper, one of the person's own notes"
+                    },
+                    "quote": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Exact words copied from it (for a video, from its captions or transcript), so anyone can find them there"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 2
+                    },
+                    "read_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "When it was read in this run"
+                    }
+                  }
+                },
+                "minItems": 5
+              }
+            }
+          },
+          "value_after": {
+            "type": "object",
+            "required": [
+              "sources",
+              "landscape"
+            ],
+            "properties": {
+              "unread": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "url",
+                    "why"
+                  ],
+                  "properties": {
+                    "url": {
+                      "type": "string"
+                    },
+                    "why": {
+                      "type": "string",
+                      "minLength": 3
+                    }
+                  }
+                }
+              },
+              "sources": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "url",
+                    "kind",
+                    "title",
+                    "quote",
+                    "read_at"
+                  ],
+                  "properties": {
+                    "url": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "The page, video or post read"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "minLength": 2,
+                      "description": "What it is in plain words: an article, a video, a post, a paper, one of the person's own notes"
+                    },
+                    "quote": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Exact words copied from it (for a video, from its captions or transcript), so anyone can find them there"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 2
+                    },
+                    "read_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "When it was read in this run"
+                    }
+                  }
+                }
+              },
+              "landscape": {
+                "type": "object",
+                "required": [
+                  "whole",
+                  "size",
+                  "size_from",
+                  "named_examples",
+                  "nodes"
+                ],
+                "properties": {
+                  "whole": {
+                    "type": "string",
+                    "minLength": 10,
+                    "description": "What the whole landscape is, in plain words"
+                  },
+                  "size": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "How many members the landscape has, as counted"
+                  },
+                  "size_from": {
+                    "type": "string",
+                    "minLength": 10,
+                    "description": "How the size was counted: the search, catalogue or list and its count"
+                  },
+                  "named_examples": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "The examples the person named, each one point inside the landscape"
+                  },
+                  "nodes": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "node",
+                        "gathered"
+                      ],
+                      "properties": {
+                        "node": {
+                          "type": "string",
+                          "minLength": 2
+                        },
+                        "gathered": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "corrected_step_sha256": "c6cc57af1d41744aacd741b514f7d1ab2971af30b73309896a2ed9b68cf1293e"
+    },
+    {
+      "step": "research#checks",
+      "original_step_sha256": "7ab127ee3d4f28f633e9094e0ba9b74f1e75cf3c0c6e1da31bfb1b9652de217a",
+      "changes": [
+        {
+          "path": [
+            "config"
+          ],
+          "value_before": {
+            "value": {
+              "held": [
+                {
+                  "take": "all",
+                  "$kind": "binding",
+                  "values": [
+                    "steps",
+                    "research",
+                    "sources",
+                    "*",
+                    "url"
+                  ],
+                  "transform": [
+                    {
+                      "op": "op:core.map_to_nodes",
+                      "args": {
+                        "item_var": "$v",
+                        "template": {
+                          "$kind": "binding",
+                          "select": {
+                            "key": "$v",
+                            "from": "vars"
+                          },
+                          "transform": [
+                            {
+                              "op": "op:core.type_of"
+                            },
+                            {
+                              "op": "op:core.equals",
+                              "args": {
+                                "value": "string"
+                              }
+                            },
+                            {
+                              "op": "op:core.if",
+                              "args": {
+                                "else": {
+                                  "$kind": "binding",
+                                  "select": {
+                                    "key": "$v",
+                                    "from": "vars"
+                                  }
+                                },
+                                "then": {
+                                  "$kind": "binding",
+                                  "select": {
+                                    "key": "$v",
+                                    "from": "vars"
+                                  },
+                                  "transform": [
+                                    {
+                                      "op": "op:core.to_string"
+                                    },
+                                    {
+                                      "op": "op:core.trim"
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "op": "op:core.array_unique"
+                    },
+                    {
+                      "op": "op:core.array_length"
+                    },
+                    {
+                      "op": "op:core.ge",
+                      "args": {
+                        "value": 5
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "value_after": {
+            "value": {
+              "held": [
+                {
+                  "$kind": "binding",
+                  "values": [
+                    "steps",
+                    "research"
+                  ],
+                  "take": "all",
+                  "transform": [
+                    {
+                      "op": "op:core.filter_where",
+                      "args": {
+                        "predicate": [
+                          {
+                            "op": "op:core.coalesce",
+                            "args": {
+                              "values": [
+                                {
+                                  "$kind": "binding",
+                                  "select": {
+                                    "from": "literal",
+                                    "value": [
+                                      "landscape"
+                                    ]
+                                  },
+                                  "transform": [
+                                    {
+                                      "op": "op:core.array_count_if",
+                                      "args": {
+                                        "item_var": "$field",
+                                        "where": [
+                                          {
+                                            "op": "op:core.coalesce",
+                                            "args": {
+                                              "values": [
+                                                {
+                                                  "$kind": "binding",
+                                                  "select": {
+                                                    "from": "vars",
+                                                    "key": "$item"
+                                                  },
+                                                  "transform": [
+                                                    {
+                                                      "op": "op:core.get_path",
+                                                      "args": {
+                                                        "path": {
+                                                          "$kind": "binding",
+                                                          "select": {
+                                                            "from": "vars",
+                                                            "key": "$field"
+                                                          }
+                                                        }
+                                                      }
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          },
+                                          {
+                                            "op": "op:core.is_empty"
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "op": "op:core.ge",
+                            "args": {
+                              "value": 1
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "op": "op:core.take",
+                      "args": {
+                        "count": 8
+                      }
+                    },
+                    {
+                      "op": "op:core.array_length"
+                    },
+                    {
+                      "op": "op:core.eq",
+                      "args": {
+                        "value": 0
+                      }
+                    }
+                  ]
+                },
+                {
+                  "$kind": "binding",
+                  "values": [
+                    "steps",
+                    "research",
+                    "landscape"
+                  ],
+                  "take": "all",
+                  "transform": [
+                    {
+                      "op": "op:core.filter_where",
+                      "args": {
+                        "predicate": [
+                          {
+                            "op": "op:core.coalesce",
+                            "args": {
+                              "values": [
+                                {
+                                  "$kind": "binding",
+                                  "select": {
+                                    "from": "literal",
+                                    "value": [
+                                      "whole",
+                                      "size",
+                                      "size_from",
+                                      "nodes"
+                                    ]
+                                  },
+                                  "transform": [
+                                    {
+                                      "op": "op:core.array_count_if",
+                                      "args": {
+                                        "item_var": "$field",
+                                        "where": [
+                                          {
+                                            "op": "op:core.coalesce",
+                                            "args": {
+                                              "values": [
+                                                {
+                                                  "$kind": "binding",
+                                                  "select": {
+                                                    "from": "vars",
+                                                    "key": "$item"
+                                                  },
+                                                  "transform": [
+                                                    {
+                                                      "op": "op:core.get_path",
+                                                      "args": {
+                                                        "path": {
+                                                          "$kind": "binding",
+                                                          "select": {
+                                                            "from": "vars",
+                                                            "key": "$field"
+                                                          }
+                                                        }
+                                                      }
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          },
+                                          {
+                                            "op": "op:core.is_empty"
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "op": "op:core.ge",
+                            "args": {
+                              "value": 1
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "op": "op:core.take",
+                      "args": {
+                        "count": 8
+                      }
+                    },
+                    {
+                      "op": "op:core.array_length"
+                    },
+                    {
+                      "op": "op:core.eq",
+                      "args": {
+                        "value": 0
+                      }
+                    }
+                  ]
+                },
+                {
+                  "$kind": "binding",
+                  "values": [
+                    "steps",
+                    "research",
+                    "sources",
+                    "*",
+                    "url"
+                  ],
+                  "take": "all",
+                  "transform": [
+                    {
+                      "op": "op:core.map_to_nodes",
+                      "args": {
+                        "item_var": "$v",
+                        "template": {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "vars",
+                            "key": "$v"
+                          },
+                          "transform": [
+                            {
+                              "op": "op:core.type_of"
+                            },
+                            {
+                              "op": "op:core.equals",
+                              "args": {
+                                "value": "string"
+                              }
+                            },
+                            {
+                              "op": "op:core.if",
+                              "args": {
+                                "then": {
+                                  "$kind": "binding",
+                                  "select": {
+                                    "from": "vars",
+                                    "key": "$v"
+                                  },
+                                  "transform": [
+                                    {
+                                      "op": "op:core.to_string"
+                                    },
+                                    {
+                                      "op": "op:core.trim"
+                                    }
+                                  ]
+                                },
+                                "else": {
+                                  "$kind": "binding",
+                                  "select": {
+                                    "from": "vars",
+                                    "key": "$v"
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "op": "op:core.array_unique"
+                    },
+                    {
+                      "op": "op:core.array_length"
+                    },
+                    {
+                      "op": "op:core.ge",
+                      "args": {
+                        "value": {
+                          "$kind": "binding",
+                          "values": [
+                            "steps",
+                            "research",
+                            "landscape",
+                            "size"
+                          ],
+                          "take": "all",
+                          "transform": [
+                            {
+                              "op": "op:core.first"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "corrected_step_sha256": "743cd92f2a301866f4602e4cd450f3e92d0267d0d573b631da1f8265a97d8070"
+    },
+    {
+      "step": "research#wrong",
+      "original_step_sha256": "41180f219b2d9826b6592f732255ec2cde791b8b90e2d5e366cfe793c949fc7b",
+      "changes": [
+        {
+          "path": [
+            "config"
+          ],
+          "value_before": {
+            "value": {
+              "problems": [
+                {
+                  "held": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "research#checks",
+                      "from": "steps",
+                      "path": "output.held.0"
+                    }
+                  },
+                  "says": "At least five different sources were read",
+                  "wrong": {
+                    "take": "all",
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "research",
+                      "sources",
+                      "*",
+                      "url"
+                    ],
+                    "transform": [
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$v",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.type_of"
+                              },
+                              {
+                                "op": "op:core.equals",
+                                "args": {
+                                  "value": "string"
+                                }
+                              },
+                              {
+                                "op": "op:core.if",
+                                "args": {
+                                  "else": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    }
+                                  },
+                                  "then": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.to_string"
+                                      },
+                                      {
+                                        "op": "op:core.trim"
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "op": "op:core.array_unique"
+                      },
+                      {
+                        "op": "op:core.take",
+                        "args": {
+                          "count": 8
+                        }
+                      },
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$value",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$value",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.stringify",
+                                "args": {
+                                  "format": "json"
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          "value_after": {
+            "value": {
+              "problems": [
+                {
+                  "says": "The answer states the landscape it covers",
+                  "held": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "steps",
+                      "key": "research#checks",
+                      "path": "output.held.0"
+                    }
+                  },
+                  "wrong": {
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "research"
+                    ],
+                    "take": "all",
+                    "transform": [
+                      {
+                        "op": "op:core.filter_where",
+                        "args": {
+                          "predicate": [
+                            {
+                              "op": "op:core.coalesce",
+                              "args": {
+                                "values": [
+                                  {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "literal",
+                                      "value": [
+                                        "landscape"
+                                      ]
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.array_count_if",
+                                        "args": {
+                                          "item_var": "$field",
+                                          "where": [
+                                            {
+                                              "op": "op:core.coalesce",
+                                              "args": {
+                                                "values": [
+                                                  {
+                                                    "$kind": "binding",
+                                                    "select": {
+                                                      "from": "vars",
+                                                      "key": "$item"
+                                                    },
+                                                    "transform": [
+                                                      {
+                                                        "op": "op:core.get_path",
+                                                        "args": {
+                                                          "path": {
+                                                            "$kind": "binding",
+                                                            "select": {
+                                                              "from": "vars",
+                                                              "key": "$field"
+                                                            }
+                                                          }
+                                                        }
+                                                      }
+                                                    ]
+                                                  }
+                                                ]
+                                              }
+                                            },
+                                            {
+                                              "op": "op:core.is_empty"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "op": "op:core.ge",
+                              "args": {
+                                "value": 1
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "op": "op:core.take",
+                        "args": {
+                          "count": 8
+                        }
+                      },
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$value",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "from": "vars",
+                              "key": "$value"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.stringify",
+                                "args": {
+                                  "format": "json"
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "says": "The brief names the whole landscape, its size, how that size was counted and its nodes",
+                  "held": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "steps",
+                      "key": "research#checks",
+                      "path": "output.held.1"
+                    }
+                  },
+                  "wrong": {
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "research",
+                      "landscape"
+                    ],
+                    "take": "all",
+                    "transform": [
+                      {
+                        "op": "op:core.filter_where",
+                        "args": {
+                          "predicate": [
+                            {
+                              "op": "op:core.coalesce",
+                              "args": {
+                                "values": [
+                                  {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "literal",
+                                      "value": [
+                                        "whole",
+                                        "size",
+                                        "size_from",
+                                        "nodes"
+                                      ]
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.array_count_if",
+                                        "args": {
+                                          "item_var": "$field",
+                                          "where": [
+                                            {
+                                              "op": "op:core.coalesce",
+                                              "args": {
+                                                "values": [
+                                                  {
+                                                    "$kind": "binding",
+                                                    "select": {
+                                                      "from": "vars",
+                                                      "key": "$item"
+                                                    },
+                                                    "transform": [
+                                                      {
+                                                        "op": "op:core.get_path",
+                                                        "args": {
+                                                          "path": {
+                                                            "$kind": "binding",
+                                                            "select": {
+                                                              "from": "vars",
+                                                              "key": "$field"
+                                                            }
+                                                          }
+                                                        }
+                                                      }
+                                                    ]
+                                                  }
+                                                ]
+                                              }
+                                            },
+                                            {
+                                              "op": "op:core.is_empty"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "op": "op:core.ge",
+                              "args": {
+                                "value": 1
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "op": "op:core.take",
+                        "args": {
+                          "count": 8
+                        }
+                      },
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$value",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "from": "vars",
+                              "key": "$value"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.stringify",
+                                "args": {
+                                  "format": "json"
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "says": "The different sources read reach the landscape size the brief declared",
+                  "held": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "steps",
+                      "key": "research#checks",
+                      "path": "output.held.2"
+                    }
+                  },
+                  "wrong": {
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "research",
+                      "landscape",
+                      "size"
+                    ],
+                    "take": "all",
+                    "transform": [
+                      {
+                        "op": "op:core.take",
+                        "args": {
+                          "count": 1
+                        }
+                      },
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$value",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "from": "vars",
+                              "key": "$value"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.stringify",
+                                "args": {
+                                  "format": "json"
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "corrected_step_sha256": "d67284549270ad4a90b21ab6692df70db3b47d7785ab3b2fe8d632042034a09f"
+    },
+    {
+      "step": "research#refused",
+      "original_step_sha256": "fe78de6fe76e9e37b7f72776dc52747c3940469840b52f72b52b5ecd827c21c3",
+      "changes": [
+        {
+          "path": [
+            "config"
+          ],
+          "value_before": {
+            "error": {
+              "$kind": "binding",
+              "select": {
+                "key": "research#wrong",
+                "from": "steps",
+                "path": "output.problems"
+              },
+              "transform": [
+                {
+                  "op": "op:core.filter_where",
+                  "args": {
+                    "predicate": [
+                      {
+                        "op": "op:core.get_path",
+                        "args": {
+                          "path": "held"
+                        }
+                      },
+                      {
+                        "op": "op:core.not"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "op": "op:core.map_to_nodes",
+                  "args": {
+                    "template": {
+                      "$kind": "binding",
+                      "select": {
+                        "key": "$item",
+                        "from": "vars"
+                      },
+                      "transform": [
+                        {
+                          "op": "op:core.concat",
+                          "args": {
+                            "values": [
+                              {
+                                "$kind": "binding",
+                                "select": {
+                                  "key": "$item",
+                                  "from": "vars",
+                                  "path": "says"
+                                }
+                              },
+                              " (",
+                              {
+                                "$kind": "binding",
+                                "select": {
+                                  "key": "$item",
+                                  "from": "vars",
+                                  "path": "wrong"
+                                },
+                                "transform": [
+                                  {
+                                    "op": "op:core.join",
+                                    "args": {
+                                      "delimiter": "; "
+                                    }
+                                  }
+                                ]
+                              },
+                              ")"
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "op": "op:core.join",
+                  "args": {
+                    "delimiter": "; "
+                  }
+                }
+              ]
+            }
+          },
+          "value_after": {
+            "error": {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "research#wrong",
+                "path": "output.problems"
+              },
+              "transform": [
+                {
+                  "op": "op:core.filter_where",
+                  "args": {
+                    "predicate": [
+                      {
+                        "op": "op:core.get_path",
+                        "args": {
+                          "path": "held"
+                        }
+                      },
+                      {
+                        "op": "op:core.not"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "op": "op:core.map_to_nodes",
+                  "args": {
+                    "template": {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "vars",
+                        "key": "$item"
+                      },
+                      "transform": [
+                        {
+                          "op": "op:core.concat",
+                          "args": {
+                            "values": [
+                              {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$item",
+                                  "path": "says"
+                                }
+                              },
+                              " (",
+                              {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$item",
+                                  "path": "wrong"
+                                },
+                                "transform": [
+                                  {
+                                    "op": "op:core.join",
+                                    "args": {
+                                      "delimiter": "; "
+                                    }
+                                  }
+                                ]
+                              },
+                              ")"
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "op": "op:core.join",
+                  "args": {
+                    "delimiter": "; "
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "corrected_step_sha256": "fe78de6fe76e9e37b7f72776dc52747c3940469840b52f72b52b5ecd827c21c3"
+    },
+    {
+      "step": "research#again",
+      "original_step_sha256": "dc2d267dfe6396e49b22b1b0952116ad3c153b436845cc01f832eabecd027129",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "value_before": "Find what is current and worth knowing about the subject, beyond what the person already has: search the open web, video sites (YouTube and others, reading captions or transcripts), social posts and papers with your own search, read each page (tool:read-public-web-page reads a public page when you cannot), and include the person's own notes in their files when they bear on it. When since_briefing is given, read it first and look for what changed since. Keep only sources you actually read, each with the exact words you rely on. List any source you tried and could not read under unread, never guessing what it says.",
+          "value_after": "Before any search, name the landscape the subject sits in: what the whole is, its size and how that size was counted (search result counts, a catalogue or registry total, a list), and the examples the person named as points inside it, never the whole subject. Then read across the whole landscape and every node of it (for content: transcripts, titles, outliers, non-outliers, opposites of outliers, packaging, hooks, scripts, templates), and give each node with the number gathered from it. The different sources read must reach the size you declared (standing_rule:a-named-example-is-one-dot-cover-the-whole-landscape). Find what is current and worth knowing about the subject, beyond what the person already has: search the open web, video sites (YouTube and others, reading captions or transcripts), social posts and papers with your own search, read each page (tool:read-public-web-page reads a public page when you cannot), and include the person's own notes in their files when they bear on it. When since_briefing is given, read it first and look for what changed since. Keep only sources you actually read, each with the exact words you rely on. List any source you tried and could not read under unread, never guessing what it says."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "checks"
+          ],
+          "value_before": [
+            "At least five different sources were read"
+          ],
+          "value_after": [
+            "The answer states the landscape it covers",
+            "The brief names the whole landscape, its size, how that size was counted and its nodes",
+            "The different sources read reach the landscape size the brief declared"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit"
+          ],
+          "value_before": {
+            "type": "object",
+            "required": [
+              "sources"
+            ],
+            "properties": {
+              "unread": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "url",
+                    "why"
+                  ],
+                  "properties": {
+                    "url": {
+                      "type": "string"
+                    },
+                    "why": {
+                      "type": "string",
+                      "minLength": 3
+                    }
+                  }
+                }
+              },
+              "sources": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "url",
+                    "kind",
+                    "title",
+                    "quote",
+                    "read_at"
+                  ],
+                  "properties": {
+                    "url": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "The page, video or post read"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "minLength": 2,
+                      "description": "What it is in plain words: an article, a video, a post, a paper, one of the person's own notes"
+                    },
+                    "quote": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Exact words copied from it (for a video, from its captions or transcript), so anyone can find them there"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 2
+                    },
+                    "read_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "When it was read in this run"
+                    }
+                  }
+                },
+                "minItems": 5
+              }
+            }
+          },
+          "value_after": {
+            "type": "object",
+            "required": [
+              "sources",
+              "landscape"
+            ],
+            "properties": {
+              "unread": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "url",
+                    "why"
+                  ],
+                  "properties": {
+                    "url": {
+                      "type": "string"
+                    },
+                    "why": {
+                      "type": "string",
+                      "minLength": 3
+                    }
+                  }
+                }
+              },
+              "sources": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "url",
+                    "kind",
+                    "title",
+                    "quote",
+                    "read_at"
+                  ],
+                  "properties": {
+                    "url": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "The page, video or post read"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "minLength": 2,
+                      "description": "What it is in plain words: an article, a video, a post, a paper, one of the person's own notes"
+                    },
+                    "quote": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Exact words copied from it (for a video, from its captions or transcript), so anyone can find them there"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 2
+                    },
+                    "read_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "When it was read in this run"
+                    }
+                  }
+                }
+              },
+              "landscape": {
+                "type": "object",
+                "required": [
+                  "whole",
+                  "size",
+                  "size_from",
+                  "named_examples",
+                  "nodes"
+                ],
+                "properties": {
+                  "whole": {
+                    "type": "string",
+                    "minLength": 10,
+                    "description": "What the whole landscape is, in plain words"
+                  },
+                  "size": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "How many members the landscape has, as counted"
+                  },
+                  "size_from": {
+                    "type": "string",
+                    "minLength": 10,
+                    "description": "How the size was counted: the search, catalogue or list and its count"
+                  },
+                  "named_examples": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "The examples the person named, each one point inside the landscape"
+                  },
+                  "nodes": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "node",
+                        "gathered"
+                      ],
+                      "properties": {
+                        "node": {
+                          "type": "string",
+                          "minLength": 2
+                        },
+                        "gathered": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "value_before": "Find what is current and worth knowing about the subject, beyond what the person already has: search the open web, video sites (YouTube and others, reading captions or transcripts), social posts and papers with your own search, read each page (tool:read-public-web-page reads a public page when you cannot), and include the person's own notes in their files when they bear on it. When since_briefing is given, read it first and look for what changed since. Keep only sources you actually read, each with the exact words you rely on. List any source you tried and could not read under unread, never guessing what it says.",
+          "value_after": "Before any search, name the landscape the subject sits in: what the whole is, its size and how that size was counted (search result counts, a catalogue or registry total, a list), and the examples the person named as points inside it, never the whole subject. Then read across the whole landscape and every node of it (for content: transcripts, titles, outliers, non-outliers, opposites of outliers, packaging, hooks, scripts, templates), and give each node with the number gathered from it. The different sources read must reach the size you declared (standing_rule:a-named-example-is-one-dot-cover-the-whole-landscape). Find what is current and worth knowing about the subject, beyond what the person already has: search the open web, video sites (YouTube and others, reading captions or transcripts), social posts and papers with your own search, read each page (tool:read-public-web-page reads a public page when you cannot), and include the person's own notes in their files when they bear on it. When since_briefing is given, read it first and look for what changed since. Keep only sources you actually read, each with the exact words you rely on. List any source you tried and could not read under unread, never guessing what it says."
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "checks"
+          ],
+          "value_before": [
+            {
+              "kind": "distinct-at-least",
+              "path": [
+                "this",
+                "sources",
+                "*",
+                "url"
+              ],
+              "says": "At least five different sources were read",
+              "count": 5
+            }
+          ],
+          "value_after": [
+            {
+              "kind": "fields-present",
+              "path": [
+                "this"
+              ],
+              "fields": [
+                "landscape"
+              ],
+              "says": "The answer states the landscape it covers"
+            },
+            {
+              "kind": "fields-present",
+              "path": [
+                "this",
+                "landscape"
+              ],
+              "fields": [
+                "whole",
+                "size",
+                "size_from",
+                "nodes"
+              ],
+              "says": "The brief names the whole landscape, its size, how that size was counted and its nodes"
+            },
+            {
+              "kind": "distinct-reach-the-number-at",
+              "path": [
+                "this",
+                "sources",
+                "*",
+                "url"
+              ],
+              "of": [
+                "this",
+                "landscape",
+                "size"
+              ],
+              "says": "The different sources read reach the landscape size the brief declared"
+            }
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "submit"
+          ],
+          "value_before": {
+            "type": "object",
+            "required": [
+              "sources"
+            ],
+            "properties": {
+              "unread": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "url",
+                    "why"
+                  ],
+                  "properties": {
+                    "url": {
+                      "type": "string"
+                    },
+                    "why": {
+                      "type": "string",
+                      "minLength": 3
+                    }
+                  }
+                }
+              },
+              "sources": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "url",
+                    "kind",
+                    "title",
+                    "quote",
+                    "read_at"
+                  ],
+                  "properties": {
+                    "url": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "The page, video or post read"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "minLength": 2,
+                      "description": "What it is in plain words: an article, a video, a post, a paper, one of the person's own notes"
+                    },
+                    "quote": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Exact words copied from it (for a video, from its captions or transcript), so anyone can find them there"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 2
+                    },
+                    "read_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "When it was read in this run"
+                    }
+                  }
+                },
+                "minItems": 5
+              }
+            }
+          },
+          "value_after": {
+            "type": "object",
+            "required": [
+              "sources",
+              "landscape"
+            ],
+            "properties": {
+              "unread": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "url",
+                    "why"
+                  ],
+                  "properties": {
+                    "url": {
+                      "type": "string"
+                    },
+                    "why": {
+                      "type": "string",
+                      "minLength": 3
+                    }
+                  }
+                }
+              },
+              "sources": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "url",
+                    "kind",
+                    "title",
+                    "quote",
+                    "read_at"
+                  ],
+                  "properties": {
+                    "url": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "The page, video or post read"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "minLength": 2,
+                      "description": "What it is in plain words: an article, a video, a post, a paper, one of the person's own notes"
+                    },
+                    "quote": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Exact words copied from it (for a video, from its captions or transcript), so anyone can find them there"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 2
+                    },
+                    "read_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "When it was read in this run"
+                    }
+                  }
+                }
+              },
+              "landscape": {
+                "type": "object",
+                "required": [
+                  "whole",
+                  "size",
+                  "size_from",
+                  "named_examples",
+                  "nodes"
+                ],
+                "properties": {
+                  "whole": {
+                    "type": "string",
+                    "minLength": 10,
+                    "description": "What the whole landscape is, in plain words"
+                  },
+                  "size": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "How many members the landscape has, as counted"
+                  },
+                  "size_from": {
+                    "type": "string",
+                    "minLength": 10,
+                    "description": "How the size was counted: the search, catalogue or list and its count"
+                  },
+                  "named_examples": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "The examples the person named, each one point inside the landscape"
+                  },
+                  "nodes": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "node",
+                        "gathered"
+                      ],
+                      "properties": {
+                        "node": {
+                          "type": "string",
+                          "minLength": 2
+                        },
+                        "gathered": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "corrected_step_sha256": "5ad5bd6ee95a4451600783a682988b7256e6c46502eb2e952fea249e76c63e13"
+    },
+    {
+      "step": "research#again#checks",
+      "original_step_sha256": "28760aecb9d40dfc5d75f7adc7e6859a911142156c2f6d6b589d59eaf73d52d9",
+      "changes": [
+        {
+          "path": [
+            "config"
+          ],
+          "value_before": {
+            "value": {
+              "held": [
+                {
+                  "take": "all",
+                  "$kind": "binding",
+                  "values": [
+                    "steps",
+                    "research#again",
+                    "sources",
+                    "*",
+                    "url"
+                  ],
+                  "transform": [
+                    {
+                      "op": "op:core.map_to_nodes",
+                      "args": {
+                        "item_var": "$v",
+                        "template": {
+                          "$kind": "binding",
+                          "select": {
+                            "key": "$v",
+                            "from": "vars"
+                          },
+                          "transform": [
+                            {
+                              "op": "op:core.type_of"
+                            },
+                            {
+                              "op": "op:core.equals",
+                              "args": {
+                                "value": "string"
+                              }
+                            },
+                            {
+                              "op": "op:core.if",
+                              "args": {
+                                "else": {
+                                  "$kind": "binding",
+                                  "select": {
+                                    "key": "$v",
+                                    "from": "vars"
+                                  }
+                                },
+                                "then": {
+                                  "$kind": "binding",
+                                  "select": {
+                                    "key": "$v",
+                                    "from": "vars"
+                                  },
+                                  "transform": [
+                                    {
+                                      "op": "op:core.to_string"
+                                    },
+                                    {
+                                      "op": "op:core.trim"
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "op": "op:core.array_unique"
+                    },
+                    {
+                      "op": "op:core.array_length"
+                    },
+                    {
+                      "op": "op:core.ge",
+                      "args": {
+                        "value": 5
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "value_after": {
+            "value": {
+              "held": [
+                {
+                  "$kind": "binding",
+                  "values": [
+                    "steps",
+                    "research#again"
+                  ],
+                  "take": "all",
+                  "transform": [
+                    {
+                      "op": "op:core.filter_where",
+                      "args": {
+                        "predicate": [
+                          {
+                            "op": "op:core.coalesce",
+                            "args": {
+                              "values": [
+                                {
+                                  "$kind": "binding",
+                                  "select": {
+                                    "from": "literal",
+                                    "value": [
+                                      "landscape"
+                                    ]
+                                  },
+                                  "transform": [
+                                    {
+                                      "op": "op:core.array_count_if",
+                                      "args": {
+                                        "item_var": "$field",
+                                        "where": [
+                                          {
+                                            "op": "op:core.coalesce",
+                                            "args": {
+                                              "values": [
+                                                {
+                                                  "$kind": "binding",
+                                                  "select": {
+                                                    "from": "vars",
+                                                    "key": "$item"
+                                                  },
+                                                  "transform": [
+                                                    {
+                                                      "op": "op:core.get_path",
+                                                      "args": {
+                                                        "path": {
+                                                          "$kind": "binding",
+                                                          "select": {
+                                                            "from": "vars",
+                                                            "key": "$field"
+                                                          }
+                                                        }
+                                                      }
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          },
+                                          {
+                                            "op": "op:core.is_empty"
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "op": "op:core.ge",
+                            "args": {
+                              "value": 1
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "op": "op:core.take",
+                      "args": {
+                        "count": 8
+                      }
+                    },
+                    {
+                      "op": "op:core.array_length"
+                    },
+                    {
+                      "op": "op:core.eq",
+                      "args": {
+                        "value": 0
+                      }
+                    }
+                  ]
+                },
+                {
+                  "$kind": "binding",
+                  "values": [
+                    "steps",
+                    "research#again",
+                    "landscape"
+                  ],
+                  "take": "all",
+                  "transform": [
+                    {
+                      "op": "op:core.filter_where",
+                      "args": {
+                        "predicate": [
+                          {
+                            "op": "op:core.coalesce",
+                            "args": {
+                              "values": [
+                                {
+                                  "$kind": "binding",
+                                  "select": {
+                                    "from": "literal",
+                                    "value": [
+                                      "whole",
+                                      "size",
+                                      "size_from",
+                                      "nodes"
+                                    ]
+                                  },
+                                  "transform": [
+                                    {
+                                      "op": "op:core.array_count_if",
+                                      "args": {
+                                        "item_var": "$field",
+                                        "where": [
+                                          {
+                                            "op": "op:core.coalesce",
+                                            "args": {
+                                              "values": [
+                                                {
+                                                  "$kind": "binding",
+                                                  "select": {
+                                                    "from": "vars",
+                                                    "key": "$item"
+                                                  },
+                                                  "transform": [
+                                                    {
+                                                      "op": "op:core.get_path",
+                                                      "args": {
+                                                        "path": {
+                                                          "$kind": "binding",
+                                                          "select": {
+                                                            "from": "vars",
+                                                            "key": "$field"
+                                                          }
+                                                        }
+                                                      }
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          },
+                                          {
+                                            "op": "op:core.is_empty"
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "op": "op:core.ge",
+                            "args": {
+                              "value": 1
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "op": "op:core.take",
+                      "args": {
+                        "count": 8
+                      }
+                    },
+                    {
+                      "op": "op:core.array_length"
+                    },
+                    {
+                      "op": "op:core.eq",
+                      "args": {
+                        "value": 0
+                      }
+                    }
+                  ]
+                },
+                {
+                  "$kind": "binding",
+                  "values": [
+                    "steps",
+                    "research#again",
+                    "sources",
+                    "*",
+                    "url"
+                  ],
+                  "take": "all",
+                  "transform": [
+                    {
+                      "op": "op:core.map_to_nodes",
+                      "args": {
+                        "item_var": "$v",
+                        "template": {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "vars",
+                            "key": "$v"
+                          },
+                          "transform": [
+                            {
+                              "op": "op:core.type_of"
+                            },
+                            {
+                              "op": "op:core.equals",
+                              "args": {
+                                "value": "string"
+                              }
+                            },
+                            {
+                              "op": "op:core.if",
+                              "args": {
+                                "then": {
+                                  "$kind": "binding",
+                                  "select": {
+                                    "from": "vars",
+                                    "key": "$v"
+                                  },
+                                  "transform": [
+                                    {
+                                      "op": "op:core.to_string"
+                                    },
+                                    {
+                                      "op": "op:core.trim"
+                                    }
+                                  ]
+                                },
+                                "else": {
+                                  "$kind": "binding",
+                                  "select": {
+                                    "from": "vars",
+                                    "key": "$v"
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "op": "op:core.array_unique"
+                    },
+                    {
+                      "op": "op:core.array_length"
+                    },
+                    {
+                      "op": "op:core.ge",
+                      "args": {
+                        "value": {
+                          "$kind": "binding",
+                          "values": [
+                            "steps",
+                            "research#again",
+                            "landscape",
+                            "size"
+                          ],
+                          "take": "all",
+                          "transform": [
+                            {
+                              "op": "op:core.first"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "corrected_step_sha256": "b5d32d80ad89cd4506408679e414496eb36f27eef44bc2443b1ef2e40b41ac2a"
+    },
+    {
+      "step": "research#again#wrong",
+      "original_step_sha256": "b1b9dd5b78bdb8dbc84602ca295f8d19f147ab031cddce3e7edef86771a9bc9e",
+      "changes": [
+        {
+          "path": [
+            "config"
+          ],
+          "value_before": {
+            "value": {
+              "problems": [
+                {
+                  "held": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "research#again#checks",
+                      "from": "steps",
+                      "path": "output.held.0"
+                    }
+                  },
+                  "says": "At least five different sources were read",
+                  "wrong": {
+                    "take": "all",
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "research#again",
+                      "sources",
+                      "*",
+                      "url"
+                    ],
+                    "transform": [
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$v",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.type_of"
+                              },
+                              {
+                                "op": "op:core.equals",
+                                "args": {
+                                  "value": "string"
+                                }
+                              },
+                              {
+                                "op": "op:core.if",
+                                "args": {
+                                  "else": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    }
+                                  },
+                                  "then": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.to_string"
+                                      },
+                                      {
+                                        "op": "op:core.trim"
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "op": "op:core.array_unique"
+                      },
+                      {
+                        "op": "op:core.take",
+                        "args": {
+                          "count": 8
+                        }
+                      },
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$value",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$value",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.stringify",
+                                "args": {
+                                  "format": "json"
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          "value_after": {
+            "value": {
+              "problems": [
+                {
+                  "says": "The answer states the landscape it covers",
+                  "held": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "steps",
+                      "key": "research#again#checks",
+                      "path": "output.held.0"
+                    }
+                  },
+                  "wrong": {
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "research#again"
+                    ],
+                    "take": "all",
+                    "transform": [
+                      {
+                        "op": "op:core.filter_where",
+                        "args": {
+                          "predicate": [
+                            {
+                              "op": "op:core.coalesce",
+                              "args": {
+                                "values": [
+                                  {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "literal",
+                                      "value": [
+                                        "landscape"
+                                      ]
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.array_count_if",
+                                        "args": {
+                                          "item_var": "$field",
+                                          "where": [
+                                            {
+                                              "op": "op:core.coalesce",
+                                              "args": {
+                                                "values": [
+                                                  {
+                                                    "$kind": "binding",
+                                                    "select": {
+                                                      "from": "vars",
+                                                      "key": "$item"
+                                                    },
+                                                    "transform": [
+                                                      {
+                                                        "op": "op:core.get_path",
+                                                        "args": {
+                                                          "path": {
+                                                            "$kind": "binding",
+                                                            "select": {
+                                                              "from": "vars",
+                                                              "key": "$field"
+                                                            }
+                                                          }
+                                                        }
+                                                      }
+                                                    ]
+                                                  }
+                                                ]
+                                              }
+                                            },
+                                            {
+                                              "op": "op:core.is_empty"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "op": "op:core.ge",
+                              "args": {
+                                "value": 1
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "op": "op:core.take",
+                        "args": {
+                          "count": 8
+                        }
+                      },
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$value",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "from": "vars",
+                              "key": "$value"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.stringify",
+                                "args": {
+                                  "format": "json"
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "says": "The brief names the whole landscape, its size, how that size was counted and its nodes",
+                  "held": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "steps",
+                      "key": "research#again#checks",
+                      "path": "output.held.1"
+                    }
+                  },
+                  "wrong": {
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "research#again",
+                      "landscape"
+                    ],
+                    "take": "all",
+                    "transform": [
+                      {
+                        "op": "op:core.filter_where",
+                        "args": {
+                          "predicate": [
+                            {
+                              "op": "op:core.coalesce",
+                              "args": {
+                                "values": [
+                                  {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "from": "literal",
+                                      "value": [
+                                        "whole",
+                                        "size",
+                                        "size_from",
+                                        "nodes"
+                                      ]
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.array_count_if",
+                                        "args": {
+                                          "item_var": "$field",
+                                          "where": [
+                                            {
+                                              "op": "op:core.coalesce",
+                                              "args": {
+                                                "values": [
+                                                  {
+                                                    "$kind": "binding",
+                                                    "select": {
+                                                      "from": "vars",
+                                                      "key": "$item"
+                                                    },
+                                                    "transform": [
+                                                      {
+                                                        "op": "op:core.get_path",
+                                                        "args": {
+                                                          "path": {
+                                                            "$kind": "binding",
+                                                            "select": {
+                                                              "from": "vars",
+                                                              "key": "$field"
+                                                            }
+                                                          }
+                                                        }
+                                                      }
+                                                    ]
+                                                  }
+                                                ]
+                                              }
+                                            },
+                                            {
+                                              "op": "op:core.is_empty"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "op": "op:core.ge",
+                              "args": {
+                                "value": 1
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "op": "op:core.take",
+                        "args": {
+                          "count": 8
+                        }
+                      },
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$value",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "from": "vars",
+                              "key": "$value"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.stringify",
+                                "args": {
+                                  "format": "json"
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "says": "The different sources read reach the landscape size the brief declared",
+                  "held": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "steps",
+                      "key": "research#again#checks",
+                      "path": "output.held.2"
+                    }
+                  },
+                  "wrong": {
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "research#again",
+                      "landscape",
+                      "size"
+                    ],
+                    "take": "all",
+                    "transform": [
+                      {
+                        "op": "op:core.take",
+                        "args": {
+                          "count": 1
+                        }
+                      },
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$value",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "from": "vars",
+                              "key": "$value"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.stringify",
+                                "args": {
+                                  "format": "json"
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "corrected_step_sha256": "f66715778491874bde82eec9a702a80564c7f1bd43649837551501ce800d1c4f"
+    },
+    {
+      "step": "research#again#refused",
+      "original_step_sha256": "c543b39da9b61e9a6f9a2d19dc64fcb2d67f808eec4cbd83db8be01ecc5b6879",
+      "changes": [
+        {
+          "path": [
+            "config"
+          ],
+          "value_before": {
+            "error": {
+              "$kind": "binding",
+              "select": {
+                "key": "research#again#wrong",
+                "from": "steps",
+                "path": "output.problems"
+              },
+              "transform": [
+                {
+                  "op": "op:core.filter_where",
+                  "args": {
+                    "predicate": [
+                      {
+                        "op": "op:core.get_path",
+                        "args": {
+                          "path": "held"
+                        }
+                      },
+                      {
+                        "op": "op:core.not"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "op": "op:core.map_to_nodes",
+                  "args": {
+                    "template": {
+                      "$kind": "binding",
+                      "select": {
+                        "key": "$item",
+                        "from": "vars"
+                      },
+                      "transform": [
+                        {
+                          "op": "op:core.concat",
+                          "args": {
+                            "values": [
+                              {
+                                "$kind": "binding",
+                                "select": {
+                                  "key": "$item",
+                                  "from": "vars",
+                                  "path": "says"
+                                }
+                              },
+                              " (",
+                              {
+                                "$kind": "binding",
+                                "select": {
+                                  "key": "$item",
+                                  "from": "vars",
+                                  "path": "wrong"
+                                },
+                                "transform": [
+                                  {
+                                    "op": "op:core.join",
+                                    "args": {
+                                      "delimiter": "; "
+                                    }
+                                  }
+                                ]
+                              },
+                              ")"
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "op": "op:core.join",
+                  "args": {
+                    "delimiter": "; "
+                  }
+                }
+              ]
+            }
+          },
+          "value_after": {
+            "error": {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "research#again#wrong",
+                "path": "output.problems"
+              },
+              "transform": [
+                {
+                  "op": "op:core.filter_where",
+                  "args": {
+                    "predicate": [
+                      {
+                        "op": "op:core.get_path",
+                        "args": {
+                          "path": "held"
+                        }
+                      },
+                      {
+                        "op": "op:core.not"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "op": "op:core.map_to_nodes",
+                  "args": {
+                    "template": {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "vars",
+                        "key": "$item"
+                      },
+                      "transform": [
+                        {
+                          "op": "op:core.concat",
+                          "args": {
+                            "values": [
+                              {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$item",
+                                  "path": "says"
+                                }
+                              },
+                              " (",
+                              {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$item",
+                                  "path": "wrong"
+                                },
+                                "transform": [
+                                  {
+                                    "op": "op:core.join",
+                                    "args": {
+                                      "delimiter": "; "
+                                    }
+                                  }
+                                ]
+                              },
+                              ")"
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "op": "op:core.join",
+                  "args": {
+                    "delimiter": "; "
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "corrected_step_sha256": "c543b39da9b61e9a6f9a2d19dc64fcb2d67f808eec4cbd83db8be01ecc5b6879"
+    }
+  ]
+}

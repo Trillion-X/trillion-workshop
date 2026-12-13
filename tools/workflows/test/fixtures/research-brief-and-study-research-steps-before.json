@@ -1,0 +1,922 @@
+{
+  "steps": [
+    {
+      "id": "research",
+      "kind": "ask",
+      "config": {
+        "name": "anyone",
+        "input": {
+          "do": "Find what is current and worth knowing about the subject, beyond what the person already has: search the open web, video sites (YouTube and others, reading captions or transcripts), social posts and papers with your own search, read each page (tool:read-public-web-page reads a public page when you cannot), and include the person's own notes in their files when they bear on it. When since_briefing is given, read it first and look for what changed since. Keep only sources you actually read, each with the exact words you rely on. List any source you tried and could not read under unread, never guessing what it says.",
+          "checks": [
+            "At least five different sources were read"
+          ],
+          "submit": {
+            "type": "object",
+            "required": [
+              "sources"
+            ],
+            "properties": {
+              "unread": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "url",
+                    "why"
+                  ],
+                  "properties": {
+                    "url": {
+                      "type": "string"
+                    },
+                    "why": {
+                      "type": "string",
+                      "minLength": 3
+                    }
+                  }
+                }
+              },
+              "sources": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "url",
+                    "kind",
+                    "title",
+                    "quote",
+                    "read_at"
+                  ],
+                  "properties": {
+                    "url": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "The page, video or post read"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "minLength": 2,
+                      "description": "What it is in plain words: an article, a video, a post, a paper, one of the person's own notes"
+                    },
+                    "quote": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Exact words copied from it (for a video, from its captions or transcript), so anyone can find them there"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 2
+                    },
+                    "read_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "When it was read in this run"
+                    }
+                  }
+                },
+                "minItems": 5
+              }
+            }
+          }
+        },
+        "context": {
+          "do": "Find what is current and worth knowing about the subject, beyond what the person already has: search the open web, video sites (YouTube and others, reading captions or transcripts), social posts and papers with your own search, read each page (tool:read-public-web-page reads a public page when you cannot), and include the person's own notes in their files when they bear on it. When since_briefing is given, read it first and look for what changed since. Keep only sources you actually read, each with the exact words you rely on. List any source you tried and could not read under unread, never guessing what it says.",
+          "flags": [
+            "public"
+          ],
+          "title": "Read what is new on the subject",
+          "checks": [
+            {
+              "kind": "distinct-at-least",
+              "path": [
+                "this",
+                "sources",
+                "*",
+                "url"
+              ],
+              "says": "At least five different sources were read",
+              "count": 5
+            }
+          ],
+          "submit": {
+            "type": "object",
+            "required": [
+              "sources"
+            ],
+            "properties": {
+              "unread": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "url",
+                    "why"
+                  ],
+                  "properties": {
+                    "url": {
+                      "type": "string"
+                    },
+                    "why": {
+                      "type": "string",
+                      "minLength": 3
+                    }
+                  }
+                }
+              },
+              "sources": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "url",
+                    "kind",
+                    "title",
+                    "quote",
+                    "read_at"
+                  ],
+                  "properties": {
+                    "url": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "The page, video or post read"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "minLength": 2,
+                      "description": "What it is in plain words: an article, a video, a post, a paper, one of the person's own notes"
+                    },
+                    "quote": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Exact words copied from it (for a video, from its captions or transcript), so anyone can find them there"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 2
+                    },
+                    "read_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "When it was read in this run"
+                    }
+                  }
+                },
+                "minItems": 5
+              }
+            }
+          },
+          "step_id": "research"
+        }
+      }
+    },
+    {
+      "id": "research#checks",
+      "kind": "return",
+      "config": {
+        "value": {
+          "held": [
+            {
+              "take": "all",
+              "$kind": "binding",
+              "values": [
+                "steps",
+                "research",
+                "sources",
+                "*",
+                "url"
+              ],
+              "transform": [
+                {
+                  "op": "op:core.map_to_nodes",
+                  "args": {
+                    "item_var": "$v",
+                    "template": {
+                      "$kind": "binding",
+                      "select": {
+                        "key": "$v",
+                        "from": "vars"
+                      },
+                      "transform": [
+                        {
+                          "op": "op:core.type_of"
+                        },
+                        {
+                          "op": "op:core.equals",
+                          "args": {
+                            "value": "string"
+                          }
+                        },
+                        {
+                          "op": "op:core.if",
+                          "args": {
+                            "else": {
+                              "$kind": "binding",
+                              "select": {
+                                "key": "$v",
+                                "from": "vars"
+                              }
+                            },
+                            "then": {
+                              "$kind": "binding",
+                              "select": {
+                                "key": "$v",
+                                "from": "vars"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.to_string"
+                                },
+                                {
+                                  "op": "op:core.trim"
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "op": "op:core.array_unique"
+                },
+                {
+                  "op": "op:core.array_length"
+                },
+                {
+                  "op": "op:core.ge",
+                  "args": {
+                    "value": 5
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "research#wrong",
+      "kind": "return",
+      "config": {
+        "value": {
+          "problems": [
+            {
+              "held": {
+                "$kind": "binding",
+                "select": {
+                  "key": "research#checks",
+                  "from": "steps",
+                  "path": "output.held.0"
+                }
+              },
+              "says": "At least five different sources were read",
+              "wrong": {
+                "take": "all",
+                "$kind": "binding",
+                "values": [
+                  "steps",
+                  "research",
+                  "sources",
+                  "*",
+                  "url"
+                ],
+                "transform": [
+                  {
+                    "op": "op:core.map_to_nodes",
+                    "args": {
+                      "item_var": "$v",
+                      "template": {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "$v",
+                          "from": "vars"
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.type_of"
+                          },
+                          {
+                            "op": "op:core.equals",
+                            "args": {
+                              "value": "string"
+                            }
+                          },
+                          {
+                            "op": "op:core.if",
+                            "args": {
+                              "else": {
+                                "$kind": "binding",
+                                "select": {
+                                  "key": "$v",
+                                  "from": "vars"
+                                }
+                              },
+                              "then": {
+                                "$kind": "binding",
+                                "select": {
+                                  "key": "$v",
+                                  "from": "vars"
+                                },
+                                "transform": [
+                                  {
+                                    "op": "op:core.to_string"
+                                  },
+                                  {
+                                    "op": "op:core.trim"
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "op": "op:core.array_unique"
+                  },
+                  {
+                    "op": "op:core.take",
+                    "args": {
+                      "count": 8
+                    }
+                  },
+                  {
+                    "op": "op:core.map_to_nodes",
+                    "args": {
+                      "item_var": "$value",
+                      "template": {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "$value",
+                          "from": "vars"
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.stringify",
+                            "args": {
+                              "format": "json"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "research#refused",
+      "kind": "fail",
+      "config": {
+        "error": {
+          "$kind": "binding",
+          "select": {
+            "key": "research#wrong",
+            "from": "steps",
+            "path": "output.problems"
+          },
+          "transform": [
+            {
+              "op": "op:core.filter_where",
+              "args": {
+                "predicate": [
+                  {
+                    "op": "op:core.get_path",
+                    "args": {
+                      "path": "held"
+                    }
+                  },
+                  {
+                    "op": "op:core.not"
+                  }
+                ]
+              }
+            },
+            {
+              "op": "op:core.map_to_nodes",
+              "args": {
+                "template": {
+                  "$kind": "binding",
+                  "select": {
+                    "key": "$item",
+                    "from": "vars"
+                  },
+                  "transform": [
+                    {
+                      "op": "op:core.concat",
+                      "args": {
+                        "values": [
+                          {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$item",
+                              "from": "vars",
+                              "path": "says"
+                            }
+                          },
+                          " (",
+                          {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$item",
+                              "from": "vars",
+                              "path": "wrong"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.join",
+                                "args": {
+                                  "delimiter": "; "
+                                }
+                              }
+                            ]
+                          },
+                          ")"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "op": "op:core.join",
+              "args": {
+                "delimiter": "; "
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "research#again",
+      "kind": "ask",
+      "config": {
+        "name": "anyone",
+        "input": {
+          "do": "Find what is current and worth knowing about the subject, beyond what the person already has: search the open web, video sites (YouTube and others, reading captions or transcripts), social posts and papers with your own search, read each page (tool:read-public-web-page reads a public page when you cannot), and include the person's own notes in their files when they bear on it. When since_briefing is given, read it first and look for what changed since. Keep only sources you actually read, each with the exact words you rely on. List any source you tried and could not read under unread, never guessing what it says.",
+          "checks": [
+            "At least five different sources were read"
+          ],
+          "submit": {
+            "type": "object",
+            "required": [
+              "sources"
+            ],
+            "properties": {
+              "unread": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "url",
+                    "why"
+                  ],
+                  "properties": {
+                    "url": {
+                      "type": "string"
+                    },
+                    "why": {
+                      "type": "string",
+                      "minLength": 3
+                    }
+                  }
+                }
+              },
+              "sources": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "url",
+                    "kind",
+                    "title",
+                    "quote",
+                    "read_at"
+                  ],
+                  "properties": {
+                    "url": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "The page, video or post read"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "minLength": 2,
+                      "description": "What it is in plain words: an article, a video, a post, a paper, one of the person's own notes"
+                    },
+                    "quote": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Exact words copied from it (for a video, from its captions or transcript), so anyone can find them there"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 2
+                    },
+                    "read_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "When it was read in this run"
+                    }
+                  }
+                },
+                "minItems": 5
+              }
+            }
+          },
+          "refused": {
+            "$kind": "binding",
+            "select": {
+              "key": "research#wrong",
+              "from": "steps",
+              "path": "output.problems"
+            }
+          }
+        },
+        "context": {
+          "do": "Find what is current and worth knowing about the subject, beyond what the person already has: search the open web, video sites (YouTube and others, reading captions or transcripts), social posts and papers with your own search, read each page (tool:read-public-web-page reads a public page when you cannot), and include the person's own notes in their files when they bear on it. When since_briefing is given, read it first and look for what changed since. Keep only sources you actually read, each with the exact words you rely on. List any source you tried and could not read under unread, never guessing what it says.",
+          "flags": [
+            "public"
+          ],
+          "title": "Read what is new on the subject: correct the answer the checks refused",
+          "checks": [
+            {
+              "kind": "distinct-at-least",
+              "path": [
+                "this",
+                "sources",
+                "*",
+                "url"
+              ],
+              "says": "At least five different sources were read",
+              "count": 5
+            }
+          ],
+          "submit": {
+            "type": "object",
+            "required": [
+              "sources"
+            ],
+            "properties": {
+              "unread": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "url",
+                    "why"
+                  ],
+                  "properties": {
+                    "url": {
+                      "type": "string"
+                    },
+                    "why": {
+                      "type": "string",
+                      "minLength": 3
+                    }
+                  }
+                }
+              },
+              "sources": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "url",
+                    "kind",
+                    "title",
+                    "quote",
+                    "read_at"
+                  ],
+                  "properties": {
+                    "url": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "The page, video or post read"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "minLength": 2,
+                      "description": "What it is in plain words: an article, a video, a post, a paper, one of the person's own notes"
+                    },
+                    "quote": {
+                      "type": "string",
+                      "minLength": 20,
+                      "description": "Exact words copied from it (for a video, from its captions or transcript), so anyone can find them there"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 2
+                    },
+                    "read_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "When it was read in this run"
+                    }
+                  }
+                },
+                "minItems": 5
+              }
+            }
+          },
+          "step_id": "research#again",
+          "corrects": "research"
+        }
+      }
+    },
+    {
+      "id": "research#again#checks",
+      "kind": "return",
+      "config": {
+        "value": {
+          "held": [
+            {
+              "take": "all",
+              "$kind": "binding",
+              "values": [
+                "steps",
+                "research#again",
+                "sources",
+                "*",
+                "url"
+              ],
+              "transform": [
+                {
+                  "op": "op:core.map_to_nodes",
+                  "args": {
+                    "item_var": "$v",
+                    "template": {
+                      "$kind": "binding",
+                      "select": {
+                        "key": "$v",
+                        "from": "vars"
+                      },
+                      "transform": [
+                        {
+                          "op": "op:core.type_of"
+                        },
+                        {
+                          "op": "op:core.equals",
+                          "args": {
+                            "value": "string"
+                          }
+                        },
+                        {
+                          "op": "op:core.if",
+                          "args": {
+                            "else": {
+                              "$kind": "binding",
+                              "select": {
+                                "key": "$v",
+                                "from": "vars"
+                              }
+                            },
+                            "then": {
+                              "$kind": "binding",
+                              "select": {
+                                "key": "$v",
+                                "from": "vars"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.to_string"
+                                },
+                                {
+                                  "op": "op:core.trim"
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "op": "op:core.array_unique"
+                },
+                {
+                  "op": "op:core.array_length"
+                },
+                {
+                  "op": "op:core.ge",
+                  "args": {
+                    "value": 5
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "research#again#wrong",
+      "kind": "return",
+      "config": {
+        "value": {
+          "problems": [
+            {
+              "held": {
+                "$kind": "binding",
+                "select": {
+                  "key": "research#again#checks",
+                  "from": "steps",
+                  "path": "output.held.0"
+                }
+              },
+              "says": "At least five different sources were read",
+              "wrong": {
+                "take": "all",
+                "$kind": "binding",
+                "values": [
+                  "steps",
+                  "research#again",
+                  "sources",
+                  "*",
+                  "url"
+                ],
+                "transform": [
+                  {
+                    "op": "op:core.map_to_nodes",
+                    "args": {
+                      "item_var": "$v",
+                      "template": {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "$v",
+                          "from": "vars"
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.type_of"
+                          },
+                          {
+                            "op": "op:core.equals",
+                            "args": {
+                              "value": "string"
+                            }
+                          },
+                          {
+                            "op": "op:core.if",
+                            "args": {
+                              "else": {
+                                "$kind": "binding",
+                                "select": {
+                                  "key": "$v",
+                                  "from": "vars"
+                                }
+                              },
+                              "then": {
+                                "$kind": "binding",
+                                "select": {
+                                  "key": "$v",
+                                  "from": "vars"
+                                },
+                                "transform": [
+                                  {
+                                    "op": "op:core.to_string"
+                                  },
+                                  {
+                                    "op": "op:core.trim"
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "op": "op:core.array_unique"
+                  },
+                  {
+                    "op": "op:core.take",
+                    "args": {
+                      "count": 8
+                    }
+                  },
+                  {
+                    "op": "op:core.map_to_nodes",
+                    "args": {
+                      "item_var": "$value",
+                      "template": {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "$value",
+                          "from": "vars"
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.stringify",
+                            "args": {
+                              "format": "json"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "research#again#refused",
+      "kind": "fail",
+      "config": {
+        "error": {
+          "$kind": "binding",
+          "select": {
+            "key": "research#again#wrong",
+            "from": "steps",
+            "path": "output.problems"
+          },
+          "transform": [
+            {
+              "op": "op:core.filter_where",
+              "args": {
+                "predicate": [
+                  {
+                    "op": "op:core.get_path",
+                    "args": {
+                      "path": "held"
+                    }
+                  },
+                  {
+                    "op": "op:core.not"
+                  }
+                ]
+              }
+            },
+            {
+              "op": "op:core.map_to_nodes",
+              "args": {
+                "template": {
+                  "$kind": "binding",
+                  "select": {
+                    "key": "$item",
+                    "from": "vars"
+                  },
+                  "transform": [
+                    {
+                      "op": "op:core.concat",
+                      "args": {
+                        "values": [
+                          {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$item",
+                              "from": "vars",
+                              "path": "says"
+                            }
+                          },
+                          " (",
+                          {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$item",
+                              "from": "vars",
+                              "path": "wrong"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.join",
+                                "args": {
+                                  "delimiter": "; "
+                                }
+                              }
+                            ]
+                          },
+                          ")"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "op": "op:core.join",
+              "args": {
+                "delimiter": "; "
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "edges": []
+}
