@@ -862,12 +862,13 @@ def main_picture():
     faces = Faces(models['detector'], models['recognizer'])
     match = float(asked.get('match') or 0.363)
     agreed, without = agreed_prints(faces, asked.get('agreed') or [])
-    picture = np.asarray(Image.open(asked['picture']).convert('RGB')).copy()
+    original = np.asarray(Image.open(asked['picture']).convert('RGB'))
+    picture = original.copy()  # Earlier masks must never change another face's recognition input.
     height, width = picture.shape[:2]
-    found = faces.find(picture)
+    found = faces.find(original)
     kept = blurred = 0
     for face in found:
-        if len(agreed) and float((agreed @ faces.print_of(picture, face)).max()) >= match:
+        if len(agreed) and float((agreed @ faces.print_of(original, face)).max()) >= match:
             kept += 1
             continue
         blur(picture, face[:4])

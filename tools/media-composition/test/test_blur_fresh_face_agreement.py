@@ -1,13 +1,18 @@
-"""Execute the real video face-decision block with explicit detector/embedding doubles.
+"""Execute the real video and still-picture decisions with explicit detector/embedding doubles.
 
 Real NumPy geometry and the real Pillow blur exercise pixel outcomes. This does not
 load YuNet/SFace, establish recognition accuracy, or replace person-mask coverage.
 The baseline override is for keeping the demonstrated old failure, never for a pass.
 """
 import ast
+import contextlib
+import io
 import itertools
+import json
 import os
 from pathlib import Path
+import sys
+import tempfile
 import unittest
 
 import numpy as np
@@ -503,6 +508,202 @@ class PreRecognitionFaceOverlap(unittest.TestCase):
         for box in (self.approved_box, self.unknown_box):
             x1, y1, x2, y2 = box
             self.assertTrue(np.all(np.any(image[y1:y2, x1:x2] != run.original[y1:y2, x1:x2], axis=2)))
+
+
+class PictureDecisions:
+    """Actual still caller, finder, alignment, blur and PNG I/O; only neural outputs/references are doubles."""
+    def __init__(self, detections, agreed=True, altered_embedding=(1., 0.)):
+        tree = ast.parse(SOURCE.read_text())
+        nodes = [node for node in tree.body if isinstance(node, ast.FunctionDef)
+                 and node.name in ('blur', 'main_picture')]
+        self.namespace = {'np': np, 'Image': Image, 'ImageFilter': ImageFilter,
+                          'os': os, 'json': json, 'sys': sys}
+        exec(compile(ast.Module(nodes, []), str(SOURCE), 'exec'), self.namespace)
+        self.original = np.random.default_rng(9).integers(0, 256, (84, 96, 3), dtype=np.uint8)
+        self.finder = real_finder()
+        rows = np.array([row for row, _ in detections], dtype=np.float32).reshape(-1, 15)
+        self.finder.detect = lambda rgb: rows.copy()
+        self.found = self.finder.find(self.original)
+        aligned = []
+
+        class Capture:
+            def run(self, names, inputs):
+                aligned.append(inputs['data'].copy())
+                return [np.array([[1., 0.]], dtype=np.float32)]
+
+        self.finder.recognizer = Capture()
+        pristine = {}
+        for row, embedding in detections:
+            self.finder.print_of(self.original, row)
+            key = aligned[-1].tobytes()
+            if key in pristine:
+                np.testing.assert_array_equal(pristine[key], embedding)
+            pristine[key] = embedding
+        self.calls = []
+        calls = self.calls
+
+        class ByteDependentRecognizer:
+            def run(self, names, inputs):
+                # Deliberately different output on mutated alignment bytes exposes the caller's data boundary.
+                # This is not a prediction of SFace's real response to a blurred face.
+                key = inputs['data'].tobytes()
+                calls.append({'pristine': key in pristine, 'input': inputs['data'].copy()})
+                return [np.array([pristine.get(key, altered_embedding)], dtype=np.float32)]
+
+        self.finder.recognizer = ByteDependentRecognizer()
+        self.namespace.update(Faces=lambda *_: self.finder,
+                              MODELS={'detector': 'explicit-double', 'recognizer': 'explicit-double'},
+                              agreed_prints=lambda *_: (np.array([[1., 0.]]) if agreed else np.zeros((0, 2)), []))
+        self.agreed = agreed
+
+    def run(self, **asked):
+        with tempfile.TemporaryDirectory(prefix='still-face-source-') as folder:
+            source, output = Path(folder) / 'source.png', Path(folder) / 'output.png'
+            Image.fromarray(self.original).save(source)
+            source_bytes = source.read_bytes()
+            request = {'picture': str(source), 'out': str(output),
+                       'agreed': ['explicit-reference'] if self.agreed else [], **asked}
+            previous = sys.stdin
+            printed = io.StringIO()
+            try:
+                sys.stdin = io.StringIO(json.dumps(request))
+                with contextlib.redirect_stdout(printed):
+                    self.namespace['main_picture']()
+            finally:
+                sys.stdin = previous
+            self.result = json.loads(printed.getvalue())['result']
+            self.source_unchanged = source.read_bytes() == source_bytes
+            self.output = np.asarray(Image.open(output).convert('RGB')).copy()
+        return self.output
+
+    def expected(self, unknown_boxes=(), whole=False):
+        image = self.original.copy()
+        for box in unknown_boxes:
+            self.namespace['blur'](image, box)
+        if whole:
+            self.namespace['blur'](image, [0, 0, image.shape[1], image.shape[0]])
+        return image
+
+
+class PristineStillFaceRecognition(unittest.TestCase):
+    first_box = [16, 16, 56, 56]
+
+    def assert_pristine(self, run, count):
+        self.assertEqual(len(run.calls), count)
+        self.assertTrue(all(call['pristine'] for call in run.calls),
+                        'a face was recognized from pixels changed by an earlier blur')
+        self.assertTrue(run.source_unchanged)
+        self.assertEqual((run.result['width'], run.result['height']), (96, 84))
+
+    def test_every_overlapping_unknown_face_uses_pristine_aligned_pixels(self):
+        for gap in (26, 12):
+            with self.subTest(gap=gap):
+                second = [16 + gap, 16, 56 + gap, 56]
+                run = PictureDecisions([(face_row(self.first_box, .95), [0., 1.]),
+                                        (face_row(second, .85), [0., 1.])])
+                image = run.run()
+                self.assert_pristine(run, 2)
+                self.assertEqual((run.result['faces'], run.result['kept'], run.result['blurred']), (2, 0, 2))
+                np.testing.assert_array_equal(image, run.expected([self.first_box, second]))
+                # This tail is outside the first padded mask. It cannot remain exposed after a false match.
+                self.assertTrue(np.all(np.any(image[16:56, 64:56 + gap] !=
+                                               run.original[16:56, 64:56 + gap], axis=2)))
+
+    def test_mixed_faces_keep_current_decisions_in_both_detection_and_score_orders(self):
+        for gap in (26, 12):
+            unknown_box = [16 + gap, 16, 56 + gap, 56]
+            for scores in ((.95, .85), (.85, .95), (.9, .9)):
+                rows = [(face_row(self.first_box, scores[0]), [1., 0.]),
+                        (face_row(unknown_box, scores[1]), [0., 1.])]
+                for ordered in (rows, list(reversed(rows))):
+                    with self.subTest(gap=gap, scores=scores, reversed=ordered is not rows):
+                        run = PictureDecisions(ordered)
+                        image = run.run()
+                        self.assert_pristine(run, 2)
+                        self.assertEqual((run.result['kept'], run.result['blurred']), (1, 1))
+                        np.testing.assert_array_equal(image, run.expected([unknown_box]))
+                        np.testing.assert_array_equal(image[16:56, 16:20], run.original[16:56, 16:20])
+
+    def test_an_earlier_blur_cannot_replace_a_later_positive_match_with_unknown(self):
+        for gap in (26, 12):
+            with self.subTest(gap=gap):
+                second = [16 + gap, 16, 56 + gap, 56]
+                run = PictureDecisions([(face_row(self.first_box, .95), [0., 1.]),
+                                        (face_row(second, .85), [1., 0.])], altered_embedding=(0., 1.))
+                image = run.run()
+                self.assert_pristine(run, 2)
+                self.assertEqual((run.result['kept'], run.result['blurred']), (1, 1))
+                np.testing.assert_array_equal(image, run.expected([self.first_box]))
+                np.testing.assert_array_equal(image[16:56, 64:56 + gap], run.original[16:56, 64:56 + gap])
+
+    def test_three_overlapping_faces_use_pristine_inputs_in_every_recognition_order(self):
+        faces = [(self.first_box, [0., 1.]), ([28, 16, 68, 56], [1., 0.]),
+                 ([40, 16, 80, 56], [0., 1.])]
+        for ordered in itertools.permutations(faces):
+            with self.subTest(order=[box for box, _ in ordered]):
+                detections = [(face_row(box, score), embedding)
+                              for (box, embedding), score in zip(ordered, (.95, .85, .75))]
+                run = PictureDecisions(detections)
+                image = run.run()
+                self.assert_pristine(run, 3)
+                self.assertEqual((run.result['faces'], run.result['kept'], run.result['blurred']), (3, 1, 2))
+                np.testing.assert_array_equal(image, run.expected([box for box, embedding in ordered
+                                                                   if embedding == [0., 1.]]))
+
+    def test_no_agreed_references_still_blurs_all_faces_without_recognition_calls(self):
+        boxes = [self.first_box, [28, 16, 68, 56]]
+        run = PictureDecisions([(face_row(box, score), [1., 0.])
+                                for box, score in zip(boxes, (.95, .85))], agreed=False)
+        image = run.run()
+        self.assert_pristine(run, 0)
+        self.assertEqual((run.result['agreed_faces'], run.result['kept'], run.result['blurred']), (0, 0, 2))
+        np.testing.assert_array_equal(image, run.expected(boxes))
+
+    def test_empty_and_all_agreed_pictures_keep_exact_pixels(self):
+        rows = [(face_row(self.first_box, .95), [1., 0.]),
+                (face_row([28, 16, 68, 56], .85), [1., 0.])]
+        for detections in ([], rows):
+            with self.subTest(faces=len(detections)):
+                run = PictureDecisions(detections)
+                image = run.run()
+                self.assert_pristine(run, len(detections))
+                self.assertEqual((run.result['kept'], run.result['blurred']), (len(detections), 0))
+                self.assertEqual(run.result['blurred_spans'], [])
+                np.testing.assert_array_equal(image, run.original)
+
+    def test_unknown_person_span_is_applied_after_fresh_face_decisions(self):
+        run = PictureDecisions([(face_row(self.first_box, .95), [1., 0.]),
+                                (face_row([28, 16, 68, 56], .85), [1., 0.])])
+        image = run.run(unknown_spans=[[0, 0]])
+        self.assert_pristine(run, 2)
+        self.assertEqual((run.result['kept'], run.result['blurred']), (2, 0))
+        self.assertEqual(run.result['unknown_spans'], [[0, 0]])
+        self.assertEqual(run.result['blurred_spans'], [[0, 0]])
+        np.testing.assert_array_equal(image, run.expected(whole=True))
+
+    def test_exact_duplicate_filter_keeps_existing_still_mask_and_agreement(self):
+        for embedding in ([1., 0.], [0., 1.]):
+            with self.subTest(embedding=embedding):
+                run = PictureDecisions([(face_row(self.first_box, score), embedding)
+                                        for score in (.95, .85, .7)])
+                image = run.run()
+                self.assert_pristine(run, 1)
+                self.assertEqual(run.result['faces'], 1)
+                expected_blurred = int(embedding == [0., 1.])
+                self.assertEqual((run.result['kept'], run.result['blurred']),
+                                 (1 - expected_blurred, expected_blurred))
+                np.testing.assert_array_equal(image, run.expected([self.first_box] if expected_blurred else []))
+
+    def test_below_threshold_and_nonfinite_matches_remain_unknown_in_stills(self):
+        for embedding, match in (([.362, .932], .363), ([float('nan'), 0.], .363),
+                                 ([.7, .7141428], .8)):
+            with self.subTest(embedding=embedding, match=match):
+                run = PictureDecisions([(face_row(self.first_box, .95), embedding),
+                                        (face_row([28, 16, 68, 56], .85), embedding)])
+                image = run.run(match=match)
+                self.assert_pristine(run, 2)
+                self.assertEqual((run.result['kept'], run.result['blurred']), (0, 2))
+                np.testing.assert_array_equal(image, run.expected([self.first_box, [28, 16, 68, 56]]))
 
 
 if __name__ == '__main__':
