@@ -13,13 +13,14 @@ const DAY = 86_400;
 const NOW = (1_700_000_000 + 200 * DAY) * 1000;
 
 // Videos v1 (newest) to vN, one a day older each. `views(n)` gives the views of vN.
-function world({ videos = 40, views = n => (n === 5 ? 30_000 : n === 9 ? 120_000 : n === 12 ? 24_000 : 3000), captioned = id => id !== 'v9', delayMs = 0, refuse = () => false, failWrite = () => false } = {}) {
+function world({ dated = true, videos = 40, views = n => (n === 5 ? 30_000 : n === 9 ? 120_000 : n === 12 ? 24_000 : 3000), captioned = id => id !== 'v9', delayMs = 0, refuse = () => false, failWrite = () => false } = {}) {
   const kept = new Map();
   const calls = [];
   const flight = { now: 0, most: 0, refused: 0 };
-  const lines = Array.from({ length: videos }, (_, i) => JSON.stringify({ id: `v${i + 1}`, title: `Video ${i + 1}`, description: 'd', duration: 60, view_count: views(i + 1), timestamp: 1_700_000_000 - i * DAY }));
+  const lines = Array.from({ length: videos }, (_, i) => JSON.stringify({ id: `v${i + 1}`, title: `Video ${i + 1}`, description: 'd', duration: 60, view_count: views(i + 1), ...(dated ? { timestamp: 1_700_000_000 - i * DAY } : {}) }));
   const run = async (cmd, argv) => {
     calls.push([cmd, ...argv]);
+    if (cmd === 'yt-dlp' && argv.includes('--print')) { const n = Number(/v=v(\d+)/.exec(argv.at(-1))?.[1]); return { stdout: new Date((1_700_000_000 - (n - 1) * DAY) * 1000).toISOString().slice(0, 10).replaceAll('-', '') + '\n', stderr: '', status: 0 }; }
     if (cmd === 'yt-dlp') return { stdout: argv.at(-1).endsWith('/shorts') ? '' : lines.join('\n'), stderr: '', status: 0 };
     if (cmd === 'treg') {
       const id = /v=(v\d+)/.exec(argv.join(' '))?.[1];
@@ -213,4 +214,16 @@ test('a small text is kept whole and a large one in contiguous pieces that add u
   for (const p of pieces) { assert.equal(p.offset, at); at += Buffer.from(p.content_base64, 'base64').length; }
   assert.equal(at, calls[0][1].byte_length); assert.equal(at, Buffer.byteLength(text));
   assert.equal(Buffer.concat(pieces.map(p => Buffer.from(p.content_base64, 'base64'))).toString('utf8'), text);
+});
+
+test('a flat list has views and no dates: each outlier\'s upload day is asked of its own page, so its age is recorded', async () => {
+  const w = world({ dated: false });
+  const answer = await pullInACreator({ creator: CREATOR }, w);
+  const ages = Object.fromEntries(JSON.parse(w.kept.get(answer.result.outliers_file.identity).text).outliers.map(o => [o.id, o.age_days]));
+  assert.deepEqual(ages, { v9: 208, v5: 204 });
+  const dates = w.calls.filter(([cmd, ...argv]) => cmd === 'yt-dlp' && argv.includes('--print'));
+  assert.equal(dates.length, 2, 'a date is asked for the outliers only');
+  const five = rowsOf(w, answer).find(r => r.row.id === 'record:inspiration-videos:yt-v5').row;
+  assert.equal(five.published.slice(0, 10), '2023-11-10');
+  assert.equal(JSON.parse(five.extra).outlier.age_days, 204);
 });
