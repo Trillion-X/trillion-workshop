@@ -1,0 +1,40 @@
+{
+  "_what": "One existing native-heavy-work admission for only nine new face-agreement behavior controls and one corrected actual audio-gap fixture. Reuses the already verified default Python environment without setup. It retains exact existing-check output and the real gap receipt/media. Prior a1 native failure remains recorded; this does not rerun already-passed stereo/clock/transition/preview groups and does not imply full suite, independent acceptance, installation or live production.",
+  "steps": [
+    {
+      "id": "locked-node-dependencies",
+      "run": [
+        "node",
+        "checks/capture-existing-check.mjs",
+        "tools/audio-transcription/checks/staged-input.json",
+        "install",
+        "{out}/install"
+      ],
+      "seconds": 1800
+    },
+    {
+      "id": "existing-profile-readiness",
+      "run": [
+        "node",
+        "--input-type=module",
+        "-e",
+        "import assert from 'node:assert/strict';\nimport {execFileSync} from 'node:child_process';\nimport {createHash} from 'node:crypto';\nimport {readFileSync,realpathSync,writeFileSync} from 'node:fs';\nimport {join} from 'node:path';\nimport {homedir} from 'node:os';\nimport {pythonForTests} from './test-helpers/python-environment.mjs';\nconst [checkout,commit,out]=process.argv.slice(1);\nassert.equal(realpathSync(checkout),realpathSync(process.cwd()));\nconst git=(...args)=>execFileSync('git',args,{encoding:'utf8'}).trim();\nassert.equal(realpathSync(git('rev-parse','--show-toplevel')),realpathSync(checkout));\nassert.equal(git('rev-parse','HEAD'),commit);\nconst python=pythonForTests();\nconst version=execFileSync(python,['-B','-c','import sys; print(sys.version)'],{encoding:'utf8'}).trim();\nconst owner=join(homedir(),'dev/ai-command-center/.claude/hooks/native-heavy-work.py');\nconst ownerHash=createHash('sha256').update(readFileSync(owner)).digest('hex');\nassert.equal(ownerHash,'308714c6ba5569c88b79daa3f44641b050bf3362fa947cc83186308fee745505','the reviewed existing admission owner changed');\nconst report={kind:'ws4-privacy-corrections-readiness',commit,checkout:realpathSync(checkout),python,version,admission_owner:owner,admission_owner_sha256:ownerHash,profile_setup:false,model_inference:false,production_media:false,full_repository_suite:false,groups:[{name:'fresh-face',expected_tests:9},{name:'corrected-gap',expected_tests:1}],previous_failed_gap_request:'ws4-video-targeted-a1d7400734db-20261213-a',previous_failure_preserved:true};\nwriteFileSync(join(out,'privacy-corrections-readiness.json'),JSON.stringify(report,null,2)+'\\n',{flag:'wx'});\nconsole.log(JSON.stringify(report));\n",
+        "{checkout}",
+        "{commit}",
+        "{out}"
+      ],
+      "seconds": 120
+    },
+    {
+      "id": "admitted-privacy-corrections",
+      "run": [
+        "sh",
+        "-c",
+        "set -eu\nexport MASK_AUDIO_EVIDENCE_DIR=\"$1/voice-audio-clock\"\nif /usr/bin/python3 -I -S -B \"$HOME/dev/ai-command-center/.claude/hooks/native-heavy-work.py\" --timeout-seconds 300 --admission-timeout-seconds 900 -- sh -c 'set -eu\nnode checks/capture-existing-check.mjs checks/video-privacy-corrections.json fresh-face \"$1/fresh-face\"\nnode checks/capture-existing-check.mjs checks/video-privacy-corrections.json corrected-gap \"$1/corrected-gap\"\n' ws4-privacy-correction-commands \"$1\" > \"$1/privacy-native-admission.log\" 2>&1; then\n  tail -n 40 \"$1/privacy-native-admission.log\"\nelse\n  privacy_check_status=$?\n  tail -n 40 \"$1/privacy-native-admission.log\"\n  exit \"$privacy_check_status\"\nfi\n",
+        "ws4-privacy-corrections",
+        "{out}"
+      ],
+      "seconds": 1320
+    }
+  ]
+}
