@@ -1,6 +1,7 @@
 // Actual native READ-ONLY canonical adoption preparation, plus explicitly synthetic pg_temp rollback cases.
 // This check program never invokes apply against a canonical recipe.
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
@@ -27,6 +28,8 @@ try {
   const adoption = await import('../do-work/adopt-reviewed-correction-with-backup.mjs');
   const { hash } = await import('../do-work/correct-checks-read-bindings.mjs');
   const { syntheticPostgresFixtures } = await import('./guarded-adoption-postgres-fixtures.mjs');
+  const { keptReader, sqlReader } = await import('../../run-sql-in-my-database/do-work/sql-reader.mjs');
+  const { makeHashCodeHexFromBytes } = await import('../../content-identity/read-data/identity.mjs');
   const payload = owner.readReviewedPayload(owner.requestInSource(root, requestPath, commit), root);
   assert.ok(payload.private_input);
   const admitted = adoption.admittedAdoptionSource(root, requestPath, payload.request.correction_name, commit, execFileSync, payload.private_input);
@@ -37,12 +40,58 @@ try {
   assert.equal(git(['status', '--porcelain', '--untracked-files=all', '--', ...proofFiles]), '');
   admitted.files.push(...proofFiles.map(path => ({ path, git_blob: git(['rev-parse', `${commit}:${path}`]) })));
   report.admitted_source = admitted;
+  const actualReader = sqlReader();
+  assert.ok(Array.isArray(actualReader));
+  const readerSourcePath = actualReader.find(value => isAbsolute(value) && value.endsWith('/sql_here.py'));
+  assert.ok(readerSourcePath, 'This scoped proof must use the actual inspected native reader source.');
+  const readerBytes = readFileSync(readerSourcePath);
+  const readerIdentity = makeHashCodeHexFromBytes(readerBytes);
+  assert.equal(readerIdentity, '1f:5dc80470066d5cfd210b4564167f95884bc49f91e3c58ab616cf34bafc75aa49');
+  report.configured_reader = { source: { path: readerSourcePath, real_path: realpathSync(readerSourcePath), bytes: readerBytes.length,
+    identity: readerIdentity, sha256: createHash('sha256').update(readerBytes).digest('hex') },
+    executable: { path: actualReader[0], real_path: realpathSync(actualReader[0]),
+      sha256: createHash('sha256').update(readFileSync(actualReader[0])).digest('hex') },
+    interface: '--lines', source_contract: 'commit policy rolls back and returns on first psycopg2.Error; diagnostic rollback policy uses per-statement savepoints; connections are retained in the same process' };
   const tests = spawnSync(process.execPath, ['--test', 'tools/workflows/test/adopt-reviewed-correction-with-backup.test.mjs'],
     { cwd: root, encoding: 'utf8', maxBuffer: 4 * 1024 * 1024, timeout: 30000 });
   const text = String(tests.stdout ?? '') + String(tests.stderr ?? '');
   writeFileSync(join(out, 'focused-tests.txt'), text, { flag: 'wx' });
   report.tests = { status: tests.status, signal: tests.signal, error: tests.error?.code ?? null, log_bytes: Buffer.byteLength(text) };
   assert.equal(tests.status, 0); assert.equal(tests.signal, null); assert.equal(tests.error, undefined);
+
+  // The same configured reader process retains the same database connection. Verify an actual
+  // temporary write is restored after failure, with an unchanged backend PID and a new transaction.
+  // A fresh connection whose old temporary table disappeared cannot pass this control.
+  const shared = keptReader(actualReader);
+  try {
+    const database = payload.request.database;
+    const setup = await shared({ database, statements: [
+      { sql: 'CREATE TEMP TABLE ws3_adoption_same_connection_fixture(id integer PRIMARY KEY, value text) ON COMMIT PRESERVE ROWS' },
+      { sql: "INSERT INTO pg_temp.ws3_adoption_same_connection_fixture VALUES (1,'before')" },
+      { sql: 'SELECT pg_backend_pid() AS backend_pid,txid_current()::text AS transaction_id,id,value FROM pg_temp.ws3_adoption_same_connection_fixture' },
+    ], then: 'commit' });
+    assert.equal(setup.exit_code, 0);
+    const before = setup.result.statements[2].rows[0]; assert.equal(before.value, 'before');
+    const failed = await shared({ database, statements: [
+      { sql: "UPDATE pg_temp.ws3_adoption_same_connection_fixture SET value='after' WHERE id=1 RETURNING id,value" },
+      { sql: 'SELECT 1/0 AS fail_after_actual_temporary_write' },
+      { sql: "INSERT INTO pg_temp.ws3_adoption_same_connection_fixture VALUES (2,'must not run')" },
+    ], then: 'commit' });
+    assert.equal(failed.exit_code, 1); assert.match(failed.error, /division by zero/i);
+    const reread = await shared({ database,
+      sql: 'SELECT pg_backend_pid() AS backend_pid,txid_current()::text AS transaction_id,id,value,(SELECT count(*) FROM pg_temp.ws3_adoption_same_connection_fixture) AS records FROM pg_temp.ws3_adoption_same_connection_fixture WHERE id=1' });
+    assert.equal(reread.exit_code, 0); assert.equal(reread.result.rows.length, 1);
+    const restored = reread.result.rows[0];
+    assert.equal(restored.backend_pid, before.backend_pid); assert.notEqual(restored.transaction_id, before.transaction_id);
+    assert.equal(restored.value, 'before'); assert.equal(String(restored.records), '1');
+    const cleanup = await shared({ database, sql: 'DROP TABLE pg_temp.ws3_adoption_same_connection_fixture' });
+    assert.equal(cleanup.exit_code, 0);
+    const afterCleanup = await shared({ database, sql: "SELECT to_regclass('pg_temp.ws3_adoption_same_connection_fixture')::text AS fixture" });
+    assert.equal(afterCleanup.exit_code, 0); assert.equal(afterCleanup.result.rows[0].fixture, null);
+    report.same_connection_rollback = { before, failed, restored, same_backend: true, changed_transaction: true,
+      write_restored: true, later_statement_not_executed: true, cleanup_confirmed: true };
+  } finally { await shared.close(); }
+
   const native = owner.nativeAsk();
   report.native_calls = [];
   const ask = input => {
@@ -79,9 +128,11 @@ try {
     const statements = result?.result?.statements;
     assert.ok(Array.isArray(statements));
     if (item.expected === 'pass') {
-      assert.equal(result.error, undefined);
+      assert.ok(result.error);
       assert.equal(statements.length, item.input.statements.length);
-      assert.equal(statements.at(-1).rows[0].verified_exact_receipt, 1);
+      assert.equal(statements[item.receipt_index].rows[0].verified_exact_receipt, 1);
+      assert.equal(statements.at(-1).statement, item.terminal_index);
+      assert.match(statements.at(-1).error, /division by zero/i);
     } else {
       const at = item.expected === 'claim-head-refusal' ? item.guard_index : item.expected === 'backup-refusal' ? item.backup_index : item.receipt_index;
       assert.ok(result.error); assert.equal(statements.length, at + 1, 'The actual native owner must stop at the first refusal, before any later statement.');
@@ -89,7 +140,7 @@ try {
     }
     report.temporary_postgres_cases.push({ name: item.name, expected: item.expected, passed_expected_control: true,
       statements_answered: statements.length, final_statement: statements.at(-1).statement,
-      owner_statement_reached: statements.some(s => s.statement === item.owner_index), transaction_requested: 'rollback' });
+      owner_statement_reached: statements.some(s => s.statement === item.owner_index), transaction_requested: 'commit policy with terminal refusal for rollback' });
     // Preserve every completed case even if a later fixture or transport fails.
     writeFileSync(join(out, 'temporary-postgres-cases.json'), JSON.stringify({ scope: fixtures.scope, cases: rawCases }, null, 2) + '\n');
   }
@@ -97,6 +148,8 @@ try {
     'select md5(to_jsonb(w)::text) as row_md5,kept_at::text as read_kept_at from public.workflow_recipes w where recipe=$1', [plan.summary.recipe]);
   assert.equal(final.length, 1); assert.equal(final[0].row_md5, payload.request.reviewed_head.original_row_md5);
   assert.equal(final[0].read_kept_at, plan.summary.original_read_kept_at);
+  assert.equal(makeHashCodeHexFromBytes(readFileSync(readerSourcePath)), readerIdentity);
+  report.configured_reader.source_identity_unchanged_after = true;
   report.final_original = final[0]; report.ok = true;
 } catch (error) {
   failure = error; report.error = { code: error.code ?? null, message: error.message };

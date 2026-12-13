@@ -26,21 +26,26 @@ export const STOP_ON_ERROR_PROBE = [
   { sql: 'select 1/0 as deliberate_read_only_refusal' },
   { sql: "select 'must not run after a refused transaction statement' as continuation" },
 ];
+export const TERMINAL_ROLLBACK = { sql: 'select 1/0 as deliberate_rollback_after_exact_receipt' };
 
 export function qualifyTransactionOwner(database, ask) {
-  const reply = ask({ database, statements: structuredClone(STOP_ON_ERROR_PROBE), then: 'rollback' });
+  // The actual reader's commit policy rolls back and returns immediately on an error. Its diagnostic
+  // rollback policy intentionally continues behind savepoints and must never carry this application.
+  const reply = ask({ database, statements: structuredClone(STOP_ON_ERROR_PROBE), then: 'commit' });
   const statements = reply?.result?.statements;
   if (!reply?.error || !Array.isArray(statements) || statements.length !== 1 || statements[0].statement !== 0
-      || !/division by zero/i.test(statements[0].error ?? '')
-      || (reply.result.then !== undefined && reply.result.then !== 'rollback'))
+      || !/division by zero/i.test(statements[0].error ?? ''))
     throw new Error('native_sql_owner_stop_on_first_error_not_proved');
-  return { read_only: true, transaction_end: 'rollback', expected_first_statement_refused: true,
+  return { read_only: true, native_transaction_policy: 'commit-with-rollback-on-first-error', expected_first_statement_refused: true,
     statements_answered: 1, later_statement_not_executed: true };
 }
 
 export const FULL_ORIGINAL = `select to_jsonb(r) as row_before, md5(to_jsonb(r)::text) as row_md5,
   r.kept_at::text as read_kept_at, r.source is null as source_is_sql_null,
-  t.details#>>'{take_request,signature}' as claim_signature
+  t.details#>>'{take_request,signature}' as claim_signature,
+  (select count(*)::text from public.workflow_recipe_backups b where b.recipe=r.recipe and b.reason=$3) as backup_count,
+  (select count(*)::text from public.row_changes h where h.table_name='workflow_recipes'
+     and h.op='UPDATE' and h.before=to_jsonb(r)) as history_from_original_count
 from public.workflow_recipes r join public.calendar_tasks t on t.id=$2
 where r.recipe=$1`;
 
@@ -94,6 +99,12 @@ export const ROLLBACK_RECEIPT = `select
  not exists(select 1 from public.workflow_recipe_backups where id=$4::bigint) as backup_rolled_back,
  not exists(select 1 from public.row_changes where position=$5::bigint) as history_rolled_back`;
 
+export const REFUSED_ROLLBACK_RECEIPT = `select
+ (select count(*)=1 and coalesce(bool_and(to_jsonb(w)=$2::jsonb and md5(to_jsonb(w)::text)=$3),false)
+    from public.workflow_recipes w where recipe=$1) as original_restored,
+ (select count(*)::text from public.workflow_recipe_backups where recipe=$1 and reason=$4)=$5 as backup_count_restored,
+ (select count(*)::text from public.row_changes where table_name='workflow_recipes' and op='UPDATE' and before=$2::jsonb)=$6 as history_count_restored`;
+
 export function admittedAdoptionSource(root, requestPath, name, commit, run = execFileSync, privateInput) {
   if (!privateInput) throw new Error('byte_bound_private_adoption_required');
   const source = admittedSource(root, requestPath, name, commit, run, privateInput);
@@ -114,11 +125,14 @@ export async function prepareAdoption(input, { source, ask, loadRule } = {}) {
   const transactionOwner = qualifyTransactionOwner(request.database, ask);
   const inspected = await runCorrection('inspect', request, { source, ask, loadRule });
   const rule = loadRule(request.correction_name);
+  const reason = `Reviewed correction ${request.correction_name}; private source ${source.private_input.identity}; rule ${request.rule_sha256}; source commit ${source.commit}; actor ${request.by}; task ${request.task_id}`;
   const guarded = guardedRows(request, ask, rule.recipe);
-  const originals = guarded(FULL_ORIGINAL, [rule.recipe, request.task_id]);
+  const originals = guarded(FULL_ORIGINAL, [rule.recipe, request.task_id, reason]);
   if (originals.length !== 1 || originals[0].row_md5 !== request.reviewed_head.original_row_md5
       || typeof originals[0].read_kept_at !== 'string' || !originals[0].read_kept_at
-      || !/^1f:[0-9a-f]{64}$/.test(originals[0].claim_signature ?? '')) throw new Error('complete_original_or_actual_claim_missing');
+      || !/^1f:[0-9a-f]{64}$/.test(originals[0].claim_signature ?? '')
+      || !/^\d+$/.test(originals[0].backup_count ?? '') || !/^\d+$/.test(originals[0].history_from_original_count ?? ''))
+    throw new Error('complete_original_or_actual_claim_missing');
   const original = originals[0];
   let ownerBefore = null, mutation = null, ownerAnswer = null;
   try {
@@ -157,7 +171,6 @@ export async function prepareAdoption(input, { source, ask, loadRule } = {}) {
     if (ownerAnswer?.changed !== false) throw new Error('owner_preparation_did_not_finish_or_stop');
     return { summary: { ...summary, owner_answer: ownerAnswer }, request, original, mutation: null };
   }
-  const reason = `Reviewed correction ${request.correction_name}; private source ${source.private_input.identity}; rule ${request.rule_sha256}; source commit ${source.commit}; actor ${request.by}; task ${request.task_id}`;
   const schemaParam = mutation.params[5] === null ? mutation.params[6] : mutation.params[5];
   const receiptParams = [rule.recipe, JSON.stringify(original.row_before), mutation.params[0], reason, mutation.params[1], schemaParam];
   const statements = [
@@ -183,22 +196,39 @@ export async function runAdoption(mode, input, deps, transactionEnd) {
   const plan = await prepareAdoption(input, deps);
   if (mode === 'inspect' || !plan.mutation) return { ...plan.summary, mode, confirmed: true,
     outcome: plan.mutation ? 'prepared_read_only' : 'verified_already_current' };
-  const base = { ...plan.summary, mode, read_only: false, mutation_attempted: true, transaction_end_requested: transactionEnd };
+  const base = { ...plan.summary, mode, read_only: false, mutation_attempted: true, transaction_end_requested: transactionEnd,
+    native_transaction_policy: 'commit-with-rollback-on-first-error', terminal_refusal_required: transactionEnd === 'rollback' };
+  const sentStatements = transactionEnd === 'rollback' ? [...plan.statements, TERMINAL_ROLLBACK] : plan.statements;
   let response;
-  try { response = deps.ask({ database: plan.request.database, statements: plan.statements, then: transactionEnd }); }
+  try { response = deps.ask({ database: plan.request.database, statements: sentStatements, then: 'commit' }); }
   catch (error) { return { ...base, confirmed: false, outcome: 'outcome_unknown', error: String(error.message).slice(0, 1000), next_action: nextAction }; }
   const statements = response?.result?.statements;
-  const refused = response?.error && Array.isArray(statements) && statements.some(s => s.error);
-  if (refused) return { ...base, confirmed: false, outcome: 'refused_rolled_back',
-    statements: statements.map(s => ({ statement: s.statement, error: s.error ?? null, row_count: s.rows?.length ?? null })), next_action: nextAction };
+  const errorAt = Array.isArray(statements) ? statements.findIndex(s => s.error) : -1;
+  const stoppedRefusal = response?.error && errorAt >= 0 && statements.length === errorAt + 1
+    && statements.every((s, i) => s.statement === i);
+  const terminalRollback = transactionEnd === 'rollback' && stoppedRefusal && errorAt === 4
+    && /division by zero/i.test(statements[4].error ?? '');
+  if (stoppedRefusal && !terminalRollback) {
+    const refused = { ...base, confirmed: false,
+      statements: statements.map(s => ({ statement: s.statement, error: s.error ?? null, row_count: s.rows?.length ?? null })), next_action: nextAction };
+    if (errorAt === 0) return { ...refused, outcome: 'refused_before_owner_mutation', owner_mutation_reached: false };
+    try {
+      const restored = oneRow(deps.ask({ database: plan.request.database, sql: REFUSED_ROLLBACK_RECEIPT,
+        params: [plan.summary.recipe, JSON.stringify(plan.original.row_before), plan.request.reviewed_head.original_row_md5,
+          plan.summary.backup_reason, plan.original.backup_count, plan.original.history_from_original_count] }));
+      if (!restored || restored.original_restored !== true || restored.backup_count_restored !== true || restored.history_count_restored !== true)
+        throw new Error('The refused application exact original, backup or history restoration was not confirmed.');
+      return { ...refused, outcome: 'refused_rolled_back', after_rollback: restored };
+    } catch (error) { return { ...refused, outcome: 'rolled_back_readback_failed', error: String(error.message).slice(0, 1000) }; }
+  }
   const last = statements?.[3]?.rows?.[0];
-  const valid = !response?.error && Array.isArray(statements) && statements.length === 4
-    && statements.every((s, i) => s.statement === i && !s.error && Array.isArray(s.rows) && s.rows.length === 1)
+  const valid = Array.isArray(statements) && (transactionEnd === 'rollback' ? terminalRollback : !response?.error && statements.length === 4)
+    && statements.slice(0, 4).every((s, i) => s.statement === i && !s.error && Array.isArray(s.rows) && s.rows.length === 1)
     && statements[0].rows[0].verified_claim === 1 && statements[1].rows[0].verified_backup === 1
     && statements[2].rows[0].recipe === plan.summary.recipe
     && last?.verified_exact_receipt === 1 && last.backup_id === statements[1].rows[0].backup_id
     && /^\d+$/.test(last.backup_id ?? '') && /^\d+$/.test(last.history_position ?? '')
-    && (response.result.then === undefined || response.result.then === transactionEnd);
+    && (response.result.then === undefined || response.result.then === 'commit');
   if (!valid) return { ...base, confirmed: false, outcome: 'outcome_unknown', error: 'The SQL owner did not return the complete exact transaction receipt.', next_action: nextAction };
   try {
     if (transactionEnd === 'rollback') {

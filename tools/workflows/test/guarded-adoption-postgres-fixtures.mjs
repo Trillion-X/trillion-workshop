@@ -1,7 +1,7 @@
 // Local preparation of explicitly synthetic temporary PostgreSQL tests; no canonical writer is invoked here.
 import { applyCorrection, hash } from '../do-work/correct-checks-read-bindings.mjs';
 import { REVIEWED_CLAIM_GUARD } from '../do-work/correct-a-stored-step-on-this-computer.mjs';
-import { BACK_UP_ORIGINAL, EXACT_RECEIPT } from '../do-work/adopt-reviewed-correction-with-backup.mjs';
+import { BACK_UP_ORIGINAL, EXACT_RECEIPT, TERMINAL_ROLLBACK } from '../do-work/adopt-reviewed-correction-with-backup.mjs';
 
 
 export async function syntheticPostgresFixtures() {
@@ -67,7 +67,8 @@ return { scope: 'Synthetic temporary PostgreSQL fixtures; no canonical rows or p
     statements.push({ sql: renamed(BACK_UP_ORIGINAL), params: [row.recipe, before, reason, request.task_id, 'ACTUAL_POSTGRES_ROW_MD5', v.token ?? token, v.signature ?? identity] });
     statements.push({ sql: renamed(mutation.sql), params: structuredClone(mutation.params) });
     statements.push({ sql: renamed(EXACT_RECEIPT), params: [row.recipe, before, mutation.params[0], reason, v.receiptSource ?? mutation.params[1], mutation.params[6]] });
-    return { name: v.name, expected: v.expected, guard_index: guardIndex, backup_index: guardIndex + 1, owner_index: guardIndex + 2, receipt_index: guardIndex + 3,
-      input: { database: 'trillion_x_pursuits_for_who_runs_it', statements, then: 'rollback', statement_timeout_ms: 10000 } };
+    statements.push(structuredClone(TERMINAL_ROLLBACK));
+    return { name: v.name, expected: v.expected, guard_index: guardIndex, backup_index: guardIndex + 1, owner_index: guardIndex + 2, receipt_index: guardIndex + 3, terminal_index: guardIndex + 4,
+      input: { database: 'trillion_x_pursuits_for_who_runs_it', statements, then: 'commit' } };
   }) };
 }

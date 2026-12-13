@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { applyCorrection, correctedDefinition, hash } from '../do-work/correct-checks-read-bindings.mjs';
 import { reviewedPartHashes, REVIEWED_CLAIM_GUARD } from '../do-work/correct-a-stored-step-on-this-computer.mjs';
-import { BACK_UP_ORIGINAL, EXACT_RECEIPT, FULL_ORIGINAL, prepareAdoption, ROLLBACK_RECEIPT, STOP_ON_ERROR_PROBE,
+import { BACK_UP_ORIGINAL, EXACT_RECEIPT, FULL_ORIGINAL, prepareAdoption, ROLLBACK_RECEIPT, REFUSED_ROLLBACK_RECEIPT, STOP_ON_ERROR_PROBE, TERMINAL_ROLLBACK,
   runAdoption } from '../do-work/adopt-reviewed-correction-with-backup.mjs';
 
 const fixtureMd5 = value => createHash('md5').update(JSON.stringify(value)).digest('hex');
@@ -40,13 +40,14 @@ function fixture(options = {}) {
       assert.equal(applications, 1, 'Post-application readback is a separate real read, not a held answer.');
       if (options.readbackLost) throw new Error('lost post-application readback');
       if (input.sql === ROLLBACK_RECEIPT) return { result: { rows: [{ original_restored: !options.restorationMismatch, backup_rolled_back: true, history_rolled_back: true }] } };
+      if (input.sql === REFUSED_ROLLBACK_RECEIPT) return { result: { rows: [{ original_restored: !options.restorationMismatch, backup_count_restored: true, history_count_restored: true }] } };
       assert.equal(input.sql, EXACT_RECEIPT);
       return { result: { rows: [{ ...receipt, ...(options.readbackMismatch ? { row_md5: '0'.repeat(32) } : {}) }] } };
     }
     const statements = input.statements;
     if (statements[0].sql === STOP_ON_ERROR_PROBE[0].sql) {
-      assert.equal(input.then, 'rollback');
-      return { error: 'deliberate read-only refusal', result: { then: 'rollback', statements: [
+      assert.equal(input.then, 'commit');
+      return { error: 'deliberate read-only refusal', result: { then: 'commit', statements: [
         { statement: 0, error: 'division by zero' },
         ...(options.continuesAfterError ? [{ statement: 1, rows: [{ continuation: 'was incorrectly run' }] }] : []),
       ] } };
@@ -57,7 +58,7 @@ function fixture(options = {}) {
       if (options.noClaim) return { error: 'guard refused', result: { statements: [{ statement: 0, error: 'division by zero' }] } };
       let rows;
       if (statements[1].sql === FULL_ORIGINAL) rows = [{ row_before: structuredClone(row), row_md5: fixtureMd5(row), read_kept_at: ownerRow().read_kept_at,
-        source_is_sql_null: options.nullSource === true, claim_signature: options.noSignature ? null : '1f:' + '1'.repeat(64) }];
+        source_is_sql_null: options.nullSource === true, claim_signature: options.noSignature ? null : '1f:' + '1'.repeat(64), backup_count: '0', history_from_original_count: '0' }];
       else {
         assert.match(statements[1].sql, /^select recipe,definition,input_schema,source/);
         assert.doesNotMatch(statements[1].sql, /update/i);
@@ -68,7 +69,9 @@ function fixture(options = {}) {
       }
       return { result: { statements: [{ statement: 0, rows: [{ verified_claim: 1 }] }, { statement: 1, rows }] } };
     }
-    assert.equal(statements.length, 4); applications++;
+    assert.ok(statements.length === 4 || statements.length === 5); applications++;
+    assert.equal(input.then, 'commit');
+    if (statements.length === 5) assert.deepEqual(statements[4], TERMINAL_ROLLBACK);
     assert.equal(statements[1].sql, BACK_UP_ORIGINAL); assert.equal(statements[3].sql, EXACT_RECEIPT);
     assert.equal(statements[1].params[1], JSON.stringify(original));
     assert.equal(statements[1].params[6], '1f:' + '1'.repeat(64));
@@ -85,6 +88,9 @@ function fixture(options = {}) {
     ] } };
     if (options.badReceipt) result.result.statements[3].rows[0].backup_id = '999';
     if (options.wrongEnd) result.result.then = input.then === 'commit' ? 'rollback' : 'commit';
+    if (statements.length === 5) {
+      result.error = 'division by zero'; result.result.statements.push({ statement: 4, error: 'division by zero' });
+    }
     return result;
   };
   return { request, source, rule, original, ownerRow, calls, receipt, ask,
@@ -161,9 +167,16 @@ test('rollback application is a mutation attempt and requires original row plus 
 test('every actual SQL refusal rolls the application back; no rejected stage is reported as committed', async () => {
   for (let refuseAt = 0; refuseAt < 4; refuseAt++) {
     const f = fixture({ refuseAt }); const result = await runAdoption('apply', f.request, f.deps, 'commit');
-    assert.equal(result.outcome, 'refused_rolled_back'); assert.equal(result.confirmed, false); assert.equal(f.applications(), 1);
-    assert.equal(f.calls.length, 5, 'A refusal is neither retried nor followed by a fabricated readback.');
+    assert.equal(result.outcome, refuseAt === 0 ? 'refused_before_owner_mutation' : 'refused_rolled_back'); assert.equal(result.confirmed, false); assert.equal(f.applications(), 1);
+    assert.equal(f.calls.length, refuseAt === 0 ? 5 : 6, 'A refusal is not retried; any reached backup is independently checked after rollback.');
   }
+});
+
+test('a failure after owner mutation cannot claim rollback restoration from the error envelope alone', async () => {
+  const f = fixture({ refuseAt: 3, restorationMismatch: true });
+  const result = await runAdoption('apply', f.request, f.deps, 'commit');
+  assert.equal(result.outcome, 'rolled_back_readback_failed'); assert.equal(result.confirmed, false);
+  assert.equal(f.calls.at(-1).sql, REFUSED_ROLLBACK_RECEIPT); assert.equal(f.applications(), 1);
 });
 
 test('lost transport, partial reply, mismatched backup and wrong transaction end remain unknown without replay', async () => {
