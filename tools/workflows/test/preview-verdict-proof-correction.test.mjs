@@ -64,6 +64,12 @@ test('initial writer derives required checks only from a single declared artifac
  assert.ok(!sql.includes("FROM cuts CROSS JOIN k"));
  assert.ok(!sql.includes("cuts AS (SELECT DISTINCT x->>'cut'"));
 });
+test('version preview verdicts require the version to belong to the declared piece timeline',()=>{
+ const sql=correctedDefinition(fixture(),rule).definition.steps[2].config.input.sql;
+ const scope=sql.split('scope AS (')[1].split(',\nreq AS')[0];
+ assert.ok(scope.includes("k.version IS NULL OR EXISTS (SELECT 1 FROM public.things t JOIN public.versions v ON v.thing=t.facts->>'timeline' AND v.id=k.version WHERE t.id=k.piece AND t.kind='piece')"));
+ assert.ok(!scope.includes('v.id=t.head'), 'historical versions remain eligible');
+});
 test('initial writer edge drift is refused rather than overwritten',()=>{
  const before=fixture();
  before.edges[1].kind='on_result';
