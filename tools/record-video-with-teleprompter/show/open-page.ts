@@ -1,4 +1,4 @@
-// tools/record-video-with-teleprompter/screen/open-page.ts
+// tools/record-video-with-teleprompter/show/open-page.ts
 // Opens the Say next page (index.html in this tool's pages folder): the person's look, then the screen (built/say-next.mjs)
 // with its stylesheet (say-next.css), the way every owned page opens (tools/screens/show/load-screen.mjs).
 import { loadScreen } from '/pages/tool:screens/load-screen.mjs';
