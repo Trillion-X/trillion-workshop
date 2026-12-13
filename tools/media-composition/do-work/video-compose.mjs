@@ -218,7 +218,7 @@ const SCALE_FLAGS = enc.scaler ? `:flags=${enc.scaler}` : '';
 // cut was scaled four times over: 18 clip pieces of a 47.8 s short took 593 s of render, Dec 3 2026)
 const normOf = format => `fps=${FPS},scale=${W}:${H}${SCALE_FLAGS},setsar=1,format=${format}`;
 const VF_NORM = normOf(PICTURE_FMT);
-const SEGMENT_COLOUR = `scale=out_range=tv:out_color_matrix=bt709,format=${PICTURE_FMT},setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709`;
+const SEGMENT_COLOUR = `scale=out_range=tv:out_color_matrix=bt709:flags=accurate_rnd+full_chroma_int,format=${PICTURE_FMT},setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709`;
 
 // `-filter_threads 1` (a global option, valid right after -y) forces single-threaded
 // filtergraph evaluation so geq/eq/blend slice threads cannot introduce per-run pixel

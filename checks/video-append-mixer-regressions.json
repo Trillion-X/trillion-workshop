@@ -1,5 +1,5 @@
 {
-  "_what": "Only the newly added append18 and whole-video mixer7 source cases. The standard Node test invocation and verified default Python test profile are used; this does not establish packaged production companion placement or the full repository gate.",
+  "_what": "Qualify append18, unchanged whole-video mixer7, and segment colour precision3 cases. The standard serial Node test invocation and verified default Python test profile are retained. This is focused source qualification, not packaged production companion placement or the full repository gate.",
   "steps": [
     {
       "id": "append-regressions",
@@ -24,6 +24,19 @@
         "--test-force-exit",
         "--test-concurrency=1",
         "tools/media-composition/test/layer-source-grid.test.mjs"
+      ],
+      "seconds": 600
+    },
+    {
+      "id": "segment-colour-precision",
+      "run": [
+        "node",
+        "--import",
+        "./test-helpers/own-tmpdir.mjs",
+        "--test",
+        "--test-force-exit",
+        "--test-concurrency=1",
+        "tools/media-composition/test/segment-colour-precision.test.mjs"
       ],
       "seconds": 600
     }

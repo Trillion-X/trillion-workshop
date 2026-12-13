@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { applyEditOperations, continueByOperations, identityOfEntry, identityOfFile, identitiesOfOperations, makeVersionFromHead, recordedEdit, relayRoom, timelineOfEdit } from '../do-work/prepare-revision.mjs';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { pythonForTests } from '../../../test-helpers/python-environment.mjs';
+import { pathResolver } from '../../play-an-edit-from-its-recipe/do-work/recipe.mjs';
 
 const python = pythonForTests('default');
 const previousPython = process.env.WORKSHOP_TEST_PYTHON;
@@ -89,6 +90,28 @@ test('append binds a measured sub-window and preserves explicit source-sound dec
   assert.throws(() => recordedEdit(result.edl, new Map(), ['pickup']), /matching operation\/EDL byte identity/);
   const collision = structuredClone(result.edl); collision.spine.segments[0].source = 'assets/kept/red.mp4';
   assert.throws(() => recordedEdit(collision, identitiesOfOperations({ ops: [op] }), ['pickup']), /replace the preserved relative file/);
+  const aliasRoot = at('preserved-aliases');
+  const oldAsset = join(aliasRoot, 'assets/kept/red.mp4');
+  mkdirSync(dirname(oldAsset), { recursive: true }); copyFileSync(blue, oldAsset);
+  const oldIdentity = identityOfFile(oldAsset);
+  const resolveFile = pathResolver(join(aliasRoot, 'edit.json'), aliasRoot);
+  for (const name of ['./assets/kept/red.mp4', 'assets/kept/sub/../red.mp4']) {
+    assert.equal(resolveFile(name), oldAsset, 'the original consumer resolves the alias to the preserved asset');
+    const aliased = structuredClone(result.edl); aliased.spine.segments[0].source = name;
+    const before = JSON.stringify(aliased);
+    assert.throws(() => recordedEdit(aliased, identitiesOfOperations({ ops: [op] }), ['pickup']), /replace the preserved relative file/);
+    assert.equal(JSON.stringify(aliased), before, 'refusal keeps the original path text and every prior field');
+    const grade = structuredClone(result.edl); grade.spine.segments[0].grade = `lut3d=file=${name},eq=saturation=1`;
+    const beforeGrade = JSON.stringify(grade);
+    assert.throws(() => recordedEdit(grade, identitiesOfOperations({ ops: [op] }), ['pickup']), /replace the preserved relative file/);
+    assert.equal(JSON.stringify(grade), beforeGrade, 'embedded file= references are preserved on refusal');
+    assert.equal(identityOfFile(oldAsset), oldIdentity);
+  }
+  const distinct = structuredClone(result.edl);
+  distinct.spine.segments[0].grade = 'lut3d=file=assets/kept/red.mp4.backup,eq=saturation=1';
+  const distinctRecorded = recordedEdit(distinct, identitiesOfOperations({ ops: [op] }), ['pickup']);
+  assert.deepEqual(distinctRecorded.edit.spine.segments[0], distinct.spine.segments[0], 'a longer distinct file name is not a substring collision');
+
 });
 
 for (const [name, change, pattern] of [

@@ -1749,15 +1749,16 @@ export function recordedEdit(edit, identities, appendedSpans = []) {
   const out = structuredClone(edit);
   const assets = new Map();
   const preservedNames = new Set();
-  const rememberNames = value => {
-    if (typeof value === 'string' && !isAbsolute(value)) preservedNames.add(value);
-    else if (Array.isArray(value)) value.forEach(rememberNames);
-    else if (object(value)) Object.values(value).forEach(rememberNames);
-  };
-  if (appendedSpans.length) rememberNames(edit);
+  // Use the recipe owner's same direct/file= name reader without resolving or opening a file: these names belong to the
+  // version being recorded. pathResolver joins a relative name to its root, so compare the same normalized path while
+  // leaving every original reference byte unchanged (./ and sub/../ must not hide a replaced prefix asset).
+  if (appendedSpans.length) namedFiles(edit, name => {
+    if (typeof name === 'string' && name && !isAbsolute(name)) preservedNames.add(join(name));
+    return null;
+  });
   const rename = (path, identity) => {
     const name = `${KEPT_ASSETS}/${basename(path)}`;
-    if (appendedSpans.length && (preservedNames.has(name) || [...preservedNames].some(value => value.includes(`file=${name}`))))
+    if (appendedSpans.length && preservedNames.has(join(name)))
       refuse(`An appended asset would replace the preserved relative file ${name}; give the new asset a noncolliding filename through its existing keeper before recording this version.`);
     const held = assets.get(name);
     if (held && held.path !== path) refuse(`Two files would be recorded as ${name}: ${held.path} and ${path}.`);
