@@ -217,3 +217,27 @@ test('import-name migration reproves source bytes against the correct repository
   assert.equal(settings.compilerOptions.paths['old-other-helper/*'],undefined);
   assert.deepEqual(settings.compilerOptions.paths['other-helper/*'],['./other-helper/*']);
 });
+
+for (const canonicalHasTarget of [false, true]) test(`selected-copy validation follows the actual canonical import destination (target present: ${canonicalHasTarget})`, async () => {
+  const {repo,commit}=makeRepo({...standInTool('helper'),...standInTool('greet',{},['helper']),
+    'tools/helper/do-work/other.mjs':'export const other = 1;\n'});
+  const project=emptyProject();
+  const source={repo,path:'tools/helper',commit};
+  const narrow={...source,paths:['do-work/other.mjs']};
+  assert.deepEqual((await add({project,tool:'helper',from:canonicalHasTarget?source:narrow,prepare:false})).refused,[]);
+  assert.deepEqual((await add({project,tool:'helper',as:'z-helper',from:canonicalHasTarget?narrow:source,prepare:false})).refused,[]);
+  const recordFile=join(project,'where-each-tool-comes-from.json');
+  const before=readFileSync(recordFile,'utf8');
+  assert.equal(existsSync(join(project,'helper/do-work/x.mjs')),canonicalHasTarget);
+  assert.equal(existsSync(join(project,'z-helper/do-work/x.mjs')),!canonicalHasTarget);
+  const result=await add({project,tool:'greet',from:{repo,path:'tools/greet',commit},prepare:false});
+  if (!canonicalHasTarget) {
+    assert.equal(result.refused[0]?.why,'import-target-missing');
+    assert.equal(readFileSync(recordFile,'utf8'),before);
+    assert.equal(existsSync(join(project,'greet')),false);
+  } else {
+    assert.deepEqual(result.refused,[]);
+    assert.match(readFileSync(join(project,'greet/do-work/x.mjs'),'utf8'),/import 'helper\/do-work\/x\.mjs'/);
+    assert.deepEqual(JSON.parse(readFileSync(recordFile,'utf8')).tools.greet.needs_tools,['helper']);
+  }
+});

@@ -319,7 +319,7 @@ export function missingTargets(files: Fetched['files'], source: string, held: (f
 }
 
 /** The one copy of a source folder: the line named as the folder, else the only line copied from it; null for none or two. */
-function copyOf(folder: string, copies: CopyPlace[]): CopyPlace | null {
+export function copyOf(folder: string, copies: CopyPlace[]): CopyPlace | null {
   const holding = copies.filter(copy => copy.source === folder);
   const named = holding.filter(copy => copy.name === needName(folder));
   const chosen = named.length === 1 ? named : holding;

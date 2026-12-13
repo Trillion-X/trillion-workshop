@@ -73,7 +73,7 @@ import { FetchedCommit, GitRefused, NotAtCommit, type Fetched } from '../read-da
 import { BadCard, cardFacts } from '../read-data/card.ts';
 import { BadPlace, RECORD_FILE, RecordChanged, importMapOf, importRootOf, moduleRequestsOf, placeOf, readProjectRecord, recordPlace, renamesOf, settingsWithImportMap, writeProjectRecord, type FromWhere, type ModuleRequests, type RecordFile, type ToolRecord } from '../read-data/record.ts';
 import { unifiedDiff } from '../read-data/diff-text.ts';
-import { foldersReached, localSourceFoldersReached, isTestFile, missingTargets, needName, projectCopy, projectModule, renameRequests, testReach } from '../read-data/project-files.ts';
+import { copyOf, foldersReached, localSourceFoldersReached, isTestFile, missingTargets, needName, projectCopy, projectModule, renameRequests, testReach } from '../read-data/project-files.ts';
 import { isCode } from '../../move-code-between-trees/read-data/imports.mjs';
 import { gitEnv, runGit } from '../read-data/git-access.ts';
 
@@ -532,16 +532,21 @@ export async function add(input: AddInput, { reuseHeldDependencies = false } = {
       return source ? [[name, { at: line.at, source }] as const] : [];
     }));
     for (const member of members.values()) known.set(member.folder, member);
-    // The files each copy holds, by its source repository and folder: what a request of another tool must name. A loose file's
-    // copy holds the one file under its name.
+    // Evidence belongs to the actual destination copy, not merely its source folder: aliases can retain different selections.
+    // Use the same repository-scoped copy selection as projection; a copy's own requests always use its own files.
+    const placesFor = (repo: string) => [...known].filter(([, item]) => item.source.repo === repo)
+      .map(([name, item]) => ({ name, at: item.at, source: item.source.path }));
+    const selectedName = (member: Member, folder: string) => folder === member.source.path ? member.folder
+      : copyOf(folder, placesFor(member.source.repo))?.name;
     const holds = new Map<string, Set<string>>();
+    const heldBy = (member: Member, folder: string) => holds.get(selectedName(member, folder) ?? '') ?? null;
     for (const [name, item] of known) {
       const member = members.get(name);
       const files = member?.fetched ? Object.keys(member.fetched.digests) : Object.keys(record.tools[name]?.files ?? {});
       const present = reuseHeldDependencies && !member?.fetched
         ? files.filter(path => isInsidePath(path) && lstatSync(join(project, item.at, path), { throwIfNoEntry: false })?.isFile())
         : files;
-      holds.set(`${item.source.repo}\n${item.source.path}`, new Set(present));
+      holds.set(name, new Set(present));
     }
     // A test file comes in only when everything it imports, code or data, is in the closure. Leaving one out can leave out another
     // (it imports the first), so this runs until no test changes.
@@ -550,10 +555,10 @@ export async function add(input: AddInput, { reuseHeldDependencies = false } = {
     for (let changed = true; changed;) {
       changed = false;
       for (const member of fresh) {
-        const kept = holds.get(`${member.source.repo}\n${member.source.path}`)!;
+        const kept = holds.get(member.folder)!;
         for (const [file, bytes] of member.fetched!.files) {
           if (!kept.has(file) || !isTestFile(file)) continue;
-          const why = testReach(file, bytes, member.source.path, kept, everything.get(member.folder)!, folder => holds.get(`${member.source.repo}\n${folder}`) ?? null, member.fetched!.imports);
+          const why = testReach(file, bytes, member.source.path, kept, everything.get(member.folder)!, folder => heldBy(member, folder), member.fetched!.imports);
           if (why === null) continue;
           kept.delete(file);
           testsLeftOut.push({ tool: member.folder, file, import: why });
@@ -562,7 +567,7 @@ export async function add(input: AddInput, { reuseHeldDependencies = false } = {
       }
     }
     for (const member of fresh) {
-      const kept = holds.get(`${member.source.repo}\n${member.source.path}`)!;
+      const kept = holds.get(member.folder)!;
       const files = member.fetched!.files.filter(([path]) => kept.has(path));
       const digests = Object.fromEntries(Object.entries(member.fetched!.digests).filter(([path]) => kept.has(path)));
       // The baseline names exactly the files retained. Keep a differing fetched pin separately so a repeated registry
@@ -577,7 +582,7 @@ export async function add(input: AddInput, { reuseHeldDependencies = false } = {
     // metadata from its existing pinned source, never reacquire its file contents.
     const sourceTrees = new Map<string, ReadonlySet<string>>();
     for (const member of fresh) {
-      const key = `${member.source.repo}\n${member.source.path}`;
+      const key = member.folder;
       const fetched = member.fetched!;
       holds.set(key, new Set(fetched.files.map(([file]) => file)));
       if (fetched.source_paths) sourceTrees.set(key, new Set(fetched.source_paths));
@@ -587,7 +592,7 @@ export async function add(input: AddInput, { reuseHeldDependencies = false } = {
     // when new source is being placed. Borrow the existing commit objects where possible.
     for (const member of members.values()) {
       if (!member.selectedSource) continue;
-      const key = `${member.source.repo}\n${member.source.path}`;
+      const key = member.folder;
       if (sourceTrees.has(key)) continue;
       const pin = member.selectedSource;
       try {
@@ -599,9 +604,8 @@ export async function add(input: AddInput, { reuseHeldDependencies = false } = {
     }
     if (refused.length) return refusedOnly(refused, already);
     for (const member of fresh) {
-      const places = [...known].filter(([, item]) => item.source.repo === member.source.repo)
-        .map(([name, item]) => ({ name, at: item.at, source: item.source.path }));
-      const missing = missingTargets(member.fetched!.files, member.source.path, folder => holds.get(`${member.source.repo}\n${folder}`) ?? null, member.fetched!.imports, new Set(member.fetched!.source_paths ?? Object.keys(member.fetched!.digests)), folder => sourceTrees.get(`${member.source.repo}\n${folder}`), candidate => {
+      const places = placesFor(member.source.repo);
+      const missing = missingTargets(member.fetched!.files, member.source.path, folder => heldBy(member, folder), member.fetched!.imports, new Set(member.fetched!.source_paths ?? Object.keys(member.fetched!.digests)), folder => sourceTrees.get(selectedName(member, folder) ?? ''), candidate => {
         const pin = member.selectedSource;
         if (!pin) return undefined;
         // Only a manifest already named by the exact source tree is requested.
