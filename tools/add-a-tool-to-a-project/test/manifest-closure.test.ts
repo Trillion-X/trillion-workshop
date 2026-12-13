@@ -506,3 +506,45 @@ test('the existing workspace reader remains loadable and preserves its scope dur
   assert.equal(omittedWorkspaceManifest(file,member,paths,omitted,p=>p==='Cargo.toml'?workspace:undefined),'Cargo.toml');
   assert.equal(omittedWorkspaceManifest(file,member,paths,omitted,p=>p==='Cargo.toml'?crate('unrelated'):undefined),undefined);
 });
+
+test('nested standalone Cargo build roots preserve their pinned lock without copying an unrelated ancestor', async () => {
+  for (const enclosing of ['none','package','excluded']) {
+    const source: Record<string,string> = {
+      ...standInTool('root'),
+      'tools/root/nested/Cargo.toml': crate('nested'),
+      'tools/root/nested/src/lib.rs': 'pub fn value()->u32 { 42 }',
+      'tools/root/unrelated.txt': 'not a build input',
+    };
+    if(enclosing==='package') {
+      source['tools/root/Cargo.toml']=crate('unrelated');
+      source['tools/root/src/lib.rs']='pub fn unrelated() {}';
+    }
+    if(enclosing==='excluded') {
+      source['tools/root/Cargo.toml']='[workspace]\nresolver="2"\nmembers=[]\nexclude=["nested"]\n';
+    }
+    const {repo}=makeRepo(source);
+    const manifest=join(repo,'tools/root/nested/Cargo.toml');
+    execFileSync('cargo',['generate-lockfile','--offline','--manifest-path',manifest]);
+    const lock=readFileSync(join(repo,'tools/root/nested/Cargo.lock'),'utf8');
+    const git=(...args:string[])=>execFileSync('git',['-C',repo,...args],{encoding:'utf8'}).trim();
+    git('add','tools/root/nested/Cargo.lock');
+    git('-c','user.name=Example','-c','user.email=maker@example.com','commit','-qm','pin standalone nested Cargo lock');
+    const commit=git('rev-parse','HEAD');
+    const project=emptyProject();
+    const paths=['nested/Cargo.toml','nested/src/lib.rs'];
+    const input={project,tool:'root',from:{repo,path:'tools/root',commit,paths},prepare:false};
+    const missing=await add(input);
+    assert.ok(missing.refused.some(x=>x.why==='import-target-missing'&&x.missing_files?.includes('tools/root/nested/Cargo.lock')),enclosing);
+    assert.equal(existsSync(join(project,'root')),false);
+    const complete={...input,from:{...input.from,paths:[...paths,'nested/Cargo.lock']}};
+    assert.deepEqual((await add(complete)).refused,[],enclosing);
+    const copied=join(project,'root','nested','Cargo.lock');
+    assert.equal(readFileSync(copied,'utf8'),lock);
+    const metadata=JSON.parse(execFileSync('cargo',['metadata','--locked','--offline','--format-version','1','--manifest-path',join(project,'root','nested','Cargo.toml')],{encoding:'utf8'}));
+    assert.equal(metadata.workspace_root,join(project,'root','nested'));
+    assert.equal(readFileSync(copied,'utf8'),lock);
+    assert.equal(existsSync(join(project,'root','Cargo.toml')),false);
+    assert.equal(existsSync(join(project,'root','unrelated.txt')),false);
+    assert.deepEqual((await add(complete)).added,[]);
+  }
+});
