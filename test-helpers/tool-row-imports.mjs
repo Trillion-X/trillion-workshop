@@ -514,6 +514,18 @@ function checkRow(rowFile, desc) {
   // The folder that holds the tool folders a file is laid among: /opt, /opt/parts, or OWN_ROOT. A relative import that leaves its
   // tool lands in another tool's folder under that same root, never under /opt unless the importer is there.
   const rootOf = (place, ws) => { const tail = `/${ws.replace(/^tools\//, '')}`; return place.endsWith(tail) ? place.slice(0, -tail.length) || '/' : '/opt'; };
+  // A renamed declared mount is not a visit to the package's default /opt address.
+  // Preserve the exact declared source identity and only add a default copy if a
+  // separate walk actually reaches that address.
+  const declaredAt = (place, ws) => {
+    const mapped = toWorkshop(place, covers);
+    return mapped?.declared && mapped.ws === ws;
+  };
+  const markReached = (ws, place) => {
+    const defaultPlace = '/opt/' + ws.replace(/^tools\//, '');
+    const elsewhere = rootOf(place, ws) !== '/opt' || (place !== defaultPlace && declaredAt(place, ws));
+    (elsewhere ? ownReached : plain).add(ws);
+  };
   const others = new Map(); // root (not /opt, not OWN_ROOT) -> Map(package -> Set(rel))
   const foldersAt = (root) => (selfName && root === OWN_ROOT() ? ownFolders : (others.get(root) ?? others.set(root, new Map()).get(root)));
   const laidAtPlace = (place) => covers.some((c) => { const root = c.rel === '.' ? c.at : `${c.at}/${c.rel}`; return place === root || place.startsWith(`${root}/`); })
@@ -561,7 +573,7 @@ function checkRow(rowFile, desc) {
     walked.add(installed);
     visited.add(ws);
     const root = rootOf(installed, ws);
-    (root === '/opt' ? plain : ownReached).add(ws);
+    markReached(ws, installed);
     const src = text(ws);
     if (src === null) continue;
     const pyFile = PY.test(ws);
@@ -582,13 +594,13 @@ function checkRow(rowFile, desc) {
         const hitRoot = rootOf(hitPlace, hit);
         const own = hitRoot !== '/opt';
         if (pyFile) { reachPy(ws, spec, hit); continue; }
-        if (own ? !laidAtPlace(hitPlace) : !mountedAt(covers, w.pkg, rel)) {
+        if (!declaredAt(hitPlace, hit) && (own ? !laidAtPlace(hitPlace) : !mountedAt(covers, w.pkg, rel))) {
           const key = `${ws}|${spec}`;
           if (!seen.has(key)) { seen.add(key); findings.push({ kind: 'missing-relative-import', from: ws, spec, needs: hit, pkg: w.pkg, declared_pkg: w.declared }); }
           // Keep walking the missing file so chains show up.
           if (own) layAt(hitRoot, w.pkg, rel);
         }
-        if (!/\.(mjs|js|cjs|ts)$/.test(hit)) { readFiles.add(hit); (own ? ownReached : plain).add(hit); }
+        if (!/\.(mjs|js|cjs|ts)$/.test(hit)) { readFiles.add(hit); markReached(hit, hitPlace); }
         else queue.push({ ws: hit, from: ws, at: hitPlace });
       } else if (pyFile) {
         if (PYTHON_STDLIB.has(spec)) continue;
@@ -716,14 +728,14 @@ function checkRow(rowFile, desc) {
       const [, pkg, ...rest] = file.split('/');
       const placeRoot = rootOf(place, file);
       const own = placeRoot !== '/opt';
-      if (own ? !laidAtPlace(place) : !mountedAt(covers, pkg, rest.join('/'))) {
+      if (!declaredAt(place, file) && (own ? !laidAtPlace(place) : !mountedAt(covers, pkg, rest.join('/')))) {
         const key = `read|${ws}|${read}`;
         if (!seen.has(key)) { seen.add(key); findings.push({ kind: 'read-file-not-packed', from: ws, read, needs: file, pkg }); }
         if (own) layAt(placeRoot, pkg, rest.join('/'));
       }
       if (code) queue.push({ ws: file, from: ws, at: place });
       else readFiles.add(file);
-      (own ? ownReached : plain).add(file);
+      markReached(file, place);
     }
   }
   const items = [...files];
