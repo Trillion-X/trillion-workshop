@@ -100,12 +100,20 @@ test('the actor guard also fences a registration or heartbeat change before comm
   assert.equal(store.written(), 0);
 });
 
-test('the existing take rules still refuse another assignee and an explicit user stop', async () => {
-  for (const extra of [{ assignees: ['ai:someone-else'] }, { user_stop: true }]) {
-    const store = account({ task: { ...original(), ...extra } });
-    await assert.rejects(moveStoredTask(request, store.deps), /rule|take|stop/i);
-    assert.equal(store.written(), 0);
-  }
+test('the take rules still refuse an explicit user stop', async () => {
+  const store = account({ task: { ...original(), user_stop: true } });
+  await assert.rejects(moveStoredTask(request, store.deps), /rule|take|stop/i);
+  assert.equal(store.written(), 0);
+});
+
+test('a take that names a waiting task addressed to someone else takes it, and the history row names whom it was addressed to', async () => {
+  const store = account({ task: { ...original(), assignees: ['ai:someone-else'] } });
+  const result = await moveStoredTask(request, store.deps);
+  assert.equal(result.claimed, true);
+  assert.equal(store.rows.get(id).value.taken_by, actor);
+  assert.deepEqual(store.rows.get(id).value.assignees, ['ai:someone-else'], 'taking changes the holder, never the assignees');
+  assert.deepEqual(store.history[0].addressed_to, ['ai:someone-else']);
+  assert.equal('taken_from' in store.history[0], false, 'nobody held it');
 });
 
 test('a successful write followed by a changed claim is reported as unverified, never current ownership', async () => {
@@ -299,7 +307,7 @@ test('the stored adapter takes and releases a native waiting step without replac
   assert.equal(store.history.length, 2);
 });
 
-test('stored adapter rejects invalid long IDs and the pure owner rejects wrong native envelopes and wrong assignees', async () => {
+test('stored adapter rejects invalid long IDs and the pure owner rejects wrong native envelopes', async () => {
   const event = 'a'.repeat(128) + ':review:' + 'b'.repeat(64);
   const taskId = 'record:calendar-task:step-' + event;
   const take = { ...request, id: taskId, claim_key: 'native-long-step-refusal' };
@@ -307,8 +315,7 @@ test('stored adapter rejects invalid long IDs and the pure owner rejects wrong n
     assert.throws(() => checkedInput({ ...take, id: invalid }), /id must name/);
   }
   for (const extra of [{ details: { told_as: { source: 'workflow-step-answered', event_id: event + 'x' } } },
-    { details: { told_as: { source: 'unrelated', event_id: event } } },
-    { assignees: ['ai:someone-else'], details: { told_as: { source: 'workflow-step-answered', event_id: event } } }]) {
+    { details: { told_as: { source: 'unrelated', event_id: event } } }]) {
     const store = account({ taskId, task: { ...original(), asks: [], ...extra } });
     await assert.rejects(moveStoredTask(take, store.deps), /at most|rule|take/i);
     assert.equal(store.written(), 0);
