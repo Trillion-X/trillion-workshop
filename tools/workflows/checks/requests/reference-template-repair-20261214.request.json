@@ -2,7 +2,7 @@
   "by": "ai:chatgpt-reference-template-20261214",
   "claim_key": "reference-template-repair-20261214-own-take:take:record:calendar-task:reference-template-repair-20261214",
   "correction_name": "content-script-reference-completion-after-review",
-  "rule_sha256": "e0d1134859883ff9a56bde19e1afeab1b0f43b4ef1a2393122bf145163a5c4a9",
+  "rule_sha256": "72774fbf91a90b03248552e66e21e27a913fbc5cc21d16974d4da43423dad633",
   "step_hashes": [
     {
       "corrected": "105371b8621918412f610a613a4e71fcb03f5c196a3b4c5983a10c267e4f0bc3",
@@ -63,6 +63,11 @@
       "corrected": "0aa3042f5d363d83b5b11c54f3d6c316688a9e893929a627d63f56d034431d27",
       "original": "35ff43a162062501bb00614c4d8a81880c081240ac1143454f235f3e828794f5",
       "step": "script#template-edges"
+    },
+    {
+      "corrected": "b01e0fef7062347be66f84fb6e97e4ab164898465434aac763e24010891b948d",
+      "original": "6d0f9250187f294aa55d21bed9e1aa1ef5019566adb0fb978e571616c4f1abf6",
+      "step": "review-reference"
     }
   ],
   "taken_at": "2026-12-14T17:14:07.699Z",
