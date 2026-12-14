@@ -27,6 +27,25 @@ printf '%s\n' 'Continue from the last verified checkpoint. Re-read the repositor
 
 **Deployment boundary:** publishing this repository alone does not prove that a signed Mac tool host has installed the new code or that a Linux server is exposing it as an authenticated computer tool. Read back the installed tool and execute `accounts` and `list` before sending work. Never treat a tool row, a passing test, or a pushed commit as a resumed agent.
 
+## Pooled AI logins
+
+An AI with no `ai_auth` setting uses its existing local sign-in. A configured pool keeps one durable owner per login,
+including the original run and worker identity. A running worker retains that login for as long as it runs. The existing
+recovery pass keeps a refreshed Codex login in its named vault entry before removing its private home and releasing the
+owner; a failed write or lost reply leaves the same obligation available to retry. A legacy lock without owner evidence
+stays unavailable until its actual use and writeback have been reconciled.
+
+Pooled logins use the optional `fs-ext` dependency to hold the operating system's exclusive file lock during owner changes
+and settlement. Install the pinned dependency with the same Node runtime that runs the helper; its reviewed build script
+compiles the existing native binding. If the binding cannot load, a configured pool refuses acquisition. Other sign-ins
+do not load it. The small `auth-guards` files remain at stable paths: never remove or replace one while its pool is in use.
+The operating system releases a recovery process's mutex when that process exits, while the separate durable owner record
+continues to protect any live worker or unfinished credential writeback. No background lock process or expiry timer is added.
+
+`test/ai-auth-concurrent-recovery.test.mjs` uses actual independent recovery and worker processes with inert fixture values.
+It covers overlapping settlement, a killed recovery, a live successor and independent logins. `test/ai-auth.test.mjs` also
+exercises failed and lost writeback replies through the existing recovery pass. These tests do not read a real credential.
+
 ## Who imports it
 
 - `tools/run-on-a-persons-computer` (the computer's own tools) imports `../harness/account-key.mjs`, `../harness/setup.mjs` and `../harness/setup.json`, written for the old tree's layout; on this repository's main those paths reach nothing. They are repointed here by the lane that gives that folder its rows.
