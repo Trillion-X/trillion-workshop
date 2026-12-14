@@ -82,6 +82,21 @@
   "refusal": {
     "pattern": "429|too many requests|rate.?limit|are you a robot|captcha|temporarily blocked"
   },
+  "watch": {
+    "_what": "How a creator's X and Instagram accounts are watched: one row of the person's watched_lists table for each account, in the service-lists shape the rows already kept use (tool:notice-when-something-shows-up, mechanisms/source-rows.mjs and service-lists.mjs). A YouTube account is watched by workflow:keep-new-videos-from-a-public-feed, which reads a feed_url; X and Instagram have none, so those runs failed with 'no feed_url' (BustaJack Golf, Dec 13 2026). A creator is watched only for an account with at least one outlier (the person, Dec 13 2026).",
+    "list_group": "treg",
+    "look_again_seconds": 1800,
+    "most_pages": 1,
+    "id_prefix": { "x": "x", "instagram": "instagram" },
+    "request": {
+      "x": { "endpoint": "tikhub.x.user.posts", "handle_param": "screen_name" },
+      "instagram": { "endpoint": "scrapecreators.instagram.user.posts", "handle_param": "handle" }
+    },
+    "shape": {
+      "x": { "key": "tweet_id", "carry": { "chat": "author.screen_name", "words": "text" }, "items": "data.timeline", "kinds": [{ "kinds": ["seed"], "change": "added" }], "place": { "value": "message" }, "print": ["tweet_id", "text"] },
+      "instagram": { "key": "code", "carry": { "chat": "user.username", "words": "caption.text" }, "items": "items", "kinds": [{ "kinds": ["seed"], "change": "added" }], "place": { "value": "message" }, "print": ["code", "caption.text"] }
+    }
+  },
   "outliers": {
     "minimum_views": 25000,
     "minimum_median": 1000,
