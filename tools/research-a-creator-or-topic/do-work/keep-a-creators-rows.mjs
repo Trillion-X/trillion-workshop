@@ -123,8 +123,35 @@ export async function keepPassages(client, rows) {
   return { passages: list.length, past_last: past.rows[0].n };
 }
 
-async function keepInSchema(client, schema, table, rows, columns) {
+const handleOf = handle => String(handle ?? '').trim().replace(/^@/, '').replace(/^.*\/(?=[^/]+$)/, '').toLowerCase();
+
+/** A channel the library already holds is never given a second row. A video_channels row names a platform and a handle: it is kept on
+ *  the row already there for that platform and handle (or channel_id), preferring the row that has a channel_id. Another row for the
+ *  same channel is not deleted or changed in its counts: its extra says duplicate_of and the row it was merged onto. */
+export async function onTheChannelsAlreadyHeld(client, schema, rows) {
+  const out = [];
+  for (const row of rows) {
+    const held = (await client.query(
+      `select id, channel_id, extra from ${schema}.video_channels where platform = $1
+         and (lower(regexp_replace(coalesce(handle, ''), '^@|^.*/', '')) = $2 or ($3::text <> '' and channel_id = $3)) order by id`,
+      [row.platform, handleOf(row.handle), row.channel_id ?? ''])).rows;
+    if (!held.length) { out.push(row); continue; }
+    const canonical = held.find(h => h.id === row.id) ?? held.find(h => h.channel_id) ?? held[0];
+    out.push({ ...row, id: canonical.id });
+    for (const other of held.filter(h => h.id !== canonical.id)) {
+      let extra = {};
+      try { extra = JSON.parse(other.extra ?? '{}') ?? {}; } catch { extra = { earlier_extra: other.extra }; }
+      out.push({ id: other.id, extra: JSON.stringify({ ...extra, duplicate_of: canonical.id }) });
+    }
+  }
+  return out;
+}
+
+export async function keepInSchema(client, schema, table, rows, columns, now = () => new Date()) {
   columns[table] ??= (await client.query("select column_name from information_schema.columns where table_schema = $1 and table_name = $2 and column_name <> 'id'", [schema, table])).rows.map(r => r.column_name);
+  // A row says when it was kept: a table with a kept_at column gets the time of this keeping where the row names none.
+  if (columns[table].includes('kept_at')) rows = rows.map(row => (row.kept_at ? row : { ...row, kept_at: now().toISOString() }));
+  if (table === 'video_channels') rows = await onTheChannelsAlreadyHeld(client, schema, rows);
   const set = columns[table].map(name => `"${name}" = coalesce(n."${name}", t."${name}")`).join(', ');
   let updated = 0, inserted = 0;
   for (let i = 0; i < rows.length; i += 500) {

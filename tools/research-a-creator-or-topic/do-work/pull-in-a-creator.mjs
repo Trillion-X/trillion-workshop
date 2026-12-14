@@ -200,6 +200,25 @@ export class Refused extends Error {
   constructor(words, retryAfterSeconds = null) { super(words); this.retryAfterSeconds = retryAfterSeconds; }
 }
 
+// ---------- the channel rows ----------
+const handleKey = handle => String(handle).replace(/^@/, '').replace(/^.*\/(?=[^/]+$)/, '');
+
+/** One video_channels row for each account of the creator, with what this pull found: how many posts were listed, how many have
+ *  their words kept, the median views of each form and the outliers counted by tier (zero is a count). The keeper maps the row onto the
+ *  channel row the library already holds for the same platform and handle, so a creator never gets a second row. */
+export function channelRows(creator, items, transcriptsByAccount, judged, byTier, date) {
+  return creator.accounts.map(account => {
+    const mine = items.filter(it => it.platform === account.platform && it.account === account.handle);
+    const forms = Object.fromEntries(Object.entries(judged.forms).filter(([form]) => mine.some(it => formOf(it) === form)));
+    const own = judged.outliers.filter(o => mine.some(it => it.id === o.id && it.platform === o.platform));
+    const tiers = Object.fromEntries(Object.keys(byTier).map(tier => [tier, own.filter(o => o.tier === tier).length]));
+    return { table: 'video_channels', row: { id: `record:video-channels:${account.platform}-${creator.slug}-${handleKey(account.handle).toLowerCase()}`.replace(/[^a-z0-9:_-]/g, '-'),
+      channel: creator.name, platform: account.platform, handle: account.handle, videos_known: String(mine.length),
+      transcripts: String(transcriptsByAccount[account.handle] ?? 0), analysed_items: '0',
+      extra: JSON.stringify({ creator: creator.slug, judged_on: date, forms, outliers: own.length, by_tier: tiers }) } };
+  });
+}
+
 // ---------- one pull ----------
 export async function pullInACreator(args, world = realWorld()) {
   const { run, sleep, say, files, today } = world;
@@ -349,19 +368,29 @@ export async function pullInACreator(args, world = realWorld()) {
     outliersFile = { name: kept.name, identity: kept.identity, outliers: judged.outliers.length };
   }
   const summary = { items: items.length, outliers: judged.outliers.length, by_tier: byTier, forms: judged.forms, items_file: listed, outliers_file: outliersFile };
-  if (only === 'list') return { result: { ...summary, rows_files: [] } };
+  // The channel rows are kept last, when the words are counted, and always (a creator with no outlier still has its counts).
+  const keepChannels = async transcripts => {
+    try { return await keepFile(`channels-${creator.slug}${tag}.jsonl`, channelRows(creator, items, transcripts, judged, byTier, date)); }
+    catch (error) { say('could not keep the channel rows', error.message); return null; }
+  };
+  if (only === 'list') return { result: { ...summary, channels_file: await keepChannels({}), rows_files: [] } };
 
   // Each batch of items is asked at once (as many as the sources allow) and kept in Files when it lands. A batch whose rows
   // file Files already holds is not asked again, so a run cut off resumes from the item list it kept.
   const rowsFiles = [];
   let withWords = 0, settled = 0, skipped = 0;
+  const byAccount = {};
   const startedAt = Date.now();
   const failedBatches = [];
   for (let from = 0; from < outlierItems.length; from += BATCH) {
     const number = String(from / BATCH + 1).padStart(3, '0');
     const name = `rows-${creator.slug}${tag}-${number}.jsonl`;
     const held = await files.find(`/${date}/${name}`);
-    if (held) { rowsFiles.push({ name: held.name, identity: held.identity, rows: null, kept_before: true }); skipped += Math.min(BATCH, outlierItems.length - from); continue; }
+    if (held) {
+      rowsFiles.push({ name: held.name, identity: held.identity, rows: null, kept_before: true }); skipped += Math.min(BATCH, outlierItems.length - from);
+      for (const line of (await files.read(held.identity)).split('\n').filter(Boolean)) { const l = JSON.parse(line); if (l.table === 'video_transcripts') { withWords++; byAccount[l.row.channel_id] = (byAccount[l.row.channel_id] ?? 0) + 1; } }
+      continue;
+    }
     const done = await Promise.all(outlierItems.slice(from, from + BATCH).map(async it => {
       try {
         let words = null;
@@ -372,14 +401,14 @@ export async function pullInACreator(args, world = realWorld()) {
       } catch (error) { say('failed', it.platform, it.id, error.message); return []; }
     }));
     const lines = done.flat();
-    withWords += lines.filter(l => l.table === 'video_transcripts').length;
+    for (const l of lines.filter(l => l.table === 'video_transcripts')) { withWords++; byAccount[l.row.channel_id] = (byAccount[l.row.channel_id] ?? 0) + 1; }
     settled += done.filter(d => d.length).length;
     try { rowsFiles.push(await keepFile(name, lines)); }
     catch (error) { say('could not keep', name, error.message); failedBatches.push({ name, error: error.message.slice(0, 300) }); continue; }
     const minutes = (Date.now() - startedAt) / 60000;
     say(`${Math.min(from + BATCH, outlierItems.length)}/${outlierItems.length}`, 'at once', limiter.state().limit, `${(settled / Math.max(minutes, 1 / 60)).toFixed(1)} items a minute`);
   }
-  return { result: { ...summary, with_words: withWords, rows_files: rowsFiles, failed_batches: failedBatches, resumed_items: skipped } };
+  return { result: { ...summary, with_words: withWords, channels_file: await keepChannels(byAccount), rows_files: rowsFiles, failed_batches: failedBatches, resumed_items: skipped } };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
