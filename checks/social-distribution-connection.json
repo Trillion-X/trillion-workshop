@@ -1,0 +1,29 @@
+{
+  "steps": [
+    {
+      "id": "install-pinned-dependencies",
+      "run": [
+        "npm",
+        "ci",
+        "--ignore-scripts",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "seconds": 300
+    },
+    {
+      "id": "connection-reader-and-original-owner-tests",
+      "run": [
+        "node",
+        "--test",
+        "--test-concurrency=1",
+        "tools/composio-connection/test/account-metadata.test.mjs",
+        "tools/composio-connection/test/composio-accounts.test.mjs",
+        "tools/composio-connection/test/run-a-composio-action.test.mjs",
+        "tools/composio-connection/test/send-a-file-through-a-composio-upload.test.mjs",
+        "tools/composio-connection/test/wait-for-a-composio-container.test.mjs"
+      ],
+      "seconds": 180
+    }
+  ]
+}

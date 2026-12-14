@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "recipe": "workflow:read-my-workflows",
+  "why": "Each reader listed a kept workflow row's conditions with label, condition, made_by, state, weight and input, and left fold out, so tool:choose-the-workflows-that-fire never saw a kept row's fold: a burst of 100 script changes (Dec 14 2026, 12:29 AM CST) became 100 choices of workflow:write-camera-prompts-from-crossings instead of one. The readers now hand fold on with the rest.",
+  "source_key": "read_my_workflows_hands_fold_to_the_chooser",
+  "steps": [
+    {
+      "step": "readers",
+      "original_step_sha256": "015f8f918fdfb66f885df18dc8f89447fb42d416c8c7aa53e129031041767b6b",
+      "corrected_step_sha256": "977a38579e64f1d3cbb1b13f6d6f7beb4df4d8a05e2913c08ff8da82d067156b",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "value",
+            "readers",
+            "0",
+            "list",
+            "input",
+            "sql"
+          ],
+          "text_before": "'input', c -> 'input'))",
+          "text_after": "'input', c -> 'input', 'fold', c -> 'fold'))"
+        },
+        {
+          "path": [
+            "config",
+            "value",
+            "value",
+            "readers",
+            "1",
+            "list",
+            "input",
+            "sql"
+          ],
+          "text_before": "'input', c -> 'input'))",
+          "text_after": "'input', c -> 'input', 'fold', c -> 'fold'))"
+        },
+        {
+          "path": [
+            "config",
+            "value",
+            "value",
+            "readers",
+            "3",
+            "list",
+            "input",
+            "sql"
+          ],
+          "text_before": "'input', c -> 'input'))",
+          "text_after": "'input', c -> 'input', 'fold', c -> 'fold'))"
+        }
+      ]
+    }
+  ]
+}

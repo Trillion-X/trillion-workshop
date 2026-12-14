@@ -8,7 +8,9 @@ import { fakeDoor } from './door-fake.mjs';
 const RUN = 'a'.repeat(64);
 const DATABASE = 'person_for_test';
 // The run envelope a waiting task carries: run.started_by is the starter the engine copies from the start fact.
-const envelope = startedBy => [{ run: { run: RUN, actor: 'acct', started_by: startedBy } }];
+const envelope = (startedBy, extra = {}) => [{ run: { run: RUN, actor: 'acct', started_by: startedBy }, recorded: null, given_to: [], ...extra }];
+// A run the engine started: its envelope names no starter, its wf_runs row records engine:<wake>, its steps were given to actors.
+const engineRun = { recorded: 'engine:a-workflow-was-chosen', given_to: ['ai:codex-c488c6a0de1f-on-mac'] };
 const cancel = (fake, input) => cancelWorkflowRun({ run_key: RUN, caller: 'me', database: DATABASE, ...input }, { door: fake.door, fetchImpl: fake.fetchImpl });
 
 test('holder check refuses when the run does not record its starter, and says why', () => {
@@ -16,6 +18,32 @@ test('holder check refuses when the run does not record its starter, and says wh
   assert.equal(holderCheck({ started_by: 'other' }, 'me').ok, false);
   assert.deepEqual(holderCheck({ started_by: 'me' }, 'me'), { ok: true });
   assert.equal(holderCheck({ started_by: 'me' }, '').ok, false);
+  const engine = { actor: 'acct', started_by: 'engine:a-workflow-was-chosen', given_to: ['ai:codex-1'] };
+  assert.deepEqual(holderCheck(engine, 'ai:codex-1'), { ok: true }, 'an actor a step of an engine run was given to holds it');
+  assert.deepEqual(holderCheck(engine, 'acct'), { ok: true }, 'and so does the account the engine ran it for');
+  assert.match(holderCheck(engine, 'ai:stranger').why, /^the engine started the run \(engine:a-workflow-was-chosen\); it is held by acct, ai:codex-1, not ai:stranger/);
+});
+
+// Dec 13 2026: a duplicate correction run the engine started, whose step was given to ai:codex-c488c6a0de1f-on-mac, could not be
+// cancelled by that actor (every engine run was refused as recording no starter), so its writes were made by hand.
+test('an engine-started run is cancelled by an actor its step was given to: the starter is read from its run row', async () => {
+  const fake = fakeDoor({ rows: envelope(null, engineRun) });
+  const done = await cancelWorkflowRun({ run_key: RUN, caller: 'ai:codex-c488c6a0de1f-on-mac', database: DATABASE, why: 'a duplicate of run b' },
+    { door: fake.door, fetchImpl: fake.fetchImpl });
+  assert.equal(done.run_key, RUN);
+  const read = fake.calls.find(call => call.input?.input?.sql?.includes('from wf_runs w where w.run_id = $1'));
+  assert.ok(read, 'the starter is read from the run row the run-start reader wrote');
+  const update = fake.calls.find(call => call.input?.input?.sql?.includes("set status = 'Withdrawn'"));
+  assert.deepEqual(update.input.input.params, [RUN, 'ai:codex-c488c6a0de1f-on-mac', 'a duplicate of run b']);
+  const marked = fake.calls.find(call => call.input?.input?.sql?.startsWith('update wf_runs'));
+  assert.deepEqual(marked.input.input.params, [RUN, 'ai:codex-c488c6a0de1f-on-mac', 'a duplicate of run b']);
+});
+
+test('an engine-started run refuses a caller none of its steps was given to, before any change', async () => {
+  const fake = fakeDoor({ rows: envelope(null, engineRun) });
+  await assert.rejects(cancel(fake), /the engine started the run .* not me; nothing was done/);
+  assert.equal(fake.calls.filter(call => call.input?.input?.sql?.includes("set status = 'Withdrawn'")).length, 0);
+  assert.equal(fake.calls.filter(call => call.input?.input?.sql?.startsWith('update wf_runs')).length, 0);
 });
 
 test('cancel refuses before any change while the starter is not recorded', async () => {
@@ -139,5 +167,20 @@ test('cancel refuses malformed native run keys before reading or changing rows',
     const fake = fakeDoor();
     await assert.rejects(cancel(fake, { run_key }), /run_key is the exact/);
     assert.equal(fake.calls.length, 0);
+  }
+});
+
+test('the full native key keeps the engine-started holder rule from main, including wrong-caller refusal', async () => {
+  const runKey = RUN + 'c'.repeat(64);
+  const rows = [{ run: { run: runKey, actor: 'acct', started_by: null }, recorded: 'engine:a-workflow-was-chosen/elestio', given_to: ['ai:assigned-test'] }];
+  const wrong = fakeDoor({ rows });
+  await assert.rejects(cancel(wrong, { run_key: runKey, caller: 'ai:stranger' }), /the engine started the run .* not ai:stranger; nothing was done/);
+  assert.equal(wrong.calls.filter(call => call.input?.input?.sql?.startsWith('update')).length, 0);
+  const allowed = fakeDoor({ rows });
+  const done = await cancel(allowed, { run_key: runKey, caller: 'ai:assigned-test' });
+  assert.equal(done.run_key, runKey);
+  assert.equal(done.run_row, 'cancelled');
+  for (const call of allowed.calls) {
+    if (call.input?.input?.sql) assert.equal(call.input.input.params[0], runKey);
   }
 });

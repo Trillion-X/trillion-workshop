@@ -6,9 +6,15 @@
 
 export const KIND = 'post';
 // What a person approves: everything that goes out. Saving the same content again is not a change.
-export const APPROVAL_FIELDS = ['caption', 'media', 'caption_by_platform', 'settings_by_platform', 'destinations', 'link', 'scheduled_for', 'time_zone', 'source', 'format_id', 'reaches'];
+const LEGACY_APPROVAL_FIELDS = ['caption', 'media', 'caption_by_platform', 'settings_by_platform', 'destinations', 'link', 'scheduled_for', 'time_zone', 'source', 'format_id', 'reaches'];
+export const APPROVAL_FIELDS = [...LEGACY_APPROVAL_FIELDS, 'format'];
 export const approvalValues = post => Object.fromEntries(APPROVAL_FIELDS.map(field => [field, post[field] ?? null]));
-export const contentOf = post => JSON.stringify(APPROVAL_FIELDS.map(field => post[field] ?? null));
+// An absent/null route is the existing generic route: preserve its old content identity. A named publishing
+// route changes what goes out, so bind it to the review without interpreting the separate editorial format_id.
+export const contentOf = post => JSON.stringify([
+  ...LEGACY_APPROVAL_FIELDS.map(field => post[field] ?? null),
+  ...(post.format == null ? [] : [post.format]),
+]);
 // A post that reaches someone (its reaches list, or an @handle in any place's words) is approved and sent only on the person's
 // own say-so: approval sets approved_by_person from the host, never from a caller's input (src/social-posts.mjs invariant 7).
 export const reachesSomeone = post => {
@@ -26,7 +32,7 @@ export function shaped(post) {
     post_id: post.post_id, status: post.status,
     approval_values: approvalValues(post),
     media: post.media ?? null, caption: post.caption ?? '', caption_by_platform: post.caption_by_platform ?? {}, settings_by_platform: post.settings_by_platform ?? {},
-    source: post.source ?? null, format_id: post.format_id ?? null, caption_style_check: post.caption_style_check ?? null, reaches: post.reaches ?? [], ...(post.grounded ? { grounded: post.grounded } : {}),
+    source: post.source ?? null, format_id: post.format_id ?? null, format: post.format ?? null, caption_style_check: post.caption_style_check ?? null, reaches: post.reaches ?? [], ...(post.grounded ? { grounded: post.grounded } : {}),
     link: post.link ?? null, scheduled_for: post.scheduled_for ?? null, ...(post.hold_seconds ? { hold_seconds: post.hold_seconds } : {}), ...(post.held_until ? { held_until: post.held_until } : {}), ...(post.abort_on_reply ? { abort_on_reply: post.abort_on_reply } : {}), ...(post.edited_by_person_at ? { edited_by_person_at: post.edited_by_person_at, drafted_by: post.drafted_by ?? null } : {}), ...(post.cancelled_because ? { cancelled_because: post.cancelled_because } : {}), time_zone: post.time_zone ?? null, sent_at: post.sent_at ?? null,
     destinations: (post.destinations ?? []).map(accountId => {
       const { delivery_ref: _ref, attempt: _attempt, ...shown } = deliveries[accountId] ?? { status: 'not sent' };

@@ -17,7 +17,7 @@ import test from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import * as rowChanges from '../do-work/mechanisms/row-changes.mjs';
-import { engineCarrier, flagOf, keptFolderOf, wakeOf } from '../do-work/tell-the-engine.mjs';
+import { engineCarrier, flagOf, keptFolderOf, wakeOf, waitersById, waitersOwnPlaces, waitersWithTheirCredentials } from '../do-work/tell-the-engine.mjs';
 import { runResidentEmitter, THIS_TOOL } from '../do-work/emit-arrival-fact.mjs';
 import { folderPlaces, keptKeyOf, placesFor, PLACES_TABLE } from '../do-work/kept-places.mjs';
 
@@ -301,4 +301,85 @@ test('a database store carries over in order: the wake\'s own row, the shared ro
   await plain.write(SHARED_KEY, at(6));
   assert.equal(await read('a'), '1', 'a shared place that moves later is not carried over a second time');
   assert.equal(await folder.read(key('a').as), null, 'the kept folder is not written while places_in is named');
+});
+
+// One run carries the row-change waiters of many databases, each keeping its place where a copy of its own kept it
+// (do-work/tell-the-engine.mjs `kept_as`, `keep_place_in_its_database`, `waitersOwnPlaces`). Dec 14 2026, 12:40 AM CST on
+// Elestio: one session per database, 12 sessions of this program held 878 MB of a 3.5 GiB engine that the kernel killed
+// three times in eleven minutes, and each new pursuit database added ~73 MB. Two servers here are two pursuit databases,
+// each with its own change stack and kept_waiter_places.
+const ONE_RUN = 'keep-noticing-row-changes';
+/** Every notes id a book was told for `where`: the rows of each range fact's (after, through] in `db`. */
+async function toldIds(book, where, db) {
+  const ids = [];
+  for (const fact of book.filter(item => item.kind === 'something-changed' && item.payload.where === where)) {
+    const [txA, posA] = fact.payload.after ? fact.payload.after.split(':') : ['0', '0'];
+    const [txT, posT] = fact.payload.through.split(':');
+    const { rows } = await db.query(`SELECT (after->>'id')::int AS id FROM row_changes WHERE (txid, position) > ($1::text::xid8, $2::bigint)
+      AND (txid, position) <= ($3::text::xid8, $4::bigint) ORDER BY txid, position`, [txA, posA, txT, posT]);
+    ids.push(...rows.map(row => row.id));
+  }
+  return ids;
+}
+/** One run of `carrier` over `waiters`, each waiter over the database its credential_name names in `byName`; answers its stop. */
+function watchMany(carrier, waiters, byName) {
+  const stop = new AbortController();
+  const loadModule = async () => ({ ...rowChanges, watchForTransitions: (settings, handlers) => rowChanges.watchForTransitions(settings,
+    { ...handlers, connection: `postgresql://${handlers.credentialName}`, connect: async () => clientOf(byName[handlers.credentialName]) }) });
+  carrier.scanUnderPath = async () => ({ entries: waiters });
+  const done = runResidentEmitter({ carrier, signal: stop.signal, loadModule });
+  return async () => { stop.abort(); await done; await carrier.close(); };
+}
+const keeps = book => async (url, { body }) => {
+  book.push(JSON.parse(body).params.arguments.input);
+  return new Response(JSON.stringify({ result: { structuredContent: { kept: true } } }), { status: 200 });
+};
+
+test('one run watches two databases, each waiter going on from the place its own copy kept, in that database, under that copy\'s key', async (t) => {
+  const notesDb = await server(t);
+  const tasksDb = await server(t);
+  const byName = { 'notes-connection': notesDb, 'tasks-connection': tasksDb };
+  const connect = async connection => clientOf(byName[connection.replace('postgresql://', '')]);
+  // Before: the notes database had a copy of its own, its place kept in that database (places_in).
+  const before = [];
+  const copyPlaces = await placesFor({ placesIn: 'notes-connection', tool: THIS_TOOL, keptOn: 'elestio', run: 'copy', connection: 'postgresql://notes-connection', connect });
+  const copy = engineCarrier({ door: { url: 'http://door.test/mcp', capability: 'c' }, waiters: [], fetchImpl: keeps(before), say: () => {}, places: copyPlaces, wake: NOTES_COPY });
+  const copyWaiter = { ...WAITER, mechanism_settings: { ...WAITER.mechanism_settings, look_again_seconds: 1 } };
+  const stopCopy = watchMany(copy, [copyWaiter], { null: notesDb });
+  await started();
+  await add(notesDb, 'notes', [1]);
+  await waitFor(() => before.some(fact => fact.kind === 'something-changed'));
+  await stopCopy();
+  const notesKey = `${NOTES_COPY}|${SHARED_KEY}`;
+  assert.ok((await placeOf(notesDb, notesKey))?.place?.state?.after, 'the copy kept its place in its own database');
+  // Made while nothing watched: the one run tells it after the copy's place, once.
+  await add(notesDb, 'notes', [2]);
+  // After: one run, both waiters, each keeping its place in its own database under the key its kept_as names.
+  const book = [];
+  const waiters = waitersWithTheirCredentials([
+    { ...copyWaiter, id: 'waiter:row-changes/notes', credential_name: 'notes-connection', kept_as: { wake: NOTES_COPY, waiter: WAITER.id }, keep_place_in_its_database: true },
+    { ...copyWaiter, id: 'waiter:row-changes/tasks', credential_name: 'tasks-connection', kept_as: { wake: TASKS_COPY, waiter: WAITER.id }, keep_place_in_its_database: true },
+  ]);
+  const placesByWaiter = await waitersOwnPlaces(waiters, { run: 'one-run', keptOn: 'elestio', readCredential: fd => `postgresql://${fd === 5 ? 'notes' : 'tasks'}-connection`, connect });
+  assert.deepEqual([...placesByWaiter.keys()], ['waiter:row-changes/notes', 'waiter:row-changes/tasks']);
+  const one = engineCarrier({ door: { url: 'http://door.test/mcp', capability: 'c' }, waiters, fetchImpl: keeps(book), say: () => {}, placesByWaiter, wake: ONE_RUN });
+  const stopOne = watchMany(one, waiters, byName);
+  await started();
+  await add(notesDb, 'notes', [3]);
+  await add(tasksDb, 'notes', [10, 11]);
+  await waitFor(async () => (await toldIds(book, 'notes-connection', notesDb)).length >= 2 && (await toldIds(book, 'tasks-connection', tasksDb)).length >= 2);
+  await new Promise(done => setTimeout(done, 1300));
+  await stopOne();
+  assert.deepEqual(await toldIds(book, 'notes-connection', notesDb), [2, 3], 'notes goes on from its copy\'s place: 2, made while nothing watched, and 3; never 1 again');
+  assert.deepEqual(await toldIds(book, 'tasks-connection', tasksDb), [10, 11], 'tasks starts from now and tells each change once');
+  const keptIn = async db => (await db.query(`SELECT kept_as FROM ${PLACES_TABLE} ORDER BY kept_as`)).rows.map(row => row.kept_as);
+  assert.deepEqual(await keptIn(notesDb), [notesKey, `${notesKey}::health`], 'the notes place stays under the copy\'s key, in notes');
+  assert.deepEqual(await keptIn(tasksDb), [`${TASKS_COPY}|${SHARED_KEY}`, `${TASKS_COPY}|${SHARED_KEY}::health`], 'the tasks place is kept in tasks, under its kept_as key');
+});
+
+test('a run refuses two waiters of one id, a kept_as that names no key, and an own-database place with no credential of its own', async () => {
+  assert.throws(() => waitersById([{ id: 'waiter:row-changes' }, { id: 'waiter:row-changes' }]), /Two waiters of this run are named waiter:row-changes/);
+  assert.throws(() => waitersById([{ id: 'waiter:a', kept_as: { wake: 'keep-noticing-row-changes/a' } }]), /kept_as without both/);
+  assert.equal(waitersById([{ id: 'waiter:a', kept_as: { wake: 'w', waiter: 'waiter:row-changes' } }]).get('waiter:a').kept_as.wake, 'w');
+  await assert.rejects(waitersOwnPlaces([{ id: 'waiter:a', keep_place_in_its_database: true }], { run: 'r' }), /names no credential_name of its own/);
 });

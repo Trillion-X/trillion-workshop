@@ -14,9 +14,16 @@
         "media_type": "REELS",
         "video_field": "video_url",
         "trial_params": {
-          "graduation_strategy": "SS_PERFORMANCE"
+          "from_setting": "trial_params",
+          "allowed_graduation_strategies": [
+            "MANUAL",
+            "SS_PERFORMANCE"
+          ]
         },
-        "why_trial": "A trial reel goes first to non-followers. SS_PERFORMANCE graduates it to the grid and feed automatically when it performs; MANUAL needs the native app, so the API cannot graduate it. The SDK's publishReel has no trial_params field, so this format's container is made here, with the trial settings."
+        "why_trial": "A trial reel goes first to non-followers. Its existing approved platform settings must explicitly name trial_params.graduation_strategy: MANUAL keeps graduation in the native app; SS_PERFORMANCE permits automatic graduation based on performance. No strategy is inferred from trial_reels=true or chosen by this format. Actual account eligibility remains a separate check.",
+        "optional_settings": {
+          "share_to_feed": "boolean"
+        }
       },
       "wait": {
         "max_tries": 30,

@@ -1,0 +1,22 @@
+{
+  "drafted_from": "The Files range reader, picture vector builder and live batch readback.",
+  "start_here": "Ask to keep images and video moments searchable in one Files account.",
+  "lists": [],
+  "no_lists_because": "The adapter uses the existing Files and visual index tables in the account directly.",
+  "workflows": [],
+  "tools": ["tool:maintain-picture-vectors", "tool:search-everything-with-one-question", "tool:words-as-picture-vector"],
+  "instructions": [
+    "1. Resolve the authorized Files account, its reader and its expected database. Use only held connection names.",
+    "2. Preview with --preview. Choose image or video and a batch byte cap that covers the largest eligible file plus range retries.",
+    "3. Use --drain for backlog and --repeat-seconds for a resident worker. Keep the model version stable across retries. Change weights only with a matching query encoder.",
+    "4. Check failures and read back times, dimensions and identity counts. Report unsupported or oversized files separately. Retry incomplete batches after resolving errors.",
+    "5. Return the original identity and time for a video match. Stills represent the whole image. A visual match does not prove consent or backup completeness."
+  ],
+  "worked_examples": [{
+    "title": "Index twelve unseen images",
+    "ask": "Make my new images searchable by what they show.",
+    "mcp": {"server":"{cli}","tool":"do_one_thing_in_my_account","input":{"method":"tools:list","input":{"tool":"tool:maintain-picture-vectors"}}},
+    "given": "Twelve previously unseen still images, four readers and one model batch.",
+    "hands_back": "The measured pass reported completed 12, failed 0 and seconds 10.65."
+  }]
+}

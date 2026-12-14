@@ -366,9 +366,7 @@ const push = (file) => { segments.push(file); segIndex += 1; };
 /** Probe whether a file actually carries an audio stream — never assumed from kind. */
 function fileHasAudio(file) {
   try {
-    const streams = execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'a',
-      '-show_entries', 'stream=index', '-of', 'csv=p=0', file], { encoding: 'utf8' }).trim();
-    return streams.length > 0;
+    return holdsSound(file);
   } catch {
     return false;
   }
@@ -2295,7 +2293,15 @@ function pictureSeconds(file) {
 
 /** Whether `file` holds a sound stream. */
 function holdsSound(file) {
-  return execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'a', '-show_entries', 'stream=index', '-of', 'csv=p=0', file], { encoding: 'utf8' }).trim() !== '';
+  const args = ['-v', 'error', '-select_streams', 'a', '-show_entries', 'stream=index', '-of', 'csv=p=0', file];
+  // A container header that already names a sound stream proves its presence without decoding seconds of it. Full stream
+  // analysis otherwise reads megabytes from the start of every streamed placement before the actual seek and decode do it
+  // again. Absence is not proved by a header: formats such as MPEG-PS reveal streams only while reading packets, so an empty
+  // or failed header probe falls through to the same full probe and error behavior used before.
+  try {
+    if (execFileSync('ffprobe', ['-nofind_stream_info', ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim() !== '') return true;
+  } catch { /* the full probe owns the answer when headers alone cannot establish a sound stream */ }
+  return execFileSync('ffprobe', args, { encoding: 'utf8' }).trim() !== '';
 }
 
 /**

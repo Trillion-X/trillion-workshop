@@ -28,20 +28,21 @@ const graphStub = ({ statuses = ['FINISHED'], createFails = false } = {}) => {
   return { sent, send, polls: () => polls };
 };
 const options = { auth: { accessToken: TOKEN, accountId: IG } };
+const trialSettings = { trial_params: { graduation_strategy: 'SS_PERFORMANCE' } };
 const noSleep = async () => {};
 const reelMedia = [{ url: 'https://files.example.test/v.mp4', kind: 'video' }];
 
 test('the format map names reel, story and carousel; an unmapped name has no spec', () => {
   assert.equal(formatOf('reel').container.media_type, 'REELS');
-  assert.deepEqual(formatOf('reel').container.trial_params, { graduation_strategy: 'SS_PERFORMANCE' });
+  assert.deepEqual(formatOf('reel').container.trial_params, { from_setting: 'trial_params', allowed_graduation_strategies: ['MANUAL', 'SS_PERFORMANCE'] });
   assert.equal(formatOf('story').container.media_type, 'STORIES');
   assert.equal(formatOf('carousel').container.media_type, 'CAROUSEL');
   assert.equal(formatOf('nothing'), null);
 });
 
-test('a reel makes its container with trial_params, waits until FINISHED, then publishes', async () => {
+test('a reel makes its container with explicit trial_params, waits until FINISHED, then publishes', async () => {
   const g = graphStub({ statuses: ['IN_PROGRESS', 'IN_PROGRESS', 'FINISHED'] });
-  const outcome = await publishByFormat({ format: 'reel', options, media: reelMedia, caption: 'words', send: g.send, sleep: noSleep });
+  const outcome = await publishByFormat({ format: 'reel', settings: trialSettings, options, media: reelMedia, caption: 'words', send: g.send, sleep: noSleep });
   assert.deepEqual(g.sent[0].body, { media_type: 'REELS', caption: 'words', video_url: 'https://files.example.test/v.mp4', trial_params: { graduation_strategy: 'SS_PERFORMANCE' } });
   assert.match(g.sent[0].url, new RegExp(`/${IG}/media\\?access_token=stand-in-token-not-real$`));
   assert.equal(g.polls(), 3);
@@ -84,7 +85,7 @@ test('a carousel with an item that is not FINISHED is not made into a carousel a
 
 test('an ERROR container is never published', async () => {
   const g = graphStub({ statuses: ['IN_PROGRESS', 'ERROR'] });
-  const outcome = await publishByFormat({ format: 'reel', options, media: reelMedia, send: g.send, sleep: noSleep });
+  const outcome = await publishByFormat({ format: 'reel', settings: trialSettings, options, media: reelMedia, send: g.send, sleep: noSleep });
   assert.equal(outcome.state, 'failed');
   assert.match(outcome.message, /ERROR/);
   assert.deepEqual(outcome.retryDisposition, { kind: 'never' });
@@ -93,7 +94,7 @@ test('an ERROR container is never published', async () => {
 
 test('a container that never finishes is refused at the cap, and nothing is published', async () => {
   const g = graphStub({ statuses: ['IN_PROGRESS'] });
-  const outcome = await publishByFormat({ format: 'reel', options, media: reelMedia, send: g.send, sleep: noSleep, maxTries: 4 });
+  const outcome = await publishByFormat({ format: 'reel', settings: trialSettings, options, media: reelMedia, send: g.send, sleep: noSleep, maxTries: 4 });
   assert.equal(outcome.state, 'failed');
   assert.match(outcome.message, /IN_PROGRESS after 4 status asks/);
   assert.equal(g.polls(), 4);
@@ -102,14 +103,14 @@ test('a container that never finishes is refused at the cap, and nothing is publ
 
 test('a refused container request is a failed outcome carrying the app\'s own words', async () => {
   const g = graphStub({ createFails: true });
-  const outcome = await publishByFormat({ format: 'reel', options, media: reelMedia, send: g.send, sleep: noSleep });
+  const outcome = await publishByFormat({ format: 'reel', settings: trialSettings, options, media: reelMedia, send: g.send, sleep: noSleep });
   assert.equal(outcome.state, 'failed');
   assert.match(outcome.message, /bad video/);
 });
 
 test('a reel with a cover sends a plain cover story after it publishes, reported beside the main post', async () => {
   const g = graphStub();
-  const outcome = await publishByFormat({ format: 'reel', options, media: reelMedia, cover: 'https://files.example.test/cover.jpg', send: g.send, sleep: noSleep });
+  const outcome = await publishByFormat({ format: 'reel', settings: trialSettings, options, media: reelMedia, cover: 'https://files.example.test/cover.jpg', send: g.send, sleep: noSleep });
   const story = g.sent.find(request => request.body?.media_type === 'STORIES');
   assert.deepEqual(story.body, { media_type: 'STORIES', image_url: 'https://files.example.test/cover.jpg' });
   assert.ok(g.sent.indexOf(story) > g.sent.findIndex(request => request.url.includes('media_publish')), 'the story comes after the main post');
@@ -130,7 +131,7 @@ test('a carousel with no cover publishes the carousel and says the cover story w
 test('a failed cover story does not turn the published main post into a failure', async () => {
   const g = graphStub();
   const failingStory = async (url, init = {}) => (init.method === 'POST' && String(url).includes('/media?') && JSON.parse(init.body).media_type === 'STORIES' ? reply(400, { error: { message: 'story refused' } }) : g.send(url, init));
-  const outcome = await publishByFormat({ format: 'reel', options, media: reelMedia, cover: 'https://files.example.test/cover.jpg', send: failingStory, sleep: noSleep });
+  const outcome = await publishByFormat({ format: 'reel', settings: trialSettings, options, media: reelMedia, cover: 'https://files.example.test/cover.jpg', send: failingStory, sleep: noSleep });
   assert.equal(outcome.state, 'published');
   assert.equal(outcome.delivery.cover_story.state, 'failed');
   assert.match(outcome.delivery.cover_story.message, /story refused/);
@@ -138,7 +139,7 @@ test('a failed cover story does not turn the published main post into a failure'
 
 test('a format with no token is refused before any request leaves', async () => {
   const g = graphStub();
-  await assert.rejects(publishByFormat({ format: 'reel', options: { auth: {} }, accountId: '1', media: reelMedia, send: g.send, sleep: noSleep }), /holds no token/);
+  await assert.rejects(publishByFormat({ format: 'reel', settings: trialSettings, options: { auth: {} }, accountId: '1', media: reelMedia, send: g.send, sleep: noSleep }), /holds no token/);
   assert.equal(g.sent.length, 0);
 });
 

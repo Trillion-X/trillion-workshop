@@ -6,6 +6,38 @@
     {
       "payload": {
         "kind": "ai-tool-descriptor",
+        "id": "tool:maintain-picture-vectors",
+        "label": "Keep my Files images and video moments searchable",
+        "job": "Read missing visual media through Files and verify saved vectors for one account.",
+        "description": "Run a bounded pass or repeat to pick up new media. Use the same account for the reader and database.",
+        "status": "active",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "connection": {"type":"string","pattern":"^[a-zA-Z0-9_-]+$"},
+            "database": {"type":"string","pattern":"^[a-zA-Z0-9_-]+$"},
+            "medium": {"type":"string","enum":["image","video"]},
+            "cap": {"type":"integer","minimum":1}
+          },
+          "required": ["connection","database","medium","cap"]
+        },
+        "output_schema": {"type":"object","description":"Counts completed and failed, or busy if already active."},
+        "invoke": {
+          "kind": "on-your-computer",
+          "get_it": ["Use the installed Workshop and its Files reader."],
+          "run": "python3 tools/search-everything-with-one-question/meaning/do-work/maintain_picture_vectors.py --connection {connection} --database {database} --medium {medium} --cap {cap}",
+          "needs": ["python","ffmpeg","node","numpy torch open_clip_torch pillow psycopg2 blake3"],
+          "say": "Run in the installed tree with a held connection name and a byte limit."
+        },
+        "maker": "maker:meaning-search",
+        "licence_class": "licence:maker-own",
+        "placements": ["placement:your-computer"],
+        "provenance": {"source":"Files range reader and the existing OpenCLIP vector builder"}
+      }
+    },
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
         "id": "tool:make-a-picture-vector-set-of-my-videos",
         "label": "Make a searchable set of what my videos show (runs on your computer)",
         "job": "Turn a folder of my videos into a set of picture vectors, one frame every few seconds with its time, so I can find moments by what they show",

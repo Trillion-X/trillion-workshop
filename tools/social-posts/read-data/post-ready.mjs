@@ -34,7 +34,17 @@ const written = (unit, value) => (WRITTEN[unit] ?? String)(value);
 /** The facts a check can compare, from the file and anything the post was told about it. */
 export function mediaFacts(file, told = {}) {
   const facts = { ...(Number.isFinite(file?.byte_length) ? { byte_length: file.byte_length } : {}) };
-  for (const key of ['duration_seconds', 'width', 'height']) if (Number.isFinite(told?.[key]) && told[key] > 0) facts[key] = told[key];
+  for (const key of ['duration_seconds', 'width', 'height', 'fps', 'video_level', 'video_average_bitrate_bps',
+    'audio_sample_rate_hz', 'audio_channels', 'audio_average_bitrate_bps', 'total_average_bitrate_bps']) {
+    if (Number.isFinite(told?.[key]) && told[key] > 0) facts[key] = told[key];
+  }
+  for (const key of ['average_frame_rate', 'video_codec', 'video_profile', 'pixel_format', 'chroma_subsampling', 'field_order', 'audio_codec',
+    'container_format_name', 'container_major_brand']) {
+    if (typeof told?.[key] === 'string' && told[key].trim() && !['unknown', 'N/A'].includes(told[key])) facts[key] = told[key];
+  }
+  for (const key of ['has_audio', 'moov_before_mdat', 'has_edit_lists']) {
+    if (typeof told?.[key] === 'boolean') facts[key] = told[key];
+  }
   if (facts.width && facts.height) facts.aspect = facts.width / facts.height;
   return facts;
 }
@@ -49,7 +59,7 @@ export function mediaFacts(file, told = {}) {
  * @param {object|null} given.media    { found, media_type, facts } for the post's file, or null when it has none
  * @param {object} given.settings      read-data/posts.json
  */
-export function readyFor({ place, account, words, chosen = {}, media, settings }) {
+export function readyFor({ place, account, words, chosen = {}, media, settings, postFormat = null }) {
   const say = settings.ready_words;
   const platform = place?.label ?? 'this place';
   const problems = [];
@@ -62,7 +72,13 @@ export function readyFor({ place, account, words, chosen = {}, media, settings }
   const format = place?.format ?? {};
   const kinds = Object.keys(format.media_kinds ?? {});
   const kind = media?.media_type ? media.media_type.split('/')[0] : media ? 'file' : null;
-  const rules = (kind && format.media_kinds?.[kind]) ?? {};
+  const baseRules = (kind && format.media_kinds?.[kind]) ?? {};
+  // A missing route uses only the measurement profile of the existing generic sender. It does not set post.format.
+  const profile = baseRules.by_post_format?.[postFormat ?? baseRules.default_media_profile];
+  const rules = { ...baseRules, ...(profile ?? {}) };
+  if (baseRules.by_post_format && !profile) {
+    notChecked.push({ check: 'post_format', said: fill(say.profile_not_known, { platform }) });
+  }
 
   if (!media && format.media_needed) problem('media', 'needs_media');
   if (media && !media.found) problem('media', 'media_gone', { kind });
@@ -74,12 +90,21 @@ export function readyFor({ place, account, words, chosen = {}, media, settings }
     if (types.length && !types.includes(media.media_type)) problem('media', 'type_not_taken', { kind, media_type: media.media_type, types: listed(types) });
     for (const row of settings.ready_limits) {
       const limit = rules[row.limit];
-      if (!Number.isFinite(limit)) continue;
+      if (row.when && media.facts?.[row.when.fact] === false && row.when.equals === true) continue;
+      const numeric = row.keeps === 'at_most' || row.keeps === 'at_least';
+      const oneOf = row.keeps === 'one_of';
+      const equal = row.keeps === 'equal';
+      if (numeric ? !Number.isFinite(limit) : oneOf ? !Array.isArray(limit) : equal ? limit === undefined : true) continue;
       const value = media.facts?.[row.fact];
-      const values = { kind, fact_name: row.fact_name, limit: written(row.unit, limit) };
-      if (!Number.isFinite(value)) { notChecked.push({ check: row.limit, said: fill(say.not_known, { platform, ...values }) }); continue; }
-      const kept = row.keeps === 'at_most' ? value <= limit : value >= limit;
+      const values = { kind, fact_name: row.fact_name, limit: oneOf ? listed(limit.map(String)) : written(row.unit, limit) };
+      const known = numeric ? Number.isFinite(value) : value !== undefined && value !== null;
+      if (!known) { notChecked.push({ check: row.limit, said: fill(say.not_known, { platform, ...values }) }); continue; }
+      const kept = row.keeps === 'at_most' ? value <= limit : row.keeps === 'at_least' ? value >= limit : oneOf ? limit.includes(value) : value === limit;
       if (!kept) problem(row.limit, row.keeps, { ...values, value: written(row.unit, value) });
+    }
+    for (const pending of rules.unmeasured_requirements ?? []) {
+      if (pending.when && media.facts?.[pending.when.fact] === false && pending.when.equals === true) continue;
+      notChecked.push({ check: pending.check, said: pending.said });
     }
   }
 
@@ -101,7 +126,8 @@ export function readyFor({ place, account, words, chosen = {}, media, settings }
 
   return {
     ready: problems.length === 0, problems, not_checked: notChecked,
-    said: problems.length ? problems.map(item => item.said).join(' ') : fill(say.ready, { platform }),
+    said: problems.length ? problems.map(item => item.said).join(' ') : profile && notChecked.length
+      ? fill(say.ready_with_unchecked, { platform, count: notChecked.length }) : fill(say.ready, { platform }),
   };
 }
 

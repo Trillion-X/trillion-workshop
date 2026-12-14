@@ -1031,5 +1031,72 @@ END $refuse_loop$;
 DROP TRIGGER IF EXISTS workflow_recipes_loop_item_optional_fields_guarded ON public.workflow_recipes;
 CREATE TRIGGER workflow_recipes_loop_item_optional_fields_guarded BEFORE INSERT OR UPDATE OF definition, input_schema ON public.workflow_recipes FOR EACH ROW EXECUTE FUNCTION refuse_unguarded_optional_loop_bindings();
 END IF;
+-- A fires_when condition that reads a routed row change (where, place or change) and also reads a field no routed row-change
+-- part carries can never choose: the chooser counts it unfinished for every part (workflow:write-camera-prompts-from-crossings
+-- read path [kind] from Dec 13 2026 and never started; a part carries the row as after, so after.kind). The fields each routed
+-- part carries are DATA here (routed_part_shapes: the columns workflow:read-my-workflows' change readers select; carry is never
+-- judged), one function says which condition fields fall outside them, a write that ADDS such a field is refused, and
+-- workflow:find-workflows-that-can-never-fire sweeps the ones already kept with the same function (Dec 14 2026). A recipes
+-- table with no fires_when column holds no condition to check.
+IF to_regclass('public.workflow_recipes') IS NOT NULL AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public'
+    AND table_name = 'workflow_recipes' AND column_name = 'fires_when') THEN
+CREATE TABLE IF NOT EXISTS public.routed_part_shapes (shape text PRIMARY KEY, marked_by text[] NOT NULL, carries text[] NOT NULL, why text NOT NULL);
+INSERT INTO public.routed_part_shapes (shape, marked_by, carries, why) VALUES ('row-change', ARRAY['where','place','change'], ARRAY['where','place','change','before','after','changed','kinds'],
+  'The part workflow:route-each-row-change hands tool:choose-the-workflows-that-fire for each row change: the columns its change readers (workflow:read-my-workflows readers[].changes.rows) select, carry left out because the chooser never judges it. A condition that reads any marked_by field is a row-change condition.')
+  ON CONFLICT (shape) DO UPDATE SET marked_by = EXCLUDED.marked_by, carries = EXCLUDED.carries, why = EXCLUDED.why;
+CREATE OR REPLACE FUNCTION public.fires_when_unreachable_fields(conditions jsonb) RETURNS TABLE (n int, label text, shape text, field text) LANGUAGE sql STABLE AS $unreachable$
+  SELECT c.n::int, c.c->>'label', s.shape, f.id || ' (path ' || f.path::text || ')'
+  FROM jsonb_array_elements(CASE WHEN jsonb_typeof(conditions) = 'array' THEN conditions ELSE '[]'::jsonb END) WITH ORDINALITY c(c, n)
+  CROSS JOIN LATERAL (SELECT coalesce(x->>'id', '') AS id, coalesce(x->'path', jsonb_build_array(x->>'id')) AS path
+                      FROM jsonb_array_elements(CASE WHEN jsonb_typeof(c.c #> '{condition,fields}') = 'array' THEN c.c #> '{condition,fields}' ELSE '[]'::jsonb END) x) f
+  CROSS JOIN public.routed_part_shapes s
+  WHERE NOT (f.path->>0 = ANY (s.carries))
+    AND EXISTS (SELECT 1 FROM jsonb_array_elements(c.c #> '{condition,fields}') g WHERE coalesce(g->'path'->>0, g->>'id') = ANY (s.marked_by))
+$unreachable$;
+CREATE OR REPLACE FUNCTION public.refuse_unreachable_fires_when_fields() RETURNS trigger LANGUAGE plpgsql AS $refuse_unreachable$
+DECLARE fresh text;
+BEGIN
+  SELECT string_agg(format('condition %s (%s) reads %s, which no routed %s part carries (it carries %s)', u.n, u.label, u.field, u.shape,
+           (SELECT array_to_string(p.carries, ', ') FROM public.routed_part_shapes p WHERE p.shape = u.shape)), '; ')
+    INTO fresh
+    FROM public.fires_when_unreachable_fields(NEW.fires_when) u
+    WHERE TG_OP = 'INSERT' OR NOT EXISTS (SELECT 1 FROM public.fires_when_unreachable_fields(OLD.fires_when) o WHERE o.label IS NOT DISTINCT FROM u.label AND o.field = u.field);
+  IF fresh IS NOT NULL THEN
+    RAISE EXCEPTION 'recipe % refused: %; the chooser would count it unfinished for every part and it would never fire. Read the field where the part carries it (a row''s own column is under after, e.g. ["after","kind"])', NEW.recipe, fresh USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END $refuse_unreachable$;
+DROP TRIGGER IF EXISTS workflow_recipes_fires_when_reads_what_parts_carry ON public.workflow_recipes;
+CREATE TRIGGER workflow_recipes_fires_when_reads_what_parts_carry BEFORE INSERT OR UPDATE OF fires_when ON public.workflow_recipes FOR EACH ROW EXECUTE FUNCTION refuse_unreachable_fires_when_fields();
+END IF;
+-- Every table of this database tells its changes (Dec 14 2026: make-a-database-for-each-pursuit attaches record_row_change to
+-- every table it makes): tell_changes_of_every_table() gives each public table that has no tell_ trigger of its own, and that
+-- this login may put a trigger on, one tell_row_change trigger, and answers the tables it gave one. A table with a tell_ trigger
+-- keeps its own choice (calendar_tasks tells only a new task and a finished one). A table named in tables_that_do_not_tell
+-- never tells, each with its why: row_changes and kept_waiter_places (a told change, or a kept place, would be told again and
+-- again) and the consent verdicts (consent_pair_verdicts, consent_material_verdicts: decided again by the grant triggers on each
+-- change of their facts; the facts tell).
+-- Called here for the tables made so far, and by read-it-back for the tables the later steps make.
+CREATE TABLE IF NOT EXISTS public.tables_that_do_not_tell (table_name text PRIMARY KEY, why text NOT NULL);
+INSERT INTO public.tables_that_do_not_tell (table_name, why) VALUES
+  ('row_changes', 'the change log itself: a told change would be told again and again'),
+  ('kept_waiter_places', 'each waiter keeps its place here as it tells; telling the place would move it again'),
+  ('consent_pair_verdicts', 'verdicts the grant triggers decide again on each change of their facts; the facts tell'),
+  ('consent_material_verdicts', 'verdicts the grant triggers decide again on each change of their facts; the facts tell')
+ON CONFLICT (table_name) DO NOTHING;
+CREATE OR REPLACE FUNCTION public.tell_changes_of_every_table() RETURNS SETOF text LANGUAGE plpgsql AS $tell_every_table$
+DECLARE t regclass;
+BEGIN
+  FOR t IN SELECT c.oid::regclass FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND NOT c.relispartition
+      AND NOT EXISTS (SELECT 1 FROM public.tables_that_do_not_tell x WHERE x.table_name = c.relname) AND has_table_privilege(c.oid, 'TRIGGER')
+      AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_trigger g WHERE g.tgrelid = c.oid AND NOT g.tgisinternal AND g.tgname LIKE 'tell\_%')
+    ORDER BY c.relname
+  LOOP
+    EXECUTE format('CREATE TRIGGER tell_row_change AFTER INSERT OR DELETE OR UPDATE ON %s FOR EACH ROW EXECUTE FUNCTION public.record_row_change()', t);
+    RETURN NEXT t::text;
+  END LOOP;
+END $tell_every_table$;
+PERFORM public.tell_changes_of_every_table();
 END
 $pursuit_setup$;

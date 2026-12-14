@@ -1,0 +1,25 @@
+{
+  "_what": "Exercise the existing personal-recipe correction, submit-schema judge and compiled workflow engine using a recorded original definition and synthetic local answers. No personal workflow answer, database write, adoption, deployment, content change or publishing operation occurs.",
+  "steps": [
+    {
+      "id": "runtime-version",
+      "run": ["node", "--version"],
+      "seconds": 30
+    },
+    {
+      "id": "locked-root-dependencies",
+      "run": ["npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"],
+      "seconds": 900
+    },
+    {
+      "id": "research-plan-reuse-evidence",
+      "run": [
+        "node", "--test", "--test-concurrency=1",
+        "--test-reporter-destination={out}/research-plan-reuse-evidence.tap",
+        "--test-reporter=tap",
+        "tools/workflows/test/research-plan-records-reuse-evidence.test.mjs"
+      ],
+      "seconds": 300
+    }
+  ]
+}

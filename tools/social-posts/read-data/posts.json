@@ -60,6 +60,109 @@
       "keeps": "at_most",
       "unit": "shape",
       "fact_name": "shape"
+    },
+    {
+      "limit": "min_fps",
+      "fact": "fps",
+      "keeps": "at_least",
+      "unit": "number",
+      "fact_name": "frames per second"
+    },
+    {
+      "limit": "max_fps",
+      "fact": "fps",
+      "keeps": "at_most",
+      "unit": "number",
+      "fact_name": "frames per second"
+    },
+    {
+      "limit": "max_width",
+      "fact": "width",
+      "keeps": "at_most",
+      "unit": "number",
+      "fact_name": "horizontal pixels"
+    },
+    {
+      "limit": "max_video_average_bitrate_bps",
+      "fact": "video_average_bitrate_bps",
+      "keeps": "at_most",
+      "unit": "number",
+      "fact_name": "average video bits per second"
+    },
+    {
+      "limit": "allowed_video_codecs",
+      "fact": "video_codec",
+      "keeps": "one_of",
+      "unit": "number",
+      "fact_name": "video codec"
+    },
+    {
+      "limit": "allowed_chroma_subsampling",
+      "fact": "chroma_subsampling",
+      "keeps": "one_of",
+      "unit": "number",
+      "fact_name": "chroma subsampling"
+    },
+    {
+      "limit": "allowed_field_orders",
+      "fact": "field_order",
+      "keeps": "one_of",
+      "unit": "number",
+      "fact_name": "scan order"
+    },
+    {
+      "limit": "required_moov_before_mdat",
+      "fact": "moov_before_mdat",
+      "keeps": "equal",
+      "unit": "number",
+      "fact_name": "movie header before media data"
+    },
+    {
+      "limit": "required_has_edit_lists",
+      "fact": "has_edit_lists",
+      "keeps": "equal",
+      "unit": "number",
+      "fact_name": "presence of edit lists"
+    },
+    {
+      "limit": "allowed_audio_codecs",
+      "fact": "audio_codec",
+      "keeps": "one_of",
+      "unit": "number",
+      "fact_name": "audio codec",
+      "when": {
+        "fact": "has_audio",
+        "equals": true
+      }
+    },
+    {
+      "limit": "max_audio_sample_rate_hz",
+      "fact": "audio_sample_rate_hz",
+      "keeps": "at_most",
+      "unit": "number",
+      "fact_name": "audio samples per second",
+      "when": {
+        "fact": "has_audio",
+        "equals": true
+      }
+    },
+    {
+      "limit": "allowed_audio_channels",
+      "fact": "audio_channels",
+      "keeps": "one_of",
+      "unit": "number",
+      "fact_name": "audio channel count",
+      "when": {
+        "fact": "has_audio",
+        "equals": true
+      }
+    },
+    {
+      "limit": "allowed_audio_presence",
+      "fact": "has_audio",
+      "keeps": "one_of",
+      "unit": "boolean",
+      "fact_name": "audio stream presence"
     }
   ],
   "ready_words": {
@@ -83,7 +186,11 @@
     "pick_places": "Pick where it goes: {places}.",
     "connect_places": "Pick where it goes: connect {platforms} in Connections, then choose it here.",
     "no_places": "Pick where it goes: connect a place to post in Connections.",
-    "file_not_checked": "Whether the {kind} is still in the person's files was not checked here; check it is before the post goes."
+    "file_not_checked": "Whether the {kind} is still in the person's files was not checked here; check it is before the post goes.",
+    "one_of": "The {kind}'s {fact_name} is {value}; {platform} takes {limit}.",
+    "equal": "The {kind}'s {fact_name} is {value}; {platform} requires {limit}.",
+    "profile_not_known": "The publishing format's technical limits have not been measured for {platform}.",
+    "ready_with_unchecked": "The measured facts fit {platform}'s checked limits. {count} technical requirements were not checked; the platform must finish processing before the post is published."
   },
   "first_contact": {
     "most": 20,
