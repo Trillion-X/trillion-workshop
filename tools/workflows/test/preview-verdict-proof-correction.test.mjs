@@ -80,8 +80,8 @@ test('initial writer edge drift is refused rather than overwritten',()=>{
 test('proof arguments bind the two actual preceding step outputs, not caller input',()=>{
  const {definition}=correctedDefinition(fixture(),rule);
  const input=definition.steps[2].config.input;
- assert.equal(input.params.length,8);
- for(const [i,key,path] of [[6,'checks#gather','output.cut_source'],[7,'checks#copy-consistency','output']]){
+ assert.equal(input.params.length,9);
+ for(const [i,key,path] of [[6,'checks#gather','output.cut_source'],[7,'checks#copy-consistency','output'],[8,'checks#gather','output.effective_requirements']]){
   const binding=input.params[i];
   assert.deepEqual(binding.transform[0].args.values[0].select,{from:'steps',key,path});
   assert.equal(binding.transform[1].op,'op:core.stringify');
@@ -1152,4 +1152,13 @@ test('transcript owner SQL route refuses wrong correction order and altered owne
  const drift=structuredClone(first);
  assert.throws(()=>correctedDefinition(first,transcriptReaderRule),/step_changed/);
  assert.deepEqual(first,drift);
+});
+
+
+test('initial direct measurement writer uses captured requirement only for the exact current kind and check',()=>{
+ const sql=correctedDefinition(fixture(),rule).definition.steps[2].config.input.sql;
+ assert.ok(sql.includes("count(*)=1 AND bool_and(s.x=jsonb_build_object("));
+ assert.ok(sql.includes("s.x->>'kind'=q.kind AND s.x->>'check_id'=q.check_id"));
+ assert.ok(sql.includes("req.effective_requirement IS NOT NULL AND r.x->>'check'=req.check_id"));
+ assert.ok(sql.includes("jsonb_build_object('effective_requirement',pick.effective_requirement)"));
 });
