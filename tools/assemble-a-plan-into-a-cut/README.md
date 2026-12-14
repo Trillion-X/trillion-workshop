@@ -110,6 +110,7 @@ A plan that needs a device the request's `devices` (or the row it extends) does 
 | `read-data/spans.py` | A recorded span's key, the media file a clip names and its words: the one lookup the cutter and tool:check-a-rendered-video's plan check share (that row packs this file), so the check cuts what the render cuts. |
 | `read-data/timing.py` | Edge room, word times, caption chunks, event times. |
 | `read-data/cut-rules.json` | The default numbers (editing and online-video norms). |
+| `read-data/overlay-renderer-motion-graphics.json` | The `overlay_renderer` row for `tools/render-a-motion-graphics-overlay` (its `stdin_json` road): spec templates, where it reads and writes, time and id fields. A request names it with `{"read_json": {"workshop": "tools/assemble-a-plan-into-a-cut/read-data/overlay-renderer-motion-graphics.json"}}` or lays it over its own with `extends`, then gives its own look as `stdin_json.settings_record` and, for a tall frame, each spec's `safe_zone`. Its test (`test/test_motion_graphics_renderer_row.py`) runs the real renderer on the made-up example look: a drawn path (the `arrow` event) and the `pill` that labels it a drawing reach a transparent still. |
 | `test/` | `run_tests.py` over `test_assemble.py`, `test_room_fill.py` (room is never looped) and the isolated ffprobe behavior tests in `test_media_probe.py`, on recordings drawn by ffmpeg with stand-in renderer, face reader, checker and speaker (`fixtures/`). |
 
 ## How to run it

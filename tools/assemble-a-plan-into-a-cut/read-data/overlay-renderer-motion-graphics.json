@@ -1,0 +1,27 @@
+{
+  "why": "The cutter's overlay_renderer row for tool:render-a-motion-graphics-overlay (its stdin_json road): the spec templates the cutter fills, where the renderer reads its spec and writes its overlay, which event keys are times, and which ids a segment prefixes. A request lays this row over its own with \"extends\", or names it with {\"read_json\": {\"workshop\": \"tools/assemble-a-plan-into-a-cut/read-data/overlay-renderer-motion-graphics.json\"}}. The look is the caller's DATA: this row names the made-up example look so the row runs as it stands; a person's request gives their own look as stdin_json.settings_record (the look row itself, { id, type, value }) and, for a tall frame, each spec's safe_zone (the format's own limits), which the renderer requires before it places anything on a video taller than wide.",
+  "argv": ["node", {"workshop": "tools/render-a-motion-graphics-overlay/do-work/render-overlay.mjs"}],
+  "spec_file": {"join": [{"fill": "folder"}, "/specs/", {"fill": "id"}, ".json"]},
+  "out_folder": {"join": [{"fill": "folder"}, "/out/", {"fill": "id"}]},
+  "id_mark": "mg",
+  "outputs": {"overlay": "overlay.mov", "sound": "sound.wav", "timeline": "timeline.json"},
+  "time_fields": {"keys": ["at", "out"], "suffix": "_at", "lists": ["times", "ends"]},
+  "id_fields": {"id": "id", "refs": ["targets"]},
+  "exit_s": 0.45,
+  "stdin_json": {
+    "settings_files": [{"workshop": "tools/render-a-motion-graphics-overlay/read-data/example-look/look.json"}],
+    "assets": {"workshop": "tools/render-a-motion-graphics-overlay/read-data/example-look"},
+    "spec": {"fill": "spec"},
+    "out": {"fill": "out"},
+    "stills": {"if": "stills_seconds", "then": {"fill": "stills_seconds"}}
+  },
+  "specs": {
+    "segment": {"id": {"fill": "id"}, "canvas": [{"fill": "width"}, {"fill": "height"}], "duration_s": {"fill": "duration"}, "events": {"fill": "events"}},
+    "cut": {"id": {"fill": "id"}, "canvas": [{"fill": "width"}, {"fill": "height"}], "duration_s": {"fill": "duration"}, "events": {"fill": "events"},
+            "subtitles": false},
+    "measure": {"id": {"fill": "id"}, "canvas": [{"fill": "width"}, {"fill": "height"}], "duration_s": {"fill": "duration"}, "events": {"fill": "events"},
+                "still_bg": "none", "still_format": "png", "subtitles": false},
+    "slide": {"id": {"fill": "id"}, "canvas": [{"fill": "width"}, {"fill": "height"}], "duration_s": 0.05, "events": {"fill": "events"}}
+  },
+  "cut_spec_merge": {}
+}
