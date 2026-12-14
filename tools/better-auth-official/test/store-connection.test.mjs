@@ -57,6 +57,23 @@ test('another store is a settings change: the server signs a person up into a no
       body: JSON.stringify({ email: 'person@example.com', password: 'a-long-enough-password-1', name: 'Example Person', firstName: 'Example', lastName: 'Person' }),
     });
     assert.equal(answer.status, 200, await answer.text());
+    const browser = new URL(`http://127.0.0.1:${port}`);
+    const cookie = answer.headers.getSetCookie().map(value => value.split(';')[0]).join('; ');
+    const visit = (path, origin) => fetch(new URL(path, browser), {
+      redirect: 'manual', headers: { cookie, ...(origin ? { origin } : {}) },
+      ...(origin ? { method: 'POST', body: new URLSearchParams() } : {}),
+    });
+    assert.equal((await visit('/account')).status, 200);
+    assert.equal((await visit('/sign-out', 'https://other.example')).status, 403);
+    assert.equal((await visit('/account')).status, 200);
+    const out = await visit('/sign-out', given.base_url);
+    assert.equal(out.status, 303);
+    assert.equal(out.headers.get('location'), '/sign-in');
+    assert.ok(out.headers.getSetCookie().some(value => /Max-Age=0/i.test(value)));
+    const back = await visit('/account');
+    assert.equal(back.status, 302);
+    assert.match(back.headers.get('location'), /^\/sign-in\?/);
+    assert.equal(await (await visit(given.base_path + '/get-session?disableCookieCache=true')).json(), null);
     const db = new DatabaseSync(file, { readOnly: true });
     try { assert.deepEqual(db.prepare('select email from "user"').all().map(row => row.email), ['person@example.com']); } finally { db.close(); }
   } finally {
