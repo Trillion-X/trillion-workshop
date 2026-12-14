@@ -64,16 +64,17 @@ test('cancel withdraws only this run\'s waiting tasks when the starter matches, 
   assert.equal(fake.calls.some(call => call.method === 'tools:cancel'), false);
 });
 
-test('cancel refuses a run key that is not a 64-hex key, and a database name that is not plain', async () => {
+test('cancel refuses a run key that is not a supported exact hex key, and a database name that is not plain', async () => {
   await assert.rejects(cancelWorkflowRun({ run_key: 'nope', caller: 'me', database: DATABASE }, { door: fakeDoor().door, fetchImpl: fakeDoor().fetchImpl }), /run key/);
   await assert.rejects(cancel(fakeDoor(), { database: 'x; drop' }), /give database/);
 });
 
 // A stateful account for the run: its tasks and its wf_runs row, answered by what the statements say.
-function account({ status, startedBy = 'me', tasks = [] }) {
+function account({ status, startedBy = 'me', tasks = [], runKey = RUN }) {
   const state = { row: status ? { status, started_by: startedBy, waiting: ['audience'], failed: [] } : null, tasks: tasks.map(task => ({ ...task })), writes: [] };
   const sql = (text, params) => {
-    if (text.includes('from calendar_tasks t')) return tasks.length ? [{ run: { run: RUN, actor: 'acct', started_by: startedBy } }] : [];
+    assert.equal(params[0], runKey, 'every SQL statement must use the full run key');
+    if (text.includes('from calendar_tasks t')) return tasks.length ? [{ run: { run: runKey, actor: 'acct', started_by: startedBy } }] : [];
     if (text.includes("set status = 'Withdrawn'")) {
       const open = state.tasks.filter(task => !['Done', 'Withdrawn', 'Not needed'].includes(task.status));
       for (const task of open) task.status = 'Withdrawn';
@@ -145,4 +146,41 @@ test('the tool keeps no status of its own: every statement it sends is a read or
   await cancel(fake);
   const sqls = fake.calls.filter(call => call.input?.input?.sql).map(call => call.input.input.sql);
   assert.equal(sqls.some(text => /task_statuses/.test(text)), false);
+});
+
+test('cancel uses the entire 128-hex native run key, keeps the holder check, and can be repeated without new writes', async () => {
+  const runKey = RUN + 'b'.repeat(64);
+  const { state, fake } = account({ status: 'paused', tasks: [{ id: 'native-task', status: 'To do' }], runKey });
+  await assert.rejects(cancel(fake, { run_key: runKey, caller: 'someone-else' }), /was started by me, not someone-else/);
+  assert.deepEqual(state.writes, []);
+  const done = await cancel(fake, { run_key: runKey });
+  assert.deepEqual(done, { run_key: runKey, withdrawn: 1, run_row: 'cancelled' });
+  assert.equal(state.tasks[0].status, 'Withdrawn');
+  assert.equal(state.row.status, 'cancelled');
+  const writes = [...state.writes];
+  assert.deepEqual(await cancel(fake, { run_key: runKey }), { run_key: runKey, withdrawn: 0, run_row: 'already-ended' });
+  assert.deepEqual(state.writes, writes);
+});
+
+test('cancel refuses malformed native run keys before reading or changing rows', async () => {
+  for (const run_key of ['a'.repeat(63), 'a'.repeat(65), 'a'.repeat(127), 'a'.repeat(129), 'a'.repeat(127) + 'g', 'a'.repeat(128) + '\n']) {
+    const fake = fakeDoor();
+    await assert.rejects(cancel(fake, { run_key }), /run_key is the exact/);
+    assert.equal(fake.calls.length, 0);
+  }
+});
+
+test('the full native key keeps the engine-started holder rule from main, including wrong-caller refusal', async () => {
+  const runKey = RUN + 'c'.repeat(64);
+  const rows = [{ run: { run: runKey, actor: 'acct', started_by: null }, recorded: 'engine:a-workflow-was-chosen/elestio', given_to: ['ai:assigned-test'] }];
+  const wrong = fakeDoor({ rows });
+  await assert.rejects(cancel(wrong, { run_key: runKey, caller: 'ai:stranger' }), /the engine started the run .* not ai:stranger; nothing was done/);
+  assert.equal(wrong.calls.filter(call => call.input?.input?.sql?.startsWith('update')).length, 0);
+  const allowed = fakeDoor({ rows });
+  const done = await cancel(allowed, { run_key: runKey, caller: 'ai:assigned-test' });
+  assert.equal(done.run_key, runKey);
+  assert.equal(done.run_row, 'cancelled');
+  for (const call of allowed.calls) {
+    if (call.input?.input?.sql) assert.equal(call.input.input.params[0], runKey);
+  }
 });
