@@ -117,21 +117,19 @@ function checkScope(input, evidence, folder) {
   if (!Array.isArray(original.sources) || !original.sources.length) throw new Error('The scope contract needs pinned reference sources.');
   const reference = referenceSource(input);
   let matches = false;
-  const contract = structuredClone(original);
-  for (const source of contract.sources) {
+  for (const source of original.sources) {
     if (source.repository !== undefined || source.commit !== undefined) throw new Error('Scope evidence needs a granted local snapshot of its source.');
     const readSource = bytesIn(folder, source.path);
     if (!IDENTITY.test(source.multihash ?? '') || source.multihash !== readSource.identity) throw new Error('The scope reference changed; recheck its contract.');
     matches ||= source.url === reference || source.source === reference || source.path === reference
       || readSource.path === reference || source.multihash === reference;
-    source.path = readSource.path;
   }
   if (!matches) throw new Error('missing_adaptation_scope: the contract sources do not name this supplied reference.');
-  for (const target of contract.targets ?? []) target.path = within(folder, target.path, { missing: true });
-  if (contract.baseline?.path) throw new Error('Scope exceptions use the existing visual/inspiration contract, not a separate source-port baseline.');
-  const lock = contract.pixel_lock ?? contract.proof?.pixel_lock;
+  for (const target of original.targets ?? []) within(folder, target.path, { missing: true });
+  if (original.baseline?.path) throw new Error('Scope exceptions use the existing visual/inspiration contract, not a separate source-port baseline.');
+  const lock = original.pixel_lock ?? original.proof?.pixel_lock;
   if (lock) {
-    lock.path = within(folder, lock.path);
+    within(folder, lock.path);
     const lockValue = JSON.parse(bytesIn(folder, lock.path).bytes.toString('utf8'));
     // The shared validator reads the measured geometry's files. Check every one against this same grant first.
     const checkPaths = value => {
@@ -143,15 +141,7 @@ function checkScope(input, evidence, folder) {
     };
     checkPaths(lockValue);
   }
-  const previous = process.env.WF_WORK_PLACE;
-  let verdict;
-  try {
-    process.env.WF_WORK_PLACE = folder;
-    verdict = validateReferenceAdaptationContract(contract, { stage: 'pre-edit' });
-  } finally {
-    if (previous === undefined) delete process.env.WF_WORK_PLACE;
-    else process.env.WF_WORK_PLACE = previous;
-  }
+  const verdict = validateReferenceAdaptationContract(original, { stage: 'pre-edit', baseFolder: folder });
   if (!verdict.valid || verdict.deferred?.length) {
     throw new Error(`missing_adaptation_scope: ${[...(verdict.errors ?? []), ...(verdict.deferred ?? [])].join('; ')}`);
   }

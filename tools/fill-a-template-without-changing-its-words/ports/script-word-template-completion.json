@@ -1,0 +1,1327 @@
+{
+  "schema": "reference-adaptation-contract/reference-grounded-adaptation",
+  "id": "REF-SCRIPT-WORD-TEMPLATE-COMPLETION",
+  "status": "ADAPTED",
+  "directive": {
+    "thread_id": "https://github.com/Trillion-X/trillion-workshop/commit/24bb2b84bb446dd66200413f00fc9656fb438de3",
+    "message_multihash": "1f:e2a4daff222e280566cc4e714dbd4e62d52b1af83175d0f2bd40280b2073d0fd",
+    "quote": "Require measured reference word-template evidence after script review"
+  },
+  "mode": "NO_PRIOR_OWNER",
+  "job": "verify the final reviewed script against the selected word template and sourced slot fills",
+  "sources": [],
+  "targets": [
+    {
+      "path": "tools/fill-a-template-without-changing-its-words/do-work/check-script-template.mjs"
+    },
+    {
+      "path": "tools/fill-a-template-without-changing-its-words/do-work/check_script_template.py"
+    }
+  ],
+  "preserve": [
+    "Call the existing wt_core registry and wt_ops.fill, wt_ops.judge_value and wt_ops.drift engines rather than recreating their algorithms.",
+    "Use the public content-identity API for pinned bytes and the public adaptation-contract validator for a declared non-word scope.",
+    "Keep all reference identities, template tokens, fills, literal corrections and effective script words supplied as caller DATA."
+  ],
+  "allowed_deltas": [
+    "Compose existing APIs into a completion adapter that binds the selected source, measured template, sourced fill artifact and final words after review.",
+    "Reject unfinished or unverifiable slots, drift, stale evidence and undeclared adaptation scope before the content workflow finishes."
+  ],
+  "banned_substitutions": [
+    "A second implementation of the existing tokenization, filling, drift, byte-identity or adaptation-contract algorithms.",
+    "A similarity score, caller pass flag or script-shaped draft used as proof of complete source-bound words.",
+    "A fabricated copied baseline for newly written composition code."
+  ],
+  "baseline": {},
+  "distinct_from": [
+    {
+      "capability": "tool:fill-a-word-template",
+      "why": "This is the existing sourced fill engine and is reused through wt_ops.fill. It produces a draft fill artifact; it does not bind the selected reference, pinned template/fill bytes and the effective post-review script to a strict completion verdict."
+    },
+    {
+      "capability": "tool:check-words-against-a-word-template",
+      "why": "This is the existing drift engine and is reused through wt_ops.drift. Its general draft report permits caller thresholds and reasoned exceptions and reports unfinished slots; it does not enforce this completion adapter's source custody, selected-reference binding, fully resolved slots or post-review effective words."
+    },
+    {
+      "capability": "tool:generate-fill-scripts-for-formats",
+      "why": "This writes draft scripts from format lines and capability DATA, reports word budgets and open holes, and does not admit a final script against pinned source/template/fill evidence."
+    },
+    {
+      "capability": "tool:fill-a-scripts-blanks-with-small-local-models",
+      "why": "This gathers and chooses candidate fills and renders them through the existing fill/drift engines. It is a draft-generation pipeline, while the new adapter judges the final reviewed script and rejects unresolved or unverifiable fills."
+    },
+    {
+      "capability": "tool:write-a-word-template-from-the-words-i-keep-and-the-slots",
+      "why": "This writes template DATA from measured kept words and slots. The new adapter consumes that DATA; it does not create a second tokenizer or template builder."
+    },
+    {
+      "capability": "tool:export-a-markdown-book-to-word",
+      "why": "This uses a Microsoft Word document template to style and export a manuscript. Its Word template is a document-format template, not the token/slot template judged here."
+    },
+    {
+      "capability": "tool:make-a-word-template",
+      "why": "This measures a source into a template. The new adapter consumes its existing output and checks completion after writing and review."
+    },
+    {
+      "capability": "tool:expand-a-reply-template",
+      "why": "This substitutes request details into a canned reply. It does not use measured kept-token evidence, sourced fills or the post-review script."
+    },
+    {
+      "capability": "tool:make-spoken-line-candidates-one-slot-at-a-time",
+      "why": "This generates alternatives by varying slots in a spoken line. The new adapter selects no candidates; it verifies the final effective script against its declared template and sourced fills."
+    },
+    {
+      "capability": "tool:project-a-packaging-ledger-into-template-source",
+      "why": "This projects packaging rows into source DATA consumed by the existing template builder. It does not judge the effective post-review script."
+    },
+    {
+      "capability": "tool:measure-scripted-take-coverage",
+      "why": "This measures recordings against the script. It does not measure the script against its reference word template."
+    },
+    {
+      "capability": "tool:compare-a-built-cut-to-its-kept-storyboard",
+      "why": "Its stated job is: Verify whether the final build kept every picture, graphic and timeline choice recorded by its storyboard. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:check-a-compiled-packaging-template-against-the-ledger",
+      "why": "This verifies that a compiled template retains ledger videos, files and caption events. It does not bind a selected reference and later script rewrites to fully sourced slot values."
+    },
+    {
+      "capability": "tool:compose-a-writing-instruction",
+      "why": "Its stated job is: Build the exact instruction to write something from a writing recipe and the person's material, before writing it. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:turn-a-presentation-plan-into-a-teleprompter-session",
+      "why": "Its stated job is: Turn a written video presentation plan into the recording session the camera screen runs: the teleprompter script sentence by sentence, the countdown, when to stop on silence, on the final word or on a stop phrase, and whether it may start by itself. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:check-against-a-persons-rules-and-verdicts",
+      "why": "This evaluates the person's wording rules and prior verdicts. It does not implement the word-template artifact protocol or resolve final script rewrites."
+    },
+    {
+      "capability": "tool:check-a-rendered-video",
+      "why": "Its stated job is: Check my finished video for mistakes a viewer would notice: a stray frame at a cut, a cut inside a word, graphics off the frame or over a face, text too small, sound effects too quiet or harsh. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:check-prose-against-its-writing-rules",
+      "why": "This applies caller prose wording, order, review and source rules. It does not read the word-template token/slot schema or reconstruct sourced fills using wt_ops.fill and measure them with wt_ops.drift."
+    },
+    {
+      "capability": "tool:assemble-a-website-review-from-captured-evidence",
+      "why": "Its stated job is: Assemble a website review from actual live-screen measurements and separately supplied visual observations. Keep missing evidence unknown, rank findings, and check whether buyer-language slots were provided without claiming they are verified.. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:release-a-mac-app-from-published-source",
+      "why": "Its stated job is: Prepare the exact signed native engine, run the existing Mac app release workflow, and hand its checked candidate to the app's existing quiet updater. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:read-my-api-descriptions",
+      "why": "Its stated job is: Read the tools my connected API descriptions currently offer. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:answer-the-content-formats-page",
+      "why": "Its stated job is: Answer the Formats page: list my content formats, list what can fill them, shape a thought into them and follow a script. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:continue-an-existing-cut",
+      "why": "Its stated job is: Inspect the work another session left, measure its existing timeline, or build that exact cut without restarting its workflow or changing its approved inputs. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:verify-waiting-on-me-completion",
+      "why": "Its stated job is: Read the same persisted target and verify the current effect of a waiting completion. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:check-imported-history-receipt",
+      "why": "Its stated job is: Create an imported account history receipt or verify its immutable archive references by reading the files through this run’s records door.. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:re-time-events-tied-to-words",
+      "why": "This moves timed events after changed slot durations. It does not determine whether the final reviewed words retain the template or fill every slot with verified sources."
+    },
+    {
+      "capability": "tool:judge-against-rules",
+      "why": "This judges supplied material against supplied rules. The new adapter provides the concrete measured word-template completion protocol using the existing deterministic fill/drift owner."
+    },
+    {
+      "capability": "tool:keep-the-words-a-person-gave",
+      "why": "Its stated job is: Work out the row that keeps the words a person gave in reply, with the consent they gave and the words that gave it, as a received row of the list. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:observe-something-i-watched-or-read",
+      "why": "Its stated job is: Turn one thing a person watched, read, used or saved (a page they visited, words they selected, an app they spent a while in, a feed item) into one observation with a stable identity, so seeing the same thing again is recognised and a changed page is a new revision. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:judge-script-coverage",
+      "why": "This evaluates recorded takes against scripted lines after filming. The new adapter admits the reviewed script before those takes are filmed."
+    },
+    {
+      "capability": "tool:run-a-held-engine-phase",
+      "why": "Its stated job is: Carry out one fixed engine phase for the computer row owner. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:turn-frames-into-slides",
+      "why": "This renders presentation frames, optionally using text from an already filled template. It does not admit a final script against that template."
+    },
+    {
+      "capability": "tool:write-a-source-copy",
+      "why": "Its stated job is: Write the files of a repository, the dates of its commits and a stamp naming the commit into my own files under /source-copies/<root>/, so a check of what a finding cites can read them on any computer. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:read-a-task-result",
+      "why": "Its stated job is: Give a task result to its consumer after verifying every managed byte. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:add-reviewed-videos-to-a-packaging-ledger",
+      "why": "Its stated job is: Record the titles, thumbnails, thumbnail words and opening hooks of a channel's videos I reviewed in one ledger, keeping every earlier row exactly as it was. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:plan-a-column-fill",
+      "why": "Its stated job is: Fill one column of my list row by row by asking my sources in my order until one gives an answer that passes my check, paying only for the sources each row needs: tell me the next calls to run, and turn what they answered into values. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:check-writing-against-its-recipe",
+      "why": "This checks a writing recipe's source, rule, review and output-shape requirements. The new adapter handles the separate word-template token/slot protocol and its post-review completion binding."
+    },
+    {
+      "capability": "tool:compose-thumbnails-from-layout-templates",
+      "why": "Its stated job is: Make thumbnails from six fixed layouts, or make still images from my own canvas, frame, shape and text settings.. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:check-every-claim-against-its-facts-and-sources",
+      "why": "This verifies narration and on-screen factual claims against sources. It does not verify template retention and complete every declared word-template slot."
+    },
+    {
+      "capability": "tool:turn-frames-into-slides-from-a-request",
+      "why": "This renders a presentation request into slide artifacts. It does not implement source-bound word-template completion."
+    },
+    {
+      "capability": "tool:export-editor-timeline",
+      "why": "Its stated job is: Export an edit as a timeline file (Final Cut Pro XML) that Premiere Pro, DaVinci Resolve or Final Cut can open. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:measure-a-cut-against-its-limits",
+      "why": "Its stated job is: Measure my cut against the limits in my rows and tell me pass or fail for each, with the number and the limit. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:keep-keyed-things-in-a-fixed-memory-budget",
+      "why": "Its stated job is: Keep many keyed things inside a fixed memory budget, each read after the first being one array index, and let the least recently used go first when the budget is full. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:fill-screen-inputs-from-words",
+      "why": "Its stated job is: Fill a screen's inputs from the words a person typed, such as timer 25 min or lunch with Ruth tomorrow at 1, by each input's format, choices or type, with no model. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:answer-an-original-workflow-step",
+      "why": "Its stated job is: Continue one original claimed native workflow step from its immutable Files answer without recreating the run. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:make-plain-text-extracts-of-claim-sources",
+      "why": "Its stated job is: Turn every source I saved for fact checking (a web page, a FoodData Central food, an edit plan, a text) into the plain text my claims are checked against. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:admit-signed-event-effects",
+      "why": "Its stated job is: Give the exact bytes to sign for an event or a rule graph, sign them with a seed I hold, and admit or verify signed events against my rules to get each effect once. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:manage-harness",
+      "why": "Its stated job is: Inspect, apply or remove the account's hooks for one chosen AI harness on an exact owned computer. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:time-words-to-where-the-voice-starts",
+      "why": "Its stated job is: Move the word start times of a voice take to where the voice really begins, so graphics land on the word. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:find-rows-needing-review",
+      "why": "Its stated job is: List the rows of a list set up for review that need someone to look at them, for each owner, with why: never checked, flagged outdated or asked about, past the date it must be checked again by, or empty. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:apply-a-native-engine-build",
+      "why": "Its stated job is: Inspect the kept Linux engine archive, make and review its exact Docker computer-row request, then call the existing native held apply owner. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:settle-a-triage",
+      "why": "Its stated job is: Keep the decision made about one incoming item only if it holds up against the person's priorities and dispositions, and otherwise hold the item back. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:rank-candidate-clips-for-a-slot-with-small-local-models",
+      "why": "Its stated job is: Rank the candidate clips for each slot of my video with a small model on my computer, and see how often its best is the one I would pick. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:record-a-notification",
+      "why": "Its stated job is: Record one notification event for the audience the caller names, so it is kept and can be read back; nothing is delivered. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:list-tasks-and-what-blocks-them",
+      "why": "Its stated job is: Read the facts kept about tasks into one entry per task, and see for each task what it blocks. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:keep-my-account-in-your-instructions",
+      "why": "Its stated job is: Put, check or take out Trillion's standing instructions as one marked block in my AI harness's own global instruction file, leaving every other line of it as it was. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:check-texting-works-on-this-mac",
+      "why": "Its stated job is: Check, without sending anything, that a run can script the Messages app on the person's own Mac: how many chats it has and which kinds of accounts (iMessage, SMS). That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:workflow-run-cancel",
+      "why": "Its stated job is: Stop one workflow run for good: withdraw its waiting-step tasks and mark its parked wf_runs row cancelled with the reason. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:check-a-draft-against-a-profile",
+      "why": "This checks a draft's declared profile references. The new adapter checks the different template/fill/reference and final-script identities."
+    },
+    {
+      "capability": "tool:see-if-my-copies-are-in-step",
+      "why": "Its stated job is: Show me whether every copy of my things is in step, and which records two of my devices changed apart. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:read-time-blocks",
+      "why": "Its stated job is: Turn any records that have a start and an end (bookings, scheduled work, reservations, events) into one ordered list of time blocks, and say which rows could not be shown. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:check-a-spoken-line-reads-back",
+      "why": "This transcribes generated audio and compares it with a script. The new adapter checks the script itself before audio generation."
+    },
+    {
+      "capability": "tool:plan-a-pieces-disclosure-and-end-screen",
+      "why": "Its stated job is: Before I post a cut, tell me which places need their AI-voice setting, and stop me if the next video is not live or the end screen is too short or covers a lesson. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:brief-a-triage",
+      "why": "Its stated job is: Decide what to do with one incoming item, such as a message, note or finding, by weighing it against what the person cares most about. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:see-where-each-customer-is",
+      "why": "Its stated job is: See where each customer is: their latest step, every step so far, and how many customers each product has against its target. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:check-new-names",
+      "why": "Its stated job is: Check the folder and file names a change brings into a repository against the person's naming rules, and say which name holds a codename, a status, a time or a technical metaphor, with the word and why. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:check-a-script-teaches-one-topic",
+      "why": "This checks the topic taught by each script beat. It does not enforce kept source words, exact sourced slot fills or artifact identity."
+    },
+    {
+      "capability": "tool:tell-the-makers-of-a-product",
+      "why": "Its stated job is: Tell the people who make this product about anything: report a bug, send feedback, or share an idea, with the things picked in the product. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:write-a-post-for-a-place",
+      "why": "Its stated job is: Write one message for a pull request thread, a merge request note, a chat or a post from the same blocks, using only what that place can show. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:record-a-demonstration",
+      "why": "Its stated job is: Record, for a short bounded time, what the person does on their Mac (clicks, typing, shortcuts, with the app and the control each was in) and give it back as a draft workflow in words an AI can keep after the person has looked at it. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:clone-speech-that-repair-could-not-fix",
+      "why": "Its stated job is: Where the speech in a recording is still unusable after cleaning, say the same words again in the speaker's own voice, with the same timing. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:tell-if-a-tool-changes-anything",
+      "why": "Its stated job is: Tell whether a tool only reads or changes things, from its own operation name. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:read-a-page-in-a-scriptable-browser",
+      "why": "Its stated job is: Open a page in the person's own scriptable browser app, signed in as they are, read what it shows and close the tab, when no browser extension is connected to this computer. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:change-a-booking-status",
+      "why": "Its stated job is: Work out a booking's new record for confirming, cancelling, completing or marking a no-show, only in the ways a booking may move. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:send-a-message-on-this-mac",
+      "why": "Its stated job is: Send a message to one person or a list from the Messages app on the person's own Mac. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:change-a-task",
+      "why": "Its stated job is: Record what happened to a task: finish it with its result, say it failed, give it back, hand it on to someone else, say what blocks it, take back one I gave, or remove it. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:measure-a-reference-video",
+      "why": "This measures a reference video's frames, cuts, movement and sound. It supplies upstream source evidence rather than a final word-template completion decision."
+    },
+    {
+      "capability": "tool:plan-a-stance-reload",
+      "why": "Its stated job is: Turn stands a person took that were kept somewhere else into their stance records, with every earlier stand as an earlier version, and show what would change before anything is written. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:measure-narration-takes",
+      "why": "Its stated job is: Measure my narration takes side by side so I can compare voice models with numbers as well as my ear. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:replace-several-pieces-of-text-in-files",
+      "why": "Its stated job is: Make several exact text changes across one or more text or code files in one go, so either every change is made or none is. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:line-up-two-movements",
+      "why": "Its stated job is: Match each moment of one movement to the same part of another movement, even when one is slower, starts later or has more frames. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:read-a-page-in-arc",
+      "why": "Its stated job is: Read one public page in the person's Arc browser through its scripts, and close the tab it opened. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:list-writing-recipes",
+      "why": "Its stated job is: List the ready writing recipes (summarize, translate, rewrite, critique and more) and the instruction blocks a recipe can use. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:finish-what-is-waiting-on-me",
+      "why": "Its stated job is: Complete the declared action on the same persisted waiting record. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:check-published-words",
+      "why": "This checks published wording rules and maker notes. It does not bind the published words to a measured reference template or reconstruct sourced slot fills."
+    },
+    {
+      "capability": "tool:check-a-words-ask-token",
+      "why": "Its stated job is: Check the token of a words ask and keep the words a person gives with the consent they chose. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:check-quotes-against-their-source-bytes",
+      "why": "This checks quoted byte spans and identities. It does not reconstruct all template slots or measure every kept token in the final reviewed script."
+    },
+    {
+      "capability": "tool:check-pick-copy",
+      "why": "Its stated job is: Check the words of a free pick prompt, its choices or a result summary against the wording the person does not want used (for example talk of money) before they are written. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:check-copy",
+      "why": "This checks units of supplied copy against declared wording and set-wide requirements. It does not reconstruct a word-template filled artifact or bind its final script to the selected source."
+    },
+    {
+      "capability": "tool:read-back-repaired-speech",
+      "why": "Its stated job is: Read back every span in a graded folder with a speech transcriber and count the words that differ from what should be said. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:read-transcript-files-and-captions-into-timed-words",
+      "why": "Its stated job is: Read a folder of transcript files (srt, vtt, txt, json) or a channel's downloaded YouTube captions into one timed-words shape, and check that quotes really are in the transcripts at the times they cite. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:send-an-email",
+      "why": "Its stated job is: Send an email, to one person or a list, through the email provider I connected. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:check-a-films-copy",
+      "why": "This applies a person's film-copy rules through their configured readers. It does not implement strict completion of measured word-template slots."
+    },
+    {
+      "capability": "tool:turn-caption-quotes-into-analysis-device-rows",
+      "why": "Its stated job is: Check that every quote my device rows cite is really said in the videos' captions, stamp each with the minute and second, and write the rows as tables grouped my way. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:check-a-cuts-speech-against-its-plan",
+      "why": "Its stated job is: Listen to the cut you made from my plan: how loud it is, where it goes silent too long, whether every line I planned is heard and starts and ends where it should, and show me a few frames. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:find-glitches-in-a-generated-voice-take",
+      "why": "Its stated job is: Check a voice take made by text to speech for breathy words, pitch breaks, clicks and stretched words before I use it. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:cite-principles-from-captions",
+      "why": "Its stated job is: Collect the principles that creators and teachers state or show in their videos, with the exact words and the second they say them, prove every quote is really in the captions, and rank each principle by how many independent channels back it and how well their videos did. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:check-someone-is-in-a-space",
+      "why": "Its stated job is: Say whether a person is a member of a shared space right now, and why not when they are not. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:check-words-appear-in-a-source",
+      "why": "This verifies an exact quote appears under a named source speaker. It does not reconstruct or complete template slots across the final reviewed script."
+    },
+    {
+      "capability": "tool:reconcile-lines-against-a-statement",
+      "why": "Its stated job is: Work out closing a set of cleared lines against a statement with any difference explained in words, answer a receipt of each close, find lines changed or removed after they were closed, and answer the undo of the last close. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:assemble-a-plan-into-a-cut",
+      "why": "Its stated job is: Cut my recordings into a video following my plan: which stretch of which recording goes where, lines a voice reads over a held frame, my look on every shot, my graphics laid over it, and only show me the cut once every check I name passes. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:rank-library-formats-against-concepts",
+      "why": "Its stated job is: For every idea I could make a video of, find which of the formats in my library suit it best, and record the best few per idea with why. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:listen-to-music-windows-against-a-film-brief",
+      "why": "Its stated job is: Judge each music excerpt by ear against my film's section words and a reference stem. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:collect-and-rank-viewer-questions",
+      "why": "Its stated job is: Find the real questions people ask in the forums and video comments my audience reads, sort them into my topics, tell me how often each comes up, and find the moments in my own recordings where I answer each one. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:link-lessons-to-my-swing-differences",
+      "why": "Its stated job is: Find, for each part of a measured swing that differs from the reference, a lesson the learner holds that teaches it. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:check-personal-data",
+      "why": "Its stated job is: Before words go to a model that is not on the person's computer, check on the computer whether they hold personal data (email addresses, phone numbers, card numbers that pass the checksum, IBANs, national ids, and by a model on the computer a name with an address or health details), and offer the person the choice: send as it is, do it on this computer only, or keep it back. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "capability": "tool:write-offer-rows",
+      "why": "Its stated job is: Put an offer on sale or change its words, prices, bundle contents, variants and next offers in my pursuit database. That job does not perform the selected-reference, pinned word-template/fill and effective post-review script completion check claimed here."
+    },
+    {
+      "repository": "trillion-workshop",
+      "path": "README.md",
+      "why": "Repository catalog text lists the existing capabilities; it contains no completion-check implementation."
+    },
+    {
+      "repository": "trillion-workshop",
+      "path": "capabilities.json",
+      "why": "Generated capability catalog DATA indexes tools; it contains no final script completion implementation."
+    },
+    {
+      "repository": "trillion-workshop",
+      "path": "package-files.json",
+      "why": "Generated package-file declarations assemble existing tool dependencies; they do not judge word-template completion."
+    },
+    {
+      "repository": "trillion-workshop",
+      "path": "tools/benchmark-small-local-models/",
+      "why": "The existing model workflow reads template blanks, ranks candidates and renders choices through the same fill/drift engine. It does not bind post-review script words or enforce a fully resolved production artifact."
+    },
+    {
+      "repository": "trillion-workshop",
+      "path": "tools/check-against-a-persons-rules-and-verdicts/test/check-a-films-copy.test.mjs",
+      "why": "This is a film-copy rule test fixture that mentions a word template, not an implementation of template completion."
+    },
+    {
+      "repository": "trillion-workshop",
+      "path": "tools/export-documents-to-files/",
+      "why": "The matching Word-template code exports Markdown into a styled Microsoft Word document. It does not operate on measured kept-token/slot templates."
+    },
+    {
+      "repository": "trillion-workshop",
+      "path": "tools/fill-a-template-without-changing-its-words/",
+      "why": "This is the existing owner retained by this change. Its readers, registry, fill, value judgment and drift algorithms are reused directly. Its general-purpose commands build and inspect drafts; the two claimed files add selected-source binding, pinned evidence, effective post-review word selection and strict completion refusal."
+    },
+    {
+      "repository": "trillion-workshop",
+      "path": "tools/keep-a-record-library-valid/",
+      "why": "This adopts reviewed picture evidence into library-owned interval, token and spec records. It preserves and updates source-library DATA; it does not admit a final written script."
+    },
+    {
+      "repository": "trillion-workshop",
+      "path": "tools/keep-a-video-packaging-ledger/",
+      "why": "This projects packaging rows and checks that compiled template DATA retains ledger identities and caption events. It does not check a later reviewed script against sourced slot fills."
+    },
+    {
+      "repository": "trillion-workshop",
+      "path": "tools/organize-the-sidebar/do-work/board-deck.ts",
+      "why": "This exports board presentation frames and embeds their text as source records for a later template. It does not verify a final script."
+    },
+    {
+      "repository": "trillion-workshop",
+      "path": "tools/start-a-computer/workshop-deployment-correction/deployment-tool-correction.json",
+      "why": "This historical deployment correction contains a repository README snapshot with template catalog text. It is not a script completion owner."
+    },
+    {
+      "repository": "trillion-workshop",
+      "path": "tools/track-and-compare-movement/",
+      "why": "This aligns pose tracks with dynamic time warping; a comment cites a speech-template analogy. Its data and algorithm judge movement phases rather than script words."
+    },
+    {
+      "repository": "trillion-workshop",
+      "path": "tools/turn-frames-into-slides/",
+      "why": "This renders presentation artifacts and can read text from an already filled template. It does not verify the template's final script or enforce completed slots."
+    },
+    {
+      "repository": "trillion-workshop",
+      "path": "tools/check-a-port-against-its-source/",
+      "why": "The public adaptation-contract validator is reused for an explicit source-bound visual/inspiration scope. It judges that scope contract and its evidence, not word-template fill completion."
+    },
+    {
+      "repository": "trillion-workshop",
+      "path": "tools/content-identity/",
+      "why": "The public byte-identity function is reused to pin artifacts. It identifies bytes and does not perform the script completion decision."
+    }
+  ],
+  "proof": {
+    "search": {
+      "phrasings": [
+        "verify the final reviewed script against the selected word template and sourced slot fills",
+        "block production if a script changes kept reference words or has unfinished template slots",
+        "check words against a word template"
+      ],
+      "capability_rows": [
+        {
+          "capability": "tool:fill-a-word-template",
+          "phrasings": [
+            "verify the final reviewed script against the selected word template and sourced slot fills",
+            "block production if a script changes kept reference words or has unfinished template slots",
+            "check words against a word template"
+          ]
+        },
+        {
+          "capability": "tool:check-words-against-a-word-template",
+          "phrasings": [
+            "verify the final reviewed script against the selected word template and sourced slot fills",
+            "block production if a script changes kept reference words or has unfinished template slots",
+            "check words against a word template"
+          ]
+        },
+        {
+          "capability": "tool:generate-fill-scripts-for-formats",
+          "phrasings": [
+            "verify the final reviewed script against the selected word template and sourced slot fills",
+            "block production if a script changes kept reference words or has unfinished template slots",
+            "check words against a word template"
+          ]
+        },
+        {
+          "capability": "tool:fill-a-scripts-blanks-with-small-local-models",
+          "phrasings": [
+            "verify the final reviewed script against the selected word template and sourced slot fills",
+            "block production if a script changes kept reference words or has unfinished template slots",
+            "check words against a word template"
+          ]
+        },
+        {
+          "capability": "tool:write-a-word-template-from-the-words-i-keep-and-the-slots",
+          "phrasings": [
+            "verify the final reviewed script against the selected word template and sourced slot fills",
+            "block production if a script changes kept reference words or has unfinished template slots",
+            "check words against a word template"
+          ]
+        },
+        {
+          "capability": "tool:export-a-markdown-book-to-word",
+          "phrasings": [
+            "verify the final reviewed script against the selected word template and sourced slot fills",
+            "block production if a script changes kept reference words or has unfinished template slots",
+            "check words against a word template"
+          ]
+        },
+        {
+          "capability": "tool:make-a-word-template",
+          "phrasings": [
+            "verify the final reviewed script against the selected word template and sourced slot fills",
+            "block production if a script changes kept reference words or has unfinished template slots",
+            "check words against a word template"
+          ]
+        },
+        {
+          "capability": "tool:expand-a-reply-template",
+          "phrasings": [
+            "verify the final reviewed script against the selected word template and sourced slot fills",
+            "block production if a script changes kept reference words or has unfinished template slots",
+            "check words against a word template"
+          ]
+        },
+        {
+          "capability": "tool:make-spoken-line-candidates-one-slot-at-a-time",
+          "phrasings": [
+            "verify the final reviewed script against the selected word template and sourced slot fills",
+            "block production if a script changes kept reference words or has unfinished template slots",
+            "check words against a word template"
+          ]
+        },
+        {
+          "capability": "tool:project-a-packaging-ledger-into-template-source",
+          "phrasings": [
+            "verify the final reviewed script against the selected word template and sourced slot fills",
+            "block production if a script changes kept reference words or has unfinished template slots",
+            "check words against a word template"
+          ]
+        },
+        {
+          "capability": "tool:measure-scripted-take-coverage",
+          "phrasings": [
+            "verify the final reviewed script against the selected word template and sourced slot fills",
+            "block production if a script changes kept reference words or has unfinished template slots"
+          ]
+        },
+        {
+          "capability": "tool:compare-a-built-cut-to-its-kept-storyboard",
+          "phrasings": [
+            "verify the final reviewed script against the selected word template and sourced slot fills"
+          ]
+        },
+        {
+          "capability": "tool:check-a-compiled-packaging-template-against-the-ledger",
+          "phrasings": [
+            "verify the final reviewed script against the selected word template and sourced slot fills",
+            "block production if a script changes kept reference words or has unfinished template slots",
+            "check words against a word template"
+          ]
+        },
+        {
+          "capability": "tool:compose-a-writing-instruction",
+          "phrasings": [
+            "verify the final reviewed script against the selected word template and sourced slot fills",
+            "block production if a script changes kept reference words or has unfinished template slots",
+            "check words against a word template"
+          ]
+        },
+        {
+          "capability": "tool:turn-a-presentation-plan-into-a-teleprompter-session",
+          "phrasings": [
+            "verify the final reviewed script against the selected word template and sourced slot fills",
+            "block production if a script changes kept reference words or has unfinished template slots"
+          ]
+        },
+        {
+          "capability": "tool:check-against-a-persons-rules-and-verdicts",
+          "phrasings": [
+            "verify the final reviewed script against the selected word template and sourced slot fills",
+            "check words against a word template"
+          ]
+        },
+        {
+          "capability": "tool:check-a-rendered-video",
+          "phrasings": [
+            "verify the final reviewed script against the selected word template and sourced slot fills",
+            "check words against a word template"
+          ]
+        },
+        {
+          "capability": "tool:check-prose-against-its-writing-rules",
+          "phrasings": [
+            "verify the final reviewed script against the selected word template and sourced slot fills",
+            "check words against a word template"
+          ]
+        },
+        {
+          "capability": "tool:assemble-a-website-review-from-captured-evidence",
+          "phrasings": [
+            "verify the final reviewed script against the selected word template and sourced slot fills"
+          ]
+        },
+        {
+          "capability": "tool:release-a-mac-app-from-published-source",
+          "phrasings": [
+            "verify the final reviewed script against the selected word template and sourced slot fills"
+          ]
+        },
+        {
+          "capability": "tool:read-my-api-descriptions",
+          "phrasings": [
+            "verify the final reviewed script against the selected word template and sourced slot fills"
+          ]
+        },
+        {
+          "capability": "tool:answer-the-content-formats-page",
+          "phrasings": [
+            "verify the final reviewed script against the selected word template and sourced slot fills"
+          ]
+        },
+        {
+          "capability": "tool:continue-an-existing-cut",
+          "phrasings": [
+            "verify the final reviewed script against the selected word template and sourced slot fills"
+          ]
+        },
+        {
+          "capability": "tool:verify-waiting-on-me-completion",
+          "phrasings": [
+            "verify the final reviewed script against the selected word template and sourced slot fills"
+          ]
+        },
+        {
+          "capability": "tool:check-imported-history-receipt",
+          "phrasings": [
+            "verify the final reviewed script against the selected word template and sourced slot fills"
+          ]
+        },
+        {
+          "capability": "tool:re-time-events-tied-to-words",
+          "phrasings": [
+            "verify the final reviewed script against the selected word template and sourced slot fills",
+            "block production if a script changes kept reference words or has unfinished template slots"
+          ]
+        },
+        {
+          "capability": "tool:judge-against-rules",
+          "phrasings": [
+            "verify the final reviewed script against the selected word template and sourced slot fills",
+            "check words against a word template"
+          ]
+        },
+        {
+          "capability": "tool:keep-the-words-a-person-gave",
+          "phrasings": [
+            "verify the final reviewed script against the selected word template and sourced slot fills",
+            "check words against a word template"
+          ]
+        },
+        {
+          "capability": "tool:observe-something-i-watched-or-read",
+          "phrasings": [
+            "verify the final reviewed script against the selected word template and sourced slot fills"
+          ]
+        },
+        {
+          "capability": "tool:judge-script-coverage",
+          "phrasings": [
+            "verify the final reviewed script against the selected word template and sourced slot fills"
+          ]
+        },
+        {
+          "capability": "tool:run-a-held-engine-phase",
+          "phrasings": [
+            "verify the final reviewed script against the selected word template and sourced slot fills"
+          ]
+        },
+        {
+          "capability": "tool:turn-frames-into-slides",
+          "phrasings": [
+            "verify the final reviewed script against the selected word template and sourced slot fills",
+            "block production if a script changes kept reference words or has unfinished template slots",
+            "check words against a word template"
+          ]
+        },
+        {
+          "capability": "tool:write-a-source-copy",
+          "phrasings": [
+            "verify the final reviewed script against the selected word template and sourced slot fills"
+          ]
+        },
+        {
+          "capability": "tool:read-a-task-result",
+          "phrasings": [
+            "verify the final reviewed script against the selected word template and sourced slot fills"
+          ]
+        },
+        {
+          "capability": "tool:add-reviewed-videos-to-a-packaging-ledger",
+          "phrasings": [
+            "verify the final reviewed script against the selected word template and sourced slot fills"
+          ]
+        },
+        {
+          "capability": "tool:plan-a-column-fill",
+          "phrasings": [
+            "verify the final reviewed script against the selected word template and sourced slot fills"
+          ]
+        },
+        {
+          "capability": "tool:check-writing-against-its-recipe",
+          "phrasings": [
+            "verify the final reviewed script against the selected word template and sourced slot fills"
+          ]
+        },
+        {
+          "capability": "tool:compose-thumbnails-from-layout-templates",
+          "phrasings": [
+            "verify the final reviewed script against the selected word template and sourced slot fills"
+          ]
+        },
+        {
+          "capability": "tool:check-every-claim-against-its-facts-and-sources",
+          "phrasings": [
+            "verify the final reviewed script against the selected word template and sourced slot fills",
+            "check words against a word template"
+          ]
+        },
+        {
+          "capability": "tool:turn-frames-into-slides-from-a-request",
+          "phrasings": [
+            "verify the final reviewed script against the selected word template and sourced slot fills",
+            "check words against a word template"
+          ]
+        },
+        {
+          "capability": "tool:export-editor-timeline",
+          "phrasings": [
+            "verify the final reviewed script against the selected word template and sourced slot fills"
+          ]
+        },
+        {
+          "capability": "tool:measure-a-cut-against-its-limits",
+          "phrasings": [
+            "verify the final reviewed script against the selected word template and sourced slot fills",
+            "check words against a word template"
+          ]
+        },
+        {
+          "capability": "tool:keep-keyed-things-in-a-fixed-memory-budget",
+          "phrasings": [
+            "verify the final reviewed script against the selected word template and sourced slot fills",
+            "block production if a script changes kept reference words or has unfinished template slots"
+          ]
+        },
+        {
+          "capability": "tool:fill-screen-inputs-from-words",
+          "phrasings": [
+            "verify the final reviewed script against the selected word template and sourced slot fills"
+          ]
+        },
+        {
+          "capability": "tool:answer-an-original-workflow-step",
+          "phrasings": [
+            "verify the final reviewed script against the selected word template and sourced slot fills"
+          ]
+        },
+        {
+          "capability": "tool:make-plain-text-extracts-of-claim-sources",
+          "phrasings": [
+            "verify the final reviewed script against the selected word template and sourced slot fills",
+            "check words against a word template"
+          ]
+        },
+        {
+          "capability": "tool:admit-signed-event-effects",
+          "phrasings": [
+            "verify the final reviewed script against the selected word template and sourced slot fills"
+          ]
+        },
+        {
+          "capability": "tool:manage-harness",
+          "phrasings": [
+            "verify the final reviewed script against the selected word template and sourced slot fills"
+          ]
+        },
+        {
+          "capability": "tool:time-words-to-where-the-voice-starts",
+          "phrasings": [
+            "verify the final reviewed script against the selected word template and sourced slot fills"
+          ]
+        },
+        {
+          "capability": "tool:find-rows-needing-review",
+          "phrasings": [
+            "verify the final reviewed script against the selected word template and sourced slot fills"
+          ]
+        },
+        {
+          "capability": "tool:apply-a-native-engine-build",
+          "phrasings": [
+            "verify the final reviewed script against the selected word template and sourced slot fills"
+          ]
+        },
+        {
+          "capability": "tool:settle-a-triage",
+          "phrasings": [
+            "block production if a script changes kept reference words or has unfinished template slots"
+          ]
+        },
+        {
+          "capability": "tool:rank-candidate-clips-for-a-slot-with-small-local-models",
+          "phrasings": [
+            "block production if a script changes kept reference words or has unfinished template slots"
+          ]
+        },
+        {
+          "capability": "tool:record-a-notification",
+          "phrasings": [
+            "block production if a script changes kept reference words or has unfinished template slots"
+          ]
+        },
+        {
+          "capability": "tool:list-tasks-and-what-blocks-them",
+          "phrasings": [
+            "block production if a script changes kept reference words or has unfinished template slots"
+          ]
+        },
+        {
+          "capability": "tool:keep-my-account-in-your-instructions",
+          "phrasings": [
+            "block production if a script changes kept reference words or has unfinished template slots"
+          ]
+        },
+        {
+          "capability": "tool:check-texting-works-on-this-mac",
+          "phrasings": [
+            "block production if a script changes kept reference words or has unfinished template slots"
+          ]
+        },
+        {
+          "capability": "tool:workflow-run-cancel",
+          "phrasings": [
+            "block production if a script changes kept reference words or has unfinished template slots"
+          ]
+        },
+        {
+          "capability": "tool:check-a-draft-against-a-profile",
+          "phrasings": [
+            "block production if a script changes kept reference words or has unfinished template slots",
+            "check words against a word template"
+          ]
+        },
+        {
+          "capability": "tool:see-if-my-copies-are-in-step",
+          "phrasings": [
+            "block production if a script changes kept reference words or has unfinished template slots"
+          ]
+        },
+        {
+          "capability": "tool:read-time-blocks",
+          "phrasings": [
+            "block production if a script changes kept reference words or has unfinished template slots"
+          ]
+        },
+        {
+          "capability": "tool:check-a-spoken-line-reads-back",
+          "phrasings": [
+            "block production if a script changes kept reference words or has unfinished template slots",
+            "check words against a word template"
+          ]
+        },
+        {
+          "capability": "tool:plan-a-pieces-disclosure-and-end-screen",
+          "phrasings": [
+            "block production if a script changes kept reference words or has unfinished template slots"
+          ]
+        },
+        {
+          "capability": "tool:brief-a-triage",
+          "phrasings": [
+            "block production if a script changes kept reference words or has unfinished template slots"
+          ]
+        },
+        {
+          "capability": "tool:see-where-each-customer-is",
+          "phrasings": [
+            "block production if a script changes kept reference words or has unfinished template slots"
+          ]
+        },
+        {
+          "capability": "tool:check-new-names",
+          "phrasings": [
+            "block production if a script changes kept reference words or has unfinished template slots",
+            "check words against a word template"
+          ]
+        },
+        {
+          "capability": "tool:check-a-script-teaches-one-topic",
+          "phrasings": [
+            "block production if a script changes kept reference words or has unfinished template slots"
+          ]
+        },
+        {
+          "capability": "tool:tell-the-makers-of-a-product",
+          "phrasings": [
+            "block production if a script changes kept reference words or has unfinished template slots"
+          ]
+        },
+        {
+          "capability": "tool:write-a-post-for-a-place",
+          "phrasings": [
+            "block production if a script changes kept reference words or has unfinished template slots"
+          ]
+        },
+        {
+          "capability": "tool:record-a-demonstration",
+          "phrasings": [
+            "block production if a script changes kept reference words or has unfinished template slots"
+          ]
+        },
+        {
+          "capability": "tool:clone-speech-that-repair-could-not-fix",
+          "phrasings": [
+            "block production if a script changes kept reference words or has unfinished template slots",
+            "check words against a word template"
+          ]
+        },
+        {
+          "capability": "tool:tell-if-a-tool-changes-anything",
+          "phrasings": [
+            "block production if a script changes kept reference words or has unfinished template slots"
+          ]
+        },
+        {
+          "capability": "tool:read-a-page-in-a-scriptable-browser",
+          "phrasings": [
+            "block production if a script changes kept reference words or has unfinished template slots"
+          ]
+        },
+        {
+          "capability": "tool:change-a-booking-status",
+          "phrasings": [
+            "block production if a script changes kept reference words or has unfinished template slots"
+          ]
+        },
+        {
+          "capability": "tool:send-a-message-on-this-mac",
+          "phrasings": [
+            "block production if a script changes kept reference words or has unfinished template slots"
+          ]
+        },
+        {
+          "capability": "tool:change-a-task",
+          "phrasings": [
+            "block production if a script changes kept reference words or has unfinished template slots"
+          ]
+        },
+        {
+          "capability": "tool:measure-a-reference-video",
+          "phrasings": [
+            "block production if a script changes kept reference words or has unfinished template slots"
+          ]
+        },
+        {
+          "capability": "tool:plan-a-stance-reload",
+          "phrasings": [
+            "block production if a script changes kept reference words or has unfinished template slots"
+          ]
+        },
+        {
+          "capability": "tool:measure-narration-takes",
+          "phrasings": [
+            "block production if a script changes kept reference words or has unfinished template slots",
+            "check words against a word template"
+          ]
+        },
+        {
+          "capability": "tool:replace-several-pieces-of-text-in-files",
+          "phrasings": [
+            "block production if a script changes kept reference words or has unfinished template slots"
+          ]
+        },
+        {
+          "capability": "tool:line-up-two-movements",
+          "phrasings": [
+            "block production if a script changes kept reference words or has unfinished template slots"
+          ]
+        },
+        {
+          "capability": "tool:read-a-page-in-arc",
+          "phrasings": [
+            "block production if a script changes kept reference words or has unfinished template slots"
+          ]
+        },
+        {
+          "capability": "tool:list-writing-recipes",
+          "phrasings": [
+            "block production if a script changes kept reference words or has unfinished template slots"
+          ]
+        },
+        {
+          "capability": "tool:finish-what-is-waiting-on-me",
+          "phrasings": [
+            "block production if a script changes kept reference words or has unfinished template slots"
+          ]
+        },
+        {
+          "capability": "tool:check-published-words",
+          "phrasings": [
+            "check words against a word template"
+          ]
+        },
+        {
+          "capability": "tool:check-a-words-ask-token",
+          "phrasings": [
+            "check words against a word template"
+          ]
+        },
+        {
+          "capability": "tool:check-quotes-against-their-source-bytes",
+          "phrasings": [
+            "check words against a word template"
+          ]
+        },
+        {
+          "capability": "tool:check-pick-copy",
+          "phrasings": [
+            "check words against a word template"
+          ]
+        },
+        {
+          "capability": "tool:check-copy",
+          "phrasings": [
+            "check words against a word template"
+          ]
+        },
+        {
+          "capability": "tool:read-back-repaired-speech",
+          "phrasings": [
+            "check words against a word template"
+          ]
+        },
+        {
+          "capability": "tool:read-transcript-files-and-captions-into-timed-words",
+          "phrasings": [
+            "check words against a word template"
+          ]
+        },
+        {
+          "capability": "tool:send-an-email",
+          "phrasings": [
+            "check words against a word template"
+          ]
+        },
+        {
+          "capability": "tool:check-a-films-copy",
+          "phrasings": [
+            "check words against a word template"
+          ]
+        },
+        {
+          "capability": "tool:turn-caption-quotes-into-analysis-device-rows",
+          "phrasings": [
+            "check words against a word template"
+          ]
+        },
+        {
+          "capability": "tool:check-a-cuts-speech-against-its-plan",
+          "phrasings": [
+            "check words against a word template"
+          ]
+        },
+        {
+          "capability": "tool:find-glitches-in-a-generated-voice-take",
+          "phrasings": [
+            "check words against a word template"
+          ]
+        },
+        {
+          "capability": "tool:cite-principles-from-captions",
+          "phrasings": [
+            "check words against a word template"
+          ]
+        },
+        {
+          "capability": "tool:check-someone-is-in-a-space",
+          "phrasings": [
+            "check words against a word template"
+          ]
+        },
+        {
+          "capability": "tool:check-words-appear-in-a-source",
+          "phrasings": [
+            "check words against a word template"
+          ]
+        },
+        {
+          "capability": "tool:reconcile-lines-against-a-statement",
+          "phrasings": [
+            "check words against a word template"
+          ]
+        },
+        {
+          "capability": "tool:assemble-a-plan-into-a-cut",
+          "phrasings": [
+            "check words against a word template"
+          ]
+        },
+        {
+          "capability": "tool:rank-library-formats-against-concepts",
+          "phrasings": [
+            "check words against a word template"
+          ]
+        },
+        {
+          "capability": "tool:listen-to-music-windows-against-a-film-brief",
+          "phrasings": [
+            "check words against a word template"
+          ]
+        },
+        {
+          "capability": "tool:collect-and-rank-viewer-questions",
+          "phrasings": [
+            "check words against a word template"
+          ]
+        },
+        {
+          "capability": "tool:link-lessons-to-my-swing-differences",
+          "phrasings": [
+            "check words against a word template"
+          ]
+        },
+        {
+          "capability": "tool:check-personal-data",
+          "phrasings": [
+            "check words against a word template"
+          ]
+        },
+        {
+          "capability": "tool:write-offer-rows",
+          "phrasings": [
+            "check words against a word template"
+          ]
+        }
+      ],
+      "code_patterns": [
+        "word[_ -]?template|empty_slots|pending_in_template|removed_slots|reference_adaptation"
+      ],
+      "repositories": [
+        {
+          "repository": "trillion-workshop",
+          "commit": "d8140f3a96cbd649bbd16926149ce83251873df0"
+        }
+      ],
+      "captured_on": "2026-12-14",
+      "capability_search": "Three actual tools:list searches; capability_rows records all 107 distinct returned tool IDs, each with the query or queries that returned it.",
+      "code_search": {
+        "tool": "tool:check-an-archive-against-my-rules",
+        "archive": "https://api.github.com/repos/Trillion-X/trillion-workshop/tarball/d8140f3a96cbd649bbd16926149ce83251873df0",
+        "files_read": 22779,
+        "skipped_files": 0,
+        "unjudged_paths": [],
+        "refused_paths": [],
+        "matched_paths": [
+          "README.md",
+          "capabilities.json",
+          "package-files.json",
+          "tools/benchmark-small-local-models/README.md",
+          "tools/benchmark-small-local-models/do-work/rank_pool_for_blanks.py",
+          "tools/benchmark-small-local-models/do-work/render_choices_as_fills.py",
+          "tools/benchmark-small-local-models/kits/fill-a-scripts-blanks-with-small-local-models.json",
+          "tools/benchmark-small-local-models/ports/render_choices_as_fills.json",
+          "tools/benchmark-small-local-models/read-data/template_blanks.py",
+          "tools/benchmark-small-local-models/test/test_benchmark.py",
+          "tools/benchmark-small-local-models/what-this-tool-does-and-how-to-run-it.json",
+          "tools/check-against-a-persons-rules-and-verdicts/test/check-a-films-copy.test.mjs",
+          "tools/check-words-for-personal-data/ports/personal-data-facade.json",
+          "tools/check-words-for-personal-data/ports/pr325-personal-data-facade.json",
+          "tools/export-documents-to-files/README.md",
+          "tools/export-documents-to-files/do-work/export_markdown_book_to_word.py",
+          "tools/export-documents-to-files/kits/export-a-markdown-book-to-word.json",
+          "tools/export-documents-to-files/what-this-tool-does-and-how-to-run-it.json",
+          "tools/fill-a-template-without-changing-its-words/README.md",
+          "tools/fill-a-template-without-changing-its-words/do-work/build.py",
+          "tools/fill-a-template-without-changing-its-words/do-work/drift.py",
+          "tools/fill-a-template-without-changing-its-words/do-work/make_template.py",
+          "tools/fill-a-template-without-changing-its-words/do-work/token_table_from_parts.py",
+          "tools/fill-a-template-without-changing-its-words/kits/check-words-against-a-word-template.json",
+          "tools/fill-a-template-without-changing-its-words/kits/fill-a-word-template.json",
+          "tools/fill-a-template-without-changing-its-words/kits/make-a-word-template.json",
+          "tools/fill-a-template-without-changing-its-words/kits/make-spoken-line-candidates-one-slot-at-a-time.json",
+          "tools/fill-a-template-without-changing-its-words/kits/re-time-events-tied-to-words.json",
+          "tools/fill-a-template-without-changing-its-words/kits/write-a-word-template-from-the-words-i-keep-and-the-slots.json",
+          "tools/fill-a-template-without-changing-its-words/ports/token-table-from-parts.json",
+          "tools/fill-a-template-without-changing-its-words/read-data/dimensions.json",
+          "tools/fill-a-template-without-changing-its-words/read-data/wt_core.py",
+          "tools/fill-a-template-without-changing-its-words/read-data/wt_ops.py",
+          "tools/fill-a-template-without-changing-its-words/read-data/wt_render.py",
+          "tools/fill-a-template-without-changing-its-words/test/fill-a-template.test.mjs",
+          "tools/fill-a-template-without-changing-its-words/test/test_settings_record.py",
+          "tools/fill-a-template-without-changing-its-words/test/test_token_table_from_parts.py",
+          "tools/fill-a-template-without-changing-its-words/test/test_word_template.py",
+          "tools/fill-a-template-without-changing-its-words/what-this-tool-does-and-how-to-run-it.json",
+          "tools/keep-a-record-library-valid/README.md",
+          "tools/keep-a-record-library-valid/read-data/adoption.py",
+          "tools/keep-a-video-packaging-ledger/README.md",
+          "tools/keep-a-video-packaging-ledger/do-work/project_packaging_ledger.py",
+          "tools/keep-a-video-packaging-ledger/kits/check-a-compiled-packaging-template-against-the-ledger.json",
+          "tools/keep-a-video-packaging-ledger/kits/project-a-packaging-ledger-into-template-source.json",
+          "tools/keep-a-video-packaging-ledger/test/test_packaging_replacement_spec_preservation.py",
+          "tools/keep-a-video-packaging-ledger/what-this-tool-does-and-how-to-run-it.json",
+          "tools/organize-the-sidebar/do-work/board-deck.ts",
+          "tools/start-a-computer/workshop-deployment-correction/deployment-tool-correction.json",
+          "tools/track-and-compare-movement/README.md",
+          "tools/track-and-compare-movement/do-work/align_dtw.py",
+          "tools/turn-frames-into-slides/README.md",
+          "tools/turn-frames-into-slides/do-work/make-slides.mjs",
+          "tools/turn-frames-into-slides/kits/turn-frames-into-slides-from-a-request.json",
+          "tools/turn-frames-into-slides/kits/turn-frames-into-slides.json",
+          "tools/turn-frames-into-slides/test/make-slides.test.mjs",
+          "tools/turn-frames-into-slides/what-this-tool-does-and-how-to-run-it.json"
+        ],
+        "interpretation": "The rules intentionally report source-search hits as findings. A false policy pass/fail value is not used to claim that source code violates a production rule."
+      }
+    },
+    "test_refs": [
+      "tools/fill-a-template-without-changing-its-words/test/script-template-completion.test.mjs",
+      "tools/check-a-port-against-its-source/test/validate-reference-adaptation-contract.test.mjs",
+      "tools/workflows/test/content-script-reference-completion.test.mjs"
+    ],
+    "composition_evidence": [
+      "tools/fill-a-template-without-changing-its-words/do-work/drift.py",
+      "tools/fill-a-template-without-changing-its-words/read-data/wt_ops.py",
+      "tools/benchmark-small-local-models/do-work/render_choices_as_fills.py"
+    ]
+  }
+}

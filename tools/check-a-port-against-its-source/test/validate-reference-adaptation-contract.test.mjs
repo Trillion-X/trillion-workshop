@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import zlib from 'node:zlib';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
@@ -201,6 +201,49 @@ test('unit: accepts a valid source-first contract', () => {
   const { contract, targetPath } = fixture();
   const result = validateReferenceAdaptationContract(contract, { stage: 'completion', target: targetPath });
   assert.equal(result.valid, true, result.errors.join('\n'));
+});
+
+test('unit: an explicit base folder resolves relative source and target bytes without changing the contract or cwd', () => {
+  const { dir, contract, targetPath } = fixture();
+  const expected = validateReferenceAdaptationContract(contract, { stage: 'completion', target: targetPath });
+  const cwd = process.cwd();
+  assert.notEqual(resolve(dir), resolve(cwd));
+  contract.sources[0].path = relative(dir, contract.sources[0].path);
+  contract.targets[0].path = relative(dir, targetPath);
+  const original = structuredClone(contract);
+  const options = { stage: 'completion', target: contract.targets[0].path, baseFolder: dir };
+  assert.deepEqual(validateReferenceAdaptationContract(contract, options), expected);
+  assert.deepEqual(contract, original);
+  assert.equal(process.cwd(), cwd);
+  const otherFolder = tempFolder(join(tmpdir(), 'reference-adaptation-other-'));
+  const missing = validateReferenceAdaptationContract(contract, { ...options, baseFolder: otherFolder });
+  assert.equal(missing.valid, false);
+  assert.match(missing.errors.join('\n'), /source missing/);
+});
+
+test('unit: an explicit base folder resolves a relative visual lock and every nested measured file', () => {
+  const { dir, contract, targetPath, lock, lockPath } = visualReplicaFixture({ completionProof: true });
+  const cwd = process.cwd();
+  assert.notEqual(resolve(dir), resolve(cwd));
+  contract.sources[0].path = relative(dir, contract.sources[0].path);
+  contract.targets[0].path = relative(dir, targetPath);
+  for (const reference of lock.references) {
+    for (const kind of ['source', 'crop', 'annotated_proof']) reference[kind].path = relative(dir, reference[kind].path);
+  }
+  for (const screen of lock.target_screens) {
+    screen.render_proof.path = relative(dir, screen.render_proof.path);
+    screen.comparison.pixel_diff_path = relative(dir, screen.comparison.pixel_diff_path);
+  }
+  writeFileSync(lockPath, `${JSON.stringify(lock)}\n`);
+  contract.pixel_lock = { path: relative(dir, lockPath), multihash: multihash(readFileSync(lockPath)) };
+  const original = structuredClone(contract);
+  for (const stage of ['pre-edit', 'completion']) {
+    const result = validateReferenceAdaptationContract(contract, { stage, target: contract.targets[0].path, baseFolder: dir });
+    assert.equal(result.valid, true, result.errors.join('\n'));
+    assert.equal(result.measurements.referenceCount, 1);
+  }
+  assert.deepEqual(contract, original);
+  assert.equal(process.cwd(), cwd);
 });
 
 test('unit: a separate baseline requires committed repository proof even when active bytes are the source', () => {

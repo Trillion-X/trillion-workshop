@@ -268,10 +268,13 @@ test('a supplied reference without wording scope is held instead of forcing a li
 
 test('the authoritative source-only presentation default accepts a pinned existing inspiration scope', t => {
   const f = scopeFixture(t);
+  const originalContract = readFileSync(join(f.root, 'scope.json'));
   const result = checkScriptWordTemplate(f.request, f.root);
   passed(result);
   assert.equal(result.evidence.scope, 'reference-scope-only');
   assert.equal(result.evidence.word_template_required, false);
+  assert.equal(result.evidence.adaptation_contract_identity, identity(originalContract));
+  assert.deepEqual(readFileSync(join(f.root, 'scope.json')), originalContract);
 });
 
 test('a selected format reference can carry the same scoped contract without a supplied reference_video', t => {
