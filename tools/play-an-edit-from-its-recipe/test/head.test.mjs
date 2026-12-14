@@ -902,6 +902,7 @@ test('a piece\'s making as task-page data: the content run with its stages, the 
         statuses: [{ name: 'Done', mark: 'done', tone: null, counts_as_done: true, closed: true, place: 1 }],
       } }];
     }
+    if (sql.startsWith('with scoped_tasks')) return [{ data: { tasks: [] } }];
     if (/from seeds/.test(sql)) return [{ id: 'review:abc12345', words: 'slow the swing here', at: '2026-12-11T20:00:00Z' }];
     throw new Error(`unexpected ${sql}`);
   };
@@ -918,14 +919,19 @@ test('a piece\'s making as task-page data: the content run with its stages, the 
   assert.ok(data.tasks.every(task => data.changes.some(change => change.task === task.id)), 'every task is made by a change, so both views draw it');
   assert.ok(data.tasks.every(task => task.parent === null || byId.has(task.parent)), 'every parent is in the tree');
   assert.deepEqual(data.changes.map(change => change.at), [...data.changes.map(change => change.at)].sort());
-  assert.deepEqual(asked, ['ethos', 'ethos', 'ethos', 'runs', 'runs'], 'each database is read in its own turn, the runs database once for all its rows');
-  assert.deepEqual((await stagesOf({ database: 'ethos', piece: 'p', version: hex('b') }, ask)).tasks, [], 'with no runs database there is nothing to draw');
+  assert.deepEqual(asked, ['ethos', 'ethos', 'ethos', 'runs', 'runs', 'runs'], 'each database is read in its own turn; scoped tasks are read after the permitted runs');
+  const readCount = asked.length;
+  const unavailable = await stagesOf({ database: 'ethos', piece: 'p', version: hex('b') }, ask);
+  assert.deepEqual(unavailable.tasks, []);
+  assert.match(unavailable.unread[0].error, /workflow progress source has not been configured/);
+  assert.equal(asked.length, readCount, 'a missing runs owner is reported without guessing or reading another database');
 });
 
 test('a runs database whose wf_runs keeps no piece yet is read by the runs\' requests alone, learnt once', async () => {
   const sent = [];
   const ask = async (database, sql) => {
     if (database === 'ethos') return /from versions v where v.thing/.test(sql) ? [{ id: hex('b'), piece_id: 'thing:ethos:piece:p', note: {}, made_at: '2026-12-11T18:00:00Z' }] : [];
+    if (sql.startsWith('with scoped_tasks')) return [{ data: { tasks: [] } }];
     sent.push(sql);
     if (/from wf_runs where piece in/.test(sql)) throw new Error('old-runs could not be read: column "piece" does not exist');
     return [{ data: { runs: [
@@ -945,4 +951,40 @@ test('the player verdict tie chooses failure before pass at the same instant', (
   // The table can retain both polarities at the same timestamp; the newest
   // timestamp still takes precedence, with a failed check winning only a tie.
   assert.match(CHECKS_SQL, /order by at desc, passed asc limit 1/i);
+});
+
+test('the prompt view shows what to say next from the scripts and ideas, and only a signed-in person marks one recorded, once', async () => {
+  const { PROMPTS_SQL, PROMPT_RECORDED_SQL, promptsOf } = await import('../do-work/play-an-edit.mjs');
+  assert.deepEqual(promptsOf([
+    { id: 'thing:a:script:one', kind: 'script', title: 'One', lines: ['Say this.', 'Then this.'] },
+    { id: 'thing:a:content_idea:two', kind: 'content_idea', title: 'Two', lines: '["A hook.", null]' },
+    { id: 'thing:a:script:empty', kind: 'script', title: 'Empty', lines: [null] },
+  ]), [{ id: 'thing:a:script:one', kind: 'script', title: 'One', lines: ['Say this.', 'Then this.'] },
+    { id: 'thing:a:content_idea:two', kind: 'content_idea', title: 'Two', lines: ['A hook.'] }]);
+  const cache = mkdtempSync(join(tmpdir(), 'player-prompt-'));
+  const written = [];
+  const stand = {
+    readHead: ({ ref }) => ({ thing: 'project_folder:p', ref, head: hex('a'), generation: 1, parent: null, parentEditIdentity: null, files: {}, editIdentity: identityOf(editA) }),
+    readSmall: () => Buffer.from(editA),
+    startStream: async () => ({ address: identity => identity, stop() {} }),
+    previewSegments: async () => { const file = join(cache, `${Math.random()}.mp4`); writeFileSync(file, 'x'); return { out: file, segments: 2, segments_reused: 2, rendered: [], flat_reused: true, bytes: 1, mbps: 0.1 }; },
+    ask: async (database, sql) => (sql === PROMPTS_SQL ? [{ id: 'thing:a:script:one', kind: 'script', title: 'One', lines: ['Say this.'] }] : []),
+    listen: () => ({ stop() {} }),
+    write: async (database, sql, params) => { written.push({ database, sql, params }); return written.length === 1 ? [{ id: params[0], recorded_at: 'now' }] : []; },
+  };
+  const { server, url } = await startPlayer({ database: 'd', piece: 'p', ref: 'main', cache, personHeader: 'X-Person', feedbackDatabase: 'f' }, stand);
+  try {
+    const page = await fetch(`${url}prompt`);
+    assert.equal(page.status, 200);
+    assert.match(await page.text(), /id="prompt"/);
+    assert.deepEqual((await (await fetch(`${url}prompts.json`)).json()).prompts.map(item => item.lines), [['Say this.']]);
+    const mark = headers => fetch(`${url}prompts/recorded`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify({ id: 'thing:a:script:one' }) });
+    assert.equal((await mark({})).status, 401, 'nobody signed in marks nothing');
+    assert.equal(written.length, 0);
+    const first = await mark({ 'X-Person': 'reviewer-one' });
+    assert.equal(first.status, 200);
+    assert.deepEqual(written[0], { database: 'd', sql: PROMPT_RECORDED_SQL, params: ['thing:a:script:one', 'reviewer-one'] });
+    assert.equal((await mark({ 'X-Person': 'reviewer-one' })).status, 409, 'a prompt already recorded is not marked again');
+    assert.equal((await fetch(`${url}prompts/recorded`, { method: 'POST', headers: { 'X-Person': 'reviewer-one' }, body: '{"id":"drop table"}' })).status, 400);
+  } finally { server.closeAllConnections(); server.close(); }
 });

@@ -488,32 +488,43 @@ def component_folder(model_dir, components_dir, name):
     return Path(components_dir), name
 
 
+def local_model_folder(value, name):
+    """A local-only transformation must never resolve a missing path as a Hub model ID."""
+    if not value or not Path(value).is_dir():
+        raise Refusal(f"{name} must be an existing local directory: {value}")
+    return Path(value).resolve()
+
+
 def load_pipeline(model_dir, device, components_dir=None):
+    model_dir = local_model_folder(model_dir, "model_dir")
+    if components_dir is not None:
+        components_dir = local_model_folder(components_dir, "components_dir")
     import torch
     from diffusers import AutoencoderKLWan, WanVACEPipeline
     from transformers import AutoTokenizer, UMT5EncoderModel
 
     root, sub = component_folder(model_dir, components_dir, "vae")
-    vae = AutoencoderKLWan.from_pretrained(root, subfolder=sub, torch_dtype=torch.float32)
+    vae = AutoencoderKLWan.from_pretrained(root, subfolder=sub, torch_dtype=torch.float32, local_files_only=True)
     extra = {}
     if components_dir and not (Path(model_dir) / "text_encoder").is_dir():
         root, sub = component_folder(model_dir, components_dir, "text_encoder")
-        extra["text_encoder"] = UMT5EncoderModel.from_pretrained(root, subfolder=sub, torch_dtype=torch.bfloat16)
+        extra["text_encoder"] = UMT5EncoderModel.from_pretrained(root, subfolder=sub, torch_dtype=torch.bfloat16, local_files_only=True)
         root, sub = component_folder(model_dir, components_dir, "tokenizer")
-        extra["tokenizer"] = AutoTokenizer.from_pretrained(root, subfolder=sub)
-    pipe = WanVACEPipeline.from_pretrained(model_dir, vae=vae, torch_dtype=torch.bfloat16, **extra)
+        extra["tokenizer"] = AutoTokenizer.from_pretrained(root, subfolder=sub, local_files_only=True)
+    pipe = WanVACEPipeline.from_pretrained(model_dir, vae=vae, torch_dtype=torch.bfloat16, local_files_only=True, **extra)
     return pipe.to(device)
 
 
 def depth_pictures(crops, model_dir, device):
     """The depth of each crop as a grey picture (near is light), each scaled to its own 1st..99th percentile."""
+    model_dir = local_model_folder(model_dir, "depth_model_dir")
     import numpy as np
     import torch
     from PIL import Image
     from transformers import AutoImageProcessor, AutoModelForDepthEstimation
 
-    processor = AutoImageProcessor.from_pretrained(model_dir)
-    model = AutoModelForDepthEstimation.from_pretrained(model_dir).to(device).eval()
+    processor = AutoImageProcessor.from_pretrained(model_dir, local_files_only=True)
+    model = AutoModelForDepthEstimation.from_pretrained(model_dir, local_files_only=True).to(device).eval()
     out = []
     for crop in crops:
         inputs = {k: v.to(device) for k, v in processor(images=crop, return_tensors="pt").items()}
@@ -627,7 +638,13 @@ def run(request):
         raise Refusal('control must be "pose", "depth" or "depth_pose"')
     if s["control"] != "pose" and not request.get("depth_model_dir"):
         raise Refusal(f'control "{s["control"]}" needs depth_model_dir')
-    for key in ("source_video", "pose_track", "reference_image", "model_dir"):
+    # Refuse missing local model directories before decoding or reserving work.
+    local_model_folder(request.get("model_dir"), "model_dir")
+    if request.get("components_dir") is not None:
+        local_model_folder(request["components_dir"], "components_dir")
+    if s["control"] != "pose":
+        local_model_folder(request["depth_model_dir"], "depth_model_dir")
+    for key in ("source_video", "pose_track", "reference_image"):
         if not Path(request[key]).exists():
             raise Refusal(f"{key} not found: {request[key]}")
     if out.exists() or out.is_symlink():

@@ -46,6 +46,8 @@ export function FormAlert({ title, message, action }: FormAlertProps) {
         background: 'color-mix(in srgb, var(--status-error, var(--accent-red, #ef4444)) 10%, transparent)',
         fontSize: 14,
         lineHeight: 1.45,
+        textAlign: 'start',
+        overflowWrap: 'anywhere',
         color: 'var(--text-primary)',
       }}
     >
@@ -76,6 +78,9 @@ export function FormAlert({ title, message, action }: FormAlertProps) {
             onClick={action.onAction}
             style={{
               alignSelf: 'flex-start',
+              minHeight: 'max(var(--control-height-lg, 0px), 2.75rem)',
+              maxWidth: '100%',
+              textAlign: 'start',
               marginTop: 4,
               padding: 0,
               background: 'none',

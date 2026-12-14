@@ -1,6 +1,6 @@
 // tools/research-a-creator-or-topic/do-work/keep-a-creators-rows.mjs
 //
-// Keeps the rows pull-in-a-creator.mjs wrote ({table, row} per line) in the person's own database. Each table goes to one
+// Keeps the rows pull-in-a-creator.mjs kept in Files ({table, row} per line; each rows file named by its Files identity or name) in the person's own database. Each table goes to one
 // place only:
 //   --into passages   keeps the video_transcripts rows as passages (the table every transcript, X like and bookmark of
 //                     the person is searched in: id = md5(came_from), came_from = TRANSCRIPT_ID#N, words cut into
@@ -14,11 +14,12 @@
 // 500 rows per statement, one transaction per file. The connection address is read from standard input, so it is never
 // on the command line; for passages it is the person's own database (where_each_kind_lives kind transcripts names it).
 //
-//   CONNECTION_ADDRESS | node keep-a-creators-rows.mjs --into passages FILE.jsonl...
-//   CONNECTION_ADDRESS | node keep-a-creators-rows.mjs --schema public FILE.jsonl...
+//   CONNECTION_ADDRESS | node keep-a-creators-rows.mjs --into passages FILE...
+//   CONNECTION_ADDRESS | node keep-a-creators-rows.mjs --schema public FILE...
 // The other tables (inspiration_videos, video_files, analysed_video_screenshots, video_channels) are kept in schema public
 // of the database that holds the creative library (where_each_kind_lives kind creator_research names it).
 import { readFileSync, realpathSync } from 'node:fs';
+import { readWholeText } from './pull-in-a-creator.mjs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
@@ -122,8 +123,35 @@ export async function keepPassages(client, rows) {
   return { passages: list.length, past_last: past.rows[0].n };
 }
 
-async function keepInSchema(client, schema, table, rows, columns) {
+const handleOf = handle => String(handle ?? '').trim().replace(/^@/, '').replace(/^.*\/(?=[^/]+$)/, '').toLowerCase();
+
+/** A channel the library already holds is never given a second row. A video_channels row names a platform and a handle: it is kept on
+ *  the row already there for that platform and handle (or channel_id), preferring the row that has a channel_id. Another row for the
+ *  same channel is not deleted or changed in its counts: its extra says duplicate_of and the row it was merged onto. */
+export async function onTheChannelsAlreadyHeld(client, schema, rows) {
+  const out = [];
+  for (const row of rows) {
+    const held = (await client.query(
+      `select id, channel_id, extra from ${schema}.video_channels where platform = $1
+         and (lower(regexp_replace(coalesce(handle, ''), '^@|^.*/', '')) = $2 or ($3::text <> '' and channel_id = $3)) order by id`,
+      [row.platform, handleOf(row.handle), row.channel_id ?? ''])).rows;
+    if (!held.length) { out.push(row); continue; }
+    const canonical = held.find(h => h.id === row.id) ?? held.find(h => h.channel_id) ?? held[0];
+    out.push({ ...row, id: canonical.id });
+    for (const other of held.filter(h => h.id !== canonical.id)) {
+      let extra = {};
+      try { extra = JSON.parse(other.extra ?? '{}') ?? {}; } catch { extra = { earlier_extra: other.extra }; }
+      out.push({ id: other.id, extra: JSON.stringify({ ...extra, duplicate_of: canonical.id }) });
+    }
+  }
+  return out;
+}
+
+export async function keepInSchema(client, schema, table, rows, columns, now = () => new Date()) {
   columns[table] ??= (await client.query("select column_name from information_schema.columns where table_schema = $1 and table_name = $2 and column_name <> 'id'", [schema, table])).rows.map(r => r.column_name);
+  // A row says when it was kept: a table with a kept_at column gets the time of this keeping where the row names none.
+  if (columns[table].includes('kept_at')) rows = rows.map(row => (row.kept_at ? row : { ...row, kept_at: now().toISOString() }));
+  if (table === 'video_channels') rows = await onTheChannelsAlreadyHeld(client, schema, rows);
   const set = columns[table].map(name => `"${name}" = coalesce(n."${name}", t."${name}")`).join(', ');
   let updated = 0, inserted = 0;
   for (let i = 0; i < rows.length; i += 500) {
@@ -135,6 +163,15 @@ async function keepInSchema(client, schema, table, rows, columns) {
 }
 
 /** The rows of the files a run keeps, grouped by table: only the passage tables with --into passages, only the others with --schema. */
+const FILES_FILE = /^(?:1f:[0-9a-f]{64}|\/\d{4}-\d{2}-\d{2}\/[^\0]+)$/;
+
+/** A rows file's lines, read from Files by its identity (1f: and 64 hex) or its name (/YYYY-MM-DD/name). A path on this computer is refused: the
+ *  rows pull-in-a-creator.mjs keeps are in Files and nowhere else. `files` is a Files reader (files-stream.mjs readerFor). */
+export async function rowLines(files, argument) {
+  if (!FILES_FILE.test(argument)) throw new Error(`${argument} is not a Files identity or a Files name (/YYYY-MM-DD/name)`);
+  return (await readWholeText(files, argument)).split('\n').filter(Boolean);
+}
+
 export function rowsToKeep(lines, intoPassages) {
   const byTable = {};
   for (const line of lines) {
@@ -150,9 +187,10 @@ async function main(argv) {
   const [flag, place, ...files] = argv;
   const intoPassages = flag === '--into' && place === 'passages';
   if (!(intoPassages || (flag === '--schema' && /^[a-z_][a-z0-9_]*$/.test(place ?? ''))) || !files.length) {
-    console.error('usage: --into passages FILE.jsonl... | --schema NAME FILE.jsonl...');
+    console.error('usage: --into passages FILES... | --schema NAME FILES...   (each a Files identity 1f:... or a Files name /YYYY-MM-DD/name)');
     return 2;
   }
+  const reader = await (await import('../../live-namespace/do-work/files-stream.mjs')).readerFor();
   const require = createRequire(new URL('../../run-sql-in-my-database/index.js', import.meta.url));
   const pg = require('pg');
   const client = new pg.Client({ connectionString: readFileSync(0, 'utf8').trim(), statement_timeout: 120_000 });
@@ -160,7 +198,7 @@ async function main(argv) {
   const columns = {};
   try {
     for (const file of files) {
-      const byTable = rowsToKeep(readFileSync(file, 'utf8').split('\n').filter(Boolean), intoPassages);
+      const byTable = rowsToKeep(await rowLines(reader, file), intoPassages);
       await client.query('begin');
       for (const [table, rows] of Object.entries(byTable)) {
         const kept = intoPassages ? await keepPassages(client, [...rows.values()]) : await keepInSchema(client, place, table, [...rows.values()], columns);

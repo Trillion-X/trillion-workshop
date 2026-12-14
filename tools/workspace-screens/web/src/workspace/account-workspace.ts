@@ -21,7 +21,7 @@
 //      the tool's last description (tool-catalogue-rows.mjs).
 
 import { keptAnswerOf, readJson, setPageDoor } from '../../../../send-requests-to-an-engine/show/workspace/api';
-import { answerAtTheDoor } from './account-door';
+import { answerAtTheDoor } from '../../../../send-requests-to-an-engine/show/workspace/account-door';
 import { answerHere } from './account-own-answers';
 import { notificationsAnswers } from './account-notifications';
 import { keepPersonNotifications } from '../../../../notifications/web/src/workspace/person-notifications';

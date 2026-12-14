@@ -221,6 +221,8 @@ export function SurfacePreviewCard({
   side = 'right', align = 'start', delay = 350, closeDelay = 180, control,
 }: SurfacePreviewCardProps) {
   useShowChange();
+  const phone = usePhoneSheet();
+  if (phone && control === 'cards.hover.sidebar') return trigger;
   return cardShown(control) ? <ShownSurfacePreviewCard {...{label, icon, trigger, onOpen, preview, glance, glanceParams, description, lastOpenedAt, actions, note, side, align, delay, closeDelay}} /> : trigger;
 }
 

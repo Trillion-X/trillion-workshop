@@ -1,0 +1,16 @@
+{
+  "database": "trillion_x_pursuits_for_who_runs_it",
+  "by": "ai:claude-code-c6704b72dca9-on-mac",
+  "task_id": "record:calendar-task:apply-keep-plan-bytes-inside-the-workflow",
+  "taken_at": "2026-12-13T05:34:16.717Z",
+  "claim_key": "caption-shift-fixer-apply-keep-plan-bytes-20261212-v1:take:record:calendar-task:apply-keep-plan-bytes-inside-the-workflow",
+  "correction_name": "plan-byte-length-is-a-number",
+  "rule_sha256": "1f7ba3531e35f9925c9268dd9b96027003bfe6aacf92efc0402cfa8ebd543aa9",
+  "step_hashes": [
+    {
+      "step": "name-plan",
+      "original": "5eff49f42b9287140b9f20b4b93ba42db060417dc38a06aa011916229f6730a1",
+      "corrected": "8dc7e11aaa3c3d6bff27d609244bdfa4eb3e5a0c8a747421fa8bbcfe0d633b0f"
+    }
+  ]
+}

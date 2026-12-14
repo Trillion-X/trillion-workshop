@@ -310,8 +310,8 @@ the email code, the passkey step, a password or an authenticator, is the same re
 parts, so authorize resumes and asks consent. What the pages' forms and buttons do is `pages/sign-in-client.mjs`: each calls
 Better Auth through `better-auth/client` with the passkey, email OTP and two-factor client plugins, and its words are
 `pages/words.json`. `npm run build-pages` bundles it to `pages/assets/sign-in.js`, served at `/sign-in/assets/sign-in.js`. The
-pages load the fonts, mark and icons at the addresses the product already serves them from (`/workspace/fonts.css`,
-`/site/current/mark.svg`, `/favicon.ico`).
+pages use the links in the site block. To serve Screen Look before sign-in, set a stylesheet link to
+`/sign-in/assets/fonts.css`. Its WOFF2 files are served from the same origin under the existing asset route.
 
 ## Whose sign-in it is: `settings.site`
 

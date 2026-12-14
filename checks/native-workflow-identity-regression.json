@@ -1,0 +1,35 @@
+{
+  "steps": [
+    {
+      "id": "install-locked-workshop-dependencies",
+      "run": [
+        "npm",
+        "ci",
+        "--ignore-scripts",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "seconds": 300
+    },
+    {
+      "id": "stored-task-adapter-regression",
+      "run": [
+        "node",
+        "--test",
+        "--test-reporter=tap",
+        "--test-reporter-destination={out}/stored-task-adapter.tap",
+        "tools/plan-tasks-and-todo-lists/test/move-a-stored-task.test.mjs"
+      ],
+      "seconds": 300
+    },
+    {
+      "id": "native-workflow-identity-regression",
+      "run": [
+        "node",
+        "--test",
+        "tools/plan-tasks-and-todo-lists/test/task-moves.test.mjs"
+      ],
+      "seconds": 300
+    }
+  ]
+}

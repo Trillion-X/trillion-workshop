@@ -156,6 +156,26 @@ laid in `assets/` (the Workshop's share-view island) mounts onto it. A tool that
 gets the first file's bytes. Tests: `tests/share_page.rs`.
 The run needs what `mcp` needs and nothing more: its state folder and the attached store fields (`files-store`, `own-rows-postgres`).
 
+## Recent-use refusal evidence
+
+A successful byte or name operation may be followed by a refused recent-index update or cleanup. The existing
+`recent_use_not_kept` warning keeps its original text. `recent_use_failure` additionally names the producer cause,
+recent stage, and attempted mutation's scope, record id, expected version and request key. It carries no record
+value, file content or credential. `index_write_acknowledged` says only whether this attempt's primary recent-file
+mutation answered successfully before the refusal; it does not claim that later cleanup passed or that an uncertain
+mutation did not commit. No mutation order, guard, retry rule or upload behavior changes.
+
+The existing read reserve and selected byte prefix stay unchanged. Optional diagnostics are checked against the
+caller's actual complete response envelope, including its keys and escaping; they never shorten or refuse successful
+bytes. A smaller representation is selected only when needed, or omitted when even its locator cannot fit. Without
+an envelope, the diagnostic is still bounded by the cause owner's 1 KiB wire limit plus 512 bytes for the fixed stage
+and bounded CAS identifiers. Normal source identities and guards are exact. Oversized or escaped record ids use
+explicit BLAKE3 and byte-length fields. A valid producer cause too long for the answer is retained in the existing session's
+`files-recent-failure` line; the answer names its digest and `details_in_session`, and `tools:read` on that original
+session recovers it. An old dynamic cause outside the cause owner's bounded wire contract is represented by digest
+only. Neither form pretends a shortened string is the original identity. The successful file operation is never
+replayed to recover this evidence.
+
 ## Build and test
 
     cd tools/live-namespace && cargo build && cargo test

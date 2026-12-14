@@ -26,8 +26,11 @@ export function recordStore(records = []) {
   const sameValue = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const ops = {
     '@own-records records:read': ({ id }) => held.get(id)?.value ?? null,
-    '@own-records records:list': ({ type, where = {}, limit = 100, after = null }) => {
-      const found = [...held.values()].filter(row => row.type === type && Object.entries(where).every(([field, want]) => row.value?.[field] === want))
+    '@own-records records:list': ({ type, where = {}, limit = 100, after = null, matching = null }) => {
+      // matching as the stores keep it: one alternative of { dotted.path: { in: [texts] } } fits (only `in` is used here).
+      const at = (value, path) => path.split('.').reduce((inner, step) => inner?.[step], value);
+      const fits = row => matching === null || matching.some(alternative => Object.entries(alternative).every(([path, test]) => test.in.includes(at(row.value, path))));
+      const found = [...held.values()].filter(row => row.type === type && fits(row) && Object.entries(where).every(([field, want]) => row.value?.[field] === want))
         .filter(row => after === null || row.id > after).sort((a, b) => (a.id < b.id ? -1 : 1));
       const page = found.slice(0, limit);
       return { records: page.map(row => ({ id: row.id, type: row.type, value: row.value })), next: found.length > limit ? page.at(-1).id : null };
