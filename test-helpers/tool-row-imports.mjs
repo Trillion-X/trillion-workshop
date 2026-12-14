@@ -756,13 +756,17 @@ function checkRow(rowFile, desc) {
           continue;
         }
       }
+      // Literal child URLs resolve relative to the installed module too.
+      // Reuse the exact same-package mount proof used by relative imports.
+      const renamed = code && codeUrls.has(read) ? renamedSibling(ws, installed, place, read) : null;
+      if (renamed) rememberRenamed(renamed);
       const [, pkg, ...rest] = file.split('/');
       const placeRoot = rootOf(place, file);
       const own = placeRoot !== '/opt';
       if (!declaredAt(place, file) && (own ? !laidAtPlace(place) : !mountedAt(covers, pkg, rest.join('/')))) {
         const key = `read|${ws}|${read}`;
         if (!seen.has(key)) { seen.add(key); findings.push({ kind: 'read-file-not-packed', from: ws, read, needs: file, pkg }); }
-        if (own) layAt(placeRoot, pkg, rest.join('/'));
+        if (own && !renamed) layAt(placeRoot, pkg, rest.join('/'));
       }
       if (code) queue.push({ ws: file, from: ws, at: place });
       else readFiles.add(file);
