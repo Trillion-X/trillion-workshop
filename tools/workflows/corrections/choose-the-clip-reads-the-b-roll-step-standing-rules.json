@@ -1,0 +1,57 @@
+{
+  "recipe": "workflow:make-short-videos-from-footage",
+  "source_key": "choose_the_clip_reads_the_b_roll_step_standing_rules",
+  "why": "choose-the-clip picked B-roll only from the business's own b_roll_rules table, so standing_rule:broll-is-pulled-from-the-visual-index (Dec 13 2026: every edit pulls b-roll from the visual index over Files) never reached this workflow, nor workflow:make-the-piece-without-waiting-for-the-person, which makes its video through it. The step now also reads the owner's active standing rules whose applies_to names the b-roll step, the same read workflow:find-b-roll-on-the-internet-archive broll#rules makes; no rule's words are copied into the step.",
+  "steps": [
+    {
+      "step": "choose-the-clip",
+      "original_step_sha256": "909ef06d8c5130d5c4b629a093dc2fa06a85bf8c222dcb05adaba7c6b15e3e30",
+      "corrected_step_sha256": "e2a4e1b7d5345f487d96542873224bee09a78a2a17b5785621db909ecd7e53fe",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "If it has no rows, submit a gap and pick none. When input.business is not given (a clip made outside a business setup), skip the B-roll rules and pick none.",
+          "text_after": "Also read the owner's active standing rules for the b-roll step (SELECT id, facts FROM public.things WHERE kind = 'standing_rule' AND state = 'active' AND facts->>'applies_to' ILIKE '%b-roll step%', in the database that keeps this workflow's own row, where every content workflow reads its rules) and pick each B-roll cover shot as they say; b_roll_identities holds the Files identity of each shot. When input.business is not given (a clip made outside a business setup), skip the business's B-roll rules; the standing rules still apply. Submit a gap and pick none only when neither gives a rule."
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "text_before": "If it has no rows, submit a gap and pick none. When input.business is not given (a clip made outside a business setup), skip the B-roll rules and pick none.",
+          "text_after": "Also read the owner's active standing rules for the b-roll step (SELECT id, facts FROM public.things WHERE kind = 'standing_rule' AND state = 'active' AND facts->>'applies_to' ILIKE '%b-roll step%', in the database that keeps this workflow's own row, where every content workflow reads its rules) and pick each B-roll cover shot as they say; b_roll_identities holds the Files identity of each shot. When input.business is not given (a clip made outside a business setup), skip the business's B-roll rules; the standing rules still apply. Submit a gap and pick none only when neither gives a rule."
+        }
+      ]
+    },
+    {
+      "step": "choose-the-clip#again",
+      "original_step_sha256": "904f6020a7cbfa7bd53f8b1eadf1fbe63d59baabe61f13f7700171add48e7aa1",
+      "corrected_step_sha256": "f340f013a86c69fe3e51a2fd5defe250f76a3657798e8874a45ed31a4223763b",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "If it has no rows, submit a gap and pick none. When input.business is not given (a clip made outside a business setup), skip the B-roll rules and pick none.",
+          "text_after": "Also read the owner's active standing rules for the b-roll step (SELECT id, facts FROM public.things WHERE kind = 'standing_rule' AND state = 'active' AND facts->>'applies_to' ILIKE '%b-roll step%', in the database that keeps this workflow's own row, where every content workflow reads its rules) and pick each B-roll cover shot as they say; b_roll_identities holds the Files identity of each shot. When input.business is not given (a clip made outside a business setup), skip the business's B-roll rules; the standing rules still apply. Submit a gap and pick none only when neither gives a rule."
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "text_before": "If it has no rows, submit a gap and pick none. When input.business is not given (a clip made outside a business setup), skip the B-roll rules and pick none.",
+          "text_after": "Also read the owner's active standing rules for the b-roll step (SELECT id, facts FROM public.things WHERE kind = 'standing_rule' AND state = 'active' AND facts->>'applies_to' ILIKE '%b-roll step%', in the database that keeps this workflow's own row, where every content workflow reads its rules) and pick each B-roll cover shot as they say; b_roll_identities holds the Files identity of each shot. When input.business is not given (a clip made outside a business setup), skip the business's B-roll rules; the standing rules still apply. Submit a gap and pick none only when neither gives a rule."
+        }
+      ]
+    }
+  ]
+}
