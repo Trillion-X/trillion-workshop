@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { throughProxy } from '../../run-sql-in-my-database/do-work/through-the-run-proxy.mjs';
-import { verifyHold } from './contained-hold-proof.mjs';
+import { verifyHold, verifySnapshot } from './contained-hold-proof.mjs';
 
 let client;
 try {
@@ -20,7 +20,8 @@ try {
     // The holding owner uses its login to mark its own session. Read the marker
     // as the same login, without a different configured SET ROLE hiding it.
     await client.query('set role none');
-    process.stdout.write(`${JSON.stringify(await verifyHold(input, { query: (sql, params) => client.query(sql, params) }))}\n`);
+    const verify = input.operation === 'snapshot' ? verifySnapshot : verifyHold;
+    process.stdout.write(`${JSON.stringify(await verify(input, { query: (sql, params) => client.query(sql, params) }))}\n`);
   }
 } catch {
   process.stderr.write('The live computer-row hold and exact current row were not verified.\n');

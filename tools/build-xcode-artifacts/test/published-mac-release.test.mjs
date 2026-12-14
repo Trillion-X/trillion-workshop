@@ -58,6 +58,8 @@ test('the release stays in the existing native workflow with the actual precedin
   const input = request();
   const value = releaseInput(input, '/owned/app', '/owned/workshop', { engine: '/owned/engine', host_events: '/owned/events' });
   assert.equal(value.continues_run, input.prior_run);
+  assert.match(value.request, /preceding native attempt prior-native-run; retain its recorded outcome/);
+  assert.doesNotMatch(value.request, /failed before its first step/);
   assert.equal(value.work_place, '/owned/app');
   assert.equal(value.app_commit, input.app_commit);
   assert.equal(value.engine_commit, input.engine_commit);

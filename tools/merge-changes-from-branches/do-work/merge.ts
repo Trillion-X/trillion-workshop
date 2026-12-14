@@ -584,6 +584,16 @@ async function opRecord(ask: Ask, io: Io): Promise<Answer> {
     }
     return { status: 'same', thing: ask.thing, ref, version: state.head, sequence: state.sequence };
   }
+  // Full content was assembled outside this read. It must name the parent or ref
+  // sequence it was assembled from; otherwise a stale snapshot could overwrite a
+  // concurrent edit while acquiring that edit as its new parent. A set operation
+  // is applied to the head read here, so it may still retry against a newer head.
+  // The identical-content return above is a read-only retry and needs no token.
+  if (state.head && ask.set === undefined && ask.parent === undefined && ask.expected === undefined) {
+    return { status: 'refused', thing: ask.thing, ref, refused: {
+      why: 'Replacing a saved version needs parent or expected: the version or ref sequence this content was made from. Read the current head and prepare the change from it.',
+    }, wrote: { versions: 0, statements: 0, rows: 0 } };
+  }
   const rules = await readRules(io, ask.database, ask.rules_from, known.ownerRules);
   return moveRef({
     io, database: ask.database, thing: ask.thing, ref, to: version.id, kind, content, versions: [...members, version], by: ask.by,

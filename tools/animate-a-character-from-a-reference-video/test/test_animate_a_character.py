@@ -19,6 +19,51 @@ import animate_a_character as a  # noqa: E402
 
 
 class CharacterTransformTests(unittest.TestCase):
+    def test_model_loaders_require_local_directories_and_offline_weights(self):
+        from unittest.mock import Mock
+        from types import SimpleNamespace
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            weights = root / "weights"
+            shared = root / "shared"
+            weights.mkdir()
+            shared.mkdir()
+            for part in ("vae", "text_encoder", "tokenizer"):
+                (shared / part).mkdir()
+            with self.assertRaisesRegex(a.Refusal, "existing local directory"):
+                a.local_model_folder(root / "missing", "model_dir")
+            with self.assertRaisesRegex(a.Refusal, "existing local directory"):
+                a.depth_pictures([], root / "missing", "cpu")
+            vae, pipeline, encoder, tokenizer = Mock(), Mock(), Mock(), Mock()
+            processor, depth = Mock(), Mock()
+            modules = {
+                "torch": SimpleNamespace(float32="float32", bfloat16="bf16"),
+                "diffusers": SimpleNamespace(AutoencoderKLWan=vae, WanVACEPipeline=pipeline),
+                "transformers": SimpleNamespace(UMT5EncoderModel=encoder, AutoTokenizer=tokenizer,
+                                                AutoImageProcessor=processor,
+                                                AutoModelForDepthEstimation=depth),
+                "numpy": Mock(),
+            }
+            with patch.dict(sys.modules, modules):
+                a.load_pipeline(weights, "cpu", shared)
+                a.depth_pictures([], weights, "cpu")
+            for loader in (vae, pipeline, encoder, tokenizer, processor, depth):
+                loader.from_pretrained.assert_called_once()
+                self.assertIs(loader.from_pretrained.call_args.kwargs["local_files_only"], True)
+                self.assertTrue(Path(loader.from_pretrained.call_args.args[0]).is_dir())
+
+    def test_missing_local_depth_model_refuses_before_work(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            weights = root / "weights"
+            weights.mkdir()
+            work = root / "work"
+            with self.assertRaisesRegex(a.Refusal, "depth_model_dir must be an existing local directory"):
+                a.run({"source_video": str(root / "missing.mp4"), "work": str(work),
+                       "out": str(root / "out.mp4"), "model_dir": str(weights),
+                       "depth_model_dir": str(root / "absent"), "settings": {"control": "depth"}})
+            self.assertFalse(work.exists())
+
     def test_person_mask_must_match_source_frame_dimensions(self):
         from PIL import Image
         with tempfile.TemporaryDirectory() as folder:

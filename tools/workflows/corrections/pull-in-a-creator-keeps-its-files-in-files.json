@@ -1,0 +1,129 @@
+{
+  "recipe": "workflow:pull-in-a-creator",
+  "source_key": "pull_in_a_creator_keeps_its_files_in_files",
+  "why": "Dec 13 2026 4:55 AM CST: the fan-out of 1,430 creator pulls (one calendar task each) stopped at find-the-accounts, whose answer asks for creator_file, a creator.json written under creators/<slug>/ in a library folder on a computer. The recipe names no work place, the one-place guard refuses a new folder for it, and the rule that work lives in one place (Dec 8 2026) keeps what an AI makes in Files and database rows, never local disk. find-the-accounts now keeps creator.json in Files through tool:your-files and answers creator_file with its Files identity (1f: and 64 hex). pull-everything asked for the same kind of thing, its output file as rows_file; it now takes a Files identity too. The keep-the-rows step already keeps its rows in Postgres passages; no later step reads or writes under creators/. Only these two steps change: the do text in input and context, and the creator_file and rows_file answer shapes.",
+  "steps": [
+    {
+      "step": "find-the-accounts",
+      "original_step_sha256": "be060945ea3de952e0f8aec91d4f04c224b63340b9812d4802f038de5abf3092",
+      "corrected_step_sha256": "d6158e6b42e67d3872ed4c14d99454d4f07b7da6f39202e25b95a9fe854f37ba",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "Write creator.json {slug, name, accounts:[{platform, handle}]} into the creator's library folder creators/<slug>/.",
+          "text_after": "Keep creator.json {slug, name, accounts:[{platform, handle}]} in Files through tool:your-files (named /{YYYY-MM-DD}/creator-<slug>.json) and answer creator_file with its Files identity (1f: and 64 hex). Write no file on a computer."
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "text_before": "Write creator.json {slug, name, accounts:[{platform, handle}]} into the creator's library folder creators/<slug>/.",
+          "text_after": "Keep creator.json {slug, name, accounts:[{platform, handle}]} in Files through tool:your-files (named /{YYYY-MM-DD}/creator-<slug>.json) and answer creator_file with its Files identity (1f: and 64 hex). Write no file on a computer."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "creator_file"
+          ],
+          "value_before": {
+            "type": "string",
+            "minLength": 3
+          },
+          "value_after": {
+            "type": "string",
+            "pattern": "^1f:[0-9a-f]{64}$",
+            "description": "The Files identity (1f: and 64 hex) of the file kept through tool:your-files; never a path on a computer."
+          }
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "submit",
+            "properties",
+            "creator_file"
+          ],
+          "value_before": {
+            "type": "string",
+            "minLength": 3
+          },
+          "value_after": {
+            "type": "string",
+            "pattern": "^1f:[0-9a-f]{64}$",
+            "description": "The Files identity (1f: and 64 hex) of the file kept through tool:your-files; never a path on a computer."
+          }
+        }
+      ]
+    },
+    {
+      "step": "pull-everything",
+      "original_step_sha256": "5b11e7d3a43f64ebc3905c49374ba38dfe55c85c800ee645396719897dbf0d68",
+      "corrected_step_sha256": "c6642c25a1755a8aeeb7d9b0c079b8b7b87022828901a881f070b54dc017500e",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "the output file,",
+          "text_after": "the output file kept in Files through tool:your-files (its Files identity, 1f: and 64 hex, as rows_file; no file on a computer),"
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "text_before": "the output file,",
+          "text_after": "the output file kept in Files through tool:your-files (its Files identity, 1f: and 64 hex, as rows_file; no file on a computer),"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "rows_file"
+          ],
+          "value_before": {
+            "type": "string",
+            "minLength": 3
+          },
+          "value_after": {
+            "type": "string",
+            "pattern": "^1f:[0-9a-f]{64}$",
+            "description": "The Files identity (1f: and 64 hex) of the file kept through tool:your-files; never a path on a computer."
+          }
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "submit",
+            "properties",
+            "rows_file"
+          ],
+          "value_before": {
+            "type": "string",
+            "minLength": 3
+          },
+          "value_after": {
+            "type": "string",
+            "pattern": "^1f:[0-9a-f]{64}$",
+            "description": "The Files identity (1f: and 64 hex) of the file kept through tool:your-files; never a path on a computer."
+          }
+        }
+      ]
+    }
+  ]
+}

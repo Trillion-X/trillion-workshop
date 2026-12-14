@@ -1,20 +1,27 @@
-// src/workspace/account-door.ts
+// tools/send-requests-to-an-engine/show/workspace/account-door.ts
 //
 // PURPOSE
 //   Where this page's reads are answered when no Worker serves it: the account's one door. An address of the door's own
 //   form (account-door.json `form`: /work/api/door/<method>, the input as ?input= or as the body, the request key as its
-//   idempotency-key header) is one call of do_one_thing_in_my_account at this page's own /mcp with the page's pass, the
-//   same call any AI makes. Every other address was a retired Worker's route: it is answered as no owner (api.ts), so a
-//   screen says that part is not here, never a made-up answer.
+//   idempotency-key header) is one call of do_one_thing_in_my_account at this page's own /mcp, the same call any AI
+//   makes. Every other address was a retired Worker's route: it is answered as no owner (api.ts), so a screen says that
+//   part is not here, never a made-up answer.
+//   The pass comes from one of two places (`doorAnswerer`): the page's own sign-in (account-pass.ts, a page that signs
+//   in by itself), or the front door the page is served at, which turns the person's session cookie into the pass on
+//   the way in (the managed engine's calls.rs `page_routes`: "a browser that holds only a session cookie gets its
+//   pass from the front door"). A page served at a door (/pages/tool:<id>/...) uses the front door's (api.ts).
 //
 // NON-NEGOTIABLE INVARIANTS
 //   1. Nothing here names a method, a tool or a record: the method is the address's own.
-//   2. The pass is the page's (account-pass.ts); a pass the door refuses is dropped and the call asked once more.
+//   2. A page's own pass (account-pass.ts) that the door refuses is dropped and the call asked once more; with the front
+//      door's pass nothing is held here, so a refusal is the door's answer as it came.
 //   3. No call waits longer than account-door.json `most_ms` for its whole answer (invariant of api.ts READ_MOST_MS).
+//   4. No pass is written by this file anywhere: the page's own lives in account-pass.ts memory, the front door's never
+//      reaches the page.
 
 import door from './account-door.json' with { type: 'json' };
-import { pass, passRefused } from '../../../../sign-in/show/workspace/account-pass';
-import type { PageAnswer } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { pass, passRefused } from '../../../sign-in/show/workspace/account-pass';
+import type { PageAnswer } from './api';
 
 type Call = { method: string; request_key: string; input: unknown; pins?: string[] };
 
@@ -44,10 +51,20 @@ function within(signal?: AbortSignal | null): AbortSignal {
   return stop.signal;
 }
 
-const ask = async (call: Call, signal: AbortSignal) => fetch(door.route, {
-  method: 'POST', signal,
+/** Where a call's pass comes from: the page's own (`pass` gives it, `refused` drops it after the door said no), or none
+ *  held here, when the front door the page is served at puts the person's pass on the call (`null`). */
+export type DoorPass = { pass: () => Promise<string>; refused: () => void } | null;
+
+/** The page's own sign-in (account-pass.ts): a page that signs in by itself, such as the account workspace. */
+export const ownPass: DoorPass = { pass, refused: passRefused };
+
+const ask = async (call: Call, signal: AbortSignal, passOf: DoorPass) => fetch(door.route, {
+  method: 'POST', signal, credentials: 'same-origin',
   // MCP over HTTP refuses (406) a caller that does not take both: the door may answer as one event (2025-06-18 transports).
-  headers: { authorization: `Bearer ${await pass()}`, 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+  headers: {
+    ...(passOf ? { authorization: `Bearer ${await passOf.pass()}` } : {}),
+    'content-type': 'application/json', accept: 'application/json, text/event-stream',
+  },
   body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: door.tool, arguments: call } }),
 });
 
@@ -60,13 +77,14 @@ async function replyOf(response: Response): Promise<unknown> {
   return messages.find(message => message.id === 1) ?? null;
 }
 
-/** The door's answer to one read, in the shape every read of the page takes (api.ts PageAnswer). */
-export async function answerAtTheDoor(path: string, init: RequestInit): Promise<PageAnswer> {
+/** The door's answerer for one place the pass comes from: each read's answer in the shape every read of the page takes
+ *  (api.ts PageAnswer). */
+export const doorAnswerer = (passOf: DoorPass) => async (path: string, init: RequestInit): Promise<PageAnswer> => {
   const call = callOf(path, init);
   if (!call) return { status: 404, body: { failure_code: 'no-owner' } };
   const signal = within(init.signal);
-  let response = await ask(call, signal);
-  if (response.status === 401) { passRefused(); response = await ask(call, signal); }
+  let response = await ask(call, signal, passOf);
+  if (response.status === 401 && passOf) { passOf.refused(); response = await ask(call, signal, passOf); }
   const reply = await replyOf(response).catch((error: unknown) => { if (signal.aborted) throw error; return null; }) as { result?: { isError?: boolean; structuredContent?: Record<string, unknown>; content?: { text?: string }[] }; error?: { message?: string } } | null;
   if (!response.ok || !reply) return { status: response.status || 503, body: null };
   if (reply.error) return { status: 400, body: { error: reply.error.message } };
@@ -76,4 +94,10 @@ export async function answerAtTheDoor(path: string, init: RequestInit): Promise<
   const code = result.structuredContent?.code;
   if (result.isError) return { status: 400, body: { ...result.structuredContent, error: result.structuredContent?.message ?? result.content?.[0]?.text, ...(typeof code === 'string' ? { refused: { code } } : {}) } };
   return { status: 200, body: result.structuredContent ?? null };
-}
+};
+
+/** Every read at the door with the page's own sign-in (the account workspace). */
+export const answerAtTheDoor = doorAnswerer(ownPass);
+
+/** Every read at the door through the front door's pass (a page served at a door, /pages/tool:<id>/...). */
+export const answerAtTheFrontDoor = doorAnswerer(null);

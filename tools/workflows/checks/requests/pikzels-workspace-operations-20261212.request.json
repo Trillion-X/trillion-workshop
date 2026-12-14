@@ -1,0 +1,16 @@
+{
+  "database": "trillion_x_pursuits_for_who_runs_it",
+  "by": "ai:chatgpt-ws8-engine-server-6c0a393d164d",
+  "task_id": "record:calendar-task:plan-one-piece-one-history:finding-one-provider-stops-all-builders",
+  "taken_at": "2026-12-12T20:00:47.487Z",
+  "claim_key": "ws8-failover-take-20261212-6c0a393d164d-v1:take:record:calendar-task:plan-one-piece-one-history:finding-one-provider-stops-all-builders",
+  "correction_name": "pikzels-instructions-read-the-current-workspace-operations",
+  "rule_sha256": "eb14f6d5e05f0087243e7135a9a3d6f13cbd0765514550a468b83d8d685f5d42",
+  "step_hashes": [
+    {
+      "step": "titles-and-hooks",
+      "original": "66fb49c3eff7b7aed9bb1913b5c0aea3a96e4e1ef6185cbd01145c7ae57a39d2",
+      "corrected": "84ccd8cf86bb4d723826ff53df084ec0702c7284f29465a761f091e97d2bb05c"
+    }
+  ]
+}

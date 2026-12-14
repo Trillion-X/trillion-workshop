@@ -75,6 +75,9 @@
   .moments span { position: absolute; }
   .moments .said { width: 8px; height: 8px; margin-left: -4px; transform: rotate(45deg); background: var(--ink); }
   .moments { position: absolute; left: 0; right: 0; top: -9px; height: 0; pointer-events: none; }
+  .moments .failed-range { top: 3px; height: 4px; border-radius: 2px; background: var(--failed); }
+  .moments .failed-interval { position: absolute; left: 50%; top: -10px; width: 100%; min-width: 24px; height: 24px; transform: translateX(-50%); margin: 0; padding: 0; border: 0; border-radius: 2px; background: transparent; pointer-events: auto; cursor: pointer; }
+  .moments .failed-interval:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
   /* Comment: one icon on the full view. It opens a sheet with a box for the words and a send icon; the icon says by its look
      whether the comment was kept (a check) or not (the mark), and nothing is written on the screen. */
@@ -89,6 +92,11 @@
   #say textarea { flex: 1; min-height: 88px; max-height: 40dvh; resize: vertical; padding: 10px 12px; color: var(--ink); background: var(--ground); border: 1px solid var(--line); border-radius: 10px; font: inherit; font-size: 16px; }
   #say textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   #say .send { background: var(--accent); color: var(--on-accent); }
+  #choose { width: min(560px, calc(100vw - 32px)); padding: 14px; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+  #choose::backdrop { background: color-mix(in srgb, var(--ink) 55%, transparent); }
+  #choose form { display: flex; justify-content: flex-end; margin: 0 0 8px; }
+  #choose select { display: block; width: 100%; margin: 8px 0; padding: 10px; color: var(--ink); background: var(--ground); border: 1px solid var(--line); border-radius: 10px; font: inherit; font-size: 16px; }
+  #choose select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
   /* A phone fills its width: two upright tiles a row, a wide one across both. */
   @media (max-width: 760px) {
@@ -99,6 +107,68 @@
     .tile { width: 100%; height: auto; }
   }
   @media (prefers-reduced-motion: reduce) { .stage.checking .cue, .export[data-state=busy] .icon.busy, #comment[data-state=busy] .icon.speak { animation: none; } .tile, .act { transition: none; } .tile:hover { transform: none; } }
+  /* Prompt: the words to say on camera next, as big as a phone mirrored into a teleprompter can show them. The only words on
+     the screen are the words to say; the controls are icons, and the mirror icon flips the words for the teleprompter glass. */
+  #prompt { min-height: 100dvh; display: grid; grid-template-rows: auto 1fr auto; padding: 12px clamp(12px, 3vw, 32px); }
+  #prompt .controls { display: flex; justify-content: flex-end; gap: 4px; }
+  #prompt-words { align-self: center; justify-self: center; max-width: 24ch; margin: 0; font-size: clamp(34px, 7.5vw, 104px); line-height: 1.22; font-weight: 600; letter-spacing: -.01em; overflow-wrap: anywhere; }
+  #prompt-words p { margin: 0 0 .55em; }
+  #prompt[data-mirrored="true"] #prompt-words { transform: scaleX(-1); }
+  #full:has(#media-status:not([hidden])) .bar, #full:has(#media-status:not([hidden])) #viewport {display:none}
+  #media-status {padding:16px 0;color:var(--text-secondary)}
+  #full:has(#retry-player:not([hidden])) #media-status {font-size:0}
+  #full:has(#retry-player:not([hidden])) #media-status:after {content:"Video unavailable. Tap retry above.";font-size:15px}
+  #making summary{cursor:pointer;padding:10px 0;font-weight:600}
+  #making {border-top:1px solid var(--line);min-width:0;overflow-wrap:anywhere}
+  #prompt {height:100dvh;min-height:0;grid-template-rows:auto minmax(0,1fr) auto;gap:5px;padding:6px 12px 10px;position:relative}
+  #source{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;margin:6px auto;width:min(100%,700px);gap:10px}
+  #subject{font:600 clamp(18px,3vw,24px)/1.2 var(--font-display,Recoleta),serif;text-align:center;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  #context{color:var(--text-secondary);padding-bottom:10px;white-space:pre-line;overflow-wrap:anywhere}
+  #reading{min-height:0;overflow:auto;overscroll-behavior:contain;scroll-padding-block:20%;padding:8px 2px}
+  #prompt-words{margin:auto;font-size:var(--reading-size,32px);padding-bottom:35%;max-width:29ch;line-height:1.3}
+  #prompt-words p {margin:0 0 .85em;white-space:pre-wrap}
+  #prompt-words p span{opacity:.49;cursor:pointer}
+  #prompt-words p .said{opacity:1}
+  #prompt-words p .now{opacity:1;text-decoration:underline var(--accent) .085em;text-underline-offset:.13em}
+  #prompt-words strong{color:var(--accent);font-weight:800}
+  #prompt .cue-line,#prompt .section{display:block;font:600 14px/1.4 var(--font-primary,system-ui);margin:8px 0;overflow-wrap:anywhere}
+  #prompt .section{border:0;background:none;padding:5px 0;color:var(--section);text-align:left;cursor:pointer}
+  #prompt .cue-line{color:var(--accent);letter-spacing:.015em}
+  #transport{container-type:inline-size;padding:6px 0 calc(6px + env(safe-area-inset-bottom));width:min(100%,560px);margin:auto}
+  #transport .controls{justify-content:center;align-items:center;gap:5px;flex-wrap:wrap}
+  #prompt button{min-height:44px;min-width:44px}
+  #prompt button[aria-pressed=true] svg{display:none}
+  #prompt .section{height:auto;white-space:normal;overflow-wrap:anywhere;justify-content:flex-start}
+  #prompt button:empty:after{content:attr(aria-label)}
+  @container (max-width:285px){#transport .controls :is(#speak,#pace) svg{display:none}}
+  #notice,#edit-result{display:block;text-align:center;font-size:13px;margin-bottom:6px}
+  #options{max-height:32dvh;overflow:auto}
+  #options label,#line-form label{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:10px 0;font-size:14px}
+  #options :is(input,select),#line-form :is(select,input,textarea){min-height:44px;min-width:44px}
+  #options input{width:42%;accent-color:var(--accent)}
+  #edit-line{margin:auto;padding:18px;overflow:auto;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:16px;width:min(92vw,480px);max-height:86dvh}
+  #line-form :is(select,input,textarea),#options :is(input,select){min-width:0;max-width:58%}
+  #options select{font:inherit;color:inherit;background:var(--ground);border-radius:var(--radius-control);padding:0 6px}
+  #line-form label{flex-wrap:wrap}
+  #line-form input,#line-form textarea,#depth{font:inherit;font-size:16px;max-width:60%;color:inherit;background:var(--ground);border:1px solid var(--line);border-radius:8px;padding:6px}
+  #line-form label:has(textarea){display:block}
+  #line-form textarea{width:100%;max-width:none;display:block;margin-top:6px}
+  #line-form input[type=color]{width:64px;height:40px}
+  #prompt .controls button:disabled{opacity:.48}
+  @media(max-width:450px){#full{padding:10px}#title{font-size:16px}#prompt{padding-inline:8px}}
+  #making {container-type:inline-size}
+  @container (max-width:460px) {
+    #stages-view .px-6 {padding:10px 0}
+    #stages-view section[aria-label="Goals"] {padding:6px 8px}
+    #stages-view .tl-row {gap:6px;min-height:44px;flex-wrap:wrap;row-gap:0;padding-block:7px}
+    #stages-view .tl-row .break-words {min-width:min(135px,70%);line-height:1.35}
+    #stages-view .tl-row .tabular-nums {width:auto;white-space:nowrap;margin-left:auto}
+    #stages-view li[id^="row-"] li[id^="row-"] {padding-left:8px!important}
+    #stages-view li[id^="row-"] li[id^="row-"] li[id^="row-"] {padding-left:0!important}
+    #stages-view .tl-row>span:empty:first-child{display:none}
+    #stages-view .tl-row>span:last-child:not(.break-words){white-space:nowrap;margin-left:auto}
+    #stages-view .tl-row+div[style]{padding-left:8px!important}
+  }
 </style>
 </head>
 <body>
@@ -108,9 +178,11 @@
 </main>
 <main id="full" data-screen="app" hidden>
   <header class="top">
-    <a class="act" href="./" aria-label="All videos"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+    <a id="all-videos" class="act" href="./" aria-label="All videos"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
     <h1 id="title"></h1>
     <span id="export-place"></span>
+    <button id="retry-player" class="act" type="button" aria-label="The video could not be read. Retry." hidden><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5 8a7 7 0 0 1 12-3l3 7M4 12l3 7a7 7 0 0 0 12-3"/></svg></button>
+    <button id="choose-version" class="act" type="button" aria-label="Choose a version" aria-haspopup="dialog" disabled><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.5 7M3 5v6h6M12 7v5l3 2"/></svg></button>
     <button id="comment" class="act" type="button" data-state="ready" aria-label="Comment on this moment" hidden>
       <svg viewBox="0 0 24 24" class="icon speak" aria-hidden="true"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg>
       <svg viewBox="0 0 24 24" class="icon kept" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
@@ -123,12 +195,63 @@
       <button class="act send" type="submit" aria-label="Send"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M5 12h13m0 0-5.5-5.5M18 12l-5.5 5.5"/></svg></button>
     </form>
   </dialog>
+  <dialog id="choose" aria-label="Choose a version">
+    <form method="dialog"><button class="act" aria-label="Close versions"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form>
+    <select id="refs" aria-label="Choose a line"></select>
+    <select id="versions" aria-label="Choose a saved version"></select>
+    <button id="retry-versions" class="act" type="button" aria-label="Retry reading versions" hidden><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5 8a7 7 0 0 1 12-3l3 7M4 12l3 7a7 7 0 0 0 12-3"/></svg></button>
+  </dialog>
+  <div id="media-status" role="status">Loading video…</div>
   <div id="viewport" role="region" aria-label="The video"><div id="stage"></div></div>
   <div class="bar">
     <button id="play" class="act" type="button" aria-label="Play"><svg viewBox="0 0 24 24" class="icon play" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg viewBox="0 0 24 24" class="icon pause" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button>
     <div class="track"><input id="scrub" type="range" min="0" value="0" step="1" aria-label="Position in the video"><div id="moments" class="moments"></div></div>
   </div>
-  <section id="stages-view" class="stages" aria-label="Stages"></section>
+  <details id="making" class="stages" open>
+    <summary>Stages and checks</summary>
+    <section id="stages-view" aria-label="Stages"></section>
+  </details>
+</main>
+<main id="prompt" data-screen="app" data-mirrored="false" hidden>
+  <header id="source">
+    <button id="prompt-back" type="button" data-icon="ChevronLeft" aria-label="Previous script"></button>
+    <h1 id="subject">Script</h1>
+    <button id="prompt-next" type="button" data-icon="ChevronRight" aria-label="Next script"></button>
+  </header>
+  <div id="reading"><div id="prompt-words"></div></div>
+  <div id="transport">
+    <output id="notice" aria-live="polite"></output>
+    <div class="controls">
+      <button type="button" id="restart" data-icon="RotateCcw" aria-label="Restart script"></button>
+      <button type="button" id="speak" data-icon="Mic">Listen</button>
+      <button type="button" id="pace" data-icon="Play">Play</button>
+      <button type="button" id="settings" data-icon="SlidersHorizontal" aria-label="Reading settings" aria-expanded="false"></button>
+    </div>
+    <div id="options" hidden>
+      <label>Text size <input type="range" id="size" min="18" max="86"></label>
+      <label><span id="rate-name">Words per minute</span><input type="range" id="rate" min="60" max="300" step="5"></label>
+      <label>Outline <select id="depth"></select></label>
+      <label>Delivery cues <select id="suggest"><option value="on">Include suggestions</option><option value="off">Script only</option></select></label>
+      <div id="context"></div>
+      <div class="controls">
+        <button id="prompt-mirror" type="button">Mirror text</button>
+        <button id="recorded" type="button">Mark recorded</button>
+      </div>
+    </div>
+  </div>
+  <dialog id="edit-line">
+    <form id="line-form">
+      <label>Section<input id="part" maxlength="120" required></label>
+      <label>Under<select id="parent"></select></label>
+      <label>Words<textarea id="copy" rows="5" maxlength="12000" required></textarea></label>
+      <label>Delivery<input id="tone" maxlength="100" placeholder="Emphasize or ask a question"></label>
+      <label>Pause after in seconds<input type="number" id="wait" min="0" max="120" step="0.1" required></label>
+      <label>Section color<input type="color" id="tint"></label>
+      <output id="edit-result"></output>
+      <div class="controls"><button type="button" id="cancel">Cancel</button><button id="save">Save</button></div>
+    </form>
+  </dialog>
+
 </main>
 <template id="tile">
   <li class="piece">
@@ -147,9 +270,60 @@
 </template>
 <script type="module">
 const $ = id => document.getElementById(id);
+const mediaUrl = path => typeof resolveMedia === 'function' ? resolveMedia(path) : path;
 const params = new URLSearchParams(location.search);
 const named = { piece: params.get('piece'), ref: params.get('ref') };
-const homeList = async () => (await (await fetch('home.json')).json()).pieces;
+const homeList = async () => {
+  const response = await fetch('home.json');
+  if (!response.ok) throw new Error(`The videos could not be read (${response.status}).`);
+  const answer = await response.json();
+  if (!Array.isArray(answer.pieces)) throw new Error('The video list was incomplete.');
+  return answer.pieces;
+};
+
+// Initial metadata is part of choosing the picture. A failed read must not turn an unknown saved final into a preview
+// render or silently change the requested version. Keep that request and wait for an explicit retry of the same read.
+async function readForView(read, retry = $('retry-player')) {
+  for (;;) {
+    retry.hidden = true;
+    try { return await read(); }
+    catch {
+      retry.hidden = false;
+      retry.focus();
+      await new Promise(done => retry.addEventListener('click', done, { once: true }));
+    }
+  }
+}
+
+// Loading the selected media can fail even after its metadata was read from the server. Keep the exact selected URL,
+// expose the existing retry control on an error or a stall, and reload only after the person asks. A late successful
+// load can be used on that retry without fetching it again. Every attempt removes its listeners and deadline.
+async function readMediaForView(video, retry = $('retry-player')) {
+  let reload = false;
+  return readForView(() => {
+    if (!video.error && video.readyState >= 1) return;
+    const reloadNow = reload;
+    reload = true;
+    return new Promise((resolve, reject) => {
+      let timer;
+      const stop = () => {
+        clearTimeout(timer);
+        video.removeEventListener('loadedmetadata', loaded);
+        video.removeEventListener('error', failed);
+      };
+      const loaded = () => { stop(); resolve(); };
+      const failed = () => { stop(); reject(new Error(video.error?.message ?? 'The video could not be loaded.')); };
+      video.addEventListener('loadedmetadata', loaded);
+      video.addEventListener('error', failed);
+      timer = setTimeout(failed, 30_000);
+      try {
+        if (reloadNow) video.load();
+        if (video.error) failed();
+        else if (video.readyState >= 1) loaded();
+      } catch (error) { stop(); reject(error); }
+    });
+  }, retry);
+}
 
 // Export: the accept workflow for a done piece's version on the screen; the icon turns while the run goes and becomes the link to
 // the shared file. No words are shown; each state is named for a screen reader only. The server starts nothing for a piece not done.
@@ -229,7 +403,7 @@ function followHeads({ main, head, read, preview, commit, availability, landed }
 // One comment keeps the target the person was viewing when they began it. A newer head may arrive while they type; it
 // never changes that target. Once a send has an unknown result, its words and client id are kept together for the retry.
 // The server checks that an existing id means the same payload before acknowledging it. A lost response is not a refusal.
-async function enableComments({ main, piece, ref, version }) {
+async function enableComments({ main, piece, ref, version, onKept = () => {} }) {
   const comment = $('comment'), say = $('say'), words = $('words'), form = say.querySelector('form');
   const send = form.querySelector('button[type="submit"]');
   if (!(await fetch('feedback.json').then(answer => answer.json()).catch(() => ({}))).on) return;
@@ -241,7 +415,7 @@ async function enableComments({ main, piece, ref, version }) {
     if (!sending && !target && !version()) comment.setAttribute('aria-label', 'The video is updating.');
     else if (comment.getAttribute('aria-label') === 'The video is updating.') comment.setAttribute('aria-label', 'Comment on this moment');
   };
-  comment.addEventListener('click', () => {
+  const begin = () => {
     if (sending) return;
     const displayed = version();
     if (!target && !displayed) { refresh(); return; }
@@ -253,7 +427,8 @@ async function enableComments({ main, piece, ref, version }) {
     showing('ready', pending ? 'Retry saving this comment' : 'Comment on this moment');
     say.showModal();
     words.focus();
-  });
+  };
+  comment.addEventListener('click', begin);
   say.addEventListener('close', () => { if (!pending && !words.value.trim()) { target = null; refresh(); } });
   form.addEventListener('submit', async event => {
     event.preventDefault();
@@ -279,11 +454,78 @@ async function enableComments({ main, piece, ref, version }) {
       pending = null; target = null; words.value = ''; words.readOnly = false;
       showing('kept', 'The comment was kept');
       window.__comment = answer;
+      // Refresh the current view from its owner after this exact acknowledgment. A read failure cannot unconfirm the save.
+      Promise.resolve().then(onKept).catch(() => {});
     } catch (error) {
       showing('failed', `The comment has not been confirmed. Retry the same comment: ${error.message}`);
     } finally { sending = false; send.disabled = false; refresh(); }
   });
   refresh();
+  return { refresh, beforeNavigate: () => {
+    if (!pending && !words.value.trim()) return true;
+    begin();
+    return false;
+  } };
+}
+
+// Reuse the existing versions/ref reader and the former version menus, opened only when wanted. A saved final stays a
+// final on explicit selection; choosing a version does not turn an already kept deliverable back into a render request.
+function keptFinalForSelection({ piece, ref, all, choices = null }) {
+  const listed = all.find(item => item.piece === piece);
+  if (!ref) return listed?.final ? listed : null;
+  if ((ref === 'main' || ref === listed?.head) && listed?.final) return listed;
+  const head = /^1f:[0-9a-f]{64}$/.test(ref) ? ref : choices?.refs?.find(item => item.ref === ref)?.head;
+  const version = choices?.versions?.find(item => item.id === head);
+  return /^1f:[0-9a-f]{64}$/.test(version?.final ?? '') ? { piece, head, final: version.final } : null;
+}
+
+function enableVersionChoices({ main, piece, ref, version, read, beforeNavigate = () => true }) {
+  const button = $('choose-version'), choose = $('choose'), refs = $('refs'), versions = $('versions'), retry = $('retry-versions');
+  button.disabled = false;
+  const option = (value, text, selected = false, disabled = false) => Object.assign(document.createElement('option'), { value, textContent: text, selected, disabled });
+  const when = text => new Date(text).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  let generation = 0;
+  const loading = () => {
+    refs.disabled = versions.disabled = true;
+    refs.replaceChildren(option('', 'Loading versions', true, true));
+    versions.replaceChildren(option('', 'Loading versions', true, true));
+  };
+  async function refresh() {
+    if (!choose.open) return;
+    const mine = ++generation;
+    retry.hidden = true;
+    loading();
+    try {
+      const choices = await read();
+      if (mine !== generation || !choose.open) return;
+      if (!Array.isArray(choices.refs) || !Array.isArray(choices.versions)) throw new Error('The version list was incomplete.');
+      const onLine = choices.refs.some(item => item.ref === ref);
+      refs.replaceChildren(...(onLine ? [] : [option('', 'One saved version', true, true)]),
+        ...choices.refs.map(item => option(item.ref, item.ref === 'main' ? 'Current version' : item.ref, item.ref === ref)));
+      versions.replaceChildren(...(choices.versions.length ? choices.versions.map(item => option(item.id,
+        `${item.label ?? `Version ${item.generation}`} · ${when(item.made_at)}`, item.id === version())) : [option('', 'No saved versions', true, true)]));
+      refs.disabled = choices.refs.length === 0;
+      versions.disabled = choices.versions.length === 0;
+      if (!refs.disabled) refs.focus();
+      else if (!versions.disabled) versions.focus();
+    } catch {
+      if (mine !== generation || !choose.open) return;
+      refs.replaceChildren(option('', 'The versions could not be read', true, true));
+      versions.replaceChildren(option('', 'Try again', true, true));
+      retry.hidden = false;
+    }
+  }
+  button.addEventListener('click', () => { main.pause(); choose.showModal(); refresh(); });
+  retry.addEventListener('click', refresh);
+  choose.addEventListener('close', () => { generation++; });
+  const open = value => {
+    if (!value) return;
+    choose.close();
+    if (!beforeNavigate()) return;
+    location.search = `?piece=${encodeURIComponent(piece)}&ref=${encodeURIComponent(value)}`;
+  };
+  refs.addEventListener('change', () => open(refs.value));
+  versions.addEventListener('change', () => open(versions.value));
   return { refresh };
 }
 
@@ -291,6 +533,9 @@ async function enableComments({ main, piece, ref, version }) {
 async function home() {
   $('home').hidden = false;
   const stages = $('stages'), tile = $('tile');
+  const retry = $('retry-player');
+  retry.setAttribute('aria-label', 'The videos could not be read. Retry.');
+  $('home').prepend(retry);
   const ORDER = ['done', 'working', 'checking'];
   const SPOKEN = { done: 'Done', working: 'In progress', checking: 'Being checked' };
   const shown = new Map();
@@ -311,12 +556,12 @@ async function home() {
       const still = new Image();
       still.addEventListener('load', () => { li.classList.toggle('wide', still.naturalWidth > still.naturalHeight); video.poster = still.src; });
       still.addEventListener('error', () => li.classList.add('empty'));
-      still.src = `still.jpg?piece=${encodeURIComponent(item.piece)}&head=${encodeURIComponent(item.head)}`;
+      still.src = mediaUrl(`still.jpg?piece=${encodeURIComponent(item.piece)}&head=${encodeURIComponent(item.head)}`);
     }, { once: true });
     // A done piece with a kept final plays that final, read from Files by range; any other plays the preview already made for its head.
     // `#t=0.1` makes the browser decode and paint the first picture with only the metadata loaded, so a tile below the fold,
     // which is not played until it is seen, shows its picture rather than a black box.
-    video.src = `${item.final ? `final.mp4?piece=${encodeURIComponent(item.piece)}&final=${encodeURIComponent(item.final)}` : `tile.mp4?piece=${encodeURIComponent(item.piece)}&head=${encodeURIComponent(item.head)}`}#t=0.1`;
+    video.src = mediaUrl(`${item.final ? `final.mp4?piece=${encodeURIComponent(item.piece)}&final=${encodeURIComponent(item.final)}` : `tile.mp4?piece=${encodeURIComponent(item.piece)}&head=${encodeURIComponent(item.head)}`}#t=0.1`);
     seen.observe(video);
     // No words under a tile: its name is the link's accessible name only. A done piece keeps its export icon under it.
     if (item.stage === 'done') { const under = document.createElement('div'); under.className = 'under'; under.append(exportAction(item)); li.append(under); }
@@ -337,9 +582,18 @@ async function home() {
       return list;
     }).filter(Boolean));
   };
+  // Initial reads and later owner events share one pending read/retry. Keep shown tiles on failure, and coalesce events
+  // while waiting so one click cannot start competing reads or leave a second retry listening on the same control.
+  let drawing = null, queued = false;
+  const refresh = () => {
+    queued = true;
+    return drawing ??= (async () => {
+      do { await readForView(async () => { queued = false; await draw(); }, retry); } while (queued);
+    })().finally(() => { drawing = null; });
+  };
   // A ref of any piece moved: the server says so once, and the tiles are drawn again from its one kept answer.
-  new EventSource('home-events').addEventListener('pieces', () => draw().catch(() => {}));
-  await draw();
+  new EventSource('home-events').addEventListener('pieces', refresh);
+  await refresh();
   window.__home = { get tiles() { return [...shown.values()]; } };
 }
 
@@ -347,19 +601,51 @@ async function home() {
 async function full() {
   $('full').hidden = false;
   const viewport = $('viewport'), stage = $('stage'), scrub = $('scrub'), playButton = $('play'), title = $('title');
-  const make = (tag, attrs = {}) => Object.assign(document.createElement(tag), attrs);
+  const make = (tag, attrs = {}) => Object.assign(document.createElement(tag), attrs.src ? {...attrs, src: mediaUrl(attrs.src)} : attrs);
   const query = [named.piece ? `piece=${encodeURIComponent(named.piece)}` : '', named.ref ? `ref=${encodeURIComponent(named.ref)}` : ''].filter(Boolean).join('&');
   // Every address is relative to the page, so the page works wherever a front door serves it (at / or under a path).
   const at = (path, more = '') => `${path}?${[query, more].filter(Boolean).join('&')}`;
-  const all = await homeList().catch(() => []);
+  const readChoices = async () => {
+    const response = await fetch(at('versions.json'));
+    if (!response.ok) throw new Error(`The versions could not be read (${response.status}).`);
+    const answer = await response.json();
+    if (!Array.isArray(answer.refs) || !Array.isArray(answer.versions)) throw new Error('The version list was incomplete.');
+    return answer;
+  };
+  const readPlan = async () => {
+    const response = await fetch(at('plan.json'));
+    if (!response.ok) throw new Error(`The video could not be read (${response.status}).`);
+    const answer = await response.json();
+    if (!answer || typeof answer.piece !== 'string' || !answer.piece || !/^1f:[0-9a-f]{64}$/.test(answer.head ?? '')
+      || !Number.isFinite(answer.width) || answer.width <= 0 || !Number.isFinite(answer.height) || answer.height <= 0
+      || !Array.isArray(answer.overlays) || !Array.isArray(answer.images)) throw new Error('The video metadata was incomplete.');
+    return answer;
+  };
+  title.textContent = named.piece ?? 'Videos';
+  const all = await readForView(homeList);
+  const selected = all.find(item => item.piece === named.piece);
+  let earlyStages;
+  if (selected && !named.ref && $('making')?.tagName === 'DETAILS') {
+    title.textContent = selected.name;
+    earlyStages = window.mountStages?.($('stages-view'), {
+      dataUrl: at('stages.json', 'version=' + encodeURIComponent(selected.head)),
+      seenKey: 'stages-' + selected.piece, intervalMs: 15000,
+      ask: async url => {
+        const response = await fetch(url, {cache:'no-store'});
+        if (!response.ok) throw Error('Could not load stages.');
+        return response.text();
+      }
+    });
+  }
   // A done piece with a kept final plays that final (its captions are in its picture), read from Files by range; nothing is
-  // rendered for it. A named version (?ref=) and every other piece play the version's preview with its layers drawn over it.
-  const chosen = named.ref ? null : all.find(item => item.piece === named.piece && item.final);
+  // rendered for it. An explicitly named version reuses its own kept final too; only a version without one needs its preview.
+  const choices = named.ref ? await readForView(readChoices) : null;
+  const chosen = keptFinalForSelection({ piece: named.piece ?? choices?.piece, ref: named.ref, all, choices });
   const finalVideo = chosen ? make('video', { id: 'main', src: `final.mp4?piece=${encodeURIComponent(chosen.piece)}&final=${encodeURIComponent(chosen.final)}`, preload: 'auto', playsInline: true }) : null;
-  if (finalVideo) await new Promise(done => finalVideo.addEventListener('loadedmetadata', done, { once: true }));
+  if (finalVideo) await readMediaForView(finalVideo);
   let plan = chosen
     ? { piece: `project_folder:${chosen.piece}`, head: chosen.head, width: finalVideo.videoWidth, height: finalVideo.videoHeight, overlays: [], images: [] }
-    : await (await fetch(at('plan.json'))).json();
+    : await readForView(readPlan);
   const piece = plan.piece.replace('project_folder:', '');
   stage.style.width = `${plan.width}px`; stage.style.height = `${plan.height}px`;
 
@@ -372,7 +658,7 @@ async function full() {
   function fit() {
     const room = $('full');
     // The video and its bar fill the first screen; the stages follow below it.
-    const free = innerHeight - room.querySelector('.top').offsetHeight - room.querySelector('.bar').offsetHeight - 56;
+    const free = (typeof viewportHeight === "function" ? viewportHeight() : innerHeight) - room.querySelector('.top').offsetHeight - room.querySelector('.bar').offsetHeight - 56;
     const scale = Math.min(Math.max(200, free) / plan.height, (room.clientWidth - 40) / plan.width);
     stage.style.transform = `scale(${scale})`;
     viewport.style.width = `${plan.width * scale}px`; viewport.style.height = `${plan.height * scale}px`;
@@ -407,7 +693,9 @@ async function full() {
     });
   }
   drawLayers();
-  await new Promise(done => { if (main.readyState >= 1) done(); else main.addEventListener('loadedmetadata', done, { once: true }); });
+  await readMediaForView(main);
+  if ($('media-status')) $('media-status').hidden = true;
+  fit();
   let total = main.duration;
   scrub.max = String(Math.round(total * 1000));
 
@@ -435,29 +723,42 @@ async function full() {
 
   // A new head arrives over server-sent events: the page swaps to it and keeps its play position and its play or pause. A final
   // is not a head that moves, and following one would load (and might render) the head, so a final's page does not follow.
-  let comments = null, unmountStages = null;
+  let comments = null, unmountStages = earlyStages, makingGeneration = 0;
   const following = followHeads({
     main, head: plan.head,
     read: async () => { const response = await fetch(at('plan.json')); if (!response.ok) throw new Error(String(response.status)); return response.json(); },
-    preview: head => at('preview.mp4', `head=${encodeURIComponent(head)}`),
+    preview: head => mediaUrl(at('preview.mp4', `head=${encodeURIComponent(head)}`)),
     commit: next => { plan = next; total = main.duration; scrub.max = String(Math.round(total * 1000)); drawLayers(); showExport(); showMaking(); },
     availability: () => comments?.refresh(),
     landed: detail => { window.__landed = { ...detail, at: performance.timeOrigin + performance.now() }; },
   });
-  if (!finalVideo) new EventSource(at('events')).addEventListener('head', event => following.change(JSON.parse(event.data)));
+  const events = !finalVideo ? new EventSource(at('events')) : null;
+  events?.addEventListener('head', event => following.change(JSON.parse(event.data)));
 
   // Comment: the icon pauses the video and opens the sheet at that second; Send keeps the words as a seed with the piece, the
   // version on the screen and that second. The person is the one the front door signed in, which the server reads itself.
   const say = $('say');
-  comments = await enableComments({ main, piece, ref: named.ref ?? 'main', version: following.version });
+  comments = await enableComments({ main, piece, ref: named.ref ?? 'main', version: following.version, onKept: showMaking });
+  const versionChoices = enableVersionChoices({ main, piece, ref: named.ref ?? plan.ref ?? 'main', version: following.version,
+    read: readChoices, beforeNavigate: () => comments?.beforeNavigate() ?? true });
+  events?.addEventListener('choices', () => versionChoices.refresh());
 
   const toggle = () => { if (main.paused) { if (main.ended) main.currentTime = 0; main.play().catch(() => {}); } else main.pause(); };
   playButton.addEventListener('click', toggle);
   viewport.addEventListener('click', toggle);
   scrub.addEventListener('input', () => { main.currentTime = Number(scrub.value) / 1000; });
+  $('all-videos').addEventListener('click', event => {
+    // A modified link opens elsewhere and leaves this page's draft intact.
+    if (event.button > 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (!(comments?.beforeNavigate() ?? true)) event.preventDefault();
+  });
   addEventListener('keydown', event => {
-    if (say.open || event.target.tagName === 'TEXTAREA') return;
-    if (event.key === 'Escape') { location.href = './'; return; }
+    if (say.open || $('choose').open || ['TEXTAREA', 'SELECT', 'INPUT'].includes(event.target.tagName)) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      if (comments?.beforeNavigate() ?? true) location.href = './';
+      return;
+    }
     if (event.target.tagName === 'BUTTON' && event.key === ' ') return;
     if (event.key === ' ') { event.preventDefault(); toggle(); }
     if (event.key === 'ArrowLeft') main.currentTime = Math.max(0, main.currentTime - 1);
@@ -466,17 +767,80 @@ async function full() {
   // The comments made on this version at a second, as marks on the scrub bar; and the stages of the piece's making under the
   // video, drawn by the task page's own mount (window.mountStages, pages/stages.js) over /stages.json.
   async function showMaking() {
+    const mine = ++makingGeneration, head = plan.head, duration = total;
+    const moments = $('moments');
+    // A marker belongs to the picture being displayed. Keep a valid same-view read through a refresh failure, but remove
+    // the old view's marks as soon as a media handoff commits, before the new evidence read has answered.
+    if (moments.dataset.version !== head) {
+      const focused = document.activeElement?.dataset?.interval && moments.contains(document.activeElement);
+      moments.replaceChildren(); moments.dataset.version = head;
+      if (focused) $('scrub').focus();
+    }
     unmountStages?.();
-    unmountStages = window.mountStages?.($('stages-view'), { dataUrl: at('stages.json', `version=${encodeURIComponent(plan.head)}`), seenKey: `stages-${piece}`, intervalMs: 15000 }) ?? null;
-    let making;
-    try { making = await (await fetch(at('progress.json', `version=${encodeURIComponent(plan.head)}`))).json(); } catch { return; }
-    if (!Array.isArray(making?.feedback)) return;
-    $('moments').replaceChildren(...making.feedback.filter(item => item.version === plan.head && Number.isFinite(item.seconds) && total > 0).map(item => {
-      const said = make('span', { className: 'said' });
-      said.setAttribute('aria-hidden', 'true');
-      said.style.left = `${Math.min(100, (item.seconds / total) * 100)}%`;
-      return said;
-    }));
+    let active = true, reading = null, shown = null;
+    const readMarks = () => {
+      if (!active) return Promise.resolve();
+      if (reading) return reading;
+      reading = (async () => {
+        let making;
+        try {
+          const response = await fetch(at('progress.json', `version=${encodeURIComponent(head)}`), { cache: 'no-store', credentials: 'same-origin' });
+          if (!response.ok) return;
+          making = await response.json();
+        } catch { return; }
+        if (!active || mine !== makingGeneration || head !== plan.head) return;
+        if (making?.piece !== piece || making.version !== head) return;
+        const ranges = [];
+        for (const check of Array.isArray(making.checks) ? making.checks : []) {
+          if (check?.state !== 'failed' || typeof check.check !== 'string' || !Array.isArray(check.spans)) continue;
+          for (const span of check.spans) {
+            if (!(span?.passed === false && Number.isFinite(duration) && duration > 0 && Number.isFinite(span.start_s) && Number.isFinite(span.end_s)
+              && span.start_s >= 0 && span.end_s > span.start_s && span.end_s <= duration)) continue;
+            ranges.push({ check: check.check, start_s: span.start_s, end_s: span.end_s });
+          }
+        }
+        const feedback = (Array.isArray(making.feedback) ? making.feedback : []).filter(item => item?.version === head && Number.isFinite(item.seconds) && duration > 0)
+          .map(item => ({ id: item.id, seconds: item.seconds }));
+        const next = JSON.stringify([ranges, feedback]);
+        if (next === shown) return; // An unchanged polling reply must not remove a focused keyboard control.
+        const focused = document.activeElement && moments.contains(document.activeElement) ? document.activeElement.dataset.interval : null;
+        const buttons = [];
+        const intervals = ranges.map(span => {
+          const range = make('span', { className: 'failed-range' });
+          range.style.left = `${(span.start_s / duration) * 100}%`;
+          range.style.width = `${((span.end_s - span.start_s) / duration) * 100}%`;
+          const failed = make('button', { className: 'failed-interval', type: 'button' });
+          failed.dataset.interval = JSON.stringify([head, span.check, span.start_s, span.end_s]);
+          failed.setAttribute('aria-label', `${span.check.replace(/[-_]+/g, ' ')}: failed from ${span.start_s} to ${span.end_s} seconds`);
+          failed.addEventListener('click', () => { if (head === plan.head && following.version() === head) main.currentTime = span.start_s; });
+          range.append(failed); buttons.push(failed); return range;
+        });
+        moments.replaceChildren(...intervals, ...feedback.map(item => {
+          const said = make('span', { className: 'said' });
+          said.setAttribute('aria-hidden', 'true');
+          said.style.left = `${Math.min(100, (item.seconds / duration) * 100)}%`;
+          return said;
+        }));
+        shown = next;
+        if (focused) (buttons.find(button => button.dataset.interval === focused) ?? $('scrub')).focus();
+      })().finally(() => { reading = null; });
+      return reading;
+    };
+    const initial = readMarks();
+    // Reuse the task page's visible-tab, non-overlapping polling lifecycle. A new verdict on this same version refreshes
+    // the scrub strip in that cycle too; a slow/failed progress source never creates a second independent timer.
+    const stop = window.mountStages?.($('stages-view'), {
+      dataUrl: at('stages.json', `version=${encodeURIComponent(head)}`), seenKey: `stages-${piece}`, intervalMs: 15000,
+      ask: async url => {
+        if (!active) throw new Error('The video view has changed.');
+        readMarks().catch(() => {});
+        const response = await fetch(url, { cache: 'no-store', credentials: 'same-origin' });
+        if (!response.ok) throw new Error(String(response.status));
+        return response.text();
+      },
+    });
+    unmountStages = () => { active = false; stop?.(); };
+    await initial;
   }
   showMaking();
 
@@ -485,7 +849,270 @@ async function full() {
   window.__player = { main, get overlays() { return overlays; }, get plan() { return plan; }, get t() { return main.currentTime; }, seek: time => { main.currentTime = time; }, play: () => main.play(), pause: () => main.pause(), get total() { return total; } };
 }
 
-if (named.piece || named.ref) await full(); else await home();
+// Prompt: the next thing to say on camera, read from prompts.json; "recorded" marks it once and shows the one after it.
+async function prompt() {
+  const view=$('prompt'), words=$('prompt-words'), done=$('recorded'), mirror=$('prompt-mirror');
+  const reading=$('reading'), notice=$('notice'), listen=$('speak'), play=$('pace'), editor=$('edit-line');
+  view.hidden=false;
+  let prompts=[], at=0, tokens=[], cursor=0, mode='', timer, recognizer, editing, pending=false, resting=false;
+  const speech=globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
+  const say=text=>notice.textContent=text;
+  const el=(tag,text,cls='')=>Object.assign(document.createElement(tag),{textContent:text,className:cls});
+  const clean=text=>String(text??'').replace(/\((?:spoken and on screen|on screen|production note|camera)\s*:[^)]*\)/gi,'')
+    .replace(/\bNext:\s*[^.!?]*(?:[.!?]|$)/gi,' ')
+    .replace(/:\s+/g,', ').trim();
+  const parts=p=>(p.segments??p.lines?.map((text,i)=>({text,id:String(i+1)}))??[])
+    .map((s,index)=>({...s,index,spoken:clean(s.text)}))
+    .filter(s=>/\p{L}/u.test(s.spoken)&&!['direction','note','on-screen','production'].includes(s.kind));
+  const size=$('size'), rate=$('rate'), depth=$('depth');
+  size.value=localStorage.getItem('reading-size')||'30';
+  rate.value=localStorage.getItem('reading-rate')||'145';
+  size.oninput=()=>{view.style.setProperty('--reading-size',size.value+'px');localStorage.setItem('reading-size',size.value)};
+  rate.oninput=()=>{$('rate-name').textContent=rate.value+' words/min';localStorage.setItem('reading-rate',rate.value)};
+  size.oninput(); rate.oninput();
+  $('settings').addEventListener('click',()=>{const box=$('options');box.hidden=!box.hidden;$('settings').setAttribute('aria-expanded',String(!box.hidden))});
+  const caption=(b,text)=>(b.querySelector('[data-caption]')||b).textContent=text;
+  function halt(message='Paused'){
+    clearTimeout(timer);
+    mode=''; resting=false;
+    const old=recognizer;
+    recognizer=null;
+    old?.abort();
+    caption(listen,'Listen');caption(play,'Play');
+    for(const b of [listen,play])b.setAttribute('aria-pressed','false');
+    say(message);
+  }
+  window.onLeave?.(()=>halt());
+  function paint(scroll=true){
+    tokens.forEach(({node},i)=>node.className=i<cursor?'said':i===cursor?'now':'');
+    const node=tokens[cursor]?.node;
+    if(!node||!scroll)return;
+    const top=node.getBoundingClientRect().top-reading.getBoundingClientRect().top;
+    if(top<10||top>reading.clientHeight*.46)reading.scrollTop+=top-reading.clientHeight*.28;
+  }
+  function advance(to){
+    if(!mode||resting||to<=cursor)return;
+    let delay=0;
+    while(cursor<Math.min(to,tokens.length)){
+      delay=tokens[cursor++].pause;
+      if(delay)break;
+    }
+    paint();
+    const resume=()=>{
+      resting=false;
+      if(cursor>=tokens.length){halt('End of script');return}
+      if(mode==='pace')timer=setTimeout(()=>advance(cursor+1),60000/Number(rate.value));
+      else if(mode==='listen')say('Listening');
+    };
+    if(!delay){resume();return}
+    resting=true;
+    const until=performance.now()+delay*1000;
+    const tick=()=>{
+      const left=until-performance.now();
+      if(left<=0){resume();return}
+      say('Pause … '+Math.ceil(left/100)/10+' s');
+      timer=setTimeout(tick,Math.min(100,left));
+    };
+    tick();
+  }
+  function start(which){
+    if(mode===which){halt();return}
+    halt('');
+    if(!tokens.length)return;
+    if(cursor===tokens.length)cursor=0;
+    paint();
+    mode=which;
+    const button=mode==='listen'?listen:play;
+    caption(button,'Pause');button.setAttribute('aria-pressed','true');
+    if(mode==='pace'){
+      say(rate.value+' words/min');
+      timer=setTimeout(()=>advance(cursor+1),60000/Number(rate.value));return;
+    }
+    let base=cursor;
+    const follow=(text,final)=>{
+      if(mode!=='listen')return;
+      if(!resting){
+        const heard=text.toLowerCase().replace(/[’']/g,'').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+        advance(window.matchWords({words:tokens},cursor,base,heard));
+      }
+      if(final)base=cursor;
+    };
+    if(window.localListener&&window.matchWords){
+      recognizer=window.localListener(say,follow,halt);
+      return;
+    }
+    if(!speech || !window.matchWords){halt('Voice following unavailable here. Use Play.');return}
+    try{
+      const mic=recognizer=new speech();
+      mic.continuous=true;mic.interimResults=true;mic.lang='en-US';
+      say('Waiting for microphone…');
+      mic.onstart=()=>{if(mic===recognizer)say('Listening')};
+      let first=0;
+      mic.onresult=e=>{
+        if(mic!==recognizer)return;
+        for(let i=first;i<e.results.length;i++){
+          const result=e.results[i];
+          follow(result[0].transcript,result.isFinal);
+          if(result.isFinal)first=i+1;
+        }
+      };
+      mic.onerror=e=>{if(mic===recognizer)halt(e.error==='not-allowed'?'Allow microphone access or use Play.':'Listening stopped. Try again or use Play.')};
+      mic.onend=()=>{if(mic===recognizer)halt('Listening stopped. Tap Listen to resume.')};
+      mic.start();
+    }catch{halt('Microphone unavailable. Use Play.')}
+  }
+  listen.addEventListener('click',()=>start('listen'));
+  play.addEventListener('click',()=>start('pace'));
+  $('restart').addEventListener('click',()=>{halt('Ready');cursor=0;reading.scrollTop=0;paint(false)});
+  function edit(s,label,color){
+    halt();
+    editing=s;
+    const parent=$('parent');
+    parent.replaceChildren(Object.assign(el('option','Top level'),{value:''}));
+    for(const item of parts(prompts[at])){
+      if(item.index>=s.index)break;
+      if(item.id)parent.append(Object.assign(el('option',item.label||item.id),{value:item.id}));
+    }
+    parent.value=s.parent||'';
+    $('copy').value=s.spoken;$('part').value=label;$('tint').value=color;
+    $('wait').value=String(s.pause_seconds||0);$('tone').value=s.delivery||'';
+    $('edit-result').textContent='';
+    editor.showModal();
+  }
+  $('cancel').addEventListener('click',()=>editor.close());
+  editor.oncancel=e=>{if(pending)e.preventDefault()};
+  $('line-form').onsubmit=async e=>{
+    e.preventDefault();
+    if(pending)return;
+    const p=prompts[at],s=editing;
+    const text=$('copy').value.trim();
+    if(!text || clean(text)!==text || !/\p{L}/u.test(text)){$('edit-result').textContent='Keep spoken words here. Put cues in Delivery.';return}
+    pending=true;$('save').disabled=$('cancel').disabled=true;
+    try{
+      const response=await fetch('script-line',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({id:p.id,index:s.index,line:s.id,parent:$('parent').value,revision:p.revision,text,color:$('tint').value,
+          label:$('part').value.trim(),pause:Number($('wait').value),delivery:$('tone').value.trim()})});
+      if(!response.ok)throw Error(response.status===409?'This script changed. Copy your edit before reloading.':'Could not save. Your edit is still here.');
+      const result=await response.json();
+      p.revision=result.revision;p.segments[s.index]=result.segment;
+      editor.close();show(s.index);say('Saved');
+    }catch(error){$('edit-result').textContent=error.message}
+    finally{pending=false;$('save').disabled=$('cancel').disabled=false}
+  };
+
+  const suggest=$('suggest');
+  suggest.value=localStorage.getItem('reading-suggestions')||'on';
+  suggest.onchange=()=>{localStorage.setItem('reading-suggestions',suggest.value==='on'?'on':'off');show()};
+  // Suggestions belong to the reading view. Saving another field never commits them as the author's words.
+  const readingCue=s=>{
+    if(suggest.value!=='on' || s.edited_at || s.delivery || s.pause_seconds!=null)return {};
+    const opening=/^(?:hook|rehook|opening-question)(?:-|$)/.test(s.id);
+    const question=s.spoken.endsWith('?');
+    if(!opening&&!question)return {};
+    const match=s.spoken.match(/\b(?:never|only|first|nobody|nothing|wrong|stop|not|without|power|effort|change|start|perfect|awkward|long|big|beginner|why|what|where)\b/i);
+    return {emphasis:match?.index,delivery:question?'Ask':'',pause:question?1.5:0.8};
+  };
+  function show(focus){
+    halt('');cursor=0;tokens=[];words.replaceChildren();reading.scrollTop=0;
+    const p=prompts[at];
+    for(const id of ['recorded','speak','pace','restart'])$(id).disabled=!p;
+    for(const id of ['prompt-back','prompt-next'])$(id).disabled=prompts.length<2;
+    done.dataset.state='ready';
+    caption(done,'Mark recorded');
+
+    $('subject').textContent=p?(p.topic||p.title||'Script').replace(/^Script:\s*/i,''):'No scripts ready';
+    $('context').textContent='';
+    if(!p){say('No spoken lines are waiting.');return}
+    const lines=parts(p);
+    const trail=s=>{
+      const chain=[],seen=new Set();
+      while(s&&!seen.has(s)){
+        seen.add(s);
+        chain.unshift(s.label||s.role||String(s.id||'Line').replace(/[-_]/g,' ').replace(/^./,x=>x.toUpperCase()));
+        s=lines.find(row=>row.id && row.id===s.parent);
+      }
+      return chain;
+    };
+    const levels=Math.max(1,...lines.map(s=>trail(s).length));
+    const old=depth.value;
+    depth.replaceChildren(el('option','All levels'));
+    for(let i=1;i<=levels;i++)depth.append(el('option','Level '+i));
+    depth.value=old||'All levels';if(depth.selectedIndex<0)depth.selectedIndex=0;
+    const describe=value=>String(value||'').replace(/^[-\w]+:/,'').replace(/-/g,' ').replace(/\s*\(.+$/,'').trim();
+    $('context').textContent=[p.review||'Draft',p.pillar,describe(p.teaching),p.structure?'Hook · '+describe(p.structure):'',
+      [...new Set(lines.map(s=>trail(s)[0]))].join(' → '),
+      p.idea?'Source · '+(p.topic||p.idea):p.about||'No linked idea',
+      suggest.value==='on'?'Suggested emphasis and pauses are on. ':''].filter(Boolean).join('\n').replace(/:\s+/g,' — ');
+    for(const s of lines){
+      const path=trail(s),label=path.at(-1);
+      const hue=Array.from(label).reduce((sum,c)=>(sum*31+c.codePointAt(0))%360,0);
+      const channel=n=>{const k=(n+hue/30)%12;return Math.round(255*(.365-.19*Math.max(-1,Math.min(k-3,9-k,1)))).toString(16).padStart(2,'0')};
+      const color=/^#[a-f0-9]{6}$/i.test(s.color)?s.color:'#'+[0,8,4].map(channel).join('');
+      const section=el('button',(depth.selectedIndex?path.slice(0,depth.selectedIndex):path).join(' › '),'section '+(window.sectionClass||''));
+      section.style.setProperty('--section',color);
+      section.onclick=()=>edit(s,label,color);
+      section.disabled=!p.revision||!s.id;
+      words.append(section);
+      const cue=readingCue(s);
+      const delivery=s.delivery||cue.delivery;
+      if(delivery)words.append(el('small',delivery,'cue-line'));
+      const line=el('p','');
+      if(focus===s.index)cursor=tokens.length;
+      for(const match of s.spoken.matchAll(/\S+/g)){
+        const text=match[0], i=tokens.length;
+        const node=el('span',cue.emphasis===match.index?text.toUpperCase():text);
+        if(/^\p{Lu}{2,}\b/u.test(text))node.replaceChildren(el('strong',text));
+        node.onclick=()=>{halt('Ready');cursor=i;paint()};
+        line.append(node,' ');
+        tokens.push({text,node,pause:/(…|\.{3})$/.test(text)?.7:0});
+      }
+      words.append(line);
+      const pause=s.pause_seconds??cue.pause;
+      if(pause>0){
+        tokens.at(-1).pause=Number(pause);
+        words.append(el('small','… Pause '+pause+' s','cue-line'));
+      }
+    }
+    paint(focus!==undefined);say('Tap a section to edit');
+  }
+  depth.onchange=()=>show();
+  const step=delta=>{if(prompts.length&&!pending){at=(at+delta+prompts.length)%prompts.length;show()}};
+  $('prompt-back').addEventListener('click',()=>step(-1));$('prompt-next').addEventListener('click',()=>step(1));
+  const flip=on=>{view.dataset.mirrored=String(on);caption(mirror,on?'Unmirror text':'Mirror text');localStorage.setItem('prompt-mirrored',String(on))};
+  flip(localStorage.getItem('prompt-mirrored')==='true');
+  mirror.addEventListener('click',()=>flip(view.dataset.mirrored!=='true'));
+  done.addEventListener('click',async()=>{
+    const p=prompts[at];
+    if(!p||pending)return;
+    halt('Saving…');pending=true;done.dataset.state='busy';caption(done,'Saving…');
+    try{
+      const r=await fetch('prompts/recorded',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:p.id})});
+      if(!r.ok)throw Error();
+      prompts.splice(at,1);at=Math.max(0,Math.min(at,prompts.length-1));show();
+    }catch{done.dataset.state='failed';caption(done,'Try again');say('Could not mark recorded. Try again.')}
+    finally{pending=false}
+  });
+  addEventListener('keydown',e=>{
+    if(editor.open||/INPUT|SELECT|BUTTON|TEXTAREA/.test(e.target?.tagName))return;
+    if(e.key===' '){e.preventDefault();if(mode)halt();else start('pace')}
+    if(e.key==='ArrowRight')step(1);
+    if(e.key==='ArrowLeft')step(-1);
+  });
+  async function read(){
+    const r=await fetch('script-lines.json',{cache:'no-store'});
+    if(!r.ok)throw Error('Could not load scripts.');
+    const next=(await r.json()).prompts.filter(p=>parts(p).length);
+    if(mode||pending||editor.open)return;
+    const current=prompts[at], index=next.findIndex(p=>p.id===current?.id);
+    if(current && index>=0 && next[index].revision===current.revision && prompts.length===next.length)return;
+    prompts=next;at=Math.max(0,index);show();
+  }
+  show();say('Loading scripts…');
+  await read();
+  setInterval(()=>{if(!mode&&!pending&&!editor.open)read().catch(()=>say('Could not refresh scripts.'))},60000);
+}
+
+if (named.piece || named.ref) await full(); else if (location.pathname.endsWith('/prompt')) await prompt(); else await home();
 </script>
 </body>
 </html>

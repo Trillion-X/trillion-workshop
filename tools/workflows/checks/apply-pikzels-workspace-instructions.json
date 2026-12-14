@@ -1,0 +1,10 @@
+{
+  "what_this_does": "PRODUCTION MUTATION: apply the exact reviewed Pikzels instruction correction through the existing correction owner, current original-task claim and full-row CAS. This file is separate from every test and inspection manifest.",
+  "steps": [
+    {
+      "id": "apply-reviewed-canonical-recipe-correction",
+      "run": ["node", "tools/workflows/do-work/correct-a-stored-step-on-this-computer.mjs", "apply", "--request", "tools/workflows/checks/requests/pikzels-workspace-operations-20261212.request.json", "--source-commit", "{commit}"],
+      "seconds": 180
+    }
+  ]
+}

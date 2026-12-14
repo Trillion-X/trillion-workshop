@@ -556,3 +556,27 @@ credits: 1702}`. The content row is 1.9 MB, over the 1,114,112 bytes the engine 
 other words that name `account_get`, `persona_list`, `style_list` or `chat_list` (answerer instructions of `titles-and-hooks` and
 of workflow:choose-and-package-a-long-video-idea-then-read-where-viewers-leave) still name the old tool ids.
 
+
+A versioned keep projects only a saved version. `keep-a-thing-projects-only-recorded-versions.json`
+(`workflow:keep-a-thing`: `keep`, `recorded` and the record exit edges) prepares a change from the
+requested ref's immutable content and names that read's parent and sequence. The merge owner's
+transaction alone writes its version, ref and projected thing. The keeper verifies that saved
+version before writing requested links; a stale or failed record fails the keep without writing
+`facts.version_pending` or leaving an earlier row change behind. Native version fields, unrelated
+facts, authorship metadata and superseded identities are preserved. A first versioned keep also
+records its version; explicitly nonversioned kinds retain their existing row writer.
+
+This correction accompanies the merge owner's full-content origin guard: replacing an existing
+version names `parent` or `expected`, while an atomic `set` can apply to the head it reads.
+Apply the keeper correction through the existing guarded corrector before enabling the owner
+guard, and verify the native keeper result and installed source identity through the production
+owner. `test/keep-projects-only-recorded-versions.test.mjs` executes the observed SQL and corrected
+SQL against the merge owner's database fixture, including read/write races, failed receipts,
+branch isolation and canonical fields missing from a drifted projection. The observed steps are
+a test fixture, not a competing workflow definition.
+
+`update-step-names-the-rule-rows.json` makes the update step of `workflow:make-a-correction-hold-everywhere` ask for one line naming the rule's standing_rule and grade_rule rows in a row-generated place, nothing in a hand-kept file, and a `names_rows` list on each update (Jibran, Dec 12 2026: one source of truth; grade_rule:a-rule-lives-once-as-its-rows). Its test is `test/update-step-names-the-rule-rows.test.mjs`.
+
+`research-reaches-its-landscape.json` makes the research step of `workflow:research-brief-and-study` state its landscape: the whole, its size, how that size was counted, the person's examples as points inside it, and each node with what it gathered. Its checks count the different sources read against the declared size (check kind `distinct-reach-the-number-at`) in place of "at least five different sources" (standing_rule:a-named-example-is-one-dot-cover-the-whole-landscape, Dec 13 2026). Test: `test/research-reaches-its-landscape.test.mjs`.
+
+`choose-the-clip-reads-the-b-roll-step-standing-rules.json` (Dec 13 2026) makes `choose-the-clip` and `choose-the-clip#again` of `workflow:make-short-videos-from-footage` read the owner's active standing rules whose applies_to names the b-roll step (the read `workflow:find-b-roll-on-the-internet-archive` broll#rules makes) beside the business's own `b_roll_rules`, so a rule such as `standing_rule:broll-is-pulled-from-the-visual-index` reaches every short this workflow makes, and every piece `workflow:make-the-piece-without-waiting-for-the-person` makes through it. No rule's words are copied into the steps. Test: `test/choose-the-clip-reads-the-b-roll-step-standing-rules.test.mjs` (fails on main, no record; passes 5 of 5 after).

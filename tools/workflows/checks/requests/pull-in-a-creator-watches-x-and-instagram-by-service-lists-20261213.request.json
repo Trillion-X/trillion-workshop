@@ -1,0 +1,15 @@
+{
+  "by": "ai:claude-code-c6704b72dca9-on-mac",
+  "task_id": "record:calendar-task:apply-pull-in-a-creator-watches-x-and-instagram-by-service-lists",
+  "taken_at": "2026-12-14T02:38:58.480Z",
+  "claim_key": "669cc90b-fd97-4240-a314-879ccd9e1f4a:take:record:calendar-task:apply-pull-in-a-creator-watches-x-and-instagram-by-service-lists",
+  "correction_name": "pull-in-a-creator-watches-x-and-instagram-by-service-lists",
+  "rule_sha256": "8954726acf64ea8cb5b9ff807f4aed7082277b100868a7178b12e45e21bafc8a",
+  "step_hashes": [
+    {
+      "step": "watch-each-account",
+      "original": "7864b6e2ebc5b927d2d69f725057bc2aa8402023148188835bd22c775faf0841",
+      "corrected": "bc77e29c1e0001fdc17391a3a92f69ae940f69bc1731c6f742c82dc34402b79c"
+    }
+  ]
+}

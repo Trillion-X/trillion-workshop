@@ -1,0 +1,23 @@
+{
+  "recipe": "workflow:keep-a-plans-checklist-in-files",
+  "source_key": "plan_byte_length_is_a_number",
+  "why": "After keep-plan-bytes-inside-the-workflow (Workshop PR 973) was applied on Dec 12 2026 11:35 PM CST, both plan re-runs (1797140354 and 1797140377) failed at write-start: tool:your-files write_file_start refused with byte_length is required. name-plan now passes the read step byte_length through $4::bigint, and the SQL tool hands a bigint back as a JSON string (\"4734580\"), while write_file_start needs a number. The read step itself returns byte_length as a number, and the earlier name-plan returned octet_length, an integer. Casting to integer (a plan stays far under 2,147,483,647 bytes) hands a JSON number again. Only the cast changes.",
+  "steps": [
+    {
+      "step": "name-plan",
+      "original_step_sha256": "5eff49f42b9287140b9f20b4b93ba42db060417dc38a06aa011916229f6730a1",
+      "corrected_step_sha256": "8dc7e11aaa3c3d6bff27d609244bdfa4eb3e5a0c8a747421fa8bbcfe0d633b0f",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "sql"
+          ],
+          "value_before": "SELECT '/' || $1::text || '/' || regexp_replace($2::text, '\\.md$', '') || '-' || substring($3::text from 4 for 8) || '.md' AS name, $3::text AS identity, md5(clock_timestamp()::text || random()::text || $3::text) AS upload_id, $4::bigint AS byte_length WHERE $1::text ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND $2::text ~ '^[A-Za-z0-9][A-Za-z0-9._-]*\\.md$' AND $3::text ~ '^1f:[0-9a-f]{64}$' AND $4::bigint > 0",
+          "value_after": "SELECT '/' || $1::text || '/' || regexp_replace($2::text, '\\.md$', '') || '-' || substring($3::text from 4 for 8) || '.md' AS name, $3::text AS identity, md5(clock_timestamp()::text || random()::text || $3::text) AS upload_id, $4::integer AS byte_length WHERE $1::text ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND $2::text ~ '^[A-Za-z0-9][A-Za-z0-9._-]*\\.md$' AND $3::text ~ '^1f:[0-9a-f]{64}$' AND $4::integer > 0"
+        }
+      ]
+    }
+  ]
+}

@@ -85,7 +85,18 @@ function recordId(value, name, rules) {
   return value;
 }
 
-function taskId(value, rules) {
+function taskId(value, rules, store) {
+  // A native waiting-step id embeds the complete engine event identity, not a user-created task key.
+  // Keep the ordinary bound; accept the longer id only when the handed-in task's own envelope names it exactly.
+  const prefix = `record:${rules.task_kind}:step-`;
+  if (typeof value === 'string' && value.length > rules.limits.id_chars && value.startsWith(prefix)) {
+    words(value, 'id', rules.limits.workflow_step_id_chars);
+    const task = store.find(rules.task_kind, value);
+    const told = task?.told_as ?? task?.details?.told_as;
+    if (['workflow-step-answered', 'wf-step-answered'].includes(told?.source) &&
+        typeof told.event_id === 'string' && told.event_id === value.slice(prefix.length) &&
+        !/[\x00-\x1f\x7f]/.test(told.event_id)) return value;
+  }
   words(value, 'id', rules.limits.id_chars);
   return value;
 }
@@ -185,8 +196,9 @@ const actingForOf = (input, rules) => (input?.acting_for === undefined || input.
 // What the conditions of the rules are judged on, for one caller and one task at one time. `acting_for` is the one actor
 // the caller says it acts for (a computer's taker acting for the chats, programs and person on that computer): a task
 // addressed to that actor is addressed to the caller too, and the take keeps whom it was taken for (taken_for), so the
-// task shows both who did it and for whom. It is said the way `as` is: the caller's own word.
-export function signalsOf(task, as, now, rules = RULED, actingFor = null) {
+// task shows both who did it and for whom. It is said the way `as` is: the caller's own word. `named` is true when the call
+// names this one task by its id (every move, and a take of a chosen task), false for a take of whatever is next.
+export function signalsOf(task, as, now, rules = RULED, actingFor = null, named = false) {
   const signals = {
     intentional_stop: taskHasStop(task),
     is_taker: task.taken_by === as,
@@ -197,6 +209,7 @@ export function signalsOf(task, as, now, rules = RULED, actingFor = null) {
     is_continuation_owner: task.continuation?.owner === as,
     is_releaser: task.released?.by === as,
     resume_due: !task.continuation || Date.parse(task.continuation.after) <= now.getTime(),
+    names_this_task: named === true,
   };
   const taken = Date.parse(task.taken_at ?? '');
   if (Number.isFinite(taken)) signals.taken_minutes = (now.getTime() - taken) / 60000;
@@ -204,9 +217,9 @@ export function signalsOf(task, as, now, rules = RULED, actingFor = null) {
 }
 
 // The declared move of `action` from the task's status that holds for this caller now, or why there is none.
-export function moveFor(task, action, as, now, rules = RULED, actingFor = null) {
+export function moveFor(task, action, as, now, rules = RULED, actingFor = null, named = false) {
   if (!rules.actions.includes(action)) throw new Error(`action must be one of ${rules.actions.join(', ')}.`);
-  const signals = signalsOf(task, as, now, rules, actingFor);
+  const signals = signalsOf(task, as, now, rules, actingFor, named);
   if (action === REMOVE) {
     return conditionHolds(rules.remove_when, signals) ? { edge: null } : { refused: `${as} may not remove a task that is ${task.status}: only whoever gave it may, or anyone once it is finished.` };
   }
@@ -410,7 +423,7 @@ async function moveRead(store, id, before, action, as, input, now, run, rules) {
     }
     return { task_id: id, moved: true, from: replay.from, to: before.status, task: shown(id, before), replayed: true };
   }
-  const { edge, refused } = moveFor(before, action, as, now, rules, actingForOf(input, rules));
+  const { edge, refused } = moveFor(before, action, as, now, rules, actingForOf(input, rules), input.id !== undefined);
   if (refused) throw new Error(refused);
   if (rules.holder_actions.includes(action) && before.taken_by === as && input.taken_at !== before.taken_at) throw new Error('taken_at must name this exact current claim; an old run may not move a newer take.');
   if (action === 'wait' && stateOf(before.status, rules) === rules.start && before.released?.by === as && input.taken_at !== before.released_taken_at) throw new Error('taken_at must name the claim that released this task.');
@@ -550,7 +563,7 @@ async function seeTasksRun({ input = {} } = {}, context) {
   const rules = RULED;
   const { store } = context;
   if (input.id !== undefined) {
-    const id = taskId(input.id, rules);
+    const id = taskId(input.id, rules, store);
     const task = await readTask(store, id, rules);
     if (!task) throw new Error(`No task ${id} is among the records handed in.`);
     return { tasks: [shown(id, task)], more: false };
@@ -596,7 +609,7 @@ async function takeATaskRun({ input = {}, task: run = {} } = {}, context) {
   const now = nowOf(context);
   const as = recordId(input.as, 'as', rules);
   if (input.id !== undefined) {
-    const id = taskId(input.id, rules);
+    const id = taskId(input.id, rules, store);
     const task = await readTask(store, id, rules);
     if (!task) throw new Error(`No task ${id} is among the records handed in.`);
     const answer = await moveRead(store, id, task, 'take', as, input, now, run, rules);
@@ -633,7 +646,7 @@ async function changeATaskRun({ input = {}, task: run = {} } = {}, context) {
   const { store } = context;
   const now = nowOf(context);
   const as = recordId(input.as, 'as', rules);
-  const id = taskId(input.id, rules);
+  const id = taskId(input.id, rules, store);
   if (typeof input.action !== 'string') throw new Error(`action must be one of ${rules.actions.join(', ')}.`);
   const task = await readTask(store, id, rules);
   if (!task) throw new Error(`No task ${id} is among the records handed in.`);

@@ -4,7 +4,7 @@ import { mount } from '../show/mount-task-page';
 
 vi.mock('../show/task-page', () => ({
   TaskPage: ({ data, choice }: any) => <div>
-    <span data-testid="shown-work">{data.tasks[0].title}</span>
+    {data.tasks.map((task: any) => <span key={task.id} data-testid="shown-work">{task.title}</span>)}
     {choice?.items.map((item: any) => <button key={item.id} onClick={() => choice.onValueChange(item.id)}>{item.label}</button>)}
   </div>,
 }));
@@ -67,5 +67,59 @@ test('one unresolved read does not create overlapping polling requests', async (
   expect(ask).toHaveBeenCalledTimes(1);
   await act(async () => { answer!(body('first answer')); });
   expect(host.textContent).toContain('first answer');
+});
+
+const missingSource = { ids: ['piece'], label: 'This video', error: 'The workflow progress source has not been configured.' };
+const unavailable = () => JSON.stringify({ tasks: [], changes: [], statuses: [], shows: [], unread: [missingSource] });
+const knownWork = (unread: object[] = []) => JSON.stringify({
+  tasks: [{ id: 'check', title: 'Verified checks' }, { id: 'comment', title: 'Kept comments' }],
+  changes: [{ task: 'check', at: '2026-12-12T09:00:00Z' }, { task: 'comment', at: '2026-12-12T09:00:00Z' }],
+  statuses: [], shows: [], unread,
+});
+
+test('an unread progress source is visibly unavailable until polling succeeds, never an empty success', async () => {
+  let response = unavailable();
+  await act(async () => { cleanup = mount(host, { dataUrl: '/stages.json', intervalMs: 1000, ask: async () => response }); });
+  expect(host.textContent).toContain(missingSource.error);
+  expect(host.textContent).toContain('It will try again.');
+  expect(host.textContent).not.toContain('No changes yet.');
+  expect(host.querySelector('[role="status"]')).not.toBeNull();
+  response = knownWork(); await tick();
+  expect(host.textContent).toContain('Verified checks');
+  expect(host.textContent).toContain('Kept comments');
+  expect(host.querySelector('[role="status"]')).toBeNull();
+});
+
+test('an unread empty refresh keeps previously read checks and comments at their real read time', async () => {
+  let response = knownWork();
+  await act(async () => { cleanup = mount(host, { dataUrl: '/stages.json', intervalMs: 1000, ask: async () => response }); });
+  response = unavailable(); await tick();
+  expect(host.textContent).toContain('Verified checks');
+  expect(host.textContent).toContain('Kept comments');
+  expect(host.textContent).toContain('could not refresh');
+  expect(host.textContent).toContain(missingSource.error);
+  expect(host.querySelector('time')?.getAttribute('datetime')).toBe('2026-12-12T09:00:00.000Z');
+  expect(host.textContent).not.toContain('No changes yet.');
+  response = knownWork(); await tick();
+  expect(host.querySelector('[role="status"]')).toBeNull();
+});
+
+test('partial progress draws valid checks and comments alongside the missing source and clears on recovery', async () => {
+  let response = knownWork([missingSource]);
+  await act(async () => { cleanup = mount(host, { dataUrl: '/stages.json', intervalMs: 1000, ask: async () => response }); });
+  expect(host.textContent).toContain('Verified checks');
+  expect(host.textContent).toContain('Kept comments');
+  expect(host.textContent).toContain(missingSource.error);
+  expect(host.textContent).toContain('It will try again.');
+  expect(host.querySelector('[role="status"]')).not.toBeNull();
+  response = knownWork(); await tick();
+  expect(host.querySelector('[role="status"]')).toBeNull();
+});
+
+test('a successfully read empty source still says that there are no changes', async () => {
+  const empty = JSON.stringify({ tasks: [], changes: [], statuses: [], shows: [] });
+  await act(async () => { cleanup = mount(host, { dataUrl: '/stages.json', intervalMs: 1000, ask: async () => empty }); });
+  expect(host.textContent).toBe('No changes yet.');
+  expect(host.querySelector('[role="status"]')).toBeNull();
 });
 

@@ -138,6 +138,14 @@ class Labels(Case):
             self.assertEqual(len(a[f"size|{mode}|all"]), 2)
         self.assertEqual((r["meta"]["tag"], r["meta"]["n"], r["meta"]["mps_GB"]), ("clip", 2, None))
 
+    def test_model_weights_are_independent_of_label_and_duplicate_shots_keep_positions(self):
+        shot = self.shots()[0]
+        result = self.ok("label_frames_with_image_text_model.py", {
+            "shots": [shot, shot], "vocabulary": VOCAB, "model": "test-architecture",
+            "pretrained": "test-weights", "tag": "trial", "device": "cpu"})
+        self.assertEqual(result["meta"]["pretrained"], "test-weights")
+        self.assertEqual([row["i"] for row in result["rows"]], [0, 1])
+
     def test_vision_decider_runs_a_tournament_past_ten_values(self):
         many = {"size": {f"v{k}": f"value {k}" for k in range(11)} | {"wide": "a wide one"}}
         r = self.ok("label_frames_with_vision_decider.py", {

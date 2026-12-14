@@ -1,0 +1,24 @@
+{
+  "name": "migrate-retired-workflow-definition-targets-respects-the-recipe-read-guard",
+  "recipe": "workflow:migrate-retired-workflow-definition-targets",
+  "source_key": "migrate_retired_workflow_definition_targets_recipe_read_guard",
+  "why": "Keep this existing recipe writer compatible with the required original read guard. Snapshot payloads retain their original exact kept_at; atomic transforms bind the locked row they compute from. Do not refresh a token on an older payload.",
+  "steps": [
+    {
+      "step": "migrate",
+      "original_step_sha256": "e046b58bc7ccc01e32f2a28ab912b2d54dadb9456f1a328f025e7004b9b1618e",
+      "corrected_step_sha256": "1e63ecb6e8d879c2072441739050e2cafbfb4028f511723450660bf8aad4551d",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "sql"
+          ],
+          "value_before": "WITH candidates AS MATERIALIZED (\n SELECT recipe,definition,kept_at,public.migrate_workflow_definition_to_native(definition) AS next_definition\n FROM public.workflow_recipes\n WHERE cardinality(public.workflow_native_definition_problems(definition))>0\n AND cardinality(public.workflow_native_definition_problems(public.migrate_workflow_definition_to_native(definition)))=0\n AND $2::integer BETWEEN 1 AND 6 AND length($3::text)>=8 AND EXISTS(SELECT 1 FROM public.calendar_tasks WHERE id=$1 AND (details->>'stop_requested')::boolean=false)\n ORDER BY recipe LIMIT $2::integer FOR UPDATE SKIP LOCKED\n),backup AS (\n INSERT INTO public.workflow_recipe_backups(recipe,reason,definition)\n SELECT recipe,'Native workflow shape migration: ' || $3::text,definition FROM candidates\n RETURNING id,recipe,definition\n) UPDATE public.workflow_recipes r SET definition=c.next_definition\n FROM candidates c JOIN backup b USING(recipe)\n WHERE r.recipe=c.recipe AND r.kept_at=c.kept_at AND r.definition=b.definition\n RETURNING r.recipe,b.id backup_id,r.kept_at,public.workflow_native_definition_problems(r.definition) native_problems",
+          "value_after": "WITH candidates AS MATERIALIZED (\n SELECT recipe,definition,kept_at,public.migrate_workflow_definition_to_native(definition) AS next_definition\n FROM public.workflow_recipes\n WHERE cardinality(public.workflow_native_definition_problems(definition))>0\n AND cardinality(public.workflow_native_definition_problems(public.migrate_workflow_definition_to_native(definition)))=0\n AND $2::integer BETWEEN 1 AND 6 AND length($3::text)>=8 AND EXISTS(SELECT 1 FROM public.calendar_tasks WHERE id=$1 AND (details->>'stop_requested')::boolean=false)\n ORDER BY recipe LIMIT $2::integer FOR UPDATE SKIP LOCKED\n),backup AS (\n INSERT INTO public.workflow_recipe_backups(recipe,reason,definition)\n SELECT recipe,'Native workflow shape migration: ' || $3::text,definition FROM candidates\n RETURNING id,recipe,definition\n) UPDATE public.workflow_recipes r SET kept_at = set_config('recipes.read_kept_at', c.kept_at::text, true)::timestamptz, definition=c.next_definition\n FROM candidates c JOIN backup b USING(recipe)\n WHERE r.recipe=c.recipe AND r.kept_at=c.kept_at AND r.definition=b.definition\n RETURNING r.recipe,b.id backup_id,r.kept_at,public.workflow_native_definition_problems(r.definition) native_problems"
+        }
+      ]
+    }
+  ]
+}

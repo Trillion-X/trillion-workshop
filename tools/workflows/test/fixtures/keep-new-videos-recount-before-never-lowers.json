@@ -1,0 +1,22 @@
+{
+  "id": "recount-cataloged-channel",
+  "kind": "ask",
+  "config": {
+    "name": "tool:run-sql-in-my-database",
+    "input": {
+      "then": "commit",
+      "database": {"$kind": "binding", "select": {"from": "input", "path": "database"}},
+      "statements": [
+        {
+          "sql": "\nupdate public.video_channels vc\nset videos_known = actual.videos::text\nfrom (\n  select c.id, count(distinct v.id) videos\n  from public.video_channels c join public.inspiration_videos v\n    on v.source = c.channel||' (youtube '||c.handle||')'\n  where c.id=$1 and c.platform='youtube' and c.channel_id=$2\n    and $3::boolean\n  group by c.id\n) actual\nwhere vc.id=actual.id and vc.videos_known is distinct from actual.videos::text\nreturning vc.id, vc.videos_known\n",
+          "params": [
+            {"$kind": "binding", "select": {"from": "input", "path": "channel_row"}},
+            {"$kind": "binding", "select": {"key": "resolve-cataloged-channel", "from": "steps", "path": "output.rows.0.channel_id"}},
+            {"$kind": "binding", "select": {"key": "keep-new-items", "from": "steps", "path": "output.rows.3.rows.0.source_matches"}}
+          ]
+        }
+      ]
+    },
+    "context": {"step_id": "recount-cataloged-channel"}
+  }
+}

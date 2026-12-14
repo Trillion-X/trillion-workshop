@@ -10,8 +10,8 @@ const TAKE = 'tool:take-a-task';
 const CHANGE = 'tool:change-a-task';
 const INPUTS = new Set(['computer', 'database', 'as', 'id', 'claim_key', 'action']);
 // The fields the move rows of task-moves.json read from the caller, each bounded: words up to 4000 characters, structures up to 8 KiB.
-const MOVE_WORDS = ['because', 'result', 'summary', 'words', 'taken_at'];
-const MOVE_STRUCTURES = ['check', 'continuation', 'assignees'];
+const MOVE_WORDS = ['because', 'result', 'summary', 'words', 'taken_at', 'outcome'];
+const MOVE_STRUCTURES = ['check', 'continuation', 'assignees', 'acceptance'];
 for (const field of [...MOVE_WORDS, ...MOVE_STRUCTURES]) INPUTS.add(field);
 const word = (value, max) => typeof value === 'string' && value.length > 0 && value.length <= max && !/[\0\r\n]/.test(value);
 const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -22,7 +22,9 @@ export function checkedInput(input) {
   }
   if (!/^[a-z_][a-z0-9_]{0,62}$/.test(input.database ?? '')) throw new Error('database must name the existing task database.');
   if (!word(input.as, 200)) throw new Error('as must name the actual registered actor.');
-  if (!word(input.id, 200) || !input.id.startsWith('record:calendar-task:')) throw new Error('id must name one existing calendar task.');
+  // Only the pure move owner may validate a native event envelope and authorize a move.
+  const nativeCandidate = word(input.id, 4096) && input.id.startsWith('record:calendar-task:step-') && !/[\x00-\x1f\x7f]/.test(input.id);
+  if ((!word(input.id, 200) && !nativeCandidate) || !input.id.startsWith('record:calendar-task:')) throw new Error('id must name one existing calendar task.');
   if (!/^[A-Za-z0-9._:-]{1,200}$/.test(input.claim_key ?? '')) throw new Error('claim_key must be the stable key of this logical take, reused unchanged after an uncertain reply.');
   if (input.action !== undefined && !/^[a-z][a-z-]{0,40}$/.test(input.action)) throw new Error('action must name one action of task-moves.json; absent means take.');
   for (const field of MOVE_WORDS) if (input[field] !== undefined && !word(input[field], 4000)) throw new Error(`${field} must be one line of words of at most 4000 characters.`);
@@ -56,8 +58,28 @@ export async function moveStoredTask(input, { runSql, recordsInTables, readFor, 
   const actor = records.find(record => record.id === as && record.type === 'user');
   if (!original?.value) throw new Error('The original task does not exist in this database.');
   if (!actor?.value) throw new Error('The actual actor has no registered record in this database.');
-  const guards = [original, actor];
-  const history = { by: as, kind: action, request_key: key, tool: 'tool:move-a-stored-task' };
+  // The pure hand-on rule checks every named recipient in its input snapshot. Read each
+  // existing record through the same owner; its table supplies its type, never the caller.
+  // Invalid or duplicate assignees remain the pure rule's responsibility.
+  const seen = new Set(records.map(record => record.id));
+  if (action === 'hand-on' && Array.isArray(request.assignees)) for (const recipient of request.assignees) {
+    if (!word(recipient, 200) || seen.has(recipient)) continue;
+    seen.add(recipient);
+    const found = await resource('@own-records', 'records:read', { id: recipient, with_type: true });
+    if (found === null || found === undefined) continue;
+    if (typeof found.type !== 'string' || !found.type || !found.value || typeof found.value !== 'object') {
+      throw new Error('The record owner did not identify this hand-on recipient; no move is asserted.');
+    }
+    records.push({ id: recipient, type: found.type, value: found.value });
+  }
+  // Registration and heartbeat changes must fence the transfer as well as the original task.
+  const guards = [...records];
+  // A move of a task someone else holds names that holder, and a take of a task addressed to others names them, so the
+  // history row says who took it, from whom, whom it was addressed to, and when.
+  const holder = typeof original.value.taken_by === 'string' && original.value.taken_by !== as ? original.value.taken_by : null;
+  const addressed = Array.isArray(original.value.assignees) && original.value.assignees.length && !original.value.assignees.includes(as) ? original.value.assignees : null;
+  const history = { by: as, kind: action, request_key: key, tool: 'tool:move-a-stored-task',
+    ...(holder ? { taken_from: holder } : {}), ...(action === 'take' && addressed ? { addressed_to: addressed } : {}) };
   const prepared = { tool: TOOL, key, input: { ...given, records }, guards, history };
   const moved = await runTaskMove(resource, { tool: TOOL, input: given, key, guards, history, prepared });
   const beforeHash = digest(original.value);

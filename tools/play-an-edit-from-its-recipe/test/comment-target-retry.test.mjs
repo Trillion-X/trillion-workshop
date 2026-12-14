@@ -47,6 +47,7 @@ async function page(post = null, on = true) {
   };
   vm.runInNewContext(script, context, { filename: 'actual-player-module.js' });
   const comments = await context.enableComments({ main: h.main, piece: 'forehand', ref: 'main', version: () => h.versionRead ? h.versionRead() : h.version });
+  h.beforeNavigate = comments?.beforeNavigate;
   h.follow = read => {
     h.commits = [];
     const following = context.followHeads({ main: h.main, head: h.version, read, preview: head => 'preview:' + head,
@@ -146,6 +147,20 @@ test('a disabled feedback owner exposes no comment operation', async () => {
   assert.equal(h.comment.hidden, true);
   await h.comment.fire('click'); await h.form.fire('submit');
   assert.equal(h.sent.length, 0);
+});
+
+test('choosing another version cannot discard a draft or an uncertain comment', async () => {
+  const h = await page(() => { throw new Error('reply lost after storage'); });
+  assert.equal(h.beforeNavigate(), true);
+  await h.comment.fire('click'); h.words.value = 'keep these words'; h.say.close();
+  assert.equal(h.beforeNavigate(), false);
+  assert.equal(h.say.open, true);
+  await h.form.fire('submit');
+  assert.equal(h.beforeNavigate(), false);
+  assert.equal(h.words.readOnly, true);
+  assert.equal(h.words.value, 'keep these words');
+  await h.form.fire('submit');
+  assert.equal(h.sent[0], h.sent[1], 'navigation offered the same immutable retry');
 });
 
 test('a new comment waits for the actual metadata and restored seek before receiving the new head', { timeout: 3000 }, async () => {

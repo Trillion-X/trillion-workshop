@@ -22,6 +22,8 @@ const OPERATIONS = new Set(['plan', 'prepare-engine', 'release', 'inspect', 'sta
 const FIELDS = new Set(['operation', 'engine_commit', 'app_commit', 'workshop_commit', 'actor', 'prior_run', 'computer']);
 const MAX_OUTPUT = 8 * 1024 * 1024;
 const DIAGNOSTIC_TAIL = 64 * 1024;
+if (!Number.isInteger(PLACES.clone_timeout_seconds) || PLACES.clone_timeout_seconds <= 0) throw new Error('mac-release-places.json clone_timeout_seconds must be a positive whole number of seconds.');
+const CLONE_TIMEOUT_MS = PLACES.clone_timeout_seconds * 1000;
 
 export function requestOf(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('A release request is an object.');
@@ -102,9 +104,9 @@ async function published(role, folder, commit) {
 
 async function cloneOnce(role, source, target, commit) {
   if (!existsSync(target)) {
-    await command('/usr/bin/git', ['clone', '--quiet', '--local', '--no-checkout', source, target]);
+    await command('/usr/bin/git', ['clone', '--quiet', '--local', '--no-checkout', source, target], { timeout: CLONE_TIMEOUT_MS });
     await git(target, 'remote', 'set-url', 'origin', 'https://github.com/' + PLACES[role].repository + '.git');
-    await git(target, 'checkout', '--quiet', '--detach', commit);
+    await command('/usr/bin/git', ['-C', target, 'checkout', '--quiet', '--detach', commit], { timeout: CLONE_TIMEOUT_MS });
   }
   physical(target);
   if (await git(target, 'rev-parse', 'HEAD') !== commit || await git(target, 'status', '--porcelain', '--untracked-files=all')) {
@@ -182,7 +184,7 @@ export function releaseInput(input, app, workshop, carry) {
     engine_commit: input.engine_commit, app_commit: input.app_commit,
     continues_run: input.prior_run ?? null,
     request: 'Release the reviewed exact app ' + input.app_commit + ' with engine ' + input.engine_commit +
-      (input.prior_run ? '; preceding attempt ' + input.prior_run + ' failed before its first step.' : '.'),
+      (input.prior_run ? '; preceding native attempt ' + input.prior_run + '; retain its recorded outcome.' : '.'),
     work_place: app,
   };
 }

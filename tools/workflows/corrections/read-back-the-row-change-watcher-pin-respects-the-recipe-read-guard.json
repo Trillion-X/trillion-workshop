@@ -1,0 +1,24 @@
+{
+  "name": "read-back-the-row-change-watcher-pin-respects-the-recipe-read-guard",
+  "recipe": "workflow:read-back-the-row-change-watcher-pin",
+  "source_key": "read_back_the_row_change_watcher_pin_recipe_read_guard",
+  "why": "Keep this existing recipe writer compatible with the required original read guard. Snapshot payloads retain their original exact kept_at; atomic transforms bind the locked row they compute from. Do not refresh a token on an older payload.",
+  "steps": [
+    {
+      "step": "read-source",
+      "original_step_sha256": "fb52800eea7fc0caa2f717f1c32061c587be59816d051efbcc0e9ba1c6f0813e",
+      "corrected_step_sha256": "fff049cb94fddea0188f8f7e082b3a28f9f9ef5b8af4d5d823854025852edd06",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "sql"
+          ],
+          "value_before": "WITH status AS MATERIALIZED (\n  SELECT clock_timestamp() AS sampled_at, computer, changed_by, changed_at,\n         files_blake3 AS current_files, address AS current_address,\n         files_blake3=$4 AND address=$5 AND changed_by='session:main-dude' AS named_release_confirmed,\n         files_blake3<>$6 AS moved_from_previous\n  FROM public.tool_sources WHERE computer=$3 AND label='workshop'\n), saved AS (\n  INSERT INTO public.statements(source,told,place,change,at,key,detail,meaning)\n  SELECT $1,$2,'evidence','added',statement_timestamp(),$2,to_jsonb(status),'Scheduled readback of the Elestio watcher pin owner'\n  FROM status\n  ON CONFLICT(source,told) DO NOTHING RETURNING id\n), disarmed AS (\n  UPDATE public.workflow_recipes r SET wakes=(\n    SELECT jsonb_agg(CASE WHEN w->>'id'=$8 THEN jsonb_set(w,'{switched_on}','false'::jsonb) ELSE w END ORDER BY n)\n    FROM jsonb_array_elements(r.wakes) WITH ORDINALITY AS w(w,n)\n  )\n  WHERE recipe=$7 AND EXISTS(SELECT FROM saved) RETURNING recipe\n)\nSELECT saved.id AS evidence_id, status.* FROM status CROSS JOIN saved",
+          "value_after": "WITH status AS MATERIALIZED (\n  SELECT clock_timestamp() AS sampled_at, computer, changed_by, changed_at,\n         files_blake3 AS current_files, address AS current_address,\n         files_blake3=$4 AND address=$5 AND changed_by='session:main-dude' AS named_release_confirmed,\n         files_blake3<>$6 AS moved_from_previous\n  FROM public.tool_sources WHERE computer=$3 AND label='workshop'\n), saved AS (\n  INSERT INTO public.statements(source,told,place,change,at,key,detail,meaning)\n  SELECT $1,$2,'evidence','added',statement_timestamp(),$2,to_jsonb(status),'Scheduled readback of the Elestio watcher pin owner'\n  FROM status\n  ON CONFLICT(source,told) DO NOTHING RETURNING id\n), disarmed AS (\n  UPDATE public.workflow_recipes r SET kept_at = set_config('recipes.read_kept_at', r.kept_at::text, true)::timestamptz, wakes=(\n    SELECT jsonb_agg(CASE WHEN w->>'id'=$8 THEN jsonb_set(w,'{switched_on}','false'::jsonb) ELSE w END ORDER BY n)\n    FROM jsonb_array_elements(r.wakes) WITH ORDINALITY AS w(w,n)\n  )\n  WHERE recipe=$7 AND EXISTS(SELECT FROM saved) RETURNING recipe\n)\nSELECT saved.id AS evidence_id, status.* FROM status CROSS JOIN saved"
+        }
+      ]
+    }
+  ]
+}

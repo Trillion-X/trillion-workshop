@@ -26,5 +26,7 @@
     "Contents/Helpers/trillion": [
       "com.apple.security.cs.allow-unsigned-executable-memory"
     ]
-  }
+  },
+  "clone_timeout_seconds": 600,
+  "_clone_timeout_why": "Measured Dec 13 2026 from the release trees birth times: a git clone --local of the shared Workshop (50 GB .git, 1,186 packs, 118,714 loose objects) plus its checkout took 51 to 64 s, and three prepare-engine runs (Dec 12 7:48 PM and 11:19 PM CST, Dec 13 4:31 AM CST) failed when the 60 s command deadline killed the clone. The clone and checkout of each source take this deadline; every other git call keeps 60 s."
 }

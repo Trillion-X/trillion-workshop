@@ -13,7 +13,7 @@
     "_from": "trillion-rust src/native_entry/computer/signup.rs: the person signs in at /a/<address>/sign-in after sign-up; the same page script presses navigator.credentials.get and goes to data-next or /."
   },
   "records": {
-    "write": "/work/api/records",
+    "write": "/work/api/door/records:write",
     "read": "/work/api/door/records:read",
     "list": "/work/api/door/records:list",
     "list_type": "list",

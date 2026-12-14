@@ -1,0 +1,128 @@
+{
+  "version": 1,
+  "recipe": "workflow:make-a-correction-hold-everywhere",
+  "why": "A correction lives once, as its standing_rule and grade_rule rows (Jibran, Dec 12 2026 about 11:38 PM CST). The update step asked only that a reader of each skill and instruction make the GOOD case, so run 1797139945-49820134262000 pasted the one-dot rule into the L078 skill, the 1000x gate file and a bootstrap row. The step now asks for one line naming the rule rows in a row-generated place and nothing in a hand-kept file, and each update names the rows it points at.",
+  "source_key": "update_step_names_the_rule_rows",
+  "steps": [
+    {
+      "step": "update-skills-sops-and-instructions",
+      "original_step_sha256": "e06e8fa6ebab834251837185784bc4ae850444dd5949fec9091db6dc86d27372",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "value_before": "For each rule, change every skill row, SOP, instruction row and lesson found for it, in the store its where_each_kind_lives row names (skill rows and their copies through the list-copy sync, instruction rows setting:ai-instruction:*), so a person or AI reading it makes the GOOD case. Give the words before and after for each.",
+          "value_after": "For each rule, change every skill row, SOP, instruction row and lesson found for it, in the store its where_each_kind_lives row names (skill rows and their copies through the list-copy sync, instruction rows setting:ai-instruction:*), so a person or AI reading it makes the GOOD case. The rule lives once, as its standing_rule and grade_rule rows: a place generated from rows (a skill row, an instruction row) gets one line naming those row ids, and a hand-kept file gets nothing; never paste the rule, its BAD or GOOD case, or the person's words into any of them (Jibran, Dec 12 2026 about 11:38 PM CST: \"wehre is it genrateing and putting this rule ... creating splitners and multiple soruces of turths\"; grade_rule:a-rule-lives-once-as-its-rows). Give the words before and after for each, and the rule row ids each one names."
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "submit",
+            "properties",
+            "updates",
+            "items"
+          ],
+          "value_before": {
+            "type": "object",
+            "required": [
+              "rule_id",
+              "place_kind",
+              "id",
+              "store",
+              "before",
+              "after"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 3
+              },
+              "after": {
+                "type": "string",
+                "minLength": 3
+              },
+              "store": {
+                "type": "string",
+                "minLength": 3
+              },
+              "before": {
+                "type": "string",
+                "minLength": 1
+              },
+              "rule_id": {
+                "type": "string",
+                "minLength": 2
+              },
+              "place_kind": {
+                "enum": [
+                  "skill",
+                  "sop",
+                  "instruction",
+                  "lesson"
+                ],
+                "type": "string"
+              }
+            }
+          },
+          "value_after": {
+            "type": "object",
+            "required": [
+              "rule_id",
+              "place_kind",
+              "id",
+              "store",
+              "before",
+              "after",
+              "names_rows"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 3
+              },
+              "after": {
+                "type": "string",
+                "minLength": 3
+              },
+              "store": {
+                "type": "string",
+                "minLength": 3
+              },
+              "before": {
+                "type": "string",
+                "minLength": 1
+              },
+              "rule_id": {
+                "type": "string",
+                "minLength": 2
+              },
+              "place_kind": {
+                "enum": [
+                  "skill",
+                  "sop",
+                  "instruction",
+                  "lesson"
+                ],
+                "type": "string"
+              },
+              "names_rows": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(standing_rule|grade_rule):[a-z0-9-]+$"
+                },
+                "description": "The standing_rule and grade_rule row ids this place names instead of the rule words"
+              }
+            }
+          }
+        }
+      ],
+      "corrected_step_sha256": "8a01cf18b52edb1f520952749850760a1e02fa357b8523550f97f4828435d8d7"
+    }
+  ]
+}

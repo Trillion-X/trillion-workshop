@@ -1,0 +1,129 @@
+[
+  {
+    "changed_at": "2026-12-08T23:17:17.340Z",
+    "facts": {
+      "calibration": [
+        {
+          "expect": true,
+          "source": "BAD, read Dec 8 2026: kept render thing:trillion_x_pursuits:render:1f:13bddf3b... made at /Users/brianakhtar/Documents/rea-sites/efficient-app/repos/openclaw__openclaw/scripts/mantis/finalize-request-proof.mts (a home folder, no project)",
+          "values": {
+            "outside_any_project": true
+          }
+        },
+        {
+          "expect": false,
+          "source": "GOOD: kept render made at /Users/brianakhtar/dev/video-editing-projects/... (its own project)",
+          "values": {
+            "outside_any_project": false
+          }
+        },
+        {
+          "expect": false,
+          "source": "GOOD: kept render made at /Users/brianakhtar/dev/show-up-video/out/... (a video project)",
+          "values": {
+            "outside_any_project": false
+          }
+        }
+      ],
+      "decided_by": "measured",
+      "fails_when": [
+        [
+          {
+            "op": "eq",
+            "than": true,
+            "value": "outside_any_project"
+          }
+        ]
+      ],
+      "id": "each-piece-of-work-has-its-own-project-place",
+      "judges": "thing-row",
+      "law": "Brian, Dec 8 2026 4:22 PM CST: make a preojct in dev/  per each thing",
+      "reads": {
+        "fields": [
+          "name",
+          "source_path",
+          "outside_any_project"
+        ],
+        "how": "one row per kept render that records the path it was made at; outside_any_project is true when that path is not under /Users/brianakhtar/dev/",
+        "kind": "thing-row",
+        "sql": "select id as name, facts->>'source_path' as source_path, (facts->>'source_path' not like '/Users/brianakhtar/dev/%') as outside_any_project from things where kind='render' and facts->>'source_path' is not null"
+      },
+      "says": "Kept render {name} was made at {source_path}, outside every project under dev/. Each piece of work runs in its own generic-named project under dev/, not in a home or side folder.",
+      "source": {
+        "asked_by": "Brian, Dec 8 2026 4:22 PM and 4:23 PM CST, Claude Code",
+        "made_by": "workflow:make-a-correction-hold-everywhere run 1796771432-3614232100000 (T18-10, Dec 8 2026)"
+      },
+      "waits_for": "the run's own work place recorded before step one (G1 task 08); until then this rule reads the kept renders' recorded paths"
+    },
+    "id": "grade_rule:each-piece-of-work-has-its-own-project-place",
+    "kind": "grade_rule",
+    "state": "active"
+  },
+  {
+    "changed_at": "2026-12-08T23:17:16.947Z",
+    "facts": {
+      "calibration": [
+        {
+          "expect": true,
+          "source": "BAD, read Dec 8 2026: kept render thing:trillion_x_pursuits:render:1f:3ed90b78... made at /Users/brianakhtar/dev/trillion/showtime-out/m003-trillion-dollar-body-20261025/final.mp4 (one of 45 renders under the generic trillion repository)",
+          "values": {
+            "under_tool_source": true
+          }
+        },
+        {
+          "expect": true,
+          "source": "BAD, Brian's case: Ethos video work done in the Workshop checkout /Users/brianakhtar/dev/trillion-workshop/ (Dec 8 2026 session 'ethos video short and animated')",
+          "values": {
+            "under_tool_source": true
+          }
+        },
+        {
+          "expect": false,
+          "source": "GOOD: a kept render made at /Users/brianakhtar/dev/video-editing-projects/... (its own project)",
+          "values": {
+            "under_tool_source": false
+          }
+        },
+        {
+          "expect": false,
+          "source": "GOOD: a kept render made at /Users/brianakhtar/dev/trillion-launch-video/films/... (a video project)",
+          "values": {
+            "under_tool_source": false
+          }
+        }
+      ],
+      "decided_by": "measured",
+      "fails_when": [
+        [
+          {
+            "op": "eq",
+            "than": true,
+            "value": "under_tool_source"
+          }
+        ]
+      ],
+      "id": "no-work-runs-in-the-workshop-or-a-source-repository",
+      "judges": "thing-row",
+      "law": "Brian, Dec 8 2026 4:22 PM CST: i watnt know WHY it was doing work in trillion wroskhiop in here for ethos video editing i mean bob from around the world should bhe be doign whork thtere too for xyz project hte answer is no",
+      "reads": {
+        "fields": [
+          "name",
+          "source_path",
+          "under_tool_source"
+        ],
+        "how": "one row per kept render that records the path it was made at; under_tool_source is true when that path is inside the Workshop, trillion-x, trillion-rust, trillion-apps, the registry of tools we use from Trillion, the generic trillion repository, ai-command-center, codebases-to-take-from or ~/.trillion/places",
+        "kind": "thing-row",
+        "sql": "select id as name, facts->>'source_path' as source_path, (facts->>'source_path' ~ '^/Users/brianakhtar/(dev/(trillion|trillion-workshop|trillion-x|trillion-rust|trillion-apps|registry-of-tools-we-use-from-trillion|ai-command-center|codebases-to-take-from)|[.]trillion/places)/') as under_tool_source from things where kind='render' and facts->>'source_path' is not null"
+      },
+      "says": "Kept render {name} was made at {source_path}, inside a tool source repository. No piece of work runs in the Workshop or any tool source repository: a piece's tools come from an installed copy and its working folder, scratch and outputs live in its own project.",
+      "source": {
+        "asked_by": "Brian, Dec 8 2026 4:22 PM and 4:23 PM CST, Claude Code",
+        "made_by": "workflow:make-a-correction-hold-everywhere run 1796771432-3614232100000 (T18-10, Dec 8 2026)"
+      }
+    },
+    "id": "grade_rule:no-work-runs-in-the-workshop-or-a-source-repository",
+    "kind": "grade_rule",
+    "state": "active"
+  }
+]
+
