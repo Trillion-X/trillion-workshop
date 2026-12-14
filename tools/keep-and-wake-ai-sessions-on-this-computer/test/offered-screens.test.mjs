@@ -52,6 +52,21 @@ test('an id offered twice, or already a screen row, is refused', t => {
   assert.throws(() => offeredScreens(workshop(t, { a: { offers: [row('tool:synthetic-three')] }, b: { offers: [row('tool:synthetic-three')] } })), /already a screen row/);
 });
 
+test('an unplaced module cannot shadow a placed screen in either order', t => {
+  const placed = row('tool:example');
+  const standalone = row(placed.id);
+  delete standalone.screen.surface;
+  for (const offers of [[placed, standalone], [standalone, placed]]) {
+    assert.throws(() => offeredRows(workshop(t, { a: { offers } })), /already a screen row/);
+  }
+});
+
+test('different tools cannot claim one placement id', t => {
+  const first = row('tool:first');
+  const second = { ...first, id: 'tool:second' };
+  assert.throws(() => offeredScreens(workshop(t, { a: { offers: [first, second] } })), /already a screen row/);
+});
+
 test('a screen a tool declares in shared parts, with its own spec, is offered; a parts row with no spec is refused', t => {
   const parts = id => ({ id, label: 'Synthetic board', screen: { kind: 'parts', icon: 'Box', spec: { root: 'r', elements: { r: { type: 'Container', props: {}, children: [] } } }, requests: {}, surface: { id, surface_id: id, kind: 'placeable-surface', sidebar_collection: 'synthetic-group', order: 6, route_paths: ['/synthetic-board'] } } });
   const root = workshop(t, { 'synthetic-tool': { offers: [parts('tool:synthetic-board')] } });
