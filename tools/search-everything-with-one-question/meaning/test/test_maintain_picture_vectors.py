@@ -1,13 +1,40 @@
 import sys
 import unittest
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "do-work"))
 import maintain_picture_vectors as worker
 
 
 class TestVectors(unittest.TestCase):
+    def test_overlap_preserves_frame_order_boundaries_and_failures(self):
+        def frames(url, every):
+            for i in range(5):
+                if 'broken' in url and i == 3:
+                    raise ValueError('bad source')
+                yield .083 + i*every, i
+        with patch.object(worker.builder, "frames", frames), patch.object(worker.builder, "BATCH", 2):
+            for readers in (1, 2, 4):
+                events = list(worker.decode_batches('/', [('a',), ('broken',), ('b',)], 2, readers))
+                for key in ('a','b'):
+                    self.assertEqual([p for r,b,_,_ in events if r[0]==key for p in b],
+                                     [(.083,0),(2.083,1),(4.083,2),(6.083,3),(8.083,4)])
+                self.assertEqual([e for _,_,_,e in events if e], ['ValueError'])
+                self.assertEqual(sum(t is not None for _,_,t,_ in events), 3)
+
+    def test_close_releases_full_queue(self):
+        with patch.object(worker.builder, "frames", lambda *_: ((i,i) for i in range(10000))):
+            batches = worker.decode_batches('/', [('a',), ('b',), ('c',)], 2, 2)
+            next(batches)
+            batches.close()
+
+    def test_measure_failed_stage(self):
+        metrics = {}
+        with self.assertRaises(ValueError):
+            worker.timed(metrics, "store_s", int, "bad")
+        self.assertGreaterEqual(metrics["store_s"], 0.)
+
     def test_normalized(self):
         self.assertAlmostEqual(worker.validated([[3, 4]], 1, 2)[0, 0], .6)
 

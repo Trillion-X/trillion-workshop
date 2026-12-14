@@ -133,10 +133,11 @@ def read_image(base, row):
         return np.asarray(ImageOps.exif_transpose(image).convert("RGB"))
 
 
-def batch_images(base, rows, embed, args, conn, cur, version):
+def batch_images(base, rows, embed, args, conn, cur, version, metrics):
     from concurrent.futures import ThreadPoolExecutor
     from psycopg2.extras import execute_values
     pending, images, failed = [], [], []
+    started = time.monotonic()
     with ThreadPoolExecutor(max_workers=args.readers) as pool:
         futures = [pool.submit(read_image, base, row) for row in rows]
         for item, future in zip(rows, futures):
@@ -146,8 +147,10 @@ def batch_images(base, rows, embed, args, conn, cur, version):
             except Exception as error:
                 failed.append(item[0])
                 print(json.dumps({"failed":item[0],"reason":str(error)[:90]}), flush=True)
+    metrics["image_read_decode_s"] = metrics.get("image_read_decode_s", 0.) + time.monotonic()-started
     if pending:
         vectors = validated(embed(images), len(images), args.width)
+        started = time.monotonic()
         # Match the original and verify the entire batch before exposing any vectors.
         execute_values(cur, """insert into media_index_vectors
             (identity,result_kind,version,at_seconds,part,vec,kept_at)
@@ -162,7 +165,78 @@ def batch_images(base, rows, embed, args, conn, cur, version):
             conn.rollback()
             raise ValueError("Incomplete image batch")
         conn.commit()
+        metrics["store_s"] += time.monotonic()-started
     return len(pending),len(failed)
+
+
+def decode_batches(base, rows, every, readers):
+    """Bound ready RGB memory to one queued batch per decoder plus the active batches.
+    A single consumer owns the model and SQL. Errors discard that file's pending vectors.
+    """
+    from concurrent.futures import ThreadPoolExecutor
+    from queue import Queue, Full
+    from threading import Event
+    ready = Queue(maxsize=readers)
+    stop = Event()
+
+    def send(item):
+        while not stop.is_set():
+            try:
+                ready.put(item, timeout=.1)
+                return
+            except Full:
+                continue
+
+    def produce(row):
+        frames = []
+        started = time.monotonic()
+        try:
+            for t, rgb in builder.frames(base + row[0] + f"?min_height={builder.H}", every):
+                if stop.is_set():
+                    return
+                frames.append((round(t, 3), rgb))
+                if len(frames) == builder.BATCH:
+                    send((row, frames, None, None))
+                    frames = []
+            send((row, frames, time.monotonic()-started, None))
+        except Exception as error:
+            send((row, [], time.monotonic()-started, type(error).__name__))
+
+    with ThreadPoolExecutor(max_workers=readers) as pool:
+        futures = [pool.submit(produce, row) for row in rows]
+        left = len(rows)
+        try:
+            while left:
+                item = ready.get()
+                if item[2] is not None:
+                    left -= 1
+                yield item
+        finally:
+            stop.set()
+            for future in futures:
+                future.cancel()
+
+
+def timed(metrics, key, fn, *args):
+    start = time.monotonic()
+    try:
+        return fn(*args)
+    finally:
+        metrics[key] = metrics.get(key, 0.) + time.monotonic()-start
+
+
+def stream_bytes(base):
+    import http.client
+    from urllib.parse import urlsplit
+    url = urlsplit(base)
+    if url.hostname != "127.0.0.1":
+        return None
+    try:
+        with contextlib.closing(http.client.HTTPConnection(url.hostname, url.port, timeout=2)) as client:
+            client.request("GET", url.path+"status")
+            return json.load(client.getresponse())["read_bytes"]
+    except (OSError, ValueError, KeyError, http.client.HTTPException):
+        return None
 
 
 def process(args, conn, cur, version):
@@ -171,9 +245,12 @@ def process(args, conn, cur, version):
     total = failures = consecutive = 0
     formats = [f for f in FORMATS if f.startswith(args.medium)]
     while True:
+        start, cpu = time.monotonic(), time.process_time()
+        metrics = dict(frames=0, decode_worker_s=0., store_s=0., embed_s=0., load_s=0.)
         cur.execute(READ, (formats, args.cap, *after, KIND, version, args.count))
         rows = cur.fetchall()
         conn.commit()
+        metrics["select_s"] = time.monotonic()-start
         if not rows:
             break
         selected = []
@@ -189,45 +266,58 @@ def process(args, conn, cur, version):
         if args.preview:
             return {"selected":len(selected),"bytes":used,"version":version}
         if embed is None:
-            embed = builder.open_clip_embedder(args.model, args.weights, args.threads, args.device)
-        start = time.monotonic()
+            embed = timed(metrics, "load_s", builder.open_clip_embedder, args.model, args.weights, args.threads, args.device)
+        def measured_embed(images):
+            metrics["frames"] += len(images)
+            return timed(metrics, "embed_s", embed, images)
+        opening = time.monotonic()
         with builder.files_stream(str(TOOLS / "live-namespace/do-work/files-stream.mjs"),
                                   [x[0] for x in selected], args.cap) as base:
+            metrics["open_s"] = time.monotonic()-opening
             stills = [r for r in selected if r[2].startswith("image/") and r[2] != "image/gif" and r[1] <= 32 * 1024**2]
             for start_at in range(0, len(stills), builder.BATCH):
-                n, errors = batch_images(base, stills[start_at:start_at+builder.BATCH], embed, args, conn, cur, version)
+                n, errors = batch_images(base, stills[start_at:start_at+builder.BATCH], measured_embed, args, conn, cur, version, metrics)
                 total += n
                 failures += errors
                 consecutive = 0 if n else consecutive + errors
                 if consecutive >= args.max_errors:
                     raise RuntimeError("Image failure limit reached")
-            for row in selected:
-                if row in stills:
-                    continue
-                try:
-                    times, images, parts = [], [], []
-                    def flush():
-                        if images:
-                            parts.append(validated(embed(images), len(images), args.width))
-                            images.clear()
-                    for t, rgb in builder.frames(base + row[0] + f"?min_height={builder.H}", args.every):
-                        times.append(round(t, 3))
-                        images.append(rgb)
-                        if len(images) == builder.BATCH:
-                            flush()
-                    flush()
-                    store(cur, row, version, times, np.concatenate(parts))
-                    conn.commit()
-                    total += 1
-                    consecutive = 0
-                except Exception as error:
-                    conn.rollback()
-                    failures += 1
-                    consecutive += 1
-                    print(json.dumps({"failed":row[0],"reason":type(error).__name__}), flush=True)
-                    if consecutive >= args.max_errors:
-                        raise RuntimeError("Failure limit reached. Resume after checking the reader and encoder.") from error
-        print(json.dumps({"completed":total,"failed":failures,"seconds":round(time.monotonic()-start,2)}), flush=True)
+            videos = [row for row in selected if row not in stills]
+            pending, rejected = {}, set()
+            with contextlib.closing(decode_batches(base, videos, args.every, args.decoders)) as batches:
+                for row, batch, elapsed, error in batches:
+                    key = row[0]
+                    if elapsed is not None:
+                        metrics["decode_worker_s"] += elapsed
+                    if key in rejected:
+                        continue
+                    try:
+                        if error:
+                            raise ValueError(error)
+                        times, parts = pending.setdefault(key, ([], []))
+                        if batch:
+                            times.extend(t for t, _ in batch)
+                            parts.append(validated(measured_embed([rgb for _, rgb in batch]), len(batch), args.width))
+                        if elapsed is None:
+                            continue
+                        pending.pop(key)
+                        timed(metrics, "store_s", store, cur, row, version, times, np.concatenate(parts))
+                        timed(metrics, "store_s", conn.commit)
+                        total += 1
+                        consecutive = 0
+                    except Exception as exc:
+                        pending.pop(key, None)
+                        rejected.add(key)
+                        conn.rollback()
+                        failures += 1
+                        consecutive += 1
+                        print(json.dumps({"failed":key,"reason":error or type(exc).__name__}), flush=True)
+                        if consecutive >= args.max_errors:
+                            raise RuntimeError("Failure limit reached. Check the reader and encoder.") from exc
+            metrics["read_bytes"] = stream_bytes(base)
+        metrics.update(wall_s=time.monotonic()-start, worker_cpu_s=time.process_time()-cpu,
+                       source_bytes=used, selected=len(selected), completed=total, failed=failures)
+        print(json.dumps({k: round(v,4) if isinstance(v,float) else v for k,v in metrics.items()}), flush=True)
         if not args.drain:
             break
     return {"completed":total,"failed":failures,"version":version}
@@ -245,6 +335,7 @@ if __name__ == "__main__":
     ap.add_argument("--width", type=int, default=512)
     ap.add_argument("--threads", type=int, default=2)
     ap.add_argument("--readers", type=int, choices=range(1,17), default=4)
+    ap.add_argument("--decoders", type=int, choices=range(1,9), default=2)
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--cap", type=int, required=True)
     ap.add_argument("--count", type=int, default=32)
