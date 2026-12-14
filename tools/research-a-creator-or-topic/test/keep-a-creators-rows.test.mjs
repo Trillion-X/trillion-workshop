@@ -126,6 +126,29 @@ test('a channel the library already holds is kept on its own row, the one with a
   assert.deepEqual(JSON.parse(other.extra), { note: 'kept', duplicate_of: 'record:video-channels:youtube-UC1' });
 });
 
+test('a creator file that names a channel by its id is kept on the row that holds that channel id, never on a second row', async () => {
+  const { db, client } = await library();
+  await db.exec(`insert into video_channels values ('record:video-channels:youtube-UC4bcrYrEInyNcnyTvZLx0bA', 'tennis Brothers', 'youtube', '@tennisbrothers', null, null, 'UC4bcrYrEInyNcnyTvZLx0bA', null)`);
+  const kept = await keepInSchema(client, 'public', 'video_channels', [{ id: 'record:video-channels:youtube-tennis-brothers-uc4bcryreinyncnytvzlx0ba', channel: 'tennis Brothers', platform: 'youtube', handle: 'UC4bcrYrEInyNcnyTvZLx0bA', videos_known: '1252' }], {});
+  assert.deepEqual(kept, { updated: 1, inserted: 0 });
+  const { rows } = await db.query('select id, handle, channel_id, videos_known from video_channels');
+  assert.deepEqual(rows, [{ id: 'record:video-channels:youtube-UC4bcrYrEInyNcnyTvZLx0bA', handle: '@tennisbrothers', channel_id: 'UC4bcrYrEInyNcnyTvZLx0bA', videos_known: '1252' }]);
+});
+
+test('an older row that holds no handle and no channel id is merged by its channel name: it says duplicate_of and its counts move to the one row', async () => {
+  const { db, client } = await library();
+  await db.exec(`insert into video_channels values ('record:video-channels:youtube-UC9', 'The Futur', 'youtube', '@thefutur', null, null, 'UC9', null),
+    ('record:video-channels:youtube-n-the-futur', 'the futur ', 'youtube', null, '88', '4', null, null),
+    ('record:video-channels:youtube-n-someone-else', 'Someone Else', 'youtube', null, '5', null, null, null)`);
+  const kept = await keepInSchema(client, 'public', 'video_channels', [{ id: 'record:video-channels:youtube-UC9', channel: 'The Futur', platform: 'youtube', handle: '@thefutur', channel_id: 'UC9' }], {});
+  assert.deepEqual(kept, { updated: 2, inserted: 0 });
+  const { rows } = await db.query('select id, videos_known, transcripts, extra from video_channels order by id');
+  const main = rows.find(r => r.id.endsWith('UC9'));
+  assert.deepEqual([main.videos_known, main.transcripts], ['88', '4']);
+  assert.deepEqual(JSON.parse(rows.find(r => r.id.endsWith('n-the-futur')).extra), { duplicate_of: 'record:video-channels:youtube-UC9' });
+  assert.equal(rows.find(r => r.id.endsWith('someone-else')).extra, null, 'a different channel is left alone');
+});
+
 test('a channel the library does not hold yet is inserted under the row id the pull gave it', async () => {
   const { db, client } = await library();
   const kept = await keepInSchema(client, 'public', 'video_channels', [{ id: 'record:video-channels:x-new', channel: 'New', platform: 'x', handle: '@new', videos_known: '3' }], {});
