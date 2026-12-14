@@ -489,15 +489,19 @@ export async function add(input: AddInput, { reuseHeldDependencies = false } = {
           // update must not change the dependency of an unchanged parent. Keep the legacy
           // representation only for a copy already recorded through that exact pointer.
           const pointer = registry?.tools[need];
-          if (pointer && pointer.repo === wanted.repo && pointer.path === localPath && pointer.commit === wanted.commit &&
-              lineFrom && typeof lineFrom === 'object' && 'registry' in lineFrom &&
+          const exactPointer = pointer && pointer.repo === wanted.repo && pointer.path === localPath &&
+            pointer.commit === wanted.commit ? pointer : undefined;
+          if (exactPointer && lineFrom && typeof lineFrom === 'object' && 'registry' in lineFrom &&
               lineFrom.registry === registry!.address && lineFrom.tool === need) {
             queue.push(wantedFromRegistry(registry!, need, need)); continue;
           }
+          // A fresh source-local copy must not discard an exact pointer's selected
+          // paths or digest. Retain its immutable selection, not the moving alias.
+          const pinnedSelection = lineFrom === undefined ? exactPointer : undefined;
           const paths = lineFrom && typeof lineFrom === 'object' && 'repo' in lineFrom &&
-            lineFrom.repo === recorded && lineFrom.path === localPath ? lineFrom.paths : undefined;
+            lineFrom.repo === recorded && lineFrom.path === localPath ? lineFrom.paths : pinnedSelection?.paths;
           queue.push({folder:need,from:{repo:recorded,path:localPath,commit:wanted.commit,...(paths ? {paths} : {})},
-            repo:wanted.repo,path:localPath,commit:wanted.commit,paths,files_blake3:null});
+            repo:wanted.repo,path:localPath,commit:wanted.commit,paths,files_blake3:pinnedSelection?.files_blake3 ?? null});
           continue;
         }
         if (registry) {
