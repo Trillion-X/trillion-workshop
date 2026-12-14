@@ -8,6 +8,15 @@
         "{checkout}/tools/workflows/test/preview-verdict-proof-correction.test.mjs"
       ],
       "seconds": 90
+    },
+    {
+      "id": "direct-measurement-requirement-rows",
+      "run": [
+        "node",
+        "--test",
+        "{checkout}/tools/workflows/test/direct-measurement-requirement-rows.test.mjs"
+      ],
+      "seconds": 90
     }
   ]
 }
