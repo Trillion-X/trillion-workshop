@@ -1243,9 +1243,9 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
         }
         let input;
         try { input = JSON.parse(raw); } catch {}
-        const { id, index, line, revision, text, color, label, pause, delivery } = input ?? {};
-        if (!Number.isSafeInteger(index) || index < 0 || ![id,line,revision,text,label,color,delivery].every(v=>typeof v==='string')
-          || !line || !text.trim() || text.length>12000 || label.length>120 || delivery.length>100 || !/^#[a-f0-9]{6}$/i.test(color)
+        const { id, index, line, revision, text, color, label, pause, delivery, parent = '' } = input ?? {};
+        if (!Number.isSafeInteger(index) || index < 0 || ![id,line,revision,text,label,color,delivery,parent].every(v=>typeof v==='string')
+          || parent.length>180 || !line || !text.trim() || text.length>12000 || label.length>120 || delivery.length>100 || !/^#[a-f0-9]{6}$/i.test(color)
           || !Number.isFinite(pause) || pause<0 || pause>120 || !Number.isFinite(Date.parse(revision))) {
           json(response,400,{error:'Check the line and pause length.'}); return;
         }
@@ -1254,8 +1254,10 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
           changed_at=clock_timestamp()
         where id=$1 and kind='script' and state in ('working','draft') and not facts?'recorded'
           and changed_at=$5::timestamptz and facts->'lines'->($2::int)->>'id'=$6
+          and ($7::text='' or ($7::text<>$6 and exists (select 1 from jsonb_array_elements(facts->'lines') with ordinality x(node,n)
+            where n<=$2::int and node->>'id'=$7::text)))
         returning changed_at::text as revision, facts->'lines'->($2::int) as segment`,
-          [id,String(index),JSON.stringify({text,color,label,pause_seconds:pause,delivery}),person,revision,line]);
+          [id,String(index),JSON.stringify({text,color,label,pause_seconds:pause,delivery,parent:parent||null}),person,revision,line,parent]);
         json(response,saved.length ? 200 : 409,saved[0] ?? {error:'This script changed. Reload before editing.'});
       } else if (url.pathname === '/home.json') {
         json(response, 200, { pieces: await readPieces() });
