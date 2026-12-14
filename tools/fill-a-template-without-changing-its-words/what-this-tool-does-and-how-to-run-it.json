@@ -1200,6 +1200,7 @@
                   "version": "3.12.16",
                   "blake3": "f2a7071462ed27b59d27daec8df408411adb3bae3195feb1791d3b39e982b286",
                   "executable": "bin/python3.12",
+                  "runtime_programs": [],
                   "checked_against": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS"
                 },
                 "macos-x86_64": {

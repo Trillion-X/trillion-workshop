@@ -338,6 +338,10 @@ test('the native command uses its declared Python companion before a failing sys
   const pins = JSON.parse(readFileSync(new URL('../../../pinned-files.json', import.meta.url), 'utf8'));
   assert.deepEqual(row.invoke.programs?.python3, pins.programs.python3,
     'a Node entry point must declare its Python child with the existing interpreter pins and runtime closure');
+  assert.deepEqual(row.invoke.programs.python3.fetch['macos-aarch64'].runtime_programs, [],
+    'the verified standalone archive contains no framework companion; an omitted field would inherit that missing program');
+  assert.deepEqual(row.invoke.programs.python3.runtime_programs, ['../Resources/Python.app/Contents/MacOS/Python'],
+    'the archive override must preserve the searched installation declaration');
   assert.deepEqual(row.invoke.capabilities, ['read-a-folder']);
   assert.equal(row.result_selector, '$.result');
   const f = fixture(t);
