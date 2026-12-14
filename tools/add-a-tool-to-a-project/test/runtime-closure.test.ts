@@ -2,6 +2,7 @@
 // in the closure, and is left out (and named in tests_left_out, with that import) when it is not. A loose file of the tools folder
 // that runtime code imports is a need like a folder.
 import { test } from 'node:test';
+import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -260,4 +261,38 @@ test('selected source retains known literal late imports and exact data-file URL
   const good = await add({project: accepted, tool:'root', from:{repo,path:'tools/root',commit,paths:[...paths,'do-work/helper.js','do-work/data.json']},prepare:false});
   assert.deepEqual(good.refused,[]);
   assert.equal(readFileSync(join(accepted,'root','do-work','data.json'),'utf8'),'{"answer":42}\n');
+});
+
+test('selected source preserves known literal directory addresses without widening the file selection', async () => {
+  const { repo, commit } = makeRepo({
+    ...standInTool('root'),
+    'tools/root/do-work/x.mjs': `import { readdirSync } from 'node:fs';\nexport const entries = () => [readdirSync(new URL(${q('./assets/')}, import.meta.url)), readdirSync(new URL(${q('./assets')}, import.meta.url))];\nexport const generated = new URL(${q('./generated/')}, import.meta.url);\n`,
+    'tools/root/do-work/assets/one.txt': 'one\n',
+    'tools/root/do-work/assets/two.txt': 'two\n',
+    'tools/root/do-work/assets-other/one.txt': 'not the referenced directory\n',
+  });
+  const paths = ['what-this-tool-does-and-how-to-run-it.json','do-work/x.mjs','do-work/assets-other/one.txt'];
+  const rejected = emptyProject();
+  const bad = await add({project:rejected,tool:'root',from:{repo,path:'tools/root',commit,paths},prepare:false});
+  assert.deepEqual(bad.added,[]);
+  const missing = bad.refused.flatMap(one => one.missing_files ?? []);
+  assert.ok(missing.some(name => name.replace(/\/$/u,'') === 'tools/root/do-work/assets'),JSON.stringify(bad.refused));
+  assert.ok(!missing.some(name => name.includes('generated')));
+  assert.equal(existsSync(join(rejected,'where-each-tool-comes-from.json')),false);
+  assert.equal(existsSync(join(rejected,'root')),false);
+  const accepted = emptyProject();
+  const input = {project:accepted,tool:'root',from:{repo,path:'tools/root',commit,paths:[...paths,'do-work/assets/one.txt']},prepare:false};
+  const good = await add(input);
+  assert.deepEqual(good.refused,[]);
+  const output = execFileSync(process.execPath,['--input-type=module','-e',
+    'import { pathToFileURL } from "node:url"; const m = await import(pathToFileURL(process.argv[1]).href); console.log(JSON.stringify(m.entries()));',
+    join(accepted,'root','do-work','x.mjs')],{encoding:'utf8'});
+  assert.deepEqual(JSON.parse(output),[['one.txt'],['one.txt']]);
+  assert.equal(existsSync(join(accepted,'root','do-work','assets','two.txt')),false);
+  const record = join(accepted,'where-each-tool-comes-from.json');
+  const before = readFileSync(record,'utf8');
+  const again = await add(input);
+  assert.deepEqual(again.refused,[]);
+  assert.deepEqual(again.added,[]);
+  assert.equal(readFileSync(record,'utf8'),before);
 });
