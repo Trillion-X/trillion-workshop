@@ -167,9 +167,33 @@ test('a hosted account reads its records and opens the owner module in a pane', 
   const key = crypto.randomUUID();
   const unknown = { id: 'tool:' + key, label: 'Specimens', screen: {
     kind: 'module', icon: 'Box', module: {bundle:key, file:'read.mjs'},
+    requests:{save:{run:{input_schema:{properties:{choice:{}},required:['choice']}}}},
     surface:{ id:key, surface_id:key, route_paths:['/?tray=' + key],
       route_query_on_path:{specimen:'choice'}, surface_input:{mode:'view'} }
   } };
+  const code = `export function mount(element,{answer, action}) {
+    const button = document.createElement('button');
+    button.textContent = answer.mode + ' ' + answer.choice;
+    button.onclick = async () => {
+      const saved = await action('save', {choice:answer.choice});
+      button.textContent = 'Saved ' + saved.choice;
+    };
+    element.replaceChildren(button);
+    return () => element.replaceChildren();
+  }`;
+  // A local test service. Each invocation reopens its database, independent of browser state.
+  const {DatabaseSync} = await import('node:sqlite');
+  const folder = mkdtempSync(join(import.meta.dirname,'.account-data-'));
+  t.after(() => rmSync(folder,{recursive:true,force:true}));
+  const run = input => {
+    if (!granted) throw Error('No grant');
+    const db = new DatabaseSync(join(folder,'test.db'));
+    try {
+      db.exec('create table if not exists choices (choice text)');
+      if (input) db.prepare('insert into choices values (?)').run(input.choice);
+      return {...db.prepare('select choice from choices order by rowid desc limit 1').get()};
+    } finally { db.close(); }
+  };
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text().slice(0,200)); });
   await page.route('**/*', route => {
@@ -179,19 +203,19 @@ test('a hosted account reads its records and opens the owner module in a pane', 
       ? {user:{id:'test',name:'Sample Account',email:'test@example.com',emailVerified:true}} : []});
     if (pathname === '/workshop/modules/' + key + '/read.mjs') {
       loads++;
-      return route.fulfill({
-      contentType:'text/javascript', body:`export function mount(element,{surfaceInput:input}) {
-        element.textContent = input.mode + ' ' + input.choice;
-        return () => element.replaceChildren();
-      }`
-      });
+      return route.fulfill({contentType:'text/javascript', body:code});
     }
+    if (pathname === '/choice') return route.fulfill({json:run(request.method() === 'POST' ? request.postDataJSON() : undefined)});
+    if (pathname === '/alone') return route.fulfill({contentType:'text/html',body:'<!doctype html><title>Standalone</title>'});
+    if (pathname === '/load-screen.mjs') return route.fulfill({path:join(import.meta.dirname,'../tools/screens/show/load-screen.mjs')});
+    if (pathname === '/pages/' + unknown.id + '/read.mjs') return route.fulfill({contentType:'text/javascript',body:code});
     if (pathname === '/mcp') {
       const {id,params:{arguments:call}} = request.postDataJSON();
       calls.push(call);
       const structuredContent = call.method === 'tools:list'
         ? granted && call.input.tool === unknown.id ? unknown : call.input.after ? {tools:granted ? [unknown] : []} : {tools:[], next:'another'}
         : call.method === 'secrets:names' ? {names:[]} :
+        call.input.tool === unknown.id && granted ? {tool:unknown.id,exit_code:0,result:run(call.input.input)} :
         {tool:call.input.tool, exit_code:0, result:{rows:[]}};
       return route.fulfill({json:{jsonrpc:'2.0',id,result:{structuredContent}}});
     }
@@ -205,6 +229,26 @@ test('a hosted account reads its records and opens the owner module in a pane', 
     await page.getByText('Sample Account',{exact:false}).first().waitFor({timeout:8000});
     await page.goto('https://workspace.example/?tray=' + key + '&specimen=ice%20water&mode=edit');
     await page.getByText('view ice water',{exact:true}).first().waitFor({timeout:8000});
+    await page.getByRole('button',{name:'view ice water'}).click({timeout:3000});
+    await page.getByText('Saved ice water').waitFor({timeout:3000});
+    assert.deepEqual(run(), {choice:'ice water'});
+    assert.equal(calls.filter(c => c.method === 'tools:run' && c.input.tool === unknown.id).length, 1);
+    await page.goto('https://workspace.example/alone');
+    const openIndependent = () => page.evaluate(async tool => {
+      const saved = await (await fetch('/choice')).json();
+      const {loadScreen} = await import('/load-screen.mjs');
+      await loadScreen({tool,element:document.body,address:'/pages/'+tool+'/read.mjs',
+        answer:{mode:'view',...saved},action:async (name,input) => {
+          if (name !== 'save') throw Error('Unexpected action');
+          return (await fetch('/choice',{method:'POST',body:JSON.stringify(input)})).json();
+        }});
+    },unknown.id);
+    await openIndependent();
+    await page.getByRole('button',{name:'view ice water'}).click({timeout:3000});
+    await page.getByText('Saved ice water').waitFor({timeout:3000});
+    await page.reload();
+    await openIndependent();
+    await page.getByRole('button',{name:'view ice water'}).waitFor({timeout:3000});
     assert.ok(calls.some(call => call.method === 'tools:list' && call.input.after === 'another'));
     assert.equal(loads, 1);
     await page.goto('https://workspace.example/?tray=' + key + '&tray=other');
