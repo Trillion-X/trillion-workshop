@@ -17,10 +17,9 @@
 //      signed-in page's screens answer offered them.
 //   4. The workspace draws at once from what the build knows; the pass, the saved records and the catalogue fill in as
 //      they arrive (Workspace.reoffer). No door call is sent before the pass is held: the door waits for it.
-//   5. A catalogue row's screen is what its tool declares: the list answer's own, else the one this computer kept from
-//      the tool's last description (tool-catalogue-rows.mjs).
+//   5. The authenticated list supplies the current screen declarations, including withdrawals.
 
-import { keptAnswerOf, readJson, setPageDoor } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { readJson, setPageDoor } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { answerAtTheDoor } from '../../../../send-requests-to-an-engine/show/workspace/account-door';
 import { answerHere } from './account-own-answers';
 import { notificationsAnswers } from './account-notifications';
@@ -40,8 +39,7 @@ import { readStartupRecords, showRecords } from '../../../../records-door/show/r
 import { keepShowRules } from '../../../../decide-when-things-show/web/src/workspace/show-rules-live';
 import surfaces from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
 import { catalogueRows } from './tool-catalogue-rows.mjs';
-import { toolScreenRequest } from '../../../../screens/web/src/workspace/tool-screen-requests.mjs';
-import { onKeptAnswerReplaced, readWithKeptAnswers } from '../../../../ui/show/request/kept-answers.ts';
+import { onKeptAnswerReplaced } from '../../../../ui/show/request/kept-answers.ts';
 import { liftOpeningCover } from '../../../../ui/show/thread-cover/thread-cover.mjs';
 // The screens every tool offers, read when the page was built (scripts/build-workspace.mjs).
 import screensToolsOffer, { rows as rowsToolsOffer } from 'offered-screen-rows';
@@ -83,38 +81,28 @@ const workspace = mountWorkspace(root, offered, { catalogComplete: false });
 keepPersonNotifications();
 void signedIn.then(() => readStartupRecords()).catch(error => console.warn('first records read failed; drawing without them', error));
 
-// The catalogue: its pages as they arrive, each row given the screen its tool declares. The first page may be drawn from
-// what this computer kept, and the page reads it again when the network's answer differs (onKeptAnswerReplaced).
-const catalogue: Listed['tools'] = [];
+// A refresh supersedes in-flight pages. Never combine two accounts' replies.
 let catalogueRun = 0;
 let catalogueComplete = false;
-const keptScreens = new Map<string, Record<string, unknown>>();
-const reofferCatalogue = () => {
-  const rows = catalogueRows(catalogue, keptScreens) as ScreenRow[];
+const reofferCatalogue = (catalogue: Listed['tools']) => {
+  const rows = catalogueRows(catalogue, screensToolsOffer) as ScreenRow[];
   offered.splice(0, offered.length, ...offeredScreens(viewer, [...(screensToolsOffer as ScreenRow[]), ...rows]));
   showRecords({ [surfaces.address_label]: [...offered] });
   workspace.reoffer(offered, { catalogComplete: catalogueComplete });
 };
-/** The screen each listed tool declared in the copy this computer kept of its description (none is asked for). */
-async function keepScreensOf(page: Listed['tools']): Promise<void> {
-  await Promise.all(page.filter(tool => !tool.screen).map(async tool => {
-    const answer = await keptAnswerOf(toolScreenRequest(tool.id, {}, 'describe').path).catch(() => null);
-    const screen = (answer?.body as { screen?: Record<string, unknown> } | null | undefined)?.screen;
-    if (screen && typeof screen === 'object') keptScreens.set(tool.id, screen);
-  }));
-}
 async function readCatalogue(): Promise<void> {
   const run = ++catalogueRun;
   const current = () => run === catalogueRun;
-  let page = await readWithKeptAnswers(() => listed(null)).catch(warnRead('first tool list'));
-  catalogue.length = 0;
+  const catalogue: Listed['tools'] = [];
+  const cursors = new Set<string>();
+  let page = await listed(null).catch(warnRead('first tool list'));
   while (current()) {
     catalogue.push(...page.tools);
-    await keepScreensOf(page.tools);
-    catalogueComplete = !page.next;
-    reofferCatalogue();
+    catalogueComplete = !page.next || cursors.has(page.next);
+    reofferCatalogue(catalogue);
     liftCover();
-    if (!page.next) break;
+    if (!page.next || catalogueComplete) break;
+    cursors.add(page.next);
     page = await listed(page.next).catch((): Listed => ({ tools: [], next: null }));
   }
 }
