@@ -125,6 +125,7 @@
     }
   ],
   "public": [
+    "read-data/recording-session.ts",
     "web/src/workspace/write-with-my-ai.tsx"
   ],
   "workspace_pages": {
