@@ -1,0 +1,36 @@
+{
+  "what_this_does": "READ ONLY NATIVE ACCEPTANCE: test the committed template gate and correction owners, retain synthetic positive/negative fixture inputs, check the real packed tool sample and structural/catalogue gates, then read the current canonical recipe and compile its complete in-memory correction with the existing native wf validator. No actor registration, task claim, workflow correction, merge or placement occurs.",
+  "steps": [
+    {
+      "id": "install-reviewed-source-dependencies",
+      "run": ["npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"],
+      "seconds": 240
+    },
+    {
+      "id": "focused-template-and-correction-regressions",
+      "run": ["node", "--test", "--test-reporter=tap", "--test-reporter-destination={out}/reference-template-focused.tap", "tools/fill-a-template-without-changing-its-words/test/script-template-completion.test.mjs", "tools/fill-a-template-without-changing-its-words/test/fill-a-template.test.mjs", "tools/check-a-port-against-its-source/test/validate-reference-adaptation-contract.test.mjs", "tools/workflows/test/content-script-reference-completion.test.mjs", "tools/workflows/test/reference-template-repair-owner.test.mjs", "tools/workflows/test/correct-step-changes.test.mjs", "tools/workflows/test/correct-added-steps-and-edges.test.mjs", "tools/workflows/test/correct-original-read-token.test.mjs", "tools/workflows/test/correct-a-stored-step-on-this-computer.test.mjs"],
+      "seconds": 360
+    },
+    {
+      "id": "retain-and-check-synthetic-native-fixtures",
+      "run": ["node", "tools/fill-a-template-without-changing-its-words/test/make-completion-fixtures.mjs", "{out}", "--check"],
+      "seconds": 120
+    },
+    {
+      "id": "new-gate-packed-process-sample",
+      "run": ["node", "--test", "--test-reporter=tap", "--test-reporter-destination={out}/reference-template-process.tap", "test/every-process-row-selector.test.mjs"],
+      "env": { "WORKSHOP_UNIT_FOLDER": "tools/fill-a-template-without-changing-its-words" },
+      "seconds": 240
+    },
+    {
+      "id": "existing-row-package-catalogue-and-kit-gates",
+      "run": ["node", "--test", "--test-reporter=tap", "--test-reporter-destination={out}/reference-template-structural.tap", "test/every-tool-row.test.mjs", "test/every-tool-row-imports.test.mjs", "test/package-files.test.mjs", "test/package-files-one-layout.test.mjs", "test/container-invoke-file-in-package-files.test.mjs", "test/tool-catalogue-is-current.test.mjs", "test/every-item-has-its-kit.test.mjs"],
+      "seconds": 600
+    },
+    {
+      "id": "read-only-complete-canonical-graph-and-answer-paths",
+      "run": ["node", "tools/workflows/checks/check-reference-template-canonical-graph.mjs", "{commit}", "{out}/reference-template-canonical-graph.json"],
+      "seconds": 600
+    }
+  ]
+}
