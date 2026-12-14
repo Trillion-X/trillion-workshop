@@ -165,3 +165,42 @@ test('common baseline requires matching whole stamps and only one edited side', 
   assert.equal(isSharedBaseline(edited, item('3', '1'), 'x'), false);
   assert.equal(isSharedBaseline(initial, item('2', '', {}), 'x'), false);
 });
+
+test('bounded uploads count escaped JSON once and keep exact wire splits', async t => {
+  for (const make of [publicStore, recordLogStore]) {
+    const local = host(make);
+    t.after(local.close);
+    local.store.write(Array.from({ length: 200 }, (_, i) =>
+      ({ id: 'test-' + i, type: 'note', value: { text: '😃"\\\n\ud800'.repeat(16), i } })));
+    const root = local.store.checksum().root;
+    async function capture(chars, rows = 200) {
+      const batches = [];
+      await settleWith(local.store, async request => {
+        batches.push(...request.rows);
+        return { root, rows: [], last: null, more: false };
+      }, { id: 'copy', max_upload_chars: chars, max_upload_rows: rows });
+      return batches;
+    }
+    const encode = JSON.stringify;
+    let work = 0, full;
+    try {
+      JSON.stringify = (...args) => {
+        const result = encode(...args);
+        work += result?.length ?? 0;
+        return result;
+      };
+      full = await capture(1_000_000);
+    } finally { JSON.stringify = encode; }
+    assert.equal(full.length, 1);
+    const size = encode(full).length;
+    assert.ok(work < 8 * size, 'serialization work should scale with the payload');
+    assert.deepEqual(await capture(size), full);
+    for (const parts of [await capture(size - 1), await capture(size, 199)]) {
+      assert.deepEqual(parts.map(row => row.envelopes.length), [199, 1]);
+      assert.deepEqual(parts.flatMap(row => row.envelopes), full[0].envelopes);
+      for (const part of parts) assert.ok(encode([part]).length < size);
+    }
+    await assert.rejects(capture(1), { status: 413 });
+    await assert.rejects(capture(size, 0), { status: 413 });
+  }
+});

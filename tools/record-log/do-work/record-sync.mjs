@@ -376,17 +376,16 @@ export async function settleWith(copy, send, { id, state = {}, kept_apart = KEPT
   // after a crash the whole page may replay, which applyChanges handles idempotently.
   const uploadBatches = changes => {
     const batches = [];
-    let envelopes = [];
-    const flush = () => { if (envelopes.length) batches.push([{ id: changes[0].id, envelopes }]); envelopes = []; };
+    if (!changes.length) return batches;
+    const id = changes[0].id, wrapper = JSON.stringify([{ id, envelopes: [] }]).length;
+    let envelopes = [], chars = wrapper;
+    const flush = () => { if (envelopes.length) batches.push([{ id, envelopes }]); envelopes = []; chars = wrapper; };
     for (const row of changes) for (const envelope of row.envelopes) {
-      const candidate = [...envelopes, envelope];
-      if (envelopes.length >= max_upload_rows || JSON.stringify([{ id: row.id, envelopes: candidate }]).length > max_upload_chars) {
-        if (!envelopes.length) throw Object.assign(new Error(`Record ${envelope.id} exceeds the ${max_upload_chars}-character sync limit.`), { status: 413 });
-        flush();
-        if (JSON.stringify([{ id: row.id, envelopes: [envelope] }]).length > max_upload_chars) {
-          throw Object.assign(new Error(`Record ${envelope.id} exceeds the ${max_upload_chars}-character sync limit.`), { status: 413 });
-        }
-      }
+      // JSON arrays add just one comma per subsequent entry. Never re-encode the prefix.
+      const size = JSON.stringify(envelope).length;
+      if (max_upload_rows <= 0 || wrapper + size > max_upload_chars) throw Object.assign(new Error(`Record ${envelope.id} exceeds the ${max_upload_chars}-character sync limit.`), { status: 413 });
+      if (envelopes.length && chars + 1 + size > max_upload_chars) flush();
+      chars += size + (envelopes.length ? 1 : 0);
       envelopes.push(envelope);
       if (envelopes.length >= max_upload_rows) flush();
     }
