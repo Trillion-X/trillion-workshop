@@ -63,7 +63,7 @@ test('this device first and marked, the others by last use each with Sign out, a
   const rows = part?.rows ?? [];
   assert.deepEqual(rows.map(row => row.title), ['Chrome on Mac', 'Safari on iPhone', S.unknown_device]);
   assert.deepEqual(rows[0].status, { label: S.this_device, tone: 'good' });
-  assert.equal(rows[0].actions?.[0].href, '/sign-out');
+  assert.equal(rows[0].actions, undefined);
   assert.deepEqual(rows[1].actions?.[0].send, { path: ACCOUNT_ACTIONS.endSession, body: { token: 'tok-other' } });
   assert.equal(part?.actions?.[0].send?.path, ACCOUNT_ACTIONS.endOtherSessions);
   assert.ok(!JSON.stringify(rows.map(row => ({ ...row, actions: undefined }))).includes('tok-'), 'a token is never drawn');
@@ -87,7 +87,8 @@ test('delete asks in place; with a password it opens a secret box and sends it',
   assert.ok(plain.body?.includes(BASE.user.email));
   for (const sessions of ['not-fresh', 'failed', []] as const) {
     const profile = section({ ...BASE, sessions: typeof sessions === 'string' ? sessions : [] }, 'profile');
-    assert.equal(profile?.actions?.[0].href, '/sign-out');
+    assert.deepEqual(profile?.actions?.[0].send, { path: ACCOUNT_ACTIONS.signOut });
+    assert.equal(profile?.actions?.[0].href, undefined);
   }
   const withPassword = section({ ...BASE, accounts: [{ providerId: 'credential' }] }, 'delete')?.rows?.[0];
   assert.equal(withPassword?.starts_open, true);
