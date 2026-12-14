@@ -1,0 +1,15 @@
+{
+  "what_this_does": "Read the current canonical recipe and validate its complete guarded in-memory correction; no workflow, task or account write.",
+  "steps": [
+    {
+      "id": "validate-current-canonical-and-correction",
+      "run": [
+        "node",
+        "tools/workflows/checks/check-reference-template-canonical-graph.mjs",
+        "{commit}",
+        "{out}/reference-template-canonical-graph.json"
+      ],
+      "seconds": 600
+    }
+  ]
+}
