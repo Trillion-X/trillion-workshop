@@ -49,3 +49,17 @@ test('a workflow_recipes change wakes neither narrowed wake', () => {
     assert.ok(!hears(wake(id), 'something-changed', 'run', change('workflow_recipes')), `${id} heard a workflow_recipes change`);
   }
 });
+
+// A router run that fails runs again with the same range (the wake engine's `retry`, trillion-x tools/wake rules.rs Retry):
+// the waiter keeps its place once the engine takes the range, so a failed run that settled once lost the range for good.
+// Dec 14 2026, 06:28 to 06:39 UTC: three kills on the Elestio computer took the router runs for two ranges of one pursuit
+// database (103 changes) and no workflow they chose ever started. The router asks for nothing until its run settles, so a
+// second attempt cannot start a choice twice. The engine's rule for an attempt: attempts >= 1, factor >= 1, most_ms >= first_ms.
+test('the known bad: a failed router run is run again, within the engine rule for retry', () => {
+  const retry = wake('a-row-changed').retry;
+  assert.ok(retry, 'a-row-changed declares no retry, so a router run that failed loses its range');
+  assert.ok(Number.isInteger(retry.attempts) && retry.attempts > 1);
+  assert.ok(Number.isInteger(retry.first_ms) && retry.first_ms > 0);
+  assert.ok((retry.factor ?? 2) >= 1 && (retry.most_ms ?? retry.first_ms) >= retry.first_ms);
+  assert.deepEqual(Object.keys(retry).filter((key) => !['attempts', 'first_ms', 'factor', 'most_ms'].includes(key)), []);
+});
