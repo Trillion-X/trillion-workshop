@@ -164,6 +164,8 @@ function conditionalEdge(node, key) {
     ((node.type === 'IfStatement' || node.type === 'ConditionalExpression') &&
       (key === 'consequent' || key === 'alternate')) ||
     (node.type === 'LogicalExpression' && key === 'right') ||
+    // Destructuring defaults run only when the input value is undefined.
+    (node.type === 'AssignmentPattern' && key === 'right') ||
     (node.type === 'AssignmentExpression' && ['&&=', '||=', '??='].includes(node.operator) && key === 'right') ||
     // A prior matching case skips later case expressions; a break in a do-while
     // body can skip its condition. Preserve those references for actual execution.
