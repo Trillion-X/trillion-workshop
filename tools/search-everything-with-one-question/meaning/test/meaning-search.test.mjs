@@ -373,6 +373,22 @@ test('make_picture_vector_set keeps one frame every two seconds with its time, g
   const made = JSON.parse(readFileSync(join(out, 'vector-set.json'), 'utf8'));
   assert.deepEqual(made.vector_set, { items: { file: join(out, 'frames.jsonl') }, vectors: { file: join(out, 'frames.npy') }, points_to: { file: 'path', start: 't' } });
   assert.equal(made.frames, 6);
+  assert.match(helper('build', videos, out).stderr, /Incompatible vector set/);
+  const recipe = JSON.parse(readFileSync(join(out, 'recipe.json'), 'utf8'));
+  writeFileSync(join(out, 'recipe.json'), JSON.stringify({ ...recipe, model: 'other model' }));
+  assert.match(helper('build', videos, out, ...proxy).stderr, /Incompatible vector set/);
+  writeFileSync(join(out, 'recipe.json'), JSON.stringify(recipe));
+  const saved = readFileSync(join(out, 'frames.jsonl'), 'utf8');
+  writeFileSync(join(out, 'frames.jsonl.tmp'), saved);
+  writeFileSync(join(out, 'frames.jsonl'), '');
+  writeFileSync(join(out, 'publishing'), '');
+  writeFileSync(join(out, 'done.json'), '[]');
+  assert.equal(JSON.parse(helper('build', videos, out, ...proxy).stdout).result.added, 0);
+  assert.equal(readFileSync(join(out, 'frames.jsonl'), 'utf8'), saved);
+  const builder = fileURLToPath(new URL('../do-work/make_picture_vector_set.py', import.meta.url));
+  const output = spawnSync('python3', [builder, '--emit-frames', '--out', out], { encoding: 'utf8' });
+  assert.equal(output.status, 0, output.stderr);
+  assert.deepEqual(output.stdout.trim().split('\n').map(line => JSON.parse(line).t), [0, 2, 0, 2, 4, 0]);
 });
 
 test('a set the builder made is searched by the seam as it is, and a spread gives each red take once', { skip: buildSkip }, async () => {
