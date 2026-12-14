@@ -121,10 +121,11 @@ export async function keepRepairOwner({ commit, owners }) {
   assert.ok(Number.isFinite(Date.parse(actor?.live?.seen_at)) && actor?.live?.minutes > 0);
 
   if (!beforeTask) {
+    // Match the existing CLI give-a-task contract. A new task's expected:null is the absence guard: the
+    // original SQL owner inserts ON CONFLICT DO NOTHING. Existing-row guards/history belong to the later
+    // moveStoredTask claim; attaching them to this insert is correctly refused by recordsInTables.
     const created = await transport.runTaskMove(resource, { tool: 'tool:give-a-task', input: taskInput,
-      key: `${TASK_KEY}:give`, read: { ids: [{ type: 'user', id: ACTOR }, { type: 'calendar-task', id: TASK_ID }] },
-      guards: [{ id: ACTOR, type: 'user', value: actor }],
-      history: { by: ACTOR, kind: 'made', request_key: `${TASK_KEY}:give`, tool: 'tool:give-a-task' } });
+      key: `${TASK_KEY}:give`, read: { ids: [{ type: 'user', id: ACTOR }, { type: 'calendar-task', id: TASK_ID }] } });
     if (!created.kept) throw new Error('The task creation was not confirmed; no claim was asserted.');
   }
   const createdTask = await resource('@own-records', 'records:read', { id: TASK_ID });

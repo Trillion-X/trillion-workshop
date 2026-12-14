@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ACTOR, CLAIM_KEY, TASK_ID, TASK_KEY, currentClaim, keepRepairOwner, taskInput } from '../checks/keep-reference-template-repair-owner.mjs';
+import { recordsInTables, runTaskMove } from '../../plan-tasks-and-todo-lists/run-a-task-move.mjs';
+import { giveATask } from '../../plan-tasks-and-todo-lists/task-moves.mjs';
 
 const commit = 'a'.repeat(40);
 const takenAt = '2026-12-14T17:00:00.000Z';
@@ -35,7 +37,8 @@ function fixture({ actor = null, original = null, badClaim = false, corruptReadb
       assert.equal(given.tool, 'tool:give-a-task');
       assert.equal(given.key, `${TASK_KEY}:give`);
       assert.deepEqual(given.input, taskInput);
-      assert.deepEqual(given.guards, [{ id: ACTOR, type: 'user', value: records.get(ACTOR) }]);
+      assert.equal(given.guards, undefined, 'New tasks use the original absence-conditioned insert contract.');
+      assert.equal(given.history, undefined, 'Guarded claim history belongs to moveStoredTask, after the task exists.');
       writes.push({ owner: 'runTaskMove', id: TASK_ID });
       records.set(TASK_ID, task());
       return { kept: true };
@@ -55,6 +58,60 @@ function fixture({ actor = null, original = null, badClaim = false, corruptReadb
   };
   return owners;
 }
+
+// Exercise the real creation stack rather than a runTaskMove mock. Only the SQL server is a stand-in: it
+// implements the unique-key outcome that the actual owner asks for, including a concurrent insert losing.
+function actualCreation(owners, { insertedMeanwhile = null } = {}) {
+  const read = owners.resource;
+  let proposal;
+  const writes = [];
+  const tableOwner = recordsInTables(async (sql, params) => {
+    assert.match(sql, /^insert into calendar_tasks /);
+    assert.match(sql, /on conflict \(id\) do nothing returning id$/);
+    assert.equal(params[0], TASK_ID);
+    assert.equal(proposal?.id, TASK_ID);
+    assert.equal(proposal.expected, null);
+    writes.push({ sql, params });
+    if (insertedMeanwhile) owners.records.set(TASK_ID, clone(insertedMeanwhile));
+    if (owners.records.has(TASK_ID)) return [];
+    owners.records.set(TASK_ID, clone(proposal.value));
+    return [{ id: TASK_ID }];
+  });
+  const resource = async (address, method, input, key) => {
+    if (address === '@own-records' && method === 'records:read') return read(address, method, input, key);
+    if (address === '@own-records' && method === 'records:write') return tableOwner(address, method, input, key);
+    assert.equal(address, '@tools');
+    assert.equal(method, 'tools:run');
+    assert.equal(input.tool, 'tool:give-a-task');
+    assert.equal(key, `${TASK_KEY}:give`);
+    const result = await giveATask({ input: input.input, task: { request_key: key } });
+    proposal = result.keep?.[0];
+    return { result };
+  };
+  owners.resource = resource;
+  owners.transport = { runTaskMove };
+  return writes;
+}
+
+test('the real give, transport and SQL owner accept creation through the original absence guard', async () => {
+  const owners = fixture();
+  const writes = actualCreation(owners);
+  const result = await keepRepairOwner({ commit, owners });
+  assert.equal(writes.length, 1);
+  assert.equal(result.task_contract_verified, true);
+  assert.equal(result.request_candidate.task_id, TASK_ID);
+  assert.equal(result.request_candidate.claim_key, `${CLAIM_KEY}:take:${TASK_ID}`);
+});
+
+test('a concurrent insert loses through the real unique-key owner and never claims or overwrites its task', async () => {
+  const owners = fixture();
+  const other = { ...task(), outcome: 'Another request won this key.' };
+  const writes = actualCreation(owners, { insertedMeanwhile: other });
+  await assert.rejects(keepRepairOwner({ commit, owners }), /task creation was not confirmed/);
+  assert.equal(writes.length, 1);
+  assert.deepEqual(owners.records.get(TASK_ID), other);
+  assert.equal(owners.writes.some(row => row.owner === 'moveStoredTask'), false);
+});
 
 test('the scoped production adapter registers and claims through the existing owners and returns the observed claim', async () => {
   const owners = fixture();

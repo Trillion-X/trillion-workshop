@@ -31,7 +31,7 @@ Each tool is one folder: its code, the rows that tell Trillion what it does and 
 ## The tools
 
 <!-- tool-catalogue:start -->
-Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `node test-helpers/write-tool-catalogue.mjs`; do not edit it by hand. 1239 tools in 427 folders. A tool's job, inputs, outputs and sample run are in its row. `test/tool-catalogue-is-current.test.mjs` fails when this table is stale.
+Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `node test-helpers/write-tool-catalogue.mjs`; do not edit it by hand. 1243 tools in 427 folders. A tool's job, inputs, outputs and sample run are in its row. `test/tool-catalogue-is-current.test.mjs` fails when this table is stale.
 
 | Folder | Tools |
 |---|---|
@@ -154,7 +154,7 @@ Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `no
 | `field-values` | `tool:plan-a-column-fill`, `tool:set-fields-by-rules`, `tool:settle-field-values` |
 | `file-spoken-moments-into-topic-buckets` | `tool:file-spoken-moments-into-topic-buckets` |
 | `fill-a-list-from-a-feed` | `tool:fill-a-list-from-a-feed` |
-| `fill-a-template-without-changing-its-words` | `tool:check-words-against-a-word-template`, `tool:fill-a-word-template`, `tool:make-a-word-template`, `tool:make-spoken-line-candidates-one-slot-at-a-time`, `tool:re-time-events-tied-to-words`, `tool:write-a-word-template-from-the-words-i-keep-and-the-slots` |
+| `fill-a-template-without-changing-its-words` | `tool:check-a-script-keeps-its-word-template`, `tool:check-words-against-a-word-template`, `tool:fill-a-word-template`, `tool:make-a-word-template`, `tool:make-spoken-line-candidates-one-slot-at-a-time`, `tool:re-time-events-tied-to-words`, `tool:write-a-word-template-from-the-words-i-keep-and-the-slots` |
 | `find-a-spoken-passage-in-word-times` | `tool:find-a-spoken-passage-in-word-times` |
 | `find-files-in-an-index` | `tool:find-files-in-an-index` |
 | `find-media-for-a-description` | `tool:find-media-for-a-description` |
@@ -274,7 +274,7 @@ Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `no
 | `open-a-meeting-link` | `tool:open-meeting-link`, `tool:read-meeting-link` |
 | `open-a-prompt-in-a-local-ai-app` | `tool:open-in-ai` |
 | `opponent-game-plan` | `tool:prepare-a-match-plan`, `tool:scout-an-opponent` |
-| `page-critic` | `tool:ask-the-design-judges-about-a-page`, `tool:critique-a-public-page`, `tool:keep-page-words` |
+| `page-critic` | `tool:ask-the-design-judges-about-a-page`, `tool:check-the-work-place-of-a-kept-thing`, `tool:critique-a-public-page`, `tool:keep-page-words` |
 | `paid-access` | `tool:check-a-buyer-may-open`, `tool:give-a-buyer-a-paid-file-link`, `tool:open-a-paid-file-for-a-buyer`, `tool:seal-a-paid-file`, `tool:see-who-holds-paid-access` |
 | `pair-unknown-senders` | `tool:approve-a-pairing-code`, `tool:list-paired-senders`, `tool:pair-an-unknown-sender`, `tool:unpair-a-sender` |
 | `person-list` | `tool:find-people`, `tool:rank-people-by-activity` |
@@ -364,7 +364,7 @@ Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `no
 | `screen-look` | `tool:read-the-workspace-look`, `tool:screen-look` |
 | `screen-looks` | `tool:read-current-worn-look`, `tool:resolve-a-look` |
 | `screens` | `tool:screens` |
-| `search-everything-with-one-question` | `tool:answer-the-search-page-route`, `tool:make-a-picture-vector-set-of-my-videos`, `tool:make-a-vector-set-from-picture-vectors-my-apps-kept`, `tool:search-everything-in-a-small-container`, `tool:search-everything-with-one-question`, `tool:search-one-of-my-lists` |
+| `search-everything-with-one-question` | `tool:answer-the-search-page-route`, `tool:maintain-picture-vectors`, `tool:make-a-picture-vector-set-of-my-videos`, `tool:make-a-vector-set-from-picture-vectors-my-apps-kept`, `tool:search-everything-in-a-small-container`, `tool:search-everything-with-one-question`, `tool:search-one-of-my-lists` |
 | `see-a-pursuit-through-the-lens` | `tool:see-a-pursuit-through-the-lens` |
 | `see-and-limit-what-each-ai-can-reach` | `tool:read-ai-apps` |
 | `see-what-is-being-worked-on` | `tool:join-what-is-being-worked-on-into-a-tree`, `tool:serve-the-task-pages` |
