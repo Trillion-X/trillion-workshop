@@ -5,7 +5,8 @@ import { join } from 'node:path';
 import { existsSync } from 'node:fs';
 const { HOST_BUILD: out, HOST_TABS: tabs } = process.env;
 test('owned screens open in arrangement tabs and restore query selection', {skip:!out || !tabs}, async t=>{
-  const browser=await launchChromium({headless:true});
+  const audio=process.env.PROMPT_AUDIO;
+  const browser=await launchChromium({headless:true,args:audio?['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--use-file-for-fake-audio-capture='+audio]:[]});
   t.after(()=>browser.close());
   const page=await browser.newPage({hasTouch:true,viewport:{width:1190,height:760}});
   page.setDefaultTimeout(5000);
@@ -13,7 +14,9 @@ test('owned screens open in arrangement tabs and restore query selection', {skip
   page.on('pageerror',e=>errors.push(e.stack?.slice(0,420)));
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,190))});
   await page.route('**/*',route=>{
-    const path=new URL(route.request().url()).pathname;
+    const {hostname,pathname:path}=new URL(route.request().url());
+    if(audio&&['cdn.jsdelivr.net','ccoreilly.github.io'].includes(hostname))return route.continue();
+    if(path.endsWith('/stages.css'))errors.push(path);
     if(path.startsWith('/api/auth/'))return route.fulfill({json:path.endsWith('/get-session')?{user:{id:'test',name:'Sample',email:'test@example.com',emailVerified:true}}:[]});
     if(path==='/_screens/video/stages.json')return route.fulfill({json:{changes:[],tasks:[],statuses:[],shows:[]}});
     if(path==='/_screens/video/home.json')return route.fulfill({json:{pieces:[{piece:'demo',name:'Example',head:'1f:'+'a'.repeat(64),stage:'working'}]}});
@@ -56,18 +59,24 @@ test('owned screens open in arrangement tabs and restore query selection', {skip
     await page.locator('#pace').click();
     await page.locator('#prompt-words .section').first().click();
     await page.locator('#cancel').click();
-    await page.addInitScript(()=>{
-      window.SpeechRecognition=class {
-        start(){window.fakeMic=this;this.onstart()}
-        abort(){window.fakeMic=null}
-      };
+    assert.equal(await page.locator('#prompt details, #prompt input[type=checkbox]').count(),0);
+    await page.locator('#restart').click();
+    await page.setViewportSize({width:1190,height:760});
+    await page.screenshot({path:join(out,'desktop.png')});
+    await page.setViewportSize({width:390,height:844});
+    if(!audio)await page.addInitScript(()=>{
+      navigator.mediaDevices.getUserMedia=async()=>{throw new DOMException('denied','NotAllowedError')};
     });
     await page.reload();
     await page.locator('#speak').click({timeout:4000});
-    await page.evaluate(()=>window.fakeMic.onresult({results:[Object.assign([{transcript:'say this'}],{isFinal:true})]}));
-    assert.equal(await page.locator('#prompt-words .said').count(),2);
-    assert.match(await page.locator('#notice').innerText(),/Pause/);
-    await page.locator('#speak').click();
+    if(audio){
+      await page.locator('#prompt-words .said').nth(1).waitFor({timeout:90000});
+      assert.match(await page.locator('#notice').innerText(),/Pause/);
+      await page.screenshot({path:join(out,'listening.png')});
+      await page.locator('#speak').click();
+    }else{
+      await page.getByText(/Allow microphone access/).waitFor();
+    }
     await page.locator('#settings').click();
     await page.locator('#size').fill('42');
     assert.equal(await page.locator('#prompt-words').evaluate(n=>getComputedStyle(n).fontSize),'42px');

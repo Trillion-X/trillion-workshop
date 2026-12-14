@@ -114,40 +114,35 @@
   #prompt-words { align-self: center; justify-self: center; max-width: 24ch; margin: 0; font-size: clamp(34px, 7.5vw, 104px); line-height: 1.22; font-weight: 600; letter-spacing: -.01em; overflow-wrap: anywhere; }
   #prompt-words p { margin: 0 0 .55em; }
   #prompt[data-mirrored="true"] #prompt-words { transform: scaleX(-1); }
-  #prompt .done-row { display: flex; justify-content: center; padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); }
-  #recorded { width: 72px; height: 72px; background: var(--panel); }
-  #recorded .icon { width: 34px; height: 34px; }
-  #recorded .busy, #recorded .failed, #recorded[data-state="busy"] .mark, #recorded[data-state="failed"] .mark { display: none; }
-  #recorded[data-state="busy"] .busy, #recorded[data-state="failed"] .failed { display: block; }
   #full:has(#media-status:not([hidden])) .bar, #full:has(#media-status:not([hidden])) #viewport {display:none}
   #media-status {padding:16px 0;color:var(--text-secondary)}
   #full:has(#retry-player:not([hidden])) #media-status {font-size:0}
   #full:has(#retry-player:not([hidden])) #media-status:after {content:"Video unavailable. Tap retry above.";font-size:15px}
-  #making summary,#source summary{cursor:pointer;padding:10px 0;font-weight:600}
+  #making summary{cursor:pointer;padding:10px 0;font-weight:600}
   #making {border-top:1px solid var(--line);min-width:0;overflow-wrap:anywhere}
-  #prompt {height:100dvh;min-height:0;grid-template-rows:auto auto minmax(0,1fr) auto;gap:5px;padding:6px 12px 10px;position:relative}
-  #prompt .done-row {position:absolute;top:6px;left:10px;padding:0}
-  #prompt #recorded{width:38px;height:38px}
-  #recorded .icon{width:22px;height:22px}
-  #source{font-size:14px;max-height:26dvh;overflow:auto;border-bottom:1px solid var(--line)}
-  #source:not([open]) summary {white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+  #prompt {height:100dvh;min-height:0;grid-template-rows:auto minmax(0,1fr) auto;gap:5px;padding:6px 12px 10px;position:relative}
+  #source{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;margin:6px auto;width:min(100%,700px);gap:10px}
+  #subject{font:600 clamp(18px,3vw,24px)/1.2 var(--font-display,Recoleta),serif;text-align:center;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
   #context{color:var(--text-secondary);padding-bottom:10px;white-space:pre-line;overflow-wrap:anywhere}
   #reading{min-height:0;overflow:auto;overscroll-behavior:contain;scroll-padding-block:20%;padding:8px 2px}
   #prompt-words{margin:auto;font-size:var(--reading-size,32px);padding-bottom:35%;max-width:29ch;line-height:1.3}
   #prompt-words p {margin:0 0 .85em;white-space:pre-wrap}
-  #prompt-words span{opacity:.49;cursor:pointer}
-  #prompt-words .said{opacity:1}
-  #prompt-words .now{opacity:1;text-decoration:underline var(--accent) .085em;text-underline-offset:.13em}
+  #prompt-words p span{opacity:.49;cursor:pointer}
+  #prompt-words p .said{opacity:1}
+  #prompt-words p .now{opacity:1;text-decoration:underline var(--accent) .085em;text-underline-offset:.13em}
   #prompt-words strong{color:var(--accent);font-weight:800}
   #prompt .cue-line,#prompt .section{display:block;font:600 14px/1.4 var(--font-primary,system-ui);margin:8px 0;overflow-wrap:anywhere}
   #prompt .section{border:0;background:none;padding:5px 0;color:var(--section);text-align:left;cursor:pointer}
   #prompt .cue-line{color:var(--accent);letter-spacing:.015em}
-  #transport{border-top:1px solid var(--line);padding-top:6px}
-  #transport .controls{justify-content:center;gap:6px}
-  #transport button,#line-form button{border:1px solid var(--line);background:var(--panel);color:var(--ink);font:600 15px var(--font-primary,system-ui);min-width:42px;min-height:42px;padding:0 10px;border-radius:12px;cursor:pointer}
-  #transport #speak,#transport button[aria-pressed="true"],#line-form #save{border-color:var(--accent);color:var(--accent)}
+  #transport{container-type:inline-size;padding:6px 0 calc(6px + env(safe-area-inset-bottom));width:min(100%,560px);margin:auto}
+  #transport .controls{justify-content:center;align-items:center;gap:5px;flex-wrap:wrap}
+  #prompt button{min-height:44px;min-width:44px}
+  #prompt button[aria-pressed=true] svg{display:none}
+  #prompt .section{height:auto;white-space:normal;overflow-wrap:anywhere;justify-content:flex-start}
+  #prompt button:empty:after{content:attr(aria-label)}
+  @container (max-width:285px){#transport .controls :is(#speak,#pace) svg{display:none}}
   #notice,#edit-result{display:block;text-align:center;font-size:13px;margin-bottom:6px}
-  #options{max-height:24dvh;overflow:auto}
+  #options{max-height:32dvh;overflow:auto}
   #options label,#line-form label{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:10px 0;font-size:14px}
   #options input{width:42%;accent-color:var(--accent)}
   #edit-line{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:16px;width:min(94vw,480px);max-height:86dvh}
@@ -214,27 +209,30 @@
   </details>
 </main>
 <main id="prompt" data-screen="app" data-mirrored="false" hidden>
-  <h1 class="unseen">What to say next</h1>
-  <div class="controls">
-    <button id="prompt-mirror" class="act" type="button" aria-label="Mirror the words for a teleprompter" aria-pressed="false"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M12 3v18M8 7l-4 5 4 5M16 7l4 5-4 5"/></svg></button>
-    <button id="prompt-back" class="act" type="button" aria-label="The prompt before"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-    <button id="prompt-next" class="act" type="button" aria-label="The next prompt"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
-  </div>
-  <details id="source"><summary id="subject">Script</summary><div id="context"></div></details>
+  <header id="source">
+    <button id="prompt-back" type="button" data-icon="ChevronLeft" aria-label="Previous script"></button>
+    <h1 id="subject">Script</h1>
+    <button id="prompt-next" type="button" data-icon="ChevronRight" aria-label="Next script"></button>
+  </header>
   <div id="reading"><div id="prompt-words"></div></div>
   <div id="transport">
     <output id="notice" aria-live="polite"></output>
     <div class="controls">
-      <button type="button" id="speak">Listen</button>
-      <button type="button" id="pace">Play</button>
-      <button type="button" id="restart" aria-label="Restart script">↺</button>
-      <button type="button" id="settings" aria-label="Reading settings" aria-expanded="false">Aa</button>
+      <button type="button" id="restart" data-icon="RotateCcw" aria-label="Restart script"></button>
+      <button type="button" id="speak" data-icon="Mic">Listen</button>
+      <button type="button" id="pace" data-icon="Play">Play</button>
+      <button type="button" id="settings" data-icon="SlidersHorizontal" aria-label="Reading settings" aria-expanded="false"></button>
     </div>
     <div id="options" hidden>
       <label>Text size <input type="range" id="size" min="18" max="86"></label>
       <label><span id="rate-name">Words per minute</span><input type="range" id="rate" min="60" max="300" step="5"></label>
       <label>Outline <select id="depth"></select></label>
-      <label>Suggest delivery cues <input type="checkbox" id="suggest"></label>
+      <label>Delivery cues <select id="suggest"><option value="on">Include suggestions</option><option value="off">Script only</option></select></label>
+      <div id="context"></div>
+      <div class="controls">
+        <button id="prompt-mirror" type="button">Mirror text</button>
+        <button id="recorded" type="button">Mark recorded</button>
+      </div>
     </div>
   </div>
   <dialog id="edit-line">
@@ -249,13 +247,7 @@
       <div class="controls"><button type="button" id="cancel">Cancel</button><button id="save">Save</button></div>
     </form>
   </dialog>
-  <div class="done-row">
-    <button id="recorded" class="act" type="button" data-state="ready" aria-label="I recorded this">
-      <svg viewBox="0 0 24 24" class="icon mark" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
-      <svg viewBox="0 0 24 24" class="icon busy" aria-hidden="true"><path d="M12 4a8 8 0 1 0 8 8"/></svg>
-      <svg viewBox="0 0 24 24" class="icon failed" aria-hidden="true"><path d="M12 7v6m0 4h.01M4 12a8 8 0 1 0 16 0 8 8 0 1 0-16 0"/></svg>
-    </button>
-  </div>
+
 </main>
 <template id="tile">
   <li class="piece">
@@ -875,13 +867,14 @@ async function prompt() {
   rate.oninput=()=>{$('rate-name').textContent=rate.value+' words/min';localStorage.setItem('reading-rate',rate.value)};
   size.oninput(); rate.oninput();
   $('settings').onclick=()=>{const box=$('options');box.hidden=!box.hidden;$('settings').setAttribute('aria-expanded',String(!box.hidden))};
+  const caption=(b,text)=>(b.querySelector('[data-caption]')||b).textContent=text;
   function halt(message='Paused'){
     clearTimeout(timer);
     mode=''; resting=false;
     const old=recognizer;
     recognizer=null;
     old?.abort();
-    listen.textContent='Listen';play.textContent='Play';
+    caption(listen,'Listen');caption(play,'Play');
     for(const b of [listen,play])b.setAttribute('aria-pressed','false');
     say(message);
   }
@@ -926,10 +919,23 @@ async function prompt() {
     paint();
     mode=which;
     const button=mode==='listen'?listen:play;
-    button.textContent='Pause';button.setAttribute('aria-pressed','true');
+    caption(button,'Pause');button.setAttribute('aria-pressed','true');
     if(mode==='pace'){
       say(rate.value+' words/min');
       timer=setTimeout(()=>advance(cursor+1),60000/Number(rate.value));return;
+    }
+    let base=cursor;
+    const follow=(text,final)=>{
+      if(mode!=='listen')return;
+      if(!resting){
+        const heard=text.toLowerCase().replace(/[’']/g,'').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+        advance(window.matchWords({words:tokens},cursor,base,heard));
+      }
+      if(final)base=cursor;
+    };
+    if(window.localListener&&window.matchWords){
+      recognizer=window.localListener(say,follow,halt);
+      return;
     }
     if(!speech || !window.matchWords){halt('Voice following unavailable here. Use Play.');return}
     try{
@@ -937,16 +943,13 @@ async function prompt() {
       mic.continuous=true;mic.interimResults=true;mic.lang='en-US';
       say('Waiting for microphone…');
       mic.onstart=()=>{if(mic===recognizer)say('Listening')};
-      let base=cursor, first=0;
+      let first=0;
       mic.onresult=e=>{
         if(mic!==recognizer)return;
         for(let i=first;i<e.results.length;i++){
           const result=e.results[i];
-          if(!resting){
-            const heard=result[0].transcript.toLowerCase().replace(/[’']/g,'').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-            advance(window.matchWords({words:tokens},cursor,base,heard));
-          }
-          if(result.isFinal){first=i+1;base=cursor}
+          follow(result[0].transcript,result.isFinal);
+          if(result.isFinal)first=i+1;
         }
       };
       mic.onerror=e=>{if(mic===recognizer)halt(e.error==='not-allowed'?'Allow microphone access or use Play.':'Listening stopped. Try again or use Play.')};
@@ -994,11 +997,11 @@ async function prompt() {
   };
 
   const suggest=$('suggest');
-  suggest.checked=localStorage.getItem('reading-suggestions')!=='off';
-  suggest.onchange=()=>{localStorage.setItem('reading-suggestions',suggest.checked?'on':'off');show()};
+  suggest.value=localStorage.getItem('reading-suggestions')||'on';
+  suggest.onchange=()=>{localStorage.setItem('reading-suggestions',suggest.value==='on'?'on':'off');show()};
   // Suggestions belong to the reading view. Saving another field never commits them as the author's words.
   const readingCue=s=>{
-    if(!suggest.checked || s.edited_at || s.delivery || s.pause_seconds!=null)return {};
+    if(suggest.value!=='on' || s.edited_at || s.delivery || s.pause_seconds!=null)return {};
     const opening=/^(?:hook|rehook|opening-question)(?:-|$)/.test(s.id);
     const question=s.spoken.endsWith('?');
     if(!opening&&!question)return {};
@@ -1011,8 +1014,9 @@ async function prompt() {
     for(const id of ['recorded','speak','pace','restart'])$(id).disabled=!p;
     for(const id of ['prompt-back','prompt-next'])$(id).disabled=prompts.length<2;
     done.dataset.state='ready';
-    $('source').open=false;
-    $('subject').textContent=p?(at+1)+' / '+prompts.length+' · '+(p.topic||p.title||'Script').replace(/^Script:\s*/i,''):'No scripts ready';
+    caption(done,'Mark recorded');
+
+    $('subject').textContent=p?(p.topic||p.title||'Script').replace(/^Script:\s*/i,''):'No scripts ready';
     $('context').textContent='';
     if(!p){say('No spoken lines are waiting.');return}
     const lines=parts(p);
@@ -1034,13 +1038,13 @@ async function prompt() {
     $('context').textContent=[p.review||'Draft',p.pillar,describe(p.teaching),p.structure?'Hook · '+describe(p.structure):'',
       [...new Set(lines.map(s=>trail(s)[0]))].join(' → '),
       p.idea?'Source · '+(p.topic||p.idea):p.about||'No linked idea',
-      suggest.checked?'Suggested emphasis and pauses are on. Change them in Aa.':''].filter(Boolean).join('\n').replace(/:\s+/g,' — ');
+      suggest.value==='on'?'Suggested emphasis and pauses are on. ':''].filter(Boolean).join('\n').replace(/:\s+/g,' — ');
     for(const s of lines){
       const path=trail(s),label=path.at(-1);
       const hue=Array.from(label).reduce((sum,c)=>(sum*31+c.codePointAt(0))%360,0);
       const channel=n=>{const k=(n+hue/30)%12;return Math.round(255*(.365-.19*Math.max(-1,Math.min(k-3,9-k,1)))).toString(16).padStart(2,'0')};
       const color=/^#[a-f0-9]{6}$/i.test(s.color)?s.color:'#'+[0,8,4].map(channel).join('');
-      const section=el('button',(depth.selectedIndex?path.slice(0,depth.selectedIndex):path).join(' › ')+'  ✎','section');
+      const section=el('button',(depth.selectedIndex?path.slice(0,depth.selectedIndex):path).join(' › '),'section '+(window.sectionClass||''));
       section.style.setProperty('--section',color);
       section.onclick=()=>edit(s,label,color);
       section.disabled=!p.revision||!s.id;
@@ -1070,18 +1074,18 @@ async function prompt() {
   depth.onchange=()=>show();
   const step=delta=>{if(prompts.length&&!pending){at=(at+delta+prompts.length)%prompts.length;show()}};
   $('prompt-back').onclick=()=>step(-1);$('prompt-next').onclick=()=>step(1);
-  const flip=on=>{view.dataset.mirrored=String(on);mirror.setAttribute('aria-pressed',String(on));localStorage.setItem('prompt-mirrored',String(on))};
+  const flip=on=>{view.dataset.mirrored=String(on);caption(mirror,on?'Unmirror text':'Mirror text');localStorage.setItem('prompt-mirrored',String(on))};
   flip(localStorage.getItem('prompt-mirrored')==='true');
   mirror.onclick=()=>flip(view.dataset.mirrored!=='true');
   done.onclick=async()=>{
     const p=prompts[at];
     if(!p||pending)return;
-    halt('Saving…');pending=true;done.dataset.state='busy';
+    halt('Saving…');pending=true;done.dataset.state='busy';caption(done,'Saving…');
     try{
       const r=await fetch('prompts/recorded',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:p.id})});
       if(!r.ok)throw Error();
       prompts.splice(at,1);at=Math.max(0,Math.min(at,prompts.length-1));show();
-    }catch{done.dataset.state='failed';say('Could not mark recorded. Try again.')}
+    }catch{done.dataset.state='failed';caption(done,'Try again');say('Could not mark recorded. Try again.')}
     finally{pending=false}
   };
   addEventListener('keydown',e=>{
