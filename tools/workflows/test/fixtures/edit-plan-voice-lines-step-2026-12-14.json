@@ -1,0 +1,7 @@
+{
+ "name": "sh",
+ "argv": [
+  "-c",
+  "exec node \"$WF_WORKSHOP_PLACE/tools/workflows/do-work/edit-narration-lines.mjs\" prepare \"$WF_WORKSHOP_PLACE/tools/run-sql-in-my-database/do-work/sql-reader.mjs\""
+ ]
+}
