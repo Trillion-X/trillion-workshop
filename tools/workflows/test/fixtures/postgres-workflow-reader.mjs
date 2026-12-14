@@ -9,7 +9,7 @@ const SQL_TOOL = 'tool:run-sql-in-my-database';
 // reader's id as kept_in when the row holds a runnable definition: the chooser judges every change of the run against them.
 const LIST = String.raw`SELECT r.recipe AS id, jsonb_strip_nulls(jsonb_build_object('recipe', r.recipe,
   'fires_when', (SELECT jsonb_agg(jsonb_strip_nulls(jsonb_build_object('label', c -> 'label', 'condition', c -> 'condition', 'made_by', c -> 'made_by',
-      'state', c -> 'state', 'weight', c -> 'weight', 'input', c -> 'input')) ORDER BY n)
+      'state', c -> 'state', 'weight', c -> 'weight', 'input', c -> 'input', 'fold', c -> 'fold')) ORDER BY n)
     FROM jsonb_array_elements(r.fires_when) WITH ORDINALITY e(c, n)),
   'kept_in', CASE WHEN jsonb_typeof(r.definition) = 'object' THEN $1::text END)) AS value
 FROM workflow_recipes r WHERE jsonb_typeof(r.fires_when) = 'array' AND jsonb_array_length(r.fires_when) > 0 ORDER BY r.recipe`;

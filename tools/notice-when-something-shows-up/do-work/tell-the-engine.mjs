@@ -185,12 +185,48 @@ export function notStartedWhy(answer) {
   return `${answer.not_heard?.why ?? 'not kept'}${wakes.length ? `: ${wakes.join('; ')}` : ''}`;
 }
 
+/** The input's waiters by id, each id once, each `kept_as` a {wake, waiter} of two non-empty texts: a run that carries
+ *  many waiters finds each one's place, where and refusal by its id, so two of one id, or a kept_as that names no key,
+ *  are refused before anything is watched. */
+export function waitersById(waiters) {
+  const byId = new Map();
+  for (const waiter of Array.isArray(waiters) ? waiters : []) {
+    const id = waiter?.payload?.id ?? waiter?.id;
+    if (typeof id !== 'string' || id === '') continue;
+    if (byId.has(id)) throw new Error(`Two waiters of this run are named ${id}: each waiter of a run needs its own id.`);
+    const keptAs = waiter.payload?.kept_as ?? waiter.kept_as;
+    if (keptAs !== undefined && !(keptAs && typeof keptAs.wake === 'string' && keptAs.wake && typeof keptAs.waiter === 'string' && keptAs.waiter)) {
+      throw new Error(`Waiter ${id} names kept_as without both the wake and the waiter its place is kept under.`);
+    }
+    byId.set(id, { ...(waiter.payload ?? waiter), ...(keptAs ? { kept_as: keptAs } : {}) });
+  }
+  return byId;
+}
+
 /** The emitter's carrier over the engine's door: its waiter rows are `waiters`, each record it writes is told as a
  *  fact, and each waiter's last fact and state are kept in `places` (do-work/kept-places.mjs): the kept folder `keep`
  *  when the run names no places_in, else places_in's database, under keys that name `wake` (the wake that started the
- *  run, null for none). `keep` also holds each waiter's own folder (`folderFor`). */
+ *  run, null for none). `keep` also holds each waiter's own folder (`folderFor`).
+ *  One run carries any number of waiters, each over its own source (waitersWithTheirCredentials), so a computer's waiters
+ *  share one session instead of one each (Dec 14 2026, 12:40 AM CST on Elestio: 12 sessions of this program held 878 MB of
+ *  a 3.5 GiB engine that the kernel killed three times in eleven minutes, and each new pursuit database added ~73 MB). Two
+ *  waiter fields keep each waiter's place where it was kept when it ran alone:
+ *  - `kept_as: {wake, waiter}` names the wake and waiter ref its keys are made of (keptKeyOf), in place of this run's wake
+ *    and its own id, so a waiter moved here from a copy of its own keeps the same keys and goes on from its place;
+ *  - `placesByWaiter` (a Map of waiter id to a place store) holds the store of each waiter that keeps its place in the
+ *    database it watches (`keep_place_in_its_database`, opened by tell-the-engine.mjs with the waiter's own credential);
+ *    every other waiter keeps its place in `places`.
+ *  Waiter ids are unique in a run: each waiter's place, where and refusal are found by its id. */
 export function engineCarrier({ door, waiters, fetchImpl = fetch, say = line => console.log(line), startedAt = Date.now(), keep = null,
-  places = folderPlaces(keep), durableState = keep !== null, wake = null, parity = null, doorTimeoutMs = DOOR_CALL.timeout_ms }) {
+  places = folderPlaces(keep), placesByWaiter = new Map(), durableState = keep !== null, wake = null, parity = null, doorTimeoutMs = DOOR_CALL.timeout_ms }) {
+  const waiterByRef = waitersById(waiters);
+  /** The store a waiter's place is kept in: its own database's, else the run's. */
+  const storeOf = waiterRef => placesByWaiter.get(waiterRef) ?? places;
+  /** The wake and waiter ref a waiter's keys are made of: its kept_as, else this run's wake and its own id. */
+  const keyPartsOf = waiterRef => {
+    const keptAs = waiterByRef.get(waiterRef)?.kept_as;
+    return keptAs ? { wake: keptAs.wake, waiterRef: keptAs.waiter } : { wake, waiterRef };
+  };
   if (parity !== null && (typeof parity.capture !== 'string' || !/^[a-z0-9][a-z0-9._-]{0,127}$/.test(parity.capture)
       || !['old', 'shadow'].includes(parity.side))) {
     throw new Error('A watcher comparison needs a capture ID and an old or shadow side.');
@@ -211,7 +247,7 @@ export function engineCarrier({ door, waiters, fetchImpl = fetch, say = line => 
   /** Each waiter whose place another run took, as the refusal its writes got. */
   const takenFrom = new Map();
   /** What one waiter's last fact and state are kept under, and the key a wake's first read carries over from (keptKeyOf). */
-  const keyOf = (addressLabel, waiterRef) => keptKeyOf({ wake, waiterRef, addressLabel });
+  const keyOf = (addressLabel, waiterRef) => keptKeyOf({ ...keyPartsOf(waiterRef), addressLabel });
   /** The vault name each waiter's facts name as `where`, as its first read of its place said (`readCurrent`). */
   const whereOf = new Map();
   /** The place kept under `key.as`, read from the store once (a database store claims it for this run as it reads it). A
@@ -219,7 +255,7 @@ export function engineCarrier({ door, waiters, fetchImpl = fetch, say = line => 
   async function kept(key, waiterRef = null) {
     if (current.has(key.as)) return current.get(key.as);
     const where = whereOf.get(waiterRef ?? key.as) ?? null;
-    const read = await places.read(key.as, key.carriedFrom, {
+    const read = await storeOf(waiterRef).read(key.as, key.carriedFrom, {
       accepts: place => placeIsFrom(place, where),
       ignored: ({ keptAs, place }) => say(JSON.stringify({ place_ignored: key.as, found_under: keptAs, its_where: place?.payload?.where ?? null,
         waiter_where: where, why: 'a place read in another place is no place for this waiter' })),
@@ -231,7 +267,7 @@ export function engineCarrier({ door, waiters, fetchImpl = fetch, say = line => 
    *  place another run holds is said once, and its waiter tells nothing more (`writeRecord`). */
   async function remember(as, value, waiterRef, receipt) {
     try {
-      await places.write(as, value, parity?.durable ? { durable: true, receipt } : undefined);
+      await storeOf(waiterRef).write(as, value, parity?.durable ? { durable: true, receipt } : undefined);
     } catch (error) {
       if (error?.placeTaken && !takenFrom.has(waiterRef ?? as)) {
         takenFrom.set(waiterRef ?? as, error);
@@ -298,7 +334,7 @@ export function engineCarrier({ door, waiters, fetchImpl = fetch, say = line => 
       const { as } = key;
       // The place is claimed before anything is told, and a place another run took is told nothing more.
       const before = await kept(key, record.waiterRef);
-      const taken = places.taken(as);
+      const taken = storeOf(record.waiterRef).taken(as);
       if (taken) throw taken;
       const count = told.get(record.addressLabel) ?? 0;
       told.set(record.addressLabel, count + 1);
@@ -341,7 +377,8 @@ export function engineCarrier({ door, waiters, fetchImpl = fetch, say = line => 
      *  folder the waiter id alone names, when that is there); null without a kept folder. */
     folderFor(waiterRef) {
       if (keep === null || typeof waiterRef !== 'string' || waiterRef === '') return null;
-      const { as, carriedFrom } = keptKeyOf({ wake, addressLabel: waiterRef });
+      const parts = keyPartsOf(waiterRef);
+      const { as, carriedFrom } = keptKeyOf({ wake: parts.wake, addressLabel: parts.waiterRef });
       const folderOf = key => path.join(keep, 'waiter-folders', Buffer.from(key).toString('base64url'));
       const folder = folderOf(as);
       // Copied beside it, then renamed into place whole, so a run stopped while it copies leaves no half folder that a
@@ -360,8 +397,8 @@ export function engineCarrier({ door, waiters, fetchImpl = fetch, say = line => 
     },
     /** The refusal that took this waiter's place from this run (another run claimed it later), or null. */
     placeTaken(waiterRef) { return takenFrom.get(waiterRef) ?? null; },
-    /** Ends the run's hold on its place store (a database store's connection). */
-    async close() { await places.close(); },
+    /** Ends the run's hold on its place stores (a database store's connection). */
+    async close() { await Promise.all([places, ...placesByWaiter.values()].map(store => store.close())); },
   };
 }
 
@@ -388,6 +425,23 @@ export function waitersWithTheirCredentials(waiters, first = EACH_WAITER_FD) {
       ? { ...waiter, credential_fd: first + index } : waiter);
 }
 
+/** The place store of each waiter that keeps its place in the database it watches (`keep_place_in_its_database: true`),
+ *  by waiter id: that database's kept_waiter_places, opened with the waiter's own credential on its own descriptor
+ *  (waitersWithTheirCredentials), the store a copy of its own named with places_in when it ran alone. A waiter that asks
+ *  for it without a credential of its own is refused: it would keep its place in no database. */
+export async function waitersOwnPlaces(waiters, { keep = null, run, keptOn = hostname(), readCredential = fd => readGivenCredential({ credentialFd: fd }, fd), connect } = {}) {
+  const byWaiter = new Map();
+  for (const waiter of Array.isArray(waiters) ? waiters : []) {
+    if (waiter?.keep_place_in_its_database !== true) continue;
+    if (typeof waiter.credential_name !== 'string' || !Number.isInteger(waiter.credential_fd)) {
+      throw new Error(`Waiter ${waiter.id} keeps its place in its own database but names no credential_name of its own.`);
+    }
+    byWaiter.set(waiter.id, await placesFor({ placesIn: waiter.credential_name, keep, tool: THIS_TOOL, keptOn, run,
+      connection: readCredential(waiter.credential_fd), ...(connect ? { connect } : {}) }));
+  }
+  return byWaiter;
+}
+
 const startedAsProgram = (process.argv[1] && realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1]));
 if (startedAsProgram) {
   try {
@@ -401,10 +455,13 @@ if (startedAsProgram) {
     const startedAt = Date.now();
     const keep = keptFolderOf();
     const placesIn = typeof input.places_in === 'string' && input.places_in ? input.places_in : null;
-    const places = await placesFor({ placesIn, keep, tool: THIS_TOOL, keptOn: hostname(), run: `${hostname()}:${process.pid}:${startedAt}`,
+    const run = `${hostname()}:${process.pid}:${startedAt}`;
+    const places = await placesFor({ placesIn, keep, tool: THIS_TOOL, keptOn: hostname(), run,
       connection: placesIn === null ? null : placesConnection(placesIn) });
+    const placesByWaiter = await waitersOwnPlaces(waiters, { keep, run });
     // Its own lines are each fact told; with for_seconds the last line is the whole answer.
-    const carrier = engineCarrier({ door: readDoor(), waiters, keep, places, durableState: keep !== null || placesIn !== null, wake: wakeOf(), startedAt,
+    const carrier = engineCarrier({ door: readDoor(), waiters, keep, places, placesByWaiter, wake: wakeOf(), startedAt,
+      durableState: keep !== null || placesIn !== null || placesByWaiter.size > 0,
       parity: input.parity ?? null, say: line => process.stderr.write(`${line}\n`) });
     // The vault name the run reads its watched thing with; a fact may name it so a reader fetches what the fact cannot hold.
     const connection = typeof input.credential_name === 'string' && input.credential_name ? input.credential_name : null;
