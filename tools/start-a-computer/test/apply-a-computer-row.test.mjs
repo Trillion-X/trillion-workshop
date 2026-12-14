@@ -378,6 +378,39 @@ test('ancestry is read from the Workshop repository, fetching once a commit it d
   assert.equal(await isAncestor('f'.repeat(40), third), null);
 });
 
+test('a verified local main supplies exact archives offline despite edits, replacements and a busy cache', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'archive offline '));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const source = join(root, 'source'), cache = join(root, 'cache'), repository = 'file://' + join(root, 'offline');
+  const git = (...args) => execFileSync('git', ['-C', source, '-c', 'user.name=Example', '-c', 'user.email=test@example.test', ...args]);
+  execFileSync('git', ['init', '-q', source]);
+  git('remote', 'add', 'origin', repository);
+  const commit = text => {
+    writeFileSync(join(source, 'file'), text);
+    git('add', 'file');
+    git('commit', '-qm', text);
+    return git('rev-parse', 'HEAD').toString().trim();
+  };
+  const first = commit('first'), second = commit('second');
+  git('update-ref', 'refs/remotes/origin/main', second);
+  const expected = git('archive', first);
+  const privateCommit = commit('unpublished');
+  git('replace', first, privateCommit);
+  writeFileSync(join(source, 'file'), 'uncommitted');
+  const bare = join(cache, 'workshop-commits-' + createHash('sha256').update(repository).digest('hex').slice(0, 24));
+  mkdirSync(bare, { recursive: true });
+  git('init', '--quiet', '--bare', bare);
+  const lock = join(bare, 'shallow.lock');
+  writeFileSync(lock, 'busy');
+  const read = id => archiveOfCommit(cache, id, repository, source);
+  for (const result of await Promise.all([read(first), read(first)])) assert.deepEqual(result, expected);
+  await assert.rejects(read('HEAD'), /commit/);
+  await assert.rejects(read(privateCommit), /main/);
+  git('remote', 'set-url', 'origin', 'file:///unrelated');
+  await assert.rejects(read(second), /origin/);
+  assert.equal(readFileSync(lock, 'utf8'), 'busy');
+});
+
 test('archive reads wait when another Git fetch holds the shared shallow metadata lock', async t => {
   const root = mkdtempSync(join(tmpdir(), 'apply-row-archive-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));

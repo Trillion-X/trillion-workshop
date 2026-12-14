@@ -53,7 +53,7 @@ import { isDeepStrictEqual, promisify } from 'node:util';
 import { createHash } from 'node:crypto';
 import { engineScopeForEdit, engineScopeSiteFile, prebuiltStore, readEngineScope, repositoryCache, ROW_ENGINE_SCOPE_PROTOCOL, ROW_ENGINE_PREBUILT_PROTOCOL } from './start-a-computer.mjs';
 import { withSlots } from './render-what-a-computer-runs.mjs';
-import { WORKSHOP_REPOSITORY } from './contained-source.mjs';
+import { WORKSHOP_REPOSITORY, gitEnvironment } from './contained-source.mjs';
 import { holdComputerRow } from './hold-a-computer-row.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -621,9 +621,21 @@ export async function keptWorkshopRepository(cache, repository = WORKSHOP_REPOSI
   return folder;
 }
 
-/** The archive of `commit` as tar bytes, from a bare copy under `cache` that holds only the commits asked for, each fetched once
+/** A mover already fetched main. Read that exact object without another fetch or the working tree.
+ *  Other callers use the bare copy under `cache` that holds only the commits asked for, each fetched once
  *  with its own files and no history (one Workshop commit is 22 thousand files, 230 MB). */
-export async function archiveOfCommit(cache, commit, repository = WORKSHOP_REPOSITORY) {
+export async function archiveOfCommit(cache, commit, repository = WORKSHOP_REPOSITORY, local) {
+  if (!COMMIT.test(commit)) throw refused('An archive needs a full commit id.');
+  if (local) {
+    const env = { ...gitEnvironment(), GIT_NO_LAZY_FETCH: '1', GIT_NO_REPLACE_OBJECTS: '1', GIT_ALLOW_PROTOCOL: '' };
+    const read = (args, options) => run('git', ['-C', local, ...args], { env, ...options });
+    const origin = await read(['remote', 'get-url', 'origin']);
+    if (origin.stdout.trim() !== repository) throw refused('The local archive origin differs from the Workshop source.');
+    const admitted = await read(['merge-base', '--is-ancestor', commit, 'refs/remotes/origin/main'])
+      .then(() => true, () => false);
+    if (!admitted) throw refused('The requested commit is missing or outside the local origin/main history.');
+    return (await read(['archive', '--format=tar', commit], { encoding: 'buffer', maxBuffer: 1 << 30 })).stdout;
+  }
   const folder = join(cache, `workshop-commits-${createHash('sha256').update(repository).digest('hex').slice(0, 24)}`);
   const git = (args, options) => run('git', ['-C', folder, ...args], options);
   if (!existsSync(folder)) {
@@ -873,7 +885,7 @@ const realDeps = ({ store, targets, workshop, repository, connection }) => ({
   runFolder,
   async archive(commit, folder) {
     mkdirSync(folder, { recursive: true });
-    const tarball = await archiveOfCommit(repositoryCache(), commit);
+    const tarball = await archiveOfCommit(repositoryCache(), commit, WORKSHOP_REPOSITORY, targets.workshop_repository);
     await new Promise((done, fail) => {
       const tar = spawn('tar', ['-x', '-C', folder], { stdio: ['pipe', 'ignore', 'inherit'] });
       tar.on('error', fail).on('exit', code => (code === 0 ? done() : fail(new Error(`tar exited ${code}`))));
