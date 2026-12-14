@@ -7,6 +7,9 @@
       "label": "YouTube",
       "adapter": "youtube",
       "platform_time": true,
+      "platform_time_settings": {
+        "visibility": ["public"]
+      },
       "connection_vendor": "youtube",
       "options": {
         "auth": {
@@ -30,6 +33,9 @@
         "visibility": "public",
         "madeForKids": false
       },
+      "setting_aliases": {
+        "privacyStatus": "visibility"
+      },
       "format": {
         "caption_max_characters": 5000,
         "media_needed": true,
@@ -43,12 +49,18 @@
             "needed": true,
             "max_characters": 100,
             "refuses_characters": "<>"
+          },
+          {
+            "setting": "visibility",
+            "name": "visibility",
+            "needed": true,
+            "allowed_values": ["public", "private", "unlisted"]
           }
         ],
         "source": {
           "kind": "hand-typed",
-          "from": "@opencoredev/social-sdk dist/platforms/youtube.js publish checks",
-          "read_on": "2026-09-29"
+          "from": "@opencoredev/social-sdk@0.5.0 packages/social-sdk/src/platforms/youtube.ts at commit4da04875d361fb54586c14bf9c61b00a726ededd: prepare validates visibility; publishTarget maps visibility to status.privacyStatus and scheduled uploads to future public publication. platform_time_settings keeps non-public choices on the existing local timed route.",
+          "read_on": "2026-12-12"
         }
       },
       "refresh": {
@@ -1083,3 +1095,4 @@
     }
   ]
 }
+

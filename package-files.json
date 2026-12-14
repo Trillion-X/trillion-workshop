@@ -63611,6 +63611,13 @@
     "read-data"
    ],
    "at": "/opt/composio-connection"
+  },
+  {
+   "package": "keep-secrets-out-of-answers",
+   "paths": [
+    "read-data/strip-secrets.mjs"
+   ],
+   "at": "/opt/keep-secrets-out-of-answers"
   }
  ],
  "tool:save-x-likes": [

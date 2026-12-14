@@ -201,6 +201,30 @@ export function wordsOf(post, place, accountId) {
   return [words, taggedLink(post.link, tags)].filter(Boolean).join(settings.link_joiner);
 }
 
+// Older names are accepted at this boundary without rewriting the approved post. Explicit names must agree;
+// a default never wins over an explicitly supplied alias. Checking and sending use this same resolved view.
+export function settingsForPlace(post, place) {
+  const given = post.settings_by_platform?.[place.platform] ?? {};
+  const chosen = { ...(place.default_settings ?? {}), ...(object(given) ? given : {}) };
+  const problems = [];
+  if (!object(given)) problems.push({ check: 'settings', said: `${place.label} settings must be an object.` });
+  for (const [alias, canonical] of Object.entries(place.setting_aliases ?? {})) {
+    if (!Object.hasOwn(given, alias)) continue;
+    if (Object.hasOwn(given, canonical) && !Object.is(given[alias], given[canonical])) {
+      problems.push({ check: canonical, said: `${place.label} settings ${alias} and ${canonical} disagree. Give one value for this setting.` });
+    } else chosen[canonical] = given[alias];
+    delete chosen[alias];
+  }
+  // Reject unsupported choices before the sender reads media or reaches adapter validation. The same rule
+  // also keeps the readiness check from accepting a choice that the adapter would reject.
+  for (const need of place.format?.settings ?? []) {
+    if (Array.isArray(need.allowed_values) && !need.allowed_values.includes(chosen[need.setting])) {
+      problems.push({ check: need.setting, said: `${place.label} ${need.name ?? need.setting} must be one of: ${need.allowed_values.join(', ')}.` });
+    }
+  }
+  return { chosen, problems };
+}
+
 // Whether the post is ready for each place it is going: the words and settings exactly as each place is sent them,
 // the file as the post knows it, the account as the person's connection record says it.
 function checksOf(records, post) {
@@ -213,8 +237,13 @@ function checksOf(records, post) {
   const checked = (post.destinations ?? []).map(accountId => {
     const connection = all.get(accountId);
     const place = connection ? placeFor(connection.vendor) : null;
-    const chosen = place ? { ...(place.default_settings ?? {}), ...(post.settings_by_platform?.[place.platform] ?? {}) } : {};
+    const { chosen, problems: settingProblems } = place ? settingsForPlace(post, place) : { chosen: {}, problems: [] };
     const found = readyFor({ place, account: byId.get(accountId) ?? null, words: place ? wordsOf(post, place, accountId) : '', chosen, media, settings });
+    if (settingProblems.length) {
+      found.problems.push(...settingProblems);
+      found.ready = false;
+      found.said = found.problems.map(item => item.said).join(' ');
+    }
     // This run cannot see the person's files, so whether the file is still there is reported, never passed.
     const notChecked = media ? [...found.not_checked, { check: 'media_found', said: fillWords(settings.ready_words.file_not_checked, { kind }) }] : found.not_checked;
     return { account_id: accountId, platform: place?.platform ?? null, label: place?.label ?? null, name: byId.get(accountId)?.name ?? null, ...found, not_checked: notChecked };
@@ -406,3 +435,4 @@ export async function takeBackAPost(input = {}, { now = () => new Date() } = {})
   const back = keep(kept, { ...rest, status: 'draft', cancelled_because: 'taken back', updated_at: at });
   return withKept({ post: shaped(back), said: 'Taken back: it is a draft again and nothing will be sent at its time.' }, kept);
 }
+

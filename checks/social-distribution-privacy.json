@@ -1,0 +1,14 @@
+{
+  "steps": [
+    {
+      "id": "install-pinned-dependencies",
+      "run": ["npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"],
+      "seconds": 300
+    },
+    {
+      "id": "actual-sdk-and-original-sender-boundaries",
+      "run": ["node", "--test", "--test-concurrency=1", "tools/social-posts/test/settings-at-send-boundary.test.mjs", "tools/social-posts/test/send-a-post.test.mjs"],
+      "seconds": 180
+    }
+  ]
+}
