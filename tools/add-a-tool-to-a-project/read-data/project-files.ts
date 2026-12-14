@@ -279,6 +279,17 @@ export function missingTargets(files: Fetched['files'], source: string, held: (f
             return rel !== null && sourcePaths.has(rel);
           });
         const selected = held(folder);
+        // A literal URL may name a pinned directory, not just a file. A selected
+        // copy must retain the directory address, without acquiring every child:
+        // which contents a runtime read actually needs is a separate question.
+        if (request.how === 'url' && original === null && selected !== null) {
+          const directory = withinSource(source, target)!.replace(/\/$/u, '');
+          const prefix = directory ? `${directory}/` : '';
+          if ([...sourcePaths].some(name => name.startsWith(prefix)) &&
+              ![...selected].some(name => name.startsWith(prefix))) {
+            missing.push({ file, request: request.specifier, target });
+          }
+        }
         if (original !== null && selected !== null && !selected.has(withinSource(source, original)!)) {
           missing.push({ file, request: request.specifier, target: original });
         }
