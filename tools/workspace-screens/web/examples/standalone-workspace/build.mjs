@@ -5,6 +5,7 @@
 // buildPage({ entry, out }) builds any page entry the same way (the records test builds its own entry this way).
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { compile } from '@tailwindcss/node';
+import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, transform } from 'esbuild';
@@ -27,15 +28,17 @@ const modules = join(root, 'tools/build-engine-modules-for-web-hosts/built-store
 const aliases = {
   name: 'standalone-workspace-aliases',
   setup(builder) {
+    // A screen with its own npm dependencies still shares the host renderer.
+    const host = createRequire(join(root, 'package.json'));
+    builder.onResolve({ filter: /^react(-dom)?(\/.*)?$/ }, ({path}) => ({path:host.resolve(path)}));
     builder.onResolve({ filter: /^screen-arrangement-in-the-page$/ }, () => ({ path: join(modules, 'screen-arrangement/screen_arrangement.js') }));
     builder.onResolve({ filter: /^screen-arrangement-bytes$/ }, () => ({ path: join(modules, 'screen-arrangement/screen_arrangement_bg.wasm') }));
     builder.onResolve({ filter: /^trillion-workshop\/(.*)$/ }, args => ({ path: join(root, args.path.slice('trillion-workshop/'.length)) }));
     // The page's own `#` imports (web/package.json) for files outside web/, which esbuild resolves from their own package.
     // Files the Workshop keeps beside the page under another folder (the page's build answers them the same way).
     builder.onResolve({ filter: /(^|\/)first-answers\.json$/ }, () => ({ path: join(web, 'src/workspace/first-answers.json') }));
-    builder.onResolve({ filter: /(^|\/)waiting-on-you\.json$/ }, () => ({ path: join(web, 'src/waiting-on-you.json') }));
-    builder.onResolve({ filter: /^#workspace-records$/ }, () => ({ path: join(web, 'src/workspace/records.ts') }));
-    builder.onResolve({ filter: /^#workspace-list-rules$/ }, () => ({ path: join(web, 'src/workspace/list-rules.ts') }));
+    builder.onResolve({ filter: /^#workspace-records$/ }, () => ({ path: join(tools, 'records-door/show/records.ts') }));
+    builder.onResolve({ filter: /^#workspace-list-rules$/ }, () => ({ path: join(tools, 'keep-lists-of-rows/show/workspace/list-rules.ts') }));
     builder.onResolve({ filter: /^#workspace\/(.*)$/ }, args => ({ path: join(web, 'src/workspace', args.path.slice('#workspace/'.length)) }));
   },
 };
@@ -88,4 +91,12 @@ export async function buildPage({ entry, out, html = join(here, 'index.html'), f
   // The bundle's metafile, so a caller can list the packages the page ships (scripts/open-source-notices.mjs).
   return result.metafile;
 
+}
+
+// Hosts supply their own entry and document. Build with the same owners and
+// stylesheet as the records tests, without installing a second web shell.
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const [entry, html, out] = process.argv.slice(2);
+  if (!entry || !html || !out) throw Error('Expected entry, HTML document and output folder');
+  await buildPage({ entry: resolve(entry), html: resolve(html), out: resolve(out) });
 }
