@@ -132,3 +132,22 @@ test('skipped switch tests and do-while conditions remain deferred', () => {
     ['discriminant',null], ['first-condition',null],
   ]);
 });
+
+
+test('destructuring defaults retain conditional executable provenance', () => {
+  const source = `import { execFileSync as run } from 'node:child_process';
+    const { value = run('trillion-test-unreachable-object-default', []) } = {value: 1};
+    const [item = run('trillion-test-unreachable-array-default', [])] = [2];
+    let target; ({ target = run('trillion-test-unreachable-assignment-default', []) } = {target: 3});
+    if (value + item + target !== 6) throw new Error('unexpected defaults');`;
+  assert.deepEqual(observed(source).map(({name,deferred})=>[name,deferred]), [
+    ['trillion-test-unreachable-object-default','conditional-executable'],
+    ['trillion-test-unreachable-array-default','conditional-executable'],
+    ['trillion-test-unreachable-assignment-default','conditional-executable'],
+  ]);
+  execFileSync(process.execPath, ['--input-type=module', '-e', source]);
+  assert.deepEqual(observed(`import { execFileSync as run } from 'node:child_process';
+    const { value = run('default', []) } = JSON.parse(run('input', []));`).map(({name,deferred})=>[name,deferred]), [
+    ['default','conditional-executable'], ['input',null],
+  ]);
+});
