@@ -14,7 +14,7 @@
  * 3. A placement that says nothing (no `name`, the room and reference sound under the picture) contributes no word.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { constants, copyFileSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { makeHashCodeHexFromJson } from '../../content-identity/read-data/identity.mjs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -127,11 +127,12 @@ export function overlayOfEdit(edit, specOut, drawOverlay = drawOverlayFromReques
  * (each video overlay from its start, each image at its place and time, held inside the safe zone as the page and the render hold it)
  * burned in, at the flat's size. Checks read this, not the flat, so a caption or graphic is in the picture they measure (Dec 11 2026: the
  * checks read a flat with no captions in it, so nothing they measured could see Part 3's captions sitting 64 px left of centre).
- * Made once into `out` (the checks run's own folder), named by the identity of its recipe (the flat's identity and each layer's bytes,
- * time and place), moved into place whole, and never written over. `media(name)` answers where a layer's file is read: a path or a URL.
+ * Made once under its complete recipe in the existing preview `cache`, when supplied, then copied into `out` (the checks run's own
+ * folder). Each copy is published whole, never written over and has its actual byte identity read before it is answered. The cache
+ * may discard its copy without removing any run's evidence. `media(name)` answers where a layer's file is read: a path or a URL.
  * Answers {file, identity}.
  */
-export function compositeOfVersion({ flat, flatIdentity, plan, media, out, identityOf }) {
+export function compositeOfVersion({ flat, flatIdentity, plan, media, out, cache = out, identityOf }) {
   const [width, height] = execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', flat], { encoding: 'utf8' }).trim().split(',').map(Number);
   const scale = width / plan.width;
   const zone = plan.zone;
@@ -140,10 +141,33 @@ export function compositeOfVersion({ flat, flatIdentity, plan, media, out, ident
     ...plan.images.map(row => ({ kind: 'image', file: media(row.media), start: row.start, end: row.end, x: row.x, y: row.y, w: row.w })),
   ];
   for (const layer of layers) if (!layer.file) throw new Error('A layer the page lays over this version is not on this computer, so the picture checks measure cannot be made.');
-  const recipe = { flat: flatIdentity, width, height, layers: layers.map(({ file, ...rest }) => ({ ...rest, bytes: identityOf(file) })) };
+  // Every value the compositor reads belongs in this key, including scale, safe-zone clamping and duration. The protocol names the
+  // rendering rule, as the segment and sound cache protocols do; change it when that rule changes.
+  const recipe = { protocol: 'checks-composite/2', flat: flatIdentity, width, height, scale, zone: zone ?? null, seconds: plan.seconds,
+    layers: layers.map(({ file, ...rest }) => ({ ...rest, bytes: identityOf(file) })) };
   mkdirSync(out, { recursive: true });
-  const file = join(out, `composite-${makeHashCodeHexFromJson(recipe).replace(':', '-')}.mp4`);
+  mkdirSync(cache, { recursive: true });
+  const name = `composite-${makeHashCodeHexFromJson(recipe).replace(':', '-')}.mp4`;
+  const file = join(out, name), kept = join(cache, name);
   if (existsSync(file)) return { file, identity: identityOf(file) };
+  // A run keeps its own copy, not a hard link to an evictable cache entry. The temporary file and destination share a filesystem;
+  // linking publishes a complete file without replacing a concurrent result. No partial output is ever returned.
+  const keepCopy = () => {
+    const pending = mkdtempSync(join(out, '.composite-copy-'));
+    try {
+      const part = join(pending, name);
+      copyFileSync(kept, part, constants.COPYFILE_FICLONE);
+      publish(part, file);
+    } finally { rmSync(pending, { recursive: true, force: true }); }
+    return { file, identity: identityOf(file) };
+  };
+  const publish = (part, target) => {
+    try { linkSync(part, target); } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+      if (identityOf(part) !== identityOf(target)) throw new Error(`A composite with this recipe already exists with different bytes: ${target}`);
+    }
+  };
+  if (existsSync(kept)) return keepCopy();
   const inputs = ['-i', flat], graph = [];
   let last = '0:v';
   layers.forEach((layer, k) => {
@@ -163,12 +187,15 @@ export function compositeOfVersion({ flat, flatIdentity, plan, media, out, ident
     }
     last = `v${at}`;
   });
-  const part = `${file}.part.mp4`;
-  execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...inputs,
-    ...(layers.length ? ['-filter_complex', graph.join(';'), '-map', `[${last}]`] : ['-map', '0:v']), '-map', '0:a?',
-    '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', '-c:a', 'copy', '-t', String(plan.seconds), part]);
-  renameSync(part, file);
-  return { file, identity: identityOf(file) };
+  const pending = mkdtempSync(join(cache, '.composite-render-'));
+  try {
+    const part = join(pending, name);
+    execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...inputs,
+      ...(layers.length ? ['-filter_complex', graph.join(';'), '-map', `[${last}]`] : ['-map', '0:v']), '-map', '0:a?',
+      '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', '-c:a', 'copy', '-t', String(plan.seconds), part]);
+    publish(part, kept);
+  } finally { rmSync(pending, { recursive: true, force: true }); }
+  return kept === file ? { file, identity: identityOf(file) } : keepCopy();
 }
 
 /** Draws the layer again from its request with tool:render-a-motion-graphics-overlay (its one command), the way it was first drawn. */

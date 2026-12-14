@@ -1,0 +1,20 @@
+{
+  "description": "Explicit synthetic native integration fixture. Starts only four own program-only test runs through the existing installed wf and records them in its canonical wf_runs/answers_by_closure. No content workflow, model inference, publishing, canonical recipe edit or application installation.",
+  "steps": [
+    {
+      "id": "reuse-or-prepare-the-one-declared-hasher",
+      "run": ["node", "tools/play-an-edit-from-its-recipe/test/prepare-preview-fixture-dependencies.mjs", "{out}"],
+      "seconds": 100
+    },
+    {
+      "id": "source-byte-identity-and-composite-reuse-tests",
+      "run": ["node", "--test", "--test-concurrency=1", "--test-reporter=tap", "--test-reporter-destination={out}/preview-tests.tap", "tools/play-an-edit-from-its-recipe/test/recipe-file-identity.test.mjs", "tools/play-an-edit-from-its-recipe/test/composite-cache.test.mjs"],
+      "seconds": 60
+    },
+    {
+      "id": "four-synthetic-native-workflow-runs",
+      "run": ["node", "tools/play-an-edit-from-its-recipe/test/native-preview-reuse-fixture.mjs", "{commit}", "{out}"],
+      "seconds": 400
+    }
+  ]
+}

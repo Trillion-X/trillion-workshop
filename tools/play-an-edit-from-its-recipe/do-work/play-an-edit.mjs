@@ -561,7 +561,7 @@ export async function previewOfVersion({ database, piece, ref, cache, filesCalle
     if (state.recipe.caption) { try { versionRequest = JSON.parse((await state.recipe.caption.read()).toString('utf8')); } catch { versionRequest = null; } }
     Object.assign(parts, overlayOfEdit(state.recipe.edit, `${state.preview}.overlay-spec.json`, undefined, versionRequest, parts.geometry ? JSON.parse(readFileSync(parts.geometry, 'utf8')) : null));
     // For a checks run (checksOut, its own folder): the picture the checks measure is the flat with every layer the page lays over it burned
-    // in (version-parts.mjs compositeOfVersion), made once there under its recipe's identity; the flat in the shared cache is named beside it.
+    // in (version-parts.mjs compositeOfVersion). Reuse the complete recipe in this piece's preview cache, then keep the run's own immutable copy.
     let measured = { preview: state.preview, identity, bytes: bytes.length };
     if (checksOut) {
       const held = new Map();
@@ -572,7 +572,7 @@ export async function previewOfVersion({ database, piece, ref, cache, filesCalle
       }
       const media = address => servedFileOf(state.files, address);
       const identityOf = file => held.get(file) ?? makeHashCodeHexFromBytes(readFileSync(file));
-      const made = compositeOfVersion({ flat: state.preview, flatIdentity: identity, plan: state.plan, media, out: resolve(checksOut), identityOf });
+      const made = compositeOfVersion({ flat: state.preview, flatIdentity: identity, plan: state.plan, media, out: resolve(checksOut), cache, identityOf });
       recordMadeFrom(made.file, { tool: 'tool:play-an-edit-from-its-recipe', recipe: state.head, inputs: [{ identity }, { identity: state.plan.edit_identity }], output: made.identity,
         piece: state.plan.piece, ref: state.plan.ref, version: state.head });
       measured = { preview: made.file, identity: made.identity, bytes: statSync(made.file).size, flat: { preview: state.preview, identity, bytes: bytes.length } };
@@ -1467,4 +1467,3 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     process.exit(1);
   }
 }
-
