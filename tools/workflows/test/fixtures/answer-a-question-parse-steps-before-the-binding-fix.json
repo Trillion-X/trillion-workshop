@@ -1,0 +1,168 @@
+{
+ "definition": {
+  "steps": [
+   {
+    "id": "name-the-person#parse",
+    "kind": "ask",
+    "config": {
+     "name": "/usr/bin/env",
+     "input": {
+      "argv": [
+       "node",
+       "-e",
+       "\"use strict\";var k=(s,o)=>()=>{try{return o||s((o={exports:{}}).exports,o),o.exports}catch(c){throw o=0,c}};var O=k(b=>{\"use strict\";Object.defineProperty(b,\"__esModule\",{value:!0});function w(s){let o=s.length,c=0,p=0,f;for(;p<o;)c++,f=s.charCodeAt(p++),f>=55296&&f<=56319&&p<o&&(f=s.charCodeAt(p),(f&64512)===56320&&p++);return c}b.default=w;w.code='require(\"ajv/dist/runtime/ucs2length\").default'});module.exports=_;module.exports.default=_;var q={oneOf:[{additionalProperties:!1,properties:{about_a_person:{const:!1}},required:[\"about_a_person\"],type:\"object\"},{additionalProperties:!1,properties:{about_a_person:{const:!0},scheme:{enum:[\"email\",\"phone\",\"handle\"]},value:{minLength:2,type:\"string\"}},required:[\"about_a_person\",\"scheme\",\"value\"],type:\"object\"}]},x=O().default;function _(s,{instancePath:o=\"\",parentData:c,parentDataProperty:p,rootData:f=s}={}){let e=null,r=0,y=r,m=!1,h=null,g=r;if(r===g)if(s&&typeof s==\"object\"&&!Array.isArray(s)){let a;if(s.about_a_person===void 0&&(a=\"about_a_person\")){let i={instancePath:o,schemaPath:\"#/oneOf/0/required\",keyword:\"required\",params:{missingProperty:a},message:\"must have required property '\"+a+\"'\"};e===null?e=[i]:e.push(i),r++}else{let i=r;for(let t in s)if(t!==\"about_a_person\"){let n={instancePath:o,schemaPath:\"#/oneOf/0/additionalProperties\",keyword:\"additionalProperties\",params:{additionalProperty:t},message:\"must NOT have additional properties\"};e===null?e=[n]:e.push(n),r++;break}if(i===r&&s.about_a_person!==void 0&&s.about_a_person!==!1){let t={instancePath:o+\"/about_a_person\",schemaPath:\"#/oneOf/0/properties/about_a_person/const\",keyword:\"const\",params:{allowedValue:!1},message:\"must be equal to constant\"};e===null?e=[t]:e.push(t),r++}}}else{let a={instancePath:o,schemaPath:\"#/oneOf/0/type\",keyword:\"type\",params:{type:\"object\"},message:\"must be object\"};e===null?e=[a]:e.push(a),r++}var d=g===r;d&&(m=!0,h=0);let v=r;if(r===v)if(s&&typeof s==\"object\"&&!Array.isArray(s)){let a;if(s.about_a_person===void 0&&(a=\"about_a_person\")||s.scheme===void 0&&(a=\"scheme\")||s.value===void 0&&(a=\"value\")){let i={instancePath:o,schemaPath:\"#/oneOf/1/required\",keyword:\"required\",params:{missingProperty:a},message:\"must have required property '\"+a+\"'\"};e===null?e=[i]:e.push(i),r++}else{let i=r;for(let t in s)if(!(t===\"about_a_person\"||t===\"scheme\"||t===\"value\")){let n={instancePath:o,schemaPath:\"#/oneOf/1/additionalProperties\",keyword:\"additionalProperties\",params:{additionalProperty:t},message:\"must NOT have additional properties\"};e===null?e=[n]:e.push(n),r++;break}if(i===r){if(s.about_a_person!==void 0){let t=r;if(s.about_a_person!==!0){let n={instancePath:o+\"/about_a_person\",schemaPath:\"#/oneOf/1/properties/about_a_person/const\",keyword:\"const\",params:{allowedValue:!0},message:\"must be equal to constant\"};e===null?e=[n]:e.push(n),r++}var u=t===r}else var u=!0;if(u){if(s.scheme!==void 0){let t=s.scheme,n=r;if(!(t===\"email\"||t===\"phone\"||t===\"handle\")){let l={instancePath:o+\"/scheme\",schemaPath:\"#/oneOf/1/properties/scheme/enum\",keyword:\"enum\",params:{allowedValues:q.oneOf[1].properties.scheme.enum},message:\"must be equal to one of the allowed values\"};e===null?e=[l]:e.push(l),r++}var u=n===r}else var u=!0;if(u)if(s.value!==void 0){let t=s.value,n=r;if(r===n)if(typeof t==\"string\"){if(x(t)<2){let l={instancePath:o+\"/value\",schemaPath:\"#/oneOf/1/properties/value/minLength\",keyword:\"minLength\",params:{limit:2},message:\"must NOT have fewer than 2 characters\"};e===null?e=[l]:e.push(l),r++}}else{let l={instancePath:o+\"/value\",schemaPath:\"#/oneOf/1/properties/value/type\",keyword:\"type\",params:{type:\"string\"},message:\"must be string\"};e===null?e=[l]:e.push(l),r++}var u=n===r}else var u=!0}}}}else{let a={instancePath:o,schemaPath:\"#/oneOf/1/type\",keyword:\"type\",params:{type:\"object\"},message:\"must be object\"};e===null?e=[a]:e.push(a),r++}var d=v===r;if(d&&m?(m=!1,h=[h,1]):d&&(m=!0,h=1),m)r=y,e!==null&&(y?e.length=y:e=null);else{let a={instancePath:o,schemaPath:\"#/oneOf\",keyword:\"oneOf\",params:{passingSchemas:h},message:\"must match exactly one schema in oneOf\"};return e===null?e=[a]:e.push(a),r++,_.errors=e,!1}return _.errors=e,r===0}var j=process.argv[1],P=JSON.parse(process.argv[2]);try{if(typeof P.question!=\"string\"||P.question.trim().length<8)throw new Error(\"question or blocker context is missing\");let s=j.match(/\\{[\\s\\S]*\\}/);if(!s)throw new Error(\"model did not return a JSON object\");let o=JSON.parse(s[0]);if(!module.exports(o))throw new Error(\"model answer does not satisfy the existing submit schema\");console.log(JSON.stringify(o))}catch(s){console.error(s.message),process.exitCode=1}\n",
+       {
+        "$kind": "binding",
+        "select": {
+         "key": "name-the-person#model",
+         "from": "steps",
+         "path": "output.choices.0.message.content"
+        }
+       },
+       {
+        "$kind": "binding",
+        "select": {
+         "from": "literal",
+         "value": {
+          "question": {
+           "$kind": "binding",
+           "select": {
+            "from": "literal",
+            "value": 0
+           },
+           "transform": [
+            {
+             "op": "op:core.coalesce",
+             "args": {
+              "values": [
+               {
+                "$kind": "binding",
+                "select": {
+                 "from": "input",
+                 "path": "question"
+                }
+               },
+               {
+                "$kind": "binding",
+                "select": {
+                 "from": "input",
+                 "path": "request"
+                }
+               }
+              ]
+             }
+            }
+           ],
+           "resolve_nested_bindings": true
+          },
+          "why_it_came_up": {
+           "$kind": "binding",
+           "select": {
+            "from": "input",
+            "path": "why_it_came_up"
+           }
+          }
+         }
+        },
+        "transform": [
+         {
+          "op": "op:core.stringify",
+          "args": {
+           "format": "json"
+          }
+         }
+        ],
+        "resolve_nested_bindings": true
+       }
+      ]
+     },
+     "context": {
+      "title": "Parse the model answer and validate its existing submit schema",
+      "step_id": "name-the-person#parse"
+     }
+    }
+   },
+   {
+    "id": "judge#parse",
+    "kind": "ask",
+    "config": {
+     "name": "/usr/bin/env",
+     "input": {
+      "argv": [
+       "node",
+       "-e",
+       "\"use strict\";var Q=(t,r)=>()=>{try{return r||t((r={exports:{}}).exports,r),r.exports}catch(j){throw r=0,j}};var K=Q(M=>{\"use strict\";Object.defineProperty(M,\"__esModule\",{value:!0});function H(t){let r=t.length,j=0,q=0,L;for(;q<r;)j++,L=t.charCodeAt(q++),L>=55296&&L<=56319&&q<r&&(L=t.charCodeAt(q),(L&64512)===56320&&q++);return j}M.default=H;H.code='require(\"ajv/dist/runtime/ucs2length\").default'});module.exports=C;module.exports.default=C;var z={oneOf:[{additionalProperties:!1,properties:{answer:{minLength:3,type:\"string\"},next_step:{minLength:3,type:\"string\"},reaches_the_person:{const:!1},ruling:{additionalProperties:!1,properties:{quote:{minLength:8,type:\"string\"},where:{minLength:3,type:\"string\"}},required:[\"where\",\"quote\"],type:\"object\"}},required:[\"reaches_the_person\",\"ruling\",\"answer\",\"next_step\"],type:\"object\"},{additionalProperties:!1,properties:{ask:{minLength:8,type:\"string\"},holds:{enum:[\"a device in their hand\",\"a payment\",\"a fact about their own legal identity that no evidence holds\"]},reaches_the_person:{const:!0},setup_step:{additionalProperties:!1,properties:{id:{minLength:3,type:\"string\"},status:{enum:[\"verified\",\"none-verified\"]}},required:[\"id\",\"status\"],type:\"object\"},what_only_they_can_do:{minLength:8,type:\"string\"}},required:[\"reaches_the_person\",\"holds\",\"what_only_they_can_do\",\"ask\"],type:\"object\"},{additionalProperties:!1,properties:{ask:{minLength:8,type:\"string\"},holds:{const:\"a choice between two of their own rules\"},reaches_the_person:{const:!0},rules:{items:{additionalProperties:!1,properties:{quote:{minLength:8,type:\"string\"},where:{minLength:3,type:\"string\"}},required:[\"where\",\"quote\"],type:\"object\"},maxItems:2,minItems:2,type:\"array\"},setup_step:{additionalProperties:!1,properties:{id:{minLength:3,type:\"string\"},status:{enum:[\"verified\",\"none-verified\"]}},required:[\"id\",\"status\"],type:\"object\"}},required:[\"reaches_the_person\",\"holds\",\"rules\",\"ask\"],type:\"object\"}]},y=K().default;function C(t,{instancePath:r=\"\",parentData:j,parentDataProperty:q,rootData:L=t}={}){let e=null,s=0,D=s,k=!1,O=null,B=s;if(s===B)if(t&&typeof t==\"object\"&&!Array.isArray(t)){let h;if(t.reaches_the_person===void 0&&(h=\"reaches_the_person\")||t.ruling===void 0&&(h=\"ruling\")||t.answer===void 0&&(h=\"answer\")||t.next_step===void 0&&(h=\"next_step\")){let w={instancePath:r,schemaPath:\"#/oneOf/0/required\",keyword:\"required\",params:{missingProperty:h},message:\"must have required property '\"+h+\"'\"};e===null?e=[w]:e.push(w),s++}else{let w=s;for(let i in t)if(!(i===\"answer\"||i===\"next_step\"||i===\"reaches_the_person\"||i===\"ruling\")){let u={instancePath:r,schemaPath:\"#/oneOf/0/additionalProperties\",keyword:\"additionalProperties\",params:{additionalProperty:i},message:\"must NOT have additional properties\"};e===null?e=[u]:e.push(u),s++;break}if(w===s){if(t.answer!==void 0){let i=t.answer,u=s;if(s===u)if(typeof i==\"string\"){if(y(i)<3){let n={instancePath:r+\"/answer\",schemaPath:\"#/oneOf/0/properties/answer/minLength\",keyword:\"minLength\",params:{limit:3},message:\"must NOT have fewer than 3 characters\"};e===null?e=[n]:e.push(n),s++}}else{let n={instancePath:r+\"/answer\",schemaPath:\"#/oneOf/0/properties/answer/type\",keyword:\"type\",params:{type:\"string\"},message:\"must be string\"};e===null?e=[n]:e.push(n),s++}var g=u===s}else var g=!0;if(g){if(t.next_step!==void 0){let i=t.next_step,u=s;if(s===u)if(typeof i==\"string\"){if(y(i)<3){let a={instancePath:r+\"/next_step\",schemaPath:\"#/oneOf/0/properties/next_step/minLength\",keyword:\"minLength\",params:{limit:3},message:\"must NOT have fewer than 3 characters\"};e===null?e=[a]:e.push(a),s++}}else{let a={instancePath:r+\"/next_step\",schemaPath:\"#/oneOf/0/properties/next_step/type\",keyword:\"type\",params:{type:\"string\"},message:\"must be string\"};e===null?e=[a]:e.push(a),s++}var g=u===s}else var g=!0;if(g){if(t.reaches_the_person!==void 0){let i=s;if(t.reaches_the_person!==!1){let n={instancePath:r+\"/reaches_the_person\",schemaPath:\"#/oneOf/0/properties/reaches_the_person/const\",keyword:\"const\",params:{allowedValue:!1},message:\"must be equal to constant\"};e===null?e=[n]:e.push(n),s++}var g=i===s}else var g=!0;if(g)if(t.ruling!==void 0){let i=t.ruling,u=s;if(s===u)if(i&&typeof i==\"object\"&&!Array.isArray(i)){let a;if(i.where===void 0&&(a=\"where\")||i.quote===void 0&&(a=\"quote\")){let f={instancePath:r+\"/ruling\",schemaPath:\"#/oneOf/0/properties/ruling/required\",keyword:\"required\",params:{missingProperty:a},message:\"must have required property '\"+a+\"'\"};e===null?e=[f]:e.push(f),s++}else{let f=s;for(let o in i)if(!(o===\"quote\"||o===\"where\")){let p={instancePath:r+\"/ruling\",schemaPath:\"#/oneOf/0/properties/ruling/additionalProperties\",keyword:\"additionalProperties\",params:{additionalProperty:o},message:\"must NOT have additional properties\"};e===null?e=[p]:e.push(p),s++;break}if(f===s){if(i.quote!==void 0){let o=i.quote,p=s;if(s===p)if(typeof o==\"string\"){if(y(o)<8){let l={instancePath:r+\"/ruling/quote\",schemaPath:\"#/oneOf/0/properties/ruling/properties/quote/minLength\",keyword:\"minLength\",params:{limit:8},message:\"must NOT have fewer than 8 characters\"};e===null?e=[l]:e.push(l),s++}}else{let l={instancePath:r+\"/ruling/quote\",schemaPath:\"#/oneOf/0/properties/ruling/properties/quote/type\",keyword:\"type\",params:{type:\"string\"},message:\"must be string\"};e===null?e=[l]:e.push(l),s++}var A=p===s}else var A=!0;if(A)if(i.where!==void 0){let o=i.where,p=s;if(s===p)if(typeof o==\"string\"){if(y(o)<3){let d={instancePath:r+\"/ruling/where\",schemaPath:\"#/oneOf/0/properties/ruling/properties/where/minLength\",keyword:\"minLength\",params:{limit:3},message:\"must NOT have fewer than 3 characters\"};e===null?e=[d]:e.push(d),s++}}else{let d={instancePath:r+\"/ruling/where\",schemaPath:\"#/oneOf/0/properties/ruling/properties/where/type\",keyword:\"type\",params:{type:\"string\"},message:\"must be string\"};e===null?e=[d]:e.push(d),s++}var A=p===s}else var A=!0}}}else{let a={instancePath:r+\"/ruling\",schemaPath:\"#/oneOf/0/properties/ruling/type\",keyword:\"type\",params:{type:\"object\"},message:\"must be object\"};e===null?e=[a]:e.push(a),s++}var g=u===s}else var g=!0}}}}}else{let h={instancePath:r,schemaPath:\"#/oneOf/0/type\",keyword:\"type\",params:{type:\"object\"},message:\"must be object\"};e===null?e=[h]:e.push(h),s++}var b=B===s;b&&(k=!0,O=0);let F=s;if(s===F)if(t&&typeof t==\"object\"&&!Array.isArray(t)){let h;if(t.reaches_the_person===void 0&&(h=\"reaches_the_person\")||t.holds===void 0&&(h=\"holds\")||t.what_only_they_can_do===void 0&&(h=\"what_only_they_can_do\")||t.ask===void 0&&(h=\"ask\")){let w={instancePath:r,schemaPath:\"#/oneOf/1/required\",keyword:\"required\",params:{missingProperty:h},message:\"must have required property '\"+h+\"'\"};e===null?e=[w]:e.push(w),s++}else{let w=s;for(let i in t)if(!(i===\"ask\"||i===\"holds\"||i===\"reaches_the_person\"||i===\"setup_step\"||i===\"what_only_they_can_do\")){let u={instancePath:r,schemaPath:\"#/oneOf/1/additionalProperties\",keyword:\"additionalProperties\",params:{additionalProperty:i},message:\"must NOT have additional properties\"};e===null?e=[u]:e.push(u),s++;break}if(w===s){if(t.ask!==void 0){let i=t.ask,u=s;if(s===u)if(typeof i==\"string\"){if(y(i)<8){let n={instancePath:r+\"/ask\",schemaPath:\"#/oneOf/1/properties/ask/minLength\",keyword:\"minLength\",params:{limit:8},message:\"must NOT have fewer than 8 characters\"};e===null?e=[n]:e.push(n),s++}}else{let n={instancePath:r+\"/ask\",schemaPath:\"#/oneOf/1/properties/ask/type\",keyword:\"type\",params:{type:\"string\"},message:\"must be string\"};e===null?e=[n]:e.push(n),s++}var m=u===s}else var m=!0;if(m){if(t.holds!==void 0){let i=t.holds,u=s;if(!(i===\"a device in their hand\"||i===\"a payment\"||i===\"a fact about their own legal identity that no evidence holds\")){let a={instancePath:r+\"/holds\",schemaPath:\"#/oneOf/1/properties/holds/enum\",keyword:\"enum\",params:{allowedValues:z.oneOf[1].properties.holds.enum},message:\"must be equal to one of the allowed values\"};e===null?e=[a]:e.push(a),s++}var m=u===s}else var m=!0;if(m){if(t.reaches_the_person!==void 0){let i=s;if(t.reaches_the_person!==!0){let n={instancePath:r+\"/reaches_the_person\",schemaPath:\"#/oneOf/1/properties/reaches_the_person/const\",keyword:\"const\",params:{allowedValue:!0},message:\"must be equal to constant\"};e===null?e=[n]:e.push(n),s++}var m=i===s}else var m=!0;if(m){if(t.setup_step!==void 0){let i=t.setup_step,u=s;if(s===u)if(i&&typeof i==\"object\"&&!Array.isArray(i)){let a;if(i.id===void 0&&(a=\"id\")||i.status===void 0&&(a=\"status\")){let f={instancePath:r+\"/setup_step\",schemaPath:\"#/oneOf/1/properties/setup_step/required\",keyword:\"required\",params:{missingProperty:a},message:\"must have required property '\"+a+\"'\"};e===null?e=[f]:e.push(f),s++}else{let f=s;for(let o in i)if(!(o===\"id\"||o===\"status\")){let p={instancePath:r+\"/setup_step\",schemaPath:\"#/oneOf/1/properties/setup_step/additionalProperties\",keyword:\"additionalProperties\",params:{additionalProperty:o},message:\"must NOT have additional properties\"};e===null?e=[p]:e.push(p),s++;break}if(f===s){if(i.id!==void 0){let o=i.id,p=s;if(s===p)if(typeof o==\"string\"){if(y(o)<3){let l={instancePath:r+\"/setup_step/id\",schemaPath:\"#/oneOf/1/properties/setup_step/properties/id/minLength\",keyword:\"minLength\",params:{limit:3},message:\"must NOT have fewer than 3 characters\"};e===null?e=[l]:e.push(l),s++}}else{let l={instancePath:r+\"/setup_step/id\",schemaPath:\"#/oneOf/1/properties/setup_step/properties/id/type\",keyword:\"type\",params:{type:\"string\"},message:\"must be string\"};e===null?e=[l]:e.push(l),s++}var V=p===s}else var V=!0;if(V)if(i.status!==void 0){let o=i.status,p=s;if(!(o===\"verified\"||o===\"none-verified\")){let d={instancePath:r+\"/setup_step/status\",schemaPath:\"#/oneOf/1/properties/setup_step/properties/status/enum\",keyword:\"enum\",params:{allowedValues:z.oneOf[1].properties.setup_step.properties.status.enum},message:\"must be equal to one of the allowed values\"};e===null?e=[d]:e.push(d),s++}var V=p===s}else var V=!0}}}else{let a={instancePath:r+\"/setup_step\",schemaPath:\"#/oneOf/1/properties/setup_step/type\",keyword:\"type\",params:{type:\"object\"},message:\"must be object\"};e===null?e=[a]:e.push(a),s++}var m=u===s}else var m=!0;if(m)if(t.what_only_they_can_do!==void 0){let i=t.what_only_they_can_do,u=s;if(s===u)if(typeof i==\"string\"){if(y(i)<8){let a={instancePath:r+\"/what_only_they_can_do\",schemaPath:\"#/oneOf/1/properties/what_only_they_can_do/minLength\",keyword:\"minLength\",params:{limit:8},message:\"must NOT have fewer than 8 characters\"};e===null?e=[a]:e.push(a),s++}}else{let a={instancePath:r+\"/what_only_they_can_do\",schemaPath:\"#/oneOf/1/properties/what_only_they_can_do/type\",keyword:\"type\",params:{type:\"string\"},message:\"must be string\"};e===null?e=[a]:e.push(a),s++}var m=u===s}else var m=!0}}}}}}else{let h={instancePath:r,schemaPath:\"#/oneOf/1/type\",keyword:\"type\",params:{type:\"object\"},message:\"must be object\"};e===null?e=[h]:e.push(h),s++}var b=F===s;if(b&&k)k=!1,O=[O,1];else{b&&(k=!0,O=1);let h=s;if(s===h)if(t&&typeof t==\"object\"&&!Array.isArray(t)){let i;if(t.reaches_the_person===void 0&&(i=\"reaches_the_person\")||t.holds===void 0&&(i=\"holds\")||t.rules===void 0&&(i=\"rules\")||t.ask===void 0&&(i=\"ask\")){let u={instancePath:r,schemaPath:\"#/oneOf/2/required\",keyword:\"required\",params:{missingProperty:i},message:\"must have required property '\"+i+\"'\"};e===null?e=[u]:e.push(u),s++}else{let u=s;for(let n in t)if(!(n===\"ask\"||n===\"holds\"||n===\"reaches_the_person\"||n===\"rules\"||n===\"setup_step\")){let a={instancePath:r,schemaPath:\"#/oneOf/2/additionalProperties\",keyword:\"additionalProperties\",params:{additionalProperty:n},message:\"must NOT have additional properties\"};e===null?e=[a]:e.push(a),s++;break}if(u===s){if(t.ask!==void 0){let n=t.ask,a=s;if(s===a)if(typeof n==\"string\"){if(y(n)<8){let f={instancePath:r+\"/ask\",schemaPath:\"#/oneOf/2/properties/ask/minLength\",keyword:\"minLength\",params:{limit:8},message:\"must NOT have fewer than 8 characters\"};e===null?e=[f]:e.push(f),s++}}else{let f={instancePath:r+\"/ask\",schemaPath:\"#/oneOf/2/properties/ask/type\",keyword:\"type\",params:{type:\"string\"},message:\"must be string\"};e===null?e=[f]:e.push(f),s++}var c=a===s}else var c=!0;if(c){if(t.holds!==void 0){let n=s;if(t.holds!==\"a choice between two of their own rules\"){let f={instancePath:r+\"/holds\",schemaPath:\"#/oneOf/2/properties/holds/const\",keyword:\"const\",params:{allowedValue:\"a choice between two of their own rules\"},message:\"must be equal to constant\"};e===null?e=[f]:e.push(f),s++}var c=n===s}else var c=!0;if(c){if(t.reaches_the_person!==void 0){let n=s;if(t.reaches_the_person!==!0){let f={instancePath:r+\"/reaches_the_person\",schemaPath:\"#/oneOf/2/properties/reaches_the_person/const\",keyword:\"const\",params:{allowedValue:!0},message:\"must be equal to constant\"};e===null?e=[f]:e.push(f),s++}var c=n===s}else var c=!0;if(c){if(t.rules!==void 0){let n=t.rules,a=s;if(s===a)if(Array.isArray(n))if(n.length>2){let o={instancePath:r+\"/rules\",schemaPath:\"#/oneOf/2/properties/rules/maxItems\",keyword:\"maxItems\",params:{limit:2},message:\"must NOT have more than 2 items\"};e===null?e=[o]:e.push(o),s++}else if(n.length<2){let o={instancePath:r+\"/rules\",schemaPath:\"#/oneOf/2/properties/rules/minItems\",keyword:\"minItems\",params:{limit:2},message:\"must NOT have fewer than 2 items\"};e===null?e=[o]:e.push(o),s++}else{var G=!0;let o=n.length;for(let p=0;p<o;p++){let l=n[p],d=s;if(s===d)if(l&&typeof l==\"object\"&&!Array.isArray(l)){let _;if(l.where===void 0&&(_=\"where\")||l.quote===void 0&&(_=\"quote\")){let E={instancePath:r+\"/rules/\"+p,schemaPath:\"#/oneOf/2/properties/rules/items/required\",keyword:\"required\",params:{missingProperty:_},message:\"must have required property '\"+_+\"'\"};e===null?e=[E]:e.push(E),s++}else{let E=s;for(let v in l)if(!(v===\"quote\"||v===\"where\")){let P={instancePath:r+\"/rules/\"+p,schemaPath:\"#/oneOf/2/properties/rules/items/additionalProperties\",keyword:\"additionalProperties\",params:{additionalProperty:v},message:\"must NOT have additional properties\"};e===null?e=[P]:e.push(P),s++;break}if(E===s){if(l.quote!==void 0){let v=l.quote,P=s;if(s===P)if(typeof v==\"string\"){if(y(v)<8){let N={instancePath:r+\"/rules/\"+p+\"/quote\",schemaPath:\"#/oneOf/2/properties/rules/items/properties/quote/minLength\",keyword:\"minLength\",params:{limit:8},message:\"must NOT have fewer than 8 characters\"};e===null?e=[N]:e.push(N),s++}}else{let N={instancePath:r+\"/rules/\"+p+\"/quote\",schemaPath:\"#/oneOf/2/properties/rules/items/properties/quote/type\",keyword:\"type\",params:{type:\"string\"},message:\"must be string\"};e===null?e=[N]:e.push(N),s++}var I=P===s}else var I=!0;if(I)if(l.where!==void 0){let v=l.where,P=s;if(s===P)if(typeof v==\"string\"){if(y(v)<3){let T={instancePath:r+\"/rules/\"+p+\"/where\",schemaPath:\"#/oneOf/2/properties/rules/items/properties/where/minLength\",keyword:\"minLength\",params:{limit:3},message:\"must NOT have fewer than 3 characters\"};e===null?e=[T]:e.push(T),s++}}else{let T={instancePath:r+\"/rules/\"+p+\"/where\",schemaPath:\"#/oneOf/2/properties/rules/items/properties/where/type\",keyword:\"type\",params:{type:\"string\"},message:\"must be string\"};e===null?e=[T]:e.push(T),s++}var I=P===s}else var I=!0}}}else{let _={instancePath:r+\"/rules/\"+p,schemaPath:\"#/oneOf/2/properties/rules/items/type\",keyword:\"type\",params:{type:\"object\"},message:\"must be object\"};e===null?e=[_]:e.push(_),s++}var G=d===s;if(!G)break}}else{let o={instancePath:r+\"/rules\",schemaPath:\"#/oneOf/2/properties/rules/type\",keyword:\"type\",params:{type:\"array\"},message:\"must be array\"};e===null?e=[o]:e.push(o),s++}var c=a===s}else var c=!0;if(c)if(t.setup_step!==void 0){let n=t.setup_step,a=s;if(s===a)if(n&&typeof n==\"object\"&&!Array.isArray(n)){let o;if(n.id===void 0&&(o=\"id\")||n.status===void 0&&(o=\"status\")){let p={instancePath:r+\"/setup_step\",schemaPath:\"#/oneOf/2/properties/setup_step/required\",keyword:\"required\",params:{missingProperty:o},message:\"must have required property '\"+o+\"'\"};e===null?e=[p]:e.push(p),s++}else{let p=s;for(let l in n)if(!(l===\"id\"||l===\"status\")){let d={instancePath:r+\"/setup_step\",schemaPath:\"#/oneOf/2/properties/setup_step/additionalProperties\",keyword:\"additionalProperties\",params:{additionalProperty:l},message:\"must NOT have additional properties\"};e===null?e=[d]:e.push(d),s++;break}if(p===s){if(n.id!==void 0){let l=n.id,d=s;if(s===d)if(typeof l==\"string\"){if(y(l)<3){let x={instancePath:r+\"/setup_step/id\",schemaPath:\"#/oneOf/2/properties/setup_step/properties/id/minLength\",keyword:\"minLength\",params:{limit:3},message:\"must NOT have fewer than 3 characters\"};e===null?e=[x]:e.push(x),s++}}else{let x={instancePath:r+\"/setup_step/id\",schemaPath:\"#/oneOf/2/properties/setup_step/properties/id/type\",keyword:\"type\",params:{type:\"string\"},message:\"must be string\"};e===null?e=[x]:e.push(x),s++}var S=d===s}else var S=!0;if(S)if(n.status!==void 0){let l=n.status,d=s;if(!(l===\"verified\"||l===\"none-verified\")){let _={instancePath:r+\"/setup_step/status\",schemaPath:\"#/oneOf/2/properties/setup_step/properties/status/enum\",keyword:\"enum\",params:{allowedValues:z.oneOf[2].properties.setup_step.properties.status.enum},message:\"must be equal to one of the allowed values\"};e===null?e=[_]:e.push(_),s++}var S=d===s}else var S=!0}}}else{let o={instancePath:r+\"/setup_step\",schemaPath:\"#/oneOf/2/properties/setup_step/type\",keyword:\"type\",params:{type:\"object\"},message:\"must be object\"};e===null?e=[o]:e.push(o),s++}var c=a===s}else var c=!0}}}}}}else{let i={instancePath:r,schemaPath:\"#/oneOf/2/type\",keyword:\"type\",params:{type:\"object\"},message:\"must be object\"};e===null?e=[i]:e.push(i),s++}var b=h===s;b&&k?(k=!1,O=[O,2]):b&&(k=!0,O=2)}if(k)s=D,e!==null&&(D?e.length=D:e=null);else{let h={instancePath:r,schemaPath:\"#/oneOf\",keyword:\"oneOf\",params:{passingSchemas:O},message:\"must match exactly one schema in oneOf\"};return e===null?e=[h]:e.push(h),s++,C.errors=e,!1}return C.errors=e,s===0}var R=process.argv[1],J=JSON.parse(process.argv[2]);try{if(typeof J.question!=\"string\"||J.question.trim().length<8||typeof J.why_it_came_up!=\"string\"||J.why_it_came_up.trim().length<8)throw new Error(\"question or blocker context is missing\");let t=R.match(/\\{[\\s\\S]*\\}/);if(!t)throw new Error(\"model did not return a JSON object\");let r=JSON.parse(t[0]);if(!module.exports(r))throw new Error(\"model answer does not satisfy the existing submit schema\");console.log(JSON.stringify(r))}catch(t){console.error(t.message),process.exitCode=1}\n",
+       {
+        "$kind": "binding",
+        "select": {
+         "key": "judge#model",
+         "from": "steps",
+         "path": "output.choices.0.message.content"
+        }
+       },
+       {
+        "$kind": "binding",
+        "select": {
+         "from": "literal",
+         "value": {
+          "question": {
+           "$kind": "binding",
+           "select": {
+            "from": "literal",
+            "value": 0
+           },
+           "transform": [
+            {
+             "op": "op:core.coalesce",
+             "args": {
+              "values": [
+               {
+                "$kind": "binding",
+                "select": {
+                 "from": "input",
+                 "path": "question"
+                }
+               },
+               {
+                "$kind": "binding",
+                "select": {
+                 "from": "input",
+                 "path": "request"
+                }
+               }
+              ]
+             }
+            }
+           ],
+           "resolve_nested_bindings": true
+          },
+          "why_it_came_up": {
+           "$kind": "binding",
+           "select": {
+            "from": "input",
+            "path": "why_it_came_up"
+           }
+          }
+         }
+        },
+        "transform": [
+         {
+          "op": "op:core.stringify",
+          "args": {
+           "format": "json"
+          }
+         }
+        ],
+        "resolve_nested_bindings": true
+       }
+      ]
+     },
+     "context": {
+      "title": "Parse the model answer and validate its existing submit schema",
+      "step_id": "judge#parse"
+     }
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,259 @@
+{
+ "recipe": "workflow:answer-a-question-before-it-reaches-the-person",
+ "source_key": "answer_a_question_parse_keeps_the_question",
+ "why": "name-the-person#parse and judge#parse failed on every answer from Dec 11 2026 with question or blocker context is missing: their context binding nested a from-literal binding with a transform inside a literal, which the run never fills in, so the question reached the program as a binding object. The question now selects the run scope input.question (input.request when absent) and why_it_came_up may be absent. Nothing else in either step changes.",
+ "steps": [
+  {
+   "step": "name-the-person#parse",
+   "original_step_sha256": "e4a3546dde320ae138ea862aaa2dd3d2081eb8e097486de00f34ca89be4bd3ec",
+   "corrected_step_sha256": "0b87a3d3f421b65e89c404906ec299fef7635bd3393f86aa727a6bf7c07d7478",
+   "changes": [
+    {
+     "path": [
+      "config",
+      "input",
+      "argv",
+      "4"
+     ],
+     "value_before": {
+      "$kind": "binding",
+      "select": {
+       "from": "literal",
+       "value": {
+        "question": {
+         "$kind": "binding",
+         "select": {
+          "from": "literal",
+          "value": 0
+         },
+         "transform": [
+          {
+           "op": "op:core.coalesce",
+           "args": {
+            "values": [
+             {
+              "$kind": "binding",
+              "select": {
+               "from": "input",
+               "path": "question"
+              }
+             },
+             {
+              "$kind": "binding",
+              "select": {
+               "from": "input",
+               "path": "request"
+              }
+             }
+            ]
+           }
+          }
+         ],
+         "resolve_nested_bindings": true
+        },
+        "why_it_came_up": {
+         "$kind": "binding",
+         "select": {
+          "from": "input",
+          "path": "why_it_came_up"
+         }
+        }
+       }
+      },
+      "transform": [
+       {
+        "op": "op:core.stringify",
+        "args": {
+         "format": "json"
+        }
+       }
+      ],
+      "resolve_nested_bindings": true
+     },
+     "value_after": {
+      "$kind": "binding",
+      "select": {
+       "from": "literal",
+       "value": {
+        "question": {
+         "$kind": "binding",
+         "select": {
+          "from": "input",
+          "path": "question"
+         },
+         "transform": [
+          {
+           "op": "op:core.coalesce",
+           "args": {
+            "values": [
+             {
+              "$kind": "binding",
+              "select": {
+               "from": "input",
+               "path": "question"
+              }
+             },
+             {
+              "$kind": "binding",
+              "select": {
+               "from": "input",
+               "path": "request"
+              }
+             }
+            ]
+           }
+          }
+         ],
+         "resolve_nested_bindings": true
+        },
+        "why_it_came_up": {
+         "$kind": "binding",
+         "select": {
+          "from": "input",
+          "path": "why_it_came_up"
+         },
+         "omit_if_missing": true
+        }
+       }
+      },
+      "transform": [
+       {
+        "op": "op:core.stringify",
+        "args": {
+         "format": "json"
+        }
+       }
+      ],
+      "resolve_nested_bindings": true
+     }
+    }
+   ]
+  },
+  {
+   "step": "judge#parse",
+   "original_step_sha256": "5583785235f86df10a53a841bf6a0dcc9f8921ba23e1828dcefbf87cfd3f6606",
+   "corrected_step_sha256": "1687dc74b3b69e25bf4231e8ee1a1d8cac000cebc293bdc00f3d51fa065ef329",
+   "changes": [
+    {
+     "path": [
+      "config",
+      "input",
+      "argv",
+      "4"
+     ],
+     "value_before": {
+      "$kind": "binding",
+      "select": {
+       "from": "literal",
+       "value": {
+        "question": {
+         "$kind": "binding",
+         "select": {
+          "from": "literal",
+          "value": 0
+         },
+         "transform": [
+          {
+           "op": "op:core.coalesce",
+           "args": {
+            "values": [
+             {
+              "$kind": "binding",
+              "select": {
+               "from": "input",
+               "path": "question"
+              }
+             },
+             {
+              "$kind": "binding",
+              "select": {
+               "from": "input",
+               "path": "request"
+              }
+             }
+            ]
+           }
+          }
+         ],
+         "resolve_nested_bindings": true
+        },
+        "why_it_came_up": {
+         "$kind": "binding",
+         "select": {
+          "from": "input",
+          "path": "why_it_came_up"
+         }
+        }
+       }
+      },
+      "transform": [
+       {
+        "op": "op:core.stringify",
+        "args": {
+         "format": "json"
+        }
+       }
+      ],
+      "resolve_nested_bindings": true
+     },
+     "value_after": {
+      "$kind": "binding",
+      "select": {
+       "from": "literal",
+       "value": {
+        "question": {
+         "$kind": "binding",
+         "select": {
+          "from": "input",
+          "path": "question"
+         },
+         "transform": [
+          {
+           "op": "op:core.coalesce",
+           "args": {
+            "values": [
+             {
+              "$kind": "binding",
+              "select": {
+               "from": "input",
+               "path": "question"
+              }
+             },
+             {
+              "$kind": "binding",
+              "select": {
+               "from": "input",
+               "path": "request"
+              }
+             }
+            ]
+           }
+          }
+         ],
+         "resolve_nested_bindings": true
+        },
+        "why_it_came_up": {
+         "$kind": "binding",
+         "select": {
+          "from": "input",
+          "path": "why_it_came_up"
+         },
+         "omit_if_missing": true
+        }
+       }
+      },
+      "transform": [
+       {
+        "op": "op:core.stringify",
+        "args": {
+         "format": "json"
+        }
+       }
+      ],
+      "resolve_nested_bindings": true
+     }
+    }
+   ]
+  }
+ ]
+}
