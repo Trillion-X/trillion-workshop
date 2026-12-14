@@ -52,7 +52,25 @@ test('owned screens open in arrangement tabs and restore query selection', {skip
     await page.goto(root+'?screen=prompt');
     await page.locator('#prompt-words .now').first().waitFor({timeout:5000});
     assert.equal((await page.locator('#prompt-words p').first().innerText()).trim(),'Say THIS…');
-    await page.screenshot({path:join(out,'reader.png')});
+    await page.emulateMedia({reducedMotion:'reduce'});
+    const inspect=async name=>{
+      const controls=await page.locator('#prompt :is(button,input,select,textarea):visible').evaluateAll(nodes=>
+        nodes.map(n=>[n.id||n.innerText,n.offsetWidth,n.offsetHeight]));
+      console.log(name,JSON.stringify(controls));
+      await page.screenshot({path:join(out,name+'.png')});
+      return controls;
+    };
+    const targets=await inspect('reader');
+    await page.getByRole('button',{name:'Reading settings'}).tap();
+    await page.locator('#options').waitFor();
+    targets.push(...await inspect('options'));
+    await page.getByRole('button',{name:'Mirror text',exact:true}).tap();
+    await page.getByRole('button',{name:'Unmirror text',exact:true}).tap();
+    await page.locator('#settings').tap();
+    await page.locator('#prompt-words .section').first().tap();
+    targets.push(...await inspect('editor'));
+    await page.keyboard.press('Escape');
+    assert.deepEqual(targets.filter(([,w,h])=>Math.min(w,h)<44),[]);
     await page.locator('#pace').click({timeout:2500});
     await page.waitForTimeout(510);
     assert.equal(await page.locator('#prompt-words .said').count(),1);
@@ -61,7 +79,15 @@ test('owned screens open in arrangement tabs and restore query selection', {skip
     await page.locator('#cancel').click();
     assert.equal(await page.locator('#prompt details, #prompt input[type=checkbox]').count(),0);
     await page.locator('#restart').click();
-    await page.setViewportSize({width:1190,height:760});
+    await page.setViewportSize({width:1440,height:900});
+    await page.locator('#restart').focus();
+    for(const id of ['speak','pace','settings']){
+      await page.keyboard.press('Tab');
+      assert.equal(await page.locator('#'+id).evaluate(n=>n.matches(':focus-visible')),true,id);
+    }
+    await page.keyboard.press('Enter');
+    assert.equal(await page.locator('#options').isVisible(),true);
+    await page.keyboard.press('Enter');
     await page.screenshot({path:join(out,'desktop.png')});
     await page.setViewportSize({width:390,height:844});
     if(!audio)await page.addInitScript(()=>{
