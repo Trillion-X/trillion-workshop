@@ -3,7 +3,7 @@
 // (embedded-postgres in a temp folder). Nothing saved reads as
 // nothing held, the first write makes the table, a write is read back with the identity the engine computes, a stale or
 // already-taken expectation changes nothing and answers the value held, and the source's outbox confirms through it.
-import { tempFolder } from '../../../../../test-helpers/temp-folder.mjs';
+import { mkdtempDisposableSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
 import net from 'node:net';
@@ -11,29 +11,31 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test, { after, before } from 'node:test';
 import { createRequire } from 'node:module';
-import { runSql } from '../../../../run-sql-in-my-database/do-work/run-sql.mjs';
+import { runSql } from '../do-work/run-sql.mjs';
 
-const fromTheSqlTool = createRequire(new URL('../../../../run-sql-in-my-database/package.json', import.meta.url));
+const fromTheSqlTool = createRequire(new URL('../package.json', import.meta.url));
 const EmbeddedPostgres = fromTheSqlTool('embedded-postgres').default ?? fromTheSqlTool('embedded-postgres');
 const pg = fromTheSqlTool('pg');
-import { identityOf, remoteRecordsSource } from '../../../../records-door/show/records-source.ts';
-import { sqlRecordsTransport } from './sql-records.ts';
+import { identityOf, remoteRecordsSource } from '../../records-door/show/records-source.ts';
+import { accountRecords, sqlRecordsTransport } from '../../records-door/show/workspace/sql-records.ts';
+import kept from '../../records-door/show/workspace/account-records.json' with { type: 'json' };
 
 let server: any, client: any, connection = '';
 const statements: string[] = [];
 const run = async (sql: string, params: unknown[]) => { statements.push(sql.split(' ')[0]); return (await runSql({ connection, input: { sql, params } })).rows; };
 const freePort = () => new Promise<number>(resolve => { const probe = net.createServer().listen(0, () => { const { port } = probe.address() as net.AddressInfo; probe.close(() => resolve(port)); }); });
 
+const folder = mkdtempDisposableSync(join(tmpdir(), 'sql-records-'));
 before(async () => {
   const port = await freePort();
-  server = new EmbeddedPostgres({ databaseDir: tempFolder(join(tmpdir(), 'sql-records-')), user: 'postgres', password: 'made-up-pw', port, persistent: false, onLog: () => {}, onError: () => {} });
+  server = new EmbeddedPostgres({ databaseDir: folder.path, user: 'postgres', password: 'made-up-pw', port, persistent: false, onLog: () => {}, onError: () => {} });
   await server.initialise();
   await server.start();
   client = new pg.Client({ host: '127.0.0.1', port, user: 'postgres', password: 'made-up-pw', database: 'postgres' });
   await client.connect();
   connection = `postgresql://postgres:made-up-pw@127.0.0.1:${port}/postgres`;
 });
-after(async () => { await client?.end(); await server?.stop(); });
+after(async () => { await client?.end(); await server?.stop(); folder.remove(); });
 
 const RETRY = { first_ms: 40, most_ms: 100 };
 const LAYOUT = { panes: [{ tabs: ['tool:a', 'tool:b'] }], wide: 0.5, 'z-last': true, a: 1 };
@@ -107,4 +109,17 @@ test('after a failed write the next waits, doubling to the most, and a written b
 
 test('a table name that is not a plain name is refused before any statement', () => {
   assert.throws(() => sqlRecordsTransport(run, 'records; drop table x', RETRY), /not a plain table name/);
+});
+
+test('two account doors read their own saved value for the same label', async () => {
+  const door = (name: string) => accountRecords(async (tool, input) => {
+    assert.equal(tool, kept.tool);
+    assert.equal(input.credential_name, kept.credential_name);
+    assert.deepEqual(input.params, [['layout']]);
+    return { result: { rows: [{ label: 'layout', value: JSON.stringify(name) }] } };
+  });
+  for (const name of ['first', 'second']) {
+    assert.deepEqual((await door(name).source.read(['layout'])).records, { layout: name });
+  }
+  await assert.rejects(accountRecords(async () => ({})).source.read(['layout']), /did not return/);
 });

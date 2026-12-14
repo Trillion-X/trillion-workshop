@@ -25,10 +25,9 @@ import { answerHere } from './account-own-answers';
 import { notificationsAnswers } from './account-notifications';
 import { keepPersonNotifications } from '../../../../notifications/web/src/workspace/person-notifications';
 import { pass, takeCallback } from '../../../../sign-in/show/workspace/account-pass';
-import { remoteRecordsSource, setWorkspaceRecordsSource } from '../../../../records-door/show/records-source';
-import { sqlRecordsTransport } from './sql-records';
+import { setWorkspaceRecordsSource } from '../../../../records-door/show/records-source';
+import { accountRecords } from '../../../../records-door/show/workspace/sql-records';
 import { runWorkshopTool } from '../../../../send-requests-to-an-engine/show/workspace/workshop-tool-api';
-import kept from '../../../../records-door/show/workspace/account-records.json' with { type: 'json' };
 import { answerTargets } from './targets';
 import { installScreenRunner } from '../../../../screens/web/src/workspace/screen-runner';
 import { screens } from './screen-mounts';
@@ -55,14 +54,13 @@ const warnRead = (what: string) => (error: unknown): Listed => { console.warn(`$
 const signedIn = takeCallback().then(() => pass());
 signedIn.catch(() => {});
 
-const statement = (sql: string, params: unknown[]) =>
-  runWorkshopTool<{ rows: Record<string, unknown>[] }>(kept.tool, { credential_name: kept.credential_name, sql, params }).then(ran => ran.result?.rows ?? []);
+const { statement, source } = accountRecords(runWorkshopTool);
 const notifications = notificationsAnswers(statement);
 setPageDoor(async (path, init) => {
   await signedIn;
   return answerHere(path, init) ?? await notifications(path, init) ?? answerAtTheDoor(path, init);
 });
-setWorkspaceRecordsSource(remoteRecordsSource(sqlRecordsTransport(statement, kept.table, kept.retry)));
+setWorkspaceRecordsSource(source);
 setOfferedRows(rowsToolsOffer);
 installScreenRunner(screens, surfaces.address_label);
 // Registers every page target at once (targets.ts); the arrangement's own math loads when it is first asked.
