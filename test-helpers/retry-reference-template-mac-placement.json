@@ -1,0 +1,14 @@
+{
+  "steps": [
+    {
+      "id": "retry-reference-template-mac-placement",
+      "run": [
+        "/opt/homebrew/anaconda3/bin/python3",
+        "-I",
+        "test-helpers/retry-reference-template-mac-placement.py",
+        "{out}"
+      ],
+      "seconds": 3600
+    }
+  ]
+}
