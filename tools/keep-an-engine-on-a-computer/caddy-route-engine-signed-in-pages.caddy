@@ -27,6 +27,9 @@
 			copy_headers Authorization
 		}
 		reverse_proxy {signed_in_program_origin} {
+			rewrite {signed_in_program_prefix}{http.request.uri}
+			header_up -Cookie
+			header_down -Set-Cookie
 			header_up Host {http.reverse_proxy.upstream.hostport}
 			header_up X-Forwarded-Host {http.request.host}
 			flush_interval -1
