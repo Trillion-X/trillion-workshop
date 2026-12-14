@@ -1,0 +1,14 @@
+{
+  "steps": [
+    {
+      "id": "place-reference-template-runtime-on-mac",
+      "run": [
+        "/opt/homebrew/anaconda3/bin/python3",
+        "-I",
+        "test-helpers/place-reference-template-runtime-on-mac.py",
+        "{out}"
+      ],
+      "seconds": 3600
+    }
+  ]
+}

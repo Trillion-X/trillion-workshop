@@ -1,0 +1,15 @@
+{
+  "what_this_does": "READ ONLY production inspection from a separate reviewed diagnostic runner. Replace the reviewed installed commit placeholder with the actual reviewed main-line commit before committing this manifest. The original installed receipt, six source blobs, current task claim and canonical correction guards remain required.",
+  "steps": [
+    {
+      "id": "install-reviewed-runner-dependencies",
+      "run": ["npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"],
+      "seconds": 180
+    },
+    {
+      "id": "inspect-current-installed-reference-template-correction",
+      "run": ["node", "tools/workflows/checks/run-installed-reference-template-correction.mjs", "inspect", "{commit}", "df0c4c115c2ddb075b403fb285bd3477ea7dc91f", "{out}/reference-template-inspection.json"],
+      "seconds": 360
+    }
+  ]
+}
