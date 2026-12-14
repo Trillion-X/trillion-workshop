@@ -15,7 +15,8 @@ import { readFileSync } from 'node:fs';
 import { holderCheck } from '../read-data/workflow-run-holder.mjs';
 import { readDoor, sqlRows } from '../read-data/engine-door.mjs';
 
-const RUN_KEY = /^[0-9a-f]{64}$/;
+// Preserve legacy run keys and the current engine's full 128-hex run keys; never truncate a key.
+const RUN_KEY = /^(?:[0-9a-f]{64}|[0-9a-f]{128})$/;
 const WHY_BYTES = 512;
 const DATABASE = /^[a-z][a-z0-9_]*$/;
 
@@ -42,7 +43,7 @@ const PARKED = ['paused', 'started'];
  *  Refused before any change when the holder check fails. */
 export async function cancelWorkflowRun(input, { door = readDoor(), fetchImpl = fetch } = {}) {
   const { run_key: runKey, caller, database, why = 'cancelled by the door' } = input;
-  if (typeof runKey !== 'string' || !RUN_KEY.test(runKey)) throw new Error('run_key is the 64-hex run key (run.run) of the run.');
+  if (typeof runKey !== 'string' || !RUN_KEY.test(runKey)) throw new Error('run_key is the exact 64- or 128-hex run key (run.run) of the run.');
   if (typeof database !== 'string' || !DATABASE.test(database)) throw new Error('give database: the name of the person\'s database the run is in.');
   if (Buffer.byteLength(why) > WHY_BYTES) throw new Error(`why is over ${WHY_BYTES} bytes.`);
   const run = await runOf(door, database, runKey, fetchImpl);
