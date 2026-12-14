@@ -33,6 +33,14 @@ test('a woken workflow declares the shared pinned Node runtime its program steps
     'declare the canonical Node companion so the engine prepares its binary, runtime closure and PATH before starting wf');
 });
 
+// Python program steps also start inside wf's container. An undeclared interpreter can select the Apple xcrun stub
+// before the step runs. Use the same canonical Python declaration as its standalone tools, including the selected
+// archive's runtime layout; the existing program owner prepares the companion and its PATH without another grant.
+test('a woken workflow declares the shared pinned Python runtime its program steps start', () => {
+  assert.deepEqual(run.invoke.programs.python3, pinned.programs.python3,
+    'declare the canonical Python companion so the engine prepares its selected archive, runtime closure and PATH before starting wf');
+});
+
 test('each system the engine is released for has one pinned wf, and every system pins the same wf commit', () => {
   const pinned = SYSTEMS.map(system => ({ system, ...wf.fetch[system] }));
   for (const pin of pinned) {
