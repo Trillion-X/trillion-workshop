@@ -243,3 +243,14 @@ test('ESM file resolution never turns a guessed extension or directory index int
     assert.ok(result.refs.some(ref=>ref.specifier===specifier && ref.deferred==='module-address-not-proven'));
   assert.ok(!result.refs.some(ref=>ref.name==='probe' || ref.name==='hidden-probe'));
 });
+
+test('publisher rejects missing, deferred, invalid-span and wrong-variant source provenance', () => {
+  const ref={name:'probe',source:'tools/user/do-work/entry.mjs',start:4,end:9,deferred:null};
+  const selected={uses:['probe'],refs:[ref]};
+  const row=programReferences=>[{id:'tool:example',programReferences}];
+  assert.deepEqual(programUsesFromFindings(row(selected)),{'tool:example':['probe']});
+  for(const refs of [[],[{...ref,deferred:'conditional-executable'}],[{...ref,end:4}],[{...ref,source:''}],[{...ref,name:'other'}]])
+    assert.throws(()=>programUsesFromFindings(row({...selected,refs})),/no eager source provenance/);
+  assert.throws(()=>programUsesFromFindings(row({uses:[],refs:[],variants:{normal:selected,other:{...selected,refs:[]}}})),/tool:example\/other: source program use probe has no eager source provenance/);
+  assert.deepEqual(programUsesFromFindings(row({uses:[],refs:[],variants:{normal:selected,other:{uses:[],refs:[{...ref,deferred:'conditional-module'}]}}})),{'tool:example':{normal:['probe']}});
+});
