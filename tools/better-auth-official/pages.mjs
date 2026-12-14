@@ -83,11 +83,24 @@ export function signInFirst(url) {
   return route?.signed_in === true ? `/sign-in?${new URLSearchParams({ next: pathname + search })}` : null;
 }
 
-/** An asset under assets_path, by its plain file name only, or null. */
+// A signed-out page cannot load assets from an account's workspace. Publish only
+// the faces the selected Screen Look stylesheet actually references.
+const look = new URL('../screen-look/show/', import.meta.url);
+const fontFiles = new Map();
+if (site.links.some(link => link.rel === 'stylesheet' && link.href === table.assets_path + 'fonts.css')) {
+  const css = readFileSync(new URL('fonts.css', look));
+  fontFiles.set('fonts.css', css);
+  for (const [, path] of css.toString().matchAll(/url\(['"]?(fonts\/[A-Za-z0-9_-]+\.woff2)['"]?\)/g)) {
+    fontFiles.set(path, readFileSync(new URL(path, look)));
+  }
+}
+
+/** An asset under assets_path, by its published name only, or null. */
 export function assetOf(url) {
   const { pathname } = new URL(url, 'http://page');
   if (!pathname.startsWith(table.assets_path)) return null;
   const name = pathname.slice(table.assets_path.length);
+  if (fontFiles.has(name)) return fontFiles.get(name);
   if (!/^[a-z0-9-]+\.(css|js|svg|png|json)$/.test(name)) return null;
   // The site's own pictures come from its block, never from this tool's files.
   if (name === 'mark.svg') return site.mark_svg ? Buffer.from(site.mark_svg) : null;
@@ -99,7 +112,7 @@ export function assetOf(url) {
   try { return readFileSync(new URL(`${table.assets}/${name}`, pages)); } catch { return null; }
 }
 
-const assetType = path => (path.endsWith('.css') ? 'text/css; charset=utf-8' : path.endsWith('.svg') ? 'image/svg+xml' : path.endsWith('.png') ? 'image/png'
+const assetType = path => (path.endsWith('.woff2') ? 'font/woff2' : path.endsWith('.css') ? 'text/css; charset=utf-8' : path.endsWith('.svg') ? 'image/svg+xml' : path.endsWith('.png') ? 'image/png'
   : path.endsWith('.json') ? 'application/json' : 'text/javascript; charset=utf-8');
 
 /** The answer for a GET or HEAD of `url` that is a page or an asset: { status, headers, body }, or null. */

@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "recipe": "workflow:keep-new-videos-from-a-public-feed",
+  "source_key": "keep_new_videos_never_lowers_videos_known",
+  "why": "Dec 13 2026, the lead's open defect list: a watcher must never lower videos_known. recount-cataloged-channel set videos_known to the count of inspiration_videos rows whose source names the channel, so a feed that holds only a recent window (an RSS read of 15 to 17 videos) cut a channel's 361 known videos to 17. The recount now updates the row only when the count it found is greater than what the row already holds; a lower or equal count changes nothing.",
+  "steps": [
+    {
+      "step": "recount-cataloged-channel",
+      "original_step_sha256": "15c89247ab424239bbdda14b7b7309472b4178e07747ab00ca1cc31c32309050",
+      "corrected_step_sha256": "6aeb547e5bec48a1ebbefc20e3156589184e8a0507b4a3bf375b034d1b9e3f78",
+      "changes": [
+        {
+          "path": ["config", "input", "statements", "0", "sql"],
+          "text_before": "vc.videos_known is distinct from actual.videos::text",
+          "text_after": "actual.videos > coalesce(nullif(regexp_replace(coalesce(vc.videos_known,''),'[^0-9]','','g'),'')::int,0)"
+        }
+      ]
+    }
+  ]
+}

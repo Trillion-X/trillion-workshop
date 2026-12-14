@@ -10,7 +10,9 @@
 //   runTaskMove(resource, { tool, input, key, read }) -> { result, kept, reason? }
 //
 // `resource(address, method, input, key)` is the caller's addressed transport. `read` says what to hand in:
-//   { tasks: { where?, statuses? } }  every task in those stored status words (else every task), a page at a time
+//   { tasks: { where?, matching?, statuses? } }  every task in those stored status words (else every task), a page at a time;
+//                                     matching: the store's own alternatives ({ 'source.ref': { in: [...] } }), so a read
+//                                     narrows by a field kept beside the columns (the list a workflow gave)
 //   { ids: [{ type, id }] }           these records by id (the task named, its assignees, its continuation owner, a finish's consumer);
 //                                     records:read takes the id, and `type` labels the record for a rule that names one
 //   { types: [type] }                 every record of these types (whoever may take work, as the caller's settings name them)
@@ -22,11 +24,12 @@ const RULES = JSON.parse(readFileSync(new URL('./task-moves.json', import.meta.u
 const RECORDS = '@own-records';
 const TOOLS = '@tools';
 
-// Every record of `type` (whose `where` fields equal), page after page, at most `most` of them. With `order`
+// Every record of `type` (whose `where` fields equal, and that fits one alternative of `matching`), page after page, at
+// most `most` of them. With `order`
 // ({ field, direction }) only the first `most` in that order, in one call: a store that keeps the records in tables sorts them.
-async function every(resource, type, where, most, pageSize, order = null, present = null, fields = null) {
+async function every(resource, type, where, most, pageSize, order = null, present = null, fields = null, matching = null) {
   if (present) where = null;
-  const only = { ...(present ? { present } : {}), ...(fields ? { fields } : {}) };
+  const only = { ...(present ? { present } : {}), ...(fields ? { fields } : {}), ...(matching ? { matching } : {}) };
   if (order) {
     const page = await resource(RECORDS, 'records:list', { type, ...(where ? { where } : {}), ...only, limit: most, order });
     if (!Array.isArray(page?.records)) throw new Error(`The account did not return its ${type} records.`);
@@ -43,6 +46,27 @@ async function every(resource, type, where, most, pageSize, order = null, presen
   return found;
 }
 
+const FILE_TYPE = 'file';
+const FILES = 'tool:your-files';
+
+/** The JSON object a Files identity holds, read span by span through tool:your-files read_file; null when the file is
+ *  absent, is not a JSON object, or holds more than `most` bytes. */
+async function fileValue(resource, id, most) {
+  const spans = [];
+  for (let offset = 0; ; ) {
+    let answer;
+    try { answer = await resource(TOOLS, 'tools:run', { tool: FILES, call: { name: 'read_file', arguments: { name_or_identity: id, offset, encoding: 'base64' } } }); } catch { return null; }
+    const part = answer?.result?.structuredContent ?? answer?.structuredContent ?? answer?.output?.result?.structuredContent ?? null;
+    if (typeof part?.content !== 'string' || !Number.isInteger(part.bytes_returned) || part.bytes_returned <= 0) return null;
+    spans.push(Buffer.from(part.content, 'base64'));
+    offset += part.bytes_returned;
+    if (!part.truncated) break;
+    if (offset > most) return null;
+  }
+  // Spans are joined as bytes before they are read as text: a span may end inside one character.
+  try { const value = JSON.parse(Buffer.concat(spans).toString('utf8')); return value && typeof value === 'object' && !Array.isArray(value) ? value : null; } catch { return null; }
+}
+
 /** The records one move needs, read through the caller's transport. */
 export async function readFor(resource, read = {}, { rules = RULES } = {}) {
   const most = rules.most_tasks_read;
@@ -54,7 +78,7 @@ export async function readFor(resource, read = {}, { rules = RULES } = {}) {
     // `newest` ({ field, direction, count }): only the first `count` of each status in that order, sorted by the store.
     // `fields`: only these fields of each task, for a row that reads them and writes none of these tasks.
     const order = read.tasks.newest ? { field: read.tasks.newest.field, direction: read.tasks.newest.direction } : null;
-    for (const status of statuses) add(await every(resource, rules.task_kind, status === null ? read.tasks.where : { ...read.tasks.where, status }, order ? read.tasks.newest.count : most, pageSize, order, null, read.tasks.fields ?? null));
+    for (const status of statuses) add(await every(resource, rules.task_kind, status === null ? read.tasks.where : { ...read.tasks.where, status }, order ? read.tasks.newest.count : most, pageSize, order, null, read.tasks.fields ?? null, read.tasks.matching ?? null));
   }
   // A type is a record type, or { type, present }: only the records whose `present` fields hold a value.
   for (const one of read.types ?? []) {
@@ -62,9 +86,10 @@ export async function readFor(resource, read = {}, { rules = RULES } = {}) {
     add(await every(resource, type, null, rules.most_people_read, pageSize, null, present));
   }
   // records:read answers the record's own value (the engine's read is the value, native-record-consumers.mjs), or null.
+  // A Files identity is no record of the store: its value is the JSON the file holds, read through the Files tool.
   for (const { type, id } of read.ids ?? []) {
     if (held.has(id)) continue;
-    const value = await resource(RECORDS, 'records:read', { id });
+    const value = type === FILE_TYPE ? await fileValue(resource, id, rules.most_file_bytes) : await resource(RECORDS, 'records:read', { id });
     if (value !== null && value !== undefined) held.set(id, { id, type, value });
   }
   return [...held.values()];

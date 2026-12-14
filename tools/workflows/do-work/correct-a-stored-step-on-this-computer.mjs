@@ -3,7 +3,9 @@
 // Each owner statement shares a transaction with a locked, current task claim and actor heartbeat.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { userInfo } from 'node:os';
+import { createHash } from 'node:crypto';
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { applyCorrection, correctedDefinition, correctedInputSchema, correction, hash } from './correct-checks-read-bindings.mjs';
 import { sqlReader } from '../../run-sql-in-my-database/do-work/sql-reader.mjs';
@@ -11,12 +13,34 @@ import { sqlReader } from '../../run-sql-in-my-database/do-work/sql-reader.mjs';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const FIELDS = ['database', 'by', 'task_id', 'taken_at', 'claim_key', 'correction_name', 'rule_sha256', 'step_hashes'];
 const SHA = /^[0-9a-f]{64}$/;
+const DATABASE = /^[a-z_][a-z0-9_]{0,62}$/;
 const COMMIT = /^[0-9a-f]{40}$/;
 const word = (value, limit) => typeof value === 'string' && value.length > 0 && value.length <= limit && !/[\0\r\n]/.test(value);
 
+/** This computer's own settings (the file the wf program names; WF_CONFIG overrides): the pursuit this account works for and the
+ *  database that keeps its runs, where the map of where each kind lives is read from. A shared tool names no database. */
+export function computerSettings(home = userInfo().homedir, env = process.env) {
+  const path = (env.WF_CONFIG ?? '~/.local/bin/wf.json').replace(/^~(?=\/|$)/, home);
+  try { return JSON.parse(readFileSync(path, 'utf8')); } catch { throw new Error('computer_settings_unreadable'); }
+}
+
+/** The writable database the account's own where_each_kind_lives row for kind workflows names for workflow_recipes: the account's
+ *  runs database when the map lists it, else the one database the map lists. */
+export function accountDatabase(ask, settings) {
+  const { pursuit, runs_database: start } = settings ?? {};
+  if (!word(pursuit, 200) || !DATABASE.test(start ?? '')) throw new Error('computer_settings_name_no_pursuit_and_runs_database');
+  const answer = ask({ database: start, sql: 'select sources from public.where_each_kind_lives where pursuit=$1 and kind=$2', params: [pursuit, 'workflows'] });
+  const rows = answer?.result?.rows;
+  const homes = [...new Set((Array.isArray(rows?.[0]?.sources) ? rows[0].sources : []).filter(one => one?.table === 'workflow_recipes' && one.writes === true && DATABASE.test(one.database ?? '')).map(one => one.database))];
+  // The map may list the workflow home of each pursuit the account serves; this account's workflows are where its runs are kept.
+  const home = homes.includes(start) ? start : homes.length === 1 ? homes[0] : null;
+  if (answer?.error || rows?.length !== 1 || !home) throw new Error('workflows_map_names_no_single_writable_database');
+  return home;
+}
+
 export function checkedRequest(value) {
   if (!value || Array.isArray(value) || typeof value !== 'object' || Object.keys(value).some(key => !FIELDS.includes(key))) throw new Error('Only the reviewed correction, database and actual current task claim are accepted.');
-  if (!/^[a-z_][a-z0-9_]{0,62}$/.test(value.database ?? '')) throw new Error('existing_database_required');
+  if (value.database !== undefined && !DATABASE.test(value.database)) throw new Error('existing_database_required');
   if (!word(value.by, 200) || !word(value.task_id, 200) || !value.task_id.startsWith('record:calendar-task:')) throw new Error('actual_actor_and_original_task_required');
   if (!word(value.taken_at, 100) || !Number.isFinite(Date.parse(value.taken_at)) || !word(value.claim_key, 500)) throw new Error('exact_current_claim_required');
   if (!/^[a-z0-9-]+$/.test(value.correction_name ?? '') || !SHA.test(value.rule_sha256 ?? '')) throw new Error('reviewed_correction_identity_required');
@@ -64,27 +88,39 @@ export function guardedRows(request, ask, recipe) {
   };
 }
 
-export function admittedSource(root, requestPath, name, expectedCommit, run = execFileSync) {
+/** The commit an installed Workshop tree was laid out from: the record the installer keeps beside it (installed/workshop/records/<tree>.json,
+ *  its source_commit, which the installer only takes from origin's main line). The reviewed source is judged by this and by the tree's own
+ *  bytes, never by the HEAD, index or working tree of the shared checkout, which changes no run (Brian, Dec 8 and Dec 9 2026). */
+export function installedCommit(root, read = readFileSync) {
+  let record;
+  try { record = JSON.parse(read(join(dirname(root), 'records', `${basename(root)}.json`), 'utf8')); } catch { throw new Error('root_is_not_an_installed_workshop_tree'); }
+  if (!COMMIT.test(record?.source_commit ?? '')) throw new Error('installed_tree_names_no_source_commit');
+  return record.source_commit;
+}
+
+/** The git blob id of bytes (git's own object name for a file), so an installed file can be named the way the reviewed commit names it. */
+export const blobId = bytes => createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
+
+export function admittedSource(root, requestPath, name, expectedCommit, read = readFileSync) {
   if (!COMMIT.test(expectedCommit ?? '')) throw new Error('exact_reviewed_source_commit_required');
   const path = relative(root, resolve(root, requestPath));
   if (!path || path.startsWith('..') || isAbsolute(path) || !path.startsWith('tools/workflows/')) throw new Error('request_must_be_in_reviewed_workflow_source');
-  const git = args => run('git', ['-C', root, ...args], { encoding: 'utf8', maxBuffer: 1 << 20 }).trim();
-  if (git(['rev-parse', 'HEAD']) !== expectedCommit) throw new Error('source_commit_differs');
+  if (installedCommit(root, read) !== expectedCommit) throw new Error('source_commit_differs');
   const files = [path, `tools/workflows/corrections/${name}.json`, 'tools/workflows/do-work/correct-a-stored-step-on-this-computer.mjs',
     'tools/workflows/do-work/correct-checks-read-bindings.mjs', 'tools/run-sql-in-my-database/do-work/sql-reader.mjs', 'tools/run-sql-in-my-database/read-data/sql-here.json'];
-  git(['ls-files', '--error-unmatch', '--', ...files]);
-  if (git(['status', '--porcelain', '--untracked-files=all', '--', ...files])) throw new Error('reviewed_source_is_changed');
-  return { commit: expectedCommit, files: files.map(file => ({ path: file, git_blob: git(['rev-parse', `${expectedCommit}:${file}`]) })) };
+  return { commit: expectedCommit, files: files.map(file => {
+    let bytes;
+    try { bytes = read(join(root, file)); } catch { throw new Error('reviewed_source_file_missing_in_installed_tree'); }
+    return { path: file, git_blob: blobId(bytes) };
+  }) };
 }
 
-export function requestInSource(root, requestPath, expectedCommit, run = execFileSync) {
+export function requestInSource(root, requestPath, expectedCommit, read = readFileSync) {
   if (!COMMIT.test(expectedCommit ?? '')) throw new Error('exact_reviewed_source_commit_required');
   const path = relative(root, resolve(root, requestPath));
   if (!/^tools\/workflows\/checks\/requests\/[a-z0-9-]+\.request\.json$/.test(path)) throw new Error('request_must_be_a_reviewed_correction_request');
-  const git = args => run('git', ['-C', root, ...args], { encoding: 'utf8', maxBuffer: 1 << 20 }).trim();
-  if (git(['rev-parse', 'HEAD']) !== expectedCommit) throw new Error('source_commit_differs');
-  git(['ls-files', '--error-unmatch', '--', path]);
-  if (git(['status', '--porcelain', '--untracked-files=all', '--', path])) throw new Error('reviewed_request_is_changed');
+  if (installedCommit(root, read) !== expectedCommit) throw new Error('source_commit_differs');
+  try { read(join(root, path)); } catch { throw new Error('reviewed_request_missing_in_installed_tree'); }
   return join(root, path);
 }
 
@@ -94,9 +130,10 @@ const ownerRow = (sqlRows, recipe) => {
   return rows[0];
 };
 
-export async function runCorrection(mode, input, { source, ask, loadRule = correction } = {}) {
+export async function runCorrection(mode, input, { source, ask, loadRule = correction, settings = computerSettings } = {}) {
   if (!['inspect', 'apply'].includes(mode)) throw new Error('explicit_inspect_or_apply_required');
-  const request = checkedRequest(input);
+  const named = checkedRequest(input);
+  const request = { ...named, database: named.database ?? accountDatabase(ask, settings()) };
   if (!source || !COMMIT.test(source.commit ?? '') || !Array.isArray(source.files)) throw new Error('native_reviewed_source_admission_required');
   const rule = loadRule(request.correction_name);
   const { name, ...rawRule } = rule;

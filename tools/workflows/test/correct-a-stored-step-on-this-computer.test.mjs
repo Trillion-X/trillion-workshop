@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hash } from '../do-work/correct-checks-read-bindings.mjs';
-import { admittedSource, checkedRequest, CLAIM_GUARD, nativeAsk, requestInSource, runCorrection } from '../do-work/correct-a-stored-step-on-this-computer.mjs';
+import { admittedSource, blobId, checkedRequest, CLAIM_GUARD, nativeAsk, requestInSource, runCorrection } from '../do-work/correct-a-stored-step-on-this-computer.mjs';
 
 const source = { commit: 'a'.repeat(40), files: [] };
 function fixture(options = {}) {
@@ -11,7 +11,7 @@ function fixture(options = {}) {
     steps: [{ step: 'asked', original_step_sha256: hash(step), corrected_step_sha256: hash(fixed), changes: [{ path: ['config', 'input', 'do'], text_before: 'old', text_after: 'current' }] }] };
   const rule = { ...raw, name: 'fixture' };
   const request = { database: 'fixture', by: 'ai:actual', task_id: 'record:calendar-task:original', taken_at: '2026-12-12T20:00:00Z', claim_key: 'exact-current-claim', correction_name: 'fixture', rule_sha256: hash(raw), step_hashes: [{ step: 'asked', original: hash(step), corrected: hash(fixed) }] };
-  let row = { recipe: 'workflow:fixture', definition: { steps: [step, { id: 'other', kind: 'return', config: { value: 'preserved' } }], edges: [] }, input_schema: { type: 'object' }, source: { original: 'preserved' }, source_is_sql_null: false };
+  let row = { recipe: 'workflow:fixture', definition: { steps: [step, { id: 'other', kind: 'return', config: { value: 'preserved' } }], edges: [] }, input_schema: { type: 'object' }, source: { original: 'preserved' }, source_is_sql_null: false, read_kept_at: '2026-12-12 20:00:00.123456+00' };
   const calls = [];
   let writes = 0;
   const ask = transaction => {
@@ -142,14 +142,93 @@ test('a tool input cannot choose SQL, a program, a reader or an implicit apply m
   assert.equal(f.calls.length, 0);
 });
 
-test('request path traversal and mismatched or modified native source are refused before data execution', () => {
-  let calls = 0;
-  const git = (program, args) => { calls++; return args.includes('HEAD') ? source.commit : ''; };
-  assert.throws(() => requestInSource('/fixture', '../../private.json', source.commit, git), /reviewed_correction_request/);
-  assert.equal(calls, 0);
+// The reviewed source is judged from the installed Workshop tree (its record's source_commit and its own bytes), never from the HEAD,
+// index or working tree of the shared checkout, which changes no run (Brian, Dec 8 and Dec 9 2026).
+const INSTALLED = '/installed/workshop/treehash';
+const installedFiles = (commit, bytes = 'reviewed bytes') => (path) => {
+  if (path === `/installed/workshop/records/treehash.json`) return JSON.stringify({ tool_id: 'tool:the-workshop', source_commit: commit });
+  if (path.startsWith(INSTALLED + '/')) return Buffer.from(bytes);
+  throw new Error('ENOENT');
+};
+
+test('request path traversal and mismatched source are refused before data execution', () => {
+  let reads = 0;
+  const read = (path) => { reads++; return installedFiles(source.commit)(path); };
+  assert.throws(() => requestInSource(INSTALLED, '../../private.json', source.commit, read), /reviewed_correction_request/);
+  assert.equal(reads, 0);
   const request = 'tools/workflows/checks/requests/fixture.request.json';
-  assert.throws(() => admittedSource('/fixture', request, 'fixture', 'b'.repeat(40), git), /source_commit_differs/);
-  const modified = (_program, args) => args.includes('HEAD') ? source.commit : args.includes('status') ? ' M tools/workflows/do-work/correct-checks-read-bindings.mjs' : '';
-  assert.throws(() => admittedSource('/fixture', request, 'fixture', source.commit, modified), /reviewed_source_is_changed/);
+  assert.throws(() => admittedSource(INSTALLED, request, 'fixture', 'b'.repeat(40), read), /source_commit_differs/);
+  assert.throws(() => requestInSource(INSTALLED, request, 'b'.repeat(40), read), /source_commit_differs/);
 });
 
+test('a tree with no installed record, a checkout, or a missing file is refused: the shared checkout is never the source', () => {
+  const request = 'tools/workflows/checks/requests/fixture.request.json';
+  const noRecord = () => { throw new Error('ENOENT'); };
+  assert.throws(() => requestInSource('/dev/trillion-workshop', request, source.commit, noRecord), /root_is_not_an_installed_workshop_tree/);
+  assert.throws(() => admittedSource('/dev/trillion-workshop', request, 'fixture', source.commit, noRecord), /root_is_not_an_installed_workshop_tree/);
+  const missing = (path) => { if (path.endsWith('.json') && path.includes('/records/')) return installedFiles(source.commit)(path); throw new Error('ENOENT'); };
+  assert.throws(() => requestInSource(INSTALLED, request, source.commit, missing), /reviewed_request_missing_in_installed_tree/);
+  assert.throws(() => admittedSource(INSTALLED, request, 'fixture', source.commit, missing), /reviewed_source_file_missing_in_installed_tree/);
+});
+
+test('an installed tree at the reviewed commit admits the request and names each file by its git blob id from its own bytes', () => {
+  const request = 'tools/workflows/checks/requests/fixture.request.json';
+  const read = installedFiles(source.commit, 'hello\n');
+  assert.equal(requestInSource(INSTALLED, request, source.commit, read), `${INSTALLED}/${request}`);
+  const admitted = admittedSource(INSTALLED, request, 'fixture', source.commit, read);
+  assert.equal(admitted.commit, source.commit);
+  assert.equal(admitted.files.length, 6);
+  // git hash-object of the six bytes "hello\n" is ce013625030ba8dba906f756967f9e9ca394464a
+  assert.ok(admitted.files.every(file => file.git_blob === 'ce013625030ba8dba906f756967f9e9ca394464a'));
+  assert.equal(blobId(Buffer.from('')), 'e69de29bb2d1d6434b8b29ae775ad8c2e48c5391');
+});
+
+
+// The request names no database: the tool reads it from the account's own where_each_kind_lives row for kind workflows, starting
+// from the database this computer's settings name for runs. A request that names a database is used as given and reads no map.
+const settings = () => ({ pursuit: 'acme', runs_database: 'acme_runs' });
+const mapAnswer = sources => ({ result: { rows: [{ sources }], row_count: 1 } });
+function withMap(f, sources) {
+  const mapCalls = [];
+  const ask = transaction => {
+    if (typeof transaction.sql === 'string' && transaction.sql.includes('where_each_kind_lives')) { mapCalls.push(structuredClone(transaction)); return mapAnswer(sources); }
+    return f.ask(transaction);
+  };
+  return { mapCalls, deps: { ...f.deps, ask, settings } };
+}
+
+test('a request that names a database uses it and reads no map', async () => {
+  const f = fixture(); const m = withMap(f, []);
+  const result = await runCorrection('inspect', f.request, m.deps);
+  assert.equal(result.database, 'fixture'); assert.equal(m.mapCalls.length, 0);
+});
+
+test('a request that names no database reads it from the workflows row of the account map, once, then uses it for every statement', async () => {
+  const f = fixture(); const { database, ...unnamed } = f.request; assert.equal(database, 'fixture');
+  const m = withMap(f, [{ table: 'other_table', writes: true, database: 'elsewhere' }, { table: 'workflow_recipes', writes: true, database: 'fixture' }]);
+  const result = await runCorrection('apply', unnamed, m.deps);
+  assert.equal(result.database, 'fixture'); assert.equal(result.confirmed, true); assert.equal(f.writes(), 1);
+  assert.equal(m.mapCalls.length, 1);
+  assert.deepEqual(m.mapCalls[0], { database: 'acme_runs', sql: 'select sources from public.where_each_kind_lives where pursuit=$1 and kind=$2', params: ['acme', 'workflows'] });
+  assert.ok(f.calls.length > 0 && f.calls.every(call => call.database === 'fixture'));
+});
+
+test('an unnamed database is refused, with no write, when the map names none or several writable homes, or the settings name no pursuit', async () => {
+  for (const sources of [[], [{ table: 'workflow_recipes', writes: false, database: 'fixture' }],
+    [{ table: 'workflow_recipes', writes: true, database: 'one' }, { table: 'workflow_recipes', writes: true, database: 'two' }]]) {
+    const f = fixture(); const { database, ...unnamed } = f.request; assert.ok(database);
+    await assert.rejects(runCorrection('apply', unnamed, withMap(f, sources).deps), /workflows_map_names_no_single_writable_database/);
+    assert.equal(f.writes(), 0); assert.equal(f.calls.length, 0);
+  }
+  const f = fixture(); const { database, ...unnamed } = f.request; assert.ok(database);
+  await assert.rejects(runCorrection('apply', unnamed, { ...withMap(f, []).deps, settings: () => ({ runs_database: 'acme_runs' }) }), /computer_settings_name_no_pursuit_and_runs_database/);
+  assert.throws(() => checkedRequest({ ...f.request, database: 'Not A Database' }), /existing_database_required/);
+});
+
+test('a map that lists the same home twice and other pursuits homes resolves to the runs database of the account', async () => {
+  const f = fixture(); const { database, ...unnamed } = f.request; assert.ok(database);
+  const listed = [{ table: 'workflow_recipes', writes: true, database: 'someone_else' }, { table: 'workflow_recipes', writes: true, database: 'acme_runs' }, { table: 'workflow_recipes', writes: true, database: 'acme_runs' }];
+  const m = withMap(f, listed);
+  const result = await runCorrection('inspect', unnamed, { ...m.deps, ask: transaction => transaction.database === 'acme_runs' && !String(transaction.sql).includes('where_each_kind_lives') ? f.ask({ ...transaction, database: 'fixture' }) : m.deps.ask(transaction) });
+  assert.equal(result.database, 'acme_runs');
+});

@@ -11,7 +11,9 @@
     "show/read-fingerprint.mjs",
     "show/workspace/request-classes.ts",
     "show/workspace/api.ts",
-    "show/workspace/workshop-tool-api.ts"
+    "show/workspace/workshop-tool-api.ts",
+    "show/workspace/account-door.ts",
+    "show/workspace/account-door.json"
   ],
   "workspace_pages": {
     "page_once": [

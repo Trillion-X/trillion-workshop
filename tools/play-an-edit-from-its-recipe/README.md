@@ -100,6 +100,10 @@ Each interval has a button in the existing strip, with its check and exact secon
 
 Marker refresh uses the shared task page's existing `ask` adapter and visible-tab polling lifecycle, without another timer. A same-version verdict appears after the existing progress cache refreshes. The marker source coalesces overlapping reads and cannot block valid task-page data; unmount stops its later effects. Explicit initial and confirmed-comment reads still work when the shared task mount is unavailable. `test/measured-check-intervals.test.mjs` exercises actual SQL/HTTP and mounted handlers; `test/measured-check-intervals-refresh.test.mjs` runs the actual shipped stages bundle with its declared DOM test dependency. These local tests do not assert installed or authenticated production playback.
 
+## Prompt: what to say on camera next
+
+`/prompt` is the same page in its prompt view, for a teleprompter the person mirrors from a phone: the next thing to say, as big as the screen holds, and three icons (mirror the words for the teleprompter glass, the prompt before, the next prompt) with one large check under the words. The words come from `prompts.json` (`PROMPTS_SQL` on `--database`'s own things): a `script`'s spoken lines (or its words when it keeps them whole) and a `content_idea`'s hook and core idea, drafts and working rows only, the piece the player follows first, then every other script, then ideas; the list is read again every minute. The check posts `prompts/recorded` `{id}`: a signed-in person only (401 otherwise), once per prompt (409 after), and it writes `facts.recorded` `{at, by, via: "prompt-screen"}` on that row, which the content workflow reads to pick the recording up; the prompt then leaves the list. A client's sign-in gets 404 on all three. A front door may serve the view at a name of its own by passing its `/` to `/prompt`.
+
 ## One look, from Screen Look
 
 Every colour on both views is a Screen Look token. `GET /look.css` (`lookOfOwner`) answers the look's variables (`tools/screen-look/read-data`):

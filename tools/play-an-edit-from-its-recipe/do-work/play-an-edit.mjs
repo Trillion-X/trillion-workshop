@@ -88,6 +88,25 @@ export const FEEDBACK_SQL = 'with ins as (insert into seeds (id, words, came_fro
 export const FEEDBACK_WORDS_MOST = 4000;
 const refused = (status, message) => Object.assign(new Error(message), { status });
 
+// The prompt view (`/prompt`): what the person says on camera next, read from --database's own things rows. A script is its
+// spoken lines (or its words, when it keeps them whole); a content idea is its hook and what it is about. A row the person has recorded (facts.recorded) is not shown
+// again. The pieces the player follows (the effortless forehands series) come first, then every other script, then ideas.
+export const PROMPTS_SQL = `select id, kind, title,
+    case when kind = 'script' then coalesce((select jsonb_agg(line->>'text') from jsonb_array_elements(case when jsonb_typeof(facts->'lines') = 'array' then facts->'lines' else '[]'::jsonb end) line where coalesce(line->>'text', '') <> ''), jsonb_build_array(facts->>'words'))
+         else jsonb_build_array(facts->>'hook', facts->>'core_idea') end as lines
+  from things
+  where kind in ('script', 'content_idea') and coalesce(state, '') in ('draft', 'working') and not (facts ? 'recorded')
+  order by (coalesce(facts->>'piece', id) like '%effortless-forehands%') desc, (kind = 'script') desc, made_at desc
+  limit 200`;
+// Marks one prompt recorded, once: the content workflow reads facts.recorded ({at, by, via}) to pick the recording up.
+export const PROMPT_RECORDED_SQL = `update things set facts = facts || jsonb_build_object('recorded', jsonb_build_object('at', now(), 'by', $2::text, 'via', 'prompt-screen')), changed_at = now()
+  where id = $1 and kind in ('script', 'content_idea') and not (facts ? 'recorded')
+  returning id, facts->'recorded'->>'at' as recorded_at`;
+/** The prompts as the page shows them: each with at least one line to say. */
+export const promptsOf = rows => rows.map(row => ({ id: row.id, kind: row.kind, title: row.title,
+  lines: (Array.isArray(row.lines) ? row.lines : JSON.parse(row.lines ?? '[]')).filter(line => typeof line === 'string' && line.trim()) }))
+  .filter(prompt => prompt.lines.length);
+
 /** The row one comment keeps ({id, params} for FEEDBACK_SQL), or a refusal with its HTTP status. */
 export function feedbackRow(asked, { person, at = new Date(), host = '', clientAccess = null }) {
   if (typeof person !== 'string' || !person.trim()) throw refused(401, 'Sign in to leave a comment.');
@@ -1177,6 +1196,69 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
         // One page: at the bare address it is the home view (every piece at once); naming a piece or a ref plays it.
         response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
         response.end(page);
+      } else if (url.pathname === '/prompt') {
+        // The same page in its prompt view: big words to read on camera (a teleprompter mirrored from a phone), for the owner only.
+        if (clientAccess) { response.writeHead(404); response.end(); return; }
+        response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+        response.end(page);
+      } else if (url.pathname === '/prompts.json') {
+        if (clientAccess) { response.writeHead(404); response.end(); return; }
+        json(response, 200, { prompts: promptsOf(await ask(database, PROMPTS_SQL, [])) });
+      } else if (url.pathname === '/prompts/recorded' && request.method === 'POST') {
+        // Only a signed-in person marks a prompt recorded, and the mark names them.
+        const person = signedIn ? signedIn.person : (personHeader ? request.headers[personHeader.toLowerCase()] : null);
+        if (clientAccess || !person) { response.writeHead(clientAccess ? 404 : 401); response.end(); return; }
+        let body = '';
+        for await (const chunk of request) { body += chunk; if (body.length > 1000) { json(response, 413, { error: 'The body is {id}.' }); return; } }
+        let id;
+        try { ({ id } = JSON.parse(body)); } catch { json(response, 400, { error: 'The body is JSON: {id}.' }); return; }
+        if (typeof id !== 'string' || !/^thing:[a-z0-9_:.-]+$/i.test(id)) { json(response, 400, { error: 'id is the prompt\'s thing id.' }); return; }
+        const kept = (await (reads?.write ?? writeDatabase)(database, PROMPT_RECORDED_SQL, [id, person]))[0];
+        if (!kept) { json(response, 409, { error: 'That prompt is not waiting to be recorded.' }); return; }
+        json(response, 200, { id: kept.id, recorded_at: kept.recorded_at });
+      } else if (url.pathname === '/script-lines.json' || url.pathname === '/script-line') {
+        if (typeof clientAccess !== 'undefined' && clientAccess) { response.writeHead(404); response.end(); return; }
+        const person = signedIn?.person ?? (personHeader && request.headers[personHeader.toLowerCase()]);
+        if (!person) { response.writeHead(401); response.end(); return; }
+        if (url.pathname === '/script-lines.json') {
+          json(response, 200, { prompts: await ask(database, `select s.id, s.title, s.changed_at::text as revision, s.facts->'lines' as segments,
+          s.facts->>'idea' as idea, i.title as topic, i.facts->>'pillar' as pillar,
+          coalesce(s.facts->>'structure',i.facts->>'structure',s.facts->>'template',i.facts->>'hook_template') as structure,
+          coalesce(s.facts->>'teaching',i.facts->>'teaching',i.facts->>'core_idea',i.facts->>'buyer_question') as teaching,
+          s.facts->>'made_in_run' as run, s.facts->>'about' as about, s.facts->>'review_state' as review
+        from things s left join things i on i.id=s.facts->>'idea' and i.kind='content_idea'
+        where s.kind='script' and s.state in ('draft','working') and not s.facts?'recorded'
+          and jsonb_typeof(s.facts->'lines')='array'
+        order by s.made_at desc, s.id limit 200`, []) });
+          return;
+        }
+        if (request.method !== 'POST' || request.headers['content-type']?.split(';')[0] !== 'application/json') {
+          response.writeHead(415); response.end(); return;
+        }
+        let raw = '';
+        request.setEncoding('utf8');
+        for await (const chunk of request) {
+          raw += chunk;
+          if (raw.length > 24000) { response.writeHead(413); response.end(); return; }
+        }
+        let input;
+        try { input = JSON.parse(raw); } catch {}
+        const { id, index, line, revision, text, color, label, pause, delivery, parent = '' } = input ?? {};
+        if (!Number.isSafeInteger(index) || index < 0 || ![id,line,revision,text,label,color,delivery,parent].every(v=>typeof v==='string')
+          || parent.length>180 || !line || !text.trim() || text.length>12000 || label.length>120 || delivery.length>100 || !/^#[a-f0-9]{6}$/i.test(color)
+          || !Number.isFinite(pause) || pause<0 || pause>120 || !Number.isFinite(Date.parse(revision))) {
+          json(response,400,{error:'Check the line and pause length.'}); return;
+        }
+        const saved = await (reads?.write ?? writeDatabase)(database,`update things set facts=jsonb_set(facts,array['lines',$2::text],
+          (facts->'lines'->($2::int)) || $3::jsonb || jsonb_build_object('edited_by',$4::text,'edited_at',now())),
+          changed_at=clock_timestamp()
+        where id=$1 and kind='script' and state in ('working','draft') and not facts?'recorded'
+          and changed_at=$5::timestamptz and facts->'lines'->($2::int)->>'id'=$6
+          and ($7::text='' or ($7::text<>$6 and exists (select 1 from jsonb_array_elements(facts->'lines') with ordinality x(node,n)
+            where n<=$2::int and node->>'id'=$7::text)))
+        returning changed_at::text as revision, facts->'lines'->($2::int) as segment`,
+          [id,String(index),JSON.stringify({text,color,label,pause_seconds:pause,delivery,parent:parent||null}),person,revision,line,parent]);
+        json(response,saved.length ? 200 : 409,saved[0] ?? {error:'This script changed. Reload before editing.'});
       } else if (url.pathname === '/home.json') {
         json(response, 200, { pieces: await readPieces() });
       } else if (url.pathname === '/home-events') {

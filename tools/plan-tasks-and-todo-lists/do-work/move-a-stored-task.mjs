@@ -10,8 +10,8 @@ const TAKE = 'tool:take-a-task';
 const CHANGE = 'tool:change-a-task';
 const INPUTS = new Set(['computer', 'database', 'as', 'id', 'claim_key', 'action']);
 // The fields the move rows of task-moves.json read from the caller, each bounded: words up to 4000 characters, structures up to 8 KiB.
-const MOVE_WORDS = ['because', 'result', 'summary', 'words', 'taken_at'];
-const MOVE_STRUCTURES = ['check', 'continuation', 'assignees'];
+const MOVE_WORDS = ['because', 'result', 'summary', 'words', 'taken_at', 'outcome'];
+const MOVE_STRUCTURES = ['check', 'continuation', 'assignees', 'acceptance'];
 for (const field of [...MOVE_WORDS, ...MOVE_STRUCTURES]) INPUTS.add(field);
 const word = (value, max) => typeof value === 'string' && value.length > 0 && value.length <= max && !/[\0\r\n]/.test(value);
 const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -74,7 +74,12 @@ export async function moveStoredTask(input, { runSql, recordsInTables, readFor, 
   }
   // Registration and heartbeat changes must fence the transfer as well as the original task.
   const guards = [...records];
-  const history = { by: as, kind: action, request_key: key, tool: 'tool:move-a-stored-task' };
+  // A move of a task someone else holds names that holder, and a take of a task addressed to others names them, so the
+  // history row says who took it, from whom, whom it was addressed to, and when.
+  const holder = typeof original.value.taken_by === 'string' && original.value.taken_by !== as ? original.value.taken_by : null;
+  const addressed = Array.isArray(original.value.assignees) && original.value.assignees.length && !original.value.assignees.includes(as) ? original.value.assignees : null;
+  const history = { by: as, kind: action, request_key: key, tool: 'tool:move-a-stored-task',
+    ...(holder ? { taken_from: holder } : {}), ...(action === 'take' && addressed ? { addressed_to: addressed } : {}) };
   const prepared = { tool: TOOL, key, input: { ...given, records }, guards, history };
   const moved = await runTaskMove(resource, { tool: TOOL, input: given, key, guards, history, prepared });
   const beforeHash = digest(original.value);

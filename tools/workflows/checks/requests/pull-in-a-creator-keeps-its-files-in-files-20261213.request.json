@@ -1,0 +1,20 @@
+{
+  "by": "ai:ca36ca93-9964-4598-8a36-c6704b72dca9/agent-acreator-pull-batcher-07d20dd2cf582b66",
+  "task_id": "record:calendar-task:apply-pull-in-a-creator-keeps-its-files-in-files",
+  "taken_at": "2026-12-13T10:46:55.433Z",
+  "claim_key": "6f6ed3c3-1886-402b-9760-1f22b9c526c3:take:record:calendar-task:apply-pull-in-a-creator-keeps-its-files-in-files",
+  "correction_name": "pull-in-a-creator-keeps-its-files-in-files",
+  "rule_sha256": "2023ea38703af6a37e3b958e8d92ecb7ba99340ba79058e1dab2b7b7e65365de",
+  "step_hashes": [
+    {
+      "step": "find-the-accounts",
+      "original": "be060945ea3de952e0f8aec91d4f04c224b63340b9812d4802f038de5abf3092",
+      "corrected": "d6158e6b42e67d3872ed4c14d99454d4f07b7da6f39202e25b95a9fe854f37ba"
+    },
+    {
+      "step": "pull-everything",
+      "original": "5b11e7d3a43f64ebc3905c49374ba38dfe55c85c800ee645396719897dbf0d68",
+      "corrected": "c6642c25a1755a8aeeb7d9b0c079b8b7b87022828901a881f070b54dc017500e"
+    }
+  ]
+}

@@ -17,9 +17,26 @@ const given = JSON.parse(readFileSync(new URL('../settings.json', import.meta.ur
 const policy = { terms: { title: 'Example terms', description: 'The terms for Example.', sections: [{ heading: 'Who runs it', body: 'Example Co runs it.' }] },
   privacy: { title: 'What we keep', description: 'What Example keeps.', sections: [{ heading: 'Sign-in', body: 'Your email.' }] } };
 const scratchDir = tempFolder(join(tmpdir(), 'pages-test-'));
-writeFileSync(join(scratchDir, 'settings.json'), JSON.stringify({ ...given, site: { ...given.site, mark_svg: '<svg xmlns="http://www.w3.org/2000/svg"/>', policy } }));
+writeFileSync(join(scratchDir, 'settings.json'), JSON.stringify({ ...given, site: { ...given.site, mark_svg: '<svg xmlns="http://www.w3.org/2000/svg"/>', policy,
+  links: [...given.site.links, { rel: 'stylesheet', href: '/sign-in/assets/fonts.css' }] } }));
 process.env.BETTER_AUTH_SETTINGS = join(scratchDir, 'settings.json');
 const { pageAnswer, table } = await import('../pages.mjs');
+
+test('the name page can load each Screen Look face before sign-in', () => {
+  const path = table.assets_path + 'fonts.css';
+  assert.ok(pageAnswer('/sign-in/your-name').body.toString().includes('href="' + path + '"'));
+  const css = pageAnswer(path);
+  assert.match(css.headers['content-type'], /^text\/css/);
+  const references = [...css.body.toString().matchAll(/url\(['"]?([^'")]+)/g)];
+  assert.ok(references.length);
+  for (const [, file] of references) {
+    const answer = pageAnswer(table.assets_path + file);
+    assert.equal(answer.headers['content-type'], 'font/woff2');
+    assert.equal(answer.body.subarray(0, 4).toString(), 'wOF2');
+  }
+  assert.equal(pageAnswer(table.assets_path + 'fonts/licences.json'), null);
+  assert.equal(pageAnswer(table.assets_path + 'fonts/unknown.woff2'), null);
+});
 
 const dir = new URL('../pages/', import.meta.url);
 const sectionFiles = readdirSync(new URL('sections/', dir)).filter(name => name.endsWith('.html'));

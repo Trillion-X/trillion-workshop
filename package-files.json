@@ -23950,6 +23950,15 @@
    "at": "/opt/workflows"
   }
  ],
+ "tool:give-the-tasks-a-workflow-makes": [
+  {
+   "package": "plan-tasks-and-todo-lists",
+   "paths": [
+    "do-work/give-the-tasks-a-workflow-makes.mjs"
+   ],
+   "at": "/opt/plan-tasks-and-todo-lists"
+  }
+ ],
  "tool:grade-a-video": [
   {
    "package": "media-composition",
@@ -29162,13 +29171,17 @@
    "at": "/opt/node_modules/@noble/hashes"
   },
   {
-   "package": "content-identity",
+   "package": "live-namespace",
    "paths": [
-    "read-data/ffmpeg",
-    "read-data/ffmpeg.mjs",
-    "read-data/made-from.mjs"
+    "do-work/audio-only.mjs",
+    "do-work/build-the-placed-program.mjs",
+    "do-work/caller-read-budget.mjs",
+    "do-work/files-stream.mjs",
+    "do-work/proxies.json",
+    "do-work/vault-reader.mjs",
+    "on-a-computer/send-files-settings.json"
    ],
-   "at": "/opt/content-identity"
+   "at": "/opt/live-namespace"
   }
  ],
  "tool:keep-package-files-current": [
@@ -35240,6 +35253,7 @@
    "at": "/opt/run-sql-in-my-database"
   }
  ],
+ "tool:maintain-picture-vectors": [],
  "tool:make-a-calendar-invite": [
   {
    "package": "book-time",

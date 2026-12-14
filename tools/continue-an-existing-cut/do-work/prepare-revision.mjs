@@ -1019,6 +1019,60 @@ const EDIT_OPERATIONS = {
         before: span, after: replaced, removed_seconds: Math.round(removed * 1e6) / 1e6, removed_narration: removedRows, shifted };
     },
   },
+  /**
+   * Put one new clip span into the cut before span `before` (at the end when before is not given): a part the cut never had,
+   * such as a hook in front of the recorded footage. The clip is the before span's own picture from clip.in to clip.out (its
+   * look kept) or another file by its identity. It plays muted unless clip.muted is false, so a line laid over it (add-placement)
+   * never talks over the person's recorded words. Every narration row that starts at or after the insertion point starts that
+   * much later (reported as shifted); overlays are not moved, as a remove does not move them: a caption or a mark that should
+   * follow is replaced (replace-overlay) or added for the new part (add-overlay). The part it changes is "span new".
+   */
+  'insert-span': {
+    fields: ['op', 'why', 'before', 'id', 'clip'],
+    apply(edl, op, index, context) {
+      const segments = edl.spine.segments, rate = declaredFramesPerSecond(edl.encode);
+      const at = op.before === undefined ? segments.length : spanAt(segments, op.before, index);
+      if (typeof op.id !== 'string' || !/^[a-z0-9][a-z0-9:_-]{0,80}$/.test(op.id)) refuse(`ops[${index}].id must name the new span (lower-case letters, digits, - _ :).`);
+      if (segments.some(segment => segment.id === op.id)) refuse(`ops[${index}].id ${op.id} already names a span of the cut.`);
+      const look = ['crop', 'reframe', 'framing', 'grade', 'flip'];
+      fields(op.clip, ['source', 'identity', 'in', 'out', 'muted', ...look], `ops[${index}].clip`);
+      for (const key of look) if (op.clip[key] !== undefined && !['grade', 'flip'].includes(key) && !object(op.clip[key])) refuse(`ops[${index}].clip.${key} must be an object.`);
+      if (op.clip.grade !== undefined && typeof op.clip.grade !== 'string') refuse(`ops[${index}].clip.grade must be a filter string.`);
+      if (op.clip.flip !== undefined && !['h', 'v', 'hv'].includes(op.clip.flip)) refuse(`ops[${index}].clip.flip must be h, v or hv.`);
+      if (op.clip.muted !== undefined && typeof op.clip.muted !== 'boolean') refuse(`ops[${index}].clip.muted must be true or false.`);
+      seconds(op.clip, ['in', 'out'], index);
+      if (!finite(op.clip.in) || !finite(op.clip.out) || op.clip.out <= op.clip.in) refuse(`ops[${index}].clip needs in and out, the source seconds it plays, out after in.`);
+      const own = op.clip.source === undefined;
+      if (own && op.clip.identity !== undefined) refuse(`ops[${index}].clip.identity goes with clip.source.`);
+      const neighbour = segments[at] ?? segments[at - 1];
+      if (own && (!neighbour || neighbour.kind !== 'clip' || typeof neighbour.source !== 'string')) refuse(`ops[${index}]: the clip names no source, and span ${op.before ?? '(the last)'} is not a clip span whose picture it could play.`);
+      const media = own ? null : pinnedMedia(op.clip.source, op.clip.identity, `ops[${index}].clip.source`);
+      // The span's own file keeps its own fields (its look, bits, colour facts); another file starts bare.
+      const span = own ? clone(neighbour) : { kind: 'clip' };
+      for (const key of ['frames', 'duration', 'hidden']) delete span[key];
+      Object.assign(span, { id: op.id, source: own ? neighbour.source : media.path, in: op.clip.in, out: op.clip.out });
+      if (media) span.source_identity = media.identity;
+      for (const key of look) if (op.clip[key] !== undefined) span[key] = op.clip[key];
+      if (op.clip.muted === false) delete span.muted; else span.muted = true;
+      const frames = rate ? Math.round((op.clip.out - op.clip.in) * rate) : null;
+      if (rate && !(frames > 0)) refuse(`ops[${index}].clip in/out cover no frame.`);
+      if (rate) span.frames = frames;
+      const inserted = rate ? frames / rate : op.clip.out - op.clip.in;
+      const insertAt = segments.slice(0, at).filter(segment => segment.hidden !== true).reduce((sum, segment) => sum + lengthOfSpan(segment, rate), 0);
+      const eps = rate ? 0.5 / rate : 1e-6, rows = edl.audio_graph?.narration ?? [], shifted = [];
+      const startOf = row => finite(row.start) ? row.start : 0;
+      rows.forEach((row, k) => {
+        if (startOf(row) < insertAt - eps) return;
+        const before = row, after = clone(row);
+        after.start = Math.round((startOf(row) + inserted) * 1e6) / 1e6;
+        rows[k] = after;
+        shifted.push({ row: context.origin[k], before, after });
+      });
+      segments.splice(at, 0, span);
+      return { target: { span: span.id, span_added: true, narration_shifted: shifted.map(r => r.row) },
+        before: null, after: span, inserted_seconds: Math.round(inserted * 1e6) / 1e6, at_seconds: Math.round(insertAt * 1e6) / 1e6, shifted };
+    },
+  },
   /** Take one narration row out of the cut (its index as the edit stands at this op); the picture and every other row stay. */
   'remove-narration': {
     fields: ['op', 'why', 'row'],
@@ -1219,6 +1273,7 @@ export const EDIT_OPERATION_KINDS = Object.keys(EDIT_OPERATIONS);
 /** The part of the cut one change targets, in the words a correction row records it with ("span 03", "narration 2", "overlay
  * new", "field safe_zone"). A range removal that takes narration with it is the span's change. */
 export function partOfChange({ target }) {
+  if (target.span_added) return 'span new';
   if (target.span !== undefined) return `span ${target.span}`;
   if (target.field !== undefined) return `field ${target.field}`;
   if (target.overlay !== undefined) return target.added ? 'overlay new' : `overlay ${target.overlay}`;
