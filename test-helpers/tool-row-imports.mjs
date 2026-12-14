@@ -968,6 +968,20 @@ export function programUsesByRow(args) {
 // Reuse the very same source walk when its provenance is needed as well as its pin names.
 // Do not fetch or scan the committed tree a second time just to discard its provenance.
 export function programUsesFromFindings(results) {
+  // The publisher and the diagnostic receipt consume the same source walk.
+  // No eager name can be projected from a deferred reference or an unproven
+  // address, including references belonging to another execution variant.
+  const proven = (id, selection) => {
+    for (const name of selection.uses) {
+      if (!selection.refs.some(ref => ref.name === name && ref.deferred === null
+          && typeof ref.source === 'string' && ref.source.length > 0
+          && Number.isInteger(ref.start) && Number.isInteger(ref.end)
+          && ref.start >= 0 && ref.end > ref.start)) {
+        throw new Error(`${id}: source program use ${name} has no eager source provenance`);
+      }
+    }
+    return selection.uses;
+  };
   return Object.fromEntries(results
     .flatMap(row => {
       const refs = row.programReferences;
@@ -975,9 +989,9 @@ export function programUsesFromFindings(results) {
       if (refs.variants) {
         const selected = Object.fromEntries(Object.entries(refs.variants)
           .filter(([, variant]) => variant.uses.length)
-          .map(([name, variant]) => [name, variant.uses]));
+          .map(([name, variant]) => [name, proven(`${row.id}/${name}`, variant)]));
         return Object.keys(selected).length ? [[row.id, selected]] : [];
       }
-      return refs.uses.length ? [[row.id, refs.uses]] : [];
+      return refs.uses.length ? [[row.id, proven(row.id, refs)]] : [];
     }).sort(([a], [b]) => a.localeCompare(b)));
 }
