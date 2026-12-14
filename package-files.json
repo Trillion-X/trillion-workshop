@@ -35083,6 +35083,7 @@
    "at": "/opt/run-sql-in-my-database"
   }
  ],
+ "tool:maintain-picture-vectors": [],
  "tool:make-a-calendar-invite": [
   {
    "package": "book-time",

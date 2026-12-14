@@ -292,7 +292,9 @@ test('the rows run the seam\'s exports with no store right: the search hands its
   const rows = all.filter(row => row.invoke.kind === 'container');
   assert.deepEqual(rows, [], 'search implementations are internal exports, not duplicate public tools');
   assert.deepEqual([findSimilarVector, findSimilar, findSimilarAcross, findWordsSaid].map(fn => fn.name), ['findSimilarVector', 'findSimilar', 'findSimilarAcross', 'findWordsSaid']);
-  assert.deepEqual(all.map(row => row.id), ['tool:make-a-picture-vector-set-of-my-videos', 'tool:make-a-vector-set-from-picture-vectors-my-apps-kept']);
+  assert.deepEqual(all.map(row => row.id), ['tool:maintain-picture-vectors', 'tool:make-a-picture-vector-set-of-my-videos', 'tool:make-a-vector-set-from-picture-vectors-my-apps-kept']);
+  assert.equal(all[0].invoke.kind, 'on-your-computer');
+  assert.deepEqual(all[0].input_schema.required, ['connection', 'database', 'medium', 'cap']);
   const builder = all.find(row => row.id === 'tool:make-a-picture-vector-set-of-my-videos');
   assert.equal(builder.invoke.kind, 'on-your-computer');
   assert.match(builder.invoke.run, /tools\/search-everything-with-one-question\/meaning\/do-work\/make_picture_vector_set\.py --videos \{input\} --out \{output\}/);
