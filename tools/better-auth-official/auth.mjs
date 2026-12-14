@@ -171,6 +171,11 @@ const afterSignUp = afterSignUpHook(settings.after_sign_up);
 const ownRowsModule = settings.delete_user?.before_delete_module ? new URL(settings.delete_user.before_delete_module, import.meta.url).href : null;
 const ownRowsHook = ownRowsModule ? (await import(ownRowsModule)).beforeDelete : null;
 async function deleteOwnRows(user, request) {
+  // A different tab can switch the signed-in account while the confirmation is open.
+  const confirmed = request?.headers.get('X-Confirmed-Account');
+  if (confirmed != null && confirmed !== encodeURIComponent(user.id)) {
+    throw new APIError('CONFLICT', { code: 'ACCOUNT_CHANGED', message: 'The signed-in account changed. Reopen Account.' });
+  }
   if (ownRowsHook) await ownRowsHook(user, request);
   if (settings.delete_user?.before_delete_url) await callBeforeDelete(settings.delete_user, user);
 }

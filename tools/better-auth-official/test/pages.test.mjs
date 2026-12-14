@@ -95,7 +95,7 @@ test('/sign-out answers a page whose one form signs out through Better Auth and 
   assert.match(page('/sign-out'), /<form class="page-choices" method="post" action="\/sign-out">/);
   const client = readFileSync(new URL('sign-in-client.mjs', dir), 'utf8');
   assert.match(client, /if \(action === '\/sign-out'\) \{\n    const \{ error \} = await client\.signOut\(\);\n    return error \? refusal\(error\) : location\.assign\('\/sign-in'\);/);
-  assert.match(readFileSync(new URL('assets/sign-in.js', dir), 'utf8'), /\/sign-out/, 'the bundle is built from the client');
+  assert.match(readFileSync(new URL('assets/sign-in.min.js', dir), 'utf8'), /\/sign-out/, 'the bundle is built from the client');
 });
 
 test('every email box shows the placeholder the old product showed (src/pages.mjs:223, :419)', () => {
@@ -112,7 +112,7 @@ test('/sign-in/key answers a page whose key button makes the signed-in person a 
   assert.match(page('/sign-in/key'), /name="made-key" readonly hidden/);
   const client = readFileSync(new URL('sign-in-client.mjs', dir), 'utf8');
   assert.match(client, /\$\{authBase\}\/api-key\/create/);
-  assert.match(readFileSync(new URL('assets/sign-in.js', dir), 'utf8'), /api-key\/create/, 'the bundle is built from the client');
+  assert.match(readFileSync(new URL('assets/sign-in.min.js', dir), 'utf8'), /api-key\/create/, 'the bundle is built from the client');
 });
 
 test('the sign-in page offers an email code and a passkey, the email box offers passkeys, and no password is asked first', () => {
@@ -187,11 +187,11 @@ test('the pages promise only what the server does: the minutes a code works are 
   }
 });
 
-test('pages/assets/sign-in.js is the build of the client as it is now (npm run build-pages)', async () => {
+test('pages/assets/sign-in.min.js is the build of the client as it is now (npm run build-pages)', async () => {
   const { build } = await import('esbuild');
   const { options } = await import('../build-pages.mjs');
   const built = await build({ ...options, write: false });
-  assert.equal(built.outputFiles[0].text, readFileSync(new URL('assets/sign-in.js', dir), 'utf8'));
+  assert.equal(built.outputFiles[0].text, readFileSync(new URL('assets/sign-in.min.js', dir), 'utf8'));
 });
 
 test('the bundle holds one React, this tool\'s, whatever node_modules sit above the shared parts (two made the alert throw and show no error)', async () => {
@@ -202,7 +202,7 @@ test('the bundle holds one React, this tool\'s, whatever node_modules sit above 
   assert.ok(reacts.length > 0);
   const mine = fileURLToPath(new URL('../node_modules/', import.meta.url));
   for (const input of reacts) assert.ok(resolve(input).startsWith(mine), `${input} is this tool's React`);
-  const versions = new Set(readFileSync(new URL('assets/sign-in.js', dir), 'utf8').match(/version="19\.[0-9.]+"/g));
+  const versions = new Set(readFileSync(new URL('assets/sign-in.min.js', dir), 'utf8').match(/version="19\.[0-9.]+"/g));
   assert.equal(versions.size, 1, [...versions].join(' '));
 });
 

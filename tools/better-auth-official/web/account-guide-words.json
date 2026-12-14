@@ -25,8 +25,8 @@
   "signed_out_others": "Signed out everywhere else.",
   "sign_out_here": "Sign out",
   "delete_heading": "Delete account",
-  "delete_body": "Your account and everything kept with it are deleted. This cannot be undone.",
-  "delete_confirm": "Delete your account for good?",
+  "delete_body": "Deleting {email} permanently removes this account and its sign-in methods.",
+  "delete_confirm": "Permanently delete {email}? This cannot be undone.",
   "failed": "That did not work. Try again in a moment.",
   "browsers": [
     {

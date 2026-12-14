@@ -55,8 +55,8 @@ async function loadAccount(): Promise<Read | null> {
   return { user: session.user, accounts, passkeys, sessions, currentToken: session.session?.token ?? null };
 }
 
-async function post(path: string, body: Record<string, unknown>): Promise<{ ok: boolean; status: number; code?: string; id?: string }> {
-  const answer = await fetch(`${AUTH}${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+async function post(path: string, body: Record<string, unknown>, confirmedAccount?: string): Promise<{ ok: boolean; status: number; code?: string; id?: string }> {
+  const answer = await fetch(`${AUTH}${path}`, { method: 'POST', headers: { 'content-type': 'application/json', ...(confirmedAccount ? { 'X-Confirmed-Account': encodeURIComponent(confirmedAccount) } : {}) }, body: JSON.stringify(body) });
   const said = (await answer.json().catch(() => ({}))) as { code?: string; id?: string };
   return { ok: answer.ok, status: answer.status, code: said.code, id: said.id };
 }
@@ -87,7 +87,10 @@ function AccountScreen() {
     const deleting = kind === ACCOUNT_ACTIONS.deleteAccount;
     if (deleting && action.send?.with_fields && !values.password) { setProblem({ section: 'delete', text: words.account_password_needed }); return; }
     const [path, body] = route(action.send?.body ?? {}, values);
-    const done = await post(path, body);
+    const confirmed = deleting && state.status === 'ready' ? state.read.user.id : undefined;
+    if (deleting && !confirmed) throw new Error(words.account_delete_failed);
+    const done = await post(path, body, confirmed);
+    if (done.code === 'ACCOUNT_CHANGED') { location.reload(); return; }
     if (!done.ok) {
       const text = deleting ? (done.code === 'INVALID_PASSWORD' ? words.account_wrong_password : words.account_delete_failed) : screenWords.failed;
       setProblem({ section: SECTION_OF[kind], text });
@@ -96,14 +99,14 @@ function AccountScreen() {
     setProblem(null);
     if (deleting) { location.assign('/'); return; }
     await reload();
-  }, [reload]);
+  }, [reload, state]);
 
   if (state.status === 'loading') return <ScreenState state={{ status: 'loading', label: words.account_loading }} />;
   if (state.status === 'failed') return <ScreenState state={{ status: 'failed', title: words.account_failed, retry: { label: screenWords.try_again, run: () => { setState({ status: 'loading' }); void reload(); } } }} />;
   const description = accountGuide({ ...state.read, problem, here: location.pathname + location.search });
   return (
     <ErrorBoundary zoneName="account">
-      <Guide description={description} onAction={onAction} />
+      <Guide key={state.read.user.id} description={description} onAction={onAction} />
     </ErrorBoundary>
   );
 }

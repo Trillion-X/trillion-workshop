@@ -309,7 +309,7 @@ When an AI's connect opens the sign-in (Better Auth's authorize step with a sign
 the email code, the passkey step, a password or an authenticator, is the same request back at authorize without its signature
 parts, so authorize resumes and asks consent. What the pages' forms and buttons do is `pages/sign-in-client.mjs`: each calls
 Better Auth through `better-auth/client` with the passkey, email OTP and two-factor client plugins, and its words are
-`pages/words.json`. `npm run build-pages` bundles it to `pages/assets/sign-in.js`, served at `/sign-in/assets/sign-in.js`. The
+`pages/words.json`. `npm run build-pages` bundles it to `pages/assets/sign-in.min.js`, served at `/sign-in/assets/sign-in.js`. The
 pages use the links in the site block. To serve Screen Look before sign-in, set a stylesheet link to
 `/sign-in/assets/fonts.css`. Its WOFF2 files are served from the same origin under the existing asset route.
 

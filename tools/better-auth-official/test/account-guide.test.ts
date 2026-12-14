@@ -83,7 +83,12 @@ test('delete asks in place; with a password it opens a secret box and sends it',
   const plain = section(BASE, 'delete');
   assert.equal(plain?.actions?.[0].tone, 'danger');
   assert.equal(plain?.actions?.[0].send?.path, ACCOUNT_ACTIONS.deleteAccount);
-  assert.ok(plain?.actions?.[0].send?.confirm);
+  assert.ok(plain?.actions?.[0].send?.confirm?.includes(BASE.user.email));
+  assert.ok(plain.body?.includes(BASE.user.email));
+  for (const sessions of ['not-fresh', 'failed', []] as const) {
+    const profile = section({ ...BASE, sessions: typeof sessions === 'string' ? sessions : [] }, 'profile');
+    assert.equal(profile?.actions?.[0].href, '/sign-out');
+  }
   const withPassword = section({ ...BASE, accounts: [{ providerId: 'credential' }] }, 'delete')?.rows?.[0];
   assert.equal(withPassword?.starts_open, true);
   assert.deepEqual(withPassword?.fields, [{ name: 'password', label: W.account_password, secret: true }]);
