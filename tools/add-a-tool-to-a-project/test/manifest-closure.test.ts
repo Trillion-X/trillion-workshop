@@ -5,7 +5,8 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { add } from '../do-work/add.ts';
 import { manifestRequestsIn, omittedInheritedWorkspace, omittedWorkspaceManifest } from '../../move-code-between-trees/read-data/manifest-requests.mjs';
-import { emptyProject, makeRepo, makeRegistry, pinOf, standInTool } from './fixtures.ts';
+import { FetchedCommit } from '../read-data/fetch-folder.ts';
+import { emptyProject, makeRepo, makeRegistry, pinOf, scratch, standInTool } from './fixtures.ts';
 
 const crate=(name,body='')=>`[package]\nname="${name}"\nversion="0.1.0"\nedition="2021"\n${body}\n`;
 const world = () => ({
@@ -640,4 +641,56 @@ test('an advertised source-local Cargo dependency remains pinned when its regist
   assert.equal(readFileSync(join(project,'shared/crates/helper/src/lib.rs'),'utf8'),files['tools/shared/crates/helper/src/lib.rs']);
   const metadata=JSON.parse(execFileSync('cargo',['metadata','--offline','--format-version','1','--manifest-path',join(project,'root','Cargo.toml')],{encoding:'utf8'}));
   assert.deepEqual(metadata.packages.map(p=>p.name).sort(),['leaf-dep','outer-tool','shared-helper']);
+});
+
+
+test('source-local Cargo acquisition preserves exact registry selections and verifies their digest', async () => {
+  const files={
+    ...standInTool('root'),...standInTool('helper'),
+    'tools/root/Cargo.toml':crate('root','[dependencies]\nhelper={path="../helper"}'),
+    'tools/root/src/main.rs':'fn main() { println!("{}", helper::value()); }\n',
+    'tools/helper/Cargo.toml':crate('helper'),
+    'tools/helper/src/lib.rs':'pub fn value()->u32 { 42 }\n',
+    'tools/helper/extra.txt':'not selected\n',
+  };
+  const {repo,commit}=makeRepo(files);
+  const registry=makeRegistry(repo,commit,['root','helper']);
+  const registryFile=join(registry,'tools-in-this-registry.json');
+  const pointers=JSON.parse(readFileSync(registryFile,'utf8'));
+  const at=new FetchedCommit(scratch('selected-cargo-source'),repo,commit,0,[repo]);
+  const select=(paths:string[],wrong=false)=>{
+    pointers.tools.helper.paths=paths;
+    pointers.tools.helper.files_blake3=wrong?'0'.repeat(64):at.folder('tools/helper',paths).files_blake3;
+    writeFileSync(registryFile,JSON.stringify(pointers));
+  };
+  const basePaths=['what-this-tool-does-and-how-to-run-it.json','Cargo.toml'];
+  const paths=[...basePaths,'src/lib.rs'];
+  for(const [selection,wrong,why] of [[basePaths,false,'import-target-missing'],[paths,true,'identity-mismatch']] as const) {
+    select([...selection],wrong);
+    const project=emptyProject();
+    const result=await add({project,tool:'root',from:registry,prepare:false});
+    assert.ok(result.refused.some(x=>x.why===why),JSON.stringify(result));
+    assert.equal(existsSync(join(project,'root')),false);
+    assert.equal(existsSync(join(project,'helper')),false);
+    assert.equal(existsSync(join(project,'where-each-tool-comes-from.json')),false);
+  }
+  select(paths);
+  const project=emptyProject();
+  const input={project,tool:'root',from:registry,prepare:false};
+  const result=await add(input);
+  assert.deepEqual(result.refused,[]);
+  const recordFile=join(project,'where-each-tool-comes-from.json');
+  const before=readFileSync(recordFile,'utf8');
+  const record=JSON.parse(before);
+  assert.equal(record.tools.helper.from.commit,commit);
+  assert.deepEqual([...record.tools.helper.from.paths].sort(),[...paths].sort());
+  assert.equal(existsSync(join(project,'helper','extra.txt')),false);
+  assert.equal(existsSync(join(project,'helper','do-work','x.mjs')),false);
+  const actual=execFileSync('cargo',['run','--offline','--quiet','--manifest-path',join(project,'root','Cargo.toml')],{encoding:'utf8',env:{...process.env,CARGO_TARGET_DIR:join(project,'.target')}});
+  assert.equal(actual.trim(),'42');
+  const repeat=await add(input);
+  assert.deepEqual(repeat.refused,[]);
+  assert.deepEqual(repeat.added,[]);
+  assert.deepEqual(repeat.already.sort(),['helper','root']);
+  assert.equal(readFileSync(recordFile,'utf8'),before);
 });
