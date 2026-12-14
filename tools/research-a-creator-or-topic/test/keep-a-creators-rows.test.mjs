@@ -2,7 +2,7 @@
 // 2026 move cut them, so a transcript kept again lands on the same passage ids.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cut, keepPassages, passagesOf, rowLines, rowsToKeep } from '../do-work/keep-a-creators-rows.mjs';
+import { cut, keepInSchema, keepPassages, passagesOf, rowLines, rowsToKeep } from '../do-work/keep-a-creators-rows.mjs';
 
 const sentence = n => `Sentence number ${n} says one plain thing about the swing. `;
 const long = Array.from({ length: 120 }, (_, n) => sentence(n)).join('');
@@ -93,4 +93,42 @@ test('a rows file is read from Files by identity or name, and a path on this com
   }
   assert.deepEqual(asked.map(a => a[1]), ['1f:' + 'a'.repeat(64), '1f:' + 'a'.repeat(64), '/2026-12-13/rows-acme-001.jsonl', '/2026-12-13/rows-acme-001.jsonl']);
   for (const path of ['/work/rows.jsonl', 'rows.jsonl', './rows.jsonl', '1f:abc']) await assert.rejects(rowLines(files, path), /not a Files identity or a Files name/);
+});
+
+async function library() {
+  const { PGlite } = await import('@electric-sql/pglite');
+  const db = new PGlite();
+  await db.exec(`create table video_channels (id text primary key, channel text, platform text, handle text, videos_known text, transcripts text, channel_id text, extra text);
+    create table creator_templates (id text primary key, creator text, kept_at timestamptz not null, cites jsonb);`);
+  return { db, client: { query: async (sql, params) => { const r = await db.query(sql, params); return { rows: r.rows, rowCount: r.affectedRows }; } } };
+}
+
+test('a template row that names no kept_at is given the time of the keeping, one that names it keeps its own', async () => {
+  const { db, client } = await library();
+  const now = () => new Date('2026-12-13T21:00:00Z');
+  await keepInSchema(client, 'public', 'creator_templates', [{ id: 'a', creator: 'x', cites: [] }, { id: 'b', creator: 'x', kept_at: '2026-01-02T12:00:00Z', cites: [] }], {}, now);
+  const { rows } = await db.query(`select id, kept_at::text from creator_templates order by id`);
+  assert.deepEqual(rows.map(r => [r.id, r.kept_at.slice(0, 10)]), [['a', '2026-12-13'], ['b', '2026-01-02']]);
+});
+
+test('a channel the library already holds is kept on its own row, the one with a channel_id, and the other row for it says duplicate_of and keeps its counts', async () => {
+  const { db, client } = await library();
+  await db.exec(`insert into video_channels values ('record:video-channels:youtube-UC1', 'Carson Scott', 'youtube', '@NCarsonScott', null, null, 'UC1', null),
+    ('record:video-channels:youtube-n-carson-scott', 'Carson Scott', 'youtube', 'ncarsonscott', '12', null, null, '{"note":"kept"}')`);
+  const kept = await keepInSchema(client, 'public', 'video_channels', [{ id: 'record:video-channels:youtube-carson-scott-ncarsonscott', channel: 'Carson Scott', platform: 'youtube', handle: '@NCarsonScott', videos_known: '60', transcripts: '2' }], {});
+  assert.deepEqual(kept, { updated: 2, inserted: 0 });
+  const { rows } = await db.query(`select id, videos_known, transcripts, extra from video_channels order by id`);
+  assert.equal(rows.length, 2, 'no third row');
+  const main = rows.find(r => r.id.endsWith('UC1'));
+  assert.deepEqual([main.videos_known, main.transcripts], ['60', '2']);
+  const other = rows.find(r => r.id.endsWith('n-carson-scott'));
+  assert.equal(other.videos_known, '12');
+  assert.deepEqual(JSON.parse(other.extra), { note: 'kept', duplicate_of: 'record:video-channels:youtube-UC1' });
+});
+
+test('a channel the library does not hold yet is inserted under the row id the pull gave it', async () => {
+  const { db, client } = await library();
+  const kept = await keepInSchema(client, 'public', 'video_channels', [{ id: 'record:video-channels:x-new', channel: 'New', platform: 'x', handle: '@new', videos_known: '3' }], {});
+  assert.deepEqual(kept, { updated: 0, inserted: 1 });
+  assert.equal((await db.query('select count(*)::int n from video_channels')).rows[0].n, 1);
 });
