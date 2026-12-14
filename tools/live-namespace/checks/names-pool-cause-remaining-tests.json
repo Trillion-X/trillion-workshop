@@ -1,0 +1,49 @@
+{
+  "steps": [
+    {
+      "id": "bind-original-clippy-and-unchanged-source",
+      "run": [
+        "/usr/bin/python3",
+        "-I",
+        "-S",
+        "-B",
+        "-c",
+        "import hashlib\nimport json\nimport pathlib\nimport re\nimport subprocess\nimport sys\n\ncheckout = pathlib.Path(sys.argv[1]).resolve(strict=True)\nout = pathlib.Path(sys.argv[2]).resolve(strict=True)\nexpected_commit = sys.argv[3]\nbase = \"34a567986471442af27f609b2a1086ace74e93b6\"\nmanifest_path = \"tools/live-namespace/checks/names-pool-cause-remaining-tests.json\"\nsource_path = \"tools/live-namespace/src/store/mod.rs\"\nsource_blob = \"2719fced9ef925ecda552aa3db93ba899695d364\"\noriginal_manifest_path = \"tools/live-namespace/checks/recent-use-release-gates.json\"\noriginal_manifest_blob = \"862b2f24a87663f1148222e18a993ba6e81f2b4b\"\noriginal_key = \"ws7-names-pool-cause-34a56798-native-release-gate-20261213-01\"\noriginal_log = pathlib.Path(\"/Users/brianakhtar/.trillion/checks/ws7-files-recent-diagnostics-20261212/out/34a567986471-2026-12-13T05-56-35Z-tij53F/release-clippy.log\")\noriginal_log_length = 9301\noriginal_log_sha256 = \"d8b8ce6c883da5211f98ed83b3a14142b97d0721f3f0a518556a8a576e4a9cf9\"\noriginal_proof = \"1f:5d83abc5cd5a3c57fa89bd5672bfdb58ed84a88eb90f08a0c02caa86ca6f997a\"\n\ndef require(condition, words):\n    if not condition:\n        raise RuntimeError(words)\n\ndef git(*args):\n    result = subprocess.run(\n        [\"git\", \"-C\", str(checkout), *args],\n        check=True, capture_output=True, timeout=30\n    )\n    require(len(result.stdout) <= 65536, \"The bounded Git result was too large\")\n    return result.stdout.decode(\"utf-8\").strip()\n\nrequire(re.fullmatch(r\"[0-9a-f]{40}\", expected_commit) is not None, \"The checker commit is invalid\")\nrequire(git(\"rev-parse\", \"HEAD\") == expected_commit, \"The checkout differs from the checker commit\")\nrequire(git(\"rev-parse\", \"HEAD^\") == base, \"The candidate does not directly extend the original checked source\")\nrequire(\n    git(\"diff\", \"--no-renames\", \"--name-status\", base, \"HEAD\") == \"A\\t\" + manifest_path,\n    \"The candidate changes more than the one remaining-test DATA file\"\n)\nrequire(git(\"rev-parse\", \"HEAD:\" + source_path) == source_blob, \"The exact reviewed production and fixture bytes changed\")\nrequire(git(\"rev-parse\", \"HEAD:\" + original_manifest_path) == original_manifest_blob, \"The original release gate DATA changed\")\ncurrent = json.loads((checkout / manifest_path).read_text())\noriginal = json.loads((checkout / original_manifest_path).read_text())\nrequire(current[\"steps\"][1:] == original[\"steps\"][1:], \"The remaining library and route/Postgres steps changed\")\nrequire(len(current[\"steps\"]) == 3, \"Unexpected remaining-test step count\")\n\nwith original_log.open(\"rb\") as handle:\n    log_bytes = handle.read(original_log_length + 1)\nrequire(len(log_bytes) == original_log_length, \"The complete original Clippy log length changed\")\nrequire(hashlib.sha256(log_bytes).hexdigest() == original_log_sha256, \"The complete original Clippy log hash changed\")\ntext = log_bytes.decode(\"utf-8\")\nprefix = \"native-heavy-work-diagnostic: \"\ndiagnostics = [\n    json.loads(line[len(prefix):])\n    for line in text.splitlines()\n    if line.startswith(prefix)\n]\nrequire(len(diagnostics) == 1, \"The original log does not contain exactly one owner result\")\nresult = diagnostics[0]\nrequire(result.get(\"schema\") == \"native-heavy-work.cleanup\", \"Unexpected original owner result\")\nrequire(result.get(\"worker_exit_code\") == 0, \"Original Clippy worker did not succeed\")\nrequire(result.get(\"session_id\") == 61529, \"Original session identity changed\")\nrequire(result.get(\"anchor_birth\") == [1797141395, 644745], \"Original session birth changed\")\nrequire(result.get(\"process_group_stopped\") is False, \"The historical cleanup state must remain unconfirmed\")\nrequire(result.get(\"cleanup_confirmation\") == \"unverified\", \"The historical cleanup confirmation changed\")\nrequire(result.get(\"lease_retained\") is True, \"The historical retained-lease result changed\")\nrequire(\n    result.get(\"metadata_diagnostic\") == {\n        \"mode\": \"session-members\",\n        \"phase\": \"kernel-membership-unverified\",\n        \"stage\": \"member-session\",\n        \"reason\": \"changed-or-unavailable\",\n    },\n    \"The exact original metadata boundary changed\"\n)\nrequire(\n    \"Finished `dev` profile [unoptimized + debuginfo] target(s) in 2m 52s\" in text,\n    \"The exact successful Clippy completion is missing\"\n)\n(out / \"original-clippy-complete.log\").write_bytes(log_bytes)\nbinding = {\n    \"schema\": \"ws7.names-pool-cause.remaining-test-source-binding.v1\",\n    \"checker_commit\": expected_commit,\n    \"unchanged_source_commit\": base,\n    \"unchanged_store_mod_blob\": source_blob,\n    \"original_release_manifest_blob\": original_manifest_blob,\n    \"only_added_file\": manifest_path,\n    \"remaining_steps_equal_original\": True,\n    \"original_request_key\": original_key,\n    \"original_immutable_proof\": original_proof,\n    \"original_log_path\": str(original_log),\n    \"original_log_bytes\": len(log_bytes),\n    \"original_log_sha256\": original_log_sha256,\n    \"strict_clippy_worker_exit\": 0,\n    \"original_native_owner_exit\": 75,\n    \"original_cleanup_confirmed\": False,\n    \"original_native_owner_result\": result,\n    \"historical_outcome_reset_or_recovered\": False,\n    \"new_job_scope\": \"Only the original library and route/Postgres tests; no Clippy rerun, cleanup, recovery, signal or lease mutation.\",\n}\n(out / \"names-pool-original-clippy-binding.json\").write_text(json.dumps(binding, indent=2) + \"\\n\")\nprint(json.dumps(binding))\n",
+        "{checkout}",
+        "{out}",
+        "{commit}"
+      ],
+      "seconds": 60
+    },
+    {
+      "id": "native-files-release-all-library-tests",
+      "run": [
+        "sh",
+        "-c",
+        "set -eu\nsocket_dir=$(mktemp -d /tmp/rfd.XXXXXX)\ntrap 'rmdir \"$socket_dir\" 2>/dev/null || true' EXIT\nexport TMPDIR=/tmp SCCACHE_SERVER_UDS=\"$socket_dir/sock\" SCCACHE_DIR=\"$HOME/Library/Caches/Trillion/files-recent\" SCCACHE_CACHE_SIZE=512M SCCACHE_IDLE_TIMEOUT=60\nif /usr/bin/python3 -I -S -B \"$HOME/dev/ai-command-center/.claude/hooks/native-heavy-work.py\" --timeout-seconds 1800 --admission-timeout-seconds 900 -- /usr/bin/lockf -k /tmp/trillion-cargo.lock cargo test --locked --manifest-path tools/live-namespace/Cargo.toml --lib -- --test-threads=1 --nocapture > \"$1\" 2>&1; then\n  cat \"$1\"\nelse\n  check_status=$?\n  cat \"$1\"\n  exit \"$check_status\"\nfi",
+        "files-release-native-check",
+        "{out}/release-lib.log"
+      ],
+      "env": {
+        "CARGO_NET_GIT_FETCH_WITH_CLI": "true",
+        "CARGO_BUILD_JOBS": "1"
+      },
+      "seconds": 2820
+    },
+    {
+      "id": "native-files-release-route-and-real-postgres",
+      "run": [
+        "sh",
+        "-c",
+        "set -eu\nsocket_dir=$(mktemp -d /tmp/rfd.XXXXXX)\ntrap 'rmdir \"$socket_dir\" 2>/dev/null || true' EXIT\nexport TMPDIR=/tmp SCCACHE_SERVER_UDS=\"$socket_dir/sock\" SCCACHE_DIR=\"$HOME/Library/Caches/Trillion/files-recent\" SCCACHE_CACHE_SIZE=512M SCCACHE_IDLE_TIMEOUT=60\nif /usr/bin/python3 -I -S -B \"$HOME/dev/ai-command-center/.claude/hooks/native-heavy-work.py\" --timeout-seconds 1800 --admission-timeout-seconds 900 -- /usr/bin/lockf -k /tmp/trillion-cargo.lock cargo test --locked --manifest-path tools/live-namespace/Cargo.toml --test account_files_route --test store_changes -- --test-threads=1 --nocapture > \"$1\" 2>&1; then\n  cat \"$1\"\nelse\n  check_status=$?\n  cat \"$1\"\n  exit \"$check_status\"\nfi",
+        "files-release-native-check",
+        "{out}/release-route-postgres.log"
+      ],
+      "env": {
+        "CARGO_NET_GIT_FETCH_WITH_CLI": "true",
+        "CARGO_BUILD_JOBS": "1"
+      },
+      "seconds": 2820
+    }
+  ]
+}
