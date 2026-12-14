@@ -7,6 +7,18 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { offeredRows, offeredScreens } from '../src/workspace/offered-screens.mjs';
+import { surfaceOfScreenTool } from '../src/workspace/screens.mjs';
+
+test('a module can open independently without registering a workspace placement', t => {
+  const tool = row('tool:standalone-example');
+  delete tool.screen.surface;
+  const root = workshop(t, { example: { offers: [tool] } });
+  const [offer] = offeredRows(root);
+  const surface = surfaceOfScreenTool(offer);
+  assert.equal(surface.id, tool.id);
+  assert.deepEqual(surface.surface_input, { tool_id: tool.id });
+  assert.ok(!offeredScreens(root).surfaces.some(item => item.id === tool.id));
+});
 
 const row = (id, kind = 'module') => ({ id, label: 'Synthetic', screen: { kind, icon: 'Box', module: { package: 'synthetic', entry: 'show.tsx' }, surface: { id, surface_id: id, kind: 'placeable-surface', sidebar_collection: 'synthetic-group', order: 5, route_paths: ['/synthetic'] } } });
 const workshop = (t, tools) => {

@@ -30,7 +30,7 @@ export const surfaceOfScreenTool = tool => ({
   ...(tool.listed_on ? { listed_on: tool.listed_on } : {}),
   ...(typeof tool.screen.new_until === 'string' ? { sidebar_new_until: tool.screen.new_until } : {}),
   package_entry: { package_name: 'trillion', entry_name: tool.screen.entry ?? 'tool-screen' },
-  ...(tool.screen.entry ? {} : { surface_input: { ...tool.screen.surface.surface_input, tool_id: tool.id } }),
+  ...(tool.screen.entry ? {} : { surface_input: { ...tool.screen.surface?.surface_input, tool_id: tool.id } }),
 });
 
 /** What a screen says when it opens, the one event every screen's tour trigger matches: its entry, its screen (the
