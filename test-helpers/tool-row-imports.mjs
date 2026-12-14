@@ -450,16 +450,16 @@ function layOnce(items) {
   return out;
 }
 
-// Reuse the existing source parser for literal source-relative child script URLs.
+// Reuse the existing source parser for literal source-relative file URLs.
 // This is source packaging only, not permission to execute a child or an eager program pin.
-function sourceCodeUrls(codeUrlCache, ws, src) {
+function sourceRelativeUrls(codeUrlCache, ws, src) {
   if (codeUrlCache.has(ws)) return codeUrlCache.get(ws);
   let urls = new Set();
   if (isCode(ws) && src.includes('import.meta.url')) {
     try {
       urls = new Set(requestsIn(src).filter(request => request.how === 'url'
         && typeof request.specifier === 'string' && isRelative(request.specifier)
-        && !/[%?#]/u.test(request.specifier) && /\.(mjs|js|cjs|ts)$/u.test(request.specifier))
+        && !/[%?#]/u.test(request.specifier))
         .map(request => request.specifier));
     } catch { /* Unparsed source does not establish a new mount. */ }
   }
@@ -735,17 +735,17 @@ function checkRow(rowFile, desc) {
       }
     }
     // A file the module reads at run time (read-data/whole-file.mjs reads large-file.json) is laid out beside it, as an import is.
-    const codeUrls = entryReachable ? sourceCodeUrls(codeUrlCache, ws, src) : new Set();
-    for (const read of new Set([...readsOf(src), ...codeUrls])) {
+    const sourceUrls = entryReachable ? sourceRelativeUrls(codeUrlCache, ws, src) : new Set();
+    for (const read of new Set([...readsOf(src), ...sourceUrls])) {
       const file = path.posix.normalize(path.posix.join(path.posix.dirname(ws), read));
       const code = /\.(mjs|js|cjs|ts)$/.test(file);
-      if (!fileSet.has(file) || (code && !codeUrls.has(read))) continue;
+      if (!fileSet.has(file) || (code && !sourceUrls.has(read))) continue;
       const place = path.posix.normalize(path.posix.join(path.posix.dirname(installed), read));
       // A source-relative spelling is not proof of the installed source identity.
       // If the owner mounted a different package at that address, the declared
       // layout owns those bytes and its existing walk; never acquire the guessed
       // sibling from the source tree as a second dependency at that same place.
-      if (code) {
+      if (sourceUrls.has(read)) {
         const actual = toWorkshop(place, covers);
         if (actual?.declared && actual.ws !== file) {
           const key = `source-url-address|${installed}|${read}`;
@@ -758,7 +758,7 @@ function checkRow(rowFile, desc) {
       }
       // Literal child URLs resolve relative to the installed module too.
       // Reuse the exact same-package mount proof used by relative imports.
-      const renamed = code && codeUrls.has(read) ? renamedSibling(ws, installed, place, read) : null;
+      const renamed = sourceUrls.has(read) ? renamedSibling(ws, installed, place, read) : null;
       if (renamed) rememberRenamed(renamed);
       const [, pkg, ...rest] = file.split('/');
       const placeRoot = rootOf(place, file);
