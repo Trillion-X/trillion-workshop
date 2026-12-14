@@ -5,7 +5,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { addressOpener } from '../web/src/workspace/address-open.mjs';
-import { screenAt } from '../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
+import sidebar from '../../organize-the-sidebar/part.json' with { type: 'json' };
+import { catalogueRows } from '../web/src/workspace/tool-catalogue-rows.mjs';
+import { routedRequests } from '../web/src/workspace/routed-open.mjs';
+import { screenAt, screenOfAddress, placeOfAddress } from '../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
 
 const home = { id: 'screen.home', route_paths: ['/'] };
 const grants = { id: 'screen.grants', route_paths: ['/grants'], surface_input: { screen: 'grants' } };
@@ -55,4 +58,34 @@ test('an address that the first read already answered is not reopened when the t
   const opener = addressOpener();
   assert.equal(opener([home, grants], address, search).length, 1);
   assert.deepEqual(opener([home], address, search), []);
+});
+
+test('only an unambiguous offered destination opens, including after refusal or restart', () => {
+  const board = sidebar.offers.find(tool => tool.id === 'tool:screen-board');
+  const rows = catalogueRows([board]);
+  const origin = 'https://example.invalid';
+  for (const search of ['?board_id=', '?space_id=%20', '?board_id=a&board_id=b',
+    '?%62oard_id=a&board_id=a', '?space_id=a&space_id=', '?space_id=s&board_id=b', '?board_id=b&space_id=s']) {
+    const open = addressOpener();
+    assert.deepEqual(open(rows, '/draw' + search), []);
+    assert.deepEqual(routedRequests(rows, '/draw', search), []);
+    assert.equal(placeOfAddress(rows, '/draw' + search, origin), null);
+    assert.equal(screenOfAddress(rows, '/draw' + search), null);
+    const good = '/draw?board_id=a%26b&tag=one&tag=two';
+    const request = open(rows, good);
+    assert.equal(request[0].surfaceInput.board_id, 'a&b');
+    assert.equal(request[0].surfaceInput.tool_id, board.id);
+    assert.deepEqual(open(rows, good), []);
+    assert.deepEqual(addressOpener()(rows, good), request);
+    assert.deepEqual(addressOpener()(catalogueRows([], rows), good), []);
+  }
+  assert.equal(routedRequests(rows, '/draw')[0].id, board.screen.surface.id);
+  assert.equal(routedRequests(rows, '/draw?space_id=a')[0].surfaceInput.space_id, 'a');
+  const other = [{ id: 'reader', route_paths: ['/read'], route_exclusive_inputs: ['page', 'chapter'] }];
+  assert.deepEqual(routedRequests(other, '/read?page=a&chapter=b'), []);
+  assert.equal(routedRequests(other, '/read?page=3')[0].surfaceInput.page, '3');
+  other[0].route_query_on_path = { p: 'page' };
+  assert.deepEqual(routedRequests(other, '/read?p=a&p=b'), []);
+  assert.deepEqual(routedRequests(other, '/read?p=a&page=b'), []);
+  assert.equal(routedRequests(other, '/read?p=3')[0].surfaceInput.page, '3');
 });
