@@ -1,8 +1,8 @@
 {
-  "by": "ai:claude-code-ai-command-center",
+  "by": "ai:claude-code-c6704b72dca9-on-mac",
   "task_id": "record:calendar-task:apply-keep-new-videos-never-lowers-videos-known",
-  "taken_at": "2026-12-14T02:16:08.056Z",
-  "claim_key": "take-apply-never-lowers-videos-known-1:take:record:calendar-task:apply-keep-new-videos-never-lowers-videos-known",
+  "taken_at": "2026-12-14T02:22:27.258Z",
+  "claim_key": "b244cc52-e60d-4de8-b4a3-90d064979492:take:record:calendar-task:apply-keep-new-videos-never-lowers-videos-known",
   "correction_name": "keep-new-videos-never-lowers-videos-known",
   "rule_sha256": "93d20e33061200f55482e912f95ee9164d33d9104e964411d41abc66f7972999",
   "step_hashes": [
