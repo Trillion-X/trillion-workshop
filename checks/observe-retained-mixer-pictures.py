@@ -15,7 +15,7 @@ RETAINED_COMMIT = 'e457f0a3da9fcae1e531992bf5b42590454520f2'
 RETAINED_CHECKOUT = '/private/tmp/ws4-video-e457f0a3da9f-append-mixer-bare/checkouts/e457f0a3da9fcae1e531992bf5b42590454520f2-JEKmsr'
 RETAINED_ROOT = '/tmp/ws4-video-e457f0a3da9f-append-mixer-evidence/e457f0a3da9f-2026-12-13T02-02-35Z-xIs9u6/mixer-source-grid'
 TEST_PATH = 'tools/media-composition/test/layer-source-grid.test.mjs'
-TEST_BLOB = '7d76c2fb7ad13370c3ea135b866feddd295e7071'
+TEST_BLOB = 'cc41bbc674b41510e0cbfd322e90b66293089646'
 EXPECTED_BYTES = {
     'cfr-30-1/source.mkv': 101198, 'cfr-30-1/mixed.mp4': 31808,
     'cfr-30-1/mixed.mp4.result.json': 313, 'cfr-30-1/mixed.mp4.made-from.json': 416,
