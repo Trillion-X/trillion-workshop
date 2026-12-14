@@ -21,6 +21,7 @@ import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { watchRows } from './watch-rows.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const settings = JSON.parse(readFileSync(join(here, 'pull-in-a-creator-settings.json'), 'utf8'));
@@ -373,7 +374,14 @@ export async function pullInACreator(args, world = realWorld()) {
     try { return await keepFile(`channels-${creator.slug}${tag}.jsonl`, channelRows(creator, items, transcripts, judged, byTier, date)); }
     catch (error) { say('could not keep the channel rows', error.message); return null; }
   };
-  if (only === 'list') return { result: { ...summary, channels_file: await keepChannels({}), rows_files: [] } };
+  // X and Instagram have no feed_url for the public-feed workflow: each such account with an outlier gets a watched_lists row.
+  const keepWatchRows = async () => {
+    const lines = watchRows(creator, items, judged, settings.watch);
+    if (!lines.length) return null;
+    try { return await keepFile(`watch-${creator.slug}${tag}.jsonl`, lines); }
+    catch (error) { say('could not keep the watch rows', error.message); return null; }
+  };
+  if (only === 'list') return { result: { ...summary, channels_file: await keepChannels({}), watch_file: await keepWatchRows(), rows_files: [] } };
 
   // Each batch of items is asked at once (as many as the sources allow) and kept in Files when it lands. A batch whose rows
   // file Files already holds is not asked again, so a run cut off resumes from the item list it kept.
@@ -408,7 +416,7 @@ export async function pullInACreator(args, world = realWorld()) {
     const minutes = (Date.now() - startedAt) / 60000;
     say(`${Math.min(from + BATCH, outlierItems.length)}/${outlierItems.length}`, 'at once', limiter.state().limit, `${(settled / Math.max(minutes, 1 / 60)).toFixed(1)} items a minute`);
   }
-  return { result: { ...summary, with_words: withWords, channels_file: await keepChannels(byAccount), rows_files: rowsFiles, failed_batches: failedBatches, resumed_items: skipped } };
+  return { result: { ...summary, with_words: withWords, channels_file: await keepChannels(byAccount), watch_file: await keepWatchRows(), rows_files: rowsFiles, failed_batches: failedBatches, resumed_items: skipped } };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
