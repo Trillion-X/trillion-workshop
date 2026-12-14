@@ -31,12 +31,12 @@ export type ScreenRow = Record<string, unknown> & { id: string };
  *  /work/api/messages/threads' answer; when it has not been read, only the conversation every AI reads (All your AIs)
  *  has a row. */
 export function offeredScreens(viewer: { access_refs: string[] }, toolScreens: ScreenRow[], pursuits: Record<string, unknown>[] = [], conversations: Record<string, unknown>[] = []): ScreenRow[] {
-  const inPursuit = toolScreens.filter(screen => screen.in_pursuit === true);
+  const available = oneRowPerId([...surfaces.surfaces, ...toolScreens]);
+  const inPursuit = available.filter(screen => screen.in_pursuit === true);
   return oneRowPerId([
-    ...(surfaces.surfaces as ScreenRow[]),
-    ...toolScreens.filter(screen => screen.in_pursuit !== true),
-    ...pursuitNavigationRows(pursuits, surfaces.surfaces, pursuit => partsOf(pursuit, inPursuit, focusNow())),
-    ...conversationNavigationRows(conversations, surfaces.surfaces),
+    ...available.filter(screen => screen.in_pursuit !== true),
+    ...pursuitNavigationRows(pursuits, available, pursuit => partsOf(pursuit, inPursuit, focusNow())),
+    ...conversationNavigationRows(conversations, available),
   ]).filter(surface => !('audience' in surface) || viewer.access_refs.includes(`audience:${String(surface.audience)}`));
 }
 
