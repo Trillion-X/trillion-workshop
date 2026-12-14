@@ -121,8 +121,23 @@ export async function writePinnedFiles({ lock, previous, fetchBytes, deriveProgr
   // rollout may introduce it; an ordinary lockfile refresh must not do so.
   // Once introduced, retain even an empty projection so subsequent refreshes
   // continue deriving it from source rather than requiring manual tool lists.
-  if (Object.hasOwn(previous, 'program_uses') && deriveProgramUses) {
-    next.program_uses = await deriveProgramUses();
+  if (Object.hasOwn(previous, 'program_uses')) {
+    if (typeof deriveProgramUses !== 'function') throw new Error('active program_uses requires source projection');
+    const uses = await deriveProgramUses();
+    if (!uses || typeof uses !== 'object' || Array.isArray(uses)) throw new Error('invalid source program_uses projection');
+    const verify = (row, names) => {
+      if (!Array.isArray(names) || names.some(name => typeof name !== 'string' || !Object.hasOwn(next.programs ?? {}, name))) {
+        throw new Error(`${row}: source program_uses contains an unpinned program or invalid shape`);
+      }
+    };
+    for (const [row, names] of Object.entries(uses)) {
+      if (Array.isArray(names)) verify(row, names);
+      else {
+        if (!names || typeof names !== 'object') throw new Error(`${row}: invalid source program_uses variant projection`);
+        for (const [variant, selected] of Object.entries(names)) verify(`${row}/${variant}`, selected);
+      }
+    }
+    next.program_uses = uses;
   }
   return next;
 }
