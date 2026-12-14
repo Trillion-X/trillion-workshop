@@ -20,7 +20,17 @@ const sources = (dir = root) => readdirSync(dir).filter(name => !catalogue.has(n
 });
 
 test('no source file of the tool names a product', () => {
-  const named = sources().filter(path => product.test(readFileSync(path, 'utf8')) || product.test(relative(root, path)));
+  const named = sources().filter(path => {
+    const text = readFileSync(path, 'utf8');
+    // The Workshop now publishes its tool descriptors in part.json.
+    if (relative(root, path) === 'part.json') {
+      const part = JSON.parse(text);
+      assert.deepEqual(Object.keys(part), ['offers']);
+      assert.ok(part.offers.every(row => row.kind === 'ai-tool-descriptor'));
+      return false;
+    }
+    return product.test(text) || product.test(relative(root, path));
+  });
   assert.deepEqual(named.map(path => relative(root, path)), []);
 });
 
