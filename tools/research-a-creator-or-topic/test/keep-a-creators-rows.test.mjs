@@ -135,6 +135,17 @@ test('a creator file that names a channel by its id is kept on the row that hold
   assert.deepEqual(rows, [{ id: 'record:video-channels:youtube-UC4bcrYrEInyNcnyTvZLx0bA', handle: '@tennisbrothers', channel_id: 'UC4bcrYrEInyNcnyTvZLx0bA', videos_known: '1252' }]);
 });
 
+test('a channel kept twice by its id keeps the row with the real handle, and the pull-made row says duplicate_of it', async () => {
+  const { db, client } = await library();
+  await db.exec(`insert into video_channels values ('record:video-channels:youtube-UC4', 'tennis Brothers', 'youtube', '@tennisbrothers', null, null, 'UC4bcrYrEInyNcnyTvZLx0bA', null),
+    ('record:video-channels:youtube-tennis-brothers-uc4', 'tennis Brothers', 'youtube', 'UC4bcrYrEInyNcnyTvZLx0bA', '1252', null, 'UC4bcrYrEInyNcnyTvZLx0bA', null)`);
+  await keepInSchema(client, 'public', 'video_channels', [{ id: 'record:video-channels:youtube-tennis-brothers-uc4', channel: 'tennis Brothers', platform: 'youtube', handle: 'UC4bcrYrEInyNcnyTvZLx0bA', videos_known: '1252', extra: '{"outliers":3}' }], {});
+  const real = (await db.query(`select handle, videos_known, extra from video_channels where id = 'record:video-channels:youtube-UC4'`)).rows[0];
+  assert.deepEqual(real, { handle: '@tennisbrothers', videos_known: '1252', extra: '{"outliers":3}' });
+  const made = (await db.query(`select extra from video_channels where id = 'record:video-channels:youtube-tennis-brothers-uc4'`)).rows[0];
+  assert.deepEqual(JSON.parse(made.extra), { duplicate_of: 'record:video-channels:youtube-UC4' });
+});
+
 test('an older row that holds no handle and no channel id is merged by its channel name: it says duplicate_of and its counts move to the one row', async () => {
   const { db, client } = await library();
   await db.exec(`insert into video_channels values ('record:video-channels:youtube-UC9', 'The Futur', 'youtube', '@thefutur', null, null, 'UC9', null),

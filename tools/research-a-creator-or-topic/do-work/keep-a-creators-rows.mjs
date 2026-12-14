@@ -150,7 +150,9 @@ export async function onTheChannelsAlreadyHeld(client, schema, rows) {
          order by id`,
       [row.platform, handleOf(row.handle), channelId, String(row.channel ?? '').trim().toLowerCase()])).rows.map(r => r.j);
     if (!held.length) { out.push(handleIsId ? { ...row, channel_id: channelId } : row); continue; }
-    const canonical = held.find(h => h.id === row.id) ?? held.find(h => h.channel_id) ?? held[0];
+    // The row that holds a real handle and a channel id is the channel's row; a row a pull made from a channel id alone is not.
+    const real = h => !empty(h.channel_id) && /^@/.test(h.handle ?? '');
+    const canonical = held.find(h => h.id === row.id && real(h)) ?? held.find(real) ?? held.find(h => h.id === row.id) ?? held.find(h => h.channel_id) ?? held[0];
     const merged = { ...row, id: canonical.id };
     if (handleIsId) { delete merged.handle; merged.channel_id = canonical.channel_id || channelId; }
     for (const other of held.filter(h => h.id !== canonical.id)) {
