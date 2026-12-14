@@ -11,7 +11,7 @@
 //   - the file is still the one the row was made from: the list changed, so the folder gets the list's text;
 //   - the list's text is still the file the row was made from: the file changed, so the list gets the file's rows;
 //   - both changed: the side changed last wins (the file's modified time against the row's newest version time), and the
-//     other side's text is written as a version of the row first, so neither is lost;
+//     a file that would be overwritten must first be read back in the record log's Two versions format;
 //   - only a row, made from a file whose text it still holds: the file was removed, so the rows are removed;
 //   - only a row the list changed or wrote (no file yet): the folder gets it;
 //   - only a file: a new file, so the list gets it; unless the row's history ends in a removal of that same file's
@@ -249,22 +249,37 @@ export async function syncRowSource(input) {
           if (push(fileRows, listRows, name)) report.pushed += 1;
           return;
         }
-        // Both changed since the row was made from the file: the later change wins, the other stays a row version.
+        // The keeper coalesces writes to the same id. A staged push followed by a pull loses the file.
         const rowAt = newestRowTime(row.rows[0].id);
-        if (rowAt === null || !file.changed) {
+        if (!Number.isFinite(Date.parse(rowAt)) || !Number.isFinite(Date.parse(file.changed))) {
           report.conflicts.push({ document: name, kept: 'both as they are', because: 'the list and the file both changed and their times are unknown' });
           return;
         }
         const listWins = Date.parse(rowAt) > Date.parse(file.changed);
-        report.conflicts.push({ document: name, kept: listWins ? 'list' : 'file',
-          because: `both changed; the ${listWins ? 'list' : 'file'} changed last (${listWins ? rowAt : file.changed}); the other text is the row's previous version` });
-        plan(listWins ? 'conflict-pull' : 'conflict-push', name);
-        if (dryRun) return;
-        const beforeRefusals = report.refused.length;
-        push(fileRows, listRows, name);
-        if (report.refused.length !== beforeRefusals) return;
-        if (listWins) await pull(name, { text: row.text, if_identity: fileIdentity }, asRecords(fileRows)
-          .map(record => ({ ...record, type, value: keep.current(type, record.id) ?? record.value })));
+        if (!listWins) {
+          plan('conflict-push', name);
+          report.conflicts.push({ document: name, kept: 'file', because: 'the file changed last, the checked row write retains list history' });
+          if (!dryRun) push(fileRows, listRows, name);
+          return;
+        }
+        // Only caller-supplied records prove persistence. A retry after a lost reply can reuse them.
+        let pending = false;
+        for (const { id, value } of asRecords(fileRows)) {
+          const apart = 'kept-apart';
+          const key = `${apart}:${id}`;
+          const prior = store.record(apart, key);
+          const side = { record: id, record_type: type, field: '*', value };
+          const field = `*|${valueIdentity(side)}`;
+          if (prior?.[field] && sameValues(prior[field], side)) continue;
+          pending = true;
+          if (!dryRun) keep.put(apart, key, { ...prior, [field]: side });
+        }
+        plan(pending ? 'keep-apart' : 'conflict-pull', name);
+        if (pending) {
+          report.conflicts.push({ document: name, kept: 'both as they are', because: 'read back the file in Two versions on the next sync before replacing it' });
+        } else if (await pull(name, { text: row.text, if_identity: fileIdentity }, listRows)) {
+          report.conflicts.push({ document: name, kept: 'list', because: 'the list changed last and the file is in Two versions' });
+        }
         return;
       }
       // Same text. A value only the list changed (a frontmatter property) goes to the file when the file is the one
