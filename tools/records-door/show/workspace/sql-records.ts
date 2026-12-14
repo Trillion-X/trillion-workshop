@@ -1,4 +1,4 @@
-// src/workspace/sql-records.ts
+// show/workspace/sql-records.ts
 //
 // PURPOSE
 //   The workspace's saved records as rows of one table in the person's own database, read and written in SQL. It is a
@@ -19,9 +19,24 @@
 //      later reads answer nothing held without asking until this page makes the table or asks fresh (each statement is
 //      a tool run, and a first open reads many labels).
 
-import { identityOf, type RecordsConflict, type RecordsRead, type RecordsWriteBody, type RecordsWriteReply } from '../../../../records-door/show/records-source.ts';
+import kept from './account-records.json' with { type: 'json' };
+import { remoteRecordsSource, identityOf, type RecordsConflict, type RecordsRead, type RecordsWriteBody, type RecordsWriteReply } from '../records-source.ts';
 
 export type RunStatement = (sql: string, params: unknown[]) => Promise<Array<Record<string, unknown>>>;
+
+type AccountRun = (tool: string, input: Record<string, unknown>) => Promise<{ result?: unknown }>;
+
+/** Use the caller's account door. A missing or malformed reply must never look like an empty account. */
+export function accountRecords(run: AccountRun) {
+  const statement: RunStatement = async (sql, params) => {
+    const { result } = await run(kept.tool, { credential_name: kept.credential_name, sql, params });
+    if (!result || typeof result !== 'object' || !('rows' in result) || !Array.isArray(result.rows)) {
+      throw new Error('The account did not return its saved records.');
+    }
+    return result.rows;
+  };
+  return { statement, source: remoteRecordsSource(sqlRecordsTransport(statement, kept.table, kept.retry)) };
+}
 
 const NO_TABLE = /relation .* does not exist|42P01/;
 
