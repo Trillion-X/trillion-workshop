@@ -119,6 +119,44 @@
   #recorded .icon { width: 34px; height: 34px; }
   #recorded .busy, #recorded .failed, #recorded[data-state="busy"] .mark, #recorded[data-state="failed"] .mark { display: none; }
   #recorded[data-state="busy"] .busy, #recorded[data-state="failed"] .failed { display: block; }
+  #full:has(#media-status:not([hidden])) .bar, #full:has(#media-status:not([hidden])) #viewport {display:none}
+  #media-status {padding:16px 0;color:var(--text-secondary)}
+  #full:has(#retry-player:not([hidden])) #media-status {font-size:0}
+  #full:has(#retry-player:not([hidden])) #media-status:after {content:"Video unavailable. Tap retry above.";font-size:15px}
+  #making summary,#source summary{cursor:pointer;padding:10px 0;font-weight:600}
+  #making {border-top:1px solid var(--line);min-width:0;overflow-wrap:anywhere}
+  #prompt {height:100dvh;min-height:0;grid-template-rows:auto auto minmax(0,1fr) auto;gap:5px;padding:6px 12px 10px;position:relative}
+  #prompt .done-row {position:absolute;top:6px;left:10px;padding:0}
+  #prompt #recorded{width:38px;height:38px}
+  #recorded .icon{width:22px;height:22px}
+  #source{font-size:14px;max-height:26dvh;overflow:auto;border-bottom:1px solid var(--line)}
+  #source:not([open]) summary {white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+  #context{color:var(--text-secondary);padding-bottom:10px;white-space:pre-line;overflow-wrap:anywhere}
+  #reading{min-height:0;overflow:auto;overscroll-behavior:contain;scroll-padding-block:20%;padding:8px 2px}
+  #prompt-words{margin:auto;font-size:var(--reading-size,32px);padding-bottom:35%;max-width:29ch;line-height:1.3}
+  #prompt-words p {margin:0 0 .85em;white-space:pre-wrap}
+  #prompt-words span{opacity:.49;cursor:pointer}
+  #prompt-words .said{opacity:1}
+  #prompt-words .now{opacity:1;text-decoration:underline var(--accent) .085em;text-underline-offset:.13em}
+  #prompt-words strong{color:var(--accent);font-weight:800}
+  #prompt .cue-line,#prompt .section{display:block;font:600 14px/1.4 var(--font-primary,system-ui);margin:8px 0;overflow-wrap:anywhere}
+  #prompt .section{border:0;background:none;padding:5px 0;color:var(--section);text-align:left;cursor:pointer}
+  #prompt .cue-line{color:var(--accent);letter-spacing:.015em}
+  #transport{border-top:1px solid var(--line);padding-top:6px}
+  #transport .controls{justify-content:center;gap:6px}
+  #transport button,#line-form button{border:1px solid var(--line);background:var(--panel);color:var(--ink);font:600 15px var(--font-primary,system-ui);min-width:42px;min-height:42px;padding:0 10px;border-radius:12px;cursor:pointer}
+  #transport #speak,#transport button[aria-pressed="true"],#line-form #save{border-color:var(--accent);color:var(--accent)}
+  #notice,#edit-result{display:block;text-align:center;font-size:13px;margin-bottom:6px}
+  #options{max-height:24dvh;overflow:auto}
+  #options label,#line-form label{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:10px 0;font-size:14px}
+  #options input{width:42%;accent-color:var(--accent)}
+  #edit-line{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:16px;width:min(94vw,480px);max-height:86dvh}
+  #line-form input,#line-form textarea,#depth{font:inherit;font-size:16px;max-width:60%;color:inherit;background:var(--ground);border:1px solid var(--line);border-radius:8px;padding:6px}
+  #line-form label:has(textarea){display:block}
+  #line-form textarea{width:100%;max-width:none;display:block;margin-top:6px}
+  #line-form input[type=color]{width:64px;height:40px}
+  #prompt .controls button:disabled{opacity:.48}
+  @media(max-width:450px){#full{padding:10px}#title{font-size:16px}#prompt{padding-inline:8px}}
 </style>
 </head>
 <body>
@@ -151,12 +189,16 @@
     <select id="versions" aria-label="Choose a saved version"></select>
     <button id="retry-versions" class="act" type="button" aria-label="Retry reading versions" hidden><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5 8a7 7 0 0 1 12-3l3 7M4 12l3 7a7 7 0 0 0 12-3"/></svg></button>
   </dialog>
+  <div id="media-status" role="status">Loading video…</div>
   <div id="viewport" role="region" aria-label="The video"><div id="stage"></div></div>
   <div class="bar">
     <button id="play" class="act" type="button" aria-label="Play"><svg viewBox="0 0 24 24" class="icon play" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg viewBox="0 0 24 24" class="icon pause" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button>
     <div class="track"><input id="scrub" type="range" min="0" value="0" step="1" aria-label="Position in the video"><div id="moments" class="moments"></div></div>
   </div>
-  <section id="stages-view" class="stages" aria-label="Stages"></section>
+  <details id="making" class="stages" open>
+    <summary>Stages and checks</summary>
+    <section id="stages-view" aria-label="Stages"></section>
+  </details>
 </main>
 <main id="prompt" data-screen="app" data-mirrored="false" hidden>
   <h1 class="unseen">What to say next</h1>
@@ -165,7 +207,34 @@
     <button id="prompt-back" class="act" type="button" aria-label="The prompt before"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
     <button id="prompt-next" class="act" type="button" aria-label="The next prompt"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
   </div>
-  <div id="prompt-words" aria-live="polite"></div>
+  <details id="source"><summary id="subject">Script</summary><div id="context"></div></details>
+  <div id="reading"><div id="prompt-words"></div></div>
+  <div id="transport">
+    <output id="notice" aria-live="polite"></output>
+    <div class="controls">
+      <button type="button" id="speak">Listen</button>
+      <button type="button" id="pace">Play</button>
+      <button type="button" id="restart" aria-label="Restart script">↺</button>
+      <button type="button" id="settings" aria-label="Reading settings" aria-expanded="false">Aa</button>
+    </div>
+    <div id="options" hidden>
+      <label>Text size <input type="range" id="size" min="18" max="86"></label>
+      <label><span id="rate-name">Words per minute</span><input type="range" id="rate" min="60" max="300" step="5"></label>
+      <label>Outline <select id="depth"></select></label>
+    </div>
+  </div>
+  <dialog id="edit-line">
+    <form id="line-form">
+      <label>Section<input id="part" maxlength="120" required></label>
+      <label>Under<select id="parent"></select></label>
+      <label>Words<textarea id="copy" rows="5" maxlength="12000" required></textarea></label>
+      <label>Delivery<input id="tone" maxlength="100" placeholder="Emphasize or ask a question"></label>
+      <label>Pause after in seconds<input type="number" id="wait" min="0" max="120" step="0.1" required></label>
+      <label>Section color<input type="color" id="tint"></label>
+      <output id="edit-result"></output>
+      <div class="controls"><button type="button" id="cancel">Cancel</button><button id="save">Save</button></div>
+    </form>
+  </dialog>
   <div class="done-row">
     <button id="recorded" class="act" type="button" data-state="ready" aria-label="I recorded this">
       <svg viewBox="0 0 24 24" class="icon mark" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
@@ -544,6 +613,20 @@ async function full() {
   };
   title.textContent = named.piece ?? 'Videos';
   const all = await readForView(homeList);
+  const selected = all.find(item => item.piece === named.piece);
+  let earlyStages;
+  if (selected && !named.ref && $('making')?.tagName === 'DETAILS') {
+    title.textContent = selected.name;
+    earlyStages = window.mountStages?.($('stages-view'), {
+      dataUrl: at('stages.json', 'version=' + encodeURIComponent(selected.head)),
+      seenKey: 'stages-' + selected.piece, intervalMs: 15000,
+      ask: async url => {
+        const response = await fetch(url, {cache:'no-store'});
+        if (!response.ok) throw Error('Could not load stages.');
+        return response.text();
+      }
+    });
+  }
   // A done piece with a kept final plays that final (its captions are in its picture), read from Files by range; nothing is
   // rendered for it. An explicitly named version reuses its own kept final too; only a version without one needs its preview.
   const choices = named.ref ? await readForView(readChoices) : null;
@@ -601,6 +684,8 @@ async function full() {
   }
   drawLayers();
   await readMediaForView(main);
+  if ($('media-status')) $('media-status').hidden = true;
+  fit();
   let total = main.duration;
   scrub.max = String(Math.round(total * 1000));
 
@@ -628,7 +713,7 @@ async function full() {
 
   // A new head arrives over server-sent events: the page swaps to it and keeps its play position and its play or pause. A final
   // is not a head that moves, and following one would load (and might render) the head, so a final's page does not follow.
-  let comments = null, unmountStages = null, makingGeneration = 0;
+  let comments = null, unmountStages = earlyStages, makingGeneration = 0;
   const following = followHeads({
     main, head: plan.head,
     read: async () => { const response = await fetch(at('plan.json')); if (!response.ok) throw new Error(String(response.status)); return response.json(); },
@@ -756,49 +841,234 @@ async function full() {
 
 // Prompt: the next thing to say on camera, read from prompts.json; "recorded" marks it once and shows the one after it.
 async function prompt() {
-  const view = $('prompt'), words = $('prompt-words'), done = $('recorded'), mirror = $('prompt-mirror');
-  view.hidden = false;
-  document.title = 'Say next';
-  let prompts = [], at = 0;
-  const show = () => {
-    const now = prompts[at];
-    words.replaceChildren(...(now ? now.lines : []).map(line => Object.assign(document.createElement('p'), { textContent: line })));
-    done.disabled = !now;
-    done.dataset.state = 'ready';
+  const view=$('prompt'), words=$('prompt-words'), done=$('recorded'), mirror=$('prompt-mirror');
+  const reading=$('reading'), notice=$('notice'), listen=$('speak'), play=$('pace'), editor=$('edit-line');
+  view.hidden=false;
+  let prompts=[], at=0, tokens=[], cursor=0, mode='', timer, recognizer, editing, pending=false, resting=false;
+  const speech=globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
+  const say=text=>notice.textContent=text;
+  const el=(tag,text,cls='')=>Object.assign(document.createElement(tag),{textContent:text,className:cls});
+  const clean=text=>String(text??'').replace(/\((?:spoken and on screen|on screen|production note|camera)\s*:[^)]*\)/gi,'')
+    .replace(/\bNext:\s*[^.!?]*(?:[.!?]|$)/gi,' ')
+    .replace(/:\s+/g,', ').trim();
+  const parts=p=>(p.segments??p.lines?.map((text,i)=>({text,id:String(i+1)}))??[])
+    .map((s,index)=>({...s,index,spoken:clean(s.text)}))
+    .filter(s=>/\p{L}/u.test(s.spoken)&&!['direction','note','on-screen','production'].includes(s.kind));
+  const size=$('size'), rate=$('rate'), depth=$('depth');
+  size.value=localStorage.getItem('reading-size')||'30';
+  rate.value=localStorage.getItem('reading-rate')||'145';
+  size.oninput=()=>{view.style.setProperty('--reading-size',size.value+'px');localStorage.setItem('reading-size',size.value)};
+  rate.oninput=()=>{$('rate-name').textContent=rate.value+' words/min';localStorage.setItem('reading-rate',rate.value)};
+  size.oninput(); rate.oninput();
+  $('settings').onclick=()=>{const box=$('options');box.hidden=!box.hidden;$('settings').setAttribute('aria-expanded',String(!box.hidden))};
+  function halt(message='Paused'){
+    clearTimeout(timer);
+    mode=''; resting=false;
+    const old=recognizer;
+    recognizer=null;
+    old?.abort();
+    listen.textContent='Listen';play.textContent='Play';
+    for(const b of [listen,play])b.setAttribute('aria-pressed','false');
+    say(message);
+  }
+  window.onLeave?.(()=>halt());
+  function paint(scroll=true){
+    tokens.forEach(({node},i)=>node.className=i<cursor?'said':i===cursor?'now':'');
+    const node=tokens[cursor]?.node;
+    if(!node||!scroll)return;
+    const top=node.getBoundingClientRect().top-reading.getBoundingClientRect().top;
+    if(top<10||top>reading.clientHeight*.46)reading.scrollTop+=top-reading.clientHeight*.28;
+  }
+  function advance(to){
+    if(!mode||resting||to<=cursor)return;
+    let delay=0;
+    while(cursor<Math.min(to,tokens.length)){
+      delay=tokens[cursor++].pause;
+      if(delay)break;
+    }
+    paint();
+    const resume=()=>{
+      resting=false;
+      if(cursor>=tokens.length){halt('End of script');return}
+      if(mode==='pace')timer=setTimeout(()=>advance(cursor+1),60000/Number(rate.value));
+      else if(mode==='listen')say('Listening');
+    };
+    if(!delay){resume();return}
+    resting=true;
+    const until=performance.now()+delay*1000;
+    const tick=()=>{
+      const left=until-performance.now();
+      if(left<=0){resume();return}
+      say('Pause … '+Math.ceil(left/100)/10+' s');
+      timer=setTimeout(tick,Math.min(100,left));
+    };
+    tick();
+  }
+  function start(which){
+    if(mode===which){halt();return}
+    halt('');
+    if(!tokens.length)return;
+    if(cursor===tokens.length)cursor=0;
+    paint();
+    mode=which;
+    const button=mode==='listen'?listen:play;
+    button.textContent='Pause';button.setAttribute('aria-pressed','true');
+    if(mode==='pace'){
+      say(rate.value+' words/min');
+      timer=setTimeout(()=>advance(cursor+1),60000/Number(rate.value));return;
+    }
+    if(!speech || !window.matchWords){halt('Voice following unavailable here. Use Play.');return}
+    try{
+      const mic=recognizer=new speech();
+      mic.continuous=true;mic.interimResults=true;mic.lang='en-US';
+      say('Waiting for microphone…');
+      mic.onstart=()=>{if(mic===recognizer)say('Listening')};
+      let base=cursor, first=0;
+      mic.onresult=e=>{
+        if(mic!==recognizer)return;
+        for(let i=first;i<e.results.length;i++){
+          const result=e.results[i];
+          if(!resting){
+            const heard=result[0].transcript.toLowerCase().replace(/[’']/g,'').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+            advance(window.matchWords({words:tokens},cursor,base,heard));
+          }
+          if(result.isFinal){first=i+1;base=cursor}
+        }
+      };
+      mic.onerror=e=>{if(mic===recognizer)halt(e.error==='not-allowed'?'Allow microphone access or use Play.':'Listening stopped. Try again or use Play.')};
+      mic.onend=()=>{if(mic===recognizer)halt('Listening stopped. Tap Listen to resume.')};
+      mic.start();
+    }catch{halt('Microphone unavailable. Use Play.')}
+  }
+  listen.onclick=()=>start('listen');
+  play.onclick=()=>start('pace');
+  $('restart').onclick=()=>{halt('Ready');cursor=0;reading.scrollTop=0;paint(false)};
+  function edit(s,label,color){
+    halt();
+    editing=s;
+    const parent=$('parent');
+    parent.replaceChildren(Object.assign(el('option','Top level'),{value:''}));
+    for(const item of parts(prompts[at])){
+      if(item.index>=s.index)break;
+      if(item.id)parent.append(Object.assign(el('option',item.label||item.id),{value:item.id}));
+    }
+    parent.value=s.parent||'';
+    $('copy').value=s.spoken;$('part').value=label;$('tint').value=color;
+    $('wait').value=String(s.pause_seconds||0);$('tone').value=s.delivery||'';
+    $('edit-result').textContent='';
+    editor.showModal();
+  }
+  $('cancel').onclick=()=>editor.close();
+  editor.oncancel=e=>{if(pending)e.preventDefault()};
+  $('line-form').onsubmit=async e=>{
+    e.preventDefault();
+    if(pending)return;
+    const p=prompts[at],s=editing;
+    const text=$('copy').value.trim();
+    if(!text || clean(text)!==text || !/\p{L}/u.test(text)){$('edit-result').textContent='Keep spoken words here. Put cues in Delivery.';return}
+    pending=true;$('save').disabled=$('cancel').disabled=true;
+    try{
+      const response=await fetch('script-line',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({id:p.id,index:s.index,line:s.id,parent:$('parent').value,revision:p.revision,text,color:$('tint').value,
+          label:$('part').value.trim(),pause:Number($('wait').value),delivery:$('tone').value.trim()})});
+      if(!response.ok)throw Error(response.status===409?'This script changed. Copy your edit before reloading.':'Could not save. Your edit is still here.');
+      const result=await response.json();
+      p.revision=result.revision;p.segments[s.index]=result.segment;
+      editor.close();show(s.index);say('Saved');
+    }catch(error){$('edit-result').textContent=error.message}
+    finally{pending=false;$('save').disabled=$('cancel').disabled=false}
   };
-  const read = async () => {
-    const response = await fetch('prompts.json', { cache: 'no-store', credentials: 'same-origin' });
-    if (!response.ok) throw new Error(String(response.status));
-    prompts = (await response.json()).prompts;
-    at = Math.min(at, Math.max(prompts.length - 1, 0));
-    show();
+
+  function show(focus){
+    halt('');cursor=0;tokens=[];words.replaceChildren();reading.scrollTop=0;
+    const p=prompts[at];
+    for(const id of ['recorded','speak','pace','restart'])$(id).disabled=!p;
+    for(const id of ['prompt-back','prompt-next'])$(id).disabled=prompts.length<2;
+    done.dataset.state='ready';
+    $('source').open=false;
+    $('subject').textContent=p?(at+1)+' / '+prompts.length+' · '+(p.topic||p.title||'Script').replace(/^Script:\s*/i,''):'No scripts ready';
+    $('context').textContent='';
+    if(!p){say('No spoken lines are waiting.');return}
+    const lines=parts(p);
+    const trail=s=>{
+      const chain=[],seen=new Set();
+      while(s&&!seen.has(s)){
+        seen.add(s);
+        chain.unshift(s.label||s.role||String(s.id||'Line').replace(/[-_]/g,' ').replace(/^./,x=>x.toUpperCase()));
+        s=lines.find(row=>row.id && row.id===s.parent);
+      }
+      return chain;
+    };
+    const levels=Math.max(1,...lines.map(s=>trail(s).length));
+    const old=depth.value;
+    depth.replaceChildren(el('option','All levels'));
+    for(let i=1;i<=levels;i++)depth.append(el('option','Level '+i));
+    depth.value=old||'All levels';if(depth.selectedIndex<0)depth.selectedIndex=0;
+    $('context').textContent=[p.review||'Draft',p.pillar,p.teaching,p.structure||[...new Set(lines.map(s=>trail(s)[0]))].join(' → '),
+      p.idea?'Source · '+p.idea:'No linked idea',p.run?'Run · '+p.run:''].filter(Boolean).join('\n').replace(/:\s+/g,' — ');
+    for(const s of lines){
+      const path=trail(s),label=path.at(-1);
+      const hue=Array.from(label).reduce((sum,c)=>(sum*31+c.codePointAt(0))%360,0);
+      const channel=n=>{const k=(n+hue/30)%12;return Math.round(255*(.365-.19*Math.max(-1,Math.min(k-3,9-k,1)))).toString(16).padStart(2,'0')};
+      const color=/^#[a-f0-9]{6}$/i.test(s.color)?s.color:'#'+[0,8,4].map(channel).join('');
+      const section=el('button',(depth.selectedIndex?path.slice(0,depth.selectedIndex):path).join(' › ')+'  ✎','section');
+      section.style.setProperty('--section',color);
+      section.onclick=()=>edit(s,label,color);
+      section.disabled=!p.revision||!s.id;
+      words.append(section);
+      if(s.delivery)words.append(el('small',s.delivery,'cue-line'));
+      const line=el('p','');
+      if(focus===s.index)cursor=tokens.length;
+      for(const text of s.spoken.split(/\s+/)){
+        const i=tokens.length, node=el('span',text);
+        if(/^\p{Lu}{2,}\b/u.test(text))node.replaceChildren(el('strong',text));
+        node.onclick=()=>{halt('Ready');cursor=i;paint()};
+        line.append(node,' ');
+        tokens.push({text,node,pause:/(…|\.{3})$/.test(text)?.7:0});
+      }
+      words.append(line);
+      if(s.pause_seconds>0){
+        tokens.at(-1).pause=Number(s.pause_seconds);
+        words.append(el('small','… Pause '+s.pause_seconds+' s','cue-line'));
+      }
+    }
+    paint(focus!==undefined);say('Tap a section to edit');
+  }
+  depth.onchange=()=>show();
+  const step=delta=>{if(prompts.length&&!pending){at=(at+delta+prompts.length)%prompts.length;show()}};
+  $('prompt-back').onclick=()=>step(-1);$('prompt-next').onclick=()=>step(1);
+  const flip=on=>{view.dataset.mirrored=String(on);mirror.setAttribute('aria-pressed',String(on));localStorage.setItem('prompt-mirrored',String(on))};
+  flip(localStorage.getItem('prompt-mirrored')==='true');
+  mirror.onclick=()=>flip(view.dataset.mirrored!=='true');
+  done.onclick=async()=>{
+    const p=prompts[at];
+    if(!p||pending)return;
+    halt('Saving…');pending=true;done.dataset.state='busy';
+    try{
+      const r=await fetch('prompts/recorded',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:p.id})});
+      if(!r.ok)throw Error();
+      prompts.splice(at,1);at=Math.max(0,Math.min(at,prompts.length-1));show();
+    }catch{done.dataset.state='failed';say('Could not mark recorded. Try again.')}
+    finally{pending=false}
   };
-  const step = by => { if (!prompts.length) return; at = (at + by + prompts.length) % prompts.length; show(); };
-  const setMirror = on => { view.dataset.mirrored = String(on); mirror.setAttribute('aria-pressed', String(on)); localStorage.setItem('prompt-mirrored', String(on)); };
-  setMirror(localStorage.getItem('prompt-mirrored') === 'true');
-  mirror.addEventListener('click', () => setMirror(view.dataset.mirrored !== 'true'));
-  $('prompt-back').addEventListener('click', () => step(-1));
-  $('prompt-next').addEventListener('click', () => step(1));
-  done.addEventListener('click', async () => {
-    const now = prompts[at];
-    if (!now || done.dataset.state === 'busy') return;
-    done.dataset.state = 'busy';
-    try {
-      const response = await fetch('prompts/recorded', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: now.id }) });
-      if (!response.ok && response.status !== 409) throw new Error(String(response.status));
-      prompts.splice(at, 1);
-      at = Math.min(at, Math.max(prompts.length - 1, 0));
-      show();
-    } catch { done.dataset.state = 'failed'; }
+  addEventListener('keydown',e=>{
+    if(editor.open||/INPUT|SELECT|BUTTON|TEXTAREA/.test(e.target?.tagName))return;
+    if(e.key===' '){e.preventDefault();if(mode)halt();else start('pace')}
+    if(e.key==='ArrowRight')step(1);
+    if(e.key==='ArrowLeft')step(-1);
   });
-  addEventListener('keydown', event => {
-    if (event.key === 'ArrowRight' || event.key === ' ') { event.preventDefault(); step(1); }
-    else if (event.key === 'ArrowLeft') step(-1);
-    else if (event.key === 'Enter') done.click();
-  });
+  async function read(){
+    const r=await fetch('script-lines.json',{cache:'no-store'});
+    if(!r.ok)throw Error('Could not load scripts.');
+    const next=(await r.json()).prompts.filter(p=>parts(p).length);
+    if(mode||pending||editor.open)return;
+    const current=prompts[at], index=next.findIndex(p=>p.id===current?.id);
+    if(current && index>=0 && next[index].revision===current.revision && prompts.length===next.length)return;
+    prompts=next;at=Math.max(0,index);show();
+  }
+  show();say('Loading scripts…');
   await read();
-  // New prompts land all day; read again every minute without moving off the one on the screen.
-  setInterval(() => { const id = prompts[at]?.id; read().then(() => { const kept = prompts.findIndex(item => item.id === id); if (kept >= 0) { at = kept; show(); } }).catch(() => {}); }, 60000);
+  setInterval(()=>{if(!mode&&!pending&&!editor.open)read().catch(()=>say('Could not refresh scripts.'))},60000);
 }
 
 if (named.piece || named.ref) await full(); else if (location.pathname.endsWith('/prompt')) await prompt(); else await home();
