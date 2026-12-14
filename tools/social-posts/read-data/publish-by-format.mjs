@@ -14,6 +14,7 @@
 //    query string, put in place as the request leaves).
 // 3. The cover story is sent only after the main post is published, and its failure never turns the main post's outcome into
 //    a failure: it is reported beside it.
+// 4. Once media_publish starts, an unanswered request is unknown, not a retryable failure. Keep the container for readback.
 import formatMap from './post-formats.json' with { type: 'json' };
 import { pollUntilFinished } from './poll-until-finished.mjs';
 
@@ -69,6 +70,7 @@ export async function publishByFormat({ format, options, media, cover, caption =
   if (typeof accountId !== 'string' || !accountId) throw new Error(`The ${spec.platform} connection holds no account id for ${spec.label}.`);
   const wait = { maxTries: maxTries ?? spec.wait.max_tries, everySeconds: everySeconds ?? spec.wait.every_seconds };
   const request = { origin, igId: accountId, token, send, wait, sleep };
+  let publishingContainer = null;
   try {
     let main;
     if (spec.children) {
@@ -89,15 +91,17 @@ export async function publishByFormat({ format, options, media, cover, caption =
       main = await madeAndFinished({ ...request, body });
       if (!main.ok) return { state: 'failed', code: 'media_error', message: notFinished(spec.label, main), retryDisposition: { kind: 'never' } };
     }
+    publishingContainer = main.id;
     const published = await graph(send, `${origin}/${encodeURIComponent(accountId)}/media_publish?access_token=${token}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ creation_id: main.id }),
     });
-    if (!published.id) return { state: 'unknown', reason: 'unmapped-state', diagnostic: `${spec.label} publish answered without an id.` };
+    if (!published.id) return { state: 'unknown', reason: 'unmapped-state', diagnostic: `${spec.label} publish answered without an id. Read the container back before another attempt.`, delivery: { container_id: main.id } };
     const follow = spec.follow_with ? await followWith({ spec, request, cover }) : null;
     return { state: 'published', post: { kind: 'platform-post', postId: String(published.id) }, delivery: { container_id: main.id, ...(follow ? { cover_story: follow } : {}) } };
   } catch (error) {
+    if (publishingContainer) return { state: 'unknown', reason: 'unmapped-state', diagnostic: `${spec.label} publish has no confirmed outcome. Read the container back before another attempt.`, delivery: { container_id: publishingContainer } };
     if (!(error instanceof Error)) throw error;
     return { state: 'failed', code: 'media_error', message: error.message, retryDisposition: { kind: 'never' } };
   }
@@ -108,16 +112,20 @@ export async function publishByFormat({ format, options, media, cover, caption =
 async function followWith({ spec, request, cover }) {
   const next = formatOf(spec.follow_with.format);
   if (!cover) return { state: 'not sent', message: `No cover image was given, so ${next.label} was not posted.` };
+  let publishingContainer = null;
   try {
     const story = await madeAndFinished({ ...request, body: { media_type: next.container.media_type, [next.container.image_field]: cover } });
     if (!story.ok) return { state: 'failed', message: notFinished(next.label, story) };
+    publishingContainer = story.id;
     const published = await graph(request.send, `${request.origin}/${encodeURIComponent(request.igId)}/media_publish?access_token=${request.token}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ creation_id: story.id }),
     });
-    return published.id ? { state: 'published', post_id: String(published.id), link_sticker: false } : { state: 'unknown' };
+    return published.id ? { state: 'published', post_id: String(published.id), link_sticker: false } : { state: 'unknown', container_id: story.id, message: 'The cover story publish answered without an id. Read the container back before another attempt.' };
   } catch (error) {
+    if (publishingContainer) return { state: 'unknown', container_id: publishingContainer, message: 'The cover story publish has no confirmed outcome. Read the container back before another attempt.' };
     return { state: 'failed', message: error.message };
   }
 }
+
