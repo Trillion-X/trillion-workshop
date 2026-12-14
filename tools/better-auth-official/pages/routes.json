@@ -173,6 +173,7 @@
     },
     {
       "path": "/account",
+      "signed_in": true,
       "sections": [
         "account",
         "account-delete"
