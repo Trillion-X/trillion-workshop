@@ -1,4 +1,4 @@
-"""Maintain one account's visual vectors. One process per account and recipe, one transaction per recording.
+"""Maintain one account's visual vectors. One process per account, medium and recipe, with atomic batches.
 Run from the installed search kit. Names of held connections and the expected database come from the caller.
 """
 import argparse
@@ -265,6 +265,20 @@ def stream_bytes(base):
         return None
 
 
+def resource_sample():
+    """Cumulative process peaks, plus CPU of children that have exited. Shared services excluded."""
+    try:
+        import resource
+    except ImportError:
+        return {}
+    own = resource.getrusage(resource.RUSAGE_SELF)
+    children = resource.getrusage(resource.RUSAGE_CHILDREN)
+    scale = 1 if sys.platform == "darwin" else 1024
+    return dict(worker_peak_rss_bytes=own.ru_maxrss * scale,
+                child_peak_rss_bytes=children.ru_maxrss * scale,
+                child_cpu_s=children.ru_utime + children.ru_stime)
+
+
 def process(args, conn, cur, version):
     after = (-1, "")
     embed = None
@@ -272,6 +286,8 @@ def process(args, conn, cur, version):
     formats = [f for f in FORMATS if f.startswith(args.medium)]
     while True:
         start, cpu = time.monotonic(), time.process_time()
+        before = resource_sample()
+        prior_total, prior_failures = total, failures
         metrics = dict(frames=0, decode_worker_s=0., store_s=0., embed_s=0., load_s=0.)
         cur.execute(READ, (formats, args.cap, *after, KIND, version, args.count))
         rows = cur.fetchall()
@@ -309,6 +325,7 @@ def process(args, conn, cur, version):
                 if consecutive >= args.max_errors:
                     raise RuntimeError("Image failure limit reached")
             videos = [row for row in selected if row not in stills]
+            decoding = time.monotonic()
             pending, rejected = {}, set()
             finished = []
             def persist():
@@ -349,7 +366,12 @@ def process(args, conn, cur, version):
                     if len(finished) >= 8 or sum(len(r[1]) for r in finished) >= 128:
                         persist()
             persist()
+            metrics["video_pipeline_s"] = time.monotonic()-decoding
             metrics["read_bytes"] = stream_bytes(base)
+        metrics.update(resource_sample())
+        if before:
+            metrics["child_cpu_s"] -= before["child_cpu_s"]
+        metrics.update(batch_completed=total-prior_total, batch_failed=failures-prior_failures)
         metrics.update(wall_s=time.monotonic()-start, worker_cpu_s=time.process_time()-cpu,
                        source_bytes=used, selected=len(selected), completed=total, failed=failures)
         print(json.dumps({k: round(v,4) if isinstance(v,float) else v for k,v in metrics.items()}), flush=True)

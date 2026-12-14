@@ -8,6 +8,24 @@ import maintain_picture_vectors as worker
 
 
 class TestVectors(unittest.TestCase):
+    def test_resource_sample(self):
+        stats = worker.resource_sample()
+        if stats:
+            self.assertGreater(stats["worker_peak_rss_bytes"], 0)
+            self.assertGreaterEqual(stats["child_cpu_s"], 0)
+
+    def test_error_after_one_frame_rejects_recording(self):
+        import io
+        b = worker.builder
+        process = Mock(returncode=1, stdout=io.BytesIO(bytes(b.H*b.W*3)),
+                       stderr=io.BytesIO(b"showinfo n: 0 pts: 0 pts_time:0\n"))
+        with patch.object(b.subprocess, "Popen", return_value=process) as spawn:
+            frames = b.frames("stream", 2)
+            self.assertEqual(next(frames)[0], 0)
+            with self.assertRaisesRegex(RuntimeError, "Frame decode failed"):
+                next(frames)
+            self.assertIn("-xerror", spawn.call_args.args[0])
+
     def test_overlap_preserves_frame_order_boundaries_and_failures(self):
         def frames(url, every):
             for i in range(5):

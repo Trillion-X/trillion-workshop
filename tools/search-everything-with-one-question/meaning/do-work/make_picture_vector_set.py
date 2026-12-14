@@ -42,8 +42,11 @@ def frames(path, every, lut=None):
     if lut:
         vf += f",lut3d='{lut}'"
     vf += ",showinfo"
-    p = subprocess.Popen([FFMPEG, "-nostdin", "-hide_banner", "-threads", "2", "-skip_frame", "nokey", "-i", path,
-                          "-an", "-vf", vf, "-fps_mode", "vfr", "-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1"],
+    # A damaged stream must fail the recording instead of publishing only its first moments.
+    # Bound filtering and raw output too. FFmpeg otherwise gives each decoder more pools per core.
+    p = subprocess.Popen([FFMPEG, "-nostdin", "-hide_banner", "-xerror", "-filter_threads", "1",
+                          "-threads", "2", "-skip_frame", "nokey", "-i", path,
+                          "-an", "-vf", vf, "-fps_mode", "vfr", "-threads", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1"],
                          stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     times, err = [], []
 
