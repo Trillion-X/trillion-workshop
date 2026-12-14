@@ -1,0 +1,15 @@
+{
+  "by": "ai:claude-code-ai-command-center",
+  "task_id": "record:calendar-task:apply-keep-new-videos-never-lowers-videos-known",
+  "taken_at": "2026-12-14T02:16:08.056Z",
+  "claim_key": "take-apply-never-lowers-videos-known-1:take:record:calendar-task:apply-keep-new-videos-never-lowers-videos-known",
+  "correction_name": "keep-new-videos-never-lowers-videos-known",
+  "rule_sha256": "93d20e33061200f55482e912f95ee9164d33d9104e964411d41abc66f7972999",
+  "step_hashes": [
+    {
+      "step": "recount-cataloged-channel",
+      "original": "15c89247ab424239bbdda14b7b7309472b4178e07747ab00ca1cc31c32309050",
+      "corrected": "6aeb547e5bec48a1ebbefc20e3156589184e8a0507b4a3bf375b034d1b9e3f78"
+    }
+  ]
+}
