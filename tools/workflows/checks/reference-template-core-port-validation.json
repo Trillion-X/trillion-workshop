@@ -1,0 +1,10 @@
+{
+  "what_this_does": "Read-only diagnostic of the reviewed candidate through its unchanged port-contract owner. Commit the candidate literal in the helper first. The helper uses a real local clone named trillion-workshop, fetches canonical source objects, checks exact candidate/base/history identities and judges the original bounded range without altering the rules or adding a source override.",
+  "steps": [
+    {
+      "id": "check-reviewed-core-port-contracts",
+      "run": ["node", "test-helpers/run-reference-template-core-port-validation.mjs", "{commit}", "{out}"],
+      "seconds": 600
+    }
+  ]
+}
