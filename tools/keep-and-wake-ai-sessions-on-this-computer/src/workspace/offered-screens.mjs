@@ -32,6 +32,7 @@ const WORKSHOP = fileURLToPath(new URL('../../../../', import.meta.url));
 export function offeredRows(root = WORKSHOP) {
   const tools = join(root, 'tools');
   const rows = [];
+  const owners = new Map(SCREEN_TOOL_ROWS.map(row => [row.id, 'the workspace']));
   for (const entry of readdirSync(tools, { withFileTypes: true }).filter(one => one.isDirectory()).sort((a, b) => a.name.localeCompare(b.name))) {
     const file = join(tools, entry.name, 'part.json');
     if (!existsSync(file)) continue;
@@ -41,6 +42,9 @@ export function offeredRows(root = WORKSHOP) {
     for (const row of offers) {
       if (!row || typeof row.id !== 'string') throw new Error(`tools/${entry.name}/part.json offers a row with no id.`);
       if (!OWN_CODE.has(row.screen.kind) || !declaresParts(row.screen)) throw new Error(`${row.id} (tools/${entry.name}/part.json) offers a ${row.screen.kind} screen${row.screen.kind === 'parts' ? ' with no spec of its own' : ''}; a tool offers its own code (module), an existing screen (app-entry) or a screen it declares in shared parts (parts, with its spec), never one drawn from its description or inputs.`);
+      const owner = `tools/${entry.name}/part.json`;
+      if (owners.has(row.id)) throw new Error(`${row.id} in ${owner} is already a screen row in ${owners.get(row.id)}.`);
+      owners.set(row.id, owner);
       rows.push({ ...row, offeredBy: entry.name });
     }
   }
@@ -49,13 +53,14 @@ export function offeredRows(root = WORKSHOP) {
 
 /** The workspace's screens and settings with every offered screen added. */
 export function offeredScreens(root = WORKSHOP) {
-  const held = new Set(SCREEN_TOOL_ROWS.map(row => row.id));
+  const held = new Set(SCREEN_TOOL_ROWS.map(row => surfaceOfScreenTool(row).id));
   const offered = offeredRows(root).filter(row => row.screen?.surface && typeof row.screen.surface === 'object').map(({ offeredBy, ...row }) => {
-    if (held.has(row.id)) throw new Error(`${row.id} is offered by tools/${offeredBy}/part.json and is already a screen row.`);
-    held.add(row.id);
-    return row;
+    const surface = surfaceOfScreenTool(row);
+    if (held.has(surface.id)) throw new Error(`${surface.id} in tools/${offeredBy}/part.json is already a screen row.`);
+    held.add(surface.id);
+    return surface;
   });
-  return { ...screens, surfaces: [...screens.surfaces, ...offered.map(surfaceOfScreenTool)] };
+  return { ...screens, surfaces: [...screens.surfaces, ...offered] };
 }
 
 export default offeredScreens();
