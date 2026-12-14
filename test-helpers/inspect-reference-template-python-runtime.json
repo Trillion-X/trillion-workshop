@@ -1,0 +1,24 @@
+{
+  "steps": [
+    {
+      "id": "install-inspection-dependencies",
+      "run": [
+        "npm",
+        "ci",
+        "--ignore-scripts",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "seconds": 180
+    },
+    {
+      "id": "inspect-actual-python-runtime-layout",
+      "run": [
+        "node",
+        "test-helpers/inspect-reference-template-python-runtime.mjs",
+        "{out}/python-runtime-layout.json"
+      ],
+      "seconds": 60
+    }
+  ]
+}
