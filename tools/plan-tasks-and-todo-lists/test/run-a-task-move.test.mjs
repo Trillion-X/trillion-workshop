@@ -19,9 +19,10 @@ const PEOPLE = [
 ];
 
 // The fake account. `pageSize` bounds each records:list page; `beforeWrite` runs once the row has answered, before the write.
-function fakeAccount(records, { pageSize = 2, beforeWrite = null } = {}) {
+function fakeAccount(records, { pageSize = 2, beforeWrite = null, files: given = {}, size = 1 << 20 } = {}) {
   const kept = new Map(records.map(record => [record.id, { ...record }]));
-  const seen = { runs: [], writes: [] };
+  const files = new Map(Object.entries(given).map(([id, text]) => [id, Buffer.from(text, 'utf8')]));
+  const seen = { runs: [], writes: [], fileReads: [] };
   const same = (a, b) => makeHashCodeHexFromJson(a ?? null) === makeHashCodeHexFromJson(b ?? null);
   const resource = async (address, method, input, key) => {
     if (address === '@own-records' && method === 'records:list') {
@@ -32,6 +33,16 @@ function fakeAccount(records, { pageSize = 2, beforeWrite = null } = {}) {
     }
     // records:read answers the record's own value, or null when there is no such record.
     if (address === '@own-records' && method === 'records:read') return kept.get(input.id)?.value ?? null;
+    // tool:your-files read_file answers a span of a file's bytes: `size` bytes at most each time, `truncated` while more follow.
+    if (address === '@tools' && method === 'tools:run' && input.tool === 'tool:your-files') {
+      const bytes = files.get(input.call.arguments.name_or_identity);
+      seen.fileReads.push(input.call.arguments.offset ?? 0);
+      if (bytes === undefined) throw new Error('no such file');
+      const start = input.call.arguments.offset ?? 0;
+      const span = bytes.subarray(start, start + size);
+      assert.equal(input.call.arguments.encoding, 'base64', 'bytes are asked for as base64, so a span may end inside a character');
+      return { result: { structuredContent: { content: span.toString('base64'), encoding: 'base64', bytes_returned: span.length, byte_length: bytes.length, offset: start, truncated: start + span.length < bytes.length } } };
+    }
     if (address === '@tools' && method === 'tools:run') {
       const row = ROWS.find(one => one.id === input.tool);
       seen.runs.push({ tool: input.tool, records: input.input.records.length, key });
@@ -90,6 +101,29 @@ test('named records are read by id, and a record that is not there is left out',
   const account = fakeAccount([...PEOPLE, task('record:calendar-task:a', 'To do')]);
   const read = await readFor(account.resource, { ids: [{ type: 'calendar-task', id: 'record:calendar-task:a' }, { type: 'person', id: 'person:none' }] });
   assert.deepEqual(read.map(record => record.id), ['record:calendar-task:a']);
+});
+
+test('a Files identity is read through the Files tool as the JSON object it holds, span by span, and a file that is absent, not an object or too large is left out', async () => {
+  const id = `1f:${'a'.repeat(64)}`;
+  const body = JSON.stringify({ observations: { outcome: { databases: 'both', passed: true } }, note: 'é'.repeat(40) });
+  const account = fakeAccount([], { files: { [id]: body, '1f:list': '[1,2]', '1f:text': 'not json' }, size: 17 });
+  const read = await readFor(account.resource, { ids: [{ type: 'file', id }, { type: 'file', id: '1f:list' }, { type: 'file', id: '1f:text' }, { type: 'file', id: '1f:absent' }] });
+  assert.deepEqual(read.map(record => [record.id, record.type]), [[id, 'file']]);
+  assert.deepEqual(read[0].value, JSON.parse(body));
+  assert.ok(account.seen.fileReads.filter(offset => offset > 0).length > 1, 'a file larger than one span is read from each next offset');
+  const small = await readFor(account.resource, { ids: [{ type: 'file', id }] }, { rules: { ...JSON.parse(readFileSync(new URL('../task-moves.json', import.meta.url), 'utf8')), most_file_bytes: 20 } });
+  assert.deepEqual(small, [], 'a file past the declared byte limit is not handed in');
+});
+
+test('a finish against a Files acceptance target is checked against the file it names', async () => {
+  const id = `1f:${'b'.repeat(64)}`;
+  const outcome = 'The door refuses a pass dated ahead';
+  const taken = '2026-11-19T07:30:00.000Z';
+  const account = fakeAccount([...PEOPLE, task('record:calendar-task:f', 'In progress', { taken_by: 'ai:north', taken_at: taken, title: outcome, acceptance: { outcome, target: { type: 'file', id }, rules: [{ id: 'outcome', path: 'observations.door', equals: [{ refused: true }] }] } })], { files: { [id]: JSON.stringify({ observations: { door: { refused: true } } }) } });
+  const check = { outcome, target: { type: 'file', id }, checked_at: new Date(NOW - 1000).toISOString(), evidence: [{ ref: id, observation: 'read back' }], obligations: [] };
+  const done = await runTaskMove(account.resource, { tool: 'tool:finish-a-task', input: { as: 'ai:north', id: 'record:calendar-task:f', taken_at: taken, result: 'held', summary: 'held', check }, key: 'finish-file', read: { ids: [{ type: 'calendar-task', id: 'record:calendar-task:f' }, { type: 'file', id }] } });
+  assert.equal(done.kept, true);
+  assert.equal(account.kept.get('record:calendar-task:f').value.status, 'Done');
 });
 
 test('the existing caller saves a prepared task, while a refused store never becomes a saved receipt', async () => {

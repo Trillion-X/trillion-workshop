@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "recipe": "workflow:make-a-database-for-each-pursuit",
+  "why": "Seven pursuit databases had no change stack at all, so no change in them could start a workflow, and the stack attached triggers to a few tables only. make-a-database-for-each-pursuit now attaches record_row_change to every table it makes: the consent stack defines tell_changes_of_every_table() (each public table with no tell_ trigger of its own, never row_changes or kept_waiter_places) and calls it for the tables made so far, and read-it-back calls it again for the tables the later steps make and answers them as tables_now_telling (Dec 14 2026).",
+  "source_key": "consent_stack_tells_every_table",
+  "steps": [
+    {
+      "step": "consent-stack",
+      "original_step_sha256": "2f6a17aca4dc828e273f190a6474b33a44cbb83f94ed5f668129a2a1b4681e0f",
+      "corrected_step_sha256": "c4f127fc0dbcfd4b778773a7bb90178353927de3941d6c4558eddb88665939dd",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "sql"
+          ],
+          "text_before": "FOR EACH ROW EXECUTE FUNCTION refuse_unreachable_fires_when_fields();\nEND IF;\nEND\n$pursuit_setup$;\n",
+          "text_after": "FOR EACH ROW EXECUTE FUNCTION refuse_unreachable_fires_when_fields();\nEND IF;\n-- Every table of this database tells its changes (Dec 14 2026: make-a-database-for-each-pursuit attaches record_row_change to\n-- every table it makes): tell_changes_of_every_table() gives each public table that has no tell_ trigger of its own, and that\n-- this login may put a trigger on, one tell_row_change trigger, and answers the tables it gave one. A table with a tell_ trigger\n-- keeps its own choice (calendar_tasks tells only a new task and a finished one). A table named in tables_that_do_not_tell\n-- never tells, each with its why: row_changes and kept_waiter_places (a told change, or a kept place, would be told again and\n-- again) and the consent verdicts (consent_pair_verdicts, consent_material_verdicts: decided again by the grant triggers on each\n-- change of their facts; the facts tell).\n-- Called here for the tables made so far, and by read-it-back for the tables the later steps make.\nCREATE TABLE IF NOT EXISTS public.tables_that_do_not_tell (table_name text PRIMARY KEY, why text NOT NULL);\nINSERT INTO public.tables_that_do_not_tell (table_name, why) VALUES\n  ('row_changes', 'the change log itself: a told change would be told again and again'),\n  ('kept_waiter_places', 'each waiter keeps its place here as it tells; telling the place would move it again'),\n  ('consent_pair_verdicts', 'verdicts the grant triggers decide again on each change of their facts; the facts tell'),\n  ('consent_material_verdicts', 'verdicts the grant triggers decide again on each change of their facts; the facts tell')\nON CONFLICT (table_name) DO NOTHING;\nCREATE OR REPLACE FUNCTION public.tell_changes_of_every_table() RETURNS SETOF text LANGUAGE plpgsql AS $tell_every_table$\nDECLARE t regclass;\nBEGIN\n  FOR t IN SELECT c.oid::regclass FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace\n    WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND NOT c.relispartition\n      AND NOT EXISTS (SELECT 1 FROM public.tables_that_do_not_tell x WHERE x.table_name = c.relname) AND has_table_privilege(c.oid, 'TRIGGER')\n      AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_trigger g WHERE g.tgrelid = c.oid AND NOT g.tgisinternal AND g.tgname LIKE 'tell\\_%')\n    ORDER BY c.relname\n  LOOP\n    EXECUTE format('CREATE TRIGGER tell_row_change AFTER INSERT OR DELETE OR UPDATE ON %s FOR EACH ROW EXECUTE FUNCTION public.record_row_change()', t);\n    RETURN NEXT t::text;\n  END LOOP;\nEND $tell_every_table$;\nPERFORM public.tell_changes_of_every_table();\nEND\n$pursuit_setup$;\n"
+        }
+      ]
+    },
+    {
+      "step": "read-it-back",
+      "original_step_sha256": "7acedc99e190bd66234696a5ba7732f971ccf6db7ce5ec2f95bd65e232fd5371",
+      "corrected_step_sha256": "a5ac16522f5e154ef110816bcc8b3dc7f34af46eca0ead12efecee3a45179282",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "sql"
+          ],
+          "text_before": "AS vector",
+          "text_after": "AS vector, (SELECT coalesce(array_agg(t ORDER BY t), ARRAY[]::text[]) FROM public.tell_changes_of_every_table() t) AS tables_now_telling"
+        }
+      ]
+    }
+  ]
+}

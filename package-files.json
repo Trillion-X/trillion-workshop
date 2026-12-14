@@ -35083,6 +35083,7 @@
    "at": "/opt/run-sql-in-my-database"
   }
  ],
+ "tool:maintain-picture-vectors": [],
  "tool:make-a-calendar-invite": [
   {
    "package": "book-time",
@@ -63610,6 +63611,13 @@
     "read-data"
    ],
    "at": "/opt/composio-connection"
+  },
+  {
+   "package": "keep-secrets-out-of-answers",
+   "paths": [
+    "read-data/strip-secrets.mjs"
+   ],
+   "at": "/opt/keep-secrets-out-of-answers"
   }
  ],
  "tool:save-x-likes": [

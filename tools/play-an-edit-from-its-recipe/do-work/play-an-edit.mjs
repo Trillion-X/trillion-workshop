@@ -1216,6 +1216,49 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
         const kept = (await (reads?.write ?? writeDatabase)(database, PROMPT_RECORDED_SQL, [id, person]))[0];
         if (!kept) { json(response, 409, { error: 'That prompt is not waiting to be recorded.' }); return; }
         json(response, 200, { id: kept.id, recorded_at: kept.recorded_at });
+      } else if (url.pathname === '/script-lines.json' || url.pathname === '/script-line') {
+        if (typeof clientAccess !== 'undefined' && clientAccess) { response.writeHead(404); response.end(); return; }
+        const person = signedIn?.person ?? (personHeader && request.headers[personHeader.toLowerCase()]);
+        if (!person) { response.writeHead(401); response.end(); return; }
+        if (url.pathname === '/script-lines.json') {
+          json(response, 200, { prompts: await ask(database, `select s.id, s.title, s.changed_at::text as revision, s.facts->'lines' as segments,
+          s.facts->>'idea' as idea, i.title as topic, i.facts->>'pillar' as pillar,
+          coalesce(s.facts->>'structure',i.facts->>'structure',s.facts->>'template',i.facts->>'hook_template') as structure,
+          coalesce(s.facts->>'teaching',i.facts->>'teaching',i.facts->>'core_idea',i.facts->>'buyer_question') as teaching,
+          s.facts->>'made_in_run' as run, s.facts->>'about' as about, s.facts->>'review_state' as review
+        from things s left join things i on i.id=s.facts->>'idea' and i.kind='content_idea'
+        where s.kind='script' and s.state in ('draft','working') and not s.facts?'recorded'
+          and jsonb_typeof(s.facts->'lines')='array'
+        order by s.made_at desc, s.id limit 200`, []) });
+          return;
+        }
+        if (request.method !== 'POST' || request.headers['content-type']?.split(';')[0] !== 'application/json') {
+          response.writeHead(415); response.end(); return;
+        }
+        let raw = '';
+        request.setEncoding('utf8');
+        for await (const chunk of request) {
+          raw += chunk;
+          if (raw.length > 24000) { response.writeHead(413); response.end(); return; }
+        }
+        let input;
+        try { input = JSON.parse(raw); } catch {}
+        const { id, index, line, revision, text, color, label, pause, delivery, parent = '' } = input ?? {};
+        if (!Number.isSafeInteger(index) || index < 0 || ![id,line,revision,text,label,color,delivery,parent].every(v=>typeof v==='string')
+          || parent.length>180 || !line || !text.trim() || text.length>12000 || label.length>120 || delivery.length>100 || !/^#[a-f0-9]{6}$/i.test(color)
+          || !Number.isFinite(pause) || pause<0 || pause>120 || !Number.isFinite(Date.parse(revision))) {
+          json(response,400,{error:'Check the line and pause length.'}); return;
+        }
+        const saved = await (reads?.write ?? writeDatabase)(database,`update things set facts=jsonb_set(facts,array['lines',$2::text],
+          (facts->'lines'->($2::int)) || $3::jsonb || jsonb_build_object('edited_by',$4::text,'edited_at',now())),
+          changed_at=clock_timestamp()
+        where id=$1 and kind='script' and state in ('working','draft') and not facts?'recorded'
+          and changed_at=$5::timestamptz and facts->'lines'->($2::int)->>'id'=$6
+          and ($7::text='' or ($7::text<>$6 and exists (select 1 from jsonb_array_elements(facts->'lines') with ordinality x(node,n)
+            where n<=$2::int and node->>'id'=$7::text)))
+        returning changed_at::text as revision, facts->'lines'->($2::int) as segment`,
+          [id,String(index),JSON.stringify({text,color,label,pause_seconds:pause,delivery,parent:parent||null}),person,revision,line,parent]);
+        json(response,saved.length ? 200 : 409,saved[0] ?? {error:'This script changed. Reload before editing.'});
       } else if (url.pathname === '/home.json') {
         json(response, 200, { pieces: await readPieces() });
       } else if (url.pathname === '/home-events') {

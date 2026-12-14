@@ -114,11 +114,61 @@
   #prompt-words { align-self: center; justify-self: center; max-width: 24ch; margin: 0; font-size: clamp(34px, 7.5vw, 104px); line-height: 1.22; font-weight: 600; letter-spacing: -.01em; overflow-wrap: anywhere; }
   #prompt-words p { margin: 0 0 .55em; }
   #prompt[data-mirrored="true"] #prompt-words { transform: scaleX(-1); }
-  #prompt .done-row { display: flex; justify-content: center; padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); }
-  #recorded { width: 72px; height: 72px; background: var(--panel); }
-  #recorded .icon { width: 34px; height: 34px; }
-  #recorded .busy, #recorded .failed, #recorded[data-state="busy"] .mark, #recorded[data-state="failed"] .mark { display: none; }
-  #recorded[data-state="busy"] .busy, #recorded[data-state="failed"] .failed { display: block; }
+  #full:has(#media-status:not([hidden])) .bar, #full:has(#media-status:not([hidden])) #viewport {display:none}
+  #media-status {padding:16px 0;color:var(--text-secondary)}
+  #full:has(#retry-player:not([hidden])) #media-status {font-size:0}
+  #full:has(#retry-player:not([hidden])) #media-status:after {content:"Video unavailable. Tap retry above.";font-size:15px}
+  #making summary{cursor:pointer;padding:10px 0;font-weight:600}
+  #making {border-top:1px solid var(--line);min-width:0;overflow-wrap:anywhere}
+  #prompt {height:100dvh;min-height:0;grid-template-rows:auto minmax(0,1fr) auto;gap:5px;padding:6px 12px 10px;position:relative}
+  #source{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;margin:6px auto;width:min(100%,700px);gap:10px}
+  #subject{font:600 clamp(18px,3vw,24px)/1.2 var(--font-display,Recoleta),serif;text-align:center;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  #context{color:var(--text-secondary);padding-bottom:10px;white-space:pre-line;overflow-wrap:anywhere}
+  #reading{min-height:0;overflow:auto;overscroll-behavior:contain;scroll-padding-block:20%;padding:8px 2px}
+  #prompt-words{margin:auto;font-size:var(--reading-size,32px);padding-bottom:35%;max-width:29ch;line-height:1.3}
+  #prompt-words p {margin:0 0 .85em;white-space:pre-wrap}
+  #prompt-words p span{opacity:.49;cursor:pointer}
+  #prompt-words p .said{opacity:1}
+  #prompt-words p .now{opacity:1;text-decoration:underline var(--accent) .085em;text-underline-offset:.13em}
+  #prompt-words strong{color:var(--accent);font-weight:800}
+  #prompt .cue-line,#prompt .section{display:block;font:600 14px/1.4 var(--font-primary,system-ui);margin:8px 0;overflow-wrap:anywhere}
+  #prompt .section{border:0;background:none;padding:5px 0;color:var(--section);text-align:left;cursor:pointer}
+  #prompt .cue-line{color:var(--accent);letter-spacing:.015em}
+  #transport{container-type:inline-size;padding:6px 0 calc(6px + env(safe-area-inset-bottom));width:min(100%,560px);margin:auto}
+  #transport .controls{justify-content:center;align-items:center;gap:5px;flex-wrap:wrap}
+  #prompt button{min-height:44px;min-width:44px}
+  #prompt button[aria-pressed=true] svg{display:none}
+  #prompt .section{height:auto;white-space:normal;overflow-wrap:anywhere;justify-content:flex-start}
+  #prompt button:empty:after{content:attr(aria-label)}
+  @container (max-width:285px){#transport .controls :is(#speak,#pace) svg{display:none}}
+  #notice,#edit-result{display:block;text-align:center;font-size:13px;margin-bottom:6px}
+  #options{max-height:32dvh;overflow:auto}
+  #options label,#line-form label{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:10px 0;font-size:14px}
+  #options :is(input,select),#line-form :is(select,input,textarea){min-height:44px;min-width:44px}
+  #options input{width:42%;accent-color:var(--accent)}
+  #edit-line{margin:auto;padding:18px;overflow:auto;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:16px;width:min(92vw,480px);max-height:86dvh}
+  #line-form :is(select,input,textarea),#options :is(input,select){min-width:0;max-width:58%}
+  #options select{font:inherit;color:inherit;background:var(--ground);border-radius:var(--radius-control);padding:0 6px}
+  #line-form label{flex-wrap:wrap}
+  #line-form input,#line-form textarea,#depth{font:inherit;font-size:16px;max-width:60%;color:inherit;background:var(--ground);border:1px solid var(--line);border-radius:8px;padding:6px}
+  #line-form label:has(textarea){display:block}
+  #line-form textarea{width:100%;max-width:none;display:block;margin-top:6px}
+  #line-form input[type=color]{width:64px;height:40px}
+  #prompt .controls button:disabled{opacity:.48}
+  @media(max-width:450px){#full{padding:10px}#title{font-size:16px}#prompt{padding-inline:8px}}
+  #making {container-type:inline-size}
+  @container (max-width:460px) {
+    #stages-view .px-6 {padding:10px 0}
+    #stages-view section[aria-label="Goals"] {padding:6px 8px}
+    #stages-view .tl-row {gap:6px;min-height:44px;flex-wrap:wrap;row-gap:0;padding-block:7px}
+    #stages-view .tl-row .break-words {min-width:min(135px,70%);line-height:1.35}
+    #stages-view .tl-row .tabular-nums {width:auto;white-space:nowrap;margin-left:auto}
+    #stages-view li[id^="row-"] li[id^="row-"] {padding-left:8px!important}
+    #stages-view li[id^="row-"] li[id^="row-"] li[id^="row-"] {padding-left:0!important}
+    #stages-view .tl-row>span:empty:first-child{display:none}
+    #stages-view .tl-row>span:last-child:not(.break-words){white-space:nowrap;margin-left:auto}
+    #stages-view .tl-row+div[style]{padding-left:8px!important}
+  }
 </style>
 </head>
 <body>
@@ -151,28 +201,57 @@
     <select id="versions" aria-label="Choose a saved version"></select>
     <button id="retry-versions" class="act" type="button" aria-label="Retry reading versions" hidden><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5 8a7 7 0 0 1 12-3l3 7M4 12l3 7a7 7 0 0 0 12-3"/></svg></button>
   </dialog>
+  <div id="media-status" role="status">Loading video…</div>
   <div id="viewport" role="region" aria-label="The video"><div id="stage"></div></div>
   <div class="bar">
     <button id="play" class="act" type="button" aria-label="Play"><svg viewBox="0 0 24 24" class="icon play" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg viewBox="0 0 24 24" class="icon pause" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button>
     <div class="track"><input id="scrub" type="range" min="0" value="0" step="1" aria-label="Position in the video"><div id="moments" class="moments"></div></div>
   </div>
-  <section id="stages-view" class="stages" aria-label="Stages"></section>
+  <details id="making" class="stages" open>
+    <summary>Stages and checks</summary>
+    <section id="stages-view" aria-label="Stages"></section>
+  </details>
 </main>
 <main id="prompt" data-screen="app" data-mirrored="false" hidden>
-  <h1 class="unseen">What to say next</h1>
-  <div class="controls">
-    <button id="prompt-mirror" class="act" type="button" aria-label="Mirror the words for a teleprompter" aria-pressed="false"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M12 3v18M8 7l-4 5 4 5M16 7l4 5-4 5"/></svg></button>
-    <button id="prompt-back" class="act" type="button" aria-label="The prompt before"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-    <button id="prompt-next" class="act" type="button" aria-label="The next prompt"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+  <header id="source">
+    <button id="prompt-back" type="button" data-icon="ChevronLeft" aria-label="Previous script"></button>
+    <h1 id="subject">Script</h1>
+    <button id="prompt-next" type="button" data-icon="ChevronRight" aria-label="Next script"></button>
+  </header>
+  <div id="reading"><div id="prompt-words"></div></div>
+  <div id="transport">
+    <output id="notice" aria-live="polite"></output>
+    <div class="controls">
+      <button type="button" id="restart" data-icon="RotateCcw" aria-label="Restart script"></button>
+      <button type="button" id="speak" data-icon="Mic">Listen</button>
+      <button type="button" id="pace" data-icon="Play">Play</button>
+      <button type="button" id="settings" data-icon="SlidersHorizontal" aria-label="Reading settings" aria-expanded="false"></button>
+    </div>
+    <div id="options" hidden>
+      <label>Text size <input type="range" id="size" min="18" max="86"></label>
+      <label><span id="rate-name">Words per minute</span><input type="range" id="rate" min="60" max="300" step="5"></label>
+      <label>Outline <select id="depth"></select></label>
+      <label>Delivery cues <select id="suggest"><option value="on">Include suggestions</option><option value="off">Script only</option></select></label>
+      <div id="context"></div>
+      <div class="controls">
+        <button id="prompt-mirror" type="button">Mirror text</button>
+        <button id="recorded" type="button">Mark recorded</button>
+      </div>
+    </div>
   </div>
-  <div id="prompt-words" aria-live="polite"></div>
-  <div class="done-row">
-    <button id="recorded" class="act" type="button" data-state="ready" aria-label="I recorded this">
-      <svg viewBox="0 0 24 24" class="icon mark" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
-      <svg viewBox="0 0 24 24" class="icon busy" aria-hidden="true"><path d="M12 4a8 8 0 1 0 8 8"/></svg>
-      <svg viewBox="0 0 24 24" class="icon failed" aria-hidden="true"><path d="M12 7v6m0 4h.01M4 12a8 8 0 1 0 16 0 8 8 0 1 0-16 0"/></svg>
-    </button>
-  </div>
+  <dialog id="edit-line">
+    <form id="line-form">
+      <label>Section<input id="part" maxlength="120" required></label>
+      <label>Under<select id="parent"></select></label>
+      <label>Words<textarea id="copy" rows="5" maxlength="12000" required></textarea></label>
+      <label>Delivery<input id="tone" maxlength="100" placeholder="Emphasize or ask a question"></label>
+      <label>Pause after in seconds<input type="number" id="wait" min="0" max="120" step="0.1" required></label>
+      <label>Section color<input type="color" id="tint"></label>
+      <output id="edit-result"></output>
+      <div class="controls"><button type="button" id="cancel">Cancel</button><button id="save">Save</button></div>
+    </form>
+  </dialog>
+
 </main>
 <template id="tile">
   <li class="piece">
@@ -191,6 +270,7 @@
 </template>
 <script type="module">
 const $ = id => document.getElementById(id);
+const mediaUrl = path => typeof resolveMedia === 'function' ? resolveMedia(path) : path;
 const params = new URLSearchParams(location.search);
 const named = { piece: params.get('piece'), ref: params.get('ref') };
 const homeList = async () => {
@@ -476,12 +556,12 @@ async function home() {
       const still = new Image();
       still.addEventListener('load', () => { li.classList.toggle('wide', still.naturalWidth > still.naturalHeight); video.poster = still.src; });
       still.addEventListener('error', () => li.classList.add('empty'));
-      still.src = `still.jpg?piece=${encodeURIComponent(item.piece)}&head=${encodeURIComponent(item.head)}`;
+      still.src = mediaUrl(`still.jpg?piece=${encodeURIComponent(item.piece)}&head=${encodeURIComponent(item.head)}`);
     }, { once: true });
     // A done piece with a kept final plays that final, read from Files by range; any other plays the preview already made for its head.
     // `#t=0.1` makes the browser decode and paint the first picture with only the metadata loaded, so a tile below the fold,
     // which is not played until it is seen, shows its picture rather than a black box.
-    video.src = `${item.final ? `final.mp4?piece=${encodeURIComponent(item.piece)}&final=${encodeURIComponent(item.final)}` : `tile.mp4?piece=${encodeURIComponent(item.piece)}&head=${encodeURIComponent(item.head)}`}#t=0.1`;
+    video.src = mediaUrl(`${item.final ? `final.mp4?piece=${encodeURIComponent(item.piece)}&final=${encodeURIComponent(item.final)}` : `tile.mp4?piece=${encodeURIComponent(item.piece)}&head=${encodeURIComponent(item.head)}`}#t=0.1`);
     seen.observe(video);
     // No words under a tile: its name is the link's accessible name only. A done piece keeps its export icon under it.
     if (item.stage === 'done') { const under = document.createElement('div'); under.className = 'under'; under.append(exportAction(item)); li.append(under); }
@@ -521,7 +601,7 @@ async function home() {
 async function full() {
   $('full').hidden = false;
   const viewport = $('viewport'), stage = $('stage'), scrub = $('scrub'), playButton = $('play'), title = $('title');
-  const make = (tag, attrs = {}) => Object.assign(document.createElement(tag), attrs);
+  const make = (tag, attrs = {}) => Object.assign(document.createElement(tag), attrs.src ? {...attrs, src: mediaUrl(attrs.src)} : attrs);
   const query = [named.piece ? `piece=${encodeURIComponent(named.piece)}` : '', named.ref ? `ref=${encodeURIComponent(named.ref)}` : ''].filter(Boolean).join('&');
   // Every address is relative to the page, so the page works wherever a front door serves it (at / or under a path).
   const at = (path, more = '') => `${path}?${[query, more].filter(Boolean).join('&')}`;
@@ -543,6 +623,20 @@ async function full() {
   };
   title.textContent = named.piece ?? 'Videos';
   const all = await readForView(homeList);
+  const selected = all.find(item => item.piece === named.piece);
+  let earlyStages;
+  if (selected && !named.ref && $('making')?.tagName === 'DETAILS') {
+    title.textContent = selected.name;
+    earlyStages = window.mountStages?.($('stages-view'), {
+      dataUrl: at('stages.json', 'version=' + encodeURIComponent(selected.head)),
+      seenKey: 'stages-' + selected.piece, intervalMs: 15000,
+      ask: async url => {
+        const response = await fetch(url, {cache:'no-store'});
+        if (!response.ok) throw Error('Could not load stages.');
+        return response.text();
+      }
+    });
+  }
   // A done piece with a kept final plays that final (its captions are in its picture), read from Files by range; nothing is
   // rendered for it. An explicitly named version reuses its own kept final too; only a version without one needs its preview.
   const choices = named.ref ? await readForView(readChoices) : null;
@@ -564,7 +658,7 @@ async function full() {
   function fit() {
     const room = $('full');
     // The video and its bar fill the first screen; the stages follow below it.
-    const free = innerHeight - room.querySelector('.top').offsetHeight - room.querySelector('.bar').offsetHeight - 56;
+    const free = (typeof viewportHeight === "function" ? viewportHeight() : innerHeight) - room.querySelector('.top').offsetHeight - room.querySelector('.bar').offsetHeight - 56;
     const scale = Math.min(Math.max(200, free) / plan.height, (room.clientWidth - 40) / plan.width);
     stage.style.transform = `scale(${scale})`;
     viewport.style.width = `${plan.width * scale}px`; viewport.style.height = `${plan.height * scale}px`;
@@ -600,6 +694,8 @@ async function full() {
   }
   drawLayers();
   await readMediaForView(main);
+  if ($('media-status')) $('media-status').hidden = true;
+  fit();
   let total = main.duration;
   scrub.max = String(Math.round(total * 1000));
 
@@ -627,11 +723,11 @@ async function full() {
 
   // A new head arrives over server-sent events: the page swaps to it and keeps its play position and its play or pause. A final
   // is not a head that moves, and following one would load (and might render) the head, so a final's page does not follow.
-  let comments = null, unmountStages = null, makingGeneration = 0;
+  let comments = null, unmountStages = earlyStages, makingGeneration = 0;
   const following = followHeads({
     main, head: plan.head,
     read: async () => { const response = await fetch(at('plan.json')); if (!response.ok) throw new Error(String(response.status)); return response.json(); },
-    preview: head => at('preview.mp4', `head=${encodeURIComponent(head)}`),
+    preview: head => mediaUrl(at('preview.mp4', `head=${encodeURIComponent(head)}`)),
     commit: next => { plan = next; total = main.duration; scrub.max = String(Math.round(total * 1000)); drawLayers(); showExport(); showMaking(); },
     availability: () => comments?.refresh(),
     landed: detail => { window.__landed = { ...detail, at: performance.timeOrigin + performance.now() }; },
@@ -755,49 +851,265 @@ async function full() {
 
 // Prompt: the next thing to say on camera, read from prompts.json; "recorded" marks it once and shows the one after it.
 async function prompt() {
-  const view = $('prompt'), words = $('prompt-words'), done = $('recorded'), mirror = $('prompt-mirror');
-  view.hidden = false;
-  document.title = 'Say next';
-  let prompts = [], at = 0;
-  const show = () => {
-    const now = prompts[at];
-    words.replaceChildren(...(now ? now.lines : []).map(line => Object.assign(document.createElement('p'), { textContent: line })));
-    done.disabled = !now;
-    done.dataset.state = 'ready';
+  const view=$('prompt'), words=$('prompt-words'), done=$('recorded'), mirror=$('prompt-mirror');
+  const reading=$('reading'), notice=$('notice'), listen=$('speak'), play=$('pace'), editor=$('edit-line');
+  view.hidden=false;
+  let prompts=[], at=0, tokens=[], cursor=0, mode='', timer, recognizer, editing, pending=false, resting=false;
+  const speech=globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
+  const say=text=>notice.textContent=text;
+  const el=(tag,text,cls='')=>Object.assign(document.createElement(tag),{textContent:text,className:cls});
+  const clean=text=>String(text??'').replace(/\((?:spoken and on screen|on screen|production note|camera)\s*:[^)]*\)/gi,'')
+    .replace(/\bNext:\s*[^.!?]*(?:[.!?]|$)/gi,' ')
+    .replace(/:\s+/g,', ').trim();
+  const parts=p=>(p.segments??p.lines?.map((text,i)=>({text,id:String(i+1)}))??[])
+    .map((s,index)=>({...s,index,spoken:clean(s.text)}))
+    .filter(s=>/\p{L}/u.test(s.spoken)&&!['direction','note','on-screen','production'].includes(s.kind));
+  const size=$('size'), rate=$('rate'), depth=$('depth');
+  size.value=localStorage.getItem('reading-size')||'30';
+  rate.value=localStorage.getItem('reading-rate')||'145';
+  size.oninput=()=>{view.style.setProperty('--reading-size',size.value+'px');localStorage.setItem('reading-size',size.value)};
+  rate.oninput=()=>{$('rate-name').textContent=rate.value+' words/min';localStorage.setItem('reading-rate',rate.value)};
+  size.oninput(); rate.oninput();
+  $('settings').addEventListener('click',()=>{const box=$('options');box.hidden=!box.hidden;$('settings').setAttribute('aria-expanded',String(!box.hidden))});
+  const caption=(b,text)=>(b.querySelector('[data-caption]')||b).textContent=text;
+  function halt(message='Paused'){
+    clearTimeout(timer);
+    mode=''; resting=false;
+    const old=recognizer;
+    recognizer=null;
+    old?.abort();
+    caption(listen,'Listen');caption(play,'Play');
+    for(const b of [listen,play])b.setAttribute('aria-pressed','false');
+    say(message);
+  }
+  window.onLeave?.(()=>halt());
+  function paint(scroll=true){
+    tokens.forEach(({node},i)=>node.className=i<cursor?'said':i===cursor?'now':'');
+    const node=tokens[cursor]?.node;
+    if(!node||!scroll)return;
+    const top=node.getBoundingClientRect().top-reading.getBoundingClientRect().top;
+    if(top<10||top>reading.clientHeight*.46)reading.scrollTop+=top-reading.clientHeight*.28;
+  }
+  function advance(to){
+    if(!mode||resting||to<=cursor)return;
+    let delay=0;
+    while(cursor<Math.min(to,tokens.length)){
+      delay=tokens[cursor++].pause;
+      if(delay)break;
+    }
+    paint();
+    const resume=()=>{
+      resting=false;
+      if(cursor>=tokens.length){halt('End of script');return}
+      if(mode==='pace')timer=setTimeout(()=>advance(cursor+1),60000/Number(rate.value));
+      else if(mode==='listen')say('Listening');
+    };
+    if(!delay){resume();return}
+    resting=true;
+    const until=performance.now()+delay*1000;
+    const tick=()=>{
+      const left=until-performance.now();
+      if(left<=0){resume();return}
+      say('Pause … '+Math.ceil(left/100)/10+' s');
+      timer=setTimeout(tick,Math.min(100,left));
+    };
+    tick();
+  }
+  function start(which){
+    if(mode===which){halt();return}
+    halt('');
+    if(!tokens.length)return;
+    if(cursor===tokens.length)cursor=0;
+    paint();
+    mode=which;
+    const button=mode==='listen'?listen:play;
+    caption(button,'Pause');button.setAttribute('aria-pressed','true');
+    if(mode==='pace'){
+      say(rate.value+' words/min');
+      timer=setTimeout(()=>advance(cursor+1),60000/Number(rate.value));return;
+    }
+    let base=cursor;
+    const follow=(text,final)=>{
+      if(mode!=='listen')return;
+      if(!resting){
+        const heard=text.toLowerCase().replace(/[’']/g,'').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+        advance(window.matchWords({words:tokens},cursor,base,heard));
+      }
+      if(final)base=cursor;
+    };
+    if(window.localListener&&window.matchWords){
+      recognizer=window.localListener(say,follow,halt);
+      return;
+    }
+    if(!speech || !window.matchWords){halt('Voice following unavailable here. Use Play.');return}
+    try{
+      const mic=recognizer=new speech();
+      mic.continuous=true;mic.interimResults=true;mic.lang='en-US';
+      say('Waiting for microphone…');
+      mic.onstart=()=>{if(mic===recognizer)say('Listening')};
+      let first=0;
+      mic.onresult=e=>{
+        if(mic!==recognizer)return;
+        for(let i=first;i<e.results.length;i++){
+          const result=e.results[i];
+          follow(result[0].transcript,result.isFinal);
+          if(result.isFinal)first=i+1;
+        }
+      };
+      mic.onerror=e=>{if(mic===recognizer)halt(e.error==='not-allowed'?'Allow microphone access or use Play.':'Listening stopped. Try again or use Play.')};
+      mic.onend=()=>{if(mic===recognizer)halt('Listening stopped. Tap Listen to resume.')};
+      mic.start();
+    }catch{halt('Microphone unavailable. Use Play.')}
+  }
+  listen.addEventListener('click',()=>start('listen'));
+  play.addEventListener('click',()=>start('pace'));
+  $('restart').addEventListener('click',()=>{halt('Ready');cursor=0;reading.scrollTop=0;paint(false)});
+  function edit(s,label,color){
+    halt();
+    editing=s;
+    const parent=$('parent');
+    parent.replaceChildren(Object.assign(el('option','Top level'),{value:''}));
+    for(const item of parts(prompts[at])){
+      if(item.index>=s.index)break;
+      if(item.id)parent.append(Object.assign(el('option',item.label||item.id),{value:item.id}));
+    }
+    parent.value=s.parent||'';
+    $('copy').value=s.spoken;$('part').value=label;$('tint').value=color;
+    $('wait').value=String(s.pause_seconds||0);$('tone').value=s.delivery||'';
+    $('edit-result').textContent='';
+    editor.showModal();
+  }
+  $('cancel').addEventListener('click',()=>editor.close());
+  editor.oncancel=e=>{if(pending)e.preventDefault()};
+  $('line-form').onsubmit=async e=>{
+    e.preventDefault();
+    if(pending)return;
+    const p=prompts[at],s=editing;
+    const text=$('copy').value.trim();
+    if(!text || clean(text)!==text || !/\p{L}/u.test(text)){$('edit-result').textContent='Keep spoken words here. Put cues in Delivery.';return}
+    pending=true;$('save').disabled=$('cancel').disabled=true;
+    try{
+      const response=await fetch('script-line',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({id:p.id,index:s.index,line:s.id,parent:$('parent').value,revision:p.revision,text,color:$('tint').value,
+          label:$('part').value.trim(),pause:Number($('wait').value),delivery:$('tone').value.trim()})});
+      if(!response.ok)throw Error(response.status===409?'This script changed. Copy your edit before reloading.':'Could not save. Your edit is still here.');
+      const result=await response.json();
+      p.revision=result.revision;p.segments[s.index]=result.segment;
+      editor.close();show(s.index);say('Saved');
+    }catch(error){$('edit-result').textContent=error.message}
+    finally{pending=false;$('save').disabled=$('cancel').disabled=false}
   };
-  const read = async () => {
-    const response = await fetch('prompts.json', { cache: 'no-store', credentials: 'same-origin' });
-    if (!response.ok) throw new Error(String(response.status));
-    prompts = (await response.json()).prompts;
-    at = Math.min(at, Math.max(prompts.length - 1, 0));
-    show();
+
+  const suggest=$('suggest');
+  suggest.value=localStorage.getItem('reading-suggestions')||'on';
+  suggest.onchange=()=>{localStorage.setItem('reading-suggestions',suggest.value==='on'?'on':'off');show()};
+  // Suggestions belong to the reading view. Saving another field never commits them as the author's words.
+  const readingCue=s=>{
+    if(suggest.value!=='on' || s.edited_at || s.delivery || s.pause_seconds!=null)return {};
+    const opening=/^(?:hook|rehook|opening-question)(?:-|$)/.test(s.id);
+    const question=s.spoken.endsWith('?');
+    if(!opening&&!question)return {};
+    const match=s.spoken.match(/\b(?:never|only|first|nobody|nothing|wrong|stop|not|without|power|effort|change|start|perfect|awkward|long|big|beginner|why|what|where)\b/i);
+    return {emphasis:match?.index,delivery:question?'Ask':'',pause:question?1.5:0.8};
   };
-  const step = by => { if (!prompts.length) return; at = (at + by + prompts.length) % prompts.length; show(); };
-  const setMirror = on => { view.dataset.mirrored = String(on); mirror.setAttribute('aria-pressed', String(on)); localStorage.setItem('prompt-mirrored', String(on)); };
-  setMirror(localStorage.getItem('prompt-mirrored') === 'true');
-  mirror.addEventListener('click', () => setMirror(view.dataset.mirrored !== 'true'));
-  $('prompt-back').addEventListener('click', () => step(-1));
-  $('prompt-next').addEventListener('click', () => step(1));
-  done.addEventListener('click', async () => {
-    const now = prompts[at];
-    if (!now || done.dataset.state === 'busy') return;
-    done.dataset.state = 'busy';
-    try {
-      const response = await fetch('prompts/recorded', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: now.id }) });
-      if (!response.ok && response.status !== 409) throw new Error(String(response.status));
-      prompts.splice(at, 1);
-      at = Math.min(at, Math.max(prompts.length - 1, 0));
-      show();
-    } catch { done.dataset.state = 'failed'; }
+  function show(focus){
+    halt('');cursor=0;tokens=[];words.replaceChildren();reading.scrollTop=0;
+    const p=prompts[at];
+    for(const id of ['recorded','speak','pace','restart'])$(id).disabled=!p;
+    for(const id of ['prompt-back','prompt-next'])$(id).disabled=prompts.length<2;
+    done.dataset.state='ready';
+    caption(done,'Mark recorded');
+
+    $('subject').textContent=p?(p.topic||p.title||'Script').replace(/^Script:\s*/i,''):'No scripts ready';
+    $('context').textContent='';
+    if(!p){say('No spoken lines are waiting.');return}
+    const lines=parts(p);
+    const trail=s=>{
+      const chain=[],seen=new Set();
+      while(s&&!seen.has(s)){
+        seen.add(s);
+        chain.unshift(s.label||s.role||String(s.id||'Line').replace(/[-_]/g,' ').replace(/^./,x=>x.toUpperCase()));
+        s=lines.find(row=>row.id && row.id===s.parent);
+      }
+      return chain;
+    };
+    const levels=Math.max(1,...lines.map(s=>trail(s).length));
+    const old=depth.value;
+    depth.replaceChildren(el('option','All levels'));
+    for(let i=1;i<=levels;i++)depth.append(el('option','Level '+i));
+    depth.value=old||'All levels';if(depth.selectedIndex<0)depth.selectedIndex=0;
+    const describe=value=>String(value||'').replace(/^[-\w]+:/,'').replace(/-/g,' ').replace(/\s*\(.+$/,'').trim();
+    $('context').textContent=[p.review||'Draft',p.pillar,describe(p.teaching),p.structure?'Hook · '+describe(p.structure):'',
+      [...new Set(lines.map(s=>trail(s)[0]))].join(' → '),
+      p.idea?'Source · '+(p.topic||p.idea):p.about||'No linked idea',
+      suggest.value==='on'?'Suggested emphasis and pauses are on. ':''].filter(Boolean).join('\n').replace(/:\s+/g,' — ');
+    for(const s of lines){
+      const path=trail(s),label=path.at(-1);
+      const hue=Array.from(label).reduce((sum,c)=>(sum*31+c.codePointAt(0))%360,0);
+      const channel=n=>{const k=(n+hue/30)%12;return Math.round(255*(.365-.19*Math.max(-1,Math.min(k-3,9-k,1)))).toString(16).padStart(2,'0')};
+      const color=/^#[a-f0-9]{6}$/i.test(s.color)?s.color:'#'+[0,8,4].map(channel).join('');
+      const section=el('button',(depth.selectedIndex?path.slice(0,depth.selectedIndex):path).join(' › '),'section '+(window.sectionClass||''));
+      section.style.setProperty('--section',color);
+      section.onclick=()=>edit(s,label,color);
+      section.disabled=!p.revision||!s.id;
+      words.append(section);
+      const cue=readingCue(s);
+      const delivery=s.delivery||cue.delivery;
+      if(delivery)words.append(el('small',delivery,'cue-line'));
+      const line=el('p','');
+      if(focus===s.index)cursor=tokens.length;
+      for(const match of s.spoken.matchAll(/\S+/g)){
+        const text=match[0], i=tokens.length;
+        const node=el('span',cue.emphasis===match.index?text.toUpperCase():text);
+        if(/^\p{Lu}{2,}\b/u.test(text))node.replaceChildren(el('strong',text));
+        node.onclick=()=>{halt('Ready');cursor=i;paint()};
+        line.append(node,' ');
+        tokens.push({text,node,pause:/(…|\.{3})$/.test(text)?.7:0});
+      }
+      words.append(line);
+      const pause=s.pause_seconds??cue.pause;
+      if(pause>0){
+        tokens.at(-1).pause=Number(pause);
+        words.append(el('small','… Pause '+pause+' s','cue-line'));
+      }
+    }
+    paint(focus!==undefined);say('Tap a section to edit');
+  }
+  depth.onchange=()=>show();
+  const step=delta=>{if(prompts.length&&!pending){at=(at+delta+prompts.length)%prompts.length;show()}};
+  $('prompt-back').addEventListener('click',()=>step(-1));$('prompt-next').addEventListener('click',()=>step(1));
+  const flip=on=>{view.dataset.mirrored=String(on);caption(mirror,on?'Unmirror text':'Mirror text');localStorage.setItem('prompt-mirrored',String(on))};
+  flip(localStorage.getItem('prompt-mirrored')==='true');
+  mirror.addEventListener('click',()=>flip(view.dataset.mirrored!=='true'));
+  done.addEventListener('click',async()=>{
+    const p=prompts[at];
+    if(!p||pending)return;
+    halt('Saving…');pending=true;done.dataset.state='busy';caption(done,'Saving…');
+    try{
+      const r=await fetch('prompts/recorded',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:p.id})});
+      if(!r.ok)throw Error();
+      prompts.splice(at,1);at=Math.max(0,Math.min(at,prompts.length-1));show();
+    }catch{done.dataset.state='failed';caption(done,'Try again');say('Could not mark recorded. Try again.')}
+    finally{pending=false}
   });
-  addEventListener('keydown', event => {
-    if (event.key === 'ArrowRight' || event.key === ' ') { event.preventDefault(); step(1); }
-    else if (event.key === 'ArrowLeft') step(-1);
-    else if (event.key === 'Enter') done.click();
+  addEventListener('keydown',e=>{
+    if(editor.open||/INPUT|SELECT|BUTTON|TEXTAREA/.test(e.target?.tagName))return;
+    if(e.key===' '){e.preventDefault();if(mode)halt();else start('pace')}
+    if(e.key==='ArrowRight')step(1);
+    if(e.key==='ArrowLeft')step(-1);
   });
+  async function read(){
+    const r=await fetch('script-lines.json',{cache:'no-store'});
+    if(!r.ok)throw Error('Could not load scripts.');
+    const next=(await r.json()).prompts.filter(p=>parts(p).length);
+    if(mode||pending||editor.open)return;
+    const current=prompts[at], index=next.findIndex(p=>p.id===current?.id);
+    if(current && index>=0 && next[index].revision===current.revision && prompts.length===next.length)return;
+    prompts=next;at=Math.max(0,index);show();
+  }
+  show();say('Loading scripts…');
   await read();
-  // New prompts land all day; read again every minute without moving off the one on the screen.
-  setInterval(() => { const id = prompts[at]?.id; read().then(() => { const kept = prompts.findIndex(item => item.id === id); if (kept >= 0) { at = kept; show(); } }).catch(() => {}); }, 60000);
+  setInterval(()=>{if(!mode&&!pending&&!editor.open)read().catch(()=>say('Could not refresh scripts.'))},60000);
 }
 
 if (named.piece || named.ref) await full(); else if (location.pathname.endsWith('/prompt')) await prompt(); else await home();

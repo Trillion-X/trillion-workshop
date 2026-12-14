@@ -62,6 +62,51 @@ test('the prepared unit carries the site file built from the Workshop it runs fr
   assert.doesNotMatch(site.text, /\{[a-z_]+\}/, 'no field is left unfilled');
 });
 
+// The routes a name's typed site file served on Dec 13 2026 (a hosted computer row's sign-in unit), which the first template
+// dropped: the signed-in workspace at /, its old addresses entering their screens, the review player and the workspace's files.
+// Each must still be served once the site file is drawn from the row.
+const liveApp = {
+  path: '/etc/nginx/conf.d/app.example.test.conf', server_name: 'app.example.test', sign_in: '127.0.0.1:8898',
+  session_pass: '127.0.0.1:8899/session/pass', engine: '172.17.0.1:7198', pages_map_name: 'app_example_page', then: [['nginx', '-t']],
+  workspace: {
+    root: '/etc/nginx/conf.d/app', index: '/index.html',
+    screens: { '/account': 'account', '/review': 'review', '/prompt': 'prompt' },
+    files: [
+      { match: '^/(standalone-workspace\\.(js|css)|[a-zA-Z0-9_-]+\\.wasm|walkthroughs\\.json)$', gzip: true },
+      { match: '^/fonts/[A-Za-z0-9_-]+\\.woff2$', type: 'font/woff2 woff2' },
+    ],
+  },
+  screen_proxies: [{ prefix: '/_screens/video/', to: '127.0.0.1:8795/', frame: 'SAMEORIGIN' }],
+};
+
+test('every route the live app site file served is in the site file drawn from the row, beside the offers\' pages', async () => {
+  const { unit } = await prepare({ unit: 'sign-in.service', files: [], nginx_front: liveApp });
+  const site = unit.files[0].text;
+  for (const line of [
+    'location = / {', 'error_page 401 = @workspace_sign_in;', 'try_files /index.html =404;', 'root /etc/nginx/conf.d/app;',
+    'return ngx.redirect("/sign-in?next=" .. ngx.escape_uri(ngx.var.request_uri), 302)',
+    'location = /review { if ($args = "") { return 302 /?screen=review; } return 302 /?screen=review&$args; }',
+    'location = /review/ { if ($args = "") { return 302 /?screen=review; } return 302 /?screen=review&$args; }',
+    'location = /prompt { if ($args = "") { return 302 /?screen=prompt; }',
+    'location = /account { if ($args = "") { return 302 /?screen=account; }',
+    'location ^~ /_screens/video/ {', 'proxy_pass http://127.0.0.1:8795/;', 'proxy_read_timeout 3600s;', 'add_header X-Frame-Options SAMEORIGIN always;',
+    'location ~ ^/(standalone-workspace\\.(js|css)|[a-zA-Z0-9_-]+\\.wasm|walkthroughs\\.json)$ {', 'gzip_static always;',
+    'location ~ ^/fonts/[A-Za-z0-9_-]+\\.woff2$ {', 'types { font/woff2 woff2; }',
+    '~^/progress$ /pages/tool:keep-goals-and-focus/progress.html;',
+  ]) assert.ok(site.includes(line), `the site file holds ${line}`);
+  assert.doesNotMatch(site, /return 302 \/account;/, 'a name with a workspace answers / with it, not the account page');
+  assert.doesNotMatch(site, /\{[a-z_]+\}/, 'no field is left unfilled');
+});
+
+test('a workspace or screen proxy the row gives wrongly is refused before anything is written', async () => {
+  const with_ = change => prepare({ unit: 'u.service', nginx_front: { ...liveApp, ...change } });
+  await assert.rejects(with_({ workspace: { ...liveApp.workspace, root: 'relative' } }), /workspace root is a folder path/);
+  await assert.rejects(with_({ workspace: { ...liveApp.workspace, screens: { '/x': 'Bad Name' } } }), /names a screen/);
+  await assert.rejects(with_({ workspace: { ...liveApp.workspace, files: [{ match: '^/x$; return 200 $' }] } }), /anchored path pattern/);
+  await assert.rejects(with_({ screen_proxies: [{ prefix: '/v', to: '127.0.0.1:1/' }] }), /ending in \//);
+  await assert.rejects(with_({ screen_proxies: [{ prefix: '/v/', to: 'http://x' }] }), /host:port\/path/);
+});
+
 test('a unit that names this prepare without its nginx_front, or with a field missing, is refused', async () => {
   await assert.rejects(prepare({ unit: 'u.service' }), /gives no nginx_front/);
   await assert.rejects(prepare({ unit: 'u.service', nginx_front: { path: '/x' } }), /needs server_name, sign_in, session_pass, engine, pages_map_name, then/);

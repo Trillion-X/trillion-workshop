@@ -29,12 +29,13 @@
 //
 // Key Concepts: a post record { post_id, status, caption, media ({ identity, name?, media_type?, byte_length?,
 //   facts? }), caption_by_platform, settings_by_platform, destinations[] (connection ids), link, scheduled_for,
-//   time_zone, source?, format_id?, reaches?, deliveries?, created_at, updated_at, approved_at?, approved_by?,
+//   time_zone, source?, format_id?, format?, reaches?, deliveries?, created_at, updated_at, approved_at?, approved_by?,
 //   armed_at? }. status is draft, approved, scheduled, posted, failed or partial. A connection record
 //   { connection_id, vendor, service?, account_label?, plain: { field: text }, held: [field], can_send? }.
 //
 import settings from './posts.json' with { type: 'json' };
 import placeRows from './post-places.json' with { type: 'json' };
+import { formatOf, formatSettingsOf } from './publish-by-format.mjs';
 import { mediaFacts, readyFor, readyOverall } from './post-ready.mjs';
 import { APPROVAL_FIELDS, changeable, contentOf, reachesSomeone, shaped } from './post-shape.mjs';
 import { keepRows, recordAt, recordsIn, recordsOfType, withKept } from './records-in.mjs';
@@ -46,19 +47,25 @@ const LINK_IN_WORDS = /https?:\/\/[^\s<>"]*[^\s<>".,;:!?)\]']/g;
 const object = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 const text = (value, max) => (typeof value === 'string' && value.trim() ? value.trim().slice(0, max) : null);
 const fillWords = (words, values) => words.replace(/\{(\w+)\}/g, (_, key) => values[key] ?? '');
-const completeApprovalValues = value => object(value) && Object.keys(value).length === APPROVAL_FIELDS.length
-  && APPROVAL_FIELDS.every(field => Object.hasOwn(value, field));
+const completeApprovalValues = (value, post) => {
+  if (!object(value)) return false;
+  // Old complete snapshots remain the same review only for the old generic route. A named route always needs
+  // its own reviewed value; omitting it cannot approve or requeue a post whose publishing route is explicit.
+  const fields = !Object.hasOwn(value, 'format') && post.format == null
+    ? APPROVAL_FIELDS.filter(field => field !== 'format') : APPROVAL_FIELDS;
+  return Object.keys(value).length === fields.length && fields.every(field => Object.hasOwn(value, field));
+};
 const SETTING = 'approval-setting';
 const DECISION = 'approval-decision';
 const REACHING_SCOPE = 'reaching-posts';
 // The person's standing answer for a kind of post, read from the records handed in: auto or ask. No row means ask.
 const standingAnswerOf = (records, scope) => (recordAt(records, SETTING, `${SETTING}:${scope}`)?.value?.mode === 'auto' ? 'auto' : 'ask');
 function requireCurrentReview(expected, post) {
-  if (!completeApprovalValues(expected)) throw new Error('Give the complete approval_values from the review as expected_values.');
+  if (!completeApprovalValues(expected, post)) throw new Error('Give the complete approval_values from the review as expected_values.');
   if (contentOf(expected) !== contentOf(post)) throw new Error('The post changed after it was reviewed. Read and review its current approval_values before continuing.');
 }
 function sameReviewExceptSchedule(expected, post) {
-  return completeApprovalValues(expected) && contentOf({ ...expected, scheduled_for: null }) === contentOf({ ...post, scheduled_for: null });
+  return completeApprovalValues(expected, post) && contentOf({ ...expected, scheduled_for: null }) === contentOf({ ...post, scheduled_for: null });
 }
 const textMap = (value, max) => (object(value)
   ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, text(item, max)]).filter(([key, item]) => /^[a-z0-9_-]{1,40}$/i.test(key) && item))
@@ -201,6 +208,31 @@ export function wordsOf(post, place, accountId) {
   return [words, taggedLink(post.link, tags)].filter(Boolean).join(settings.link_joiner);
 }
 
+// Older names are accepted at this boundary without rewriting the approved post. Explicit names must agree;
+// a default never wins over an explicitly supplied alias. Checking and sending use this same resolved view.
+export function settingsForPlace(post, place) {
+  const given = post.settings_by_platform?.[place.platform] ?? {};
+  const chosen = { ...(place.default_settings ?? {}), ...(object(given) ? given : {}) };
+  const problems = [];
+  if (!object(given)) problems.push({ check: 'settings', said: `${place.label} settings must be an object.` });
+  for (const [alias, canonical] of Object.entries(place.setting_aliases ?? {})) {
+    if (!Object.hasOwn(given, alias)) continue;
+    if (Object.hasOwn(given, canonical) && !Object.is(given[alias], given[canonical])) {
+      problems.push({ check: canonical, said: `${place.label} settings ${alias} and ${canonical} disagree. Give one value for this setting.` });
+    } else chosen[canonical] = given[alias];
+    delete chosen[alias];
+  }
+  // Reject unsupported choices before the sender reads media or reaches adapter validation. The same rule
+  // also keeps the readiness check from accepting a choice that the adapter would reject.
+  for (const need of place.format?.settings ?? []) {
+    if (Array.isArray(need.allowed_values) && !need.allowed_values.includes(chosen[need.setting])) {
+      problems.push({ check: need.setting, said: `${place.label} ${need.name ?? need.setting} must be one of: ${need.allowed_values.join(', ')}.` });
+    }
+  }
+  for (const said of formatSettingsOf(post.format, chosen, place.platform).problems) problems.push({ check: 'format_settings', said });
+  return { chosen, problems };
+}
+
 // Whether the post is ready for each place it is going: the words and settings exactly as each place is sent them,
 // the file as the post knows it, the account as the person's connection record says it.
 function checksOf(records, post) {
@@ -213,8 +245,13 @@ function checksOf(records, post) {
   const checked = (post.destinations ?? []).map(accountId => {
     const connection = all.get(accountId);
     const place = connection ? placeFor(connection.vendor) : null;
-    const chosen = place ? { ...(place.default_settings ?? {}), ...(post.settings_by_platform?.[place.platform] ?? {}) } : {};
-    const found = readyFor({ place, account: byId.get(accountId) ?? null, words: place ? wordsOf(post, place, accountId) : '', chosen, media, settings });
+    const { chosen, problems: settingProblems } = place ? settingsForPlace(post, place) : { chosen: {}, problems: [] };
+    const found = readyFor({ place, account: byId.get(accountId) ?? null, words: place ? wordsOf(post, place, accountId) : '', chosen, media, settings, postFormat: post.format ?? null });
+    if (settingProblems.length) {
+      found.problems.push(...settingProblems);
+      found.ready = false;
+      found.said = found.problems.map(item => item.said).join(' ');
+    }
     // This run cannot see the person's files, so whether the file is still there is reported, never passed.
     const notChecked = media ? [...found.not_checked, { check: 'media_found', said: fillWords(settings.ready_words.file_not_checked, { kind }) }] : found.not_checked;
     return { account_id: accountId, platform: place?.platform ?? null, label: place?.label ?? null, name: byId.get(accountId)?.name ?? null, ...found, not_checked: notChecked };
@@ -229,7 +266,9 @@ function mediaOf(given, facts) {
   if (!object(given) || typeof given.identity !== 'string' || !given.identity.trim()) {
     throw new Error('media is the file as the person\'s files list it: { identity, name?, media_type?, byte_length? }, or null for none.');
   }
-  const told = object(facts) ? Object.fromEntries(['duration_seconds', 'width', 'height'].filter(key => Number.isFinite(facts[key]) && facts[key] > 0).map(key => [key, facts[key]])) : {};
+  const told = object(facts) ? mediaFacts(null, facts) : {};
+  // Aspect is derived for checking; repeating the same measured facts must preserve the approval snapshot.
+  delete told.aspect;
   return {
     identity: given.identity.trim(),
     ...(text(given.name, 500) ? { name: text(given.name, 500) } : {}),
@@ -256,6 +295,8 @@ export async function draftAPost(input = {}, { now = () => new Date() } = {}) {
   const formatId = input.format_id === undefined ? base.format_id ?? null
     : input.format_id === null || input.format_id === '' ? null
       : text(input.format_id, 100) ?? (() => { throw new Error('format_id is the id of one of the person\'s format records.'); })();
+  const format = input.format === undefined ? base.format ?? null : input.format;
+  if (format !== null && !formatOf(format)) throw new Error('format must name a publishing route in post-formats.json, or be null for the generic route. format_id remains the editorial format record.');
   let media = base.media ?? null;
   if (input.media !== undefined) media = input.media === null ? null : mediaOf(input.media, input.media_facts);
   else if (media && object(input.media_facts)) media = mediaOf(media, input.media_facts);
@@ -282,7 +323,7 @@ export async function draftAPost(input = {}, { now = () => new Date() } = {}) {
     post_id: earlier?.post_id ?? `${TYPE}:${now().getTime().toString(36).padStart(9, '0')}-${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`,
     status: 'draft', caption,
     ...(media ? { media } : {}),
-    ...(source ? { source } : {}), ...(formatId ? { format_id: formatId } : {}), ...(reaches.length ? { reaches } : {}),
+    ...(source ? { source } : {}), ...(formatId ? { format_id: formatId } : {}), ...(format ? { format } : {}), ...(reaches.length ? { reaches } : {}),
     caption_by_platform: input.caption_by_platform === undefined ? base.caption_by_platform ?? {} : textMap(input.caption_by_platform, settings.max_caption_characters),
     settings_by_platform: input.settings_by_platform === undefined ? base.settings_by_platform ?? {} : (object(input.settings_by_platform) ? Object.fromEntries(Object.entries(input.settings_by_platform).filter(([, value]) => object(value))) : {}),
     destinations: destinationIds, ...(link ? { link } : {}), ...(scheduledFor ? { scheduled_for: new Date(scheduledFor).toISOString() } : {}), ...(timeZone ? { time_zone: timeZone } : {}),
@@ -406,3 +447,4 @@ export async function takeBackAPost(input = {}, { now = () => new Date() } = {})
   const back = keep(kept, { ...rest, status: 'draft', cancelled_because: 'taken back', updated_at: at });
   return withKept({ post: shaped(back), said: 'Taken back: it is a draft again and nothing will be sent at its time.' }, kept);
 }
+

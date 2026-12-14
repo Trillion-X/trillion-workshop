@@ -28,6 +28,8 @@ function page() {
   const dom = new JSDOM(html, { url: 'https://review.example.test/?piece=p', runScripts: 'outside-only' });
   const { window } = dom, timers = new Map(); let timer = 0;
   window.document.getElementById('full').hidden = false;
+  // This fixture starts after metadata has loaded, when the playback bar is available.
+  window.document.getElementById('media-status').hidden = true;
   const h = { dom, window, timers, visible: 'visible', marks: 0, reads: 0, body: evidence(first, null), hold: null };
   Object.defineProperty(window.document, 'visibilityState', { configurable: true, get: () => h.visible });
   window.setInterval = callback => { const id = ++timer; timers.set(id, callback); return id; };

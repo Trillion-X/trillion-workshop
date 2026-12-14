@@ -248,3 +248,31 @@ test('only the newest 100 Shorts are asked their views, and a long-form video th
   await pullInACreator({ creator: CREATOR, only: 'list' }, w);
   assert.equal(w.calls.filter(([cmd, ...argv]) => cmd === 'yt-dlp' && argv.includes('%(view_count)s')).length, 100);
 });
+
+test('the pull keeps one video_channels row per account with the posts listed, the words kept, each form\'s median and the outliers by tier', async () => {
+  const w = world();
+  const answer = await pullInACreator({ creator: CREATOR }, w);
+  const lines = w.kept.get(answer.result.channels_file.identity).text.split('\n').filter(Boolean).map(l => JSON.parse(l));
+  assert.equal(lines.length, 1);
+  assert.equal(lines[0].table, 'video_channels');
+  const row = lines[0].row;
+  assert.equal(row.channel, 'Acme Tennis');
+  assert.equal(row.platform, 'youtube');
+  assert.equal(row.handle, '@acme');
+  assert.equal(row.videos_known, '40');
+  assert.equal(row.transcripts, '1', 'only v5 has words kept: v9 has no captions');
+  const extra = JSON.parse(row.extra);
+  assert.equal(extra.outliers, 2);
+  assert.deepEqual([extra.by_tier['7.5x'], extra.by_tier['30x']], [1, 1], 'v5 is 10x and v9 is 40x of the median 3000');
+  assert.equal(extra.forms['youtube:long'].median, 3000);
+});
+
+test('a creator with no outlier still keeps its channel row with the counts and zero outliers', async () => {
+  const w = world({ views: () => 3000 });
+  const answer = await pullInACreator({ creator: CREATOR }, w);
+  assert.deepEqual(answer.result.rows_files, []);
+  const row = JSON.parse(w.kept.get(answer.result.channels_file.identity).text.split('\n')[0]).row;
+  assert.equal(row.videos_known, '40');
+  assert.equal(row.transcripts, '0');
+  assert.equal(JSON.parse(row.extra).outliers, 0);
+});

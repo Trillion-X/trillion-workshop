@@ -102,6 +102,7 @@
   ],
   "take_tries": 5,
   "most_tasks_read": 2000,
+  "most_file_bytes": 2097152,
   "page_size": 500,
   "most_people_read": 2000,
   "most_assignees": 1000,

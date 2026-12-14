@@ -46,6 +46,27 @@ async function every(resource, type, where, most, pageSize, order = null, presen
   return found;
 }
 
+const FILE_TYPE = 'file';
+const FILES = 'tool:your-files';
+
+/** The JSON object a Files identity holds, read span by span through tool:your-files read_file; null when the file is
+ *  absent, is not a JSON object, or holds more than `most` bytes. */
+async function fileValue(resource, id, most) {
+  const spans = [];
+  for (let offset = 0; ; ) {
+    let answer;
+    try { answer = await resource(TOOLS, 'tools:run', { tool: FILES, call: { name: 'read_file', arguments: { name_or_identity: id, offset, encoding: 'base64' } } }); } catch { return null; }
+    const part = answer?.result?.structuredContent ?? answer?.structuredContent ?? answer?.output?.result?.structuredContent ?? null;
+    if (typeof part?.content !== 'string' || !Number.isInteger(part.bytes_returned) || part.bytes_returned <= 0) return null;
+    spans.push(Buffer.from(part.content, 'base64'));
+    offset += part.bytes_returned;
+    if (!part.truncated) break;
+    if (offset > most) return null;
+  }
+  // Spans are joined as bytes before they are read as text: a span may end inside one character.
+  try { const value = JSON.parse(Buffer.concat(spans).toString('utf8')); return value && typeof value === 'object' && !Array.isArray(value) ? value : null; } catch { return null; }
+}
+
 /** The records one move needs, read through the caller's transport. */
 export async function readFor(resource, read = {}, { rules = RULES } = {}) {
   const most = rules.most_tasks_read;
@@ -65,9 +86,10 @@ export async function readFor(resource, read = {}, { rules = RULES } = {}) {
     add(await every(resource, type, null, rules.most_people_read, pageSize, null, present));
   }
   // records:read answers the record's own value (the engine's read is the value, native-record-consumers.mjs), or null.
+  // A Files identity is no record of the store: its value is the JSON the file holds, read through the Files tool.
   for (const { type, id } of read.ids ?? []) {
     if (held.has(id)) continue;
-    const value = await resource(RECORDS, 'records:read', { id });
+    const value = type === FILE_TYPE ? await fileValue(resource, id, rules.most_file_bytes) : await resource(RECORDS, 'records:read', { id });
     if (value !== null && value !== undefined) held.set(id, { id, type, value });
   }
   return [...held.values()];

@@ -4,7 +4,8 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { userInfo } from 'node:os';
-import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { createHash } from 'node:crypto';
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { applyCorrection, correctedDefinition, correctedInputSchema, correction, hash } from './correct-checks-read-bindings.mjs';
 import { sqlReader } from '../../run-sql-in-my-database/do-work/sql-reader.mjs';
@@ -87,27 +88,39 @@ export function guardedRows(request, ask, recipe) {
   };
 }
 
-export function admittedSource(root, requestPath, name, expectedCommit, run = execFileSync) {
+/** The commit an installed Workshop tree was laid out from: the record the installer keeps beside it (installed/workshop/records/<tree>.json,
+ *  its source_commit, which the installer only takes from origin's main line). The reviewed source is judged by this and by the tree's own
+ *  bytes, never by the HEAD, index or working tree of the shared checkout, which changes no run (Brian, Dec 8 and Dec 9 2026). */
+export function installedCommit(root, read = readFileSync) {
+  let record;
+  try { record = JSON.parse(read(join(dirname(root), 'records', `${basename(root)}.json`), 'utf8')); } catch { throw new Error('root_is_not_an_installed_workshop_tree'); }
+  if (!COMMIT.test(record?.source_commit ?? '')) throw new Error('installed_tree_names_no_source_commit');
+  return record.source_commit;
+}
+
+/** The git blob id of bytes (git's own object name for a file), so an installed file can be named the way the reviewed commit names it. */
+export const blobId = bytes => createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
+
+export function admittedSource(root, requestPath, name, expectedCommit, read = readFileSync) {
   if (!COMMIT.test(expectedCommit ?? '')) throw new Error('exact_reviewed_source_commit_required');
   const path = relative(root, resolve(root, requestPath));
   if (!path || path.startsWith('..') || isAbsolute(path) || !path.startsWith('tools/workflows/')) throw new Error('request_must_be_in_reviewed_workflow_source');
-  const git = args => run('git', ['-C', root, ...args], { encoding: 'utf8', maxBuffer: 1 << 20 }).trim();
-  if (git(['rev-parse', 'HEAD']) !== expectedCommit) throw new Error('source_commit_differs');
+  if (installedCommit(root, read) !== expectedCommit) throw new Error('source_commit_differs');
   const files = [path, `tools/workflows/corrections/${name}.json`, 'tools/workflows/do-work/correct-a-stored-step-on-this-computer.mjs',
     'tools/workflows/do-work/correct-checks-read-bindings.mjs', 'tools/run-sql-in-my-database/do-work/sql-reader.mjs', 'tools/run-sql-in-my-database/read-data/sql-here.json'];
-  git(['ls-files', '--error-unmatch', '--', ...files]);
-  if (git(['status', '--porcelain', '--untracked-files=all', '--', ...files])) throw new Error('reviewed_source_is_changed');
-  return { commit: expectedCommit, files: files.map(file => ({ path: file, git_blob: git(['rev-parse', `${expectedCommit}:${file}`]) })) };
+  return { commit: expectedCommit, files: files.map(file => {
+    let bytes;
+    try { bytes = read(join(root, file)); } catch { throw new Error('reviewed_source_file_missing_in_installed_tree'); }
+    return { path: file, git_blob: blobId(bytes) };
+  }) };
 }
 
-export function requestInSource(root, requestPath, expectedCommit, run = execFileSync) {
+export function requestInSource(root, requestPath, expectedCommit, read = readFileSync) {
   if (!COMMIT.test(expectedCommit ?? '')) throw new Error('exact_reviewed_source_commit_required');
   const path = relative(root, resolve(root, requestPath));
   if (!/^tools\/workflows\/checks\/requests\/[a-z0-9-]+\.request\.json$/.test(path)) throw new Error('request_must_be_a_reviewed_correction_request');
-  const git = args => run('git', ['-C', root, ...args], { encoding: 'utf8', maxBuffer: 1 << 20 }).trim();
-  if (git(['rev-parse', 'HEAD']) !== expectedCommit) throw new Error('source_commit_differs');
-  git(['ls-files', '--error-unmatch', '--', path]);
-  if (git(['status', '--porcelain', '--untracked-files=all', '--', path])) throw new Error('reviewed_request_is_changed');
+  if (installedCommit(root, read) !== expectedCommit) throw new Error('source_commit_differs');
+  try { read(join(root, path)); } catch { throw new Error('reviewed_request_missing_in_installed_tree'); }
   return join(root, path);
 }
 

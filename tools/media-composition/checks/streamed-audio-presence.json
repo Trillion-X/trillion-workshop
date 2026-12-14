@@ -1,0 +1,29 @@
+{
+  "steps": [
+    {
+      "id": "locked-node-dependencies",
+      "run": [
+        "npm",
+        "ci",
+        "--ignore-scripts",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "seconds": 600
+    },
+    {
+      "id": "streamed-audio-presence",
+      "run": [
+        "node",
+        "--test",
+        "--test-concurrency=1",
+        "--test-reporter=tap",
+        "--test-reporter-destination={out}/streamed-audio-presence.tap",
+        "tools/media-composition/test/narration-opens-at-its-span.test.mjs",
+        "tools/media-composition/test/narration-without-sound.test.mjs",
+        "tools/media-composition/test/narration-probe-fallback.test.mjs"
+      ],
+      "seconds": 300
+    }
+  ]
+}
