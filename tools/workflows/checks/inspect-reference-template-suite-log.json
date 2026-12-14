@@ -1,0 +1,13 @@
+{
+  "steps": [
+    {
+      "id": "inspect-reference-template-suite-log",
+      "run": [
+        "node",
+        "tools/workflows/checks/inspect-reference-template-suite-log.mjs",
+        "{out}"
+      ],
+      "seconds": 60
+    }
+  ]
+}
