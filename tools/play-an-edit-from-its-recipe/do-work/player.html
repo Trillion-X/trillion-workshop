@@ -221,6 +221,7 @@
       <label>Text size <input type="range" id="size" min="18" max="86"></label>
       <label><span id="rate-name">Words per minute</span><input type="range" id="rate" min="60" max="300" step="5"></label>
       <label>Outline <select id="depth"></select></label>
+      <label>Suggest delivery cues <input type="checkbox" id="suggest"></label>
     </div>
   </div>
   <dialog id="edit-line">
@@ -979,6 +980,18 @@ async function prompt() {
     finally{pending=false;$('save').disabled=$('cancel').disabled=false}
   };
 
+  const suggest=$('suggest');
+  suggest.checked=localStorage.getItem('reading-suggestions')!=='off';
+  suggest.onchange=()=>{localStorage.setItem('reading-suggestions',suggest.checked?'on':'off');show()};
+  // Suggestions belong to the reading view. Saving another field never commits them as the author's words.
+  const readingCue=s=>{
+    if(!suggest.checked || s.edited_at || s.delivery || s.pause_seconds!=null)return {};
+    const opening=/^(?:hook|rehook|opening-question)(?:-|$)/.test(s.id);
+    const question=s.spoken.endsWith('?');
+    if(!opening&&!question)return {};
+    const match=s.spoken.match(/\b(?:never|only|first|nobody|nothing|wrong|stop|not|without|power|effort|change|start|perfect|awkward|long|big|beginner|why|what|where)\b/i);
+    return {emphasis:match?.index,delivery:question?'Ask':'',pause:question?1.5:0.8};
+  };
   function show(focus){
     halt('');cursor=0;tokens=[];words.replaceChildren();reading.scrollTop=0;
     const p=prompts[at];
@@ -1004,8 +1017,11 @@ async function prompt() {
     depth.replaceChildren(el('option','All levels'));
     for(let i=1;i<=levels;i++)depth.append(el('option','Level '+i));
     depth.value=old||'All levels';if(depth.selectedIndex<0)depth.selectedIndex=0;
-    $('context').textContent=[p.review||'Draft',p.pillar,p.teaching,p.structure||[...new Set(lines.map(s=>trail(s)[0]))].join(' → '),
-      p.idea?'Source · '+p.idea:'No linked idea',p.run?'Run · '+p.run:''].filter(Boolean).join('\n').replace(/:\s+/g,' — ');
+    const describe=value=>String(value||'').replace(/^[-\w]+:/,'').replace(/-/g,' ').replace(/\s*\(.+$/,'').trim();
+    $('context').textContent=[p.review||'Draft',p.pillar,describe(p.teaching),p.structure?'Hook · '+describe(p.structure):'',
+      [...new Set(lines.map(s=>trail(s)[0]))].join(' → '),
+      p.idea?'Source · '+(p.topic||p.idea):p.about||'No linked idea',
+      suggest.checked?'Suggested emphasis and pauses are on. Change them in Aa.':''].filter(Boolean).join('\n').replace(/:\s+/g,' — ');
     for(const s of lines){
       const path=trail(s),label=path.at(-1);
       const hue=Array.from(label).reduce((sum,c)=>(sum*31+c.codePointAt(0))%360,0);
@@ -1016,20 +1032,24 @@ async function prompt() {
       section.onclick=()=>edit(s,label,color);
       section.disabled=!p.revision||!s.id;
       words.append(section);
-      if(s.delivery)words.append(el('small',s.delivery,'cue-line'));
+      const cue=readingCue(s);
+      const delivery=s.delivery||cue.delivery;
+      if(delivery)words.append(el('small',delivery,'cue-line'));
       const line=el('p','');
       if(focus===s.index)cursor=tokens.length;
-      for(const text of s.spoken.split(/\s+/)){
-        const i=tokens.length, node=el('span',text);
+      for(const match of s.spoken.matchAll(/\S+/g)){
+        const text=match[0], i=tokens.length;
+        const node=el('span',cue.emphasis===match.index?text.toUpperCase():text);
         if(/^\p{Lu}{2,}\b/u.test(text))node.replaceChildren(el('strong',text));
         node.onclick=()=>{halt('Ready');cursor=i;paint()};
         line.append(node,' ');
         tokens.push({text,node,pause:/(…|\.{3})$/.test(text)?.7:0});
       }
       words.append(line);
-      if(s.pause_seconds>0){
-        tokens.at(-1).pause=Number(s.pause_seconds);
-        words.append(el('small','… Pause '+s.pause_seconds+' s','cue-line'));
+      const pause=s.pause_seconds??cue.pause;
+      if(pause>0){
+        tokens.at(-1).pause=Number(pause);
+        words.append(el('small','… Pause '+pause+' s','cue-line'));
       }
     }
     paint(focus!==undefined);say('Tap a section to edit');

@@ -1223,9 +1223,9 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
         if (url.pathname === '/script-lines.json') {
           json(response, 200, { prompts: await ask(database, `select s.id, s.title, s.changed_at::text as revision, s.facts->'lines' as segments,
           s.facts->>'idea' as idea, i.title as topic, i.facts->>'pillar' as pillar,
-          coalesce(s.facts->>'structure',i.facts->>'structure',s.facts->>'template') as structure,
-          coalesce(s.facts->>'teaching',i.facts->>'teaching',i.facts->>'core_idea') as teaching,
-          s.facts->>'made_in_run' as run, s.facts->>'review_state' as review
+          coalesce(s.facts->>'structure',i.facts->>'structure',s.facts->>'template',i.facts->>'hook_template') as structure,
+          coalesce(s.facts->>'teaching',i.facts->>'teaching',i.facts->>'core_idea',i.facts->>'buyer_question') as teaching,
+          s.facts->>'made_in_run' as run, s.facts->>'about' as about, s.facts->>'review_state' as review
         from things s left join things i on i.id=s.facts->>'idea' and i.kind='content_idea'
         where s.kind='script' and s.state in ('draft','working') and not s.facts?'recorded'
           and jsonb_typeof(s.facts->'lines')='array'
