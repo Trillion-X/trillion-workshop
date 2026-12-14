@@ -325,6 +325,52 @@ test('adversarial: an exact-copy directive cannot be relabeled inspiration', () 
   assert.ok(result.errors.some((error) => error.includes('requires SOURCE_FIRST_PORT')));
 });
 
+test('scope: a directly negated copy clause keeps the original directive and permits inspiration', () => {
+  const directives = [
+    'Use the visual rhythm, but do not copy the words.',
+    "Use the pacing as inspiration; don't copy the exact same wording.",
+    'Use the pacing as inspiration; don’t copy the wording.',
+    'Never port the script; write original material.',
+    'Do not use that exact animation.',
+    'Do not bring it over.',
+  ];
+  for (const quote of directives) {
+    const { contract } = fixture({ mode: 'INSPIRATION_ONLY', status: 'BASELINED' });
+    contract.directive = { thread_id: 'test', message_multihash: multihash(quote), quote };
+    contract.proof.originality_ref = 'planned-original-material';
+    const before = JSON.stringify(contract);
+    const result = validateReferenceAdaptationContract(contract, { stage: 'pre-edit' });
+    assert.equal(result.valid, true, `${quote}: ${result.errors.join('\n')}`);
+    assert.equal(JSON.stringify(contract), before, 'validation must not rewrite the pinned directive');
+  }
+});
+
+test('scope: affirmative and mixed copy directives still require the source-first owner', () => {
+  const directives = [
+    'Copy the script.',
+    'Port the existing implementation.',
+    'Use that exact layout.',
+    'Keep the same animation.',
+    'Do not copy the title, copy the script.',
+    'Do not copy the words but port the existing implementation.',
+    'Do not copy the words and use that exact layout.',
+    'Do not copy the words. Use the exact same animation.',
+    'Do not copy the words: copy the animation.',
+    'Do not copy the words—copy the animation.',
+    "Don't just copy the words; improve the pacing too.",
+    'Do not copy only the script.',
+    'Do not not copy the script.',
+  ];
+  for (const quote of directives) {
+    const { contract } = fixture({ mode: 'INSPIRATION_ONLY', status: 'BASELINED' });
+    contract.directive = { thread_id: 'test', message_multihash: multihash(quote), quote };
+    contract.proof.originality_ref = 'planned-original-material';
+    const result = validateReferenceAdaptationContract(contract, { stage: 'pre-edit' });
+    assert.equal(result.valid, false, quote);
+    assert.ok(result.errors.some(error => error.includes('requires SOURCE_FIRST_PORT')), quote);
+  }
+});
+
 test('benchmark: one hundred pre-edit validations stay below 500ms', () => {
   const { contract, targetPath } = fixture();
   const started = performance.now();
@@ -356,3 +402,4 @@ test('security: detects source drift, target mismatch, and unowned copying', () 
   assert.ok(result.errors.some((error) => error.includes('does not own target')));
   assert.ok(result.errors.some((error) => error.includes('owned or licensed')));
 });
+

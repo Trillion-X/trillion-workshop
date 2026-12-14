@@ -21,6 +21,17 @@ const BLAKE3_MULTIHASH = /^1f:[0-9a-f]{64}$/;
 const SOURCE_FIRST_WORDS = /\b(copy|copied|port|ported|exact same|same animation|bring (?:it|this) over|use that exact)\b/i;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+function sourceFirstDirectiveRequested(value) {
+  const quote = String(value ?? '');
+  // A directly negated copy/port clause does not request that operation. Stop at
+  // punctuation or a new clause so a later affirmative request remains binding.
+  // Keep the original directive and its identity intact throughout validation.
+  const negatives = [...quote.matchAll(/\b(?:do\s+not|don['’]t|never)\s+(?:copy|port|bring\s+(?:it|this)\s+over|use\s+that\s+exact)\b(?!\s+(?:just|only|merely)\b)(?:(?!\b(?:and|or|but|yet|then|however|instead|also|so)\b)[^.!?;,:()—–\r\n-])*/gi)]
+    .map(match => [match.index, match.index + match[0].length]);
+  return [...quote.matchAll(new RegExp(SOURCE_FIRST_WORDS.source, 'gi'))]
+    .some(match => !negatives.some(([start, end]) => match.index >= start && match.index < end));
+}
+
 function absolute(path) { return isAbsolute(path) ? path : resolve(process.env.WF_WORK_PLACE ?? '.', path); }
 function multihash(bytes) { return makeHashCodeHexFromBytes(bytes); }
 function readJson(path) { return JSON.parse(readFileSync(path, 'utf8')); }
@@ -617,7 +628,7 @@ function readContractEvidence(contract, options) {
   if (options.modes && !options.modes.includes(contract?.mode)) errors.push(`mode ${contract?.mode} is not one this repository accepts (${options.modes.join(', ')})`);
   if (!BLAKE3_MULTIHASH.test(contract?.directive?.message_multihash ?? '')) errors.push('directive requires a valid BLAKE3 message_multihash');
   if (!String(contract?.directive?.quote ?? '').trim()) errors.push('directive.quote is required');
-  if (SOURCE_FIRST_WORDS.test(String(contract?.directive?.quote ?? '')) && contract?.mode !== 'SOURCE_FIRST_PORT') {
+  if (sourceFirstDirectiveRequested(contract?.directive?.quote) && contract?.mode !== 'SOURCE_FIRST_PORT') {
     errors.push('literal copy/port/exact-same directive requires SOURCE_FIRST_PORT');
   }
   const noPriorOwner = contract?.mode === 'NO_PRIOR_OWNER';
@@ -891,3 +902,4 @@ if (import.meta.url === `file://${realpathSync(process.argv[1])}`) {
     process.exitCode = 1;
   }
 }
+
