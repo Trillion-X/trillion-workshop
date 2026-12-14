@@ -64,3 +64,67 @@ test('actual selected bucket changes still retry, persistent churn stays untaken
     } finally { f.close(); }
   }
 });
+
+for (const [history, limit] of [[8, 1], [601, 200]]) {
+  test(`paged replay keeps only the three competing edits after a lost reply (${history} writes, limit ${limit})`, async () => {
+    const hosts = [host(), host(), host()];
+    const peers = hosts.map(h => h.store);
+    const cursors = new Map();
+    const correction = text => ({ id: 'correction', type: 'note', value: { text } });
+    const sync = async (from, to, lose = false) => {
+      const pair = from + '-' + to;
+      const result = await settleWith(peers[from], async request => {
+        assert.ok((request.rows?.[0]?.envelopes.length ?? 0) <= limit);
+        const answer = answerSettle(peers[to], request, { most_rows: limit });
+        if (lose && peers[to].read('task-' + from)) throw Error('lost reply');
+        return JSON.parse(JSON.stringify(answer));
+      }, { id: String(from), state: cursors.get(pair), max_upload_rows: limit });
+      cursors.set(pair, result.state);
+      return result;
+    };
+    try {
+      peers[0].write([correction('base')]);
+      await sync(1, 0);
+      await sync(2, 0);
+      for (const [id, peer] of peers.entries()) {
+        for (let i = 0; i < history; i++) peer.write([{ id: 'progress-' + id, type: 'note', value: { i } }]);
+        peer.write([correction(String(id)), { id: 'task-' + id, type: 'task', value: { pending: true } }]);
+      }
+      await assert.rejects(sync(1, 0, true), /lost reply/);
+      for (const [a, b] of [[1,0],[2,1],[0,2],[1,2],[0,1],[1,2],[2,0]]) await sync(a, b);
+      assert.equal(new Set(peers.map(p => p.checksum().root)).size, 1);
+      for (const p of peers) {
+        assert.deepEqual(Object.values(p.read('kept-apart:correction')).map(side => side.value).sort(), ['0','1','2']);
+        for (const id of peers.keys()) {
+          assert.equal(p.read('task-' + id).pending, true);
+          assert.equal(p.read('progress-' + id).i, history - 1);
+          assert.ok(!p.read('kept-apart:progress-' + id));
+        }
+      }
+      const heads = peers.map(p => p.lastLogId());
+      for (const [a,b] of [[0,1],[1,2],[2,0]]) assert.ok((await sync(a,b)).equal);
+      assert.deepEqual(peers.map(p => p.lastLogId()), heads);
+    } finally { hosts.forEach(h => h.close()); }
+  });
+}
+
+test('a stopped or repeated reply never acknowledges buffered history', async () => {
+  const a = host(), b = host();
+  try {
+    for (let i = 0; i < 5; i++) a.store.write([{ id: 'x', type: 'note', value: { i } }]);
+    for (const repeat of [false, true]) {
+      const progress = [];
+      let first;
+      await assert.rejects(settleWith(b.store, async request => {
+        if (!first) return first = answerSettle(a.store, request, { most_rows: 1 });
+        if (repeat) return first;
+        throw Error('offline');
+      }, { id: 'b', onProgress: state => progress.push(state) }), repeat ? /did not advance/ : /offline/);
+      assert.deepEqual(progress, []);
+      assert.ok(!b.store.read('x'));
+    }
+    const done = await settleWith(b.store, request => answerSettle(a.store, request, { most_rows: 1 }), { id: 'b' });
+    assert.ok(done.equal);
+    assert.deepEqual(b.store.read('x'), { i: 4 });
+  } finally { a.close(); b.close(); }
+});
