@@ -73,8 +73,11 @@ export function compileVerdictRules(doc) {
   return { doc, tests, parts, reading, byId: new Map(tests.map(row => [row.id, row])), judge: makeJudge(tests), fold: foldWith(doc.fold) };
 }
 
-// Whether a row is for a unit: judge-words ruleApplies on the unit as judge-words reads it (its kind, and `when` over its view).
-const isFor = (row, unit) => ruleApplies(row, { kind: unit.kind, text: unit.text, ...(unit.view !== undefined ? { value: unit.view } : {}) });
+// A document row uses the same facts as a generic row. JSON views retain their existing part-row selection;
+// positive and negative applicability on text read its caller-verified facts through the one shared predicate.
+const isFor = (row, unit) => ruleApplies(row, { kind: unit.kind,
+  text: unit.view !== undefined && row.ask ? JSON.stringify(unit.view) : unit.text,
+  value: unit.view !== undefined ? unit.view : factsOf(unit) });
 
 /** The rows of the person's document that are for a unit ({ text, kind, view? }) and state a test or read a part. */
 export const rulesFor = (compiled, unit) => [...compiled.tests, ...compiled.parts].filter(row => isFor(row, unit));
@@ -158,7 +161,8 @@ export function verdictFindings(unit, { compiled, stands = [], stage = compiled.
   const overrides = row => row.at && stand?.at && row.at > stand.at;
   if (stand?.stance === 'agree' && !rulesFor(compiled, unit).some(overrides)) return { decided: 'pass', findings: [], reading };
   const byRef = new Map(stands.filter(kept => kept.stance).map(kept => [kept.artifact, kept]));
-  const item = unit.view !== undefined ? { value: unit.view, kind: unit.kind } : { text: unit.text, kind: unit.kind };
+  const item = unit.view !== undefined ? { value: unit.view, kind: unit.kind }
+    : { text: unit.text, kind: unit.kind, value: factsOf(unit) };
   const reported = new Set();   // one finding a row: the first piece it found
   for (const finding of compiled.judge([item])) {
     const row = compiled.byId.get(finding.rule);
@@ -259,7 +263,8 @@ export function check(units, rules, { answers = {}, stands = [], verdictRules = 
     breaks.push(...titled.filter(entry => entry.outcome === 'fail').map(entry => entry.finding));
     const exempt = verdict.decided === 'pass' ? verdictRules.doc.agree_clears.rules : [];
     if (exempt.length) breaks.splice(0, breaks.length, ...breaks.filter(finding => !exempt.includes(finding.rule)));
-    const verdictRows = unit.view !== undefined && verdictRules ? rulesFor(verdictRules, unit).map(row => row.id) : [];
+    const verdictRows = unit.view !== undefined && verdictRules
+      ? [...new Set([...rulesFor(verdictRules, unit), ...verdict.reading].map(row => row.id))] : [];
     // Findings the caller already has for this unit (a check that reads units in order, such as what the reader knows by now).
     const also = (unit.also_found ?? []).map(({ outcome, ...finding }) => ({ outcome, finding }));
     breaks.push(...also.filter(entry => entry.outcome === 'fail').map(entry => entry.finding));
