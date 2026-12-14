@@ -1,0 +1,1583 @@
+{
+  "version": 1,
+  "recipe": "workflow:make-one-piece-of-content-from-audience-to-publish",
+  "why": "A selected reference could be described as a word template in a writer instruction while script acceptance never consumed a current measured template result. Require the existing template owner to recompute completion after all copy-review rewrites, on both first and retry answers, before production preparation. Apply the same declared adaptation scope in the supplied reference review: preserve requested template words, keep stylistic inspiration original, and retain the separate footage restriction. Preserve original work and source-bound visual-only/inspiration adaptations, and preserve unrelated checks and branches.",
+  "source_key": "content_script_reference_completion_after_review",
+  "steps": [
+    {
+      "step": "script",
+      "original_step_sha256": "a8a18ce71283080e4157eec4a84272f4e553ebb3dc68044fdcda674c31a9e60c",
+      "corrected_step_sha256": "105371b8621918412f610a613a4e71fcb03f5c196a3b4c5983a10c267e4f0bc3",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "Where the format has a word template, fill it with tool:fill-a-word-template from sourced values only and run tool:check-words-against-a-word-template; every changed template word is listed as an exception with its reason.",
+          "text_after": "Read the selected reference and its actual adaptation scope before writing. When the selected format has a word template or the authorized reference adaptation preserves its words, use tool:make-a-word-template if a template has not yet been made, then tool:fill-a-word-template from checked source values. Keep every KEEP word and change only declared SLOT values. Attach word_template_evidence with the existing work folder, template_file, template_identity, filled_piece_file and filled_piece_identity (current Files BLAKE3 identities). The production check tool:check-a-script-keeps-its-word-template reads these exact files and recomputes the final script after copy review. Empty slots, missing or stale evidence, unchecked source values and unexplained changed KEEP words cannot pass. A reason written by the writer is not an authorized exception. If the reference is explicitly limited to visuals or inspiration and does not require its words, attach the existing source-bound reference-adaptation contract file and identity instead; its directive must match the actual request, and relabeling a word-preservation directive does not exempt it. Original work with no selected reference or word template continues without reference evidence."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "word_template_evidence"
+          ],
+          "value_after": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Current local evidence for a selected reference. The native check reads the bytes and recomputes the final words after copy review; a supplied pass flag is never evidence.",
+            "properties": {
+              "folder": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The existing work folder granted for reading these files."
+              },
+              "template_file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "template_identity": {
+                "type": "string",
+                "pattern": "^1f:[0-9a-f]{64}$"
+              },
+              "filled_piece_file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "filled_piece_identity": {
+                "type": "string",
+                "pattern": "^1f:[0-9a-f]{64}$"
+              },
+              "adaptation_contract_file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "adaptation_contract_identity": {
+                "type": "string",
+                "pattern": "^1f:[0-9a-f]{64}$"
+              },
+              "settings_record_file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "settings_record_identity": {
+                "type": "string",
+                "pattern": "^1f:[0-9a-f]{64}$"
+              }
+            },
+            "required": [
+              "folder"
+            ],
+            "anyOf": [
+              {
+                "required": [
+                  "template_file",
+                  "template_identity",
+                  "filled_piece_file",
+                  "filled_piece_identity"
+                ]
+              },
+              {
+                "required": [
+                  "adaptation_contract_file",
+                  "adaptation_contract_identity"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "beats",
+            "items",
+            "properties",
+            "word_template_dimension"
+          ],
+          "value_after": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The template text dimension this beat fills; required when the template contains more than one text dimension."
+          }
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "text_before": "Where the format has a word template, fill it with tool:fill-a-word-template from sourced values only and run tool:check-words-against-a-word-template; every changed template word is listed as an exception with its reason.",
+          "text_after": "Read the selected reference and its actual adaptation scope before writing. When the selected format has a word template or the authorized reference adaptation preserves its words, use tool:make-a-word-template if a template has not yet been made, then tool:fill-a-word-template from checked source values. Keep every KEEP word and change only declared SLOT values. Attach word_template_evidence with the existing work folder, template_file, template_identity, filled_piece_file and filled_piece_identity (current Files BLAKE3 identities). The production check tool:check-a-script-keeps-its-word-template reads these exact files and recomputes the final script after copy review. Empty slots, missing or stale evidence, unchecked source values and unexplained changed KEEP words cannot pass. A reason written by the writer is not an authorized exception. If the reference is explicitly limited to visuals or inspiration and does not require its words, attach the existing source-bound reference-adaptation contract file and identity instead; its directive must match the actual request, and relabeling a word-preservation directive does not exempt it. Original work with no selected reference or word template continues without reference evidence."
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "submit",
+            "properties",
+            "word_template_evidence"
+          ],
+          "value_after": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Current local evidence for a selected reference. The native check reads the bytes and recomputes the final words after copy review; a supplied pass flag is never evidence.",
+            "properties": {
+              "folder": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The existing work folder granted for reading these files."
+              },
+              "template_file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "template_identity": {
+                "type": "string",
+                "pattern": "^1f:[0-9a-f]{64}$"
+              },
+              "filled_piece_file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "filled_piece_identity": {
+                "type": "string",
+                "pattern": "^1f:[0-9a-f]{64}$"
+              },
+              "adaptation_contract_file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "adaptation_contract_identity": {
+                "type": "string",
+                "pattern": "^1f:[0-9a-f]{64}$"
+              },
+              "settings_record_file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "settings_record_identity": {
+                "type": "string",
+                "pattern": "^1f:[0-9a-f]{64}$"
+              }
+            },
+            "required": [
+              "folder"
+            ],
+            "anyOf": [
+              {
+                "required": [
+                  "template_file",
+                  "template_identity",
+                  "filled_piece_file",
+                  "filled_piece_identity"
+                ]
+              },
+              {
+                "required": [
+                  "adaptation_contract_file",
+                  "adaptation_contract_identity"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "submit",
+            "properties",
+            "beats",
+            "items",
+            "properties",
+            "word_template_dimension"
+          ],
+          "value_after": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The template text dimension this beat fills; required when the template contains more than one text dimension."
+          }
+        }
+      ]
+    },
+    {
+      "step": "script#again",
+      "original_step_sha256": "5d51b2e1649c62a51f26ad5cb9eb4bcaa984ff1110c367ce02aad1efd8c667d5",
+      "corrected_step_sha256": "6c6672b85a98e055ed8bec70711b742f75d7c96ec5af7682f3e96638de13d20d",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "Where the format has a word template, fill it with tool:fill-a-word-template from sourced values only and run tool:check-words-against-a-word-template; every changed template word is listed as an exception with its reason.",
+          "text_after": "Read the selected reference and its actual adaptation scope before writing. When the selected format has a word template or the authorized reference adaptation preserves its words, use tool:make-a-word-template if a template has not yet been made, then tool:fill-a-word-template from checked source values. Keep every KEEP word and change only declared SLOT values. Attach word_template_evidence with the existing work folder, template_file, template_identity, filled_piece_file and filled_piece_identity (current Files BLAKE3 identities). The production check tool:check-a-script-keeps-its-word-template reads these exact files and recomputes the final script after copy review. Empty slots, missing or stale evidence, unchecked source values and unexplained changed KEEP words cannot pass. A reason written by the writer is not an authorized exception. If the reference is explicitly limited to visuals or inspiration and does not require its words, attach the existing source-bound reference-adaptation contract file and identity instead; its directive must match the actual request, and relabeling a word-preservation directive does not exempt it. Original work with no selected reference or word template continues without reference evidence."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "word_template_evidence"
+          ],
+          "value_after": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Current local evidence for a selected reference. The native check reads the bytes and recomputes the final words after copy review; a supplied pass flag is never evidence.",
+            "properties": {
+              "folder": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The existing work folder granted for reading these files."
+              },
+              "template_file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "template_identity": {
+                "type": "string",
+                "pattern": "^1f:[0-9a-f]{64}$"
+              },
+              "filled_piece_file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "filled_piece_identity": {
+                "type": "string",
+                "pattern": "^1f:[0-9a-f]{64}$"
+              },
+              "adaptation_contract_file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "adaptation_contract_identity": {
+                "type": "string",
+                "pattern": "^1f:[0-9a-f]{64}$"
+              },
+              "settings_record_file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "settings_record_identity": {
+                "type": "string",
+                "pattern": "^1f:[0-9a-f]{64}$"
+              }
+            },
+            "required": [
+              "folder"
+            ],
+            "anyOf": [
+              {
+                "required": [
+                  "template_file",
+                  "template_identity",
+                  "filled_piece_file",
+                  "filled_piece_identity"
+                ]
+              },
+              {
+                "required": [
+                  "adaptation_contract_file",
+                  "adaptation_contract_identity"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "beats",
+            "items",
+            "properties",
+            "word_template_dimension"
+          ],
+          "value_after": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The template text dimension this beat fills; required when the template contains more than one text dimension."
+          }
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "text_before": "Where the format has a word template, fill it with tool:fill-a-word-template from sourced values only and run tool:check-words-against-a-word-template; every changed template word is listed as an exception with its reason.",
+          "text_after": "Read the selected reference and its actual adaptation scope before writing. When the selected format has a word template or the authorized reference adaptation preserves its words, use tool:make-a-word-template if a template has not yet been made, then tool:fill-a-word-template from checked source values. Keep every KEEP word and change only declared SLOT values. Attach word_template_evidence with the existing work folder, template_file, template_identity, filled_piece_file and filled_piece_identity (current Files BLAKE3 identities). The production check tool:check-a-script-keeps-its-word-template reads these exact files and recomputes the final script after copy review. Empty slots, missing or stale evidence, unchecked source values and unexplained changed KEEP words cannot pass. A reason written by the writer is not an authorized exception. If the reference is explicitly limited to visuals or inspiration and does not require its words, attach the existing source-bound reference-adaptation contract file and identity instead; its directive must match the actual request, and relabeling a word-preservation directive does not exempt it. Original work with no selected reference or word template continues without reference evidence."
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "submit",
+            "properties",
+            "word_template_evidence"
+          ],
+          "value_after": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Current local evidence for a selected reference. The native check reads the bytes and recomputes the final words after copy review; a supplied pass flag is never evidence.",
+            "properties": {
+              "folder": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The existing work folder granted for reading these files."
+              },
+              "template_file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "template_identity": {
+                "type": "string",
+                "pattern": "^1f:[0-9a-f]{64}$"
+              },
+              "filled_piece_file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "filled_piece_identity": {
+                "type": "string",
+                "pattern": "^1f:[0-9a-f]{64}$"
+              },
+              "adaptation_contract_file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "adaptation_contract_identity": {
+                "type": "string",
+                "pattern": "^1f:[0-9a-f]{64}$"
+              },
+              "settings_record_file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "settings_record_identity": {
+                "type": "string",
+                "pattern": "^1f:[0-9a-f]{64}$"
+              }
+            },
+            "required": [
+              "folder"
+            ],
+            "anyOf": [
+              {
+                "required": [
+                  "template_file",
+                  "template_identity",
+                  "filled_piece_file",
+                  "filled_piece_identity"
+                ]
+              },
+              {
+                "required": [
+                  "adaptation_contract_file",
+                  "adaptation_contract_identity"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "submit",
+            "properties",
+            "beats",
+            "items",
+            "properties",
+            "word_template_dimension"
+          ],
+          "value_after": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The template text dimension this beat fills; required when the template contains more than one text dimension."
+          }
+        }
+      ]
+    },
+    {
+      "step": "check-words",
+      "original_step_sha256": "88e2c8e83798835f3bda8742cb08f703b79af7fdd155751684070c2f5e3756b2",
+      "corrected_step_sha256": "f643db40e712db01c02bb35f7d54905fcf2b558b4edd7ce8cb0a47d03ee12272",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "Record each unit's final status.",
+          "text_after": "Record each unit's final status.\n\nREFERENCE COMPLETION: Keep every applicable template KEEP word while reviewing. A rewrite in a declared SLOT needs a newly filled, sourced piece and updated word_template_evidence (folder and current file identities); put that evidence on this review answer. tool:check-a-script-keeps-its-word-template rechecks the effective words after these rewrites before shoot-sheet. The first script check, a saved report or a writer-authored exception reason cannot substitute for that current check."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "word_template_evidence"
+          ],
+          "value_after": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Current local evidence for a selected reference. The native check reads the bytes and recomputes the final words after copy review; a supplied pass flag is never evidence.",
+            "properties": {
+              "folder": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The existing work folder granted for reading these files."
+              },
+              "template_file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "template_identity": {
+                "type": "string",
+                "pattern": "^1f:[0-9a-f]{64}$"
+              },
+              "filled_piece_file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "filled_piece_identity": {
+                "type": "string",
+                "pattern": "^1f:[0-9a-f]{64}$"
+              },
+              "adaptation_contract_file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "adaptation_contract_identity": {
+                "type": "string",
+                "pattern": "^1f:[0-9a-f]{64}$"
+              },
+              "settings_record_file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "settings_record_identity": {
+                "type": "string",
+                "pattern": "^1f:[0-9a-f]{64}$"
+              }
+            },
+            "required": [
+              "folder"
+            ],
+            "anyOf": [
+              {
+                "required": [
+                  "template_file",
+                  "template_identity",
+                  "filled_piece_file",
+                  "filled_piece_identity"
+                ]
+              },
+              {
+                "required": [
+                  "adaptation_contract_file",
+                  "adaptation_contract_identity"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "text_before": "Record each unit's final status.",
+          "text_after": "Record each unit's final status.\n\nREFERENCE COMPLETION: Keep every applicable template KEEP word while reviewing. A rewrite in a declared SLOT needs a newly filled, sourced piece and updated word_template_evidence (folder and current file identities); put that evidence on this review answer. tool:check-a-script-keeps-its-word-template rechecks the effective words after these rewrites before shoot-sheet. The first script check, a saved report or a writer-authored exception reason cannot substitute for that current check."
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "submit",
+            "properties",
+            "word_template_evidence"
+          ],
+          "value_after": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Current local evidence for a selected reference. The native check reads the bytes and recomputes the final words after copy review; a supplied pass flag is never evidence.",
+            "properties": {
+              "folder": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The existing work folder granted for reading these files."
+              },
+              "template_file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "template_identity": {
+                "type": "string",
+                "pattern": "^1f:[0-9a-f]{64}$"
+              },
+              "filled_piece_file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "filled_piece_identity": {
+                "type": "string",
+                "pattern": "^1f:[0-9a-f]{64}$"
+              },
+              "adaptation_contract_file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "adaptation_contract_identity": {
+                "type": "string",
+                "pattern": "^1f:[0-9a-f]{64}$"
+              },
+              "settings_record_file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "settings_record_identity": {
+                "type": "string",
+                "pattern": "^1f:[0-9a-f]{64}$"
+              }
+            },
+            "required": [
+              "folder"
+            ],
+            "anyOf": [
+              {
+                "required": [
+                  "template_file",
+                  "template_identity",
+                  "filled_piece_file",
+                  "filled_piece_identity"
+                ]
+              },
+              {
+                "required": [
+                  "adaptation_contract_file",
+                  "adaptation_contract_identity"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "check-words#again",
+      "original_step_sha256": "f974c3ac29b28f493df86cb61f5a229c3ab96de7e4475b31a140c10d1989101d",
+      "corrected_step_sha256": "2acd04a030a49ce78ff29e28e055862ab8fdfb29753d3bcf201c0531c5a8f3e3",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "Record each unit's final status.",
+          "text_after": "Record each unit's final status.\n\nREFERENCE COMPLETION: Keep every applicable template KEEP word while reviewing. A rewrite in a declared SLOT needs a newly filled, sourced piece and updated word_template_evidence (folder and current file identities); put that evidence on this review answer. tool:check-a-script-keeps-its-word-template rechecks the effective words after these rewrites before shoot-sheet. The first script check, a saved report or a writer-authored exception reason cannot substitute for that current check."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "word_template_evidence"
+          ],
+          "value_after": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Current local evidence for a selected reference. The native check reads the bytes and recomputes the final words after copy review; a supplied pass flag is never evidence.",
+            "properties": {
+              "folder": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The existing work folder granted for reading these files."
+              },
+              "template_file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "template_identity": {
+                "type": "string",
+                "pattern": "^1f:[0-9a-f]{64}$"
+              },
+              "filled_piece_file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "filled_piece_identity": {
+                "type": "string",
+                "pattern": "^1f:[0-9a-f]{64}$"
+              },
+              "adaptation_contract_file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "adaptation_contract_identity": {
+                "type": "string",
+                "pattern": "^1f:[0-9a-f]{64}$"
+              },
+              "settings_record_file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "settings_record_identity": {
+                "type": "string",
+                "pattern": "^1f:[0-9a-f]{64}$"
+              }
+            },
+            "required": [
+              "folder"
+            ],
+            "anyOf": [
+              {
+                "required": [
+                  "template_file",
+                  "template_identity",
+                  "filled_piece_file",
+                  "filled_piece_identity"
+                ]
+              },
+              {
+                "required": [
+                  "adaptation_contract_file",
+                  "adaptation_contract_identity"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "text_before": "Record each unit's final status.",
+          "text_after": "Record each unit's final status.\n\nREFERENCE COMPLETION: Keep every applicable template KEEP word while reviewing. A rewrite in a declared SLOT needs a newly filled, sourced piece and updated word_template_evidence (folder and current file identities); put that evidence on this review answer. tool:check-a-script-keeps-its-word-template rechecks the effective words after these rewrites before shoot-sheet. The first script check, a saved report or a writer-authored exception reason cannot substitute for that current check."
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "submit",
+            "properties",
+            "word_template_evidence"
+          ],
+          "value_after": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Current local evidence for a selected reference. The native check reads the bytes and recomputes the final words after copy review; a supplied pass flag is never evidence.",
+            "properties": {
+              "folder": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The existing work folder granted for reading these files."
+              },
+              "template_file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "template_identity": {
+                "type": "string",
+                "pattern": "^1f:[0-9a-f]{64}$"
+              },
+              "filled_piece_file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "filled_piece_identity": {
+                "type": "string",
+                "pattern": "^1f:[0-9a-f]{64}$"
+              },
+              "adaptation_contract_file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "adaptation_contract_identity": {
+                "type": "string",
+                "pattern": "^1f:[0-9a-f]{64}$"
+              },
+              "settings_record_file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "settings_record_identity": {
+                "type": "string",
+                "pattern": "^1f:[0-9a-f]{64}$"
+              }
+            },
+            "required": [
+              "folder"
+            ],
+            "anyOf": [
+              {
+                "required": [
+                  "template_file",
+                  "template_identity",
+                  "filled_piece_file",
+                  "filled_piece_identity"
+                ]
+              },
+              {
+                "required": [
+                  "adaptation_contract_file",
+                  "adaptation_contract_identity"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "script#template-input",
+      "original_step_sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "corrected_step_sha256": "a5d7b7884baa73356db0c1fcce20e02d3f8424f029e67cdf5d41ddbc39806564",
+      "added_step": {
+        "id": "script#template-input",
+        "kind": "return",
+        "config": {
+          "value": {
+            "$kind": "binding",
+            "resolve_nested_bindings": true,
+            "select": {
+              "from": "literal",
+              "value": null
+            },
+            "transform": [
+              {
+                "op": "op:core.coalesce",
+                "args": {
+                  "values": [
+                    {
+                      "format": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "format#answer",
+                          "path": "output"
+                        }
+                      },
+                      "reference_video": {
+                        "$kind": "binding",
+                        "resolve_nested_bindings": true,
+                        "select": {
+                          "from": "literal",
+                          "value": null
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.coalesce",
+                            "args": {
+                              "values": [
+                                {
+                                  "$kind": "binding",
+                                  "omit_if_missing": true,
+                                  "select": {
+                                    "from": "input",
+                                    "path": "reference_video"
+                                  }
+                                },
+                                {}
+                              ]
+                            }
+                          }
+                        ]
+                      },
+                      "script": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "script#answer",
+                          "path": "output"
+                        }
+                      },
+                      "review": {
+                        "$kind": "binding",
+                        "resolve_nested_bindings": true,
+                        "select": {
+                          "from": "literal",
+                          "value": null
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.coalesce",
+                            "args": {
+                              "values": [
+                                {
+                                  "$kind": "binding",
+                                  "omit_if_missing": true,
+                                  "select": {
+                                    "from": "steps",
+                                    "key": "check-words#answer",
+                                    "path": "output"
+                                  }
+                                },
+                                {
+                                  "rewrites": []
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      },
+                      "evidence": {
+                        "$kind": "binding",
+                        "resolve_nested_bindings": true,
+                        "select": {
+                          "from": "literal",
+                          "value": null
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.coalesce",
+                            "args": {
+                              "values": [
+                                {
+                                  "$kind": "binding",
+                                  "omit_if_missing": true,
+                                  "select": {
+                                    "from": "steps",
+                                    "key": "check-words#answer",
+                                    "path": "output.word_template_evidence"
+                                  }
+                                },
+                                {
+                                  "$kind": "binding",
+                                  "omit_if_missing": true,
+                                  "select": {
+                                    "from": "steps",
+                                    "key": "script#answer",
+                                    "path": "output.word_template_evidence"
+                                  }
+                                },
+                                {}
+                              ]
+                            }
+                          }
+                        ]
+                      },
+                      "required": {
+                        "$kind": "binding",
+                        "resolve_nested_bindings": true,
+                        "select": {
+                          "from": "literal",
+                          "value": null
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.coalesce",
+                            "args": {
+                              "values": [
+                                [
+                                  {
+                                    "$kind": "binding",
+                                    "resolve_nested_bindings": true,
+                                    "select": {
+                                      "from": "literal",
+                                      "value": null
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.coalesce",
+                                        "args": {
+                                          "values": [
+                                            {
+                                              "$kind": "binding",
+                                              "omit_if_missing": true,
+                                              "select": {
+                                                "from": "input",
+                                                "path": "reference_video.source"
+                                              }
+                                            },
+                                            ""
+                                          ]
+                                        }
+                                      },
+                                      {
+                                        "op": "op:core.equals",
+                                        "args": {
+                                          "value": ""
+                                        }
+                                      },
+                                      {
+                                        "op": "op:core.not"
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "$kind": "binding",
+                                    "resolve_nested_bindings": true,
+                                    "select": {
+                                      "from": "literal",
+                                      "value": null
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.coalesce",
+                                        "args": {
+                                          "values": [
+                                            {
+                                              "$kind": "binding",
+                                              "omit_if_missing": true,
+                                              "select": {
+                                                "from": "steps",
+                                                "key": "format#answer",
+                                                "path": "output.word_template"
+                                              }
+                                            },
+                                            ""
+                                          ]
+                                        }
+                                      },
+                                      {
+                                        "op": "op:core.equals",
+                                        "args": {
+                                          "value": ""
+                                        }
+                                      },
+                                      {
+                                        "op": "op:core.not"
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "$kind": "binding",
+                                    "resolve_nested_bindings": true,
+                                    "select": {
+                                      "from": "literal",
+                                      "value": null
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.coalesce",
+                                        "args": {
+                                          "values": [
+                                            {
+                                              "$kind": "binding",
+                                              "omit_if_missing": true,
+                                              "select": {
+                                                "from": "steps",
+                                                "key": "format#answer",
+                                                "path": "output.reference_adaptation.source"
+                                              }
+                                            },
+                                            ""
+                                          ]
+                                        }
+                                      },
+                                      {
+                                        "op": "op:core.equals",
+                                        "args": {
+                                          "value": ""
+                                        }
+                                      },
+                                      {
+                                        "op": "op:core.not"
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "$kind": "binding",
+                                    "resolve_nested_bindings": true,
+                                    "select": {
+                                      "from": "literal",
+                                      "value": null
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.coalesce",
+                                        "args": {
+                                          "values": [
+                                            {
+                                              "$kind": "binding",
+                                              "omit_if_missing": true,
+                                              "select": {
+                                                "from": "steps",
+                                                "key": "format#answer",
+                                                "path": "output.reference_adaptation.used"
+                                              }
+                                            },
+                                            false
+                                          ]
+                                        }
+                                      },
+                                      {
+                                        "op": "op:core.equals",
+                                        "args": {
+                                          "value": true
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "$kind": "binding",
+                                    "resolve_nested_bindings": true,
+                                    "select": {
+                                      "from": "literal",
+                                      "value": null
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.coalesce",
+                                        "args": {
+                                          "values": [
+                                            {
+                                              "$kind": "binding",
+                                              "resolve_nested_bindings": true,
+                                              "select": {
+                                                "from": "literal",
+                                                "value": null
+                                              },
+                                              "transform": [
+                                                {
+                                                  "op": "op:core.coalesce",
+                                                  "args": {
+                                                    "values": [
+                                                      {
+                                                        "$kind": "binding",
+                                                        "omit_if_missing": true,
+                                                        "select": {
+                                                          "from": "steps",
+                                                          "key": "format#answer",
+                                                          "path": "output.candidates"
+                                                        }
+                                                      },
+                                                      []
+                                                    ]
+                                                  }
+                                                },
+                                                {
+                                                  "op": "op:core.filter_where",
+                                                  "args": {
+                                                    "predicate": [
+                                                      {
+                                                        "op": "op:core.get_path",
+                                                        "args": {
+                                                          "path": "format_row"
+                                                        }
+                                                      },
+                                                      {
+                                                        "op": "op:core.equals",
+                                                        "args": {
+                                                          "value": {
+                                                            "$kind": "binding",
+                                                            "omit_if_missing": true,
+                                                            "select": {
+                                                              "from": "steps",
+                                                              "key": "format#answer",
+                                                              "path": "output.chosen_format"
+                                                            }
+                                                          }
+                                                        }
+                                                      }
+                                                    ]
+                                                  }
+                                                },
+                                                {
+                                                  "op": "op:core.map_to_nodes",
+                                                  "args": {
+                                                    "template": {
+                                                      "$kind": "binding",
+                                                      "select": {
+                                                        "from": "vars",
+                                                        "key": "$item",
+                                                        "path": "reference"
+                                                      }
+                                                    }
+                                                  }
+                                                },
+                                                {
+                                                  "op": "op:core.first"
+                                                }
+                                              ]
+                                            },
+                                            ""
+                                          ]
+                                        }
+                                      },
+                                      {
+                                        "op": "op:core.equals",
+                                        "args": {
+                                          "value": ""
+                                        }
+                                      },
+                                      {
+                                        "op": "op:core.not"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              ]
+                            }
+                          },
+                          {
+                            "op": "op:core.array_contains",
+                            "args": {
+                              "value": true
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "step": "script#template-route",
+      "original_step_sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "corrected_step_sha256": "ab95d138f921b92a773515faba6bcb48f5c43b454dd584855ff479ccc64d5bad",
+      "added_step": {
+        "id": "script#template-route",
+        "kind": "return",
+        "config": {
+          "value": {
+            "required": {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "script#template-input",
+                "path": "output.required"
+              }
+            },
+            "has_folder": {
+              "$kind": "binding",
+              "resolve_nested_bindings": true,
+              "select": {
+                "from": "literal",
+                "value": null
+              },
+              "transform": [
+                {
+                  "op": "op:core.coalesce",
+                  "args": {
+                    "values": [
+                      {
+                        "$kind": "binding",
+                        "omit_if_missing": true,
+                        "select": {
+                          "from": "steps",
+                          "key": "script#template-input",
+                          "path": "output.evidence.folder"
+                        }
+                      },
+                      ""
+                    ]
+                  }
+                },
+                {
+                  "op": "op:core.equals",
+                  "args": {
+                    "value": ""
+                  }
+                },
+                {
+                  "op": "op:core.not"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "step": "script#template-evidence",
+      "original_step_sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "corrected_step_sha256": "961c9b11c3cff50668b8ea1c894ccde8f6fd7987489fa2ffbbf53cf9e38ca3ec",
+      "added_step": {
+        "id": "script#template-evidence",
+        "kind": "return",
+        "config": {
+          "value": {
+            "present": {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "script#template-route",
+                "path": "output.has_folder"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "step": "script#template-missing",
+      "original_step_sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "corrected_step_sha256": "1c554e4f4d55a40fd16aa26179b2eac59ab1df975cdfdf815da1b6148457883d",
+      "added_step": {
+        "id": "script#template-missing",
+        "kind": "fail",
+        "config": {
+          "error": "The selected reference has no current completion evidence. Supply word_template_evidence from the checked template and filled piece, or the existing source-bound contract for an explicitly visual-only/inspiration adaptation. No writer pass flag or missing template can satisfy this check."
+        }
+      }
+    },
+    {
+      "step": "script#template-check",
+      "original_step_sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "corrected_step_sha256": "549a0270d38e88395a373d3fac40c0d3b217c09d587151fc99a677245c08112c",
+      "added_step": {
+        "id": "script#template-check",
+        "kind": "ask",
+        "config": {
+          "name": "tool:check-a-script-keeps-its-word-template",
+          "context": {
+            "step_id": "script#template-check",
+            "title": "Recompute reference completion against the final script words after review"
+          },
+          "input": {
+            "$kind": "binding",
+            "resolve_nested_bindings": true,
+            "select": {
+              "from": "literal",
+              "value": null
+            },
+            "transform": [
+              {
+                "op": "op:core.coalesce",
+                "args": {
+                  "values": [
+                    {
+                      "computer": {
+                        "read-a-folder": {
+                          "folder": {
+                            "$kind": "binding",
+                            "select": {
+                              "from": "steps",
+                              "key": "script#template-input",
+                              "path": "output.evidence.folder"
+                            }
+                          }
+                        }
+                      },
+                      "format": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "script#template-input",
+                          "path": "output.format"
+                        }
+                      },
+                      "reference_video": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "script#template-input",
+                          "path": "output.reference_video"
+                        }
+                      },
+                      "script": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "script#template-input",
+                          "path": "output.script"
+                        }
+                      },
+                      "review": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "script#template-input",
+                          "path": "output.review"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "step": "script#template-refused",
+      "original_step_sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "corrected_step_sha256": "a2da4787090ec4f10075d3e97fc0e6f403e2a5e919da17e6aaf69c10f5a7e32c",
+      "added_step": {
+        "id": "script#template-refused",
+        "kind": "fail",
+        "config": {
+          "error": {
+            "$kind": "binding",
+            "select": {
+              "from": "steps",
+              "key": "script#template-check",
+              "path": "output.problems"
+            },
+            "transform": [
+              {
+                "op": "op:core.join",
+                "args": {
+                  "delimiter": "; "
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "step": "script#template-unavailable",
+      "original_step_sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "corrected_step_sha256": "d4840d5efdb1465fa080f9660dfed27b17fcafde8a9ea52e686e48de6481c712",
+      "added_step": {
+        "id": "script#template-unavailable",
+        "kind": "fail",
+        "config": {
+          "error": "The native reference completion check did not run successfully. Keep this script unfinished, repair the named tool or evidence dependency, and recheck the same final words."
+        }
+      }
+    },
+    {
+      "step": "script#template-edges",
+      "original_step_sha256": "35ff43a162062501bb00614c4d8a81880c081240ac1143454f235f3e828794f5",
+      "corrected_step_sha256": "0aa3042f5d363d83b5b11c54f3d6c316688a9e893929a627d63f56d034431d27",
+      "edges_changed": [
+        {
+          "before": {
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.passed"
+              },
+              "transform": [
+                {
+                  "args": {
+                    "value": true
+                  },
+                  "op": "op:core.equals"
+                }
+              ]
+            },
+            "from": "check-words#judge",
+            "kind": "on_result",
+            "to": "shoot-sheet"
+          },
+          "after": {
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.passed"
+              },
+              "transform": [
+                {
+                  "args": {
+                    "value": true
+                  },
+                  "op": "op:core.equals"
+                }
+              ]
+            },
+            "from": "check-words#judge",
+            "kind": "on_result",
+            "to": "script#template-input"
+          }
+        },
+        {
+          "after": {
+            "from": "script#template-input",
+            "to": "script#template-route",
+            "kind": "always"
+          }
+        },
+        {
+          "after": {
+            "from": "script#template-route",
+            "to": "shoot-sheet",
+            "kind": "on_result",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.required"
+              },
+              "transform": [
+                {
+                  "op": "op:core.equals",
+                  "args": {
+                    "value": false
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "after": {
+            "from": "script#template-route",
+            "to": "script#template-evidence",
+            "kind": "on_result",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.required"
+              },
+              "transform": [
+                {
+                  "op": "op:core.equals",
+                  "args": {
+                    "value": true
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "after": {
+            "from": "script#template-evidence",
+            "to": "script#template-check",
+            "kind": "on_result",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.present"
+              },
+              "transform": [
+                {
+                  "op": "op:core.equals",
+                  "args": {
+                    "value": true
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "after": {
+            "from": "script#template-evidence",
+            "to": "script#template-missing",
+            "kind": "on_result",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.present"
+              },
+              "transform": [
+                {
+                  "op": "op:core.equals",
+                  "args": {
+                    "value": false
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "after": {
+            "from": "script#template-check",
+            "to": "shoot-sheet",
+            "kind": "on_result",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.passed"
+              },
+              "transform": [
+                {
+                  "op": "op:core.equals",
+                  "args": {
+                    "value": true
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "after": {
+            "from": "script#template-check",
+            "to": "script#template-refused",
+            "kind": "on_result",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.passed"
+              },
+              "transform": [
+                {
+                  "op": "op:core.equals",
+                  "args": {
+                    "value": true
+                  }
+                },
+                {
+                  "op": "op:core.not"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "after": {
+            "from": "script#template-check",
+            "to": "script#template-unavailable",
+            "kind": "on_failure"
+          }
+        }
+      ]
+    },
+    {
+      "inside": "workflow:make-one-piece-inspect-supplied-reference",
+      "step": "review-reference",
+      "original_step_sha256": "6d0f9250187f294aa55d21bed9e1aa1ef5019566adb0fb978e571616c4f1abf6",
+      "corrected_step_sha256": "b01e0fef7062347be66f84fb6e97e4ab164898465434aac763e24010891b948d",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "Keep the teaching and wording original; a stylistic reference is not permission to reuse somebody else's footage.",
+          "text_after": "For an explicit word-template adaptation or a directive to preserve the reference words, keep every KEEP word and change only declared SLOT values from checked sources. For a stylistic reference that does not require preserving words, keep the teaching and wording original. A stylistic reference is not permission to reuse somebody else's footage."
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "text_before": "Keep the teaching and wording original; a stylistic reference is not permission to reuse somebody else's footage.",
+          "text_after": "For an explicit word-template adaptation or a directive to preserve the reference words, keep every KEEP word and change only declared SLOT values from checked sources. For a stylistic reference that does not require preserving words, keep the teaching and wording original. A stylistic reference is not permission to reuse somebody else's footage."
+        }
+      ]
+    }
+  ]
+}

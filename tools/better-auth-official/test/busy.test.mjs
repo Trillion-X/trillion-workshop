@@ -51,7 +51,7 @@ test('the page takes the sentence from the build and routes every failed answer 
 });
 
 test('the bundle holds the busy sentence and none of the terminal\'s other words', () => {
-  const bundle = readFileSync(new URL('../pages/assets/sign-in.js', import.meta.url), 'utf8');
+  const bundle = readFileSync(new URL('../pages/assets/sign-in.min.js', import.meta.url), 'utf8');
   assert.ok(bundle.includes(JSON.stringify(sentence).slice(1, -1)), 'the sentence is in the bundle');
   assert.ok(!bundle.includes(command.words.no_credential), 'another terminal word is not');
 });

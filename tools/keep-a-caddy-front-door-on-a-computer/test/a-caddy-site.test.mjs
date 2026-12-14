@@ -21,6 +21,22 @@ const ENGINE = 'tools/keep-an-engine-on-a-computer/caddy-route-engine.caddy';
 const filesOf = async (site, pages = PAGES) => (await prepare({ unit: 'caddy.service', user: 'caddy', site }, { pages })).unit.files;
 const siteFile = async (site, pages) => (await filesOf(site, pages))[0];
 
+test('an account workspace replaces the home redirect and still serves the sign-in routes', async () => {
+  const route = 'tools/better-auth-official/on-a-computer/caddy-route-account-workspace.caddy';
+  const site = { ...single, workspace_root: '/var/lib/example-workspace', workspace_assets: ['/app.js', '/app.css'],
+    routes: single.routes.map(path => path.endsWith('-home.caddy') ? route : path) };
+  const { text } = await siteFile(site);
+  assert.ok(text.includes('redir @account_entry /?screen=account 302'));
+  assert.ok(text.includes('path /account /account/ /accounts /accounts/'));
+  assert.ok(text.includes('@workspace_assets path /app.js /app.css'));
+  assert.ok(text.includes('handle /api/auth/*'));
+  assert.ok(!text.includes('redir * /workspace'));
+  if (spawnSync('caddy', ['version']).status === 0) {
+    const result = spawnSync('caddy', ['adapt', '--config', '-', '--adapter', 'caddyfile'], { input: text, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+  }
+});
+
 const BLOCK = readFileSync(new URL('../sites/one-block-per-name.caddy', import.meta.url), 'utf8').trimEnd();
 const REFUSE = readFileSync(new URL('../sites/refuse-other-hosts.caddy', import.meta.url), 'utf8').trimEnd();
 const names = { site_hosts: ['place.example.test', 'www.example.test'], port: 7199 };
@@ -189,6 +205,7 @@ test('Caddy sends the query only to the signed-in page or program', { skip: spaw
   });
   const received = [];
   const upstream = await listen((request, response) => {
+    if (request.url.startsWith('/private/media/')) assert.equal(request.headers.cookie, undefined);
     if (request.url !== '/readyz') received.push([request.method, request.url, request.headers.authorization]);
     response.writeHead(200).end();
   });
@@ -197,8 +214,8 @@ test('Caddy sends the query only to the signed-in page or program', { skip: spaw
   const door = 'http://127.0.0.1:' + free.address().port;
   await new Promise(resolve => free.close(resolve));
   const site = {
-    ...signedIn, door_host: door, signed_in_pass_door: authDoor,
-    signed_in_program_origin: 'http://' + upstream,
+    ...signedIn, engine_paths: ['/mcp'], door_host: door, signed_in_pass_door: authDoor,
+    signed_in_program_origin: 'http://' + upstream, signed_in_program_prefix: '/private/media',
     pools: { ...signedIn.pools, engine: { ...signedIn.pools.engine, listen: [upstream] } },
   };
   const rendered = (await siteFile(site)).text;
@@ -225,11 +242,22 @@ test('Caddy sends the query only to the signed-in page or program', { skip: spaw
   assert.equal((await fetch(door + guide, { headers: signedInHeaders })).status, 200);
   assert.equal((await fetch(door + guide, { method: 'HEAD', headers: signedInHeaders })).status, 200);
   assert.equal((await fetch(door + '/review/edit?id=one', { method: 'POST', headers: signedInHeaders })).status, 200);
-  assert.deepEqual(asked, Array.from({ length: 4 }, () => ['GET', '/session/pass']));
+  const call = headers => fetch(door + '/mcp', { method: 'POST', headers, body: '{}' });
+  const page = { origin: door, 'x-account-page': '1', 'sec-fetch-site': 'same-origin', 'content-type': 'application/json' };
+  assert.equal((await call(page)).status, 401);
+  assert.equal((await call({ ...page, ...signedInHeaders })).status, 200);
+  await call({ ...page, ...signedInHeaders, origin: 'https://elsewhere.example' });
+  await call({ ...page, ...signedInHeaders, authorization: 'Bearer independent' });
+  await call(signedInHeaders);
+  assert.deepEqual(asked, Array.from({ length: 6 }, () => ['GET', '/session/pass']));
   assert.deepEqual(received, [
     ['GET', guide, 'Bearer test-pass'],
     ['HEAD', guide, 'Bearer test-pass'],
-    ['POST', '/edit?id=one', 'Bearer test-pass'],
+    ['POST', '/private/media/edit?id=one', 'Bearer test-pass'],
+    ['POST', '/mcp', 'Bearer test-pass'],
+    ['POST', '/mcp', undefined],
+    ['POST', '/mcp', 'Bearer independent'],
+    ['POST', '/mcp', undefined],
   ]);
 });
 

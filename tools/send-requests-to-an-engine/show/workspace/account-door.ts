@@ -62,7 +62,7 @@ const ask = async (call: Call, signal: AbortSignal, passOf: DoorPass) => fetch(d
   method: 'POST', signal, credentials: 'same-origin',
   // MCP over HTTP refuses (406) a caller that does not take both: the door may answer as one event (2025-06-18 transports).
   headers: {
-    ...(passOf ? { authorization: `Bearer ${await passOf.pass()}` } : {}),
+    ...(passOf ? { authorization: `Bearer ${await passOf.pass()}` } : { 'x-account-page': '1' }),
     'content-type': 'application/json', accept: 'application/json, text/event-stream',
   },
   body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: door.tool, arguments: call } }),

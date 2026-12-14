@@ -165,7 +165,13 @@ export function netChanges(rows) {
  * more }. Rows `leave_out(row)` names (an asking copy's own, already held there) are passed over but still move `last`.
  * What crosses to a peer is this, so a record changed a thousand times crosses once. `more`: rows remain after `last`.
  */
-export function changesAfter(store, position = null, { most_rows = 5000, chars = SETTLE_CHARS, leave_out = null } = {}) {
+export function changesAfter(store, position = null, options = {}) {
+  const page = scanPage(store, position, options);
+  const changes = netChanges(page.rows);
+  return { ...page, rows: store.sharedChanges?.(changes) ?? changes };
+}
+
+function scanPage(store, position, { most_rows = 5000, chars = SETTLE_CHARS, leave_out = null } = {}) {
   const rows = [];
   let oldest = null;
   let last = position;
@@ -194,8 +200,29 @@ export function changesAfter(store, position = null, { most_rows = 5000, chars =
     }
     more = more || pageRead === asked;
   }
-  const changes = netChanges(rows);
-  return { rows: store.sharedChanges?.(changes) ?? changes, oldest, last, rows_read: read, more };
+  return { rows, oldest, last, rows_read: read, more };
+}
+
+// A scan boundary is not a revision. In a long disconnected history the first
+// page can contain the common ancestor and later pages the competing edits.
+// Fold adjacent small pages before dispatch so replay cannot manufacture a
+// conflict from each intermediate value. Keep only one bounded net batch plus
+// one lookahead page. A rejected lookahead never advances the caller's cursor.
+function settlementPage(store, position, options) {
+  let page = scanPage(store, position, options);
+  let rows = netChanges(page.rows);
+  while (page.more && page.last !== position && rows.length &&
+         rows[0].envelopes.length < options.most_rows && JSON.stringify(rows).length < options.chars) {
+    const next = scanPage(store, page.last, options);
+    if (next.last === page.last) break;
+    const combined = netChanges([...rows, ...next.rows]);
+    if ((combined[0]?.envelopes.length ?? 0) > options.most_rows ||
+        JSON.stringify(combined).length > options.chars) break;
+    position = page.last;
+    page = next;
+    rows = combined;
+  }
+  return { last: page.last, more: page.more, rows: store.sharedChanges?.(rows) ?? rows };
 }
 
 /**
@@ -349,24 +376,23 @@ export async function settleWith(copy, send, { id, state = {}, kept_apart = KEPT
   // after a crash the whole page may replay, which applyChanges handles idempotently.
   const uploadBatches = changes => {
     const batches = [];
-    let envelopes = [];
-    const flush = () => { if (envelopes.length) batches.push([{ id: changes[0].id, envelopes }]); envelopes = []; };
+    if (!changes.length) return batches;
+    const id = changes[0].id, wrapper = JSON.stringify([{ id, envelopes: [] }]).length;
+    let envelopes = [], chars = wrapper;
+    const flush = () => { if (envelopes.length) batches.push([{ id, envelopes }]); envelopes = []; chars = wrapper; };
     for (const row of changes) for (const envelope of row.envelopes) {
-      const candidate = [...envelopes, envelope];
-      if (envelopes.length >= max_upload_rows || JSON.stringify([{ id: row.id, envelopes: candidate }]).length > max_upload_chars) {
-        if (!envelopes.length) throw Object.assign(new Error(`Record ${envelope.id} exceeds the ${max_upload_chars}-character sync limit.`), { status: 413 });
-        flush();
-        if (JSON.stringify([{ id: row.id, envelopes: [envelope] }]).length > max_upload_chars) {
-          throw Object.assign(new Error(`Record ${envelope.id} exceeds the ${max_upload_chars}-character sync limit.`), { status: 413 });
-        }
-      }
+      // JSON arrays add just one comma per subsequent entry. Never re-encode the prefix.
+      const size = JSON.stringify(envelope).length;
+      if (max_upload_rows <= 0 || wrapper + size > max_upload_chars) throw Object.assign(new Error(`Record ${envelope.id} exceeds the ${max_upload_chars}-character sync limit.`), { status: 413 });
+      if (envelopes.length && chars + 1 + size > max_upload_chars) flush();
+      chars += size + (envelopes.length ? 1 : 0);
       envelopes.push(envelope);
       if (envelopes.length >= max_upload_rows) flush();
     }
     flush();
     return batches;
   };
-  const takeAnswer = async answer => {
+  const applyAnswer = async answer => {
     report.gap ||= answer.gap;
     if (answer.keys) copy.takeErasureKeys?.(answer.keys);
     report.conflicts.push(...(answer.conflicts ?? []));
@@ -378,12 +404,42 @@ export async function settleWith(copy, send, { id, state = {}, kept_apart = KEPT
     next.took_through = answer.last;
     await keepProgress();
   };
+  // Receive the same net change even if a peer splits it across replies.
+  // Only the in-flight read uses the provisional cursor. A failed read must
+  // restart from the last batch actually applied to the local log.
+  const takeAnswer = async first => {
+    let pending = first;
+    let readFrom = next.took_through;
+    while (pending.more) {
+      if (!pending.last || pending.last === readFrom) throw Error('Sync page did not advance');
+      readFrom = pending.last;
+      if (pending.keys || !pending.rows?.length) {
+        await applyAnswer(pending);
+        pending = null;
+      }
+      // An equal-root shortcut would skip the tail that supersedes the buffered history.
+      const part = await send({ copy: id, root: pending ? null : copy.checksum().root,
+        took_through: pending ? pending.last : next.took_through, rows: [] });
+      report.requests += 1;
+      if (!pending) { pending = part; continue; }
+      const rows = netChanges([...pending.rows, ...(part.rows ?? [])]);
+      if ((rows[0]?.envelopes.length ?? 0) > PAGE || JSON.stringify(rows).length > SETTLE_CHARS) {
+        await applyAnswer(pending);
+        pending = part;
+      } else {
+        report.conflicts.push(...(pending.conflicts ?? []));
+        pending = { ...part, gap: pending.gap || part.gap, rows };
+      }
+    }
+    await applyAnswer(pending);
+    return pending;
+  };
   let answer = null;
   let first = true;
   let moreLocal = true;
   while (moreLocal) {
-    const page = changesAfter(copy, next.sent_through, {
-      most_rows: max_upload_rows,
+    const page = settlementPage(copy, next.sent_through, {
+      most_rows: Math.max(PAGE, max_upload_rows),
       chars: max_upload_chars,
       leave_out: row => row.actor?.from_leader,
     });
@@ -394,23 +450,11 @@ export async function settleWith(copy, send, { id, state = {}, kept_apart = KEPT
       report.requests += 1;
       report.sent += rows.reduce((count, row) => count + row.envelopes.length, 0);
       first = false;
-      await takeAnswer(answer);
-    }
-    // No own records in this source page still requires one request to receive the leader's changes.
-    if (!batches.length && first) {
-      answer = await send({ copy: id, root: copy.checksum().root, took_through: next.took_through, rows: [] });
-      report.requests += 1;
-      first = false;
-      await takeAnswer(answer);
+      answer = await takeAnswer(answer);
     }
     next.sent_through = page.last ?? next.sent_through;
     await keepProgress();
     moreLocal = page.more;
-  }
-  while (answer?.more) {
-    answer = await send({ copy: id, root: copy.checksum().root, took_through: next.took_through, rows: [] });
-    report.requests += 1;
-    await takeAnswer(answer);
   }
   let mine = copy.checksum();
   // A store still building its checksum (record-log-store buildSums) answers none; the buckets wait until both know it.
@@ -464,7 +508,7 @@ export async function settleWith(copy, send, { id, state = {}, kept_apart = KEPT
         answer = await send({ copy: id, root: copy.checksum().root, took_through: next.took_through, rows, ...keysBeside(copy, rows.flatMap(row => row.envelopes.map(envelope => envelope.id))) });
         report.requests += 1;
         report.sent += rows[0].envelopes.length;
-        await takeAnswer(answer);
+        answer = await takeAnswer(answer);
       }
       // What the other side would not take (its own rule on what a copy may change) stays as it holds it: those
       // buckets are taken from it exactly, as checked.

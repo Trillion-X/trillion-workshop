@@ -42,9 +42,9 @@ const hook = await import(hookFile);
 
 const ORIGIN = settings.base_url;
 const PASSWORD = 'scratch-password-123';
-const post = (auth, path, body, token) => auth.handler(new Request(`${ORIGIN}${settings.base_path}${path}`, {
+const post = (auth, path, body, token, headers = {}) => auth.handler(new Request(`${ORIGIN}${settings.base_path}${path}`, {
   method: 'POST',
-  headers: { origin: ORIGIN, 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+  headers: { ...headers, origin: ORIGIN, 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
   body: JSON.stringify(body),
 }));
 const signUp = async (auth, email) => (await (await post(auth, '/sign-up/email', { email, password: PASSWORD, name: 'Scratch' })).json()).user;
@@ -65,7 +65,12 @@ test('turned on, a wrong password deletes nothing and the right one deletes only
   const token = await signIn(on, 'leaving@example.test');
   assert.equal((await post(on, '/delete-user', { password: 'not-the-password-1' }, token)).status, 400);
   assert.ok(await userOf(on, 'leaving@example.test'));
-  const deleted = await post(on, '/delete-user', { password: PASSWORD }, token);
+  const changed = await post(on, '/delete-user', { password: PASSWORD }, token, { 'X-Confirmed-Account': 'another-person' });
+  assert.equal(changed.status, 409);
+  assert.equal((await changed.json()).code, 'ACCOUNT_CHANGED');
+  const retained = await userOf(on, 'leaving@example.test');
+  assert.ok(retained);
+  const deleted = await post(on, '/delete-user', { password: PASSWORD }, token, { 'X-Confirmed-Account': encodeURIComponent(retained.id) });
   assert.equal(deleted.status, 200);
   assert.equal((await deleted.json()).success, true);
   assert.equal(await userOf(on, 'leaving@example.test'), null);

@@ -38,6 +38,24 @@ const server = createServer(async (request, response) => {
   if (cors && request.method === 'OPTIONS') return response.writeHead(204, cors).end();
   if (cors) for (const [name, value] of Object.entries(cors)) response.setHeader(name, value);
   if (ours(url)) return handler(request, response);
+  // The browser can submit before the client has loaded, including on a stale tab.
+  if (request.method === 'POST' && new URL(url, settings.base_url).pathname === '/sign-out') {
+    const headers = { 'cache-control': 'no-store' };
+    if (request.headers.origin !== new URL(settings.base_url).origin) {
+      return response.writeHead(403, headers).end();
+    }
+    try {
+      const result = await auth.api.signOut({ headers: fromNodeHeaders(request.headers), body: {}, asResponse: true });
+      const cookies = result.headers.getSetCookie();
+      if (result.ok && cookies.length) {
+        return response.writeHead(303, { ...headers, 'set-cookie': cookies, location: '/sign-in' }).end();
+      }
+    } catch {
+      // Keep the person on the sign-out screen if the provider cannot answer.
+    }
+    const retry = pageAnswer('/sign-out');
+    return response.writeHead(503, retry.headers).end(retry.body);
+  }
   if (settings.sell?.enabled && request.method === 'GET' && url.startsWith(BUY_PATH)) {
     const answer = await buyAnswer(auth, settings.sell, new URL(url, settings.base_url), fromNodeHeaders(request.headers));
     return response.writeHead(answer.status, answer.headers).end(answer.body ?? undefined);
@@ -45,7 +63,7 @@ const server = createServer(async (request, response) => {
   // A page only a signed-in person sees (routes.json `signed_in`) sends anyone with no session to sign in first, and back. A session read
   // that fails is not taken for a signed-out person: the page is answered, and its script says the read failed.
   const signIn = request.method === 'GET' || request.method === 'HEAD' ? signInFirst(url) : null;
-  if (signIn && await auth.api.getSession({ headers: fromNodeHeaders(request.headers) }).catch(() => 'unread') === null) {
+  if (signIn && await auth.api.getSession({ headers: fromNodeHeaders(request.headers), query: { disableCookieCache: true } }).catch(() => 'unread') === null) {
     return response.writeHead(302, { location: signIn, 'cache-control': 'no-store' }).end();
   }
   const answer = request.method === 'GET' || request.method === 'HEAD' ? pageAnswer(url) : null;

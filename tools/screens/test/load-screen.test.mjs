@@ -2,6 +2,36 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { linkSharedStyles, loadScreen } from '../show/load-screen.mjs';
 
+test('one grant controls discovery, direct descriptors and the exact compiled offer', async () => {
+  const {build} = await import('esbuild');
+  const {outputFiles:[bundle]} = await build({
+    stdin: { contents: "export * from './offered-rows'; export { offeredScreens } from './offered-screens';",
+      resolveDir: new URL('../web/src/workspace/', import.meta.url).pathname, loader:'ts' },
+    bundle:true, write:false, platform:'node', format:'esm', logLevel:'silent',
+    define:{'process.env.NODE_ENV':'"production"'},
+  });
+  const {offeredScreens, setOfferedRows, offeredModule, offeredRow, allowsDescriptor} =
+    await import('data:text/javascript;base64,' + Buffer.from(bundle.text).toString('base64'));
+  const surface = {id:'example', required_access_refs:['one','two'], audience:'members'};
+  const row = {id:'tool:example', screen:{kind:'module',surface}};
+  const load = async () => ({});
+  for (const [refs, allowed] of [
+    [[],false], [['one'],false], [['audience:members'],false],
+    [['two','audience:members'],true], [['one','audience:members'],true], [[],false],
+  ]) {
+    setOfferedRows([row], {[row.id]:load}, refs);
+    assert.equal(offeredScreens({access_refs:refs},[surface]).some(item => item.id === surface.id), allowed);
+    assert.equal(allowsDescriptor(row), allowed);
+    assert.equal(allowsDescriptor({id:row.id}), allowed);
+    assert.equal(offeredRow(row.id), allowed ? row : undefined);
+    assert.equal(offeredModule(row), allowed ? load : undefined);
+    assert.equal(offeredModule({...row}), undefined);
+  }
+  const restricted = {id:'other',required_access_ref:'other'};
+  assert.equal(allowsDescriptor({id:'tool:other', screen:{surface:restricted}}),false);
+  assert.ok(offeredScreens({access_refs:['other']},[restricted]).some(item => item.id === restricted.id));
+});
+
 function openDocument() {
   const document = {
     location: new URL('http://127.0.0.1:8788/pages/tool:invoices/index.html'),

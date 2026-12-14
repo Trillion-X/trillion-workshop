@@ -23,12 +23,46 @@
 //
 // =============================================================================
 
+import { screenOfAddress } from '../../hand-off-jobs-between-agents/src/workspace/addresses.mjs'
 import type { NavItemData, NavSectionData } from './SidebarContent'
 import { mergeSidebarSettings, readSidebarSettings } from '../read-data/sidebar-settings'
 import type { SurfaceCollection } from '../read-data/read-surface-collections'
 import type { CollectionViewState } from '../do-work/collection-view-preference'
 import { isSpaceRow, SPACE_ROW_ID, SPACE_ROW_LOOK, SPACE_ROW_WORDS } from '../../organize-the-sidebar/read-data/space-row.ts'
 import { repeatsRows } from '../../organize-the-sidebar/read-data/merge-surface-collections.ts'
+
+// A saved address is a reference, never a second offer. Index only the currently
+// admitted screens, leaving an ambiguous path unavailable. Ordinary ids still join directly.
+function memberLookup(catalog: ReadonlyMap<string, NavItemData>) {
+  const paths = new Map<string, NavItemData | null>()
+  let indexed = false
+  function indexPaths() {
+    indexed = true
+    for (const item of catalog.values()) {
+      const row = item.destination as { route_paths?: unknown } | undefined
+      if (!Array.isArray(row?.route_paths)) continue
+      for (const path of row.route_paths) if (typeof path === 'string') {
+        paths.set(path, paths.has(path) ? null : item)
+      }
+    }
+  }
+  return (address: string): NavItemData | undefined => {
+    const exact = catalog.get(address)
+    if (exact || !address.startsWith('/') || address.startsWith('//') || address.includes('#')) return exact
+    const split = address.indexOf('?')
+    if (split < 1) return
+    if (!indexed) indexPaths()
+    const item = paths.get(address.slice(0, split))
+    const row = item?.destination as { route_exclusive_inputs?: unknown } | undefined
+    if (!item || item.disabled || !Array.isArray(row?.route_exclusive_inputs)) return
+    // A bookmark supplies one declared selector. It cannot replace a tool, mount or fixed input.
+    const fields = [...new URLSearchParams(address.slice(split))]
+    if (fields.length !== 1 || !row.route_exclusive_inputs.includes(fields[0][0])) return
+    const opened = screenOfAddress([row], address)
+    if (!opened?.input || opened.input[fields[0][0]] !== fields[0][1]) return
+    return { ...item, collectionAddress: address, surfaceInput: { ...opened.input, ...item.surfaceInput } }
+  }
+}
 
 /**
  * Build collection sections from the membership rows + the catalog items the
@@ -47,8 +81,9 @@ export function buildCollectionSections(
     ? collections
     : collections.filter((collection) => collection.id === view.mode)
 
+  const lookup = memberLookup(catalogById)
   const sections = visible.map((collection) =>
-    buildOneSection(collection, catalogById, view, new Set([collection.id]), allowEditing),
+    buildOneSection(collection, catalogById, lookup, view, new Set([collection.id]), allowEditing),
   )
   // A collection whose every member left the catalog is not an empty list, it
   // is a heading for nothing. The member join above already skips a surface
@@ -106,6 +141,7 @@ const SPACE_ITEM: NavItemData = { id: SPACE_ROW_ID, label: SPACE_ROW_WORDS.label
 function buildOneSection(
   collection: SurfaceCollection,
   catalogById: ReadonlyMap<string, NavItemData>,
+  lookup: ReturnType<typeof memberLookup>,
   view: CollectionViewState,
   visited: ReadonlySet<string>,
   allowEditing: boolean,
@@ -122,18 +158,18 @@ function buildOneSection(
       const child = member.childCollection
       if (!child || visited.has(child.id)) continue // unresolved ref or cycle → skipped
       subsections.push(
-        buildOneSection(child, catalogById, view, new Set(visited).add(child.id), allowEditing),
+        buildOneSection(child, catalogById, lookup, view, new Set(visited).add(child.id), allowEditing),
       )
       continue
     }
     // An empty space is the sidebar's own row: it needs no screen in the catalog (read-data/space-row.ts).
-    const catalogItem = isSpaceRow(member.surfaceId) ? SPACE_ITEM : catalogById.get(member.surfaceId)
+    const catalogItem = isSpaceRow(member.surfaceId) ? SPACE_ITEM : lookup(member.surfaceId)
     if (!catalogItem) continue // unresolvable ref → skipped, never fabricated
     items.push({
       ...catalogItem,
       // Unique per-section id so the same surface in N lists renders N rows.
       id: `${collection.id}:${member.memberId}`,
-      surfaceId: member.surfaceId,
+      surfaceId: catalogItem.collectionAddress ? catalogItem.id : member.surfaceId,
       // A row's list membership is what the remove action and a drag between
       // lists act on. A list its reader cannot edit carries none, so neither is
       // offered: in a shared list, one reader removing a row removes it for all.

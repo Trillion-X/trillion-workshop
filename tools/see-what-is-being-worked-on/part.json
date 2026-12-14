@@ -1,4 +1,5 @@
 {
+  "public": ["task-page/show/mount-task-page.tsx"],
   "exports": {
     "join-records": "read-data/join-records.mjs",
     "message-task-canvas": "message-task-canvas.mjs",

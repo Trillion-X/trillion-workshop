@@ -5,7 +5,7 @@
 // same rows, goal and constraints is answered from the cache; a changed row gives a new digest. The database and the
 // writer stand in as stubs.
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -34,7 +34,10 @@ const reads = [];
 const read = async ({ database, sql }) => {
   reads.push(sql);
   const table = sql.match(/FROM "public"\."(\w+)"/)[1];
-  if (sql.startsWith('SELECT count(*)')) return [{ n: tables[table].length, d: JSON.stringify(tables[table]).length.toString() + database }];
+  if (sql.startsWith('SELECT count(*)')) return sql.split(/\s+UNION ALL\s+/).map((query, ordinal) => {
+    const name = query.match(/FROM "public"\."(\w+)"/)[1];
+    return { ordinal, n: tables[name].length, d: JSON.stringify(tables[name]).length.toString() + database };
+  }).reverse();
   const [, limit, offset] = sql.match(/LIMIT (\d+) OFFSET (\d+)/).map(Number);
   return tables[table].slice(offset, offset + limit).map(row => ({ row }));
 };
@@ -47,7 +50,67 @@ const write = async ({ name, user }) => {
   return { techniques: [], pairs: [], lines: [], ruled_out: [] };
 };
 const sources = [{ database: 'owner_db', schema: 'public', table: 'techniques' }, { database: 'owner_db', table: 'notes' }];
+test('warm reads check each database and computer once, preserving source order', async () => {
+  const requests = [];
+  const input = { list_only: true, cache_folder: path.join(folder, 'groups'),
+    sources: [...sources, { ...sources[1], computer: 'other (remote)' }, { ...sources[1], database: 'second' }] };
+  const reader = async request => { requests.push(request); return read(request); };
+  const cold = await crossTheLibrary(input, { read: reader });
+  requests.length = 0;
+  const warm = await crossTheLibrary(input, { read: reader });
+  reads.length = 0;
+  assert.deepEqual(warm, cold);
+  assert.deepEqual(requests.map(r => [r.database, r.pin]).sort(), [['owner_db', null], ['owner_db', 'other'], ['second', null]].sort());
+  assert.ok(requests.every(r => !r.sql.includes('LIMIT')));
+});
 const goals = [{ id: 'whole', goal: 'a short lesson video' }, { id: 'opening', goal: 'the first seconds of a short lesson video' }];
+
+test('missing, duplicate and malformed versions stop the batch before paging', async () => {
+  const input = { sources, list_only: true, cache_folder: path.join(folder, 'bad-versions') };
+  const one = { ordinal: 0, n: 0, d: 'empty' };
+  for (const response of [[], [one], [one, one], [one, { ...one, ordinal: 1, n: null }],
+    [one, { ...one, ordinal: 2 }], [one, { ...one, ordinal: 1, d: '' }]]) {
+    await assert.rejects(crossTheLibrary(input, { read: async () => response }), /source version/);
+  }
+  assert.deepEqual(readdirSync(input.cache_folder), []);
+  await assert.rejects(readRows({ database: 'd', sql: 'SELECT 1' }, async () => ({})), /missing SQL rows/);
+});
+
+test('interrupted, incomplete and changing page reads never seed a hit', async () => {
+  const cacheFolder = mkdtempSync(path.join(folder, 'partial-'));
+  for (const mode of ['lost', 'short', 'changed']) {
+    let checked = false;
+    const reader = async ({ sql }) => {
+      if (sql.includes('LIMIT')) {
+        if (mode === 'lost') throw new Error('offline');
+        return mode === 'short' ? [] : [{ row: { id: 'a' } }];
+      }
+      const d = checked ? 'after' : 'before';
+      checked = true;
+      return [{ ordinal: 0, n: '1', d }];
+    };
+    await assert.rejects(sourceRows(sources[0], { cacheFolder, read: reader }), /offline|incomplete|changed/);
+    assert.deepEqual(readdirSync(cacheFolder), []);
+  }
+});
+
+test('a damaged cache is rebuilt and cannot replace a disconnected authority', async () => {
+  const cacheFolder = mkdtempSync(path.join(folder, 'damaged-'));
+  const load = (read, source = sources[1]) => sourceRows(source, { cacheFolder, read });
+  const reader = async request => {
+    if (request.sql.includes('LIMIT')) return [{ row: { id: request.pin ?? 'local' } }];
+    return [{ ordinal: 0, n: 1, d: 'stable' }];
+  };
+  const first = await load(reader);
+  const file = path.join(cacheFolder, readdirSync(cacheFolder)[0]);
+  for (const bad of ['{', '{"rows":[]}', '{"rows":[{"id":"wrong"}],"check":"stale"}']) {
+    writeFileSync(file, bad);
+    assert.deepEqual(await load(reader), first);
+  }
+  await assert.rejects(load(async () => { throw new Error('offline'); }), /offline/);
+  assert.deepEqual(await load(reader, { ...sources[1], computer: 'second' }), [{ id: 'second' }]);
+  assert.deepEqual(await load(reader), first);
+});
 
 test('every row is crossed or listed as not crossed, and the same library and goal cross once', async () => {
   const cacheFolder = path.join(folder, 'cache');
@@ -97,7 +160,7 @@ test('describe gives fields only to the rows that lack them, writes them onto th
     { id: 'b', name: 'no fields', description: 'shows the end first' }] } };
   const writesDone = [];
   const ownRead = async ({ sql }) => {
-    if (sql.startsWith('SELECT count(*)')) return [{ n: 2, d: 'own' }];
+    if (sql.startsWith('SELECT count(*)')) return [{ ordinal: 0, n: 2, d: 'own' }];
     if (sql.includes('information_schema')) return [{ c: 'id', t: 'text' }, { c: 'mechanism', t: 'jsonb' }, { c: 'operates_on', t: 'ARRAY' }];
     const [, limit, offset] = sql.match(/LIMIT (\d+) OFFSET (\d+)/).map(Number);
     return own.owner_db.techniques.slice(offset, offset + limit).map(row => ({ row }));
@@ -137,7 +200,7 @@ test('a description is made once per change: a row whose stamp matches its words
   assert.equal(crossingRow(rows[2], { database: 'owner_db', table: 'techniques' }).stale, true);
   const writesDone = [], asked = [];
   const ownRead = async ({ sql }) => {
-    if (sql.startsWith('SELECT count(*)')) return [{ n: 3, d: 'stamps' }];
+    if (sql.startsWith('SELECT count(*)')) return [{ ordinal: 0, n: 3, d: 'stamps' }];
     if (sql.includes('information_schema')) return [{ c: 'id', t: 'text' }, { c: 'mechanism', t: 'jsonb' }, { c: 'operates_on', t: 'jsonb' }, { c: 'needs', t: 'jsonb' }, { c: 'produces', t: 'jsonb' }, { c: 'from_medium', t: 'jsonb' }, { c: 'crossing_stamp', t: 'jsonb' }];
     const [, limit, offset] = sql.match(/LIMIT (\d+) OFFSET (\d+)/).map(Number);
     return rows.slice(offset, offset + limit).map(row => ({ row }));

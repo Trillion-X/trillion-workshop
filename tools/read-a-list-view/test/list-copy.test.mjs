@@ -152,3 +152,70 @@ test('a paths run settles only the named document', async () => {
     assert.equal(b.row('rye.md')['note.description'], 'Rye loaf.');
   } finally { await b.done(); }
 });
+
+import { spawnSync } from 'node:child_process';
+import { utimes } from 'node:fs/promises';
+import { NAMES, storeAfter } from './support/stored.mjs';
+import { seeIfMyCopiesAreInStep } from '../../compare-each-device-copy-with-the-store-and-settle-conflicts/do-work/copies.mjs';
+
+// Each run starts with only the handed records and the actual folder, no shared memory or server.
+function restart(stored, dry_run = false) {
+  const run = spawnSync(process.execPath, ['--input-type=module', '-e', `
+    import { refreshRowSources } from './read-data/list-view.mjs';
+    import { readFileSync } from 'node:fs';
+    const answer = await refreshRowSources(JSON.parse(readFileSync(0, 'utf8')), {});
+    console.log(JSON.stringify(answer));
+  `], { cwd: new URL('../', import.meta.url), input: JSON.stringify({ names: NAMES, list: 'notes', stored, dry_run }), encoding: 'utf8' });
+  assert.equal(run.status, 0, run.stderr);
+  return JSON.parse(run.stdout);
+}
+
+for (const bytes of [8, 9200]) test(`a later list edit cannot erase ${bytes} disconnected bytes before durable readback`, async () => {
+  const b = await bakery({ 'rye.md': 'base\n' });
+  try {
+    await b.sync();
+    const id = recordOf('rye.md');
+    const local = 'x'.repeat(bytes);
+    const edit = async text => {
+      const path = join(b.root, 'rye.md');
+      await writeFile(path, text);
+      await utimes(path, 1700000000, 1700000000);
+    };
+    await edit(local);
+    b.store.tick();
+    b.store.write(id, TYPE, { ...b.row('rye.md'), 'document.text': 'later\n' });
+    const stored = b.store.stored();
+    assert.deepEqual(restart(stored, true).keep, []);
+    const unknown = structuredClone(stored);
+    unknown.history[id][0].at = 'not a time';
+    assert.deepEqual(restart(unknown).keep, []);
+    const lost = restart(stored);
+    assert.equal(await b.file('rye.md'), local, 'no write has been acknowledged');
+    assert.ok(lost.keep.length);
+    const retry = restart(stored);
+    assert.deepEqual(retry.keep, lost.keep);
+    if (bytes > 4000) {
+      assert.ok(lost.keep.length > 1);
+      const partial = storeAfter(stored.records, lost.keep.slice(1));
+      assert.deepEqual(restart({ ...stored, records: partial }).keep, lost.keep.slice(0, 1));
+      assert.equal(await b.file('rye.md'), local);
+    }
+    stored.records = storeAfter(stored.records, retry.keep);
+    assert.throws(() => storeAfter(stored.records, lost.keep), { code: 'expected_mismatch' });
+    const read = () => seeIfMyCopiesAreInStep({ thing_type: TYPE, records: stored.records }).versions;
+    const recovered = () => read().map(v => v.sides.at(-1).value).sort((a,b) => a['document.part'] - b['document.part'])
+      .map(value => value['document.text']).join('');
+    assert.equal(recovered(), local);
+    const more = local + '!';
+    await edit(more);
+    const changed = restart(stored);
+    assert.equal(await b.file('rye.md'), more, 'the last receipt cannot cover a new edit');
+    stored.records = storeAfter(stored.records, changed.keep);
+    assert.equal(recovered(), more);
+    const finish = restart(stored);
+    assert.equal(await b.file('rye.md'), 'later\n');
+    stored.records = storeAfter(stored.records, finish.keep);
+    assert.deepEqual(restart(stored).keep, []);
+    assert.equal(recovered(), more);
+  } finally { await b.done(); }
+});

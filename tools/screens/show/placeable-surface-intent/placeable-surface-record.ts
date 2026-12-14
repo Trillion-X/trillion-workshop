@@ -527,6 +527,14 @@ export function surfaceOfferedToViewer(
   return required.some((ref) => held.has(ref));
 }
 
+/** Check an owner declaration before projecting it into a tab or a navigation row.
+ * An explicit audience remains mandatory even when the row also names access refs. */
+export function declaredSurfaceOffered(payload: Record<string, unknown>, held: readonly string[]): boolean {
+  if ('audience' in payload && !held.includes('audience:' + String(payload.audience))) return false;
+  const { audience: _audience, ...requirements } = payload;
+  return surfaceOfferedToViewer({ requiredAccessRefs: readRequiredAccessRefs(requirements) }, held);
+}
+
 /** Keep only the surfaces offerable to a viewer holding `heldAccessRefs`
  *  (`undefined` held-refs → unrestricted, catalog returned unchanged). */
 export function offerableSurfaces<T extends Pick<PlaceableSurfaceRecord, 'requiredAccessRefs'>>(

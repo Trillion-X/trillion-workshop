@@ -11,8 +11,8 @@ const providers = JSON.parse(read('../../read-and-write-mail/read-data/mail-prov
 const words = providers.flatMap(row => [row.id, row.label, row.connection_vendor, ...row.hosts, 'Google account']).filter(Boolean).map(word => word.toLowerCase());
 const wire = ['payload.parts', 'labelIds', 'sendAs', 'internalDate', 'gmailRawMessage', 'base64url', 'metadataHeaders'];
 const screens = [
-  '../web/src/workspace/mail-message.ts', '../web/src/workspace/mail-accounts.ts', '../web/src/workspace/mail-settings.tsx', '../web/src/workspace/mail-settings.json',
-  '../web/src/workspace/sharing-sheet.tsx', '../web/src/workspace/note-share.json',
+  '../web/src/workspace/mail-message.ts', '../../read-and-write-mail/show/workspace/mail-accounts.ts', '../web/src/workspace/mail-settings.tsx', '../web/src/workspace/mail-settings.json',
+  '../../open-the-sharing-sheet-for-a-record-preview-the-copy/web/src/workspace/sharing-sheet.tsx', '../../open-the-sharing-sheet-for-a-record-preview-the-copy/web/src/workspace/note-share.json',
   '../../calendar/web/src/workspace/email-screen.tsx', '../../calendar/web/src/workspace/mail-action-bar.tsx', '../../calendar/web/src/workspace/mail-actions.json',
 ];
 

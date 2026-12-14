@@ -80,6 +80,17 @@ function laterCell(a, b, tie) {
 /** Removed first, then the lower value text: the rule every copy runs for one stamp on two values. */
 export const tieByContent = (a, b) => text(b) < text(a);
 
+// A whole write may arrive separately from the field edits that followed
+// it. With the same whole-write stamp, a field still at that floor is the
+// baseline of the other side's edit. Missing fields count as absent at
+// creation. A later unset has its own stamp. Two edits remain contenders.
+export function isSharedBaseline(a, b, field) {
+  if (!a.floor || a.floor !== b.floor || a.kind !== 'whole' || b.kind !== 'whole') return false;
+  const left = a.fields.get(field)?.stamp ?? a.floor;
+  const right = b.fields.get(field)?.stamp ?? b.floor;
+  return (left === a.floor && right > b.floor) || (right === b.floor && left > a.floor);
+}
+
 /** The join of two states. */
 export function merge(a, b, tie = tieByContent) {
   const floor = later(a.floor, b.floor);

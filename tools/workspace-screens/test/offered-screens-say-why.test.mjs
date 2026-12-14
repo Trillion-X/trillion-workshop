@@ -4,11 +4,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const source = name => readFileSync(new URL(`../web/src/workspace/${name}`, import.meta.url), 'utf8');
-const toolScreen = source('tool-screen.tsx');
-const partsScreen = source('parts-screen.tsx');
-const failure = source('failure.ts');
-const words = JSON.parse(source('failure-words.json'));
+const source = name => readFileSync(new URL(`../../${name}`, import.meta.url), 'utf8');
+const toolScreen = source('screens/web/src/workspace/tool-screen.tsx');
+const partsScreen = source('screens/web/src/workspace/parts-screen.tsx');
+const failure = source('say-why-a-call-failed/show/workspace/failure.ts');
+const words = JSON.parse(source('say-why-a-call-failed/show/workspace/failure-words.json'));
 
 test('an offered row opens through showOffered, and a throw while it opens is said with Try again', () => {
   assert.ok(toolScreen.includes('if (own?.screen) return showOffered(element, own, own.screen, props, screens);'));

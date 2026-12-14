@@ -378,6 +378,39 @@ test('ancestry is read from the Workshop repository, fetching once a commit it d
   assert.equal(await isAncestor('f'.repeat(40), third), null);
 });
 
+test('a verified local main supplies exact archives offline despite edits, replacements and a busy cache', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'archive offline '));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const source = join(root, 'source'), cache = join(root, 'cache'), repository = 'file://' + join(root, 'offline');
+  const git = (...args) => execFileSync('git', ['-C', source, '-c', 'user.name=Example', '-c', 'user.email=test@example.test', ...args]);
+  execFileSync('git', ['init', '-q', source]);
+  git('remote', 'add', 'origin', repository);
+  const commit = text => {
+    writeFileSync(join(source, 'file'), text);
+    git('add', 'file');
+    git('commit', '-qm', text);
+    return git('rev-parse', 'HEAD').toString().trim();
+  };
+  const first = commit('first'), second = commit('second');
+  git('update-ref', 'refs/remotes/origin/main', second);
+  const expected = git('archive', first);
+  const privateCommit = commit('unpublished');
+  git('replace', first, privateCommit);
+  writeFileSync(join(source, 'file'), 'uncommitted');
+  const bare = join(cache, 'workshop-commits-' + createHash('sha256').update(repository).digest('hex').slice(0, 24));
+  mkdirSync(bare, { recursive: true });
+  git('init', '--quiet', '--bare', bare);
+  const lock = join(bare, 'shallow.lock');
+  writeFileSync(lock, 'busy');
+  const read = id => archiveOfCommit(cache, id, repository, source);
+  for (const result of await Promise.all([read(first), read(first)])) assert.deepEqual(result, expected);
+  await assert.rejects(read('HEAD'), /commit/);
+  await assert.rejects(read(privateCommit), /main/);
+  git('remote', 'set-url', 'origin', 'file:///unrelated');
+  await assert.rejects(read(second), /origin/);
+  assert.equal(readFileSync(lock, 'utf8'), 'busy');
+});
+
 test('archive reads wait when another Git fetch holds the shared shallow metadata lock', async t => {
   const root = mkdtempSync(join(tmpdir(), 'apply-row-archive-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -697,6 +730,7 @@ test('a link target may name {home}, this computer\'s home, as the folder may', 
 test('the row store writes only a row still as it was read, and answers what the database holds', async () => {
   const stored = row(), calls = [];
   let version = 41;
+  let sameRuns = true;
   const fields = ['address', 'os', 'arch', 'libc', 'what_this_is', 'runs', 'version'];
   const current = () => [stored.address, stored.os, stored.arch, null, stored._what, JSON.stringify(stored.runs), String(version)];
   const sql = async (statement, params) => {
@@ -704,7 +738,8 @@ test('the row store writes only a row still as it was read, and answers what the
     if (statement.startsWith('select')) return { columns: ['name', ...fields, 'site'], rows: [['example-box', ...current(), null]] };
     assert.match(statement, /xmin::text = \$14/);
     if (!params.slice(7).every((value, i) => value === current()[i])) return { columns: fields, rows: [] };
-    return { columns: fields, rows: [[...params.slice(1, 7), String(++version)]] };
+    assert.ok(statement.includes('runs::text = $7::json::text as runs_equal'));
+    return { columns: [...fields.slice(0, 5), 'runs_equal', 'version'], rows: [[...params.slice(1, 6), sameRuns, String(++version)]] };
   };
   const store = sqlRowStore(sql);
   const { computer, rowVersion } = await store.read('example-box');
@@ -718,6 +753,26 @@ test('the row store writes only a row still as it was read, and answers what the
   stored.address = '192.0.2.8';
   await assert.rejects(store.write('example-box', computer), /changed since it was read/);
   assert.deepEqual(calls, ['select', 'update', 'update', 'update', 'select', 'update']);
+  sameRuns = false;
+  await store.read('example-box');
+  assert.deepEqual(await store.write('example-box', computer), { read_back_equal: false });
+});
+
+test('large rows read one version in bounded parts, including non-BMP characters', async () => {
+  const runs = { text: '🍎'.repeat(270000) };
+  const chars = Array.from(JSON.stringify(runs));
+  let changed = false;
+  const store = sqlRowStore(async (statement, [name, arg, start, size]) => {
+    if (!start) return { rows: [{ name, runs: chars.slice(0, arg).join(''), characters: chars.length, version: '42' }] };
+    assert.ok(statement.includes('xmin::text = $2'));
+    assert.ok(statement.includes('from $3::integer for $4::integer'));
+    assert.equal(arg, '42');
+    assert.equal(start, 262145);
+    return { rows: changed ? [] : [{ chunk: chars.slice(start - 1, start - 1 + size).join('') }] };
+  });
+  assert.deepEqual((await store.read('example-box')).computer.runs, runs);
+  changed = true;
+  await assert.rejects(store.read('example-box'), /changed during the read/);
 });
 
 test('a run folder is named by its real path, so a program unpacked in it sees its argv equal to its own module path', () => {

@@ -1,0 +1,59 @@
+{
+  "start_here": "Ask your AI to check the final reviewed script against template.json and filled-training.json in the granted reference-template-fixtures folder before filming or voicing it.",
+  "lists": [],
+  "no_lists_because": "This check reads supplied files and returns a verdict; it does not create or edit any list.",
+  "workflows": [],
+  "tools": [
+    "tool:check-a-script-keeps-its-word-template"
+  ],
+  "instructions": [
+    "1. Run test/make-completion-fixtures.mjs with an output folder for the owned example, or prepare your selected template, sourced filled piece, and their current Files identities.",
+    "2. Grant the folder containing the evidence and call tool:check-a-script-keeps-its-word-template with the selected format, original reference request, script and current word review.",
+    "3. Read passed and problems. Resolve missing or changed evidence and rerun on the final words; no writer-provided exception reason can convert an unverified change into a pass.",
+    "4. For a reference used only for presentation or inspiration, use the existing pinned scope contract tied to the exact request and source. Its result establishes wording applicability, not that visual production is complete."
+  ],
+  "worked_examples": [
+    {
+      "title": "A sourced slot preserves every fixed word",
+      "ask": "Check the synthetic script before voicing it, keeping the literal u and changing only the named activity.",
+      "mcp": {
+        "server": "Trillion",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:check-a-script-keeps-its-word-template",
+            "input": {
+              "computer": {
+                "read-a-folder": {
+                  "folder": "{grant:read-a-folder}"
+                }
+              },
+              "format": {
+                "word_template": "owned-fixture-reference"
+              },
+              "script": {
+                "beats": [
+                  {
+                    "id": "one",
+                    "words": "Bring that spark back in u after training."
+                  }
+                ],
+                "word_template_evidence": {
+                  "folder": "{grant:read-a-folder}",
+                  "template_file": "template.json",
+                  "template_identity": "1f:76de1394122e76377baa295754a8ddaa723a1592f3834e85216abc6757987c2c",
+                  "filled_piece_file": "filled-training.json",
+                  "filled_piece_identity": "1f:f085bc082f6ea1c3018e4bc352a3999ec7c7f339d92b3f1d11f3f026b9afd0c9"
+                }
+              }
+            }
+          },
+          "request_key": "owned-template-example"
+        }
+      },
+      "given": "The source line says training. The saved template fixes the surrounding words, including u, and the filled piece supplies that one sourced activity slot.",
+      "hands_back": "The native command returned passed: true, applicable: true, checked_dimensions: [\"speech.word\"], and keep_preserved_pct: 100. Replacing the fixed u with you during review returned passed: false."
+    }
+  ]
+}

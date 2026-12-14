@@ -80,7 +80,7 @@ It runs twice in a build: on the plan's own graphics right after `lay_out` (befo
 
 ## The face reader
 
-Given picture files after its argv, it prints one line per file in order: `<name> eyes <open> ... mouth <open> box <x> <y> <w> <h>` (openness as height/width ratios, the box in pixels from the top left), or a line without `eyes` when there is no face. Held frames take open eyes and a closed mouth; graphics keep clear of the box. Apple Vision's face landmarks give these numbers on a Mac.
+Given picture files after its argv, it prints one line per file in order: `<name> eyes <open> ... mouth <open> box <x> <y> <w> <h>` (openness as height/width ratios, the box in pixels from the top left), or a line without `eyes` when there is no face. Held frames take open eyes and a closed mouth; graphics keep clear of the box. Apple Vision's face landmarks give these numbers on a Mac: `do-work/read_faces.swift` is that reader, run from this folder with nothing to install (`"face_reader": {"argv": ["/usr/bin/swift", {"workshop": "tools/assemble-a-plan-into-a-cut/do-work/read_faces.swift"}]}`); it prints `<name> no face` for a picture with none and `<name> unreadable` for one it cannot open. Tests: `test/test_read_faces.py` (its real-face case reads the picture `READ_FACES_REAL_FRAME` names, so no person's picture is kept here).
 
 ## Devices
 
@@ -110,6 +110,7 @@ A plan that needs a device the request's `devices` (or the row it extends) does 
 | `read-data/spans.py` | A recorded span's key, the media file a clip names and its words: the one lookup the cutter and tool:check-a-rendered-video's plan check share (that row packs this file), so the check cuts what the render cuts. |
 | `read-data/timing.py` | Edge room, word times, caption chunks, event times. |
 | `read-data/cut-rules.json` | The default numbers (editing and online-video norms). |
+| `read-data/overlay-renderer-motion-graphics.json` | The `overlay_renderer` row for `tools/render-a-motion-graphics-overlay` (its `stdin_json` road): spec templates, where it reads and writes, time and id fields. A request names it with `{"read_json": {"workshop": "tools/assemble-a-plan-into-a-cut/read-data/overlay-renderer-motion-graphics.json"}}` or lays it over its own with `extends`, then gives its own look as `stdin_json.settings_record` and, for a tall frame, each spec's `safe_zone`. Its test (`test/test_motion_graphics_renderer_row.py`) runs the real renderer on the made-up example look: a drawn path (the `arrow` event) and the `pill` that labels it a drawing reach a transparent still. |
 | `test/` | `run_tests.py` over `test_assemble.py`, `test_room_fill.py` (room is never looped) and the isolated ffprobe behavior tests in `test_media_probe.py`, on recordings drawn by ffmpeg with stand-in renderer, face reader, checker and speaker (`fixtures/`). |
 
 ## How to run it

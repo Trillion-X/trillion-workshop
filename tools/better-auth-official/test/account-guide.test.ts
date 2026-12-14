@@ -16,6 +16,7 @@ const BASE: AccountGuideInput = {
   user: { name: 'Sam', email: 'sam@example.com', emailVerified: true, twoFactorEnabled: false },
   accounts: [{ providerId: 'google' }],
   passkeys: [],
+  keys: [],
   sessions: [
     { token: 'tok-other', userAgent: IPHONE, updatedAt: '2026-11-20T12:00:00Z' },
     { token: 'tok-mine', userAgent: MAC_CHROME, updatedAt: '2026-11-24T12:00:00Z' },
@@ -63,7 +64,7 @@ test('this device first and marked, the others by last use each with Sign out, a
   const rows = part?.rows ?? [];
   assert.deepEqual(rows.map(row => row.title), ['Chrome on Mac', 'Safari on iPhone', S.unknown_device]);
   assert.deepEqual(rows[0].status, { label: S.this_device, tone: 'good' });
-  assert.equal(rows[0].actions?.[0].href, '/sign-out');
+  assert.equal(rows[0].actions, undefined);
   assert.deepEqual(rows[1].actions?.[0].send, { path: ACCOUNT_ACTIONS.endSession, body: { token: 'tok-other' } });
   assert.equal(part?.actions?.[0].send?.path, ACCOUNT_ACTIONS.endOtherSessions);
   assert.ok(!JSON.stringify(rows.map(row => ({ ...row, actions: undefined }))).includes('tok-'), 'a token is never drawn');
@@ -80,14 +81,32 @@ test('a sign-in too old to list sessions says how to see them, and comes back he
 });
 
 test('delete asks in place; with a password it opens a secret box and sends it', () => {
-  const plain = section(BASE, 'delete');
+  const part = section(BASE, 'delete');
+  const plain = part?.rows?.[0];
+  assert.deepEqual(plain?.fields, [{ name: 'confirm_email', label: S.confirm_email }]);
   assert.equal(plain?.actions?.[0].tone, 'danger');
   assert.equal(plain?.actions?.[0].send?.path, ACCOUNT_ACTIONS.deleteAccount);
-  assert.ok(plain?.actions?.[0].send?.confirm);
+  assert.ok(plain?.actions?.[0].send?.confirm?.includes(BASE.user.email));
+  assert.ok(part?.body?.includes(BASE.user.email));
+  for (const sessions of ['not-fresh', 'failed', []] as const) {
+    const profile = section({ ...BASE, sessions: typeof sessions === 'string' ? sessions : [] }, 'profile');
+    assert.deepEqual(profile?.actions?.[0].send, { path: ACCOUNT_ACTIONS.signOut });
+    assert.equal(profile?.actions?.[0].href, undefined);
+  }
   const withPassword = section({ ...BASE, accounts: [{ providerId: 'credential' }] }, 'delete')?.rows?.[0];
-  assert.equal(withPassword?.starts_open, true);
-  assert.deepEqual(withPassword?.fields, [{ name: 'password', label: W.account_password, secret: true }]);
+  assert.ok(!withPassword?.starts_open);
+  assert.deepEqual(withPassword?.fields, [{ name: 'confirm_email', label: S.confirm_email }, { name: 'password', label: W.account_password, secret: true }]);
   assert.equal(withPassword?.actions?.[0].send?.with_fields, true);
+});
+
+test('key management is available even if listing devices needs a fresh session', () => {
+  const part = section({ ...BASE, sessions: 'not-fresh', keys: [{ id: 'one', name: 'Laptop' }] }, 'keys');
+  const row = part?.rows?.[0];
+  assert.equal(row?.title, 'Laptop');
+  assert.equal(row?.actions?.[0].send?.path, ACCOUNT_ACTIONS.turnOffKey);
+  assert.deepEqual(row?.actions?.[0].send?.body, { keyId: 'one' });
+  assert.ok(row?.actions?.[0].send?.confirm?.includes('Laptop'));
+  assert.equal(section({ ...BASE, keys: null }, 'keys')?.note, S.failed);
 });
 
 test('a refused change is said under its own part only', () => {

@@ -17,7 +17,8 @@
         "kind": "module",
         "module": {
           "package": "show-the-persons-spaces-on-the-signed-in-page-answer",
-          "entry": "show/spaces-mount.tsx"
+          "entry": "show/spaces-mount.tsx",
+          "requires": ["/work/api/spaces"]
         },
         "icon": "Compass",
         "surface": {
@@ -210,7 +211,8 @@
         "kind": "module",
         "module": {
           "package": "show-the-persons-spaces-on-the-signed-in-page-answer",
-          "entry": "show/space-mount.tsx"
+          "entry": "show/space-mount.tsx",
+          "requires": ["/work/api/spaces"]
         },
         "icon": "Compass",
         "surface": {

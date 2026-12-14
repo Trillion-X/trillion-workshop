@@ -60,7 +60,7 @@ const madePages = async site => {
 };
 
 /** A route's text filled from the site's fields; each pool the site names (`pools`) is the field `<pool>_proxy`. */
-const routeText = (texts, path, site) => fill(texts.get(path), { ...site, ...poolFields(site) }, `caddy route ${path}`);
+const routeText = (texts, path, site) => fill(texts.get(path), { signed_in_program_prefix: '', ...site, ...poolFields(site) }, `caddy route ${path}`);
 
 // A pool (pools: { <name>: { listen, health_uri, health_interval, try_duration, lines? } }) is every slot of one program:
 // Caddy sends each call to the first that answers its health page, so a slot that is stopping (its health page answers 503
