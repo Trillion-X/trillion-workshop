@@ -262,7 +262,7 @@ function followHeads({ main, head, read, preview, commit, availability, landed }
 // One comment keeps the target the person was viewing when they began it. A newer head may arrive while they type; it
 // never changes that target. Once a send has an unknown result, its words and client id are kept together for the retry.
 // The server checks that an existing id means the same payload before acknowledging it. A lost response is not a refusal.
-async function enableComments({ main, piece, ref, version }) {
+async function enableComments({ main, piece, ref, version, onKept = () => {} }) {
   const comment = $('comment'), say = $('say'), words = $('words'), form = say.querySelector('form');
   const send = form.querySelector('button[type="submit"]');
   if (!(await fetch('feedback.json').then(answer => answer.json()).catch(() => ({}))).on) return;
@@ -313,6 +313,8 @@ async function enableComments({ main, piece, ref, version }) {
       pending = null; target = null; words.value = ''; words.readOnly = false;
       showing('kept', 'The comment was kept');
       window.__comment = answer;
+      // Refresh the current view from its owner after this exact acknowledgment. A read failure cannot unconfirm the save.
+      Promise.resolve().then(onKept).catch(() => {});
     } catch (error) {
       showing('failed', `The comment has not been confirmed. Retry the same comment: ${error.message}`);
     } finally { sending = false; send.disabled = false; refresh(); }
@@ -543,7 +545,7 @@ async function full() {
 
   // A new head arrives over server-sent events: the page swaps to it and keeps its play position and its play or pause. A final
   // is not a head that moves, and following one would load (and might render) the head, so a final's page does not follow.
-  let comments = null, unmountStages = null;
+  let comments = null, unmountStages = null, makingGeneration = 0;
   const following = followHeads({
     main, head: plan.head,
     read: async () => { const response = await fetch(at('plan.json')); if (!response.ok) throw new Error(String(response.status)); return response.json(); },
@@ -558,7 +560,7 @@ async function full() {
   // Comment: the icon pauses the video and opens the sheet at that second; Send keeps the words as a seed with the piece, the
   // version on the screen and that second. The person is the one the front door signed in, which the server reads itself.
   const say = $('say');
-  comments = await enableComments({ main, piece, ref: named.ref ?? 'main', version: following.version });
+  comments = await enableComments({ main, piece, ref: named.ref ?? 'main', version: following.version, onKept: showMaking });
   const versionChoices = enableVersionChoices({ main, piece, ref: named.ref ?? 'main', version: following.version,
     read: readChoices, beforeNavigate: () => comments?.beforeNavigate() ?? true });
   events?.addEventListener('choices', () => versionChoices.refresh());
@@ -578,15 +580,17 @@ async function full() {
   // The comments made on this version at a second, as marks on the scrub bar; and the stages of the piece's making under the
   // video, drawn by the task page's own mount (window.mountStages, pages/stages.js) over /stages.json.
   async function showMaking() {
+    const mine = ++makingGeneration, head = plan.head, duration = total;
     unmountStages?.();
-    unmountStages = window.mountStages?.($('stages-view'), { dataUrl: at('stages.json', `version=${encodeURIComponent(plan.head)}`), seenKey: `stages-${piece}`, intervalMs: 15000 }) ?? null;
+    unmountStages = window.mountStages?.($('stages-view'), { dataUrl: at('stages.json', `version=${encodeURIComponent(head)}`), seenKey: `stages-${piece}`, intervalMs: 15000 }) ?? null;
     let making;
-    try { making = await (await fetch(at('progress.json', `version=${encodeURIComponent(plan.head)}`))).json(); } catch { return; }
+    try { making = await (await fetch(at('progress.json', `version=${encodeURIComponent(head)}`))).json(); } catch { return; }
+    if (mine !== makingGeneration || head !== plan.head) return;
     if (!Array.isArray(making?.feedback)) return;
-    $('moments').replaceChildren(...making.feedback.filter(item => item.version === plan.head && Number.isFinite(item.seconds) && total > 0).map(item => {
+    $('moments').replaceChildren(...making.feedback.filter(item => item.version === head && Number.isFinite(item.seconds) && duration > 0).map(item => {
       const said = make('span', { className: 'said' });
       said.setAttribute('aria-hidden', 'true');
-      said.style.left = `${Math.min(100, (item.seconds / total) * 100)}%`;
+      said.style.left = `${Math.min(100, (item.seconds / duration) * 100)}%`;
       return said;
     }));
   }
