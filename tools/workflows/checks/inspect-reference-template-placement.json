@@ -1,0 +1,13 @@
+{
+  "steps": [
+    {
+      "id": "inspect-reference-template-placement",
+      "run": [
+        "node",
+        "test-helpers/inspect-reference-template-placement.mjs",
+        "{out}"
+      ],
+      "seconds": 60
+    }
+  ]
+}
