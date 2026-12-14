@@ -92,6 +92,20 @@ function assertRetained(result) {
   assert.match(result.errors.join('\n'), /old copy.*still lives/);
 }
 
+test('an old copy that cannot be read is deferred by default and refused when the caller must prove retirement', (t) => {
+  const state = fixture(t);
+  const unreadable = { ...state.contract, sources: state.contract.sources.map((source) => ({ ...source, repository: 'owner-with-no-checkout' })) };
+  const judge = (extra) => validateReferenceAdaptationContract(unreadable, {
+    readers: gitReaders({ root: state.root, tree: state.activeCommit }), repository: basename(state.root), stage: 'completion',
+    activeTargetPaths: [CORE_PATH], retentionAtLeast: 0.6, oldCopyDaysAtMost: 3, now: NOW_AFTER_DUE, ...extra,
+  });
+  assert.match(judge({}).deferred.join('\n'), /old copy.*has retired is not readable here/);
+  assert.doesNotMatch(judge({}).errors.join('\n'), /cannot be read here/);
+  const refused = judge({ requireReadableOldCopy: true });
+  assert.equal(refused.valid, false);
+  assert.match(refused.errors.join('\n'), /old copy.*cannot be read here: check out owner-with-no-checkout at/);
+});
+
 test('a same-repository candidate retires the source slice atomically while its facade and published original remain', (t) => {
   const state = fixture(t);
   const candidate = commit(state.root, { [OLD_PATH]: FACADE }, 'retire original slice and keep the stable facade');

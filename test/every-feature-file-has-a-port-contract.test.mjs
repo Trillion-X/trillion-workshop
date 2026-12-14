@@ -19,7 +19,7 @@ const top = spawnSync('git', ['-C', root, 'rev-parse', '--show-toplevel'], { enc
 const ownCheckout = top.status === 0 && realpathSync(top.stdout.trim()) === root;
 
 test('every feature file since the rules began is claimed by a valid port contract', { skip: !ownCheckout && 'no history here: the push gate judges this tree' }, () => {
-  const result = judgeRepository({ root, span: { since: true, to: 'HEAD' } });
+  const result = judgeRepository({ root, span: { since: true, to: 'HEAD' }, requireReadableOldCopies: true });
   for (const one of result.judged.filter((judged) => judged.deferred.length)) console.log(`${one.path} deferred: ${one.deferred.join('; ')}`);
   const refused = [...result.errors, ...result.judged.flatMap((one) => one.errors.map((error) => `${one.path} (${one.change}): ${error}`))];
   assert.deepEqual(refused, [], `\n${refused.join('\n')}\n\nPort the older owner (a SOURCE_FIRST_PORT contract whose first commit is the byte copy), or claim NO_PRIOR_OWNER with the search that found none. See tools/check-a-port-against-its-source/README.md.`);

@@ -465,7 +465,10 @@ function checkOldCopy(source, contract, options, errors, deferred, part) {
   }
   const lives = oldCopyLives(source, part, options);
   if (lives === null) {
-    deferred.push(`whether the old copy ${named(source)} has retired is not readable here`);
+    // A caller that must prove retirement (the repository's own test) refuses what it cannot read: a clean checkout holds no
+    // copy of the old owner, and a deferred finding there would let two copies of one job pass for ever.
+    if (options.requireReadableOldCopy) errors.push(`whether the old copy ${named(source)} has retired cannot be read here: check out ${source.repository} at ${source.commit} beside this repository, or this check refuses`);
+    else deferred.push(`whether the old copy ${named(source)} has retired is not readable here`);
     return;
   }
   if (!lives) return;
