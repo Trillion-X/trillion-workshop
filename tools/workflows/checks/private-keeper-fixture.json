@@ -1,0 +1,199 @@
+{
+  "steps": [
+    {
+      "id": "test-the-private-keeper-in-its-registered-clone",
+      "run": [
+        "python3",
+        "-I",
+        "-B",
+        "tools/workflows/test/run-private-keeper-fixture.py",
+        "--out",
+        "{out}",
+        "--commit",
+        "{commit}",
+        "--checkout",
+        "{checkout}"
+      ],
+      "seconds": 1800
+    }
+  ],
+  "private_fixture": {
+    "files_identity": "1f:b3d55d85655bfd97e20db8e89344878650105fc1eb26470f1281dbbc66136047",
+    "gzip_bytes": 160817,
+    "gzip_sha256": "58e65298b6dcd1b94c047811a2b4b4188ec5f01bcd38cceab229c0948d21f1a5",
+    "json_bytes": 753832,
+    "json_sha256": "2d61b97a17289ca8a67dfbd248a7b228a6b5f7d53915afc3017507bea99cb1e0",
+    "bundle_schema": "ws9-helper-source-review-bundle/4",
+    "patch_sha256": "9547ae20a233a0a6b06d68fd05ebbfc06e55e61c89da812c1e47b28aa90447e0",
+    "base_commit": "c0fa55fb5ffed423122913826218ba083cfbc959",
+    "hooks_tree": "3ad0b08558119f926a8914e2b63185f3a186a863",
+    "branch": "master",
+    "actor": "ai:chatgpt-ws9-071dc2705b28",
+    "loader": ".claude/hooks/lib/committed_hooks.py",
+    "loader_sha256": "0b8afbbab522c6e07090ae97f3bfa2d33e5243153d605a6c09af930c7c9de17b",
+    "scratch_owner": ".claude/hooks/reclaim-scratch.py",
+    "test_owner": ".claude/hooks/run-the-tests-beside-their-owner.py",
+    "wait_seconds": 600,
+    "envelope_limit": 220000,
+    "selected": [
+      {
+        "path": ".claude/hooks/lib/keep_a_handed_cut.py",
+        "base_blob": "c8116cad2a5650a91dca13c43d7a55f41cf1e41c",
+        "git_blob": "02fb60b74332853608a3a5d9881ea9432911f3bc",
+        "sha256": "7fbc7f1dffa73ada268b83266cac5de8ae4819954f04f35a1883b324e3b66780",
+        "bytes": 36997
+      },
+      {
+        "path": ".claude/hooks/__tests__/keep-a-handed-cut.test.py",
+        "base_blob": "ae9f49f6325715354d7b210163e2aa36c4578902",
+        "git_blob": "ad0094e36351cfb31d904236d4a3fbd60d966fa3",
+        "sha256": "0bd0384361199fde39c07e1356d0f203d47031de73b7f5bd6436459b3a371b25",
+        "bytes": 26847
+      },
+      {
+        "path": ".claude/hooks/__tests__/keep-handed-cut-workflow-origin.test.py",
+        "base_blob": null,
+        "git_blob": "990fbc51274293ca0105e0a862653a5efd4e9343",
+        "sha256": "4920df64b9e5f23a3e79452001a9efbd5bc882f0bdd21c36447e527c7bb7ec21",
+        "bytes": 9407
+      },
+      {
+        "path": ".claude/hooks/__tests__/keep-handed-cut-committed-entry.test.py",
+        "base_blob": null,
+        "git_blob": "e6dbd9bf858a5facaf24acd1adc5426822028845",
+        "sha256": "13a863cea38c1d12ec8deab1a2798e40b515ec15b3f92f8b7e1e8ccd79e1b0c9",
+        "bytes": 6402
+      },
+      {
+        "path": ".claude/hooks/__tests__/fixtures/keep-handed-cut-workflow-origin.json",
+        "base_blob": null,
+        "git_blob": "b6ac447992a0bb5155ce0049f9ee5fb72dba5eb4",
+        "sha256": "b487cbbb4aa4f78dd1b222d4837b6efc0abeaa264ec7d288b0041d90725d5061",
+        "bytes": 30232
+      }
+    ],
+    "support": [
+      {
+        "path": ".claude/hooks/lib/committed_hooks.py",
+        "git_blob": "24dee457a89bcaa8506cc2485d28d2298e7d34ee",
+        "sha256": "0b8afbbab522c6e07090ae97f3bfa2d33e5243153d605a6c09af930c7c9de17b"
+      },
+      {
+        "path": ".claude/hooks/run-the-tests-beside-their-owner.py",
+        "git_blob": "87ba8fb1ab0c11d5d304ac9afd205c9365eb97a7",
+        "sha256": "9788f56b213e2d4224452e80d7a4117d5c18114ea75a82825852cf983c7458c0"
+      },
+      {
+        "path": ".claude/hooks/after-commit-export-the-committed-hooks.py",
+        "git_blob": "5f72a0a50b98b3f8e6fe78c40dc9dbb924afb80f",
+        "sha256": "a20d240ee4df2a86e13182a7c231eca0ff1c4f890b1bf6ffe063c605a4d56a13"
+      },
+      {
+        "path": ".claude/hooks/lib/keep_first.py",
+        "git_blob": "6598eb128b6cc0743e71bc2e10cb7d82d3f080a2",
+        "sha256": "b57866a5aaa3f04eb1fa4e18154854c56b949a7c5b6e9bd917c98b71ba37fed4"
+      },
+      {
+        "path": ".claude/hooks/lib/made_from.py",
+        "git_blob": "eb226344f089ea4d5bd7a820ef11b59a51b00e47",
+        "sha256": "5330f768bf698eb04e3bfa6a02a3027f44eca9451254fd7e5b0fb126cfa31900"
+      },
+      {
+        "path": ".claude/hooks/lib/agency_database.py",
+        "git_blob": "97d6b4f3555bf071549477ccaea0890207d9646f",
+        "sha256": "9d0567f52c24e34c4c67725b018da2bd889e6aad541bd6ebcc92d1e03cd4861e"
+      },
+      {
+        "path": ".claude/hooks/lib/control_data.py",
+        "git_blob": "d641b0b60e551f6c92493f9f87a79e79a8a604a9",
+        "sha256": "6075adb2daf21c43fe405a69a23b9665807f6a162adc99cb9fbdac5455cdae87"
+      },
+      {
+        "path": ".claude/hooks/lib/trillion_x_tools.py",
+        "git_blob": "f3728c31b36005430fc50acc6051c82f5fbcdfbb",
+        "sha256": "b94eb963bea99d04d6a7b1de3f9a20d4d7a9e0257aa5f828f46d2eea20f6b773"
+      },
+      {
+        "path": ".claude/hooks/__tests__/fixtures/fake-trillion.py",
+        "git_blob": "6c9e71b82b9228beca24b0415436f9ca8eed29d7",
+        "sha256": "d9dd2ce278e133b1addb60bb27473b9ccbcd0cca96d2e61b7991e3eda21d125a"
+      },
+      {
+        "path": ".claude/hooks/__tests__/fixtures/fake-send-files.py",
+        "git_blob": "e079184457a2c0bdce6d307be374696664d845e6",
+        "sha256": "e5fd7918eb700aa4116fc37f2db7eff4108ad1f8f77f6cd607b47c1c02bbca14"
+      },
+      {
+        "path": ".claude/hooks/reclaim-scratch.py",
+        "git_blob": "f0faeee9ee174b1d6d1e39325e547dba102b0d21",
+        "sha256": "7361fc0798ec52775385ce6748e21ecf779f964fae322b4e036508d1dad3c082"
+      },
+      {
+        "path": ".claude/hooks/lib/scratch_ledger.py",
+        "git_blob": "395cf1841721df9acba58edcf810cd7414284361",
+        "sha256": "0f7172fb8ec373dced5cae38ca01357d8ad286d84a56d9007d79a254bedf4fb1"
+      },
+      {
+        "path": ".ai-orchestra/data/scratch-roots.json",
+        "git_blob": "efcab32e47d2cf8876a7e2797c4de0d4d6f05cca",
+        "sha256": "c406a29fd92db65b3e96d2b636d5eabf8d322cbc2712237ef11c9d3cd686c506"
+      },
+      {
+        "path": ".ai-orchestra/data/what-an-agent-may-do.json",
+        "git_blob": "f97dc2886cbb01c8c7a0729d0e3e730e4d8f2713",
+        "sha256": "2fe24d065d900d9e81cd6ca476c22253ea23714b7b5287646159e580d08edf67"
+      },
+      {
+        "path": ".claude/hooks/lib/macos_processes.py",
+        "git_blob": "ed13b0df01ac84f0629439cf7a91321174f86932",
+        "sha256": "386b999740266d06cdf0e43f517a51b92a41a1afa8995ec5be572c8a4c6d1036"
+      }
+    ],
+    "export_owners": [
+      {
+        "path": "lib/committed_hooks.py",
+        "sha256": "0b8afbbab522c6e07090ae97f3bfa2d33e5243153d605a6c09af930c7c9de17b"
+      },
+      {
+        "path": "after-commit-export-the-committed-hooks.py",
+        "sha256": "a20d240ee4df2a86e13182a7c231eca0ff1c4f890b1bf6ffe063c605a4d56a13"
+      },
+      {
+        "path": "reclaim-scratch.py",
+        "sha256": "7361fc0798ec52775385ce6748e21ecf779f964fae322b4e036508d1dad3c082"
+      },
+      {
+        "path": "lib/scratch_ledger.py",
+        "sha256": "0f7172fb8ec373dced5cae38ca01357d8ad286d84a56d9007d79a254bedf4fb1"
+      },
+      {
+        "path": "lib/keep_a_handed_cut.py",
+        "sha256": "8c19ee221c45cf3a9661ab1ffe7ffc4e6743efe0e70e7748c4fcc1b40e4b132d"
+      },
+      {
+        "path": "lib/macos_processes.py",
+        "sha256": "386b999740266d06cdf0e43f517a51b92a41a1afa8995ec5be572c8a4c6d1036"
+      }
+    ],
+    "suites": [
+      {
+        "path": ".claude/hooks/__tests__/keep-a-handed-cut.test.py",
+        "cases": 19
+      },
+      {
+        "path": ".claude/hooks/__tests__/keep-handed-cut-committed-entry.test.py",
+        "cases": 7
+      },
+      {
+        "path": ".claude/hooks/__tests__/keep-handed-cut-workflow-origin.test.py",
+        "cases": 17
+      }
+    ],
+    "total_cases": 43,
+    "executable_fixtures": [
+      ".claude/hooks/__tests__/fixtures/fake-trillion.py",
+      ".claude/hooks/__tests__/fixtures/fake-send-files.py"
+    ],
+    "fixture_execution_setup": "add-owner-execute-in-isolated-clone"
+  }
+}
