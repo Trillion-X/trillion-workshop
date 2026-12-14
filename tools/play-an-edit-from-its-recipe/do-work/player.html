@@ -144,8 +144,12 @@
   #notice,#edit-result{display:block;text-align:center;font-size:13px;margin-bottom:6px}
   #options{max-height:32dvh;overflow:auto}
   #options label,#line-form label{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:10px 0;font-size:14px}
+  #options :is(input,select),#line-form :is(select,input,textarea){min-height:44px;min-width:44px}
   #options input{width:42%;accent-color:var(--accent)}
-  #edit-line{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:16px;width:min(94vw,480px);max-height:86dvh}
+  #edit-line{margin:auto;padding:18px;overflow:auto;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:16px;width:min(92vw,480px);max-height:86dvh}
+  #line-form :is(select,input,textarea),#options :is(input,select){min-width:0;max-width:58%}
+  #options select{font:inherit;color:inherit;background:var(--ground);border-radius:var(--radius-control);padding:0 6px}
+  #line-form label{flex-wrap:wrap}
   #line-form input,#line-form textarea,#depth{font:inherit;font-size:16px;max-width:60%;color:inherit;background:var(--ground);border:1px solid var(--line);border-radius:8px;padding:6px}
   #line-form label:has(textarea){display:block}
   #line-form textarea{width:100%;max-width:none;display:block;margin-top:6px}
@@ -866,7 +870,7 @@ async function prompt() {
   size.oninput=()=>{view.style.setProperty('--reading-size',size.value+'px');localStorage.setItem('reading-size',size.value)};
   rate.oninput=()=>{$('rate-name').textContent=rate.value+' words/min';localStorage.setItem('reading-rate',rate.value)};
   size.oninput(); rate.oninput();
-  $('settings').onclick=()=>{const box=$('options');box.hidden=!box.hidden;$('settings').setAttribute('aria-expanded',String(!box.hidden))};
+  $('settings').addEventListener('click',()=>{const box=$('options');box.hidden=!box.hidden;$('settings').setAttribute('aria-expanded',String(!box.hidden))});
   const caption=(b,text)=>(b.querySelector('[data-caption]')||b).textContent=text;
   function halt(message='Paused'){
     clearTimeout(timer);
@@ -957,9 +961,9 @@ async function prompt() {
       mic.start();
     }catch{halt('Microphone unavailable. Use Play.')}
   }
-  listen.onclick=()=>start('listen');
-  play.onclick=()=>start('pace');
-  $('restart').onclick=()=>{halt('Ready');cursor=0;reading.scrollTop=0;paint(false)};
+  listen.addEventListener('click',()=>start('listen'));
+  play.addEventListener('click',()=>start('pace'));
+  $('restart').addEventListener('click',()=>{halt('Ready');cursor=0;reading.scrollTop=0;paint(false)});
   function edit(s,label,color){
     halt();
     editing=s;
@@ -975,7 +979,7 @@ async function prompt() {
     $('edit-result').textContent='';
     editor.showModal();
   }
-  $('cancel').onclick=()=>editor.close();
+  $('cancel').addEventListener('click',()=>editor.close());
   editor.oncancel=e=>{if(pending)e.preventDefault()};
   $('line-form').onsubmit=async e=>{
     e.preventDefault();
@@ -1073,11 +1077,11 @@ async function prompt() {
   }
   depth.onchange=()=>show();
   const step=delta=>{if(prompts.length&&!pending){at=(at+delta+prompts.length)%prompts.length;show()}};
-  $('prompt-back').onclick=()=>step(-1);$('prompt-next').onclick=()=>step(1);
+  $('prompt-back').addEventListener('click',()=>step(-1));$('prompt-next').addEventListener('click',()=>step(1));
   const flip=on=>{view.dataset.mirrored=String(on);caption(mirror,on?'Unmirror text':'Mirror text');localStorage.setItem('prompt-mirrored',String(on))};
   flip(localStorage.getItem('prompt-mirrored')==='true');
-  mirror.onclick=()=>flip(view.dataset.mirrored!=='true');
-  done.onclick=async()=>{
+  mirror.addEventListener('click',()=>flip(view.dataset.mirrored!=='true'));
+  done.addEventListener('click',async()=>{
     const p=prompts[at];
     if(!p||pending)return;
     halt('Saving…');pending=true;done.dataset.state='busy';caption(done,'Saving…');
@@ -1087,7 +1091,7 @@ async function prompt() {
       prompts.splice(at,1);at=Math.max(0,Math.min(at,prompts.length-1));show();
     }catch{done.dataset.state='failed';caption(done,'Try again');say('Could not mark recorded. Try again.')}
     finally{pending=false}
-  };
+  });
   addEventListener('keydown',e=>{
     if(editor.open||/INPUT|SELECT|BUTTON|TEXTAREA/.test(e.target?.tagName))return;
     if(e.key===' '){e.preventDefault();if(mode)halt();else start('pace')}
