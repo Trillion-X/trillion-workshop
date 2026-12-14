@@ -725,6 +725,23 @@ test('the row store writes only a row still as it was read, and answers what the
   assert.deepEqual(await store.write('example-box', computer), { read_back_equal: false });
 });
 
+test('large rows read one version in bounded parts, including non-BMP characters', async () => {
+  const runs = { text: '🍎'.repeat(270000) };
+  const chars = Array.from(JSON.stringify(runs));
+  let changed = false;
+  const store = sqlRowStore(async (statement, [name, arg, start, size]) => {
+    if (!start) return { rows: [{ name, runs: chars.slice(0, arg).join(''), characters: chars.length, version: '42' }] };
+    assert.ok(statement.includes('xmin::text = $2'));
+    assert.ok(statement.includes('from $3::integer for $4::integer'));
+    assert.equal(arg, '42');
+    assert.equal(start, 262145);
+    return { rows: changed ? [] : [{ chunk: chars.slice(start - 1, start - 1 + size).join('') }] };
+  });
+  assert.deepEqual((await store.read('example-box')).computer.runs, runs);
+  changed = true;
+  await assert.rejects(store.read('example-box'), /changed during the read/);
+});
+
 test('a run folder is named by its real path, so a program unpacked in it sees its argv equal to its own module path', () => {
   const folder = runFolder('example-box');
   assert.equal(folder, realpathSync(folder));

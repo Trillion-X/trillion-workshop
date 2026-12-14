@@ -695,9 +695,19 @@ export function sqlRowStore(sql) {
   return {
     async read(name) {
       // The tuple's inserting transaction identifies its version for the lifetime of this apply.
-      const [row] = objectsOf(await sql(`select name, address, os, arch, libc, what_this_is, runs::text as runs, xmin::text as version,
-        (select value::text from setting where name = 'site') as site from computer where name = $1`, [name]));
+      const span = 262144;
+      const [row] = objectsOf(await sql(`select name, address, os, arch, libc, what_this_is,
+        left(runs::text, $2) as runs, length(runs::text) as characters, xmin::text as version,
+        (select value::text from setting where name = 'site') as site from computer where name = $1`, [name, span]));
       if (!row) throw refused(`no computer row named ${name}`);
+      // Bound each reply on slow links. A concurrent edit invalidates the
+      // whole read, including when only the very last part changed.
+      for (let offset = span; offset < row.characters; offset += span) {
+        const [part] = objectsOf(await sql(`select substring(runs::text from $3::integer for $4::integer) as chunk
+          from computer where name = $1 and xmin::text = $2`, [name, row.version, offset + 1, span]));
+        if (!part || typeof part.chunk !== 'string') throw refused(`the ${name} row changed during the read`);
+        row.runs += part.chunk;
+      }
       readAs.set(name, [...valuesOf(row), row.version]);
       const computer = { _what: row.what_this_is, name: row.name, address: row.address, os: row.os, arch: row.arch, ...(row.libc ? { libc: row.libc } : {}), runs: JSON.parse(row.runs) };
       return { computer, siteSetting: row.site ?? null, rowVersion: row.version };
