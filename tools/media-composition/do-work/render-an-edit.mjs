@@ -17,7 +17,7 @@
  * Output (stdout, JSON, last line): { result: { duration_seconds, width, height, has_audio, bytes, segments } }; a preview adds mbps, preview: true, render_seconds.
  */
 import { execFileSync, spawn } from 'node:child_process';
-import { statSync, realpathSync } from 'node:fs';
+import { statSync, realpathSync, openSync, closeSync, fstatSync, readSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -31,17 +31,133 @@ const PREVIEW_CRF_TIGHTER = 34;
 
 const COMPOSE = join(dirname(fileURLToPath(import.meta.url)), 'video-compose.mjs');
 
-/** The measured facts of a written video file. */
-export function measureVideo(file) {
-  const probed = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration:stream=codec_type,width,height', '-of', 'json', file], { encoding: 'utf8' }));
+const measuredNumber = value => {
+  if (typeof value !== 'number' && typeof value !== 'string') return null;
+  if (typeof value === 'string' && !value.trim()) return null;
+  const number = Number(value);
+  return Number.isFinite(number) && number > 0 ? number : null;
+};
+const measuredText = value => typeof value === 'string' && value && value !== 'unknown' && value !== 'N/A' ? value : null;
+const measuredRate = value => {
+  if (typeof value !== 'string') return measuredNumber(value);
+  const parts = value.split('/');
+  if (parts.length === 1) return measuredNumber(value);
+  if (parts.length !== 2) return null;
+  const numerator = measuredNumber(parts[0]);
+  const denominator = measuredNumber(parts[1]);
+  return numerator !== null && denominator !== null ? measuredNumber(numerator / denominator) : null;
+};
+const CHROMA = {
+  yuv420p: '4:2:0', yuvj420p: '4:2:0', yuv420p10le: '4:2:0', yuv420p10be: '4:2:0',
+  p010le: '4:2:0', p010be: '4:2:0', nv12: '4:2:0',
+  yuv422p: '4:2:2', yuv422p10le: '4:2:2', yuv444p: '4:4:4', yuv444p10le: '4:4:4',
+};
+
+/**
+ * Read only MP4/MOV box headers, following the existing pull_window.py walk_boxes size contract.
+ * This extends the same measurement owner; it never reads mdat payloads, decodes, rewrites or normalizes media.
+ * Only the actual moov/trak/edts/elst path counts as an edit list. Unknown/malformed layouts remain unknown.
+ */
+export function measureMp4Layout(file) {
+  let fd;
+  let headers = 0;
+  let bytesRead = 0;
+  const unknown = error => ({ moov_before_mdat: null, has_edit_lists: null,
+    container_layout_probe: { method: 'mp4-box-headers', complete: false, headers_read: headers,
+      bytes_read: bytesRead, reason: error.code ?? error.message } });
+  try {
+    fd = openSync(file, 'r');
+    const before = fstatSync(fd);
+    if (!before.isFile() || !Number.isSafeInteger(before.size)) throw new Error('A regular file with a safe byte length is required.');
+    const header = (offset, size) => {
+      const buffer = Buffer.alloc(size);
+      if (readSync(fd, buffer, 0, size, offset) !== size) throw new Error('A box header was not read completely.');
+      bytesRead += size;
+      return buffer;
+    };
+    const walk = (start, end, visit) => {
+      for (let offset = start; offset < end;) {
+        // This is a bounded metadata read budget, not a platform media limit.
+        if (++headers > 4096) throw new Error('The bounded box-header read budget was exceeded.');
+        if (end - offset < 8) throw new Error('A box header extends beyond its parent.');
+        const head = header(offset, 8);
+        let size = head.readUInt32BE(0);
+        let headerSize = 8;
+        if (size === 1) {
+          if (end - offset < 16) throw new Error('An extended box header extends beyond its parent.');
+          const large = header(offset + 8, 8).readBigUInt64BE(0);
+          if (large > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error('A box size exceeds the safe byte range.');
+          size = Number(large); headerSize = 16;
+        } else if (size === 0) {
+          if (end !== before.size) throw new Error('An open-ended nested box is not established within this parent.');
+          size = end - offset;
+        }
+        if (size < headerSize || size > end - offset) throw new Error('A box size is outside its parent.');
+        visit({ kind: head.toString('latin1', 4, 8), offset, size, data: offset + headerSize, end: offset + size });
+        offset += size;
+      }
+    };
+    const top = [];
+    walk(0, before.size, box => top.push(box));
+    const movies = top.filter(box => box.kind === 'moov');
+    const media = top.filter(box => box.kind === 'mdat');
+    if (movies.length !== 1 || media.length === 0) throw new Error('Exactly one movie header and an actual media-data box are needed for this layout measurement.');
+    let editLists = 0;
+    const movie = movies[0];
+    walk(movie.data, movie.end, track => {
+      if (track.kind === 'cmov') throw new Error('Compressed movie metadata is not established by this header probe.');
+      if (track.kind !== 'trak') return;
+      walk(track.data, track.end, edits => {
+        if (edits.kind !== 'edts') return;
+        walk(edits.data, edits.end, entry => { if (entry.kind === 'elst') editLists += 1; });
+      });
+    });
+    const after = fstatSync(fd);
+    if (before.size !== after.size || before.mtimeMs !== after.mtimeMs) throw new Error('The file changed while its layout was measured.');
+    const firstMedia = Math.min(...media.map(box => box.offset));
+    return { moov_before_mdat: movie.offset < firstMedia, has_edit_lists: editLists > 0,
+      container_layout_probe: { method: 'mp4-box-headers', complete: true, headers_read: headers,
+        bytes_read: bytesRead, moov_offset: movie.offset, first_mdat_offset: firstMedia, edit_list_count: editLists } };
+  } catch (error) { return unknown(error); }
+  finally { if (fd !== undefined) closeSync(fd); }
+}
+
+/** Facts read from the written bytes. Stream bit_rate is an average, never a peak/VBR or encoder-setting proof. */
+export function factsFromVideoProbe(probed, bytes) {
   const picture = (probed.streams ?? []).find(stream => stream.codec_type === 'video');
+  const sound = (probed.streams ?? []).find(stream => stream.codec_type === 'audio');
+  const duration = measuredNumber(probed.format?.duration);
   return {
-    duration_seconds: Math.round(Number(probed.format?.duration) * 1000) / 1000,
-    width: picture?.width ?? null,
-    height: picture?.height ?? null,
-    has_audio: (probed.streams ?? []).some(stream => stream.codec_type === 'audio'),
-    bytes: statSync(file).size,
+    duration_seconds: duration === null ? null : Math.round(duration * 1000) / 1000,
+    width: measuredNumber(picture?.width),
+    height: measuredNumber(picture?.height),
+    has_audio: Boolean(sound),
+    bytes,
+    fps: measuredRate(picture?.avg_frame_rate),
+    average_frame_rate: measuredText(picture?.avg_frame_rate),
+    video_codec: measuredText(picture?.codec_name),
+    video_profile: measuredText(picture?.profile),
+    video_level: measuredNumber(picture?.level),
+    pixel_format: measuredText(picture?.pix_fmt),
+    chroma_subsampling: CHROMA[picture?.pix_fmt] ?? null,
+    field_order: measuredText(picture?.field_order),
+    video_average_bitrate_bps: measuredNumber(picture?.bit_rate),
+    audio_codec: measuredText(sound?.codec_name),
+    audio_sample_rate_hz: measuredNumber(sound?.sample_rate),
+    audio_channels: measuredNumber(sound?.channels),
+    audio_average_bitrate_bps: measuredNumber(sound?.bit_rate),
+    container_format_name: measuredText(probed.format?.format_name),
+    container_major_brand: measuredText(probed.format?.tags?.major_brand),
+    total_average_bitrate_bps: measuredNumber(probed.format?.bit_rate),
   };
+}
+
+/** The existing ffprobe owner reads metadata only; it does not invent missing GOP, atom-order or peak-rate facts. */
+export function measureVideo(file) {
+  const entries = 'format=duration,format_name,bit_rate:format_tags=major_brand:stream=codec_type,codec_name,profile,level,width,height,avg_frame_rate,pix_fmt,field_order,bit_rate,sample_rate,channels';
+  const probed = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_entries', entries, '-of', 'json', file], { encoding: 'utf8' }));
+  return { ...factsFromVideoProbe(probed, statSync(file).size),
+    ...(probed.format?.format_name?.split(',').includes('mov') ? measureMp4Layout(file) : {}) };
 }
 
 /**

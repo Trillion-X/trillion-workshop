@@ -8,7 +8,9 @@
       "adapter": "youtube",
       "platform_time": true,
       "platform_time_settings": {
-        "visibility": ["public"]
+        "visibility": [
+          "public"
+        ]
       },
       "connection_vendor": "youtube",
       "options": {
@@ -54,7 +56,11 @@
             "setting": "visibility",
             "name": "visibility",
             "needed": true,
-            "allowed_values": ["public", "private", "unlisted"]
+            "allowed_values": [
+              "public",
+              "private",
+              "unlisted"
+            ]
           }
         ],
         "source": {
@@ -239,9 +245,23 @@
             "held": "access_token"
           }
         },
-        "total_at": ["data", 0, "config", "quota_total"],
-        "used_at": ["data", 0, "quota_usage"],
-        "window_seconds_at": ["data", 0, "config", "quota_duration"],
+        "total_at": [
+          "data",
+          0,
+          "config",
+          "quota_total"
+        ],
+        "used_at": [
+          "data",
+          0,
+          "quota_usage"
+        ],
+        "window_seconds_at": [
+          "data",
+          0,
+          "config",
+          "quota_duration"
+        ],
         "source": {
           "kind": "read",
           "from": "GET graph.instagram.com/v23.0/me/content_publishing_limit?fields=config,quota_usage through the Composio relay for a connected account answered quota_total 50, quota_duration 86400, quota_usage 0",
@@ -261,7 +281,145 @@
             ],
             "min_seconds": 3,
             "max_seconds": 900,
-            "max_bytes": 314572800
+            "max_bytes": 314572800,
+            "by_post_format": {
+              "reel": {
+                "min_fps": 23,
+                "max_fps": 60,
+                "max_width": 1920,
+                "allowed_video_codecs": [
+                  "h264",
+                  "hevc"
+                ],
+                "allowed_chroma_subsampling": [
+                  "4:2:0"
+                ],
+                "allowed_field_orders": [
+                  "progressive"
+                ],
+                "max_video_average_bitrate_bps": 25000000,
+                "required_moov_before_mdat": true,
+                "required_has_edit_lists": false,
+                "allowed_audio_codecs": [
+                  "aac"
+                ],
+                "max_audio_sample_rate_hz": 48000,
+                "allowed_audio_channels": [
+                  1,
+                  2
+                ],
+                "media_types": [
+                  "video/mp4",
+                  "video/quicktime"
+                ],
+                "min_seconds": 3,
+                "max_seconds": 900,
+                "min_aspect": 0.01,
+                "max_aspect": 10,
+                "source": {
+                  "url": "https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media",
+                  "read_on": "2026-12-12",
+                  "shared_login_guide": "https://developers.facebook.com/documentation/instagram-platform/content-publishing",
+                  "notes": "Published codec/rate/layout limits; 9:16 remains a recommendation. The source labels file-size limits in MB without an exact byte count, so the existing base byte cap is preserved. No new decimal cap is inferred. Unknown technical requirements remain explicit; the provider must finish processing before publication. These checks do not change approvals or authorize a derivative."
+                },
+                "allowed_audio_presence": [
+                  true,
+                  false
+                ],
+                "unmeasured_requirements": [
+                  {
+                    "check": "video_vbr_maximum",
+                    "said": "The published maximum VBR requirement is not proved by stream average bitrate; no compatible peak/mode measurement is available from this metadata probe."
+                  },
+                  {
+                    "check": "closed_gop",
+                    "said": "Closed GOP is required by the published format but not established by the current metadata probe."
+                  },
+                  {
+                    "check": "audio_nominal_bitrate",
+                    "when": {
+                      "fact": "has_audio",
+                      "equals": true
+                    },
+                    "said": "The published 128 kbps audio requirement is nominal. This probe reports actual average bitrate without an invented equality/tolerance or a verification flag."
+                  }
+                ]
+              },
+              "story": {
+                "min_fps": 23,
+                "max_fps": 60,
+                "max_width": 1920,
+                "allowed_video_codecs": [
+                  "h264",
+                  "hevc"
+                ],
+                "allowed_chroma_subsampling": [
+                  "4:2:0"
+                ],
+                "allowed_field_orders": [
+                  "progressive"
+                ],
+                "max_video_average_bitrate_bps": 25000000,
+                "required_moov_before_mdat": true,
+                "required_has_edit_lists": false,
+                "allowed_audio_codecs": [
+                  "aac"
+                ],
+                "max_audio_sample_rate_hz": 48000,
+                "allowed_audio_channels": [
+                  1,
+                  2
+                ],
+                "media_types": [
+                  "video/mp4",
+                  "video/quicktime"
+                ],
+                "min_seconds": 3,
+                "max_seconds": 60,
+                "min_aspect": 0.1,
+                "max_aspect": 10,
+                "source": {
+                  "url": "https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media",
+                  "read_on": "2026-12-12",
+                  "shared_login_guide": "https://developers.facebook.com/documentation/instagram-platform/content-publishing",
+                  "notes": "Published codec/rate/layout limits; 9:16 remains a recommendation. The source labels file-size limits in MB without an exact byte count, so the existing base byte cap is preserved. No new decimal cap is inferred. Unknown technical requirements remain explicit; the provider must finish processing before publication. These checks do not change approvals or authorize a derivative."
+                },
+                "allowed_audio_presence": [
+                  true,
+                  false
+                ],
+                "unmeasured_requirements": [
+                  {
+                    "check": "video_vbr_maximum",
+                    "said": "The published maximum VBR requirement is not proved by stream average bitrate; no compatible peak/mode measurement is available from this metadata probe."
+                  },
+                  {
+                    "check": "closed_gop",
+                    "said": "Closed GOP is required by the published format but not established by the current metadata probe."
+                  },
+                  {
+                    "check": "audio_nominal_bitrate",
+                    "when": {
+                      "fact": "has_audio",
+                      "equals": true
+                    },
+                    "said": "The published 128 kbps audio requirement is nominal. This probe reports actual average bitrate without an invented equality/tolerance or a verification flag."
+                  },
+                  {
+                    "check": "story_file_size",
+                    "said": "The Story reference says100MB without an exact byte count. The inherited base cap does not establish Story size compliance; the exact provider container must finish processing."
+                  }
+                ]
+              }
+            },
+            "default_media_profile": "reel",
+            "default_media_profile_source": {
+              "sdk": "@opencoredev/social-sdk@0.5.0",
+              "commit": "4da04875d361fb54586c14bf9c61b00a726ededd",
+              "path": "packages/social-sdk/src/platforms/instagram.ts",
+              "blob": "1ccd4d0cc4ef8899b9f8b9bc299d7e772c98bbb9",
+              "reason": "Existing generic single-video sender passes one media item; pinned publishTarget uses REELS for one video. This selects limits only and never writes post.format or changes approval."
+            }
           },
           "image": {
             "media_types": [
@@ -440,9 +598,23 @@
             "held": "page_access_token"
           }
         },
-        "total_at": ["data", 0, "config", "quota_total"],
-        "used_at": ["data", 0, "quota_usage"],
-        "window_seconds_at": ["data", 0, "config", "quota_duration"],
+        "total_at": [
+          "data",
+          0,
+          "config",
+          "quota_total"
+        ],
+        "used_at": [
+          "data",
+          0,
+          "quota_usage"
+        ],
+        "window_seconds_at": [
+          "data",
+          0,
+          "config",
+          "quota_duration"
+        ],
         "source": {
           "kind": "hand-typed",
           "from": "developers.facebook.com/docs/instagram-platform/content-publishing (GET /<IG_ID>/content_publishing_limit); the same answer shape as the Instagram Login read of 2026-12-10",
@@ -462,7 +634,145 @@
             ],
             "min_seconds": 3,
             "max_seconds": 900,
-            "max_bytes": 314572800
+            "max_bytes": 314572800,
+            "by_post_format": {
+              "reel": {
+                "min_fps": 23,
+                "max_fps": 60,
+                "max_width": 1920,
+                "allowed_video_codecs": [
+                  "h264",
+                  "hevc"
+                ],
+                "allowed_chroma_subsampling": [
+                  "4:2:0"
+                ],
+                "allowed_field_orders": [
+                  "progressive"
+                ],
+                "max_video_average_bitrate_bps": 25000000,
+                "required_moov_before_mdat": true,
+                "required_has_edit_lists": false,
+                "allowed_audio_codecs": [
+                  "aac"
+                ],
+                "max_audio_sample_rate_hz": 48000,
+                "allowed_audio_channels": [
+                  1,
+                  2
+                ],
+                "media_types": [
+                  "video/mp4",
+                  "video/quicktime"
+                ],
+                "min_seconds": 3,
+                "max_seconds": 900,
+                "min_aspect": 0.01,
+                "max_aspect": 10,
+                "source": {
+                  "url": "https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media",
+                  "read_on": "2026-12-12",
+                  "shared_login_guide": "https://developers.facebook.com/documentation/instagram-platform/content-publishing",
+                  "notes": "Published codec/rate/layout limits; 9:16 remains a recommendation. The source labels file-size limits in MB without an exact byte count, so the existing base byte cap is preserved. No new decimal cap is inferred. Unknown technical requirements remain explicit; the provider must finish processing before publication. These checks do not change approvals or authorize a derivative."
+                },
+                "allowed_audio_presence": [
+                  true,
+                  false
+                ],
+                "unmeasured_requirements": [
+                  {
+                    "check": "video_vbr_maximum",
+                    "said": "The published maximum VBR requirement is not proved by stream average bitrate; no compatible peak/mode measurement is available from this metadata probe."
+                  },
+                  {
+                    "check": "closed_gop",
+                    "said": "Closed GOP is required by the published format but not established by the current metadata probe."
+                  },
+                  {
+                    "check": "audio_nominal_bitrate",
+                    "when": {
+                      "fact": "has_audio",
+                      "equals": true
+                    },
+                    "said": "The published 128 kbps audio requirement is nominal. This probe reports actual average bitrate without an invented equality/tolerance or a verification flag."
+                  }
+                ]
+              },
+              "story": {
+                "min_fps": 23,
+                "max_fps": 60,
+                "max_width": 1920,
+                "allowed_video_codecs": [
+                  "h264",
+                  "hevc"
+                ],
+                "allowed_chroma_subsampling": [
+                  "4:2:0"
+                ],
+                "allowed_field_orders": [
+                  "progressive"
+                ],
+                "max_video_average_bitrate_bps": 25000000,
+                "required_moov_before_mdat": true,
+                "required_has_edit_lists": false,
+                "allowed_audio_codecs": [
+                  "aac"
+                ],
+                "max_audio_sample_rate_hz": 48000,
+                "allowed_audio_channels": [
+                  1,
+                  2
+                ],
+                "media_types": [
+                  "video/mp4",
+                  "video/quicktime"
+                ],
+                "min_seconds": 3,
+                "max_seconds": 60,
+                "min_aspect": 0.1,
+                "max_aspect": 10,
+                "source": {
+                  "url": "https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media",
+                  "read_on": "2026-12-12",
+                  "shared_login_guide": "https://developers.facebook.com/documentation/instagram-platform/content-publishing",
+                  "notes": "Published codec/rate/layout limits; 9:16 remains a recommendation. The source labels file-size limits in MB without an exact byte count, so the existing base byte cap is preserved. No new decimal cap is inferred. Unknown technical requirements remain explicit; the provider must finish processing before publication. These checks do not change approvals or authorize a derivative."
+                },
+                "allowed_audio_presence": [
+                  true,
+                  false
+                ],
+                "unmeasured_requirements": [
+                  {
+                    "check": "video_vbr_maximum",
+                    "said": "The published maximum VBR requirement is not proved by stream average bitrate; no compatible peak/mode measurement is available from this metadata probe."
+                  },
+                  {
+                    "check": "closed_gop",
+                    "said": "Closed GOP is required by the published format but not established by the current metadata probe."
+                  },
+                  {
+                    "check": "audio_nominal_bitrate",
+                    "when": {
+                      "fact": "has_audio",
+                      "equals": true
+                    },
+                    "said": "The published 128 kbps audio requirement is nominal. This probe reports actual average bitrate without an invented equality/tolerance or a verification flag."
+                  },
+                  {
+                    "check": "story_file_size",
+                    "said": "The Story reference says100MB without an exact byte count. The inherited base cap does not establish Story size compliance; the exact provider container must finish processing."
+                  }
+                ]
+              }
+            },
+            "default_media_profile": "reel",
+            "default_media_profile_source": {
+              "sdk": "@opencoredev/social-sdk@0.5.0",
+              "commit": "4da04875d361fb54586c14bf9c61b00a726ededd",
+              "path": "packages/social-sdk/src/platforms/instagram.ts",
+              "blob": "1ccd4d0cc4ef8899b9f8b9bc299d7e772c98bbb9",
+              "reason": "Existing generic single-video sender passes one media item; pinned publishTarget uses REELS for one video. This selects limits only and never writes post.format or changes approval."
+            }
           },
           "image": {
             "media_types": [
@@ -1095,4 +1405,3 @@
     }
   ]
 }
-

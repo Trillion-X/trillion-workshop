@@ -505,7 +505,7 @@ export async function sendAPost(input = {}, { now = () => new Date(), send = fet
     // still says what it said.
     deliveries[accountId] = { platform: place.platform, label: place.label, status: 'not known', attempt, error: fillWords(settings.not_known_words, { platform: place.label }) };
     const outcome = byFormat
-      ? await publishByFormat({ format: post.format, options, media: formatMedia(byFormat, post, mediaUrl, mediaUrls), cover: coverUrl, caption: wordsOf(post, place, accountId), send: options.fetch })
+      ? await publishByFormat({ format: post.format, options, settings: asked, media: formatMedia(byFormat, post, mediaUrl, mediaUrls), cover: coverUrl, caption: wordsOf(post, place, accountId), send: options.fetch })
       : (await social.posts.publish({
         targets: [{ account, ...(Object.keys(chosen).length ? { options: chosen } : {}), ...(replyTo !== undefined ? { replyTo: { version: 1, kind: 'platform-post', platform: account.platform, backend: account.backend, accountId: account.accountId, postId: replyTo.trim() } } : {}) }],
         ...(schedule ? { schedule } : {}),
