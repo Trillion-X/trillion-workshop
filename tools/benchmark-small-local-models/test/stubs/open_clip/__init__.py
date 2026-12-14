@@ -20,7 +20,9 @@ class Model:
         return [Tensor([0.0] * 3)]
 
 
-def create_model_from_pretrained(name):
+def create_model_from_pretrained(name, pretrained=None):
+    if name == "test-architecture" and pretrained != "test-weights":
+        raise ValueError("missing requested weights")
     return Model(), lambda picture: Tensor(picture)
 
 

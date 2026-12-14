@@ -1,0 +1,38 @@
+[Unit]
+Description={description}
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# Runs one Workshop program that keeps serving, {program} with its node, from a Workshop copy kept at {workshop}: the row's
+# pinned commit {workshop_commit} is fetched into the copy (only what it lacks) and checked out at each start, and npm ci runs
+# in each folder of {npm_folders} (the folders whose locks install what the program imports) only when that commit's lock is
+# not the one installed last time (its git id kept in the copy's .git/npm-lock-<folder>). The program's arguments are the
+# row's {arguments}. Its held values are sealed credentials it reads from $CREDENTIALS_DIRECTORY; this unit names only where.
+# HOME is {state}, where a program keeps its own settings and state.
+{credential_lines}
+Environment=HOME={state}
+Environment=PATH={node_bin}:/usr/local/bin:/usr/bin:/bin
+Environment=npm_config_cache={workshop}/.npm-cache
+Environment={environment|systemd}
+Type=simple
+User={user}
+Group={user}
+ExecStartPre=/bin/sh -c 'test -d {workshop}/.git || git init -q {workshop}'
+ExecStartPre=/bin/sh -c 'git -C {workshop} fetch -q --depth 1 {repository} {workshop_commit} && git -C {workshop} checkout -q --detach {workshop_commit}'
+ExecStartPre=/bin/sh -c 'for folder in {npm_folders}; do lock=$$(git -C {workshop} rev-parse {workshop_commit}:$$folder/package-lock.json) || exit 1; mark={workshop}/.git/npm-lock-$$(echo $$folder | tr / -); if [ "$$(cat $$mark 2>/dev/null)" != "$$lock" ]; then (cd {workshop}/$$folder && npm ci --omit=dev --no-audit --no-fund) && echo "$$lock" > $$mark || exit 1; fi; done'
+ExecStart=/bin/sh -c 'cd {workshop} && exec node {workshop}/{program} {arguments}'
+Restart=always
+RestartSec=3
+KillSignal=SIGTERM
+TimeoutStopSec=30
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths={writable}
+ProtectHome=true
+PrivateTmp=true
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

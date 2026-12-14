@@ -88,7 +88,10 @@ test('a timed-out Mac helper cannot supply process evidence', () => {
       };
     },
   });
-  assert.deepEqual(result, { list_complete: false, programs: [], reason: 'process_reader_failed' });
+  assert.equal(result.list_complete, false);
+  assert.equal(result.reason, 'process_reader_failed');
+  assert.deepEqual(result.detail, { status: null, signal: 'SIGKILL', error: 'ETIMEDOUT', stderr: '' });
+  assert.equal(Number.isInteger(result.elapsed_ms) && result.elapsed_ms >= 0, true);
 });
 
 test('a helper that ignores SIGTERM exits at the process reader deadline', { skip: process.platform === 'win32' }, () => {
@@ -167,4 +170,10 @@ test('the real Mac snapshot names every live process by its path, its argv or it
   const snapshot=readProcessSnapshotSync();assert.equal(snapshot.list_complete,true,JSON.stringify(snapshot).slice(0,400));
   const unnamed=snapshot.programs.filter(p=>!p.zombie&&!p.exited&&!p.executable&&!p.command_complete&&!p.exec_name);
   assert.deepEqual(unnamed,[]);
+});
+
+test('a checked snapshot that the reader refused keeps the reader\'s reason and detail',()=>{
+  const refused={list_complete:false,programs:[],reason:'process_reader_failed',detail:{status:null,signal:'SIGKILL',error:'ETIMEDOUT',stderr:''}};
+  assert.equal(checkedSnapshot(refused),refused);
+  assert.equal(checkedSnapshot({list_complete:false,programs:[]}).reason,'process_list_incomplete');
 });

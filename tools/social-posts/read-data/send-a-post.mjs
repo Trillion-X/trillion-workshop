@@ -35,7 +35,7 @@ import { x } from '@opencoredev/social-sdk/x';
 import { youtube } from '@opencoredev/social-sdk/youtube';
 import settings from './posts.json' with { type: 'json' };
 import placeRows from './post-places.json' with { type: 'json' };
-import { heldFields, isHeld, wordsOf } from './posts.mjs';
+import { heldFields, isHeld, settingsForPlace, wordsOf } from './posts.mjs';
 import { facebookPage } from './publisher-facebook-page.mjs';
 import { requests } from './publisher-requests.mjs';
 import { substack } from './publisher-substack.mjs';
@@ -445,6 +445,8 @@ export async function sendAPost(input = {}, { now = () => new Date(), send = fet
   }
   const connection = valueAt(records, settings.connection_type, `${settings.connection_prefix}${encodeURIComponent(accountId)}`);
   if (!connection) throw new Error(`${accountId} has no connection record among the records handed in, so nothing was sent.`);
+  // The destination checker treats an explicit false as a posting hold; enforce it again at the send boundary.
+  if (connection.can_send === false) throw new Error(`Posting is disabled for ${accountId}, so nothing was sent.`);
   const place = PLACES.find(item => item.connection_vendor === connection.vendor) ?? null;
   if (!place) throw new Error(`${accountId} is a ${connection.vendor} connection, and no place takes that, so nothing was sent.`);
   // A connection whose sign-in a relay holds is sent with `<place>@<relay name>` (its run is handed only the relay's key); any other with the place's slug.
@@ -455,9 +457,14 @@ export async function sendAPost(input = {}, { now = () => new Date(), send = fet
   const relayOfConnection = connection.plain?.relay ?? null;
   if ((relay?.id ?? null) !== relayOfConnection) throw new Error(relayOfConnection ? `${accountId}'s sign-in is held by ${relayOfConnection}: send it with place ${slugOf(place)}@${relayOfConnection.replace(/^relay:/, '')}. Nothing was sent.` : `${accountId}'s sign-in is not held by a relay: send it with place ${slugOf(place)}. Nothing was sent.`);
   if (slugOf(place) !== askedSlug) throw new Error(`${accountId} belongs to ${slugOf(place)}, not ${askedSlug}. Nothing was sent.`);
+  const { chosen: asked, problems: settingProblems } = settingsForPlace(post, place);
+  if (settingProblems.length) throw new Error(`${settingProblems.map(item => item.said).join(' ')} Nothing was sent.`);
   // A time still ahead: a place that takes the time itself gets the post now, with it (its own run publishes it then); any other place waits for its time.
   const ahead = Boolean(post.scheduled_for) && Date.parse(post.scheduled_for) > now().getTime();
-  if (ahead && !place.platform_time) return { post_id: post.post_id, status: post.status, post: shaped(post), said: `Its time has not come: it goes out at ${post.scheduled_for}. Nothing was sent.` };
+  // Some adapters can schedule only particular settings without changing their meaning. Other choices stay in
+  // the original local timed queue and are sent immediately when due, with the same approved settings and time.
+  const takesTime = place.platform_time && Object.entries(place.platform_time_settings ?? {}).every(([key, values]) => Array.isArray(values) && values.includes(asked[key]));
+  if (ahead && !takesTime) return { post_id: post.post_id, status: post.status, post: shaped(post), said: `Its time has not come: it goes out at ${post.scheduled_for}. Nothing was sent.` };
   const schedule = ahead ? { at: post.scheduled_for } : undefined;
   if (replyTo !== undefined && (typeof replyTo !== 'string' || !replyTo.trim())) throw new Error('Give reply_to as the platform post id of the part before, or leave it out.');
   if (replyTo !== undefined && !settings.reply.platforms.includes(place.platform)) return { post_id: post.post_id, status: post.status, post: shaped(post), said: fillWords(settings.reply.words.unsupported, { platform: place.label }) };
@@ -471,7 +478,6 @@ export async function sendAPost(input = {}, { now = () => new Date(), send = fet
   // The attempt moves on after each send, so a later retry is a new request to the place.
   const attempt = (earlier.attempt ?? 0) + (earlier.status && earlier.status !== 'not sent' ? 1 : 0);
   try {
-    const asked = { ...(place.default_settings ?? {}), ...(post.settings_by_platform?.[place.platform] ?? {}) };
     const disclosure = place.synthetic_disclosure?.sent_in && asked[place.synthetic_disclosure.setting] !== undefined ? place.synthetic_disclosure : null;
     const injection = { count: 0 };
     // Settings the place takes in a request of its own (added_settings): each the post asks for is put in that request as it leaves.
@@ -499,7 +505,7 @@ export async function sendAPost(input = {}, { now = () => new Date(), send = fet
     // still says what it said.
     deliveries[accountId] = { platform: place.platform, label: place.label, status: 'not known', attempt, error: fillWords(settings.not_known_words, { platform: place.label }) };
     const outcome = byFormat
-      ? await publishByFormat({ format: post.format, options, media: formatMedia(byFormat, post, mediaUrl, mediaUrls), cover: coverUrl, caption: wordsOf(post, place, accountId), send: options.fetch })
+      ? await publishByFormat({ format: post.format, options, settings: asked, media: formatMedia(byFormat, post, mediaUrl, mediaUrls), cover: coverUrl, caption: wordsOf(post, place, accountId), send: options.fetch })
       : (await social.posts.publish({
         targets: [{ account, ...(Object.keys(chosen).length ? { options: chosen } : {}), ...(replyTo !== undefined ? { replyTo: { version: 1, kind: 'platform-post', platform: account.platform, backend: account.backend, accountId: account.accountId, postId: replyTo.trim() } } : {}) }],
         ...(schedule ? { schedule } : {}),
@@ -527,3 +533,4 @@ export async function sendAPost(input = {}, { now = () => new Date(), send = fet
   const mine = shown.destinations.find(item => item.account_id === accountId);
   return withKept({ post_id: post.post_id, status: post.status, post: shown, said: mine.status === 'posted' ? `Posted to ${place.label}.` : mine.error ?? `${place.label}: ${mine.status}.` }, kept);
 }
+

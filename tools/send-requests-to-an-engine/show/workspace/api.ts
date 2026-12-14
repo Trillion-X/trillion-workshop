@@ -39,6 +39,8 @@ import { keptAccount } from '../../../ui/show/page-storage/page-storage.ts';
 import { keptAnswerReplaced, keptAnswerServed, keptAnswersWelcome } from '../../../ui/show/request/kept-answers.ts';
 import readFingerprint from '../read-fingerprint.json' with { type: 'json' };
 import { fingerprintOf } from '../read-fingerprint.mjs';
+import { answerAtTheFrontDoor } from './account-door';
+import doorAddress from './account-door.json' with { type: 'json' };
 
 /** What a plan refusal names: the feature row of src/plan-comparison.json the request is (`{ id, label }`), or null
  *  when the refusal is one no feature row names. */
@@ -154,12 +156,22 @@ function heldFingerprint(path: string): string | null {
 const heldHeader = (path: string): Record<string, string> => { const have = heldFingerprint(path); return have ? { [readFingerprint.request_header]: have } : {}; };
 
 /** Where a page no Worker serves has its reads answered (account-workspace.ts mounts the account's one door,
- *  account-door.ts). Mounted once at the page's entry; a request that never reached it is refused in plain words. */
+ *  ./account-door.ts). Mounted once at the page's entry; a request that never reached it is refused in plain words. */
 let pageDoor: ((path: string, init: RequestInit) => Promise<PageAnswer>) | null = null;
 export function setPageDoor(door: (path: string, init: RequestInit) => Promise<PageAnswer>): void { pageDoor = door; }
 
+/** A page a door serves that mounted no door of its own reads every door address (account-door.json `form`) through the
+ *  front door it is served at, which puts the person's pass on the call (account-door.ts). A page is served at a door when
+ *  its address is /pages/tool:<id>/..., or when the door answers another address (a route such as /progress) with such a
+ *  page and the browser keeps its own address: then this code itself came from /pages/tool:<id>/... (import.meta.url). */
+const fromADoor = (address: string) => new URL(address, 'http://a/').pathname.startsWith('/pages/tool:');
+const servedAtADoor = () => typeof location !== 'undefined' && (fromADoor(location.pathname) || fromADoor(import.meta.url));
+const doorOf = (path: string) => pageDoor
+  ?? (servedAtADoor() && new URL(path, location.origin).pathname.startsWith(doorAddress.form) ? answerAtTheFrontDoor : null);
+
 async function fetchAnswer(path: string, init: RequestInit): Promise<PageAnswer> {
-  if (pageDoor) return pageDoor(path, init).catch((error: unknown) => {
+  const door = doorOf(path);
+  if (door) return door(path, init).catch((error: unknown) => {
     // The sign-in server is busy (account-pass.ts PassBusy): its words and wait go to the screen unchanged.
     if ((error as { busy?: string } | null)?.busy) throw error;
     // The door gave up on an answer that did not come in its time (account-door.json most_ms): said as slow.

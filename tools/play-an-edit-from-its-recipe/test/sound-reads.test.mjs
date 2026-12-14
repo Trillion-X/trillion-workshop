@@ -80,7 +80,54 @@ test('a stem is heard only where its placement plays, and the answer is kept bes
   assert.equal(JSON.parse(readFileSync(`${sounding}.heard.json`, 'utf8')).heard, true);
 });
 
-test('a preview refuses a placement whose sound is digital silence where it plays, and makes a kept silent stem again', { timeout: 180000 }, async () => {
+test('a placement silent on purpose is heard as meant; a silent stem whose source sounds is still refused', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'stem-meant-'));
+  const stem = name => { const file = join(folder, `${name}.flac`); silence(file, 5); return file; };
+  const pictureOnly = join(folder, 'original-comparison.mp4');
+  execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=size=64x112:rate=30:duration=3', '-pix_fmt', 'yuv420p', pictureOnly]);
+  const quietSource = join(folder, 'quiet-source.wav');
+  silence(quietSource, 3);
+  const voice = join(folder, 'voice.wav');
+  tone(voice, 3);
+  const row = { start: 1, in: 0, out: 2 };
+  const meant = file => JSON.parse(readFileSync(`${file}.heard.json`, 'utf8')).silent_on_purpose;
+
+  const muted = stem('muted');
+  assert.equal(stemIsHeard(muted, { ...row, muted: true }, 5), true, 'a muted placement is silent on purpose');
+  assert.equal(meant(muted), 'muted');
+
+  const noSound = stem('no-sound');
+  assert.equal(stemIsHeard(noSound, row, 5, pictureOnly), true, 'a source with no sound stream (Part 1 original-comparison.mp4) plays as it is');
+  assert.equal(meant(noSound), 'source-has-no-sound');
+
+  const silentSource = stem('silent-source');
+  assert.equal(stemIsHeard(silentSource, row, 5, quietSource), true, 'a source whose own sound is silence over its span plays as it is');
+  assert.equal(meant(silentSource), 'source-is-silent');
+
+  const lost = stem('lost-voice');
+  assert.equal(stemIsHeard(lost, row, 5, voice), false, 'a silent stem of a source that sounds is a read that never arrived');
+  assert.equal(existsSync(`${lost}.heard.json`), false);
+
+  const unreadable = stem('unreadable');
+  assert.equal(stemIsHeard(unreadable, row, 5, join(folder, 'never-kept.wav')), false, 'a source that can not be read is never called silent');
+  assert.equal(stemIsHeard(stem('no-source'), row, 5), false, 'with no source named, a silent stem stays refused');
+});
+
+test('a preview plays a head whose comparison placement takes its sound from a picture with no sound (Ethos Part 1)', { timeout: 180000 }, async () => {
+  const work = mkdtempSync(join(tmpdir(), 'no-sound-placement-'));
+  execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=size=270x480:rate=30:duration=2', '-pix_fmt', 'yuv420p', join(work, 'p.mp4')]);
+  execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=size=270x480:rate=30:duration=2', '-pix_fmt', 'yuv420p', join(work, 'original-comparison.mp4')]);
+  tone(join(work, 'voice.wav'), 2);
+  const file = join(work, 'edit.json');
+  writeFileSync(file, JSON.stringify({
+    encode: { width: 270, height: 480, fps: '30/1' },
+    spine: { segments: [{ id: 'p', kind: 'clip', source: 'p.mp4', in: 0, out: 2, frames: 60, muted: true }] },
+    audio_graph: { narration: [{ artifact: 'voice.wav', start: 0 }, { artifact: 'original-comparison.mp4', start: 0.5, in: 0, out: 1, audio_filters: "volume=volume=0.1259:enable='between(t,0,1)'" }] },
+  }));
+  await previewSegments({ editFile: file, cache: join(work, 'cache'), out: null, root: work });
+});
+
+test('a preview plays a placement whose source is silence of itself, and makes a kept silent stem of a sounding source again', { timeout: 180000 }, async () => {
   const work = mkdtempSync(join(tmpdir(), 'silent-stem-'));
   execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=size=270x480:rate=30:duration=2', '-pix_fmt', 'yuv420p', join(work, 'p.mp4')]);
   tone(join(work, 'voice.wav'), 2);
@@ -94,8 +141,12 @@ test('a preview refuses a placement whose sound is digital silence where it play
   }));
   const cache = join(work, 'cache');
 
+  // A placement whose source is itself silence plays as it is (it was refused as a read that never arrived before Dec 12 2026).
   write('never-read.wav');
-  await assert.rejects(previewSegments({ editFile: file, cache, out: null, root: work }), /digital silence everywhere it plays/);
+  await previewSegments({ editFile: file, cache, out: null, root: work });
+  const silentRow = { artifact: 'never-read.wav', start: 1, role: 'effect' };
+  const silentKey = makeHashCodeHexFromJson({ protocol: 'stem/1', row: silentRow, seconds: 5, files: namedFileFingerprints({ narration: [silentRow] }, pathResolver(file, work)) });
+  assert.equal(JSON.parse(readFileSync(join(cache, `stem-${silentKey.replace(':', '-')}.flac.heard.json`), 'utf8')).silent_on_purpose, 'source-is-silent');
 
   // A silent stem kept before this check, under the key of a placement that does sound: it is measured, found silent, made again.
   write('hit.wav');

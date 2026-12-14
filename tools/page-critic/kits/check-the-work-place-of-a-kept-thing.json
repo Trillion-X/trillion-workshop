@@ -1,0 +1,37 @@
+{
+  "drafted_from": "tool:check-the-work-place-of-a-kept-thing row in tools/page-critic/what-this-tool-does-and-how-to-run-it.json, do-work/check-kept-work-place.mjs and test/packaged-kept-work-place.test.mjs (a good place, a place inside a tool source repository, no active rules read, a refused SQL read)",
+  "start_here": "Say to your AI: \"Check where the render you just kept was made.\" It runs tool:check-the-work-place-of-a-kept-thing, which reads the kept thing's recorded source path and judges it against your active work-place rules, and refuses when the thing was made in a tool's source repository or outside any project.",
+  "tools": ["tool:check-the-work-place-of-a-kept-thing"],
+  "workflows": [],
+  "lists": [],
+  "no_lists_because": "It makes no list of its own: it reads one kept thing row and the grade_rule rows you name, through your registered SQL owner, and writes nothing.",
+  "instructions": [
+    "1. Keep the measured grade_rule rows that judge a work place (for example one that fails a thing made inside a tool source repository and one that fails a thing made outside any project) as active rows in your rules database, each with its own SQL reading and calibration.",
+    "2. Hold the connections of the database that keeps the thing and of the rules database in your vault; the tool reads both only through tool:run-sql-in-my-database and never takes a connection, a host path or SQL from the caller.",
+    "3. Right after a keeper keeps a thing, run the tool with database (where the thing is kept), rules_in (where the rules are), rules (the rule ids) and id (the kept thing's id, or identity when no id was kept).",
+    "4. Read checked: true means every named rule held for that one thing; a refusal names the rule and the place. A thing with no id or no recorded source_path answers checked: false with the reason, and is never passed."
+  ],
+  "worked_examples": [
+    {
+      "title": "A render made in its project's place passes every work-place rule",
+      "ask": "Check the work place of the render I just kept (sample:kept-render).",
+      "mcp": { "server": "{cli}", "tool": "do_one_thing_in_my_account", "input": { "method": "tools:run", "input": { "tool": "tool:check-the-work-place-of-a-kept-thing", "input": { "database": "sample_work_owner", "rules_in": "sample_rules_owner", "rules": ["grade_rule:each-piece-of-work-has-its-own-project-place", "grade_rule:no-work-runs-in-the-workshop-or-a-source-repository"], "id": "sample:kept-render" } } } },
+      "given": "Read from test/packaged-kept-work-place.test.mjs (scenario good): the two active rules of test/fixtures/active-work-place-rules.json and a kept thing whose source_path is inside a project, not under a tool source.",
+      "hands_back": "result {checked: true, things: [\"sample:kept-render\"], readings: 2, findings: 0}"
+    },
+    {
+      "title": "A render made inside a tool's source repository is refused",
+      "ask": "Check the work place of the render I just kept (sample:kept-render).",
+      "mcp": { "server": "{cli}", "tool": "do_one_thing_in_my_account", "input": { "method": "tools:run", "input": { "tool": "tool:check-the-work-place-of-a-kept-thing", "input": { "database": "sample_work_owner", "rules_in": "sample_rules_owner", "rules": ["grade_rule:each-piece-of-work-has-its-own-project-place", "grade_rule:no-work-runs-in-the-workshop-or-a-source-repository"], "id": "sample:kept-render" } } } },
+      "given": "Read from test/packaged-kept-work-place.test.mjs (scenario bad-place): the same rules, and a kept thing whose reading says under_tool_source is true.",
+      "hands_back": "a refusal: \"Kept render sample:kept-render was made at sample measured path, inside a tool source repository. No piece of work runs in the Workshop or any tool source repository\"; nothing is kept or changed"
+    },
+    {
+      "title": "No active rules read is a refusal, never a pass",
+      "ask": "Check the work place of sample:kept-render against my work-place rules.",
+      "mcp": { "server": "{cli}", "tool": "do_one_thing_in_my_account", "input": { "method": "tools:run", "input": { "tool": "tool:check-the-work-place-of-a-kept-thing", "input": { "database": "sample_work_owner", "rules_in": "sample_rules_owner", "rules": ["grade_rule:each-piece-of-work-has-its-own-project-place"], "id": "sample:kept-render" } } } },
+      "given": "Read from test/packaged-kept-work-place.test.mjs (scenario missing-rules): the rules database answers no active rule rows.",
+      "hands_back": "a refusal: \"work-place check: the active rules read from sample_rules_owner were [], not [\\\"each-piece-of-work-has-its-own-project-place\\\"]; refusing rather than passing unjudged\""
+    }
+  ]
+}

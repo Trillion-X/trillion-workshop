@@ -80,8 +80,9 @@ export function layersOf(edl, { elapsed, sourceMetadata = {} } = {}) {
       continue;
     }
     const from = item.in ?? 0;
-    const to = item.out ?? duration(item.source_path);
     const startSeconds = item.start ?? 0;
+    // a layer that says when it ends (`end`) and not how much of its file it plays plays from `in` until then: the edit's own word for its length
+    const to = item.out ?? duration(item.source_path) ?? (Number.isFinite(item.end) ? from + (item.end - startSeconds) : undefined);
     if (to === undefined) { unplaced.push({ kind: 'video', index, reason: 'length-unknown' }); continue; }
     if (!Number.isFinite(from) || !Number.isFinite(to) || !Number.isFinite(startSeconds) || from < 0 || to <= from || startSeconds < 0 || startSeconds >= elapsed || (Number.isFinite(duration(item.source_path)) && to > duration(item.source_path) + 0.05)) throw new Error('Use valid added video ranges and placement times.');
     const finish = item.end ?? startSeconds + to - from;

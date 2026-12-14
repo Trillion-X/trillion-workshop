@@ -31,6 +31,18 @@ program or broader execution authority.
 | `workshop-imports.json` | the Workshop file this tool imports (the BLAKE3 identity owner) |
 | `moved-from.json` | where each file came from, with its identity |
 
+## A replacement names the version it read
+
+A full `content` replacement of an existing version must supply its `parent` or the ref sequence in
+`expected`. Without either, the tool refuses before writing a version, statement, or projected row.
+This prevents stale content from silently becoming the child of a concurrent edit and overwriting it.
+A first version and a byte-identical content retry remain valid. A `set` request is a change to named
+places in the current head, so its existing retry behavior preserves unrelated concurrent changes;
+it may still supply `parent` or `expected` when the caller needs a fixed origin.
+
+`test/record-origin-guard.test.ts` covers missing origins, null and stale origins, valid replacements,
+identical retries, atomic changes, and races while recording a first or subsequent version.
+
 ## Reads cross the network once
 
 Run directly (`node do-work/merge.ts`), the merge keeps this computer's SQL readers for the run (one connection each, up to

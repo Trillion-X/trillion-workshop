@@ -56,6 +56,8 @@ A unit's `files_read_at_start` (`{name, file}` each) are files another program o
 
 `run-a-script-with-its-credentials.service` is `run-a-script` with every credential of the unit's `credentials` list loaded and no `secret_*` of its own, so a one-shot job can read a value held only in the computer's own vault (`held_on: "computer"`, sealed on the computer through `runs.vault_read`), which never leaves that computer.
 
+`serve-a-workshop-program.service` keeps one Workshop program serving (Type=simple, restarted): its fields are `workshop` (the copy it keeps), `repository` and `workshop_commit` (fetched into the copy and checked out at each start), `npm_folders` (each folder, separated by spaces, whose own lock `npm ci` installs only when that lock changed, its git id kept in `.git/npm-lock-<folder>`), `program` (the file `node` runs from the copy), `arguments` (its words), `node_bin`, `state` (its HOME), `environment`, `writable` and the unit's `credentials`, read by the program from $CREDENTIALS_DIRECTORY. A program that has its own unit file in its tool (such as a signed-webhook receiver) keeps it; this one is for a program that does not (tool:play-an-edit-from-its-recipe's player on a server, Dec 11 2026).
+
 A unit whose `template` is `read-data/unit-templates/keep-a-disk-in-a-file.service` gives a folder a disk of its own: the file `image`, `size` taken at once (fallocate), with its own ext4 filesystem, mounted at `mount` for `owner`, started `before` the units that write there (they name it in a drop-in's `Requires=` and `After=`). What they write can fill only that disk, never the computer's own, and the disk is its own line in df, so the computer's check reads its used percent. The file is made once; a file that is there is mounted as it is.
 
 ## The names a row says answer at its address
@@ -173,3 +175,59 @@ A computer whose row has `runs.engine_build` runs a container stack built from a
 `engine_build.services` (optional) lays the row's own settings over the checkout's compose services, so the row is also the source of how the stack's containers share a network. Each service name maps to `{ set, reset }`: `set` maps a compose key to its value (written as JSON, which YAML reads as it is) and `reset` lists keys the checkout's file gives that the service must not have (compose's `!reset`). The build service may not be given `build`. Elestio's row uses it for a network holder (Dec 9 2026): at 5:32:58 PM CST an out-of-memory kill restarted the engine container in place, and the carrier, which had joined the engine's own network namespace (`network_mode: service:engine`), stayed in the dead namespace and was carried nowhere. `depends_on` with `restart: true` acts only when compose restarts a service, not when Docker's restart policy does. With a `network` service (the `pause` image, which does nothing and so is never the process an out-of-memory kill picks) holding the namespace, the published port and the host names, and the engine and the carrier both `network_mode: service:network`, either can restart in place and join a namespace that is still alive.
 
 `runs.compose_stacks` (optional) does the same for every other compose project on the computer, with no build to pin: a list of `{ directory, services }`, where `services` is the `{ set, reset }` map above. Each entry writes `<directory>/docker-compose.override.yml` and runs `docker compose up -d` there, which recreates only the services whose settings changed. It is how a service's memory is bounded from the row (`mem_limit` and `memswap_limit` in `set`): on Dec 9 2026 (dec8-e1c) Elestio's site containers and nginx had no limit when the computer ran out of memory. One folder is one stack; the same folder twice, or the `engine_build` folder, is refused. A container no compose project owns (Elestio's `elestio-postfix`, started by its own script) is not covered.
+
+
+
+## Native Docker engine build entry
+
+`tool:apply-a-native-engine-build` is the typed native entry for the existing
+`runs.engine_build` Docker layout. The contained engine-slot tool remains scoped
+to engine slots. The native entry accepts `artifact`, `make`, `plan`, and `apply`.
+It takes the kept archive identities, the existing archive folder, and (for row
+operations) the computer name, actual actor, reviewed Workshop commit and the
+person's existing public SSH target DATA file. It accepts no executable, SQL,
+credential value, page link or general row edit. Its held reader is read from
+the person's existing `run-sql-in-my-database` configuration, and the existing
+computer-row connection is passed privately on descriptor 3.
+
+Artifact reads verify both BLAKE3 identities and the real binary's embedded
+commit, then derive its SHA256. Make calls the original owner and keeps the
+exact request with a SHA256. Its semantic changes are the four engine
+pins and, only when explicitly requested, the existing review-player pin. The existing owner's compare-and-set binds the complete rendered row and
+machine routing snapshot, so another lane's changes cannot be silently folded
+into a previously reviewed request. Plan returns the original native plan,
+including the affected files, units, removals and unsent commands. Apply takes
+that exact request and reviewed plan digest, repeats the read-only plan and
+calls the original held owner once. The owner still controls all row writes,
+SSH work, probes, rollback and uncertain outcomes. A zero exit without a
+matching owner/probe receipt is not reported as completed.
+
+Use this within `workflow:change-a-computer-row`: keep its actual make, plan,
+booking, window-owner and live readback steps. The entry does not answer or
+complete those steps. Recover an interrupted tool reply with the exact same
+request key; an unknown owner outcome requires machine/log readback before
+starting any new apply. The native receipt's log paths remain available.
+
+The committed gate is `test/native-engine-checks.json`. It checks the typed
+entry, the real row owner's stale-snapshot refusal, the generated installed
+package closure and staged real artifact-reader entry, and existing plan, hold
+and apply tests. A real native deployment is still required after those tests.
+
+`review_player_commit` optionally includes one reviewed UI version in the same
+row change. It changes only `workshop_commit` on exactly one already-existing
+`review-player.service` owned by the Workshop player. Missing, duplicate or
+different owners are refused, and no unit can be created or otherwise changed.
+Omitting it retains the engine-only behavior. The complete row CAS and reviewed
+plan still bind one apply; installed engine proof and user-visible review-player
+proof remain separate outcomes, even when deployed in the same window.
+
+
+### Native request transport and retained evidence
+
+The native engine entry binds the existing engine-owned `task.kept_folder` through its descriptor. Each invocation makes a private session beneath that account/tool folder. Made requests, sanitized owner output and the native owner's recovery files survive the transient tool run; the child receives only this fixed session as TMPDIR. No caller may choose the kept-folder binding. Plan and apply still require the original request bytes and reviewed plan identity.
+
+The row owner's `--make` CLI lets stdout drain naturally. A full row can be larger than a pipe buffer: the actual Mac regression observed 65,536 bytes delivered out of a 4,001,585-byte synthetic request before the former immediate exit. The committed tests exercise that real CLI and its durable transport, not only imported request functions.
+
+The native entry also accepts `differences`, with the exact made request and SHA256 used by `plan`. The existing row owner reads and checks that request against the current row, unpacks its named renderer, and calls the renderer's existing `computerRowDifferences` operation. It takes no row hold, writes no database row, starts no probe and applies nothing. This supplies the separate comparison explicitly required by `workflow:change-a-computer-row`; its differences must be explained alongside the concrete plan.
+
+Before replacing an existing engine Compose override, the renderer now reads the actual running binaries named by its declared `sha256sum` checks. Forward verification still uses the candidate pins. If a later boot check fails, the original file backups are restored and the rollback build verifies those captured prior binary identities. The rollback no longer compares an old restored build with the new candidate's hash. An unreadable prior binary identity refuses before any change. The plan permits only the exact quoted Docker `sha256sum` read, not arbitrary container commands. Fresh or unchanged engine files retain their existing behavior. The regression tests exercise the actual apply's forced downstream failure and the generated rollback shell against distinct old and new hashes, with original Compose bytes restored.

@@ -17,6 +17,14 @@
       {
         "file": "open-page.mjs",
         "source": "show/open-page.ts"
+      },
+      {
+        "file": "progress.mjs",
+        "source": "show/progress-mount.tsx"
+      },
+      {
+        "file": "open-progress-page.mjs",
+        "source": "show/open-progress-page.ts"
       }
     ]
   },
@@ -621,11 +629,40 @@
           "placement_order_key": "000000030:trillion.progress",
           "wrap_material": false,
           "material_target": "component:trillion-guide",
+          "route_prefix": "/pursuits/",
+          "route_input": "pursuit",
+          "actions": []
+        }
+      }
+    },
+    {
+      "kind": "ai-tool-descriptor",
+      "id": "tool:screen-numbers-against-goals",
+      "listed_on": "2026-12-13T11:20:00Z",
+      "label": "Numbers against goals",
+      "job": "Every number toward the money goals, each day: distance to each goal, today's inputs against their targets, the content pipeline by step, and the funnel stage by stage with its leaks, each over time and naming its source.",
+      "description": "Every number toward the money goals, each day: distance to each goal, today's inputs against their targets, the content pipeline by step, and the funnel stage by stage with its leaks, each over time and naming its source.",
+      "status": "active",
+      "screen": {
+        "kind": "module",
+        "module": {
+          "package": "keep-goals-and-focus",
+          "entry": "show/progress-mount.tsx"
+        },
+        "page": "/pages/tool:keep-goals-and-focus/progress.html",
+        "icon": "ChartLine",
+        "surface": {
+          "id": "numbers-against-goals",
+          "surface_id": "numbers-against-goals",
+          "kind": "placeable-surface",
+          "sidebar_collection": "pursuits",
+          "order": 29,
+          "wrap_material": false,
           "route_paths": [
             "/progress"
           ],
-          "route_prefix": "/pursuits/",
-          "route_input": "pursuit",
+          "route_prefix": "/progress/",
+          "route_input": "view",
           "actions": []
         }
       }

@@ -63,6 +63,39 @@ test('a failure is the last line, with a failing exit', () => {
   assert.match(run(['double', '--files-door-fd', '3'], { n: 1 }).last.error, /usage: run-a-function/);
 });
 
+test('a stderr warning cannot hide the function failure from a stderr-first caller', () => {
+  const failing = join(tempFolder(join(tmpdir(), 'run-a-function-warning-')), 'warning.mjs');
+  writeFileSync(failing, `export const fail = () => {
+    console.error('process list denied in this sandbox (EACCES); outside browsers not checked');
+    throw Object.assign(new Error('The fixture could not start its work.'), { code: 'fixture_failed' });
+  };\n`);
+  const done = spawnSync(process.execPath, [entry, failing, 'fail'], { input: '{}', encoding: 'utf8' });
+  assert.equal(done.status, 1);
+  assert.deepEqual(JSON.parse(done.stdout.trim()), { code: 'fixture_failed', error: 'The fixture could not start its work.' });
+  // The installed container chooses nonempty stderr on a nonzero exit; the warning must not be its only evidence.
+  const said = done.stderr.trim() || done.stdout.trim();
+  assert.match(said, /process list denied in this sandbox/);
+  assert.match(said, /The fixture could not start its work\./);
+});
+
+test('stderr preserves the same filtered refusal as stdout, without a stack, cause, host or file content', () => {
+  for (const [name, message] of [['unsent', 'not sent'], ['leaky', 'leaky']]) {
+    const done = spawnSync(process.execPath, [entry, module, name], { input: '{}', encoding: 'utf8' });
+    assert.equal(done.status, 1);
+    assert.equal(done.stderr, done.stdout);
+    assert.equal(JSON.parse(done.stderr.trim()).error, message);
+    assert.equal(JSON.parse(done.stdout.trim()).code, name === 'unsent' ? 'held' : 'kept');
+    assert.doesNotMatch(done.stderr, /secret file|parentActions|inner|stack/);
+  }
+});
+
+test('a successful function still has no error-channel output', () => {
+  const done = spawnSync(process.execPath, [entry, module, 'double'], { input: '{"n":21}', encoding: 'utf8' });
+  assert.equal(done.status, 0);
+  assert.equal(done.stderr, '');
+  assert.deepEqual(JSON.parse(done.stdout.trim()), { result: { n: 42 } });
+});
+
 test('the fields a function put on its error come out beside the message, never its stack or cause', () => {
   const { code, last } = run(['unsent'], {});
   assert.equal(code, 1);

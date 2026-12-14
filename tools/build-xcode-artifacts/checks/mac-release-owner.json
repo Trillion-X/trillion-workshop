@@ -1,0 +1,45 @@
+{
+  "steps": [
+    {
+      "id": "install-locked-workshop-test-dependencies",
+      "run": [
+        "npm",
+        "ci",
+        "--ignore-scripts",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "seconds": 600
+    },
+    {
+      "id": "published-mac-release-owner-contract",
+      "run": [
+        "node",
+        "--test",
+        "tools/build-xcode-artifacts/test/published-mac-release.test.mjs"
+      ],
+      "seconds": 300,
+      "env": {
+        "TRILLION_PROVE_MAC_RELEASE_INPUT": "{\"operation\":\"plan\",\"engine_commit\":\"e11aaa4ba87e8b3a9e30efddb8d7b6710d45cd5e\",\"app_commit\":\"e48fd5d95c04d5b069472d789b265de50d65f7f6\",\"workshop_commit\":\"de1cedb17b7b251811314d5d9c1193de4ad2b26e\",\"actor\":\"ai:chatgpt-7c14dbe54da4-on-cloud\"}"
+      }
+    },
+    {
+      "id": "verify-current-release-package-closure",
+      "run": [
+        "node",
+        "tools/build-xcode-artifacts/checks/derive-mac-release-package.mjs",
+        "{out}/package-closure.json"
+      ],
+      "seconds": 300
+    },
+    {
+      "id": "load-the-actual-staged-mac-release-entry",
+      "run": [
+        "node",
+        "--test",
+        "tools/build-xcode-artifacts/test/staged-mac-release.test.mjs"
+      ],
+      "seconds": 120
+    }
+  ]
+}

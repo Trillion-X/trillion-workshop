@@ -33,7 +33,7 @@ REQUEST.json:
                                                      model_dir has none (the 1.3B and 14B ship the same files)
   "depth_model_dir": "/path/Depth-Anything-V2",      needed for control "depth" or "depth_pose" (transformers
                                                      depth estimation, run on the same crops the model sees)
-  "work": "/path/work-folder",                       frames and segments are written here
+  "work": "/path/work-folder",                       new source-frames, control and out-frames subfolders; never reuse them
   "out": "/path/out.mp4",
   "settings": {"steps": 30, "guidance": 5.0, "seed": 0, "pixels": 230400, "segment_frames": 21,
                "overlap_frames": 4, "box_margin": 0.35, "feather": 4, "device": "mps", "prompt": "...",
@@ -224,7 +224,9 @@ def segment_plan(frames, segment_frames, overlap):
             start = 0
         else:
             length = min(segment_frames, at_least(frames - made + overlap), at_most(frames))
-            start = max(0, min(made - overlap, frames - length))
+            # A short clip may have fewer usable frames than the requested overlap.
+            # Keep at most length - 1 old frames so every iteration makes progress.
+            start = max(0, min(max(made - overlap, made - length + 1), frames - length))
         plan.append((start, length, made - start))
         made = start + length
     return plan
@@ -307,6 +309,20 @@ def probe(video):
     return int(s["width"]), int(s["height"]), s["r_frame_rate"], int(s["nb_read_frames"])
 
 
+def require_single_source_video(video):
+    """A file digest alone cannot bind a pose track to one of several video streams."""
+    try:
+        streams = json.loads(subprocess.run(
+            ["ffprobe", "-v", "error", "-select_streams", "v", "-show_entries",
+             "stream=index", "-of", "json", str(video)],
+            capture_output=True, text=True, check=True
+        ).stdout)["streams"]
+    except (subprocess.CalledProcessError, ValueError, KeyError, TypeError) as error:
+        raise Refusal("cannot verify source video stream inventory") from error
+    if not isinstance(streams, list) or len(streams) != 1:
+        raise Refusal("source must contain exactly one video stream; select the intended stream and measure its pose again")
+
+
 # One tenth of a millisecond allows container timestamp rounding but not a retimed frame.
 FRAME_GRID_TOLERANCE_S = 0.0001
 
@@ -372,13 +388,44 @@ def check_encoded_grid(video, source_grid, expected_metadata):
     return metadata, error
 
 
+def fresh_frame_folder(folder):
+    """Reserve a new generated-frame folder; never erase or reuse earlier evidence."""
+    try:
+        folder.mkdir(parents=True, exist_ok=False)
+    except FileExistsError as error:
+        raise Refusal(f"generated frame folder already exists: {folder}; choose a fresh work folder") from error
+
+
+def reserve_output_frame_folders(work):
+    """Check all generated directories before creating any; mkdir still guards races."""
+    for name in ("source-frames", "control", "out-frames"):
+        folder = work / name
+        if folder.exists() or folder.is_symlink():
+            raise Refusal(f"generated frame folder already exists: {folder}; choose a fresh work folder")
+    fresh_frame_folder(work / "control")
+    fresh_frame_folder(work / "out-frames")
+
+
 def decode(video, folder):
-    folder.mkdir(parents=True, exist_ok=True)
-    for old in folder.glob("*.png"):
-        old.unlink()
-    subprocess.run([FFMPEG, "-v", "error", "-y", "-i", str(video), "-fps_mode", "passthrough",
+    fresh_frame_folder(folder)
+    subprocess.run([FFMPEG, "-v", "error", "-y", "-i", str(video), "-map", "0:v:0", "-fps_mode", "passthrough",
                     str(folder / "%05d.png")], check=True)
     return sorted(folder.glob("[0-9]*.png"))
+
+
+def check_decoded_frames(frames, source_size, count):
+    """Refuse decoded pictures that do not share the measured pose coordinate grid."""
+    from PIL import Image
+    if len(frames) != count:
+        raise Refusal(f"decoded {len(frames)} frames but the stream says {count}")
+    for i, path in enumerate(frames):
+        try:
+            with Image.open(path) as frame:
+                if frame.size != source_size:
+                    raise Refusal(f"decoded frame {i} has size {frame.size}, expected {source_size}")
+                frame.verify()
+        except OSError as error:
+            raise Refusal(f"decoded frame {i} is unreadable") from error
 
 
 def encode(folder, rate, out, *, verify=None):
@@ -420,6 +467,16 @@ def encode(folder, rate, out, *, verify=None):
 
 # ---------- the model ----------
 
+def check_model_segment(frames, segment_index, length, size):
+    """A correctly timed encoder cannot repair a wrongly shaped model frame."""
+    from PIL import Image
+    if len(frames) != length:
+        raise Refusal(f"segment {segment_index} returned {len(frames)} frames for {length}")
+    for i, frame in enumerate(frames):
+        if not isinstance(frame, Image.Image) or frame.size != size or frame.mode != "RGB":
+            raise Refusal(f"segment {segment_index} frame {i} must be an RGB picture on model grid {size}")
+
+
 def component_folder(model_dir, components_dir, name):
     """Where a pipeline part is read: model_dir/name, else components_dir/name (the 14B download leaves out the text
     encoder, tokenizer and VAE, which are byte-identical to the 1.3B's)."""
@@ -431,32 +488,43 @@ def component_folder(model_dir, components_dir, name):
     return Path(components_dir), name
 
 
+def local_model_folder(value, name):
+    """A local-only transformation must never resolve a missing path as a Hub model ID."""
+    if not value or not Path(value).is_dir():
+        raise Refusal(f"{name} must be an existing local directory: {value}")
+    return Path(value).resolve()
+
+
 def load_pipeline(model_dir, device, components_dir=None):
+    model_dir = local_model_folder(model_dir, "model_dir")
+    if components_dir is not None:
+        components_dir = local_model_folder(components_dir, "components_dir")
     import torch
     from diffusers import AutoencoderKLWan, WanVACEPipeline
     from transformers import AutoTokenizer, UMT5EncoderModel
 
     root, sub = component_folder(model_dir, components_dir, "vae")
-    vae = AutoencoderKLWan.from_pretrained(root, subfolder=sub, torch_dtype=torch.float32)
+    vae = AutoencoderKLWan.from_pretrained(root, subfolder=sub, torch_dtype=torch.float32, local_files_only=True)
     extra = {}
     if components_dir and not (Path(model_dir) / "text_encoder").is_dir():
         root, sub = component_folder(model_dir, components_dir, "text_encoder")
-        extra["text_encoder"] = UMT5EncoderModel.from_pretrained(root, subfolder=sub, torch_dtype=torch.bfloat16)
+        extra["text_encoder"] = UMT5EncoderModel.from_pretrained(root, subfolder=sub, torch_dtype=torch.bfloat16, local_files_only=True)
         root, sub = component_folder(model_dir, components_dir, "tokenizer")
-        extra["tokenizer"] = AutoTokenizer.from_pretrained(root, subfolder=sub)
-    pipe = WanVACEPipeline.from_pretrained(model_dir, vae=vae, torch_dtype=torch.bfloat16, **extra)
+        extra["tokenizer"] = AutoTokenizer.from_pretrained(root, subfolder=sub, local_files_only=True)
+    pipe = WanVACEPipeline.from_pretrained(model_dir, vae=vae, torch_dtype=torch.bfloat16, local_files_only=True, **extra)
     return pipe.to(device)
 
 
 def depth_pictures(crops, model_dir, device):
     """The depth of each crop as a grey picture (near is light), each scaled to its own 1st..99th percentile."""
+    model_dir = local_model_folder(model_dir, "depth_model_dir")
     import numpy as np
     import torch
     from PIL import Image
     from transformers import AutoImageProcessor, AutoModelForDepthEstimation
 
-    processor = AutoImageProcessor.from_pretrained(model_dir)
-    model = AutoModelForDepthEstimation.from_pretrained(model_dir).to(device).eval()
+    processor = AutoImageProcessor.from_pretrained(model_dir, local_files_only=True)
+    model = AutoModelForDepthEstimation.from_pretrained(model_dir, local_files_only=True).to(device).eval()
     out = []
     for crop in crops:
         inputs = {k: v.to(device) for k, v in processor(images=crop, return_tensors="pt").items()}
@@ -521,13 +589,36 @@ def check_mask_inside_window(mask, frame_index, window):
         raise Refusal(f"person mask frame {frame_index} extends outside its planned crop")
 
 
-def composite_character(frame, generated, mask, window, feather, background_mode):
+def prepare_control_crop(crop, size, source_foreground, background_mode, control):
+    """Remove measured foreground RGB before any model-grid resampling in pose mode.
+
+    Masking only after resizing can spread foreground RGB beyond a narrow mask.
+    Depth modes deliberately use source shape; they are not pose-only protection.
+    """
+    from PIL import Image
+    if background_mode == "neutral":
+        return Image.new("RGB", size, NEUTRAL_BACKGROUND)
+    if control == "pose" and source_foreground is not None:
+        if source_foreground.size != crop.size:
+            raise Refusal("source foreground does not match the control crop")
+        crop = crop.copy()
+        crop.paste((0, 0, 0), mask=source_foreground.point(lambda v: 255 if v > 127 else 0))
+    return crop.resize(size, Image.LANCZOS)
+
+
+def composite_character(frame, generated, mask, window, feather, background_mode, source_foreground=None):
     """Blend only generated pixels onto the chosen canvas, preserving the original frame grid."""
-    from PIL import Image, ImageFilter
+    from PIL import Image, ImageChops, ImageFilter
     x, y, w, h = window
     canvas = background_canvas(frame, background_mode)
     patch = generated.resize((w, h), Image.LANCZOS)
     alpha = mask.resize((w, h), Image.BILINEAR).filter(ImageFilter.GaussianBlur(feather))
+    if source_foreground is not None:
+        if source_foreground.size != (w, h):
+            raise Refusal("source foreground does not match the composite crop")
+        # Feather only outside the measured original silhouette. Downsampling
+        # and blurring must not restore original source pixels inside it.
+        alpha = ImageChops.lighter(alpha, source_foreground.point(lambda v: 255 if v > 127 else 0))
     canvas.paste(patch, (x, y), alpha)
     return canvas
 
@@ -547,7 +638,13 @@ def run(request):
         raise Refusal('control must be "pose", "depth" or "depth_pose"')
     if s["control"] != "pose" and not request.get("depth_model_dir"):
         raise Refusal(f'control "{s["control"]}" needs depth_model_dir')
-    for key in ("source_video", "pose_track", "reference_image", "model_dir"):
+    # Refuse missing local model directories before decoding or reserving work.
+    local_model_folder(request.get("model_dir"), "model_dir")
+    if request.get("components_dir") is not None:
+        local_model_folder(request["components_dir"], "components_dir")
+    if s["control"] != "pose":
+        local_model_folder(request["depth_model_dir"], "depth_model_dir")
+    for key in ("source_video", "pose_track", "reference_image"):
         if not Path(request[key]).exists():
             raise Refusal(f"{key} not found: {request[key]}")
     if out.exists() or out.is_symlink():
@@ -558,14 +655,17 @@ def run(request):
     person = pick_track(track, request.get("track_id"))
     started = time.time()
     fw, fh, rate, nframes = probe(source)
+    require_single_source_video(source)
     source_grid = checked_frame_grid(source, (fw, fh, rate, nframes))
     pose_frames = checked_pose_frames(track, person, source_grid)
+    reserve_output_frame_folders(work)
     frames = decode(source, work / "source-frames")
-    if len(frames) != nframes:
-        raise Refusal(f"decoded {len(frames)} frames but the stream says {nframes}")
+    check_decoded_frames(frames, (fw, fh), nframes)
     if s["max_frames"]:
         frames = frames[: int(s["max_frames"])]
     n = len(frames)
+    # Validate segmentation before any model is loaded or asked to generate.
+    plan = segment_plan(n, int(s["segment_frames"]), int(s["overlap_frames"]))
 
     by_index = {f["i"]: f["kp"] for f in pose_frames}
     min_conf = float(s.get("min_confidence", 0.3))
@@ -587,12 +687,20 @@ def run(request):
     sx, sy = gw / cw, gh / ch
     log(f"{n} frames {fw}x{fh} @ {rate}; {s['crop']} crop {cw}x{ch} -> model {gw}x{gh}")
 
-    controls, masks, crops = [], [], []
+    controls, masks, crops, source_foregrounds = [], [], [], []
     stick = max(2, int(round(4 * gw / 512)))
     for i in range(n):
         cx, cy = windows[i][0], windows[i][1]
         frame = Image.open(frames[i]).convert("RGB")
-        crops.append(frame.crop((cx, cy, cx + cw, cy + ch)).resize((gw, gh), Image.LANCZOS))
+        source_foreground = None
+        if masks_dir:
+            person = read_person_mask(masks_dir, i, (fw, fh))
+            check_mask_inside_window(person, i, windows[i])
+            source_foreground = person.crop((cx, cy, cx + cw, cy + ch))
+        source_foregrounds.append(source_foreground)
+        crops.append(prepare_control_crop(frame.crop((cx, cy, cx + cw, cy + ch)),
+                                          (gw, gh), source_foreground,
+                                          s["background_mode"], s["control"]))
     depths = depth_pictures(crops, request["depth_model_dir"], s["device"]) if s["control"] != "pose" else None
     for i in range(n):
         cx, cy = windows[i][0], windows[i][1]
@@ -600,10 +708,9 @@ def run(request):
         x0, y0, x1, y1 = boxes[i]
         box = ((x0 - cx) * sx, (y0 - cy) * sy, (x1 - cx) * sx, (y1 - cy) * sy)
         mask = Image.new("L", (gw, gh), 0)
-        if masks_dir:
-            person = read_person_mask(masks_dir, i, (fw, fh))
-            check_mask_inside_window(person, i, windows[i])
-            person = person.crop((cx, cy, cx + cw, cy + ch)).resize((gw, gh), Image.BILINEAR)
+        source_foreground = source_foregrounds[i]
+        if source_foreground is not None:
+            person = source_foreground.resize((gw, gh), Image.BILINEAR)
             body_h = (box[3] - box[1]) / (1 + 2 * s["box_margin"])
             if i in by_index:
                 body = Image.new("L", (gw, gh), 0)
@@ -621,7 +728,6 @@ def run(request):
             control = pose_over(control, openpose_points(by_index[i], min_conf), (cx, cy), (sx, sy), stick, opacity)
         controls.append(control)
         masks.append(mask)
-    (work / "control").mkdir(parents=True, exist_ok=True)
     for i in (0, n // 2, n - 1):
         controls[i].save(work / "control" / f"{i:05d}.png")
 
@@ -632,7 +738,6 @@ def run(request):
     load_s = time.time() - t0
     reference = Image.open(request["reference_image"]).convert("RGB")
     made = [None] * n
-    plan = segment_plan(n, int(s["segment_frames"]), int(s["overlap_frames"]))
     segments = []
     for k, (start, length, keep) in enumerate(plan):
         t1 = time.time()
@@ -651,8 +756,7 @@ def run(request):
                       conditioning_scale=float(s["conditioning_scale"]),
                       generator=torch.Generator(device="cpu").manual_seed(int(s["seed"]) + (k if s["seed_per_segment"] else 0)),
                       output_type="pil").frames[0]
-        if len(result) != length:
-            raise Refusal(f"segment {k} returned {len(result)} frames for {length}")
+        check_model_segment(result, k, length, (gw, gh))
         for j, i in enumerate(idx):
             if j >= keep and made[i] is None:
                 made[i] = result[j]
@@ -663,13 +767,10 @@ def run(request):
         raise Refusal("a frame was not made")
 
     outdir = work / "out-frames"
-    outdir.mkdir(parents=True, exist_ok=True)
-    for old in outdir.glob("*.png"):
-        old.unlink()
     for i in range(n):
         frame = Image.open(frames[i]).convert("RGB")
         composite_character(frame, made[i], masks[i], windows[i], s["feather"],
-                            s["background_mode"]).save(outdir / f"{i + 1:05d}.png")
+                            s["background_mode"], source_foregrounds[i]).save(outdir / f"{i + 1:05d}.png")
     (ow, oh, orate, oframes), max_frame_time_error_s = encode(
         outdir, rate, out, verify=lambda candidate: check_encoded_grid(
             candidate, source_grid, (fw, fh, rate, n)))

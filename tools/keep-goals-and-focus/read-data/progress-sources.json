@@ -1,0 +1,31 @@
+{
+  "_what": "Where the numbers-against-goals screen reads and keeps its numbers. Nothing here names a person's database. The screen opens on one read: the person's own record `answer_record` (through the records door), the whole answer kept when it was last read. Only when that answer is older than refresh_after_minutes (decided once per expiry, never per view) does it read again: the role `role` of the person's owner-places record (tools/settings owner-place.ts) names the connection that holds their progress_readings (every number: a held connection, one statement answering at, key and value, its unit, the reading it is measured against, how its rows become one figure, its source; a row with no statement is a source not read yet), each statement runs through `tool` with statement_timeout_ms, and the shaped answer is kept as that record again.",
+  "tool": "tool:run-sql-in-my-database",
+  "statement_timeout_ms": 8000,
+  "role": "progress",
+  "answer_record": { "id": "progress-answer", "type": "progress-answer" },
+  "refresh_after_minutes": 30,
+  "time_zone": "America/Chicago",
+  "readings_sql": "select id, pursuit, part, place, name, credential_name, sql, unit, against, is_target, figure, source, why_not_read from progress_readings order by part, place, id",
+  "parts": ["goal", "input", "pipeline", "funnel"],
+  "words": {
+    "title": "Progress",
+    "parts": { "goal": "Goals", "input": "Today", "pipeline": "Pipeline", "funnel": "Funnel" },
+    "back": "Back",
+    "open": "Open",
+    "not_read": "—",
+    "of": " / ",
+    "kept": " → ",
+    "unreadable": "The progress rows could not be read."
+  },
+  "route": "/progress",
+  "value_kinds": { "usd": "money", "count": "count", "people": "count", "minutes": "number", "hours": "number" },
+  "ranges": [
+    { "id": "1w", "label": "1W", "days": 7 },
+    { "id": "1m", "label": "1M", "since": { "months": 1 } },
+    { "id": "3m", "label": "3M", "since": { "months": 3 } },
+    { "id": "all", "label": "All" }
+  ],
+  "dated": { "mark": "bar", "reading": "value", "formula": "sum", "over": { "field": "at", "bucket": "day", "buckets": ["day", "week", "month"] }, "range_change": true },
+  "keyed": { "mark": "ranked-bar", "reading": "value", "group": "key", "formula": "sum", "limit": 24 }
+}

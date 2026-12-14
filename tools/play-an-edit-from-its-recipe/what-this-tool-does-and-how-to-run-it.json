@@ -116,13 +116,14 @@
           "trillion-workshop/media-composition",
           "trillion-workshop/plan-tasks-and-todo-lists",
           "trillion-workshop/run-sql-in-my-database",
+          "trillion-workshop/see-what-is-being-worked-on",
           "trillion-workshop/use-your-tools-from-a-shell"
         ],
         "kind": "ai-tool-descriptor",
         "id": "tool:play-an-edit-from-its-recipe",
         "label": "Show a person a piece's newest edit in their browser, following it as it changes (runs on your computer)",
         "job": "Show the person the newest version of a piece's edit on their screen, without rendering a full video, and swap to each new version the moment it is recorded",
-        "description": "Takes a piece and a ref (main, or a version id to compare) and plays that version of the piece's timeline in a page on this computer. The version is read from the piece's version layer the way the edit step reads its prior cut: the version a ref of project_folder:PIECE is at, its saved edit (src/rebuild/timeline/edit.json) by Files identity, and its parent's saved edit. The grade tables the edit names are written into the cache from the version. Sources the version holds in Files are read as byte ranges through the Files stream (never copied); a source it does not hold (an absolute path on this computer) is used from that path and shown as local only. The page plays one small 540p preview built by the segment cache (tool:preview-an-edit-by-its-changed-segments): only segments whose recipe changed are rendered, the join is stream copy, and the sound is the final renderer's own, so the picture and sound share one clock. Captions and still labels are drawn over it. POST /head (this computer only) tells the server the ref has moved; it prepares the new head, and every open page swaps to it over server-sent events, keeps its play position and lists the operations that landed. Nothing polls. Each piece reads Files under its own label, play-an-edit-from-its-recipe:PIECE, which a lead releases once with a byte allowance; an unreleased label is refused by name. Writes no full-size video.",
+        "description": "Takes a piece and a ref (main, or a version id to compare) and plays that version of the piece's timeline in a page on this computer. The version is read from the piece's version layer the way the edit step reads its prior cut: the version a ref of project_folder:PIECE is at, its saved edit (src/rebuild/timeline/edit.json) by Files identity, and its parent's saved edit. The grade tables the edit names are written into the cache from the version. Sources the version holds in Files are read as byte ranges through the Files stream (never copied); a source it does not hold (an absolute path on this computer) is used from that path and shown as local only. The page plays one small 540p preview built by the segment cache (tool:preview-an-edit-by-its-changed-segments): only segments whose recipe changed are rendered, the join is stream copy, and the sound is the final renderer's own, so the picture and sound share one clock. Captions and still labels are drawn over it. POST /head (this computer only) tells the server the ref has moved; it prepares the new head, and every open page swaps to it over server-sent events, keeps its play position. Nothing polls. One server shows every piece: its bare address is the home view, every piece of the database whose main holds a saved edit, each tile playing the preview already made for its main head (never rendered, never read from Files) muted and looping, grouped done (an accepted or approved ref at main's head), in progress, being checked (a review ref at main's head), with no words on the screen but each piece's name; a tile opens the piece full with sound, and an arrow goes back. Export (the accept workflow) is an icon only on a done piece. With a feedback database and the front door's person header, a speech-bubble icon on the full view keeps what the person types as a seed naming them, the piece, the version and the second. Each piece reads Files under its own label, play-an-edit-from-its-recipe:PIECE, which a lead releases once with a byte allowance; an unreleased label is refused by name. Writes no full-size video.",
         "status": "active",
         "result_selector": "$.result",
         "input_schema": {
@@ -157,6 +158,41 @@
             "serve": {
               "type": "boolean",
               "description": "Optional (add --serve false): serve nothing; make that version's preview from the cache, answer its file and stop. A check measures this file when a cut is handed in as a version {piece, ref, version}, never an exported file."
+            },
+            "feedback_database": {
+              "type": "string",
+              "description": "Optional (add --feedback-database DB): the held database whose seeds table keeps each comment typed on the full view, as review:<client id> with came_from {source: review-player, sender, piece, ref, version, seconds}. Comment writes require the signed pass from pass_keys or the front door's person_header. This does not select the workflow progress database."
+            },
+            "runs_database": {
+              "type": "string",
+              "pattern": "^[a-z0-9_]+$",
+              "description": "Optional (add --runs-database DB): the explicitly chosen held database whose wf_runs and original calendar tasks supply workflow progress. Use the canonical workflow owner's recorded database; never infer it from feedback_database or the piece database. When omitted, workflow progress is reported as unavailable."
+            },
+            "pass_keys": {
+              "type": "string",
+              "description": "Optional (add --pass-keys URL, and --pass-issuer and --pass-audience): the https address of the front door sign-in's public key list. Every request must then carry that sign-in's session pass (Authorization: Bearer), checked by signature; a comment names the pass's person. For a player a front door on another computer passes requests to."
+            },
+            "pass_issuer": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Optional (add --pass-issuer ISSUER, with pass_keys): the exact expected issuer of the front door's signed session pass. Required by the CLI when client_access is supplied; use the existing sign-in owner's declared issuer."
+            },
+            "pass_audience": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Optional (add --pass-audience AUDIENCE, with pass_keys): the exact expected audience of the front door's signed session pass. Required by the CLI when client_access is supplied; use the existing sign-in owner's declared audience."
+            },
+            "pass_admit": {
+              "type": "string",
+              "description": "Optional (add --pass-admit EMAILS, with pass_keys): the comma-separated email addresses admitted; a pass must name one of them and say the address is proven, otherwise the request is answered 401."
+            },
+            "client_access": {
+              "type": "string",
+              "description": "Optional (add --client-access FILE, with pass_keys, --pass-issuer and --pass-audience): JSON file {client, database, team}, optionally team_claim (default team_ids). The database must equal this player's. Every route requires signed membership of the configured Better Auth team; comments and progress stay in the configured client scope. Existing deployments without this option retain their behavior."
+            },
+            "person_header": {
+              "type": "string",
+              "description": "Optional (add --person-header NAME, with feedback_database): the header the front door sets after sign-in to name the person; a comment without it keeps nothing."
             }
           }
         },
@@ -178,7 +214,7 @@
             "the Files stream program and a released Files read label for the piece",
             "a web browser that plays H.264 and VP9 with alpha"
           ],
-          "say": "This runs on the person's own computer, from the root of the Workshop checkout, and keeps running: start it in the background, read the first line for the url, and put the url on the person's screen only from the workflow's person-sees step, after the checks stamp passes. A new version reaches the open page by POST /head on that url, called by the workflow whose fires_when matches the piece's ref move; never poll. Tell the person the picture and sound are a 540p preview, that a source shown as local only is not kept in Files, and that the full size is made once, when they accept."
+          "say": "This runs on the person's own computer, from the root of the Workshop checkout, and keeps running: start it in the background, read the first line for the url, and put the url on the person's screen only from the workflow's person-sees step, after the checks stamp passes. The run template contains the required arguments; append each supplied optional argument using its input description. Preserve an explicit runs_database as --runs-database and an explicit client_access file as --client-access, together with the supplied --pass-keys, --pass-issuer and --pass-audience. Never invent or infer the workflow database, client or team binding. A new version reaches the open page by POST /head on that url, called by the workflow whose fires_when matches the piece's ref move; never poll. Tell the person the picture and sound are a 540p preview, that a source shown as local only is not kept in Files, and that the full size is made once, when they accept."
         },
         "verify": [
           {

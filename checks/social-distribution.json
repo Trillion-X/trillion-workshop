@@ -1,0 +1,37 @@
+{
+  "steps": [
+    {
+      "id": "install-pinned-packages",
+      "run": [
+        "npm",
+        "ci",
+        "--ignore-scripts",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "seconds": 300
+    },
+    {
+      "id": "distribution-regressions",
+      "run": [
+        "node",
+        "--test",
+        "--test-concurrency=1",
+        "tools/social-posts/test/post-results-identity.test.mjs",
+        "tools/social-posts/test/publish-by-format.test.mjs",
+        "tools/social-posts/test/publish-uncertain.test.mjs",
+        "tools/social-posts/test/publish-http-unknown.test.mjs",
+        "tools/social-posts/test/send-unknown-format.test.mjs"
+      ],
+      "seconds": 120
+    },
+    {
+      "id": "workshop-required-suite",
+      "run": [
+        "npm",
+        "test"
+      ],
+      "seconds": 3600
+    }
+  ]
+}

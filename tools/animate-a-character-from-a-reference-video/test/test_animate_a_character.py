@@ -19,6 +19,51 @@ import animate_a_character as a  # noqa: E402
 
 
 class CharacterTransformTests(unittest.TestCase):
+    def test_model_loaders_require_local_directories_and_offline_weights(self):
+        from unittest.mock import Mock
+        from types import SimpleNamespace
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            weights = root / "weights"
+            shared = root / "shared"
+            weights.mkdir()
+            shared.mkdir()
+            for part in ("vae", "text_encoder", "tokenizer"):
+                (shared / part).mkdir()
+            with self.assertRaisesRegex(a.Refusal, "existing local directory"):
+                a.local_model_folder(root / "missing", "model_dir")
+            with self.assertRaisesRegex(a.Refusal, "existing local directory"):
+                a.depth_pictures([], root / "missing", "cpu")
+            vae, pipeline, encoder, tokenizer = Mock(), Mock(), Mock(), Mock()
+            processor, depth = Mock(), Mock()
+            modules = {
+                "torch": SimpleNamespace(float32="float32", bfloat16="bf16"),
+                "diffusers": SimpleNamespace(AutoencoderKLWan=vae, WanVACEPipeline=pipeline),
+                "transformers": SimpleNamespace(UMT5EncoderModel=encoder, AutoTokenizer=tokenizer,
+                                                AutoImageProcessor=processor,
+                                                AutoModelForDepthEstimation=depth),
+                "numpy": Mock(),
+            }
+            with patch.dict(sys.modules, modules):
+                a.load_pipeline(weights, "cpu", shared)
+                a.depth_pictures([], weights, "cpu")
+            for loader in (vae, pipeline, encoder, tokenizer, processor, depth):
+                loader.from_pretrained.assert_called_once()
+                self.assertIs(loader.from_pretrained.call_args.kwargs["local_files_only"], True)
+                self.assertTrue(Path(loader.from_pretrained.call_args.args[0]).is_dir())
+
+    def test_missing_local_depth_model_refuses_before_work(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            weights = root / "weights"
+            weights.mkdir()
+            work = root / "work"
+            with self.assertRaisesRegex(a.Refusal, "depth_model_dir must be an existing local directory"):
+                a.run({"source_video": str(root / "missing.mp4"), "work": str(work),
+                       "out": str(root / "out.mp4"), "model_dir": str(weights),
+                       "depth_model_dir": str(root / "absent"), "settings": {"control": "depth"}})
+            self.assertFalse(work.exists())
+
     def test_person_mask_must_match_source_frame_dimensions(self):
         from PIL import Image
         with tempfile.TemporaryDirectory() as folder:
@@ -94,6 +139,62 @@ class CharacterTransformTests(unittest.TestCase):
         self.assertEqual(output.getpixel((8, 8)), (0, 0, 255))
         self.assertEqual(first.getpixel((8, 8)), (255, 0, 0))
 
+    def test_original_foreground_remains_opaque_despite_resizing_and_feather(self):
+        from PIL import Image, ImageDraw
+        # A narrow foreground feature can disappear entirely on the model grid.
+        red = Image.new("RGB", (40, 40), (255, 0, 0))
+        green = Image.new("RGB", (40, 40), (0, 255, 0))
+        generated = Image.new("RGB", (2, 2), (0, 0, 255))
+        model_mask = Image.new("L", (2, 2), 0)
+        foreground = Image.new("L", (20, 20), 0)
+        ImageDraw.Draw(foreground).line((5, 2, 5, 17), fill=255)
+        window = (10, 10, 20, 20)
+        for feather in (0, 4):
+            first = a.composite_character(red, generated, model_mask, window, feather, "source", foreground)
+            second = a.composite_character(green, generated, model_mask, window, feather, "source", foreground)
+            for y in range(12, 28):
+                self.assertEqual(first.getpixel((15, y)), (0, 0, 255))
+                self.assertEqual(second.getpixel((15, y)), (0, 0, 255))
+            self.assertEqual(first.getpixel((16, 20)), (255, 0, 0))
+            self.assertEqual(second.getpixel((16, 20)), (0, 255, 0))
+
+    def test_pose_control_cannot_resample_measured_foreground_rgb(self):
+        from PIL import Image, ImageDraw
+        mask = Image.new("L", (60, 40), 0)
+        ImageDraw.Draw(mask).line((19, 2, 19, 37), fill=255)
+        first = Image.new("RGB", mask.size, (60, 80, 100))
+        second = first.copy()
+        first.paste((255, 0, 0), mask=mask)
+        second.paste((0, 255, 0), mask=mask)
+        for size in ((7, 5), (60, 40), (120, 80)):
+            with self.subTest(size=size):
+                self.assertNotEqual(first.resize(size, Image.LANCZOS).tobytes(),
+                                    second.resize(size, Image.LANCZOS).tobytes())
+                left = a.prepare_control_crop(first, size, mask, "source", "pose")
+                right = a.prepare_control_crop(second, size, mask, "source", "pose")
+                self.assertEqual(left.tobytes(), right.tobytes())
+                self.assertEqual(left.size, size)
+                self.assertEqual(a.prepare_control_crop(first, size, None, "source", "pose").tobytes(),
+                                 first.resize(size, Image.LANCZOS).tobytes())
+                self.assertEqual(a.prepare_control_crop(first, size, mask, "source", "depth").tobytes(),
+                                 first.resize(size, Image.LANCZOS).tobytes())
+        self.assertEqual(first.getpixel((19, 3)), (255, 0, 0))
+
+    def test_neutral_control_crop_and_mismatched_mask(self):
+        from PIL import Image
+        crop = Image.new("RGB", (20, 20), (255, 0, 0))
+        self.assertEqual(a.prepare_control_crop(crop, (8, 8), None, "neutral", "pose").getpixel((0, 0)),
+                         a.NEUTRAL_BACKGROUND)
+        with self.assertRaisesRegex(a.Refusal, "does not match the control crop"):
+            a.prepare_control_crop(crop, (8, 8), Image.new("L", (19, 20)), "source", "pose")
+
+    def test_original_foreground_must_match_composite_crop(self):
+        from PIL import Image
+        with self.assertRaisesRegex(a.Refusal, "does not match"):
+            a.composite_character(Image.new("RGB", (40, 40)), Image.new("RGB", (2, 2)),
+                                  Image.new("L", (2, 2)), (10, 10, 20, 20), 4, "source",
+                                  Image.new("L", (19, 20)))
+
     def test_invalid_or_depth_based_neutral_background_refuses_before_work(self):
         for settings, why in [
             ({"background_mode": "unknown"}, "background_mode must be"),
@@ -117,6 +218,27 @@ class CharacterTransformTests(unittest.TestCase):
                     assert made[start:start + keep] == list(range(start, start + keep))
                     made.extend(range(start + keep, start + seg))
                 assert made == list(range(frames))
+
+    def test_short_clip_with_large_overlap_still_makes_progress(self):
+        self.assertEqual(a.segment_plan(6, 21, 8), [(0, 5, 0), (1, 5, 4)])
+        self.assertEqual(a.segment_plan(10, 21, 12), [(0, 9, 0), (1, 9, 8)])
+
+    def test_segment_progress_and_coverage_for_short_and_long_clips(self):
+        for frames in range(5, 121):
+            for length in range(9, 50, 4):
+                for overlap in range(1, length - 4):
+                    made = 0
+                    for start, count, keep in a.segment_plan(frames, length, overlap):
+                        self.assertGreaterEqual(start, 0)
+                        self.assertLessEqual(start + count, frames)
+                        self.assertEqual((count - 1) % 4, 0)
+                        self.assertTrue(5 <= count <= length)
+                        self.assertTrue(0 <= keep < count)
+                        self.assertEqual(start + keep, made)
+                        if made:
+                            self.assertGreaterEqual(keep, 1)
+                        made = start + count
+                    self.assertEqual(made, frames)
 
     def test_the_forehand_clip_is_two_segments(self):
         assert a.segment_plan(96, 81, 8) == [(0, 81, 0), (71, 25, 10)]
@@ -350,6 +472,91 @@ class CharacterTransformTests(unittest.TestCase):
             self.assertEqual(a.probe(shifted)[3], source_meta[3])
             with self.assertRaisesRegex(a.Refusal, "output metadata"):
                 a.check_encoded_grid(shifted, grid, source_meta)
+
+    def test_source_stream_inventory_refuses_ambiguous_video_but_accepts_audio(self):
+        import subprocess
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            multi, single = root / "multiple.mp4", root / "single.mp4"
+            first = ["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+                     "testsrc2=size=64x48:rate=24:duration=0.5"]
+            subprocess.run(first + ["-f", "lavfi", "-i",
+                                    "testsrc2=size=128x96:rate=24:duration=0.5",
+                                    "-map", "0:v", "-map", "1:v", "-c:v", "libx264",
+                                    "-pix_fmt", "yuv420p", str(multi)], check=True)
+            with self.assertRaisesRegex(a.Refusal, "exactly one video stream"):
+                a.require_single_source_video(multi)
+            subprocess.run(first + ["-f", "lavfi", "-i", "sine=frequency=440:duration=0.5",
+                                    "-c:v", "libx264", "-c:a", "aac", "-shortest",
+                                    "-pix_fmt", "yuv420p", str(single)], check=True)
+            a.require_single_source_video(single)
+            # Even the lower-level decoder explicitly selects the probed first video.
+            frames = a.decode(multi, root / "decoded")
+            a.check_decoded_frames(frames, (64, 48), 12)
+
+    def test_existing_generated_workspace_is_never_erased(self):
+        for name in ("source-frames", "control", "out-frames"):
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as directory:
+                work = Path(directory) / "work"
+                existing = work / name
+                existing.mkdir(parents=True)
+                proof = existing / "00001.png"
+                proof.write_bytes(b"prior evidence")
+                with self.assertRaisesRegex(a.Refusal, "choose a fresh work folder"):
+                    a.reserve_output_frame_folders(work)
+                self.assertEqual(proof.read_bytes(), b"prior evidence")
+                self.assertEqual(list(work.iterdir()), [existing])
+                with patch.object(a.subprocess, "run") as runner:
+                    with self.assertRaisesRegex(a.Refusal, "choose a fresh work folder"):
+                        a.decode("source.mp4", existing)
+                    runner.assert_not_called()
+                self.assertEqual(proof.read_bytes(), b"prior evidence")
+
+    def test_fresh_workspace_reservation_refuses_reuse_and_symlinks(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            work = root / "work"
+            a.reserve_output_frame_folders(work)
+            self.assertTrue((work / "control").is_dir())
+            self.assertTrue((work / "out-frames").is_dir())
+            a.fresh_frame_folder(work / "source-frames")
+            with self.assertRaisesRegex(a.Refusal, "choose a fresh work folder"):
+                a.reserve_output_frame_folders(work)
+            other = root / "other"
+            other.mkdir()
+            (other / "control").symlink_to(root / "missing", target_is_directory=True)
+            with self.assertRaisesRegex(a.Refusal, "choose a fresh work folder"):
+                a.reserve_output_frame_folders(other)
+            self.assertTrue((other / "control").is_symlink())
+            self.assertFalse((other / "out-frames").exists())
+
+    def test_model_segment_requires_the_exact_picture_grid(self):
+        from PIL import Image
+        pictures = [Image.new("RGB", (64, 48)) for _ in range(5)]
+        a.check_model_segment(pictures, 2, 5, (64, 48))
+        with self.assertRaisesRegex(a.Refusal, "segment 2 returned 4 frames"):
+            a.check_model_segment(pictures[:-1], 2, 5, (64, 48))
+        for bad in (None, Image.new("RGB", (48, 64)), Image.new("L", (64, 48)),
+                    Image.new("RGBA", (64, 48))):
+            with self.subTest(bad=bad):
+                with self.assertRaisesRegex(a.Refusal, "segment 2 frame 3 must be an RGB picture"):
+                    a.check_model_segment(pictures[:3] + [bad] + pictures[4:], 2, 5, (64, 48))
+
+    def test_decoded_frame_grid_refuses_wrong_size_count_and_unreadable(self):
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as directory:
+            first, second = (Path(directory) / name for name in ("1.png", "2.png"))
+            Image.new("RGB", (64, 48)).save(first)
+            Image.new("RGB", (64, 48)).save(second)
+            a.check_decoded_frames([first, second], (64, 48), 2)
+            with self.assertRaisesRegex(a.Refusal, "decoded 1 frames"):
+                a.check_decoded_frames([first], (64, 48), 2)
+            Image.new("RGB", (48, 64)).save(second)
+            with self.assertRaisesRegex(a.Refusal, "frame 1 has size"):
+                a.check_decoded_frames([first, second], (64, 48), 2)
+            second.write_bytes(b"not a picture")
+            with self.assertRaisesRegex(a.Refusal, "frame 1 is unreadable"):
+                a.check_decoded_frames([first, second], (64, 48), 2)
 
     def test_character_output_rejects_audio_even_on_exact_frame_grid(self):
         import subprocess

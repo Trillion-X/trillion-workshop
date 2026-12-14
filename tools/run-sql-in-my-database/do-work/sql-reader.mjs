@@ -19,7 +19,7 @@
 // connection, 2.2 to 8.2 s a call and 76 s in all on a loaded computer.
 //     sqlReader(home?) -> argv | null
 //     askTheReader(argv, request) -> { exit_code: 0, result } | { exit_code: 1, error }
-//     keptReader(argv) -> request => the same answer, from one reader process kept for the run
+//     keptReader(argv) -> request => the same answer, from one reader process kept for the run; await .close() before the run ends
 //     pooledReaders(argv, size) -> request => the same answer, from the least busy of up to `size` kept readers; .warm(request)
 //         opens the other readers' connections ahead
 //     throughTheReader(run, home?) -> run, with every call of tool:run-sql-in-my-database answered by the reader
@@ -97,10 +97,22 @@ export function askTheReader(reader, request) {
 /** One reader process kept for the run, answering one request per line in the order asked. */
 export function keptReader([program, ...rest]) {
   let child = null, buffered = '', said = '';
+  let accepting = true, closing = null, latest = null;
+  const live = new Set();
   const waiting = [];
-  const hold = on => [child, child?.stdin, child?.stdout, child?.stderr].forEach(handle => (on ? handle?.ref?.() : handle?.unref?.()));
+  const hold = (on, owned = child) => [owned, owned?.stdin, owned?.stdout, owned?.stderr].forEach(handle => (on ? handle?.ref?.() : handle?.unref?.()));
   const start = () => {
     const started = spawn(program, rest, { stdio: ['pipe', 'pipe', 'pipe'] });
+    // An input error can clear `child` before the process exits. Keep that owned
+    // generation's close event until it really ends; null is not exit evidence.
+    const generation = { child: started, ended: false, done: null };
+    generation.done = new Promise(resolve => started.once('close', (code, signal) => {
+      generation.ended = true;
+      live.delete(generation);
+      resolve({ code, signal });
+    }));
+    latest = generation;
+    live.add(generation);
     started.stdout.setEncoding('utf8');
     started.stdout.on('data', chunk => {
       buffered += chunk;
@@ -111,7 +123,7 @@ export function keptReader([program, ...rest]) {
         if (!line.trim()) continue;
         waiting.shift()?.resolve(answerOf(line, said.trim().slice(-400)));
       }
-      if (!waiting.length) hold(false);
+      if (!waiting.length && accepting) hold(false);
     });
     started.stderr.on('data', chunk => { said = (said + chunk).slice(-2000); });
     const ended = why => {
@@ -127,12 +139,34 @@ export function keptReader([program, ...rest]) {
     started.stdin.on('error', error => ended(error.message));
     return started;
   };
-  return request => new Promise((resolve, reject) => {
+  const ask = request => new Promise((resolve, reject) => {
+    if (!accepting) { reject(new Error('The SQL reader is closed.')); return; }
     if (!child) child = start();
     waiting.push({ resolve, reject });
     hold(true);
     child.stdin.write(`${JSON.stringify(request)}\n`);
   });
+  // Native runs must end their own descendants, not merely unref their handles.
+  // EOF lets the reader finish every queued request and close its own database.
+  // Keep all handles referenced while draining, and report an abnormal exit.
+  ask.close = () => {
+    if (closing) return closing;
+    accepting = false;
+    const owned = [...live];
+    if (latest && !owned.includes(latest)) owned.push(latest);
+    closing = Promise.all(owned.map(generation => {
+      if (!generation.ended) {
+        hold(true, generation.child);
+        generation.child.stdin.end();
+      }
+      return generation.done;
+    })).then(exits => {
+      const failed = exits.find(exit => exit.code !== 0);
+      if (failed) throw new Error(`The SQL reader did not close cleanly: ${failed.signal ?? `exit ${failed.code}`}.`);
+    });
+    return closing;
+  };
+  return ask;
 }
 
 /**
@@ -162,3 +196,4 @@ export function throughTheReader(run, home = accountHome()) {
   const ask = keptReader(reader);
   return async (args, call) => (call?.tool === SQL_TOOL ? ask(call.input) : run(args, call));
 }
+

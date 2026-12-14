@@ -1,0 +1,19 @@
+{
+  "database": "trillion_x_pursuits_for_who_runs_it",
+  "by": "ai:claude-code-c6704b72dca9-on-mac",
+  "task_id": "record:calendar-task:apply-keep-plan-bytes-inside-the-workflow",
+  "taken_at": "2026-12-13T05:34:16.717Z",
+  "claim_key": "caption-shift-fixer-apply-keep-plan-bytes-20261212-v1:take:record:calendar-task:apply-keep-plan-bytes-inside-the-workflow",
+  "correction_name": "keep-plan-bytes-inside-the-workflow",
+  "rule_sha256": "1200425570368ba360079885ce5aba61640b11c229a8d82cfda8dbfc400384a8",
+  "step_hashes": [
+    { "step": "read", "original": "ab962c9e3cfd565a4a2ff8e5f017ecc4cfe2ba83ddd76b29e83145e6cf5334da", "corrected": "001af1a9fce18565a6faf7054b1313faa951c08b359ccdb941506a0ed9de1735" },
+    { "step": "hash-plan", "original": "10c2fd991903e45e5166e03cbb274144fb650bbf8f56b4f3b49fc6523a5bd674", "corrected": "b89fd53fac98508be89d7e8551d461cf06d1d3971099fcb7522a6c1834ecfa7f" },
+    { "step": "name-plan", "original": "ee256699746bafa377ec74c63ebe28e59d1ceac43ffc1c4519053b69ca04f023", "corrected": "5eff49f42b9287140b9f20b4b93ba42db060417dc38a06aa011916229f6730a1" },
+    { "step": "write-pieces", "original": "b9b96858d17fc768f67fb78b8837615c3747e2ce6db53ac1c38432f830533a43", "corrected": "837fabe042224d5d7c8e6a583d4891f9660bd66ea7985a40ffa92272fb1ddc87" },
+    { "step": "verify-pieces", "original": "1a4a2f8567cae5fe4ebfbfd613a001187914c46586ab3c05dba7a85b23c844c7", "corrected": "2dde43cfc2284e7bcafb6e55c8cf5b704515a7071c8afba0e7c05b0423302f99" },
+    { "step": "send", "original": "222cad05eafbbeea1f2723db9dffc01a35e420035332b9fae83de7740d09f644", "corrected": "5f5282cd39d8d2905c50516d7d3b6313e5233bf1b893f111c1961a2f5f401c93" },
+    { "step": "read", "original": "d06713bd919883750dc9d14ba774fcff06db5ddce1bcfdb4f200c080b8fdbecd", "corrected": "d210e40c01ad11bf8048d09ff9b5c7e6262332e01f351eaabf8c6505c121b7a8" },
+    { "step": "compare", "original": "a3392c67d2d088430ceb484acbf2b831069eca708d044491a32c51586a3f0f95", "corrected": "edb69cdee156d0180f16b9cbedd4c37fe78b0fb21c46c05802fbc7419eb0d817" }
+  ]
+}

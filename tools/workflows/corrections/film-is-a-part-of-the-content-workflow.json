@@ -1,0 +1,6 @@
+{
+  "recipe": "workflow:make-one-piece-film",
+  "source_key": "film_is_a_part_of_the_content_workflow",
+  "why": "The person, Dec 11 2026 8:38 PM CST (seed 766dbcac08ba4910bda9fdb3d4bde7e4): \"thsi was  skipped step\". Filming a piece is a stage of making it and runs only inside a run of the content workflow; wf (workflow-host part_of) refuses its start on its own. See edit-is-a-part-of-the-content-workflow.json.",
+  "steps": [ { "starts_only_inside": ["workflow:make-one-piece-of-content-from-audience-to-publish"] } ]
+}

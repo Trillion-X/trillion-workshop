@@ -1,0 +1,24 @@
+{
+  "recipe": "workflow:pull-in-a-creator",
+  "source_key": "pull_in_a_creator_watches_x_and_instagram_by_service_lists",
+  "why": "Dec 13 2026, the lead: BustaJack Golf's X and Instagram watchers (creator-puller-3 runs 1797196427 and 1797196430 of workflow:keep-new-videos-from-a-public-feed) failed with no feed_url, because that workflow reads a YouTube feed and X and Instagram have none. watch-each-account now routes each account by platform: YouTube stays with the public-feed workflow; an X or Instagram account with an outlier gets a watched_lists service-lists row, the shape the active rows already use, which pull-in-a-creator.mjs keeps as watch_file.",
+  "steps": [
+    {
+      "step": "watch-each-account",
+      "original_step_sha256": "7864b6e2ebc5b927d2d69f725057bc2aa8402023148188835bd22c775faf0841",
+      "corrected_step_sha256": "bc77e29c1e0001fdc17391a3a92f69ae940f69bc1731c6f742c82dc34402b79c",
+      "changes": [
+        {
+          "path": ["config", "input", "do"],
+          "text_before": "Use the existing owner for service-list polling, one source row per feed.",
+          "text_after": "Route each account by its platform. A YouTube account is watched by workflow:keep-new-videos-from-a-public-feed. An X or Instagram account has no feed_url, so that workflow fails on it with no feed_url (BustaJack Golf, Dec 13 2026); its watched_lists row is the service-lists row pull-in-a-creator.mjs keeps as watch_file (watch-<slug>.jsonl in Files) for each account with an outlier: keep it with keep-a-creators-rows.mjs --schema public, one row per account, in the shape the active x-* and instagram-* rows use, and never start the public-feed workflow for it. Use the existing owner for service-list polling, one source row per feed."
+        },
+        {
+          "path": ["config", "context", "do"],
+          "text_before": "Use the existing owner for service-list polling, one source row per feed.",
+          "text_after": "Route each account by its platform. A YouTube account is watched by workflow:keep-new-videos-from-a-public-feed. An X or Instagram account has no feed_url, so that workflow fails on it with no feed_url (BustaJack Golf, Dec 13 2026); its watched_lists row is the service-lists row pull-in-a-creator.mjs keeps as watch_file (watch-<slug>.jsonl in Files) for each account with an outlier: keep it with keep-a-creators-rows.mjs --schema public, one row per account, in the shape the active x-* and instagram-* rows use, and never start the public-feed workflow for it. Use the existing owner for service-list polling, one source row per feed."
+        }
+      ]
+    }
+  ]
+}

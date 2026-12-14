@@ -50,7 +50,7 @@ import {
 import { emitPlaceableSurfaceIntent as emitPlaceableSurfaceBrowserIntent, setPlaceableSurfaceDragData } from '../../ui/show/placeable-surface-intent/placeable-surface-intent';
 import { PaneTab } from '../../ui/show/pane-tab';
 import { hostAccountRef } from '../../arrange-screens-in-panes/read-data/saved-tabs-account.mjs';
-import { NestingGuide } from '../../ui/show/nesting-guide';
+
 import { SurfacePreviewCard, type SurfacePreview } from '../../ui/show/surface-preview/SurfacePreviewCard';
 import { OPEN_CHOICES, shownOpenChoices, withOpenChoice, type OpenChoice } from '../../ui/show/placeable-surface-intent/open-choices';
 import { controlShown, useShowChange } from '../../ui/show/show-rules/show-of';
@@ -1281,9 +1281,9 @@ export function CollapsibleSection({
         ].join(' ')}
       >
         <div className="min-h-0 overflow-hidden">
-          {/* The guide belongs to navigation rows, not to contributed panels or their headings. */}
+
           <Container layout="vertical" gap="xs" className={section.title ? 'sidebar-list-body' : undefined}>
-            {section.title && controlShown('sidebar.nesting-guide') && (section.items.length > 0 || (section.sections?.length ?? 0) > 0) ? <NestingGuide /> : null}
+
             {section.statusContent}
             <SortableNavRows
               items={section.items}

@@ -1830,6 +1830,170 @@ fn past_keep_files_the_one_used_longest_ago_leaves_first() {
     );
 }
 
+/// Arrange one real store CAS conflict at the selected recent-index mutation. The other writer wins after the
+/// Files owner read its version; the unchanged mutation then crosses the real Names adapter and is refused by
+/// SqlStore. This synthetic interleaving tests diagnostics, not an assertion about an observed production race.
+fn recent_conflict_once(account_files: &mut AccountFiles, scope: &'static str, deleted: bool) -> Arc<Mutex<Vec<Value>>> {
+    use live_namespace::store::by_calls::{answer, RowsByCalls};
+    let store = account_files.store.clone();
+    let refused = Arc::new(Mutex::new(Vec::new()));
+    let seen = refused.clone();
+    account_files.store = Arc::new(RowsByCalls::new(Box::new(move |operation, arguments, _| {
+        if operation == "mutate" && arguments["scope"] == scope && arguments["mutation"]["deleted"] == deleted {
+            let mutation: Mutation = serde_json::from_value(arguments["mutation"].clone()).unwrap();
+            let mut seen = seen.lock().unwrap();
+            if seen.is_empty() {
+                let mut competing = mutation.clone();
+                competing.request_key = format!("fixture-competing:{}", mutation.id);
+                store.mutate(scope, competing).unwrap();
+                let said = answer(store.as_ref(), operation, arguments);
+                assert_eq!(said["refused"]["kind"], "conflict");
+                seen.push(json!({"attempt": arguments, "producer": said["refused"]["cause"]}));
+                return Ok(said);
+            }
+            seen.push(json!({"unexpected_retry": arguments}));
+        }
+        Ok(answer(store.as_ref(), operation, arguments))
+    })));
+    refused
+}
+
+fn fill_recent_index_to_its_existing_limit(account_files: &AccountFiles) {
+    use live_namespace::account_files::recent::{RECENT_FILES, RECENT_ORDER, RECENT_KIND, RECENT_ORDER_KIND};
+    let data: Value = serde_json::from_str(include_str!("../src/account_files/account-files-routes.json")).unwrap();
+    let keep = data["recent"]["keep"].as_u64().unwrap();
+    let mut rows = Vec::new();
+    for n in 0..keep {
+        let identity = format!("1f:{n:064x}");
+        let order = format!("{:013}:{identity}", 9_000_000_000_000u64 + n);
+        for (scope, id, value) in [
+            (RECENT_ORDER, order.clone(), json!({"kind": RECENT_ORDER_KIND, "identity": identity, "last_at": "2000-01-01T00:00:00.000Z"})),
+            (RECENT_FILES, identity.clone(), json!({"kind": RECENT_KIND, "identity": identity, "order": order,
+                "last_at": "2000-01-01T00:00:00.000Z", "last_kind": "opened", "kinds": {"opened": "2000-01-01T00:00:00.000Z"}})),
+        ] {
+            rows.push((scope.to_owned(), Mutation { request_key: format!("fixture-seed:{scope}:{id}"), id,
+                expected_version: 0, deleted: false, value }));
+        }
+    }
+    for batch in rows.chunks(200) { account_files.store.mutate_many(batch).unwrap(); }
+}
+
+#[test]
+fn recent_failure_names_the_actual_stage_guard_and_producer_without_replaying_the_file_write() {
+    use live_namespace::account_files::recent::{RECENT_FILES, RECENT_ORDER};
+    use base64::Engine as _;
+    for (stage, scope, deleted, previous, full, acknowledged) in [
+        ("keep_recent_order", RECENT_ORDER, false, false, false, false),
+        ("keep_recent_index", RECENT_FILES, false, false, false, false),
+        ("forget_previous_order", RECENT_ORDER, true, true, false, true),
+        ("trim_recent_index", RECENT_FILES, true, false, true, true),
+        ("trim_recent_order", RECENT_ORDER, true, false, true, true),
+    ] {
+        let (account_files, ..) = kept();
+        let mut account_files = account_files.with_clock(Arc::new(|| 1_800_000_000_000));
+        let name = "/Synthetic/recent-diagnostic.txt";
+        let bytes = b"fixture content must not be copied into a recent diagnostic";
+        if previous {
+            let origins = account_files.origins().unwrap();
+            account_files.write_file(name, bytes, "text/plain", &origins).unwrap();
+            account_files.record_file_use(name, "opened").unwrap();
+        }
+        if full { fill_recent_index_to_its_existing_limit(&account_files); }
+        let refused = recent_conflict_once(&mut account_files, scope, deleted);
+        let wrote = call(&mut account_files, "write_file", json!({"name": name,
+            "text": std::str::from_utf8(bytes).unwrap(), "media_type": "text/plain"})).unwrap();
+        assert_eq!(wrote["identity"], id(bytes), "{stage}: the file operation succeeded");
+        assert_eq!(wrote["recent_use_not_kept"], "record version or request identity conflicts");
+        let failure = &wrote["recent_use_failure"];
+        assert_eq!(failure["stage"], stage, "{wrote}");
+        assert_eq!(failure["index_write_acknowledged"], acknowledged, "{wrote}");
+        let seen = refused.lock().unwrap();
+        assert_eq!(seen.len(), 1, "no added retry, even after a later cleanup refusal");
+        assert_eq!(failure["cause"], seen[0]["producer"], "the Names store's exact cause survives both adapters");
+        assert!(failure["cause"].as_str().unwrap().contains("store/many.rs"), "{wrote}");
+        assert_eq!(failure["mutation"]["scope"], scope);
+        for field in ["id", "expected_version", "request_key", "deleted"] {
+            assert_eq!(failure["mutation"][field], seen[0]["attempt"]["mutation"][field], "{field}: {wrote}");
+        }
+        assert!(failure["mutation"].get("value").is_none());
+        assert!(!failure.to_string().contains(std::str::from_utf8(bytes).unwrap()));
+        let read = account_files.read_file_span(name, 0, bytes.len() as u64).unwrap();
+        assert_eq!(base64::engine::general_purpose::STANDARD.decode(read["content"].as_str().unwrap()).unwrap(), bytes);
+        assert_eq!(account_files.find_file(name).unwrap()["identity"], id(bytes));
+    }
+}
+
+#[test]
+fn recent_failure_keeps_a_committed_unknown_mutation_request_without_retry_or_false_acknowledgement() {
+    use live_namespace::account_files::recent::RECENT_FILES;
+    use live_namespace::store::{by_calls::{answer, RowsByCalls}, Error};
+    let (mut account_files, ..) = kept();
+    let store = account_files.store.clone();
+    let attempts = Arc::new(Mutex::new(Vec::new()));
+    let seen = attempts.clone();
+    let producer = live_namespace::cause!();
+    let expected_cause = producer.id();
+    account_files.store = Arc::new(RowsByCalls::new(Box::new(move |operation, arguments, _| {
+        if operation == "mutate" && arguments["scope"] == RECENT_FILES {
+            let said = answer(store.as_ref(), operation, arguments);
+            assert!(said.get("answer").is_some(), "the synthetic mutation committed before its answer was lost");
+            seen.lock().unwrap().push(arguments.clone());
+            return Err(Error::Unavailable(producer.clone()));
+        }
+        Ok(answer(store.as_ref(), operation, arguments))
+    })));
+    let wrote = call(&mut account_files, "write_file", json!({"name": "/Synthetic/unknown.txt", "text": "still kept"})).unwrap();
+    assert_eq!(wrote["recent_use_not_kept"], "record outcome unknown; retain original request key");
+    assert_eq!(wrote["recent_use_failure"]["cause"], expected_cause);
+    assert_eq!(wrote["recent_use_failure"]["index_write_acknowledged"], false);
+    let seen = attempts.lock().unwrap();
+    assert_eq!(seen.len(), 1);
+    assert_eq!(wrote["recent_use_failure"]["mutation"]["request_key"], seen[0]["mutation"]["request_key"]);
+    let identity = wrote["identity"].as_str().unwrap();
+    assert!(account_files.store.get(RECENT_FILES, identity).unwrap().record.is_some(), "unacknowledged does not mean absent");
+    assert_eq!(account_files.read_file("/Synthetic/unknown.txt", 0, None).unwrap()["content"], "still kept");
+}
+
+#[test]
+fn recent_failure_and_bytes_fit_the_actual_response_envelope_at_small_boundaries() {
+    use live_namespace::account_files::recent::RECENT_FILES;
+    use base64::Engine as _;
+    for budget in [1_000, 1_536, 4_096] {
+        let (mut account_files, _, bytes) = kept();
+        let refused = recent_conflict_once(&mut account_files, RECENT_FILES, false);
+        let envelope = |answer: &Value| json!({"jsonrpc": "2.0", "id": 1, "result": {
+            "content": [{"type": "text", "text": "Answered in structuredContent."}], "isError": false, "structuredContent": answer}});
+        let fits = |answer: &Value| envelope(answer).to_string().len() <= budget;
+        let (mut baseline, ..) = kept();
+        let original = baseline.call_fitting("read_file", &json!({"name_or_identity": "/Recordings/club/player/day/C6637.MP4"}), &fits).unwrap().unwrap();
+        let read = account_files.call_fitting("read_file", &json!({"name_or_identity": "/Recordings/club/player/day/C6637.MP4"}), &fits).unwrap().unwrap();
+        let returned = read["bytes_returned"].as_u64().unwrap() as usize;
+        assert!(returned > 0, "{budget}: a small supported envelope still makes progress");
+        assert!(fits(&read), "{budget}: {} bytes", envelope(&read).to_string().len());
+        assert!(read["recent_use_failure"]["cause"].is_string() || read["recent_use_failure"]["details_in_session"] == true, "{read}");
+        for field in ["identity", "media_type", "byte_length", "offset", "bytes_returned", "encoding", "content", "truncated", "next_offset"] {
+            assert_eq!(read[field], original[field], "{budget}: optional diagnostics must not change {field}");
+        }
+        assert_eq!(read["truncated"], returned < bytes.len());
+        if returned < bytes.len() { assert_eq!(read["next_offset"], returned); }
+        assert_eq!(base64::engine::general_purpose::STANDARD.decode(read["content"].as_str().unwrap()).unwrap(), bytes[..returned]);
+        assert_eq!(refused.lock().unwrap().len(), 1);
+    }
+}
+
+#[test]
+fn recent_diagnostic_preserves_the_existing_refusal_for_an_impossibly_small_envelope() {
+    use live_namespace::account_files::recent::RECENT_FILES;
+    let (mut account_files, held, _) = kept();
+    let refused = recent_conflict_once(&mut account_files, RECENT_FILES, false);
+    let fits = |answer: &Value| json!({"jsonrpc": "2.0", "id": 1, "result": {
+        "content": [{"type": "text", "text": "Answered in structuredContent."}], "isError": false, "structuredContent": answer}}).to_string().len() <= 300;
+    let result = account_files.call_fitting("read_file", &json!({"name_or_identity": "/Recordings/club/player/day/C6637.MP4"}), &fits).unwrap();
+    assert!(matches!(result, Err(live_namespace::account_files::AccountFilesError::Records(live_namespace::store::Error::Unavailable(_), _))));
+    assert!(held.reads.lock().unwrap().is_empty(), "no source bytes were read before the preflight refusal");
+    assert!(refused.lock().unwrap().is_empty(), "no recent mutation was attempted");
+}
+
 #[test]
 fn facts_are_the_results_merge_of_kind_facts_and_any_identity_of_a_file_reaches_one_result() {
     // Old trillion src/file-tools.mjs:135: set_file_facts is POST /namespace/results/<identity>/merge {kind: 'facts'},

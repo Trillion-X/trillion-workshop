@@ -1,0 +1,70 @@
+{
+  "recipe": "workflow:make-one-piece-of-content-from-audience-to-publish",
+  "source_key": "content_hook_step_runs_without_the_cover_provider",
+  "why": "The person, Dec 11 2026 8:38 PM CST: \"no hook. thsi failed. thsi was  skipped step. there is no packaging or idea or hook step is thre? or script step is theer? i know there is. i know it is exists.\" The content workflow's hook step (titles-and-hooks) waits on titles-and-hooks#pikzels-budget, whose program asked tools:run with a remote address and tool (account_get). That route is gone: the engine answers \"No tool has this id on this computer\" (reproduced Dec 12 2026 1:2x AM CST), and no Pikzels key is held on this computer. So every content run since Dec 9 2026 that reached it failed before the hook was written (runs 1796833548, 1796858909, 1797060113), and work went around the content workflow into workflow:make-one-piece-edit, where no hook step exists. The budget read now answers remaining 0 with why when the provider cannot be reached, and no-credits no longer ends the run: it answers that covers were not made and why, the paid cover render is skipped, and titles, hooks and the rest of the run go on. Spend stays protected: covers are still made only with remaining credits.",
+  "steps": [
+    {
+      "step": "titles-and-hooks#pikzels-budget",
+      "original_step_sha256": "52a5b05c982118d2d4f49f3b0e4b57e1d67b97d88bf5161fa491a00697272b7c",
+      "corrected_step_sha256": "c9f3a36adb8249695e97f4893ac22d058270d06dbaad2090a6c27dfb597e3505",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "acct = engine({'address': given['address'], 'tool': 'account_get', 'input': {}})\n",
+          "text_after": "try:\n    acct = engine({'address': given['address'], 'tool': 'account_get', 'input': {}})\nexcept RuntimeError as unreachable:\n    # The provider cannot be reached from here (no route, no held key): no paid cover is made, and the titles and hooks go on.\n    print(json.dumps({'remaining': 0, 'monthly_limit': limit, 'spent': spent, 'credits': None, 'month': month,\n                      'why': 'the cover provider cannot be reached from this computer: ' + str(unreachable)[:240]}))\n    sys.exit(0)\n"
+        }
+      ]
+    },
+    {
+      "step": "titles-and-hooks#no-credits",
+      "original_step_sha256": "145f238fd547d484482f6215fc2f19d7530612d5ecf95fa9b948439fece1ebff",
+      "corrected_step_sha256": "d3356d71abdb3e1d4277cc781651e8311f7a558dbc11b659bf8a455b872e1a11",
+      "changes": [
+        {
+          "path": [
+            "kind"
+          ],
+          "value_before": "fail",
+          "value_after": "return"
+        },
+        {
+          "path": [
+            "config",
+            "error"
+          ],
+          "value_before": "Pikzels credits budget is used up for this month (record:library:pikzels-credits-budget); no title or cover is made."
+        },
+        {
+          "path": [
+            "config",
+            "value"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "key": "titles-and-hooks#pikzels-budget",
+              "from": "steps",
+              "path": "output"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "edges_changed": [
+        {
+          "after": {
+            "from": "titles-and-hooks#no-credits",
+            "kind": "always",
+            "to": "pretest#mode"
+          }
+        }
+      ]
+    }
+  ]
+}

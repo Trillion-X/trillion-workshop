@@ -38,18 +38,24 @@ function reading() {
   return reader;
 }
 
-/** Rows of one statement, as the held connection answers them (each row an object). */
-export async function askDatabase(database, sql, params) {
+/** Rows of one statement on the kept connection; `readOnly` runs it in a read-only session without a transaction around it,
+ *  otherwise sql_here.py commits the one statement. */
+async function statement(database, sql, params, readOnly) {
   const { child, waiting } = reading();
   const answer = await new Promise((resolve, reject) => {
     waiting.push({ resolve, reject });
-    // The player only reads: read_only runs the statement in a read-only session without a transaction around it (one round trip).
-    child.stdin.write(`${JSON.stringify({ database, sql, params, read_only: true })}\n`);
+    child.stdin.write(`${JSON.stringify({ database, sql, params, ...(readOnly ? { read_only: true } : {}) })}\n`);
   });
-  if (answer.error !== undefined) throw new Error(`The version layer could not be read from ${database}: ${answer.error}`);
+  if (answer.error !== undefined) throw new Error(`${database} ${readOnly ? 'could not be read' : 'did not keep the row'}: ${answer.error}`);
   const rows = answer.result?.rows ?? answer.result;
   return Array.isArray(rows) ? rows : [];
 }
+
+/** Rows of one read, as the held connection answers them (each row an object). The version layer is only read. */
+export const askDatabase = (database, sql, params) => statement(database, sql, params, true);
+
+/** Rows of one write, committed: the only write is a comment kept as a seed (feedbackRow in play-an-edit.mjs). */
+export const writeDatabase = (database, sql, params) => statement(database, sql, params, false);
 
 /** Stop the kept connection. */
 export function stopReading() { reader?.child.kill(); reader = null; }

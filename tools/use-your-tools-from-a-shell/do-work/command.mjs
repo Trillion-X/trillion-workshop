@@ -309,8 +309,10 @@ const finishedStates = taskRules.states.filter(state => state.terminal).map(stat
 /** The state a take moves a task into (the rows' `take` transition), so list-who-can-take-a-task counts the tasks each one holds. */
 const takenState = taskRules.transitions.find(edge => edge.action === 'take').to;
 const recordRef = id => ({ type: recordIdOf(id, 'A record').split(':')[0], id });
-/** What a take reads when no task is named: the tasks a take may move, and the caller's own record. */
-const takeReads = me => ({ tasks: { statuses: wordsOfStates(statesFrom('take')) }, ids: [recordRef(me.ai_id)] });
+/** What a take reads when no task is named: the tasks a take may move (with --from, only those one giver sent or one
+ *  producer made: a task a workflow gives names nobody as its giver and that workflow as its source, as each task of one
+ *  list workflow:give-one-task-per-row-of-a-list gives does), and the caller's own record. */
+const takeReads = (me, from) => ({ tasks: { statuses: wordsOfStates(statesFrom('take')), ...(from !== undefined ? { matching: [{ sent_by: { in: [from] } }, { 'source.ref': { in: [from] } }] } : {}) }, ids: [recordRef(me.ai_id)] });
 const statusOf = word => {
   if (!declaredStates().includes(stateOfWord(word))) throw new CommandError(`--status is one of ${declaredStates().join(', ')}.`, { status: 2 });
   return word;
@@ -415,7 +417,7 @@ export function argumentsFor(command, { words, flags }, { me, held = {}, request
     }
     case 'take-a-task':
       if (first) return { call: 'take', input: { as: me.ai_id, id: taskRef(first).id, ...(flags['only-mine'] ? { only_mine: true } : {}) }, read: { ids: [taskRef(first)] } };
-      return { call: 'take', input: { as: me.ai_id, ...(flags['only-mine'] ? { only_mine: true } : {}) }, read: takeReads(me) };
+      return { call: 'take', input: { as: me.ai_id, ...(flags['only-mine'] ? { only_mine: true } : {}) }, read: takeReads(me, flags.from === undefined ? undefined : recordIdOf(flags.from, '--from')) };
     case 'list-who-can-take-a-task':
       return { call: 'who', input: { ...(flags.can !== undefined ? { can: [flags.can].flat() } : {}), ...(flags.live === true ? { live_only: true } : {}) }, read: { types: rules.tasks.who_types, tasks: { statuses: wordsOfStates([takenState]) } } };
     case 'finish-a-task':

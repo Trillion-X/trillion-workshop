@@ -701,3 +701,11 @@ test('a live process libproc will not describe is ruled out by the name the kern
   for(const q of [{exec_name:'node'},{exec_name:null},{},{exec_name:'system',name:'node'},{exec_name:'move-a-workshop-'}])
     assert.throws(()=>moversRunning('pin',{list_complete:true,programs:[{...p,...q}]}),/complete process snapshot/);
 });
+
+test('the guard names what made the process list unavailable, how long the read took and the load',()=>{
+  const reader={list_complete:false,programs:[],reason:'process_reader_failed',detail:{status:null,signal:'SIGKILL',error:'ETIMEDOUT',stderr:''},elapsed_ms:60012};
+  assert.throws(()=>moversRunning('pin',reader),error=>/process_reader_failed/.test(error.message)&&/ETIMEDOUT/.test(error.message)
+    &&/read took 60012 ms/.test(error.message)&&/load averages \d+\.\d\/\d+\.\d\/\d+\.\d/.test(error.message)&&/cannot be ruled out/.test(error.message));
+  const p={pid:4242,name:null,executable:null,argv:null,command_complete:false,exited:false,exec_name:'node',existence:'present'};
+  assert.throws(()=>moversRunning('pin',{list_complete:true,programs:[p],elapsed_ms:7}),error=>/pid 4242/.test(error.message)&&/"exec_name":"node"/.test(error.message)&&/read took 7 ms/.test(error.message));
+});

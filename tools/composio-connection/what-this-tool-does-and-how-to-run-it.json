@@ -18,7 +18,7 @@
         "id": "tool:list-my-connected-accounts",
         "label": "List my connected accounts in Composio",
         "job": "Find which Composio account each connected app belongs to, and the user id that owns it, so a tool can run as that user",
-        "description": "Asks Composio, with the vault's Composio key, for the connected accounts that key can see (of one app when a toolkit is named): each account's id, the user id that owns it, its app, alias and status. It reads only: nothing is created, changed or removed. The key goes only to Composio's own host and appears in no answer.",
+        "description": "Asks Composio, with the vault's Composio key, for the connected accounts that key can see (of one app when a toolkit is named): each account's id, the user id that owns it, its app, alias and status. It reads only: nothing is created, changed or removed. The key goes only to Composio's own host and appears in no answer. When account_id is supplied, reads only that exact account and adds its auth-config identifier and allowlisted scope snapshots with source and read time. Requested scopes are not proof of provider grants; granted scopes remain unknown when the documented response does not establish them. Exact-account refusals omit remote error details.",
         "status": "active",
         "input_schema": {
           "type": "object",
@@ -31,6 +31,12 @@
             "project_id": {
               "type": "string",
               "description": "The Composio project the person's own key lives in; when absent, a key that starts uak_ is sent to its organization's own project, which Composio answers from the key"
+            },
+            "account_id": {
+              "type": "string",
+              "pattern": "^ca_[A-Za-z0-9_-]+$",
+              "maxLength": 128,
+              "description": "Optional exact connected-account nanoid (ca_...). Reads one matching account instead of the list, and returns allowlisted metadata. A supplied toolkit must match. This does not verify or activate publishing capability."
             }
           }
         },
@@ -88,6 +94,127 @@
                       "string",
                       "null"
                     ]
+                  },
+                  "auth_config_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Exact-account mode only: the documented auth_config.id, never credentials."
+                  },
+                  "metadata_source": {
+                    "type": "string",
+                    "format": "uri",
+                    "description": "Exact-account mode only: the account metadata endpoint read."
+                  },
+                  "metadata_read_at": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "Exact-account mode only: this read's observation time; not an OAuth grant or provider-token verification time."
+                  },
+                  "scopes": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "requested",
+                      "requested_user",
+                      "granted"
+                    ],
+                    "properties": {
+                      "requested": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "status",
+                          "scopes",
+                          "source"
+                        ],
+                        "properties": {
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "reported",
+                              "unknown"
+                            ]
+                          },
+                          "scopes": {
+                            "type": [
+                              "array",
+                              "null"
+                            ],
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "source": {
+                            "type": "string",
+                            "enum": [
+                              "$.requested_scopes"
+                            ]
+                          }
+                        }
+                      },
+                      "requested_user": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "status",
+                          "scopes",
+                          "source"
+                        ],
+                        "properties": {
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "reported",
+                              "unknown"
+                            ]
+                          },
+                          "scopes": {
+                            "type": [
+                              "array",
+                              "null"
+                            ],
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "source": {
+                            "type": "string",
+                            "enum": [
+                              "$.requested_user_scopes"
+                            ]
+                          }
+                        }
+                      },
+                      "granted": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "status",
+                          "scopes",
+                          "source",
+                          "reason"
+                        ],
+                        "properties": {
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "unknown"
+                            ]
+                          },
+                          "scopes": {
+                            "type": "null"
+                          },
+                          "source": {
+                            "type": "null"
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
                   }
                 }
               }
@@ -166,6 +293,38 @@
               }
             ],
             "shape_read_at": "2026-11-20"
+          },
+          {
+            "kind": "sample-run",
+            "input": {
+              "toolkit": "syntheticapp",
+              "account_id": "ca_synthetic_account"
+            },
+            "replies": [
+              {
+                "request": {
+                  "method": "GET",
+                  "url": "https://backend.composio.dev/api/v3/connected_accounts/ca_synthetic_account"
+                },
+                "status": 200,
+                "body": {
+                  "id": "ca_synthetic_account",
+                  "user_id": "synthetic-owner",
+                  "toolkit": {
+                    "slug": "syntheticapp"
+                  },
+                  "alias": "synthetic account",
+                  "status": "ACTIVE",
+                  "auth_config": {
+                    "id": "ac_synthetic_config"
+                  },
+                  "requested_scopes": [
+                    "synthetic.read"
+                  ]
+                }
+              }
+            ],
+            "shape_read_at": "2026-12-12"
           }
         ],
         "result_selector": "$"

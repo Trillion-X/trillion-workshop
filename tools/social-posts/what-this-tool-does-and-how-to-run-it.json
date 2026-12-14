@@ -1033,7 +1033,7 @@
         "id": "tool:draft-a-post",
         "label": "Draft a post",
         "job": "Work out a post as a draft for the person to look at (its words, its video or picture, where it goes and when) and answer the post row to keep",
-        "description": "Give caption (the words), media (the file as the person's files list it: { identity, name?, media_type?, byte_length? }) with media_facts ({ duration_seconds, width, height } the file does not say), destinations (account_id values from tool:list-post-destinations), caption_by_platform ({ platform: words }), settings_by_platform ({ platform: { ... } }, like a video title), link (an https page; it is added after the words, tagged with the post and the place), scheduled_for (a date and time with its zone), time_zone, source ({ kind, id } of the record it came from, kept as given), format_id, reaches (the people it contacts first, each with where they were found) and drafted_by (the AI writing it). Give post_id to change a draft; changing an approved post, or a scheduled one nothing was sent for, makes it a draft again. Returns post, ready (as tool:check-a-post gives it), said, and the post row to store under `keep`. Give records: the person's connection records, and the post when post_id changes one. Nothing is posted or stored here.",
+        "description": "Give caption (the words), media (the file as the person's files list it: { identity, name?, media_type?, byte_length? }) with media_facts ({ duration_seconds, width, height } the file does not say), destinations (account_id values from tool:list-post-destinations), caption_by_platform ({ platform: words }), settings_by_platform ({ platform: { ... } }, like a video title), link (an https page; it is added after the words, tagged with the post and the place), scheduled_for (a date and time with its zone), time_zone, source ({ kind, id } of the record it came from, kept as given), format_id (the editorial format record), format (a publishing route from post-formats.json, or null for the generic route), reaches (the people it contacts first, each with where they were found) and drafted_by (the AI writing it). Give post_id to change a draft; changing an approved post, or a scheduled one nothing was sent for, makes it a draft again. Returns post, ready (as tool:check-a-post gives it), said, and the post row to store under `keep`. Give records: the person's connection records, and the post when post_id changes one. Nothing is posted or stored here.",
         "input_schema": {
           "type": "object",
           "additionalProperties": false,
@@ -1162,6 +1162,13 @@
                 "type": "object"
               },
               "description": "The records the ask reads, as the caller read them from a store ({ id, type, value }): the post (type post) and the person's connection records (type connection). The run keeps nothing."
+            },
+            "format": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The publishing route key in post-formats.json, such as reel, story or carousel. Omit to preserve an existing route, or give null for the generic route. This is separate from format_id, which names an editorial format record."
             }
           },
           "required": [
@@ -1324,7 +1331,8 @@
                 "source": "object",
                 "status": "text",
                 "time_zone": "text",
-                "updated_at": "text"
+                "updated_at": "text",
+                "format": "text"
               }
             }
           ]
@@ -2181,7 +2189,8 @@
                 "time_zone": null,
                 "source": null,
                 "format_id": null,
-                "reaches": null
+                "reaches": null,
+                "format": null
               },
               "approved_by": "person:sample",
               "records": [
@@ -2501,7 +2510,8 @@
                 "time_zone": null,
                 "source": null,
                 "format_id": null,
-                "reaches": null
+                "reaches": null,
+                "format": null
               },
               "records": [
                 {

@@ -1,0 +1,32 @@
+{
+  "_what": "The existing Trillion Mac release places on this connected Mac, resolved relative to its actual home. Callers select only reviewed source commits, never these executable or repository paths. No username is embedded.",
+  "app": {
+    "home": "dev/trillion-apps",
+    "repository": "Trillion-X/trillion-apps",
+    "clone": "trillion-apps"
+  },
+  "engine": {
+    "home": "dev/trillion-x",
+    "repository": "Trillion-X/trillion-x",
+    "clone": "trillion-x"
+  },
+  "workshop": {
+    "home": "dev/trillion-workshop",
+    "repository": "Trillion-X/trillion-workshop",
+    "clone": "trillion-workshop"
+  },
+  "work": "Library/Developer/Trillion/published-mac-release",
+  "builder": "Library/Developer/Trillion/build-from-main",
+  "admission": "dev/ai-command-center/.claude/hooks/native-heavy-work.py",
+  "wf": ".local/bin/wf",
+  "wf_config": ".local/bin/wf.json",
+  "scheme": "TrillionMac",
+  "lane": "tools/build-xcode-artifacts/fastlane",
+  "expect_entitlements": {
+    "Contents/Helpers/trillion": [
+      "com.apple.security.cs.allow-unsigned-executable-memory"
+    ]
+  },
+  "clone_timeout_seconds": 600,
+  "_clone_timeout_why": "Measured Dec 13 2026 from the release trees birth times: a git clone --local of the shared Workshop (50 GB .git, 1,186 packs, 118,714 loose objects) plus its checkout took 51 to 64 s, and three prepare-engine runs (Dec 12 7:48 PM and 11:19 PM CST, Dec 13 4:31 AM CST) failed when the 60 s command deadline killed the clone. The clone and checkout of each source take this deadline; every other git call keeps 60 s."
+}

@@ -1,0 +1,36 @@
+{
+  "config": {
+    "context": {
+      "step_id": "check-work-place",
+      "title": "Check the kept thing was not made in the Workshop or a source repository, and was made in its own project"
+    },
+    "input": {
+      "argv": [
+        "python3",
+        "-I",
+        "-c",
+        "import json, shutil, subprocess, sys\n\n# Work-place check (space-and-editing T18-10, Brian Dec 8 2026 4:22 PM and 4:23 PM CST: no piece of work runs in the Workshop\n# or a tool source repository; each piece of work has its own project place). The owner's two active grade_rule rows are read\n# now, from the rules owner (RULES_IN, the same trillion_x_pursuits_for_who_runs_it that keeps where_each_kind_lives and keep_rule\n# for every owner; a kept thing of another owner's database is judged against these rules, which that database does not hold), and decided by the Workshop's judge-database-rules over the owner's database. A rule reads every kept render\n# that records the path it was made at; this step refuses only on a finding about what THIS run kept (the old renders the rules\n# already name are the sweep's, not this run's). A kept thing that records no path has nothing for these rules to read.\ng = json.load(sys.stdin)\ndb = g[\"database\"]\nconn = db + \"-connection\"\nRULES_IN = \"trillion_x_pursuits_for_who_runs_it\"\nRULES = [\"grade_rule:no-work-runs-in-the-workshop-or-a-source-repository\", \"grade_rule:each-piece-of-work-has-its-own-project-place\"]\nSQL_HERE = \"/Users/brianakhtar/dev/trillion-workshop/tools/run-sql-in-my-database/do-work/sql_here.py\"\nJUDGE = \"/Users/brianakhtar/dev/trillion-workshop/tools/page-critic/do-work/judge-database-rules.mjs\"\n\n\ndef ask(sql, where=None, what=None):\n    r = subprocess.run([\"python3\", \"-I\", SQL_HERE, where or conn], input=sql, capture_output=True, text=True, timeout=120)\n    lines = r.stdout.strip().splitlines()\n    if r.returncode != 0 or not lines:\n        sys.exit(\"work-place check: could not read \" + (what or db) + \": \" + (r.stderr or r.stdout)[-300:])\n    return json.loads(lines[0])\n\n\ndef lit(text):\n    return \"'\" + str(text).replace(\"'\", \"''\") + \"'\"\n\n\nby = \"id = \" + lit(g[\"id\"]) if g.get(\"id\") else (\"identity = \" + lit(g[\"identity\"]) if g.get(\"identity\") else None)\nif by is None:\n    print(json.dumps({\"checked\": False, \"why\": \"this run kept no bytes and no row, so no place was recorded\"}))\n    sys.exit(0)\nids = ask(\"select coalesce(jsonb_agg(id), '[]'::jsonb) as ids from things where \" + by + \" and facts->>'source_path' is not null\")[\"ids\"]\nif not ids:\n    print(json.dumps({\"checked\": False, \"why\": \"the kept thing records no path it was made at; the rules read only a recorded path\"}))\n    sys.exit(0)\nrules = ask(\"select coalesce(jsonb_agg(facts), '[]'::jsonb) as rules from things where kind = 'grade_rule' and state = 'active' and id in (\" + \",\".join(lit(r) for r in RULES) + \")\", RULES_IN + \"-connection\", \"the rules in \" + RULES_IN)[\"rules\"]\nhave = sorted(r.get(\"id\") for r in rules)\nwant = sorted(r.split(\":\", 1)[1] for r in RULES)\nif have != want:\n    sys.exit(\"work-place check: the active rules read from \" + RULES_IN + \" were \" + json.dumps(have) + \", not \" + json.dumps(want) + \"; refusing rather than passing unjudged\")\nnode = shutil.which(\"node\") or \"/opt/homebrew/bin/node\"\nr = subprocess.run([node, JUDGE], input=json.dumps({\"rubrics\": rules, \"subjects\": [{\"kind\": \"database\", \"name\": db}]}), capture_output=True, text=True, timeout=300)\nif r.returncode != 0:\n    sys.exit(\"work-place check: the judge failed: \" + (r.stderr or r.stdout)[-300:])\nrep = json.loads(r.stdout)\ndecided = sorted(c.get(\"rubric\") for c in rep.get(\"calibration\", []))\nrefused = [x for x in rep.get(\"refused\", []) if x.get(\"rubric\") in want]\nmine = [f for f in rep.get(\"findings\", []) if (f.get(\"values\") or {}).get(\"name\") in ids]\nread = sorted({v.get(\"rubric\") for v in rep.get(\"verdicts\", []) if v.get(\"subject\") == db})\nif decided != want or refused:\n    sys.exit(\"work-place check: a rule was not decided (decided \" + json.dumps(decided) + \", refused \" + json.dumps(refused) + \")\")\nif mine:\n    sys.exit(\"work-place check: refused. \" + \" | \".join(f[\"says\"] for f in mine))\nprint(json.dumps({\"checked\": True, \"things\": ids, \"rules\": want, \"readings\": len(rep.get(\"verdicts\", [])), \"findings\": 0, \"elapsed_ms\": rep.get(\"elapsed_ms\")}))"
+      ],
+      "stdin": {
+        "database": {
+          "$kind": "binding",
+          "select": {
+            "from": "input",
+            "path": "owner_database"
+          }
+        },
+        "id": {
+          "$kind": "binding",
+          "select": {
+            "from": "input",
+            "path": "id"
+          }
+        }
+      }
+    },
+    "name": "/usr/bin/env"
+  },
+  "id": "check-work-place",
+  "kind": "ask"
+}
+

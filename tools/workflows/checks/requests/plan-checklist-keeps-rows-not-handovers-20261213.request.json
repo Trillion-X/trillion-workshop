@@ -1,0 +1,15 @@
+{
+  "by": "ai:claude-code-c6704b72dca9-on-mac",
+  "task_id": "record:calendar-task:apply-plan-checklist-keeps-rows-20261213",
+  "taken_at": "2026-12-13T15:30:19.177Z",
+  "claim_key": "e3cb3d8d-4b25-4734-8e44-c1153e7e2744:take:record:calendar-task:apply-plan-checklist-keeps-rows-20261213",
+  "correction_name": "plan-checklist-keeps-rows-not-handovers",
+  "rule_sha256": "e290589121497dec879d87516787b926a3d40ce34c2361c0e424efecec28d35b",
+  "step_hashes": [
+    {
+      "step": "read",
+      "original": "001af1a9fce18565a6faf7054b1313faa951c08b359ccdb941506a0ed9de1735",
+      "corrected": "c826580ad1d4d4419f8f95614e0e284f67dad5f34ae7891d596ebba7c557b914"
+    }
+  ]
+}
