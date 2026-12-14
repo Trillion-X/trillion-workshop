@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
@@ -332,12 +332,45 @@ test('scope cannot be self-waived, relabeled from copy words, rebound to a diffe
   refused(checkScriptWordTemplate(f.request, f.root));
 });
 
-test('the native command returns a structured refusal and success through its real result selector', t => {
+test('the native command uses its declared Python companion before a failing system launcher and returns actual verdicts', t => {
+  const rows = JSON.parse(readFileSync(join(folder, 'what-this-tool-does-and-how-to-run-it.json'), 'utf8'));
+  const row = rows.records.find(record => record.payload?.id === 'tool:check-a-script-keeps-its-word-template').payload;
+  const pins = JSON.parse(readFileSync(new URL('../../../pinned-files.json', import.meta.url), 'utf8'));
+  assert.deepEqual(row.invoke.programs?.python3, pins.programs.python3,
+    'a Node entry point must declare its Python child with the existing interpreter pins and runtime closure');
+  assert.deepEqual(row.invoke.capabilities, ['read-a-folder']);
+  assert.equal(row.result_selector, '$.result');
   const f = fixture(t);
+  const selected = spawnSync('python3', ['-I', '-B', '-c', 'import sys; print(sys.executable)'], { encoding: 'utf8' });
+  assert.equal(selected.status, 0, selected.stderr);
+  const declared = join(f.root, 'declared-programs');
+  const fallback = join(f.root, 'system-programs');
+  mkdirSync(declared);
+  mkdirSync(fallback);
+  // The engine links a versioned pinned executable under its declared name before the system PATH.
+  symlinkSync(selected.stdout.trim(), join(declared, 'python3'));
+  writeFileSync(join(fallback, 'python3'), '#!/bin/sh\nprintf "%s\\n" "undeclared Python fallback was selected" >&2\nexit 73\n', { mode: 0o755 });
   const command = join(folder, 'do-work/check-script-template.mjs');
-  for (const [input, want] of [[f.request, true], [{ format: { word_template: 'missing' }, script: { beats: [] } }, false]]) {
-    const run = spawnSync(process.execPath, [command, f.root], { input: json(input), encoding: 'utf8' });
+  const runWithPath = (input, path) => {
+    const run = spawnSync(process.execPath, [command, f.root], {
+      input: json(input), encoding: 'utf8', env: { ...process.env, PATH: path },
+    });
     assert.equal(run.status, 0, run.stderr);
-    assert.equal(JSON.parse(run.stdout).result.passed, want, run.stdout);
-  }
+    return JSON.parse(run.stdout).result;
+  };
+  const missingCompanion = runWithPath(f.request, fallback);
+  refused(missingCompanion);
+  assert.match(missingCompanion.problems.join('; '), /undeclared Python fallback was selected/);
+  const path = `${declared}:${fallback}`;
+  const checked = runWithPath(f.request, path);
+  passed(checked);
+  assert.equal(checked.evidence.reports.final_script.summary.keep_preserved_pct, 100);
+  const drifted = structuredClone(f.request);
+  const before = drifted.script.beats[0].words;
+  drifted.review = { rewrites: [{ id: 'b1', before, after: before.replace('in u ', 'in you ') }] };
+  const drift = runWithPath(drifted, path);
+  refused(drift);
+  assert.match(drift.problems.join('; '), /KEEP/);
+  assert.doesNotMatch(drift.problems.join('; '), /did not complete|undeclared Python fallback/);
+  refused(runWithPath({ format: { word_template: 'missing' }, script: { beats: [] } }, path));
 });

@@ -188,6 +188,7 @@ export function checkScriptWordTemplate(input, grantedFolder) {
       registry = JSON.parse(read.bytes.toString('utf8'));
       extraIdentities.registry_identity = read.identity;
     }
+    // invoke.programs declares Python; the engine places that interpreter first on this run's PATH.
     const run = spawnSync('python3', ['-I', '-B', fileURLToPath(new URL('./check_script_template.py', import.meta.url))], {
       input: JSON.stringify({ template: template.value, filled: filled.value, beats: effective.beats,
         folder, registry, settings_record: settingsRecord }), encoding: 'utf8', timeout: 60000, maxBuffer: LIMIT,

@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { correction, hash } from '../do-work/correct-checks-read-bindings.mjs';
 
 const rule=correction('content-script-reference-completion-after-review');
@@ -62,4 +63,27 @@ test('original work stays allowed while missing, negative and unavailable eviden
  assert.ok(edges.some(e=>e.from==='script#template-check'&&e.kind==='on_failure'&&e.to==='script#template-unavailable'));
  for(const id of ['script#template-missing','script#template-refused','script#template-unavailable'])assert.equal(get(id).kind,'fail');
  assert.ok(!edgePart.edges_changed.some(e=>e.before?.to==='script#lessons'));
+});
+
+test('supplied reference review distinguishes explicit word preservation from stylistic inspiration in both instruction consumers',()=>{
+ const part=rule.steps.find(p=>p.inside==='workflow:make-one-piece-inspect-supplied-reference'&&p.step==='review-reference');
+ assert.ok(part);
+ assert.deepEqual(part.changes.map(c=>c.path),[['config','input','do'],['config','context','do']]);
+ assert.equal(part.changes[0].text_after,part.changes[1].text_after);
+ for(const change of part.changes){
+  assert.equal(change.text_before,"Keep the teaching and wording original; a stylistic reference is not permission to reuse somebody else's footage.");
+  assert.match(change.text_after,/For an explicit word-template adaptation or a directive to preserve the reference words, keep every KEEP word and change only declared SLOT values from checked sources\./);
+  assert.match(change.text_after,/For a stylistic reference that does not require preserving words, keep the teaching and wording original\./);
+  assert.ok(change.text_after.endsWith("A stylistic reference is not permission to reuse somebody else's footage."));
+ }
+ assert.notEqual(part.original_step_sha256,part.corrected_step_sha256);
+});
+
+test('the same guarded correction request binds the nested review alongside the production gate',()=>{
+ const request=JSON.parse(readFileSync(new URL('../checks/requests/reference-template-repair-20261214.request.json',import.meta.url),'utf8'));
+ const {name,...rawRule}=rule;
+ assert.equal(request.correction_name,name);
+ assert.equal(request.rule_sha256,hash(rawRule));
+ assert.deepEqual(request.step_hashes,rule.steps.map(p=>({step:p.step,original:p.original_step_sha256,corrected:p.corrected_step_sha256})));
+ assert.equal(request.step_hashes.filter(p=>p.step==='review-reference').length,1);
 });

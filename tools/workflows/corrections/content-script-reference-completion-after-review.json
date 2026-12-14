@@ -1,7 +1,7 @@
 {
   "version": 1,
   "recipe": "workflow:make-one-piece-of-content-from-audience-to-publish",
-  "why": "A selected reference could be described as a word template in a writer instruction while script acceptance never consumed a current measured template result. Require the existing template owner to recompute completion after all copy-review rewrites, on both first and retry answers, before production preparation. Preserve original work and source-bound visual-only/inspiration adaptations, and preserve unrelated checks and branches.",
+  "why": "A selected reference could be described as a word template in a writer instruction while script acceptance never consumed a current measured template result. Require the existing template owner to recompute completion after all copy-review rewrites, on both first and retry answers, before production preparation. Apply the same declared adaptation scope in the supplied reference review: preserve requested template words, keep stylistic inspiration original, and retain the separate footage restriction. Preserve original work and source-bound visual-only/inspiration adaptations, and preserve unrelated checks and branches.",
   "source_key": "content_script_reference_completion_after_review",
   "steps": [
     {
@@ -1550,6 +1550,32 @@
             "to": "script#template-unavailable",
             "kind": "on_failure"
           }
+        }
+      ]
+    },
+    {
+      "inside": "workflow:make-one-piece-inspect-supplied-reference",
+      "step": "review-reference",
+      "original_step_sha256": "6d0f9250187f294aa55d21bed9e1aa1ef5019566adb0fb978e571616c4f1abf6",
+      "corrected_step_sha256": "b01e0fef7062347be66f84fb6e97e4ab164898465434aac763e24010891b948d",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "Keep the teaching and wording original; a stylistic reference is not permission to reuse somebody else's footage.",
+          "text_after": "For an explicit word-template adaptation or a directive to preserve the reference words, keep every KEEP word and change only declared SLOT values from checked sources. For a stylistic reference that does not require preserving words, keep the teaching and wording original. A stylistic reference is not permission to reuse somebody else's footage."
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "text_before": "Keep the teaching and wording original; a stylistic reference is not permission to reuse somebody else's footage.",
+          "text_after": "For an explicit word-template adaptation or a directive to preserve the reference words, keep every KEEP word and change only declared SLOT values from checked sources. For a stylistic reference that does not require preserving words, keep the teaching and wording original. A stylistic reference is not permission to reuse somebody else's footage."
         }
       ]
     }
