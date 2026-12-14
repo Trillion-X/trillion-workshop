@@ -93,9 +93,24 @@ test("the source's outbox confirms a write through the database", async () => {
 });
 
 test('after a failed write the next waits, doubling to the most, and a written batch ends the wait', async () => {
-  let fail = true, asked = 0;
-  const flaky = sqlRecordsTransport(async (sql, params) => { asked += 1; if (fail) throw new Error('could not reach the database'); return run(sql, params); }, 'paced_records', RETRY);
-  const timed = async () => { const at = performance.now(); await flaky.write({ writes: [{ address_label: 'a', payload: 1 }] }).catch(() => {}); return performance.now() - at; };
+  let fail = true, asked = 0, firstStatement = 0;
+  const flaky = sqlRecordsTransport(async (sql, params) => {
+    firstStatement ||= performance.now();
+    asked += 1;
+    if (fail) throw new Error('could not reach the database');
+    return run(sql, params);
+  }, 'paced_records', RETRY);
+  // Measure pacing up to the first statement. PostgreSQL connection and commit time
+  // are independent of the retry delay. Still await and assert the actual outcome.
+  const timed = async () => {
+    firstStatement = 0;
+    const at = performance.now();
+    const pending = flaky.write({ writes: [{ address_label: 'a', payload: 1 }] });
+    if (fail) await assert.rejects(pending, /could not reach the database/);
+    else assert.deepEqual(await pending, { written: 1 });
+    assert.ok(firstStatement >= at);
+    return firstStatement - at;
+  };
   assert.ok(await timed() < 30, 'the first write does not wait');
   assert.ok(await timed() >= 38, 'after one failure: first_ms');
   assert.ok(await timed() >= 78, 'after two: doubled');

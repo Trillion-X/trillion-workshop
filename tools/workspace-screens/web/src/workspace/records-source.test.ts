@@ -186,3 +186,114 @@ test('identical requests get distinct confirmations even when a listener sends a
   await second.accepted;
   assert.deepEqual(generations, [1, 2]);
 });
+
+// Each import models a new page with independent module state over the same durable device.
+let pageNumber = 0;
+async function queuePage() {
+  const url = new URL('../../../../records-door/show/quiet-writes.ts', import.meta.url);
+  url.searchParams.set('page', String(++pageNumber));
+  return await import(url.href) as typeof import('../../../../records-door/show/quiet-writes.ts');
+}
+function deviceCopy(value: unknown = null) {
+  return {
+    value, writable: true,
+    async read<T>() { return structuredClone(this.value) as T | null; },
+    async write(_key: string, next: unknown) { if (this.writable) this.value = structuredClone(next); },
+    async sweep() { return 0; },
+  };
+}
+const draft = { key: 'pending', path: '/work/api/save', body: { writes: [{ address_label: 'note', payload: 'first draft' }] } };
+
+test('pending work cannot move to another account, even by detaching and attaching', async () => {
+  const a = deviceCopy(), b = deviceCopy();
+  const page = await queuePage();
+  page.keepQuietWritesIn(a);
+  page.sendQuietly(draft);
+  assert.equal(await page.quietWritesKept(), true);
+  page.keepQuietWritesIn(a);
+  assert.throws(() => page.keepQuietWritesIn(null), /new page/);
+  assert.throws(() => page.keepQuietWritesIn(b), /new page/);
+  assert.match(JSON.stringify(a.value), /first draft/);
+  assert.equal(b.value, null);
+  page.readOnlyPage();
+});
+
+test('a silent device write failure cannot transfer, discard or retry another page’s work', async () => {
+  const old = { sessions: { older: { beat: 0, entries: [draft] } },
+    dead: [{ id: 'refused', at: Date.now(), status: 403, write: draft }] };
+  const device = deviceCopy(old);
+  device.writable = false;
+  const next = await queuePage();
+  next.keepQuietWritesIn(device);
+  assert.deepEqual(await next.restoreQuietWrites(), []);
+  assert.equal(await next.retryQuietDeadLetters(), 0);
+  assert.equal(await next.discardQuietDeadLetters(), 0);
+  assert.equal(next.quietWritesWaiting(), 0);
+  assert.deepEqual(device.value, old);
+  next.readOnlyPage();
+  device.writable = true;
+  const retry = await queuePage();
+  retry.keepQuietWritesIn(device);
+  assert.deepEqual(await retry.restoreQuietWrites(), [draft]);
+  assert.equal(retry.quietWritesWaiting(), 1);
+  retry.readOnlyPage();
+});
+
+test('a pending request survives two reloads, reuses one identity and refuses a different signed-in account', async t => {
+  const { keptAnswerStore } = await import('../../../../refuse-a-change-made-from-an-open-page/src/kept-answers.mjs');
+  const { pageAccountRefusal, pageAccountHeader } = await import('../../../../refuse-a-change-made-from-an-open-page/src/page-account.mjs');
+  const store = keptAnswerStore('origin');
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  Object.defineProperty(globalThis, 'document', { configurable: true,
+    value: { getElementById: () => ({ textContent: JSON.stringify({ store, key: 'fixture' }) }) } });
+  t.after(() => original ? Object.defineProperty(globalThis, 'document', original) : Reflect.deleteProperty(globalThis, 'document'));
+  const requests: Request[] = [];
+  t.mock.method(globalThis, 'fetch', async (path: string, init: RequestInit) => {
+    requests.push(new Request('https://example.test' + path, init));
+    if (requests.length < 3) throw new Error('offline');
+    return Response.json({ written: 1 });
+  });
+  const device = deviceCopy();
+  for (let i = 0; i < 3; i++) {
+    const page = await queuePage();
+    page.keepQuietWritesIn(device);
+    assert.deepEqual(await page.restoreQuietWrites(), i ? [draft] : []);
+    if (!i) page.sendQuietly(draft);
+    page.sendQuietWritesNow();
+    await settle();
+    assert.equal(await page.quietWritesKept(), true);
+    assert.equal(page.quietWritesWaiting(), i === 2 ? 0 : 1);
+    await page.letGoOfQuietWritesSession();
+    page.readOnlyPage();
+  }
+  assert.equal(requests.length, 3);
+  assert.equal(new Set(requests.map(req => req.headers.get('idempotency-key'))).size, 1);
+  for (const req of requests) {
+    assert.ok(req.headers.get('idempotency-key'));
+    assert.equal(req.headers.get(pageAccountHeader), store);
+    assert.equal(pageAccountRefusal(req, 'origin'), null);
+    assert.equal(pageAccountRefusal(req, 'other')?.status, 409);
+  }
+  assert.deepEqual(device.value, { sessions: {}, dead: [] });
+});
+
+test('retry puts a refused change in the device session in the same write that removes the refusal', async () => {
+  const letter = { id: 'refused', at: Date.now(), status: 403, write: draft, request_identity: 'original-request' };
+  const device = deviceCopy({ sessions: {}, dead: [letter] });
+  const snapshots: unknown[] = [];
+  const write = device.write.bind(device);
+  device.write = async (key, value) => { snapshots.push(structuredClone(value)); await write(key, value); };
+  const page = await queuePage();
+  page.keepQuietWritesIn(device);
+  await page.restoreQuietWrites();
+  assert.equal(await page.retryQuietDeadLetters([letter.id]), 1);
+  assert.equal(await page.quietWritesKept(), true);
+  page.readOnlyPage();
+  assert.ok(snapshots.length);
+  for (const state of snapshots) {
+    const snapshot = state as { sessions: Record<string, { entries: unknown[] }>; dead: unknown[] };
+    assert.equal(snapshot.dead.length, 0);
+    assert.deepEqual(Object.values(snapshot.sessions).flatMap(session => session.entries),
+      [{ ...draft, request_identity: letter.request_identity }]);
+  }
+});
