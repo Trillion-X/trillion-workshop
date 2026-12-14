@@ -52,13 +52,27 @@ class TestVectors(unittest.TestCase):
 
     def test_disappeared_source(self):
         cur = Mock()
-        cur.fetchone.return_value = None
+        cur.fetchall.return_value = []
         with self.assertRaisesRegex(ValueError, 'Source changed'):
             worker.store(cur, ('source', 20), 'version', [0], [[1]])
 
     def test_reader_refuses_external_endpoint(self):
         with self.assertRaisesRegex(ValueError, 'local Files'):
             worker.read_image('https://example.invalid/', ('source', 20))
+
+    @patch("psycopg2.extras.execute_values")
+    def test_bulk_checks_every_identity_and_time(self, insert):
+        cur = Mock()
+        rows = [((k, 20), [0., 2.], worker.np.eye(2)) for k in ("a","b")]
+        sources = [("b",20),("a",20)]
+        saved = [(k,t,2) for k in ("a","b") for t in (0.,2.)]
+        cur.fetchall.side_effect = [sources, saved]
+        worker.store_many(cur, rows, "v")
+        self.assertEqual(len(list(insert.call_args.args[2])), 4)
+        for bad in (saved[:-1], saved + [("b",4.,2)], saved[:-1] + [("b",3.,2)]):
+            cur.fetchall.side_effect = [sources, bad]
+            with self.assertRaises(ValueError):
+                worker.store_many(cur, rows, "v")
 
 
 if __name__ == '__main__':

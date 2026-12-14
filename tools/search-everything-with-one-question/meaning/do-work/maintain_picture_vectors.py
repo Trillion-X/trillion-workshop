@@ -7,6 +7,7 @@ import json
 import math
 import sys
 import time
+from threading import BoundedSemaphore
 from pathlib import Path
 
 import numpy as np
@@ -16,6 +17,7 @@ TOOLS = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(TOOLS / "run-sql-in-my-database" / "do-work"))
 
 KIND = "picture-meaning"
+LARGE_IMAGE_SLOT = BoundedSemaphore(1)
 FORMATS = ("image/jpeg", "image/png", "image/webp", "image/avif", "image/gif",
            "video/mp4", "video/quicktime", "video/webm", "video/x-matroska")
 READ = """select f.id,f.byte_length,f.media_type,f.changed from ns_file f
@@ -36,26 +38,42 @@ def validated(values, count, width=None):
     return a / norms
 
 
-def store(cur, item, version, times, vectors):
+def store_many(cur, recordings, version):
+    """Lock sources once, insert in bounded pages and check every moment before committing."""
     from psycopg2.extras import execute_values
-    identity, size = item[:2]
-    if len(times) != len(vectors) or not times or any(not math.isfinite(t) or t < 0 for t in times):
-        raise ValueError("Invalid frame time or count")
-    if any(a >= b for a, b in zip(times, times[1:])):
-        raise ValueError("Frame times must increase")
-    cur.execute("select 1 from ns_file where scope='@namespace/files' and id=%s and byte_length=%s for key share",
-                (identity, size))
-    if not cur.fetchone():
+    expected = {}
+    for item, times, vectors in recordings:
+        if len(times) != len(vectors) or not times or any(not math.isfinite(t) or t < 0 for t in times):
+            raise ValueError("Invalid frame time or count")
+        if any(a >= b for a, b in zip(times, times[1:])):
+            raise ValueError("Frame times must increase")
+        if item[0] in expected:
+            raise ValueError("Duplicate source")
+        expected[item[0]] = (item[1], times, vectors)
+    cur.execute("""select id,byte_length from ns_file where scope='@namespace/files'
+                   and id=any(%s) order by id for key share""", (list(expected),))
+    if dict(cur.fetchall()) != {k:v[0] for k,v in expected.items()}:
         raise ValueError("Source changed")
+    values = ((identity, KIND, version, t, 0, json.dumps(v.tolist(), allow_nan=False))
+              for identity, (_, times, vectors) in expected.items() for t,v in zip(times,vectors))
     execute_values(cur, """insert into media_index_vectors
         (identity,result_kind,version,at_seconds,part,vec,kept_at) values %s on conflict do nothing""",
-        [(identity, KIND, version, t, 0, json.dumps(v.tolist(), allow_nan=False)) for t, v in zip(times, vectors)],
-        template="(%s,%s,%s,%s,%s,%s::vector,now())", page_size=64)
-    cur.execute("""select at_seconds,dims from media_index_vectors where identity=%s and result_kind=%s
-                  and version=%s and part=0 order by at_seconds""", (identity, KIND, version))
-    actual = cur.fetchall()
-    if len(actual) != len(times) or any(d != vectors.shape[1] or abs(t-u) > .002 for (t,d),u in zip(actual,times)):
-        raise ValueError("Stored times or dimensions differ")
+        values, template="(%s,%s,%s,%s,%s,%s::vector,now())", page_size=128)
+    cur.execute("""select identity,at_seconds,dims from media_index_vectors where identity=any(%s) and result_kind=%s
+                  and version=%s and part=0 order by identity,at_seconds""", (list(expected), KIND, version))
+    positions = dict.fromkeys(expected, 0)
+    for key,t,d in cur.fetchall():
+        _, times, vectors = expected[key]
+        i = positions[key]
+        if i >= len(times) or d != vectors.shape[1] or not math.isfinite(t) or abs(t-times[i]) > .002:
+            raise ValueError("Stored times or dimensions differ")
+        positions[key] += 1
+    if any(positions[k] != len(v[1]) for k,v in expected.items()):
+        raise ValueError("Incomplete recording")
+
+
+def store(cur, item, version, times, vectors):
+    store_many(cur, [(item,times,vectors)], version)
 
 
 def import_set(folder, version, recipe, every, width):
@@ -92,10 +110,12 @@ def run(args):
         try:
             if args.import_set:
                 manifest = {x["identity"]: x["bytes"] for x in json.load(sys.stdin)}
-                count = 0
+                count, group = 0, []
                 for identity, times, vecs in import_set(args.import_set, version, recipe, args.every, args.width):
-                    store(cur, (identity, manifest[identity]), version, times, vecs)
+                    group.append(((identity, manifest[identity]), times, vecs))
                     count += len(times)
+                if group:
+                    store_many(cur, group, version)
                 conn.commit()
                 return {"verified_frames": count}
             return process(args, conn, cur, version)
@@ -126,11 +146,17 @@ def read_image(base, row):
     if len(data) != row[1] or identity_of_bytes(data) != row[0]:
         raise ValueError("Wrong image content")
     with Image.open(io.BytesIO(data)) as image:
-        if image.width * image.height > 64000000:
+        pixels = image.width * image.height
+        if pixels > 120000000:
             raise ValueError("Image too large for in-memory decoding")
-        image.draft("RGB", (512,512))
-        image.thumbnail((768,768))
-        return np.asarray(ImageOps.exif_transpose(image).convert("RGB"))
+        # Serialize unusually large originals and close them before releasing the slot.
+        with LARGE_IMAGE_SLOT if pixels > 16000000 else contextlib.nullcontext():
+            try:
+                image.draft("RGB", (512,512))
+                image.thumbnail((768,768))
+                return np.asarray(ImageOps.exif_transpose(image).convert("RGB"))
+            finally:
+                image.close()
 
 
 def batch_images(base, rows, embed, args, conn, cur, version, metrics):
@@ -284,6 +310,14 @@ def process(args, conn, cur, version):
                     raise RuntimeError("Image failure limit reached")
             videos = [row for row in selected if row not in stills]
             pending, rejected = {}, set()
+            finished = []
+            def persist():
+                nonlocal total
+                if finished:
+                    timed(metrics, "store_s", store_many, cur, finished, version)
+                    timed(metrics, "store_s", conn.commit)
+                    total += len(finished)
+                    finished.clear()
             with contextlib.closing(decode_batches(base, videos, args.every, args.decoders)) as batches:
                 for row, batch, elapsed, error in batches:
                     key = row[0]
@@ -301,9 +335,7 @@ def process(args, conn, cur, version):
                         if elapsed is None:
                             continue
                         pending.pop(key)
-                        timed(metrics, "store_s", store, cur, row, version, times, np.concatenate(parts))
-                        timed(metrics, "store_s", conn.commit)
-                        total += 1
+                        finished.append((row, times, np.concatenate(parts)))
                         consecutive = 0
                     except Exception as exc:
                         pending.pop(key, None)
@@ -314,6 +346,9 @@ def process(args, conn, cur, version):
                         print(json.dumps({"failed":key,"reason":error or type(exc).__name__}), flush=True)
                         if consecutive >= args.max_errors:
                             raise RuntimeError("Failure limit reached. Check the reader and encoder.") from exc
+                    if len(finished) >= 8 or sum(len(r[1]) for r in finished) >= 128:
+                        persist()
+            persist()
             metrics["read_bytes"] = stream_bytes(base)
         metrics.update(wall_s=time.monotonic()-start, worker_cpu_s=time.process_time()-cpu,
                        source_bytes=used, selected=len(selected), completed=total, failed=failures)
