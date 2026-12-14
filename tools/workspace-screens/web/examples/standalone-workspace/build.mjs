@@ -40,6 +40,7 @@ const aliases = {
       return {loader:'js', contents:[
         'export const body=' + JSON.stringify(body) + ';',
         'export const css=' + JSON.stringify(css) + ';',
+        'export const stageStyles=' + JSON.stringify(readFileSync(join(dirname(path),'../pages/stages.css'),'utf8')) + ';',
         'export async function start({' + fields + '}) {',
         source.split('</script>')[0],
         '}'
