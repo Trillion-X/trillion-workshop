@@ -3,10 +3,10 @@
 // Builds a single example entry with esbuild. The arrangement's math is a separately built module.
 //   node tools/workspace-screens/web/examples/standalone-workspace/build.mjs [outDir]
 // buildPage({ entry, out }) builds any page entry the same way (the records test builds its own entry this way).
-import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { compile } from '@tailwindcss/node';
 import { createRequire } from 'node:module';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, transform } from 'esbuild';
 import { workshopShellImportsPlugin } from '../../../../workspace-pieces/scripts/workshop-shell-imports.mjs';
@@ -91,14 +91,19 @@ const aliases = {
 };
 
 // Tests pass one entry, with optional fixtures beside it.
-export async function buildPage({ entry, out, html = join(here, 'index.html'), files = [], plugins = [] }) {
+export async function buildPage({ entry, out, html = join(here, 'index.html'), files = [], plugins = [], pages }) {
   const barrels = barrelImportsPlugin(tools);
-  mkdirSync(out, { recursive: true });
+  const output = new Map();
+  const emit = (page, bytes) => {
+    if (!page || page.startsWith('/') || page.split('/').some(part => !part || part === '.' || part === '..')) throw Error('Invalid output path ' + page);
+    if (output.has(page)) throw Error('Repeated output path ' + page);
+    output.set(page, Buffer.from(bytes));
+  };
   // The shipped tours, one JSON file per tour, as the page fetches them (build-workspace.mjs writes them the same way).
   const walkthroughFiles = readdirSync(join(web, 'src/workspace/walkthroughs')).filter(file => file.endsWith('.json')).sort().map(file => `src/workspace/walkthroughs/${file}`);
-  writeFileSync(join(out, 'walkthroughs.json'), `[${walkthroughFiles.map(file => JSON.stringify(JSON.parse(readFileSync(join(web, file), 'utf8')))).join(',')}]`);
+  emit('walkthroughs.json', `[${walkthroughFiles.map(file => JSON.stringify(JSON.parse(readFileSync(join(web, file), 'utf8')))).join(',')}]`);
   const result = await build({
-    absWorkingDir: here,
+    absWorkingDir: here, write: false,
     entryPoints: { 'standalone-workspace': entry },
     splitting: entry === join(web, 'src/workspace/account-workspace.ts'),
     chunkNames: 'modules/[name]-[hash]',
@@ -128,29 +133,54 @@ export async function buildPage({ entry, out, html = join(here, 'index.html'), f
   const candidates = new Set();
   for (const file of sources) for (const word of [...(readFileSync(file, 'utf8').match(/[^\s"'`]+/g) ?? []), ...(readFileSync(file, 'utf8').match(/[^\s"`{}]+/g) ?? [])]) candidates.add(word);
   const utilities = compiled.build([...candidates]);
-  const bundledCss = existsSync(join(out, 'standalone-workspace.css')) ? readFileSync(join(out, 'standalone-workspace.css'), 'utf8') : '';
+  let bundledCss = '';
+  for (const file of result.outputFiles) {
+    const name = relative(out, file.path);
+    if (name === 'standalone-workspace.css') bundledCss = file.text;
+    else emit(name, file.contents);
+  }
   const lightTheme = lightThemeCss(tools, [tailwindSource, utilities, ...LOOKS.map(look), ...sources.map(file => readFileSync(file, 'utf8'))]);
   const stylesheet = (await transform([utilities, look('fonts.css'), ...LOOKS.map(look), lightTheme, readFileSync(join(tools, 'ui/show/twenty/record-table.css'), 'utf8'), bundledCss].join('\n'), { loader: 'css', minify: true, logLevel: 'silent' })).code;
-  writeFileSync(join(out, 'standalone-workspace.css'), stylesheet);
-  copyFileSync(html, join(out, 'index.html'));
-  for (const [from, to] of files) copyFileSync(from, join(out, to));
-  // The faces the look names (its fonts.css and fonts/), beside the stylesheet, as the workspace build serves them.
-  cpSync(join(tools, 'screen-look/show/fonts'), join(out, 'fonts'), { recursive: true });
-  console.log(`built ${Object.keys(result.metafile.outputs).length} files into ${out}`);
+  emit('standalone-workspace.css', stylesheet);
+  if (html) emit('index.html', readFileSync(html));
+  for (const [from, to] of files) emit(to, readFileSync(from));
+  const fonts = join(tools, 'screen-look/show/fonts');
+  for (const file of readdirSync(fonts).sort()) emit('fonts/' + file, readFileSync(join(fonts, file)));
+  if (pages) {
+    for (const [page, bytes] of output) pages.push({page, bytes});
+  } else {
+    writePages(out, [...output].map(([page, bytes]) => ({page, bytes})));
+  }
   // The bundle's metafile, so a caller can list the packages the page ships (scripts/open-source-notices.mjs).
   return result.metafile;
 
 }
 
 // A hosted account supplies no executable entry, offers, records or replacement document.
-export async function buildAccountPage(out) {
-  await buildPage({ entry: join(web, 'src/workspace/account-workspace.ts'), out });
-  writeFileSync(join(out, 'index.html'), `<!doctype html>
+export async function accountPages() {
+  if (arguments.length) throw Error('The account build does not take host overrides');
+  const pages = [];
+  // esbuild needs a base for relative imports even when writing only to memory.
+  await buildPage({ entry: join(web, 'src/workspace/account-workspace.ts'), out: join(here, 'out'), html: null, pages });
+  const bytes = Buffer.from( `<!doctype html>
 <html lang="en" data-theme="paper" data-account-session="/api/auth/get-session?disableCookieCache=true" data-sign-in="/sign-in">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Workspace</title><link rel="stylesheet" href="/standalone-workspace.css"></head>
 <body><p id="loading" role="status">Opening workspace…</p>
 <script type="module" src="/standalone-workspace.js"></script></body></html>`);
+  return [...pages, {page: 'index.html', bytes}];
+}
+
+function writePages(out, pages) {
+  for (const {page, bytes} of pages) {
+    const file = join(out, page);
+    mkdirSync(dirname(file), {recursive:true});
+    writeFileSync(file, bytes);
+  }
+}
+
+export async function buildAccountPage(out) {
+  writePages(out, await accountPages());
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { launchChromium } from '../test-helpers/chromium.mjs';
-import { join } from 'node:path';
-import { mkdtempSync, rmSync, existsSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { mkdtempSync, rmSync, existsSync, writeFileSync, mkdirSync } from 'node:fs';
 const { HOST_BUILD: out, HOST_TABS: tabs } = process.env;
 test('owned screens open in arrangement tabs and restore query selection', {skip:!out || !tabs}, async t=>{
   const audio=process.env.PROMPT_AUDIO;
@@ -153,11 +153,69 @@ test('hosted sign-in renders the Screen Look display face', {skip:!process.env.S
 });
 
 test('a hosted account reads its records and opens the owner module in a pane', async t => {
+  let gateway;
   const build = process.env.ACCOUNT_BUILD || mkdtempSync(join(import.meta.dirname, '.account-test-'));
   if (!process.env.ACCOUNT_BUILD) {
     t.after(() => rmSync(build, {recursive:true, force:true}));
-    const { buildAccountPage } = await import('../tools/workspace-screens/web/examples/standalone-workspace/build.mjs');
-    await buildAccountPage(build);
+    const {prepare} = await import('../tools/keep-a-caddy-front-door-on-a-computer/prepare-a-caddy-site.mjs');
+    const source = {module:'tools/workspace-screens/web/examples/standalone-workspace/build.mjs',export:'accountPages'};
+    const site = {
+      site_file:'single-name-front-door', door_host:'workspace.example', request_max:'4MB', upload_max:'32MiB',
+      grace_period:'150s', engine_paths:[], pools:{}, pages_root:build, workspace_root:build,
+      routes:['tools/better-auth-official/on-a-computer/caddy-route-account-workspace.caddy'],
+      workspace_assets:['/standalone-workspace.js','/standalone-workspace.css','/walkthroughs.json','/*.wasm','/fonts/*','/modules/*'],
+      keep_existing_pages:true, made_pages:[source],
+    };
+    const unit = {unit:'caddy.service',user:'caddy',site};
+    await assert.rejects(prepare({...unit, site:{...site,made_pages:[{...source,arguments:['host.ts']}]}}), /host overrides/);
+    const {unit:{files:[config,...pages]}} = await prepare(unit);
+    assert.ok(config.text.includes('/modules/*'));
+    const published = new Set();
+    for (const file of pages) {
+      assert.ok(file.path.startsWith(build + '/'));
+      assert.deepEqual(file.then, []);
+      const path = file.path.slice(build.length);
+      assert.ok(path === '/index.html' || site.workspace_assets.some(pattern =>
+        pattern.endsWith('/*') ? path.startsWith(pattern.slice(0,-1)) :
+        pattern === '/*.wasm' ? path.endsWith('.wasm') : path === pattern), path);
+      published.add(path);
+      mkdirSync(dirname(file.path),{recursive:true});
+      writeFileSync(file.path, file.text, file.binary ? 'base64' : 'utf8');
+    }
+    assert.ok([...published].some(path => path.startsWith('/modules/') && path.endsWith('.js')));
+    assert.ok([...published].some(path => path.endsWith('.wasm')));
+    assert.ok(published.has('/fonts/Recoleta-Medium.woff2'));
+    const {spawn,spawnSync} = await import('node:child_process');
+    if (spawnSync('caddy',['version']).status === 0) {
+      const {createServer} = await import('node:net');
+      const free = createServer();
+      await new Promise(resolve => free.listen(0,'127.0.0.1',resolve));
+      gateway = 'http://127.0.0.1:' + free.address().port;
+      await new Promise(resolve => free.close(resolve));
+      const local = config.text.split('# Any Host that no block')[0]
+        .replace('admin localhost:2019','admin off\n\tauto_https off')
+        .replaceAll(site.door_host,gateway);
+      const server = spawn('caddy',['run','--adapter','caddyfile','--config','-'],{stdio:['pipe','ignore','pipe']});
+      t.after(() => server.kill());
+      let errors = '';
+      server.stderr.on('data', chunk => { errors += chunk; });
+      server.stdin.end(local);
+      for (let attempt = 0; ; attempt++) {
+        try { if ((await fetch(gateway + '/healthz')).ok) break; } catch {}
+        if (server.exitCode !== null || attempt >= 100) throw Error('Local gateway failed ' + errors.slice(-600));
+        await new Promise(resolve => setTimeout(resolve,50));
+      }
+      for (let offset = 0; offset < pages.length; offset += 12) {
+        await Promise.all(pages.slice(offset,offset+12).map(async file => {
+          const path = file.path.slice(build.length);
+          const response = await fetch(gateway + (path === '/index.html' ? '/' : path));
+          assert.equal(response.status,200,path);
+          const expected = Buffer.from(file.text, file.binary ? 'base64' : 'utf8');
+          assert.ok(Buffer.from(await response.arrayBuffer()).equals(expected),path);
+        }));
+      }
+      t.diagnostic('Local gateway served ' + pages.length + ' matching files');
+    }
   }
   const browser = await launchChromium({headless:true});
   t.after(() => browser.close());
@@ -219,21 +277,23 @@ test('a hosted account reads its records and opens the owner module in a pane', 
         {tool:call.input.tool, exit_code:0, result:{rows:[]}};
       return route.fulfill({json:{jsonrpc:'2.0',id,result:{structuredContent}}});
     }
+    if (gateway) return route.continue();
     const file = join(build, pathname === '/' ? 'index.html' : pathname);
     if (existsSync(file)) return route.fulfill({path:file});
     errors.push(pathname);
     return route.fulfill({status:404, body:''});
   });
-  await page.goto('https://workspace.example/?screen=account');
+  const origin = gateway ?? 'https://workspace.example';
+  await page.goto(origin + '/?screen=account');
   try {
     await page.getByText('Sample Account',{exact:false}).first().waitFor({timeout:8000});
-    await page.goto('https://workspace.example/?tray=' + key + '&specimen=ice%20water&mode=edit');
+    await page.goto(origin + '/?tray=' + key + '&specimen=ice%20water&mode=edit');
     await page.getByText('view ice water',{exact:true}).first().waitFor({timeout:8000});
     await page.getByRole('button',{name:'view ice water'}).click({timeout:3000});
     await page.getByText('Saved ice water').waitFor({timeout:3000});
     assert.deepEqual(run(), {choice:'ice water'});
     assert.equal(calls.filter(c => c.method === 'tools:run' && c.input.tool === unknown.id).length, 1);
-    await page.goto('https://workspace.example/alone');
+    await page.goto(origin + '/alone');
     const openIndependent = () => page.evaluate(async tool => {
       const saved = await (await fetch('/choice')).json();
       const {loadScreen} = await import('/load-screen.mjs');
@@ -251,11 +311,11 @@ test('a hosted account reads its records and opens the owner module in a pane', 
     await page.getByRole('button',{name:'view ice water'}).waitFor({timeout:3000});
     assert.ok(calls.some(call => call.method === 'tools:list' && call.input.after === 'another'));
     assert.equal(loads, 1);
-    await page.goto('https://workspace.example/?tray=' + key + '&tray=other');
+    await page.goto(origin + '/?tray=' + key + '&tray=other');
     await page.getByText('This screen isn’t available in this workspace.').waitFor({timeout:8000});
     assert.equal(loads, 1);
     granted = false;
-    await page.goto('https://workspace.example/?tray=' + key + '&specimen=ice%20water');
+    await page.goto(origin + '/?tray=' + key + '&specimen=ice%20water');
     await page.getByText('This screen isn’t available in this workspace.').waitFor({timeout:8000});
     assert.equal(loads, 1);
     assert.equal(await page.getByText('view ice water',{exact:true}).count(), 0);
