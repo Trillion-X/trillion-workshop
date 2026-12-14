@@ -29,7 +29,7 @@ export const surfaceOfScreenTool = tool => ({
   // When the screen was first offered: a sidebar list may hold what is new by it (surfaces.json `list_rule_facts`).
   ...(tool.listed_on ? { listed_on: tool.listed_on } : {}),
   ...(typeof tool.screen.new_until === 'string' ? { sidebar_new_until: tool.screen.new_until } : {}),
-  package_entry: { package_name: 'trillion', entry_name: tool.screen.entry ?? 'tool-screen' },
+  package_entry: { ...looks.tool_surface_defaults.package_entry, ...(tool.screen.entry ? { entry_name: tool.screen.entry } : {}) },
   ...(tool.screen.entry ? {} : { surface_input: { ...tool.screen.surface?.surface_input, tool_id: tool.id } }),
 });
 
@@ -50,3 +50,46 @@ export const screenOpenedEvent = (entry, input = {}) => ({
 export const SCREEN_TOOL_ROWS = [];
 
 export default { ...settings, surfaces: SCREEN_TOOL_ROWS.map(surfaceOfScreenTool) };
+
+/** Project only the supplied account offers, using each declaration for its placement and addresses. */
+export function catalogueSurfaces(tools, titleOf = card => ({ title: card.label ?? card.tool_id }), offered = []) {
+  const shipped = new Map(offered.map(row => [row.id, row]));
+  const defaults = looks.tool_surface_defaults;
+  const named = value => typeof value === 'string' && value.length > 0;
+  if (!defaults || !named(defaults.package_entry?.package_name) || !named(defaults.package_entry?.entry_name)
+    || !named(defaults.material_target) || !Array.isArray(defaults.placement_labels)
+    || !defaults.placement_labels.length || !defaults.placement_labels.every(named)) {
+    throw new TypeError('Tool screen mount DATA is missing or invalid.');
+  }
+  return (tools ?? []).filter(card => card?.tool_id && typeof card.screen?.kind === 'string' && card.screen.kind).map(card => replacing(shipped, card, {
+    ...surfaceOfScreenTool({ ...card, id: card.tool_id }),
+    // Catalogue tools mount through their descriptor. Only a shipped offer can
+    // bind a host entry directly. Keep the selected tool fixed across deep links.
+    package_entry: { ...defaults.package_entry },
+    surface_input: { ...card.screen.surface?.surface_input, tool_id: card.tool_id },
+    label: card.screen.label ?? titleOf(card).title,
+    icon: card.screen.icon ?? looks.screen_icon,
+    description: card.screen?.about ?? card.description ?? card.job ?? '',
+    // The words that asked for this screen (`screen.asked`), so the same words typed again pick it at once
+    // (src/instant-screens.mjs).
+    ...(Array.isArray(card.screen?.asked) && card.screen.asked.length ? { asked: card.screen.asked.filter(words => typeof words === 'string') } : {}),
+    // Which folder the tool sits in is its own screen's `group`: a sidebar list holds rows by it (surfaces.json `holds`).
+    source: { kind: 'tool', tool_id: card.tool_id, ...(typeof card.screen?.group === 'string' && card.screen.group ? { group: card.screen.group } : {}) },
+    actions: card.screen.surface?.actions ?? [],
+  }));
+}
+
+// A tool whose screen names `replaces` (the id of one of the workspace's own screens, src/workspace/screens.mjs) takes
+// that screen's id and place: its list, order, addresses and what opens it, with this tool's words and screen in it.
+function replacing(shipped, card, row) {
+  const replaced = shipped.get(card.screen?.replaces);
+  if (!replaced) return row;
+  // A screen that is the replaced screen itself (an app-entry naming its entry) keeps opening it straight away, with no
+  // Workshop read first, so it opens on every plan.
+  const same = card.screen.kind === 'app-entry' && card.screen.entry === replaced.package_entry?.entry_name;
+  const { label, icon, description, source, listed_on, sidebar_new_until, asked } = row;
+  const { package_entry, surface_input, material_target } = same ? replaced : row;
+  // A replacement cannot widen the audience of the screen it takes over.
+  if (replaced.audience !== undefined && row.audience !== undefined && replaced.audience !== row.audience) return row;
+  return { ...replaced, ...(row.audience !== undefined ? { audience: row.audience } : {}), label, icon, package_entry, ...(surface_input ? { surface_input } : {}), material_target, description, source, ...(asked ? { asked } : {}), ...(listed_on ? { listed_on } : {}), ...(sidebar_new_until ? { sidebar_new_until } : {}), route_paths: [...new Set([...(replaced.route_paths ?? []), ...(row.route_paths ?? [])])] };
+}
