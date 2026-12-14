@@ -9,31 +9,31 @@
     },
     {
       "path": "tools/continue-an-existing-cut/do-work/prepare-revision.mjs",
-      "blob": "f5b1d7bfccee0eb73b39c320a3c0bfd232ec4aca",
+      "blob": "47af7d8fc7a822c283ceb3bd6b73b3a2a806e57e",
       "bytes": 169234,
       "sha256": "8eabe84b649dde907173348cf6390e49c1ed723b2f4cbb09516462d6c322e02e"
     },
     {
       "path": "tools/play-an-edit-from-its-recipe/do-work/preview-segments.mjs",
-      "blob": "9407aabcd6b75668dc51205b4b79f67518edd2a2",
+      "blob": "e4d78c78887c9853ac37511d47c0822b7ef7aab6",
       "bytes": 39928,
       "sha256": "2c57a45569cad150e15d5899daae774da04a05f9c9ba473ab62c1e0694385fde"
     },
     {
       "path": "tools/play-an-edit-from-its-recipe/do-work/recipe.mjs",
-      "blob": "a73fac80bb548b8683bfce870c6356ba9bcd0a5c",
+      "blob": "90b5041723021fb73b41869d897ea44f8ed962f7",
       "bytes": 18654,
       "sha256": "7c825589736fb9c570e2b53881768def73be29410cc7fa08bb0f4eeea55c8961"
     },
     {
       "path": "tools/media-composition/do-work/layer-over-video.mjs",
-      "blob": "8fbcfb3fcc6ddd6293d72f31b339c8c3109b2f4b",
+      "blob": "38c443f057ebf9409bb9df3b1fdb602dca98a396",
       "bytes": 6700,
       "sha256": "add097c26e41b515d5f097dc0bfbb1a64a280ed99722c947b9125130250d22da"
     },
     {
       "path": "tools/media-composition/do-work/video-compose.mjs",
-      "blob": "b1a49de6ca7e6a6dc8f51cd07280413f83ed4706",
+      "blob": "78d0672d3f73eb1b4b1b80854695c92f49c412e0",
       "bytes": 237986,
       "sha256": "067750d96e763e095bbd15a66449db6a21a142f2030b10fcfd798acc2d7f56a5"
     },
