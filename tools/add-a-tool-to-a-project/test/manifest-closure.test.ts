@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { add } from '../do-work/add.ts';
 import { manifestRequestsIn, omittedInheritedWorkspace, omittedWorkspaceManifest } from '../../move-code-between-trees/read-data/manifest-requests.mjs';
-import { emptyProject, makeRepo, makeRegistry, standInTool } from './fixtures.ts';
+import { emptyProject, makeRepo, makeRegistry, pinOf, standInTool } from './fixtures.ts';
 
 const crate=(name,body='')=>`[package]\nname="${name}"\nversion="0.1.0"\nedition="2021"\n${body}\n`;
 const world = () => ({
@@ -607,4 +607,37 @@ test('equivalent Cargo directory spellings acquire one pinned source and compile
   assert.equal(readFileSync(recordFile,'utf8'),recordBytes);
   const actual=execFileSync('cargo',['run','--offline','--quiet','--manifest-path',join(project,'root','Cargo.toml')],{encoding:'utf8',env:{...process.env,CARGO_TARGET_DIR:join(project,'.target')}});
   assert.equal(actual.trim(),'84');
+});
+
+test('an advertised source-local Cargo dependency remains pinned when its registry pointer advances independently', async () => {
+  const files=world();
+  const {repo,commit}=makeRepo(files);
+  const project=emptyProject();
+  const registry=makeRegistry(repo,commit,['root','shared']);
+  const registryFile=join(registry,'tools-in-this-registry.json');
+  const input={project,tool:'root',from:registry,prepare:false};
+  const first=await add(input);
+  assert.deepEqual(first.refused,[]);
+  const recordFile=join(project,'where-each-tool-comes-from.json');
+  const before=readFileSync(recordFile,'utf8');
+  const record=JSON.parse(before);
+  assert.equal(record.tools.shared.from.commit,commit);
+  assert.equal(record.tools.shared.from.path,'tools/shared');
+  const helper=join(repo,'tools/shared/crates/helper/src/lib.rs');
+  writeFileSync(helper,'pub fn value()->u32 { 99 }');
+  execFileSync('git',['-C',repo,'add','tools/shared/crates/helper/src/lib.rs']);
+  execFileSync('git',['-C',repo,'-c','user.name=Example','-c','user.email=maker@example.com','commit','-qm','advance independent shared pointer']);
+  const newer=execFileSync('git',['-C',repo,'rev-parse','HEAD'],{encoding:'utf8'}).trim();
+  const pointers=JSON.parse(readFileSync(registryFile,'utf8'));
+  pointers.tools.shared.commit=newer;
+  pointers.tools.shared.files_blake3=pinOf(repo,newer,'tools/shared');
+  writeFileSync(registryFile,JSON.stringify(pointers));
+  const repeat=await add(input);
+  assert.deepEqual(repeat.refused,[]);
+  assert.deepEqual(repeat.added,[]);
+  assert.deepEqual(repeat.already.sort(),['leaf','root','shared']);
+  assert.equal(readFileSync(recordFile,'utf8'),before);
+  assert.equal(readFileSync(join(project,'shared/crates/helper/src/lib.rs'),'utf8'),files['tools/shared/crates/helper/src/lib.rs']);
+  const metadata=JSON.parse(execFileSync('cargo',['metadata','--offline','--format-version','1','--manifest-path',join(project,'root','Cargo.toml')],{encoding:'utf8'}));
+  assert.deepEqual(metadata.packages.map(p=>p.name).sort(),['leaf-dep','outer-tool','shared-helper']);
 });
