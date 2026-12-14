@@ -1,5 +1,6 @@
 {
   "public": [
-    "do-work/check_published_words.py"
+    "do-work/check_published_words.py",
+    "do-work/check-word-laws.mjs"
   ]
 }
