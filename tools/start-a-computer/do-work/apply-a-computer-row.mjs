@@ -703,7 +703,7 @@ export function sqlRowStore(sql) {
       // Bound each reply on slow links. A concurrent edit invalidates the
       // whole read, including when only the very last part changed.
       for (let offset = span; offset < row.characters; offset += span) {
-        const [part] = objectsOf(await sql(`select substring(runs::text from $3 for $4) as chunk
+        const [part] = objectsOf(await sql(`select substring(runs::text from $3::integer for $4::integer) as chunk
           from computer where name = $1 and xmin::text = $2`, [name, row.version, offset + 1, span]));
         if (!part || typeof part.chunk !== 'string') throw refused(`the ${name} row changed during the read`);
         row.runs += part.chunk;

@@ -732,6 +732,7 @@ test('large rows read one version in bounded parts, including non-BMP characters
   const store = sqlRowStore(async (statement, [name, arg, start, size]) => {
     if (!start) return { rows: [{ name, runs: chars.slice(0, arg).join(''), characters: chars.length, version: '42' }] };
     assert.ok(statement.includes('xmin::text = $2'));
+    assert.ok(statement.includes('from $3::integer for $4::integer'));
     assert.equal(arg, '42');
     assert.equal(start, 262145);
     return { rows: changed ? [] : [{ chunk: chars.slice(start - 1, start - 1 + size).join('') }] };
