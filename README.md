@@ -31,7 +31,7 @@ Each tool is one folder: its code, the rows that tell Trillion what it does and 
 ## The tools
 
 <!-- tool-catalogue:start -->
-Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `node test-helpers/write-tool-catalogue.mjs`; do not edit it by hand. 1240 tools in 427 folders. A tool's job, inputs, outputs and sample run are in its row. `test/tool-catalogue-is-current.test.mjs` fails when this table is stale.
+Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `node test-helpers/write-tool-catalogue.mjs`; do not edit it by hand. 1241 tools in 427 folders. A tool's job, inputs, outputs and sample run are in its row. `test/tool-catalogue-is-current.test.mjs` fails when this table is stale.
 
 | Folder | Tools |
 |---|---|
@@ -364,7 +364,7 @@ Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `no
 | `screen-look` | `tool:read-the-workspace-look`, `tool:screen-look` |
 | `screen-looks` | `tool:read-current-worn-look`, `tool:resolve-a-look` |
 | `screens` | `tool:screens` |
-| `search-everything-with-one-question` | `tool:answer-the-search-page-route`, `tool:make-a-picture-vector-set-of-my-videos`, `tool:make-a-vector-set-from-picture-vectors-my-apps-kept`, `tool:search-everything-in-a-small-container`, `tool:search-everything-with-one-question`, `tool:search-one-of-my-lists` |
+| `search-everything-with-one-question` | `tool:answer-the-search-page-route`, `tool:maintain-picture-vectors`, `tool:make-a-picture-vector-set-of-my-videos`, `tool:make-a-vector-set-from-picture-vectors-my-apps-kept`, `tool:search-everything-in-a-small-container`, `tool:search-everything-with-one-question`, `tool:search-one-of-my-lists` |
 | `see-a-pursuit-through-the-lens` | `tool:see-a-pursuit-through-the-lens` |
 | `see-and-limit-what-each-ai-can-reach` | `tool:read-ai-apps` |
 | `see-what-is-being-worked-on` | `tool:join-what-is-being-worked-on-into-a-tree`, `tool:serve-the-task-pages` |
