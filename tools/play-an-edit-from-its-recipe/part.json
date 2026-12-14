@@ -1,5 +1,71 @@
 {
   "public": [
     "do-work/recipe.mjs"
+  ],
+  "offers": [
+    {
+      "kind": "ai-tool-descriptor",
+      "id": "tool:screen-video-review",
+      "label": "Review",
+      "job": "Review a video and its stages.",
+      "status": "active",
+      "screen": {
+        "kind": "module",
+        "module": {
+          "package": "play-an-edit-from-its-recipe",
+          "entry": "show/stages-view.tsx"
+        },
+        "input": {
+          "view": "review"
+        },
+        "icon": "Clapperboard",
+        "surface": {
+          "id": "video.review",
+          "surface_id": "video.review",
+          "kind": "placeable-surface",
+          "order": 30,
+          "access_source": "/_screens/video/access.json",
+          "required_access_ref": "video.review",
+          "surface_input": {
+            "screen": "review"
+          },
+          "route_paths": [
+            "/?screen=review"
+          ]
+        }
+      }
+    },
+    {
+      "kind": "ai-tool-descriptor",
+      "id": "tool:screen-video-prompt",
+      "label": "Teleprompter",
+      "job": "Read and edit a recording script.",
+      "status": "active",
+      "screen": {
+        "kind": "module",
+        "module": {
+          "package": "play-an-edit-from-its-recipe",
+          "entry": "show/stages-view.tsx"
+        },
+        "input": {
+          "view": "prompt"
+        },
+        "icon": "ScrollText",
+        "surface": {
+          "id": "video.prompt",
+          "surface_id": "video.prompt",
+          "kind": "placeable-surface",
+          "order": 31,
+          "access_source": "/_screens/video/access.json",
+          "required_access_ref": "video.prompt",
+          "surface_input": {
+            "screen": "prompt"
+          },
+          "route_paths": [
+            "/?screen=prompt"
+          ]
+        }
+      }
+    }
   ]
 }

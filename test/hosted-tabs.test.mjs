@@ -222,6 +222,8 @@ test('a hosted account reads its records and opens the owner module in a pane', 
   const page = await browser.newPage({viewport:{width:390,height:844}});
   const calls = [], errors = [];
   let granted = true, loads = 0;
+  let videoAccess = ['video.review'];
+  const videoReads = [];
   const key = crypto.randomUUID();
   const unknown = { id: 'tool:' + key, label: 'Specimens', screen: {
     kind: 'module', icon: 'Box', module: {bundle:key, file:'read.mjs'},
@@ -259,6 +261,16 @@ test('a hosted account reads its records and opens the owner module in a pane', 
     const { pathname } = new URL(request.url());
     if (pathname.startsWith('/api/auth/')) return route.fulfill({json:pathname.endsWith('get-session')
       ? {user:{id:'test',name:'Sample Account',email:'test@example.com',emailVerified:true}} : []});
+    if (pathname.startsWith('/_screens/video/')) {
+      videoReads.push(pathname);
+      if (pathname.endsWith('/access.json')) return route.fulfill({json:{access_refs:videoAccess}});
+      if (pathname.endsWith('/home.json')) return route.fulfill({json:{pieces:[{piece:'demo',name:'A test edit',head:'1f:'+'a'.repeat(64),stage:'working'}]}});
+      if (pathname.endsWith('/script-lines.json')) return route.fulfill({json:{prompts:[{id:'a',revision:'1',title:'Forehand',segments:[{id:'hook',text:'Say THIS…'}]}]}});
+      if (pathname.endsWith('/tile.mp4') || pathname.endsWith('/still.jpg')) return route.fulfill({status:204});
+      if (pathname.endsWith('/home-events')) return route.fulfill({contentType:'text/event-stream',body:''});
+      errors.push(pathname);
+      return route.fulfill({status:404,body:''});
+    }
     if (pathname === '/workshop/modules/' + key + '/read.mjs') {
       loads++;
       return route.fulfill({contentType:'text/javascript', body:code});
@@ -287,6 +299,17 @@ test('a hosted account reads its records and opens the owner module in a pane', 
   await page.goto(origin + '/?screen=account');
   try {
     await page.getByText('Sample Account',{exact:false}).first().waitFor({timeout:8000});
+    await page.goto(origin + '/?screen=prompt');
+    await page.getByText('This screen isn’t available in this workspace.').waitFor({timeout:8000});
+    assert.equal(videoReads.some(path => path.endsWith('script-lines.json')),false);
+    await page.goto(origin + '/?screen=review');
+    await page.locator('#home .tile:visible').first().waitFor({timeout:8000});
+    assert.equal(await page.locator('#home .tile').first().getAttribute('href'),'/?screen=review&piece=demo');
+    videoAccess = ['video.review','video.prompt'];
+    await page.goto(origin + '/?screen=prompt');
+    await page.locator('#prompt-words .now').first().waitFor({timeout:8000});
+    assert.equal((await page.locator('#prompt-words p').first().innerText()).trim(),'Say THIS…');
+    assert.equal(videoReads.filter(path => path.endsWith('/access.json')).length,4);
     await page.goto(origin + '/?tray=' + key + '&specimen=ice%20water&mode=edit');
     await page.getByText('view ice water',{exact:true}).first().waitFor({timeout:8000});
     await page.getByRole('button',{name:'view ice water'}).click({timeout:3000});
