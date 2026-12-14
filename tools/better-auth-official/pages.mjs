@@ -109,7 +109,7 @@ export function assetOf(url) {
   // the app's words and mark change with this block, never with a copy built into the app.
   if (name === 'brand.json') return Buffer.from(JSON.stringify({ name: site.name, share: site.share ?? null, theme: site.theme,
     mark: site.mark_svg ? `${table.assets_path}mark.svg` : null }));
-  try { return readFileSync(new URL(`${table.assets}/${name}`, pages)); } catch { return null; }
+  try { return readFileSync(new URL(`${table.assets}/${name === 'sign-in.js' ? 'sign-in.min.js' : name}`, pages)); } catch { return null; }
 }
 
 const assetType = path => (path.endsWith('.woff2') ? 'font/woff2' : path.endsWith('.css') ? 'text/css; charset=utf-8' : path.endsWith('.svg') ? 'image/svg+xml' : path.endsWith('.png') ? 'image/png'

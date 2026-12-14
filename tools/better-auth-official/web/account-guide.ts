@@ -29,7 +29,7 @@ export const ACCOUNT_ACTIONS = {
   deleteAccount: 'delete-account',
 } as const;
 
-export type AccountUser = { name?: string | null; email: string; emailVerified?: boolean | null; twoFactorEnabled?: boolean | null };
+export type AccountUser = { id?: string; name?: string | null; email: string; emailVerified?: boolean | null; twoFactorEnabled?: boolean | null };
 export type SignInAccount = { providerId: string };
 export type Passkey = { id: string; name?: string | null; createdAt?: string | null };
 export type SignedInSession = { token: string; userAgent?: string | null; createdAt?: string | null; updatedAt?: string | null };
@@ -71,6 +71,7 @@ function profileSection({ user }: AccountGuideInput): GuideSection {
   const name = user.name?.trim();
   return {
     id: 'profile', heading: S.profile_heading,
+    actions: [{ label: S.sign_out_here, tone: 'quiet', href: '/sign-out' }],
     rows: [
       { id: 'name', title: W.account_name, detail: name || W.account_name_unset, actions: [{ label: W.account_change, tone: 'quiet', href: '/sign-in/your-name' }] },
       { id: 'email', title: W.account_email, detail: user.email, ...(typeof user.emailVerified === 'boolean' ? { status: user.emailVerified ? { label: S.verified, tone: 'good' } : { label: S.not_verified, tone: 'attention' } } : {}), actions: [{ label: W.account_change, tone: 'quiet', href: '/sign-in/change-email' }] },
@@ -129,11 +130,11 @@ function sessionsSection({ sessions, currentToken, here }: AccountGuideInput): G
   };
 }
 
-function deleteSection({ accounts }: AccountGuideInput): GuideSection {
+function deleteSection({ accounts, user }: AccountGuideInput): GuideSection {
   const hasPassword = accounts.some(account => account.providerId === 'credential');
-  const action = { label: W.account_delete, tone: 'danger', send: { path: ACCOUNT_ACTIONS.deleteAccount, confirm: S.delete_confirm, ...(hasPassword ? { with_fields: true } : {}) } };
+  const action = { label: W.account_delete, tone: 'danger', send: { path: ACCOUNT_ACTIONS.deleteAccount, confirm: S.delete_confirm.replace('{email}', () => user.email), ...(hasPassword ? { with_fields: true } : {}) } };
   return {
-    id: 'delete', heading: S.delete_heading, body: S.delete_body,
+    id: 'delete', heading: S.delete_heading, body: S.delete_body.replace('{email}', () => user.email),
     ...(hasPassword
       ? { rows: [{ id: 'delete', title: W.account_delete_title, detail: W.account_password_needed, starts_open: true, fields: [{ name: 'password', label: W.account_password, secret: true }], actions: [action] }] }
       : { actions: [action] }),
