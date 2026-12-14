@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { runRow, select, laidSpecs } from '../../../test-helpers/run-a-row.mjs';
 import { packageFilesByRow } from '../../../test-helpers/tool-row-imports.mjs';
 
-const ids = ['tool:answer-an-original-workflow-step', 'tool:resume-an-original-workflow-after-repair'];
+const ids = ['tool:answer-an-original-workflow-step', 'tool:resume-an-original-workflow-after-repair', 'tool:correct-an-original-workflow-step', 'tool:reconcile-an-original-workflow-subject'];
 const repo = fileURLToPath(new URL('../../../', import.meta.url));
 const descriptors = JSON.parse(readFileSync(new URL('../what-this-tool-does-and-how-to-run-it.json', import.meta.url))).records;
 const packing = JSON.parse(readFileSync(new URL('../../../package-files.json', import.meta.url)));
@@ -34,12 +34,15 @@ test('the manifest-staged entry loads its installed source owner and refuses bui
     for (const id of ids) {
     const effective = structuredClone(descriptors.find(record => record.payload.id === id).payload);
     effective.invoke.files.package_files = packing[id];
-    const given = id.includes('resume-') ? { ...input, failed_step: 'audience#keep' } : input;
+    const expected_claim = { taken_by: input.actor, taken_at: '2026-12-13T01:00:00Z', take_request: { key: 'take-original-apply', signature: 'fixture-token', taken_at: '2026-12-13T01:00:00Z' } };
+    const given = id.includes('reconcile-') ? { run: input.run, actor: input.actor, task_id: input.task_id, expected_snapshot: input.expected_snapshot,
+      expected_host_commit: input.expected_host_commit, expected_claim, apply: false, request_key: 'fixture-subject-repair' }
+      : id.includes('resume-') ? { ...input, failed_step: 'audience#keep' } : id.includes('correct-') ? { ...input, authority_step: 'apply', why: 'Replace the superseded request.', expected_claim } : input;
     const ran = await runRow(effective, given, sample);
     assert.equal(ran.cannot, undefined, ran.cannot);
     assert.equal(ran.code, 0, ran.stderr);
     const result = select(ran.last, effective.result_selector);
-    assert.equal(result.protocol, id.includes('resume-') ? 'original-native-run-resume/1' : 'original-native-step-answer/1');
+    assert.equal(result.protocol, id.includes('reconcile-') ? 'original-native-run-subject/1' : id.includes('resume-') ? 'original-native-run-resume/1' : id.includes('correct-') ? 'original-native-step-correction/1' : 'original-native-step-answer/1');
     assert.equal(result.outcome, 'host-build-mismatch');
     assert.equal(id.includes('resume-') ? result.resumed : result.submitted, false);
     assert.equal(ran.calls.length, 0, 'no account call is made before host acceptance');

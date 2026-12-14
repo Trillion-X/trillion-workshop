@@ -48,7 +48,7 @@ test('failed dependencies or a mismatched actual interpreter remove only the pri
   } finally { py.close(); }
 });
 
-test('only native answer and show inherit configured Python, with cleanup after success and transport failure', async () => {
+test('only fixed native answer, show, correction and metadata repair inherit configured Python, with cleanup after success and transport failure', async () => {
   const calls = []; let closed = 0, loaded = 0;
   const prepare = async () => ({ env: { PATH: '/private/companion:/kept/path' }, proof: { version: '3.12' }, close: () => closed++ });
   const owner = async () => { loaded++; return { reader: ['/configured/python3'] }; };
@@ -57,7 +57,11 @@ test('only native answer and show inherit configured Python, with cleanup after 
   const answer = await run(['answer', '/run', 'audience', '-'], '{}', 'ai:actual');
   assert.deepEqual(calls[1][3], { PATH: '/private/companion:/kept/path' }); assert.deepEqual(answer.native_environment, { version: '3.12' });
   await assert.rejects(run(['show', '/run'], '', 'ai:actual'), /lost acknowledgement/);
-  assert.equal(loaded, 2); assert.equal(closed, 2);
+  await run(['correct-guarded', '/run', '-'], '{}', 'ai:actual');
+  assert.deepEqual(calls.at(-1)[3], { PATH: '/private/companion:/kept/path' });
+  await run(['reconcile-run-subject', '/run', '-'], '{"apply":false}', 'ai:actual');
+  assert.deepEqual(calls.at(-1)[3], { PATH: '/private/companion:/kept/path' });
+  assert.equal(loaded, 4); assert.equal(closed, 4);
 });
 
 test('an unavailable configured runtime refuses before the native mutation verb starts', async () => {

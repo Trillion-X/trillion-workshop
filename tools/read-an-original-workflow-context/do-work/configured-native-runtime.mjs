@@ -49,7 +49,7 @@ export async function sqlOwner(source) {
 
 export function nativeWithConfiguredPython(runNativeHost, source, prepare = configuredPython, readOwner = sqlOwner) {
   return async (args, stdin, actor) => {
-    if (!['answer', 'show'].includes(args[0])) return runNativeHost(args, stdin, actor);
+    if (!['answer', 'show', 'correct-guarded', 'reconcile-run-subject'].includes(args[0])) return runNativeHost(args, stdin, actor);
     let runtime;
     try {
       const owner = await readOwner(source);
