@@ -136,6 +136,10 @@ function rememberOpened(id: string): void {
 // ============================================================================
 
 export interface NavItemData {
+  /** A current offer's address declaration, never supplied by a saved list. */
+  destination?: unknown;
+  /** Move this invocation between lists without changing what it opens. */
+  collectionAddress?: string;
   id: string;
   label: string;
   /** Navigation owned by this surface, carried with its row when it moves between lists. */
@@ -477,7 +481,7 @@ function ListRow({
       e.dataTransfer.setData(SIDEBAR_COLLECTION_DRAG_MIME, JSON.stringify({
         collectionId: item.collectionId,
         memberId: item.collectionMemberId,
-        surfaceId: item.surfaceId ?? item.id,
+        surfaceId: item.collectionAddress ?? item.surfaceId ?? item.id,
         ...(list ? { list: listAsShown(list) } : {}),
       }));
     }

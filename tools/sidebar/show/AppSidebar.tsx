@@ -467,6 +467,7 @@ function ConnectedSidebar({
       && (!surface.control || controlShown(surface.control))).map((surface) => ({
       ...(() => { const preview = previewFor(surface.previewSurfaceId); return preview ? { preview } : {}; })(),
       id: surface.id,
+      destination: surface.payload,
       label: surface.label,
       icon: surface.icon,
       badge: surface.badge,

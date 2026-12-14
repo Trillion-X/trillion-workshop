@@ -89,3 +89,42 @@ test('only an unambiguous offered destination opens, including after refusal or 
   assert.deepEqual(routedRequests(other, '/read?p=a&page=b'), []);
   assert.equal(routedRequests(other, '/read?p=3')[0].surfaceInput.page, '3');
 });
+
+import { buildSync } from 'esbuild'
+import { fileURLToPath } from 'node:url'
+
+const bundle = buildSync({ entryPoints: [fileURLToPath(new URL('../../sidebar/show/CollectionSections.ts', import.meta.url))],
+  bundle: true, format: 'esm', platform: 'node', write: false })
+const { buildCollectionSections } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
+import { readSurfaceCollections } from '../../organize-the-sidebar/read-data/read-surface-collections.ts'
+import { applyGroupOp } from '../../organize-the-sidebar/do-work/group-op-transitions.ts'
+import { createListOps, addRowOps, rowMemberId, patchRowOps } from '../../organize-the-sidebar/do-work/surface-collection-ops.ts'
+import { emptyGraph } from '../../ui/show/group/group-graph.ts'
+
+test('a named list entry keeps its target on reload and disappears when its screen leaves', () => {
+  const screen = { id: 'library', label: 'Library', surfaceInput: { tool_id: 'reader' },
+    destination: { route_paths: ['/read'], route_exclusive_inputs: ['chapter', 'page'] } }
+  const link = '/read?chapter=a%26b'
+  const refs = ['library', link, '/read?page=2', '/read?chapter=', '/read?page=3&page=4',
+    '/read?page=1&chapter=a', '/read?page=1&tool_id=other', '/read', '/read?other=x', 'https://other.invalid/read?page=2']
+  const ops = [...createListOps('study', 'Study'), ...refs.flatMap(id => addRowOps('study', id)),
+    ...patchRowOps('study', rowMemberId(link), { name: 'A and B' })]
+  const graph = ops.reduce((state, op) => applyGroupOp(state, op), emptyGraph())
+  const lists = readSurfaceCollections(JSON.parse(JSON.stringify({ graph })))
+  const rows = (...current) => buildCollectionSections(lists, new Map(current.map(item => [item.id, item])),
+    { mode: 'show-all', collapsed: {} }, false).flatMap(section => section.items)
+  assert.deepEqual(rows(), [])
+  const shown = rows(screen)
+  assert.deepEqual(shown.map(item => item.surfaceInput), [
+    { tool_id: 'reader' }, { tool_id: 'reader', chapter: 'a&b' }, { tool_id: 'reader', page: '2' },
+  ])
+  assert.equal(shown[1].surfaceId, 'library')
+  assert.equal(shown[1].label, 'A and B')
+  assert.equal(shown[1].collectionAddress, link)
+  assert.deepEqual(rows({ ...screen, destination: undefined }).map(item => item.surfaceInput), [screen.surfaceInput])
+  assert.deepEqual(rows(screen, { ...screen, id: 'other' }).map(item => item.surfaceInput), [screen.surfaceInput])
+  assert.deepEqual(rows({ ...screen, disabled: true }).map(item => item.surfaceInput), [screen.surfaceInput])
+  assert.deepEqual(rows(screen), shown)
+  assert.deepEqual(screen.surfaceInput, { tool_id: 'reader' })
+  assert.deepEqual(rows(), [])
+})
