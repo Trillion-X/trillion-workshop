@@ -256,6 +256,17 @@ const moduleScreen: Show = (element, tool, screen, props) => {
   // (a guide's `screen`, a Home card's `card`) opens the same whether the screen's code is in the page or a module.
   const withScreenInput = (given: Props): Props => ({ ...given, surfaceInput: { ...(given.surfaceInput ?? {}), ...(screen.input ?? {}) } });
   let latestProps = withScreenInput(props);
+  // The same module may be mounted by loadScreen on an independent page.
+  // The descriptor fixes the operation owner. A route or call cannot supply it.
+  const moduleProps = () => ({
+    ...latestProps,
+    surfaceInput: latestProps.surfaceInput ?? {},
+    answer: latestProps.surfaceInput ?? {},
+    action: async (name: string, input: Record<string, unknown> = {}) => {
+      if (gone || !Object.hasOwn(screen.requests ?? {}, name)) throw Error('This screen request is unavailable.');
+      return declaredCall(screen.requests, latestProps.surfaceInput ?? {}, name, input, tool.id);
+    },
+  });
   // A module named by its spec that the page's import map does not hold was left out of this page's build (its code
   // did not build, scripts/screen-modules.mjs): it is said as not in this version, never as the browser's own words.
   if (!compiled && !spec.bundle && !inImportMap(address)) {
@@ -277,7 +288,7 @@ const moduleScreen: Show = (element, tool, screen, props) => {
         // cannot take the module's own root down; it goes as soon as that drawing is done, as shared screens do
         // (tools/ui/show/react-surface-mount).
         try {
-          const mountedProps = { ...latestProps, surfaceInput: latestProps.surfaceInput ?? {} };
+          const mountedProps = moduleProps();
           const stop = preserveScreenInputs(element, loaded.mount(slotOf(element, 'screen'), mountedProps), mountedProps);
           mountedScreen = stop;
           const dispose: Unmount = () => queueMicrotask(() => stop?.());
@@ -295,7 +306,7 @@ const moduleScreen: Show = (element, tool, screen, props) => {
     const changed = !sameInput(latestProps.surfaceInput, next.surfaceInput);
     latestProps = next;
     if (!changed || gone) return;
-    mountedScreen?.update?.(next);
+    mountedScreen?.update?.(moduleProps());
   };
   return dispose;
 };
