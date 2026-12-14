@@ -1,0 +1,84 @@
+{
+  "recipe": "workflow:make-one-piece-edit",
+  "source_key": "script_coverage_lists_the_clone_beats",
+  "why": "edit#script-coverage listed only the beats the person says to camera (source to-film), so a short whose hook and who-it-is-for lines are said by the owner's voice clone (source voice) got an empty card, edit#plan-voice-lines made no line, and the cut was handed beats with no sound (Dec 13 2026: the four Dec 4 forehand shorts). Now every source-voice beat is a missing card line. The step also found its SQL reader and judge under a banned copy of the Workshop: it reads them from the run's own Workshop (WF_WORKSHOP_PLACE).",
+  "steps": [
+    {
+      "step": "edit#script-coverage",
+      "original_step_sha256": "66214a61bd24c9e7bce1201c8049635bf905fa60de1d7ae3be4d4f8f5b621b39",
+      "corrected_step_sha256": "5357a91fd13acb1423f177a51d396d8fcc2b1e787b89e64a11e701b71cc66466",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "import re\nrecs = g.get('recordings') or []\n",
+          "text_after": "# A beat the script has the owner's voice clone say (source voice) has no recording: it is a card line nothing in the footage\n# covers, said by the clone through edit#plan-voice-lines (Dec 13 2026: a short's hook lines were never voiced because only\n# to-film beats were listed).\nvoice = [{'line': b['id'], 'verdict': 'missing', 'say': str(b['words']).strip(), 'why': 'a clone line: no recording carries it'}\n         for b in g.get('beats') or [] if b.get('source') == 'voice' and str(b.get('words') or '').strip()]\nimport re\nrecs = g.get('recordings') or []\n"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "if not lines or (not recs and not g.get('script_identity')):\n",
+          "text_after": "if voice and not lines:\n    print(json.dumps({'rows': [], 'card': voice, 'usable_lines': [], 'counts': {'missing': len(voice)}, 'no_words': []}))\n    sys.exit(0)\nif not lines or (not recs and not g.get('script_identity')):\n"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "'rows': [], 'card': [], 'usable_lines': [], 'counts': {}, 'no_words': []}))",
+          "text_after": "'rows': [], 'card': voice, 'usable_lines': [], 'counts': {'missing': len(voice)} if voice else {}, 'no_words': []}))"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "sys.path.insert(0, \"",
+          "text_through": "/tools/run-sql-in-my-database/do-work\"); from sql_here import connect\n",
+          "text_after": "place = os.environ.get(\"WF_WORKSHOP_PLACE\")\nif not place:\n    sys.exit(\"WF_WORKSHOP_PLACE is not set, so the SQL reader and the coverage judge of this run's Workshop cannot be found; nothing was read\")\nsys.path.insert(0, os.path.join(place, \"tools/run-sql-in-my-database/do-work\"))\nfrom sql_here import connect\n"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "tool = g['tool']\n",
+          "text_after": "tool = os.path.join(place, \"tools/judge-script-coverage/do-work/judge_script_coverage.py\")\n"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "'card': out['card'], 'usable_lines'",
+          "text_after": "'card': out['card'] + voice, 'usable_lines'"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "The cut takes only usable_lines; card lists the redo and missing lines for the voice clone and the re-record card.",
+          "text_after": "The cut takes only usable_lines; card lists the redo and missing lines for the voice clone and the re-record card, and every beat the script has the voice clone say (source voice) as a missing line."
+        }
+      ]
+    }
+  ]
+}
