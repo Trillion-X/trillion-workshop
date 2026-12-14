@@ -89,3 +89,15 @@ test('ordinary pin refresh cannot activate a newer strict manifest contract; act
   assert.deepEqual(restored, active);
   assert.equal(derivations, 2);
 });
+
+test('active program pin refresh refuses missing derivation, unknown pins and invalid variant selections', async () => {
+  const previous = { programs: { node: { version: '26.13.0' } }, packages: {}, program_uses: { 'tool:example': ['node'] } };
+  const args = { lock: { packages: {} }, previous, fetchBytes: async () => { throw new Error('unexpected fetch'); } };
+  await assert.rejects(writePinnedFiles(args), /requires source projection/);
+  for (const value of [null, [], { 'tool:example': ['missing'] }, { 'tool:example': { a: ['missing'] } }, { 'tool:example': { a: 'node' } }, { 'tool:example': null }])
+    await assert.rejects(writePinnedFiles({ ...args, deriveProgramUses: () => value }), /source program_uses/);
+  const next = await writePinnedFiles({ ...args, deriveProgramUses: () => ({ 'tool:example': { a: ['node'] } }) });
+  assert.deepEqual(next.program_uses, { 'tool:example': { a: ['node'] } });
+  assert.deepEqual(previous.program_uses, { 'tool:example': ['node'] });
+  assert.equal(next.programs, previous.programs);
+});
