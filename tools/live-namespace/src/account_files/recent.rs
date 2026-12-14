@@ -293,11 +293,30 @@ impl AccountFiles {
         Ok(json!({"recorded": true, "file": row}))
     }
 
-    /// Preserve the attempted guard before the existing mutation owner runs it. Do not catch, retry or recast its
-    /// refusal: even OutcomeUnknown retains its original request key and producer cause.
+    /// Preserve the attempted guard before the existing mutation owner runs it. This helper does not catch,
+    /// retry or recast its refusal: even OutcomeUnknown retains its original request key and producer cause.
     fn change_recent(&mut self, trace: &mut RecentTrace, stage: &'static str, scope: &str, mutation: Mutation) -> Answer<crate::store::Change> {
         trace.changing(stage, scope, &mutation);
         self.mutate(scope, mutation)
+    }
+
+    /// Two uses can remove the same old index or order after both have read its version. A definite conflict
+    /// satisfies this deletion only when one fresh read confirms a newer tombstone: the attempted version is
+    /// stale and the row is absent. Never retry, accept a still-held row, replace the original cause on a failed
+    /// read, or resolve OutcomeUnknown this way. This does not reconcile writes that keep a row. A refreshed
+    /// file index still refuses before `trim_recent` reaches its old order; the index-order guard is unchanged.
+    fn remove_recent(&mut self, trace: &mut RecentTrace, stage: &'static str, scope: &str, mutation: Mutation) -> Answer<()> {
+        let (deleted, id, version) = (mutation.deleted, mutation.id.clone(), mutation.expected_version);
+        match self.change_recent(trace, stage, scope, mutation) {
+            Ok(_) => Ok(()),
+            Err(error) => {
+                if deleted && matches!(&error, AccountFilesError::Records(Error::Conflict(_), _))
+                    && matches!(self.held(scope, &id), Ok((current, None)) if current > version) {
+                    return Ok(());
+                }
+                Err(error)
+            }
+        }
     }
 
     /// Remove one order row, when it is still there.
@@ -305,7 +324,7 @@ impl AccountFiles {
         trace.reading(stage);
         let (version, held) = self.held(RECENT_ORDER, order)?;
         if held.is_some() {
-            self.change_recent(trace, stage, RECENT_ORDER, Mutation { id: order.to_owned(), expected_version: version, request_key: request_key("forget", order, at),
+            self.remove_recent(trace, stage, RECENT_ORDER, Mutation { id: order.to_owned(), expected_version: version, request_key: request_key("forget", order, at),
                 deleted: true, value: Value::Null })?;
         }
         Ok(())
@@ -336,7 +355,7 @@ impl AccountFiles {
             trace.reading("read_trimmed_index");
             let (version, held) = self.held(RECENT_FILES, &identity)?;
             if held.as_ref().and_then(|row| row.value.get("order")).and_then(Value::as_str) == Some(order.as_str()) {
-                self.change_recent(trace, "trim_recent_index", RECENT_FILES, Mutation { id: identity.clone(), expected_version: version, request_key: request_key("trim", &identity, at),
+                self.remove_recent(trace, "trim_recent_index", RECENT_FILES, Mutation { id: identity.clone(), expected_version: version, request_key: request_key("trim", &identity, at),
                     deleted: true, value: Value::Null })?;
             }
             self.forget_order(&order, at, trace, "trim_recent_order")?;
