@@ -9,7 +9,9 @@ import { PGlite } from '@electric-sql/pglite';
 import { changeAtPath, correction } from '../do-work/correct-checks-read-bindings.mjs';
 
 const file = readFileSync(new URL('../sql/consent-stack.sql', import.meta.url), 'utf8');
-const [{ changes }] = correction('consent-stack-refuses-unreachable-fires-when-fields').steps;
+// The consent-stack changes of the records this file proves, in the order they were applied to the row.
+const RECORDS = ['consent-stack-refuses-unreachable-fires-when-fields', 'consent-stack-tells-every-table'];
+const changes = RECORDS.flatMap(name => correction(name).steps.filter(step => step.step === 'consent-stack').flatMap(step => step.changes));
 const DEFINITION = { id: 'workflow:test', kind: 'workflow', name: 'test', edges: [], steps: [{ id: 'a', kind: 'return', config: { value: 1 } }] };
 const condition = fields => [{ label: 'a script changed', state: 'On', made_by: 'test',
   condition: { fields, tree: { kind: 'group', combinator: 'and', negate: false, rules: fields.map(field => ({ kind: 'rule', field: field.id, operator: 'is_any_of', params: { values: ['x'] } })) } } }];
@@ -48,11 +50,35 @@ test('a condition kept before the check may still be edited, as long as the edit
   await db.query('UPDATE workflow_recipes SET fires_when = $1 WHERE recipe = $2', [JSON.stringify(relabelled), 'workflow:old']);
 });
 
-test('the correction record makes exactly the change the consent stack holds', () => {
-  const [change] = changes;
-  const before = file.replace(change.text_after, change.text_before);
+test('the correction records, applied in order, make exactly the changes the consent stack holds', () => {
+  const before = [...changes].reverse().reduce((sql, change) => sql.replace(change.text_after, change.text_before), file);
   assert.notEqual(before, file);
   const step = { config: { input: { sql: before } } };
-  changeAtPath(step, change);
+  for (const change of changes) changeAtPath(step, change);
   assert.equal(step.config.input.sql, file);
+});
+
+// Every table of a pursuit database tells its changes (Dec 14 2026: make-a-database-for-each-pursuit attaches
+// record_row_change to every table it makes; 7 pursuit databases had no change stack at all, so nothing in them could start a
+// workflow). The consent stack gives each table without a tell_ trigger of its own one tell_row_change trigger, and
+// read-it-back does it again for the tables the later steps make.
+test('every table tells its changes, a table with a tell_ trigger keeps its own choice, and the change log and kept places never tell', async (t) => {
+  const db = new PGlite();
+  t.after(() => db.close());
+  await db.exec('CREATE TABLE notes (id int PRIMARY KEY); CREATE TABLE kept_waiter_places (tool text, kept_as text, place jsonb)');
+  await db.exec(file);
+  const telling = async () => (await db.query(`SELECT c.relname AS name, array_agg(g.tgname ORDER BY g.tgname) AS triggers FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid
+    WHERE NOT g.tgisinternal AND g.tgname LIKE 'tell%' GROUP BY c.relname ORDER BY c.relname`)).rows;
+  const told = Object.fromEntries((await telling()).map(row => [row.name, row.triggers]));
+  assert.deepEqual(told.notes, ['tell_row_change'], 'a table made before the stack tells every change');
+  assert.deepEqual(told.calendar_tasks, ['tell_row_change', 'tell_row_change_when_finished'], 'calendar_tasks keeps its own choice');
+  assert.equal(told.row_changes, undefined, 'the change log never tells');
+  assert.equal(told.kept_waiter_places, undefined, 'a kept place never tells');
+  await db.query('INSERT INTO notes VALUES (1)');
+  assert.deepEqual((await db.query(`SELECT table_name, op FROM row_changes WHERE table_name = 'notes'`)).rows, [{ table_name: 'notes', op: 'INSERT' }]);
+  await db.exec('CREATE TABLE made_later (id int PRIMARY KEY)');
+  const { rows: [{ tables }] } = await db.query('SELECT coalesce(array_agg(t ORDER BY t), \'{}\') AS tables FROM public.tell_changes_of_every_table() t');
+  assert.deepEqual(tables, ['made_later'], 'read-it-back gives a table a later step made its trigger, and no other table a second one');
+  await db.exec(file);
+  assert.deepEqual((await telling()).find(row => row.name === 'notes').triggers, ['tell_row_change'], 'running the stack again adds nothing');
 });
