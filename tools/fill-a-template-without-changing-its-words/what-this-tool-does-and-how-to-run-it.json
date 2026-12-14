@@ -913,6 +913,403 @@
           "source": "Moved from a film repository's films/<film>/narrator/work/<line>-slots/assemble.py: its slot tables and sentence rules made request fields; its output files were compared byte for byte"
         }
       }
+    },
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "id": "tool:check-a-script-keeps-its-word-template",
+        "status": "active",
+        "label": "Check the final script keeps its word template before production",
+        "job": "Before filming or voicing a script, check that its final reviewed words preserve its chosen reference template and every changed slot is complete and supported by readable sources",
+        "description": "Checks the selected format, reference_video, script and optional current review. Recomputes final script words after review.rewrites (or rewrites), reads the actual template and filled piece named by review.word_template_evidence or script.word_template_evidence, checks their BLAKE3 identities, and reruns the existing fill/drift machinery. Every measured text dimension must be checked at 100 percent KEEP preservation; required slots cannot be empty, removed, unchecked or unsourced. A writer's drift report or exception reason is not proof and is never used to waive a word change. Give word_template_dimension on each beat when the template has several text dimensions. A word-template-free original passes as original work. A supplied reference with no selected word template needs a pinned existing INSPIRATION_ONLY or VISUAL_REPLICA contract tied to the exact source and original adaptation directive; an omitted adaptation uses the workflow's documented presentation default. That result checks reference scope only, not completed visuals. A template whose registry remembers a setting: row needs its exported current settings row and identity. Runs on the computer with the granted folder, reads only, and returns passed, applicable, problems and identities/reports for the actual final script.",
+        "uses_tools": [
+          "trillion-workshop/content-identity",
+          "trillion-workshop/check-a-port-against-its-source",
+          "trillion-workshop/settings"
+        ],
+        "maker": "maker:fill-a-template-without-changing-its-words",
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "needs": {
+          "expected_seconds": 60,
+          "network_egress": false
+        },
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "computer",
+            "format",
+            "script"
+          ],
+          "properties": {
+            "computer": {
+              "type": "object",
+              "description": "The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.",
+              "required": [
+                "read-a-folder"
+              ],
+              "properties": {
+                "read-a-folder": {
+                  "type": "object",
+                  "description": "Read the files in one folder you choose, and the folders inside it.",
+                  "required": [
+                    "folder"
+                  ],
+                  "properties": {
+                    "folder": {
+                      "type": "string",
+                      "description": "An existing folder, by its full path"
+                    }
+                  }
+                }
+              }
+            },
+            "format": {
+              "type": "object"
+            },
+            "reference_video": {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "string"
+                },
+                "adaptation": {
+                  "type": "string"
+                }
+              }
+            },
+            "script": {
+              "type": "object",
+              "properties": {
+                "beats": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "words"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "words": {
+                        "type": "string"
+                      },
+                      "word_template_dimension": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "word_template_evidence": {
+                  "type": "object",
+                  "description": "Current byte identities; a review which changes a slot can hand in newly generated fill evidence here.",
+                  "properties": {
+                    "folder": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The folder containing these files, used when requesting the read-a-folder grant."
+                    },
+                    "template_file": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The selected word-template@1 JSON file, relative to the granted folder or inside it."
+                    },
+                    "template_identity": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The current 1f: BLAKE3 identity of that template file."
+                    },
+                    "filled_piece_file": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The actual filled word-template@1 piece saved by fill.py."
+                    },
+                    "filled_piece_identity": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The current 1f: BLAKE3 identity of the filled piece."
+                    },
+                    "settings_record_file": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "For a template remembering a setting: row, its current exported settings row JSON."
+                    },
+                    "settings_record_identity": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The 1f: BLAKE3 identity of that settings row JSON."
+                    },
+                    "adaptation_contract_file": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "For presentation-only or inspiration scope, the existing reference-adaptation contract JSON."
+                    },
+                    "adaptation_contract_identity": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The current 1f: BLAKE3 identity of that scope contract."
+                    }
+                  }
+                }
+              }
+            },
+            "review": {
+              "type": "object",
+              "properties": {
+                "rewrites": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "after"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "before": {
+                        "type": "string"
+                      },
+                      "after": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "word_template_evidence": {
+                  "type": "object",
+                  "description": "Current byte identities; a review which changes a slot can hand in newly generated fill evidence here.",
+                  "properties": {
+                    "folder": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The folder containing these files, used when requesting the read-a-folder grant."
+                    },
+                    "template_file": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The selected word-template@1 JSON file, relative to the granted folder or inside it."
+                    },
+                    "template_identity": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The current 1f: BLAKE3 identity of that template file."
+                    },
+                    "filled_piece_file": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The actual filled word-template@1 piece saved by fill.py."
+                    },
+                    "filled_piece_identity": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The current 1f: BLAKE3 identity of the filled piece."
+                    },
+                    "settings_record_file": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "For a template remembering a setting: row, its current exported settings row JSON."
+                    },
+                    "settings_record_identity": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The 1f: BLAKE3 identity of that settings row JSON."
+                    },
+                    "adaptation_contract_file": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "For presentation-only or inspiration scope, the existing reference-adaptation contract JSON."
+                    },
+                    "adaptation_contract_identity": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The current 1f: BLAKE3 identity of that scope contract."
+                    }
+                  }
+                }
+              }
+            },
+            "rewrites": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "id",
+                  "after"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "before": {
+                    "type": "string"
+                  },
+                  "after": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "passed",
+            "applicable",
+            "problems",
+            "evidence"
+          ],
+          "properties": {
+            "passed": {
+              "type": "boolean"
+            },
+            "applicable": {
+              "type": "boolean"
+            },
+            "problems": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "evidence": {
+              "type": [
+                "object",
+                "null"
+              ]
+            }
+          }
+        },
+        "invoke": {
+          "kind": "computer",
+          "capabilities": [
+            "read-a-folder"
+          ],
+          "workdir": "/opt/fill-a-template-without-changing-its-words",
+          "stdout": "json",
+          "run": [
+            "node",
+            "/opt/fill-a-template-without-changing-its-words/do-work/check-script-template.mjs",
+            {
+              "fill": {
+                "from": "task",
+                "field": "grants.read-a-folder.folder"
+              }
+            }
+          ],
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "files": {
+            "package_files": [
+              {
+                "package": "fill-a-template-without-changing-its-words",
+                "paths": [
+                  "do-work",
+                  "read-data"
+                ],
+                "at": "/opt/fill-a-template-without-changing-its-words"
+              },
+              {
+                "package": "content-identity",
+                "paths": [
+                  "read-data/identity.mjs",
+                  "read-data/blake3.mjs"
+                ],
+                "at": "/opt/content-identity"
+              },
+              {
+                "package": "check-a-port-against-its-source",
+                "paths": [
+                  "do-work/validate-reference-adaptation-contract.mjs"
+                ],
+                "at": "/opt/check-a-port-against-its-source"
+              },
+              {
+                "package": "settings",
+                "paths": [
+                  "read-data/settings.py"
+                ],
+                "at": "/opt/settings"
+              },
+              {
+                "packages": [
+                  "node_modules/@noble/hashes"
+                ],
+                "paths": [
+                  "LICENSE",
+                  "package.json",
+                  "blake3.js",
+                  "blake2.js",
+                  "_blake.js",
+                  "_md.js",
+                  "_u64.js",
+                  "utils.js"
+                ],
+                "at": "/opt/node_modules/@noble/hashes"
+              }
+            ]
+          }
+        },
+        "result_selector": "$.result",
+        "verify": [
+          {
+            "kind": "sample-run",
+            "input": {
+              "computer": {
+                "read-a-folder": {
+                  "folder": "{grant:read-a-folder}"
+                }
+              },
+              "format": {
+                "word_template": "owned-fixture-reference"
+              },
+              "script": {
+                "beats": [
+                  {
+                    "id": "one",
+                    "words": "Bring that spark back in u after training."
+                  }
+                ],
+                "word_template_evidence": {
+                  "folder": "{grant:read-a-folder}",
+                  "template_file": "template.json",
+                  "template_identity": "1f:76de1394122e76377baa295754a8ddaa723a1592f3834e85216abc6757987c2c",
+                  "filled_piece_file": "filled-training.json",
+                  "filled_piece_identity": "1f:f085bc082f6ea1c3018e4bc352a3999ec7c7f339d92b3f1d11f3f026b9afd0c9"
+                }
+              }
+            },
+            "files": [
+              {
+                "grant": "read-a-folder",
+                "path": "template.json",
+                "text": "{\n  \"schema\": \"word-template@1\",\n  \"registry\": null,\n  \"piece\": {\n    \"id\": \"owned-fixture-reference\",\n    \"medium\": \"video\",\n    \"kind\": \"reference\"\n  },\n  \"tokens\": [\n    {\n      \"id\": \"w0\",\n      \"unit\": \"line\",\n      \"mark\": \"KEEP\",\n      \"dims\": {\n        \"speech.word\": \"Bring\"\n      }\n    },\n    {\n      \"id\": \"w1\",\n      \"unit\": \"line\",\n      \"mark\": \"KEEP\",\n      \"dims\": {\n        \"speech.word\": \"that\"\n      }\n    },\n    {\n      \"id\": \"w2\",\n      \"unit\": \"line\",\n      \"mark\": \"KEEP\",\n      \"dims\": {\n        \"speech.word\": \"spark\"\n      }\n    },\n    {\n      \"id\": \"w3\",\n      \"unit\": \"line\",\n      \"mark\": \"KEEP\",\n      \"dims\": {\n        \"speech.word\": \"back\"\n      }\n    },\n    {\n      \"id\": \"w4\",\n      \"unit\": \"line\",\n      \"mark\": \"KEEP\",\n      \"dims\": {\n        \"speech.word\": \"in\"\n      }\n    },\n    {\n      \"id\": \"w5\",\n      \"unit\": \"line\",\n      \"mark\": \"KEEP\",\n      \"dims\": {\n        \"speech.word\": \"u\"\n      }\n    },\n    {\n      \"id\": \"w6\",\n      \"unit\": \"line\",\n      \"mark\": \"KEEP\",\n      \"dims\": {\n        \"speech.word\": \"after\"\n      }\n    },\n    {\n      \"id\": \"w7\",\n      \"unit\": \"line\",\n      \"mark\": \"SLOT\",\n      \"slot\": \"activity\",\n      \"slot_dims\": [\n        \"speech.word\"\n      ],\n      \"dims\": {\n        \"speech.word\": \"practice.\"\n      }\n    }\n  ],\n  \"slots\": {\n    \"activity\": {\n      \"id\": \"activity\",\n      \"type\": \"TOPIC\",\n      \"rule\": \"R7-named-thing\",\n      \"note\": \"the named activity\"\n    }\n  },\n  \"lines\": [\n    {\n      \"id\": \"speech.word:L1\",\n      \"dim\": \"speech.word\",\n      \"tokens\": [\n        \"w0\",\n        \"w1\",\n        \"w2\",\n        \"w3\",\n        \"w4\",\n        \"w5\",\n        \"w6\",\n        \"w7\"\n      ]\n    }\n  ],\n  \"fills\": {},\n  \"pending\": [],\n  \"conflicts\": [],\n  \"units\": [],\n  \"notes\": {}\n}"
+              },
+              {
+                "grant": "read-a-folder",
+                "path": "filled-training.json",
+                "text": "{\n \"schema\": \"word-template@1\",\n \"registry\": null,\n \"piece\": {\n  \"id\": \"owned-fixture-reference\",\n  \"medium\": \"video\",\n  \"kind\": \"fill\",\n  \"fill_of\": \"owned-fixture-reference\",\n  \"provenance\": [\n   {\n    \"op\": \"fill\",\n    \"slots\": 1\n   }\n  ]\n },\n \"tokens\": [\n  {\n   \"id\": \"w0\",\n   \"unit\": \"line\",\n   \"mark\": \"KEEP\",\n   \"dims\": {\n    \"speech.word\": \"Bring\"\n   }\n  },\n  {\n   \"id\": \"w1\",\n   \"unit\": \"line\",\n   \"mark\": \"KEEP\",\n   \"dims\": {\n    \"speech.word\": \"that\"\n   }\n  },\n  {\n   \"id\": \"w2\",\n   \"unit\": \"line\",\n   \"mark\": \"KEEP\",\n   \"dims\": {\n    \"speech.word\": \"spark\"\n   }\n  },\n  {\n   \"id\": \"w3\",\n   \"unit\": \"line\",\n   \"mark\": \"KEEP\",\n   \"dims\": {\n    \"speech.word\": \"back\"\n   }\n  },\n  {\n   \"id\": \"w4\",\n   \"unit\": \"line\",\n   \"mark\": \"KEEP\",\n   \"dims\": {\n    \"speech.word\": \"in\"\n   }\n  },\n  {\n   \"id\": \"w5\",\n   \"unit\": \"line\",\n   \"mark\": \"KEEP\",\n   \"dims\": {\n    \"speech.word\": \"u\"\n   }\n  },\n  {\n   \"id\": \"w6\",\n   \"unit\": \"line\",\n   \"mark\": \"KEEP\",\n   \"dims\": {\n    \"speech.word\": \"after\"\n   }\n  },\n  {\n   \"id\": \"w7\",\n   \"unit\": \"line\",\n   \"mark\": \"SLOT\",\n   \"slot\": \"activity\",\n   \"slot_dims\": [\n    \"speech.word\"\n   ],\n   \"dims\": {\n    \"speech.word\": \"training.\"\n   },\n   \"filled\": true\n  }\n ],\n \"slots\": {\n  \"activity\": {\n   \"id\": \"activity\",\n   \"type\": \"TOPIC\",\n   \"rule\": \"R7-named-thing\",\n   \"note\": \"the named activity\"\n  }\n },\n \"lines\": [\n  {\n   \"id\": \"speech.word:L1\",\n   \"dim\": \"speech.word\",\n   \"tokens\": [\n    \"w0\",\n    \"w1\",\n    \"w2\",\n    \"w3\",\n    \"w4\",\n    \"w5\",\n    \"w6\",\n    \"w7\"\n   ]\n  }\n ],\n \"fills\": {\n  \"activity\": {\n   \"status\": \"sourced\",\n   \"value\": \"training\",\n   \"offered\": null,\n   \"sources\": [\n    \"source.txt:1\"\n   ],\n   \"moments\": [],\n   \"check\": \"found in source.txt:1\",\n   \"derived\": null,\n   \"why\": [],\n   \"needs\": null,\n   \"note\": null\n  }\n },\n \"pending\": [],\n \"conflicts\": [],\n \"units\": [],\n \"notes\": {},\n \"deleted\": [],\n \"includes\": []\n}\n"
+              },
+              {
+                "grant": "read-a-folder",
+                "path": "source.txt",
+                "text": "training\ncompetition\n"
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }
+

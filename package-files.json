@@ -9072,6 +9072,54 @@
   }
  ],
  "tool:check-a-rendered-video": [],
+ "tool:check-a-script-keeps-its-word-template": [
+  {
+   "package": "fill-a-template-without-changing-its-words",
+   "paths": [
+    "do-work",
+    "read-data"
+   ],
+   "at": "/opt/fill-a-template-without-changing-its-words"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data/identity.mjs",
+    "read-data/blake3.mjs"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "package": "check-a-port-against-its-source",
+   "paths": [
+    "do-work/validate-reference-adaptation-contract.mjs"
+   ],
+   "at": "/opt/check-a-port-against-its-source"
+  },
+  {
+   "package": "settings",
+   "paths": [
+    "read-data/settings.py"
+   ],
+   "at": "/opt/settings"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "paths": [
+    "LICENSE",
+    "package.json",
+    "blake3.js",
+    "blake2.js",
+    "_blake.js",
+    "_md.js",
+    "_u64.js",
+    "utils.js"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
+  }
+ ],
  "tool:check-a-sign-up": [],
  "tool:check-a-site-build-in-a-browser": [],
  "tool:check-a-sites-page-set": [
