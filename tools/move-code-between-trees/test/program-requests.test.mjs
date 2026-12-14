@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { programRequestsIn, requestsIn } from '../read-data/imports.mjs';
 
 const observed = source => programRequestsIn(source).map(({name, how, deferred}) => ({name, how, deferred}));
@@ -110,4 +111,24 @@ test('writes through child_process bindings cannot be projected as proven execut
   }
   assert.deepEqual(observed("import cp from 'node:child_process'; cp.spawnSync('real', []);"),
     [{name:'real',how:'spawnSync',deferred:null}]);
+});
+
+test('skipped switch tests and do-while conditions remain deferred', () => {
+  const source = `import { execFileSync as run } from 'node:child_process';
+    switch (1) {
+      case 1: break;
+      case run('trillion-test-unreachable-switch-program', []): break;
+    }
+    do { break; } while (run('trillion-test-unreachable-loop-program', []));`;
+  assert.deepEqual(observed(source).map(({name,deferred})=>[name,deferred]), [
+    ['trillion-test-unreachable-switch-program','conditional-executable'],
+    ['trillion-test-unreachable-loop-program','conditional-executable'],
+  ]);
+  // Real Node execution succeeds without either executable present.
+  execFileSync(process.execPath, ['--input-type=module', '-e', source]);
+  assert.deepEqual(observed(`import { execFileSync as run } from 'node:child_process';
+    switch (run('discriminant', [])) { default: break; }
+    while (run('first-condition', [])) { break; }`).map(({name,deferred})=>[name,deferred]), [
+    ['discriminant',null], ['first-condition',null],
+  ]);
 });
