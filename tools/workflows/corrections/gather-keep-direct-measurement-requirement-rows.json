@@ -1,0 +1,91 @@
+{
+  "version": 1,
+  "recipe": "workflow:make-one-piece-checks",
+  "source_key": "gather_keep_direct_measurement_requirement_rows",
+  "why": "Preserve the exact active requirement rows returned by the same query as the lip-sync and clip-quality thresholds actually used to construct the measurement requests. Retain their actual kind, check id, required flag, threshold and since epoch with the PR39 schema. Future requirements are not active. This is partial pre-check provenance, not a verdict or proof for other checks, reviewer authentication, dependency fingerprint, or full-master delivery. No live recipe change; coordinate with the existing workflow owner.",
+  "steps": [
+    {
+      "step": "checks#gather",
+      "original_step_sha256": "2fe9afe3c4f27d19ffff439cb2b40fa25b8a56b9ea76379408e6984d2d6dcc02",
+      "corrected_step_sha256": "7883cf5d747bd7e4963ffc6f00d90aee5eb436fed579407f6fa17c901acb6e1c",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "lip_sync, lip_why = None, None",
+          "text_after": "lip_sync, lip_why = None, None\n# Preserve only requirement rows actually used to construct a measurement request.\neffective_requirements = []"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "SELECT threshold->'bar' AS b FROM public.piece_required_checks WHERE check_id = 'voice-and-mouth-in-sync' AND required ORDER BY since DESC NULLS LAST LIMIT 1",
+          "text_after": "SELECT threshold->'bar' AS b, jsonb_build_object('schema', 1, 'kind', kind, 'check_id', check_id, 'required', required, 'threshold', threshold, 'since_epoch', extract(epoch from since)) AS snapshot FROM public.piece_required_checks WHERE check_id = 'voice-and-mouth-in-sync' AND required AND (since IS NULL OR since <= now()) ORDER BY since DESC NULLS LAST LIMIT 1"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "            if given.get('words_folder'):\n                lip_sync['words'] = {'folder': str(given['words_folder'])}",
+          "text_after": "            if given.get('words_folder'):\n                lip_sync['words'] = {'folder': str(given['words_folder'])}\n            # The selected row (including its real kind) is kept, not a later lookup.\n            effective_requirements.append(bar[0]['snapshot'])"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "SELECT threshold AS t FROM public.piece_required_checks WHERE check_id = 'no-upscaled-low-quality-sources' AND kind = 'Video' AND required ORDER BY since DESC NULLS LAST LIMIT 1",
+          "text_after": "SELECT threshold AS t, jsonb_build_object('schema', 1, 'kind', kind, 'check_id', check_id, 'required', required, 'threshold', threshold, 'since_epoch', extract(epoch from since)) AS snapshot FROM public.piece_required_checks WHERE check_id = 'no-upscaled-low-quality-sources' AND kind = 'Video' AND required AND (since IS NULL OR since <= now()) ORDER BY since DESC NULLS LAST LIMIT 1"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "            clip_quality = {'geometry': given['geometry'], 'rule': {'max_scale': scale, 'min_source_mbps_1080p': float(floor)}}",
+          "text_after": "            clip_quality = {'geometry': given['geometry'], 'rule': {'max_scale': scale, 'min_source_mbps_1080p': float(floor)}}\n            effective_requirements.append(got[0]['snapshot'])"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "           'clip_quality_ready': clip_quality is not None, **({'clip_quality': clip_quality} if clip_quality else {})}",
+          "text_after": "           'clip_quality_ready': clip_quality is not None, **({'clip_quality': clip_quality} if clip_quality else {}),\n           'effective_requirements': [json.loads(r) if isinstance(r, str) else r for r in effective_requirements]}"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "effective_requirements"
+          ],
+          "value_after": {
+            "type": "array",
+            "description": "Exact active requirement rows read with the lip-sync and clip-quality thresholds used to construct the corresponding requests. Not a verdict, not a complete requirement set.",
+            "items": {
+              "type": "object"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
