@@ -46,6 +46,11 @@
           "local_doors": [],
           "workdir": "/opt/keep-a-repository-as-text",
           "stdout": "json",
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
           "run": [
             "node",
             "/opt/keep-a-repository-as-text/keep-a-repository-as-text.mjs"

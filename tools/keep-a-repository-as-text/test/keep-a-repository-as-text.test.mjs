@@ -43,6 +43,14 @@ async function freshFolder(base) {
   return dir;
 }
 
+test('the declared computer invocation passes the request to stdin', async () => {
+  const rows = JSON.parse(await readFile(new URL('../what-this-tool-does-and-how-to-run-it.json', import.meta.url), 'utf8'));
+  const tool = rows.records.find(row => row.payload.id === 'tool:keep-a-repository-as-text').payload;
+  assert.equal(tool.invoke.kind, 'computer');
+  assert.deepEqual(tool.invoke.stdin, { fill: { from: 'input' } });
+  assert.ok(tool.input_schema.required.includes('url'));
+});
+
 test('the DATA default root resolves to the unbranded pulled-files folder without creating it', () => {
   assert.equal(pullRoot(), path.join(homedir(), 'Library', 'Application Support', 'pulled-files', 'repos'));
 });
