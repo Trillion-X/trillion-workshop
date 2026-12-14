@@ -11,7 +11,7 @@
  * Kept as its own module (not inside video-compose.mjs) because video-compose.mjs runs its CLI
  * at import time, so it cannot be imported by tests.
  */
-import { closeSync, existsSync, fstatSync, openSync, readSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { closeSync, existsSync, fstatSync, openSync, readSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { makeHashCodeHasher, makeHashCodeHexFromBytes, makeHashCodeHexFromChunks } from '../../content-identity/read-data/identity.mjs';
 import { readMadeFrom } from '../../content-identity/read-data/made-from.mjs';
@@ -32,11 +32,35 @@ export function* stageInputChunks(path, chunkBytes = 1024 * 1024) {
 
 const fileVersion = stat => [stat.dev, stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs].map(String).join(':');
 
-/** Per-render bounded digest reuse. Every lookup verifies the opened file still matches the path version. */
-export function createStageHashSession({ maxEntries = 64, chunkBytes = 1024 * 1024 } = {}) {
+/** The digests a session kept in `file` before: path -> {version, bytes}. A missing or damaged file is no digests at all. */
+function readKeptDigests(file) {
+  try {
+    const rows = JSON.parse(readFileSync(file, 'utf8'));
+    if (!Array.isArray(rows)) return new Map();
+    return new Map(rows.filter(row => Array.isArray(row) && row.length === 3 && row.every(part => typeof part === 'string'))
+      .map(([path, version, bytes]) => [path, { version, bytes }]));
+  } catch { return new Map(); }
+}
+
+/** Write the kept digests whole, then move them into place, so a reader never sees half a file. */
+function writeKeptDigests(file, kept) {
+  const part = `${file}.${process.pid}.part`;
+  writeFileSync(part, JSON.stringify([...kept].map(([path, { version, bytes }]) => [path, version, bytes])));
+  renameSync(part, file);
+}
+
+/**
+ * Per-render bounded digest reuse. Every lookup verifies the opened file still matches the path version.
+ * With `keptIn` (a file the caller owns, such as one in a cache folder) every digest made is also kept there, up to `maxKept`
+ * files, so a later process reuses the digest of a file whose device, inode, size and times are unchanged and does not read its
+ * bytes again, and an edit naming more files than `maxEntries` does not read each of them on every pass.
+ */
+export function createStageHashSession({ maxEntries = 64, chunkBytes = 1024 * 1024, keptIn = null, maxKept = 4096 } = {}) {
   if (!Number.isSafeInteger(maxEntries) || maxEntries <= 0) throw new TypeError('A positive whole cache bound is required.');
   if (!Number.isSafeInteger(chunkBytes) || chunkBytes <= 0) throw new TypeError('A positive whole chunk size is required.');
+  if (!Number.isSafeInteger(maxKept) || maxKept <= 0) throw new TypeError('A positive whole kept-digest bound is required.');
   const cache = new Map();
+  const kept = keptIn ? readKeptDigests(keptIn) : new Map();
   const versionOf = stat => fileVersion(stat);
   const changed = path => new Error(`Stage input changed while its identity was checked: ${path}`);
   const assertStable = (path, before, opened, afterOpened, afterPath) => {
@@ -53,7 +77,7 @@ export function createStageHashSession({ maxEntries = 64, chunkBytes = 1024 * 10
       const descriptor = openSync(path, 'r');
       try {
         const opened = fstatSync(descriptor, { bigint: true });
-        const entry = cache.get(path);
+        const entry = cache.get(path) ?? kept.get(path);
         if (entry?.version === version) {
           const afterOpened = fstatSync(descriptor, { bigint: true });
           const afterPath = statSync(path, { bigint: true });
@@ -63,6 +87,7 @@ export function createStageHashSession({ maxEntries = 64, chunkBytes = 1024 * 10
         }
 
         cache.delete(path);
+        kept.delete(path);
         if (versionOf(opened) !== version) throw changed(path);
         const hasher = makeHashCodeHasher(), buffer = Buffer.allocUnsafe(chunkBytes);
         for (;;) {
@@ -76,10 +101,15 @@ export function createStageHashSession({ maxEntries = 64, chunkBytes = 1024 * 10
         const bytes = hasher.identity();
         cache.set(path, { version, bytes });
         if (cache.size > maxEntries) cache.delete(cache.keys().next().value);
+        if (keptIn) {
+          kept.set(path, { version, bytes });
+          while (kept.size > maxKept) kept.delete(kept.keys().next().value);
+          try { writeKeptDigests(keptIn, kept); } catch { /* the digest is right; only its keeping failed, so the next process reads the bytes again */ }
+        }
         return { bytes, reused: false };
       } finally { closeSync(descriptor); }
     },
-    clear() { cache.clear(); },
+    clear() { cache.clear(); kept.clear(); },
   };
 }
 

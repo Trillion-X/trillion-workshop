@@ -30,7 +30,7 @@ import { fileURLToPath } from 'node:url';
 import { makeHashCodeHexFromBytes, makeHashCodeHexFromJson } from '../../content-identity/read-data/identity.mjs';
 import { PREVIEW_MAX_MBPS, previewEncode } from '../../media-composition/do-work/render-an-edit.mjs';
 import { framesPerSecond, secondsOf } from '../../media-composition/do-work/edit-cuts.mjs';
-import { cacheFileOf, diffEdits, dryRunDiff, namedFileFingerprints, pathResolver, previewEdit, segmentKeys, withStreamAddresses } from './recipe.mjs';
+import { cacheFileOf, diffEdits, dryRunDiff, keepLocalDigestsIn, namedFileFingerprints, pathResolver, previewEdit, segmentKeys, withStreamAddresses } from './recipe.mjs';
 import { soundAddress, streamState } from './files-road.mjs';
 import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 
@@ -446,6 +446,8 @@ export function dryRunOfFiles({ editFile, parentFile, cache = null, root }) {
   const parent = JSON.parse(readFileSync(parentFile, 'utf8'));
   let cached = null;
   if (cache) {
+    mkdirSync(cache, { recursive: true });
+    keepLocalDigestsIn(cache);
     cached = new Set();
     for (const [edit, file] of [[child, editFile], [parent, parentFile]]) {
       for (const item of segmentKeys(previewEdit(edit, previewEncode), pathResolver(file, root))) if (existsSync(join(cache, cacheFileOf(item.key)))) cached.add(item.key);
@@ -462,6 +464,7 @@ export async function previewSegments({ editFile, cache, out, root, parentFile, 
   const segments = edl.spine?.segments ?? [];
   if (!segments.length) refuse('The edit has no spine segments to preview.');
   mkdirSync(cache, { recursive: true });
+  keepLocalDigestsIn(cache);
   const started = Date.now();
   const binding = () => makeHashCodeHexFromJson({ edit: makeHashCodeHexFromBytes(readFileSync(editFile)), files: namedFileFingerprints(edl, resolveFile) });
   const inputBinding = makeHashCodeHexFromJson({ edit: editIdentity, files: namedFileFingerprints(edl, resolveFile) });

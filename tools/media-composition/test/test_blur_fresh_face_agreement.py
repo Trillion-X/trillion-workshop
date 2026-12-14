@@ -37,7 +37,7 @@ def real_decisions(source=SOURCE):
                         for target in node.targets))
     helpers = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in ('iou', 'blur', 'nms')]
     constants = [node for node in tree.body if isinstance(node, ast.Assign) and
-                 any(isinstance(target, ast.Name) and target.id in ('KEEP_BLURRED_FRAMES', 'RECOGNIZE_EVERY', 'NMS_IOU')
+                 any(isinstance(target, ast.Name) and target.id in ('KEEP_BLURRED_FRAMES', 'RECOGNIZE_EVERY', 'NMS_IOU', 'SAME_FACE_IOU')
                      for target in node.targets)]
     namespace = {'np': np, 'Image': Image, 'ImageFilter': ImageFilter}
     exec(compile(ast.Module(helpers + constants, []), str(source), 'exec'), namespace)
@@ -281,7 +281,7 @@ def real_finder(source=SOURCE):
                (isinstance(node, ast.ClassDef) and node.name == 'Faces') or
                (isinstance(node, ast.FunctionDef) and node.name in ('starts', 'nms', 'similarity'))]
     constants = [node for node in tree.body if isinstance(node, ast.Assign) and
-                 any(isinstance(target, ast.Name) and target.id in ('NMS_IOU', 'TEMPLATE') for target in node.targets)]
+                 any(isinstance(target, ast.Name) and target.id in ('NMS_IOU', 'SAME_FACE_IOU', 'TEMPLATE') for target in node.targets)]
     namespace = {'np': np, 'Image': Image}
     exec(compile(ast.Module(helpers + constants, []), str(source), 'exec'), namespace)
     found = namespace['Faces'].__new__(namespace['Faces'])
@@ -356,15 +356,22 @@ class PreRecognitionFaceOverlap(unittest.TestCase):
         for image in images[1:]:
             np.testing.assert_array_equal(image, images[0])
 
-    def test_same_box_with_distinct_alignment_still_requires_each_current_decision(self):
-        approved = face_row(self.approved_box, .95)
-        unknown = face_row(self.approved_box, .85)
-        unknown[5] += 1
-        run = FoundFaceDecisions()
-        image = run.frame([(approved, [1., 0.]), (unknown, [0., 1.])])
-        self.assertEqual(len(run.found[-1]), 2)
-        self.assertTrue(np.all(np.any(image[16:56, 16:56] != run.original[16:56, 16:56], axis=2)))
-        self.assertEqual(len(run.calls), 2)
+    def test_one_face_found_twice_with_slightly_different_alignment_gets_one_decision(self):
+        # YuNet's neighbouring candidates and its whole-frame and tile passes never agree to the last bit: the same face
+        # with its landmarks a pixel apart, or its box a few pixels larger, is still one face and one recognition. Two
+        # decisions for it would blur it on the frames where the weaker duplicate failed to match an agreed face.
+        for name, change in (('landmark', lambda row: row.__setitem__(5, row[5] + 1)),
+                             ('box and landmarks', lambda row: (row.__setitem__(slice(0, 4), [15, 15, 57, 57]),
+                                                                row.__setitem__(slice(5, 15), row[5:15] + 2)))):
+            with self.subTest(duplicate=name):
+                approved = face_row(self.approved_box, .95)
+                duplicate = face_row(self.approved_box, .85)
+                change(duplicate)
+                run = FoundFaceDecisions()
+                image = run.frame([(approved, [1., 0.]), (duplicate, [0., 1.])])
+                self.assertEqual(len(run.found[-1]), 1)
+                self.assertEqual(len(run.calls), 1)
+                np.testing.assert_array_equal(image, run.original)
 
     def test_exact_duplicate_is_filtered_for_agreed_and_unknown_faces(self):
         for embedding in ([1., 0.], [0., 1.]):
@@ -411,7 +418,8 @@ class PreRecognitionFaceOverlap(unittest.TestCase):
                 self.assertTrue(np.all(changed[expected_changed]))
                 self.assertEqual(len(run.found[-1]), expected_count)
 
-    def test_distinct_alignments_are_not_suppressed_by_an_arbitrary_tolerance(self):
+    def test_the_same_box_with_any_other_alignment_is_one_face_not_two(self):
+        # The box says it is one face however the landmarks differ, down to the last float32 bit; no landmark distance is judged.
         first = face_row(self.approved_box, .95)
         for delta in (np.float32(1), np.spacing(first[5])):
             with self.subTest(delta=float(delta)):
@@ -421,7 +429,7 @@ class PreRecognitionFaceOverlap(unittest.TestCase):
                 finder = real_finder()
                 finder.detect = lambda rgb: np.array([first, second])
                 found = finder.find(np.zeros((84, 96, 3), dtype=np.uint8))
-                self.assertEqual(len(found), 2)
+                np.testing.assert_array_equal(found, [first])
 
     def test_nonfinite_alignment_is_never_evidence_to_discard_another_candidate(self):
         for value in (float('nan'), float('inf'), -float('inf')):

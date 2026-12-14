@@ -55,6 +55,7 @@ SIDE = 640                       # YuNet 2023mar takes a fixed 640x640 picture
 STRIDES = (8, 16, 32)
 DETECTION = json.loads(Path(__file__).with_name('blur-detection.json').read_text(encoding='utf-8'))  # score, tile, stride
 NMS_IOU = 0.3
+SAME_FACE_IOU = 0.6              # boxes overlapping this much are one face (two faces 8 px apart on a 40 px box cannot be two people)
 KEEP_BLURRED_FRAMES = 6          # frames a face stays blurred after it was last seen
 # The row's output, found from this file: /opt/media-composition/out/blurred.mp4 in a run (the run's folder stands for /opt for the
 # output the row declares, and a program reaches the same folder from its own file, not by the literal path).
@@ -144,12 +145,15 @@ def starts(length, size, stride):
 
 
 def nms(boxes, scores, threshold, landmarks=None):
-    """Keep overlapping face candidates unless the winner proves the same recognition input and covers their mask.
+    """One face, one decision: drop each candidate that is the same face as a higher-scoring one.
 
-    Box overlap alone cannot distinguish two people. SFace's alignment uses only the five landmarks, so only exact
-    finite landmark equality permits reusing that decision; a guessed distance tolerance could hide another face.
-    The retained box must also contain the discarded box, preserving its entire padded blur when it is unknown.
-    Calls without landmarks retain the generic box-only NMS behavior; the face finder always supplies them.
+    A candidate is the same face when its box overlaps the winner's by more than SAME_FACE_IOU: YuNet's neighbouring
+    candidates and the whole-frame and tile passes never agree to the last bit, so a duplicate of a face is never
+    landmark-for-landmark equal to its winner, and each one kept would be recognized again and could blur an agreed face
+    on the frames it failed to match. Below that overlap two boxes may be two people side by side, and both are kept.
+    Between NMS_IOU and SAME_FACE_IOU a candidate is still dropped when the winner proves the same recognition input (exact
+    finite landmark equality, as SFace's alignment uses only the five landmarks) and its box contains the candidate's,
+    preserving the candidate's entire padded blur. Calls without landmarks use box overlap against NMS_IOU alone.
     """
     order = scores.argsort()[::-1]
     keep = []
@@ -163,13 +167,15 @@ def nms(boxes, scores, threshold, landmarks=None):
         y2 = np.minimum(boxes[first, 3], boxes[rest, 3])
         inter = np.clip(x2 - x1, 0, None) * np.clip(y2 - y1, 0, None)
         area = lambda b: (b[..., 2] - b[..., 0]) * (b[..., 3] - b[..., 1])
-        retain = inter / (area(boxes[first]) + area(boxes[rest]) - inter + 1e-9) <= threshold
+        overlap = inter / (area(boxes[first]) + area(boxes[rest]) - inter + 1e-9)
+        retain = overlap <= threshold
         if landmarks is not None:
-            same_alignment = (np.isfinite(landmarks[first]).all() & np.isfinite(landmarks[rest]).all(axis=1)
-                              & (landmarks[rest] == landmarks[first]).all(axis=1))
+            finite = np.isfinite(landmarks[first]).all() & np.isfinite(landmarks[rest]).all(axis=1)
+            same_alignment = finite & (landmarks[rest] == landmarks[first]).all(axis=1)
             covered = ((boxes[rest, :2] >= boxes[first, :2]).all(axis=1)
                        & (boxes[rest, 2:] <= boxes[first, 2:]).all(axis=1))
-            retain |= ~(same_alignment & covered)
+            # A candidate whose alignment cannot be computed is never evidence for, or against, another: it stays.
+            retain |= ~((same_alignment & covered) | (finite & (overlap > SAME_FACE_IOU)))
         order = rest[retain]
     return np.array(keep, dtype=int)
 
@@ -722,11 +728,10 @@ def main():
     size = width * height * 3
     source_grid = ['-map', '0:v:0', '-vsync', '0'] if grid else []
     sound_map = ['-map', f"1:{selected_audio['index']}"] if silenced else ['-map', '1:a?']
-    written = out
-    if silenced:
-        # The declared output only appears after the encoded clock is verified. A refused copy is never published.
-        handle, written = tempfile.mkstemp(prefix='mask-audio-', suffix='.mp4', dir=os.path.dirname(os.path.abspath(out)))
-        os.close(handle)
+    # The declared output only appears once the whole copy is made (and, with silenced sound, its encoded clock is verified).
+    # A refusal at any frame leaves no truncated video at `out`, and an output kept earlier stays as it was.
+    handle, written = tempfile.mkstemp(prefix='mask-copy-', suffix='.mp4', dir=os.path.dirname(os.path.abspath(out)))
+    os.close(handle)
     reader = None
     try:
         reader = subprocess.Popen([FFMPEG, '-v', 'error', '-i', asked['video'], *source_grid, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE)
@@ -738,9 +743,8 @@ def main():
             reader.stdout.close()
             reader.terminate()
             reader.wait()
-        if silenced:
-            Path(written).unlink(missing_ok=True)
-            made_from_of(written).unlink(missing_ok=True)
+        Path(written).unlink(missing_ok=True)
+        made_from_of(written).unlink(missing_ok=True)
         raise
 
     tracks = []  # each: box, kept (fresh agreement), last frame seen, id
@@ -809,21 +813,22 @@ def main():
         writer_code = writer.wait()
         if person_tracks:
             person_tracks.close()
-        if silenced and (not complete or writer_code != 0):
+        if not complete or writer_code != 0:
             Path(written).unlink(missing_ok=True)
             made_from_of(written).unlink(missing_ok=True)
     if writer_code != 0:
         raise SystemExit('The blurred copy could not be written.')
-    if silenced:
-        try:
+    try:
+        if silenced:
             check_silenced_output(written, clock, grid)
             if not made_from_of(written).is_file():
                 raise ValueError('The verified silence copy has no writer provenance.')
-            os.replace(written, out)
+        os.replace(written, out)
+        if made_from_of(written).is_file():
             os.replace(made_from_of(written), made_from_of(out))
-        finally:
-            Path(written).unlink(missing_ok=True)
-            made_from_of(written).unlink(missing_ok=True)
+    finally:
+        Path(written).unlink(missing_ok=True)
+        made_from_of(written).unlink(missing_ok=True)
     if person_tracks:
         person_tracks.record_output(out)
     print(json.dumps({'result': {

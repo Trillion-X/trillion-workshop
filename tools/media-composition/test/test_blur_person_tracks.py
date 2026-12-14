@@ -336,6 +336,29 @@ class PersonTrackTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'changed after'):
             tracks.apply(self.frames[0].copy(), 0)
 
+    def test_a_refusal_in_the_frame_loop_publishes_nothing_and_keeps_an_earlier_output(self):
+        real_apply = self.tool.PersonTracks.apply
+
+        def refuse_at_the_fourth_frame(tracks, frame, index):
+            if index == 3:
+                raise ValueError('The mask changed after it was checked.')
+            return real_apply(tracks, frame, index)
+
+        for earlier in (None, b'an earlier output'):
+            with self.subTest(earlier=earlier):
+                self.output.parent.mkdir(parents=True, exist_ok=True)
+                self.output.unlink(missing_ok=True)
+                if earlier is not None:
+                    self.output.write_bytes(earlier)
+                with mock.patch.object(self.tool.PersonTracks, 'apply', refuse_at_the_fourth_frame), \
+                        self.assertRaisesRegex(ValueError, 'changed after'):
+                    self.run_main()
+                if earlier is None:
+                    self.assertFalse(self.output.exists(), 'a truncated video was left at the declared output')
+                else:
+                    self.assertEqual(self.output.read_bytes(), earlier)
+                self.assertEqual([path.name for path in self.output.parent.iterdir() if path != self.output], [])
+
     def test_overlapping_tracks_keep_independent_frame_indices_and_preserve_outside_the_union(self):
         other_mask, other_result = self.root / 'other.mkv', self.root / 'other.json'
         masks = [np.roll(mask, 2, axis=1) for mask in self.masks[2:5]]

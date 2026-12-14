@@ -30,11 +30,12 @@ const probe = path => JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-count
   '-of', 'json', path], {encoding: 'utf8'}));
 const secondsAt = fps => frames / (Number(fps.split('/')[0]) / Number(fps.split('/')[1]));
 
-function fixture(name, {fps = '30/1', variable = false, audioStart = 0, audioTail = 0, videoStart = 0} = {}) {
+// `phone` is a constant-rate H.264/AAC MP4 as a phone writes it: its sound may run a little past its last picture.
+function fixture(name, {fps = '30/1', variable = false, phone = false, audioStart = 0, audioTail = 0, videoStart = 0} = {}) {
   const kept = process.env.MIXER_GRID_EVIDENCE_DIR;
   const folder = kept ? join(resolve(kept), name) : tempFolder(join(tmpdir(), 'layer-source-grid-'));
   if (kept) mkdirSync(folder, {recursive: true});
-  const at = name => join(folder, name), source = at(variable ? 'source.mp4' : 'source.mkv');
+  const at = name => join(folder, name), source = at(variable || phone ? 'source.mp4' : 'source.mkv');
   assert.equal(existsSync(source), false, 'A retained fixture is never overwritten.');
   const raw = Buffer.alloc(frames * side * side * 3);
   for (let i = 0; i < frames; i++) raw.fill(20 + i * 7, i * side * side * 3, (i + 1) * side * side * 3);
@@ -52,7 +53,8 @@ function fixture(name, {fps = '30/1', variable = false, audioStart = 0, audioTai
     '-s', `${side}x${side}`, '-r', fps, '-i', at('pictures.rgb'), '-itsoffset', String(audioStart),
     '-f', 's16le', '-ar', String(rate), '-ac', '1', '-i', at('original.s16'),
     '-map', '0:v', '-map', '1:a', ...(variable ? ['-vf', 'settb=1/30000,setpts=PTS+if(between(N\\,10\\,19)\\,500\\,0)'] : []),
-    '-fps_mode', 'passthrough', ...(variable ? ['-enc_time_base', '1:30000', '-c:v', 'libx264', '-bf', '0', '-c:a', 'aac'] : ['-c:v', 'ffv1', '-c:a', 'pcm_s16le']), source];
+    '-fps_mode', 'passthrough', ...(variable ? ['-enc_time_base', '1:30000', '-c:v', 'libx264', '-bf', '0', '-c:a', 'aac']
+      : phone ? ['-c:v', 'libx264', '-bf', '0', '-c:a', 'aac'] : ['-c:v', 'ffv1', '-c:a', 'pcm_s16le']), source];
   ff(...command);
   ff('-f', 'lavfi', '-i', `sine=frequency=3119:sample_rate=${rate}:duration=2`, '-c:a', 'pcm_s16le', at('layer.wav'));
   const result = {folder, at, source, fps, seconds, audioStart, fixtureCommand: ['ffmpeg', '-v', 'error', '-y', ...command], originalHash: hash(source)};
@@ -162,6 +164,18 @@ for (const [name, options, message] of [
   assert.equal(hash(f.source), f.originalHash);
   writeFileSync(f.at('receipt.json'), JSON.stringify({fixtureCommand: f.fixtureCommand, done,
     source: probe(f.source), source_unchanged: true, output_absent: true}, null, 2) + '\n');
+});
+
+test('whole-video layers accept a phone video whose sound runs one audio packet past its last picture', {timeout: 60000}, () => {
+  // AAC pads its last packet: 1024 samples is 21.3 ms at 48 kHz, the tail a phone MOV or MP4 normally carries.
+  const f = fixture('phone-sound-tail', {phone: true, audioTail: 1024 / rate}), done = mix(f);
+  assert.equal(done.exit, 0, done.stderr);
+  const facts = probe(f.at('mixed.mp4')), picture = facts.streams.find(row => row.codec_type === 'video');
+  assert.equal(Number(picture.nb_read_frames), frames);
+  assert.ok(Math.abs(Number(picture.duration) - f.seconds) < .0000011);
+  const audio = facts.streams.find(row => row.codec_type === 'audio');
+  assert.ok(Number(audio.duration) - f.seconds < 2048 / rate, 'The sound past the last picture is trimmed to the picture.');
+  assert.equal(hash(f.source), f.originalHash);
 });
 
 test('the existing renderer still honours an explicit requested frame-rate conversion', {timeout: 60000}, () => {

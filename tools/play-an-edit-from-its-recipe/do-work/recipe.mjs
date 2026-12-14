@@ -12,7 +12,7 @@
  * - playPlan: the edit as the player shows it: the segment list and the layers over the picture.
  */
 import { existsSync, statSync } from 'node:fs';
-import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { makeHashCodeHexFromJson } from '../../content-identity/read-data/identity.mjs';
 import { cutsOf, framesPerSecond, secondsOf } from '../../media-composition/do-work/edit-cuts.mjs';
 import { zoneOf } from '../../media-composition/do-work/safe-zone.mjs';
@@ -23,7 +23,24 @@ import { createStageHashSession } from '../../media-composition/do-work/stage-re
 // nanosecond mtime and ctime on every lookup. Local bytes that change with size and mtime restored therefore lose their key,
 // while repeated picture/sound/dry-run reads of an unchanged large file reuse its digest. Held Files identity remains a
 // separate resolver fact: a local digest does not make a location-based source a file kept in the version's Files map.
-const localInputHashes = createStageHashSession();
+let localInputHashes = createStageHashSession();
+let digestsKeptIn = null;
+
+/** The file that keeps the digests of local inputs for a cache folder: beside the folder, never in it, because the cache holds
+ *  only what the recipe makes (its budget and its readers count every file in it). */
+export const localDigestsFileOf = cache => join(dirname(resolve(cache)), `${basename(resolve(cache))}.local-input-digests.json`);
+
+/**
+ * Keep the digests of local inputs beside the player's cache folder, so a later process (every preview pass is one) reuses the
+ * digest of a file whose device, inode, size and times are unchanged instead of reading all of its bytes again, and an edit naming
+ * more than 64 files does not read each of them on every pass. A lost file only costs a new reading.
+ */
+export function keepLocalDigestsIn(cache) {
+  const file = localDigestsFileOf(cache);
+  if (digestsKeptIn === file) return;
+  digestsKeptIn = file;
+  localInputHashes = createStageHashSession({ keptIn: file });
+}
 
 /** The folders a relative path in an edit is looked for in, first match wins: the render root, the edit's folder, its parent. */
 export function searchFolders(editFile, root) {
