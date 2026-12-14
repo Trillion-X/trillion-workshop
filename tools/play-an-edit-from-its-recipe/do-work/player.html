@@ -191,6 +191,7 @@
 </template>
 <script type="module">
 const $ = id => document.getElementById(id);
+const mediaUrl = path => typeof resolveMedia === 'function' ? resolveMedia(path) : path;
 const params = new URLSearchParams(location.search);
 const named = { piece: params.get('piece'), ref: params.get('ref') };
 const homeList = async () => {
@@ -476,12 +477,12 @@ async function home() {
       const still = new Image();
       still.addEventListener('load', () => { li.classList.toggle('wide', still.naturalWidth > still.naturalHeight); video.poster = still.src; });
       still.addEventListener('error', () => li.classList.add('empty'));
-      still.src = `still.jpg?piece=${encodeURIComponent(item.piece)}&head=${encodeURIComponent(item.head)}`;
+      still.src = mediaUrl(`still.jpg?piece=${encodeURIComponent(item.piece)}&head=${encodeURIComponent(item.head)}`);
     }, { once: true });
     // A done piece with a kept final plays that final, read from Files by range; any other plays the preview already made for its head.
     // `#t=0.1` makes the browser decode and paint the first picture with only the metadata loaded, so a tile below the fold,
     // which is not played until it is seen, shows its picture rather than a black box.
-    video.src = `${item.final ? `final.mp4?piece=${encodeURIComponent(item.piece)}&final=${encodeURIComponent(item.final)}` : `tile.mp4?piece=${encodeURIComponent(item.piece)}&head=${encodeURIComponent(item.head)}`}#t=0.1`;
+    video.src = mediaUrl(`${item.final ? `final.mp4?piece=${encodeURIComponent(item.piece)}&final=${encodeURIComponent(item.final)}` : `tile.mp4?piece=${encodeURIComponent(item.piece)}&head=${encodeURIComponent(item.head)}`}#t=0.1`);
     seen.observe(video);
     // No words under a tile: its name is the link's accessible name only. A done piece keeps its export icon under it.
     if (item.stage === 'done') { const under = document.createElement('div'); under.className = 'under'; under.append(exportAction(item)); li.append(under); }
@@ -521,7 +522,7 @@ async function home() {
 async function full() {
   $('full').hidden = false;
   const viewport = $('viewport'), stage = $('stage'), scrub = $('scrub'), playButton = $('play'), title = $('title');
-  const make = (tag, attrs = {}) => Object.assign(document.createElement(tag), attrs);
+  const make = (tag, attrs = {}) => Object.assign(document.createElement(tag), attrs.src ? {...attrs, src: mediaUrl(attrs.src)} : attrs);
   const query = [named.piece ? `piece=${encodeURIComponent(named.piece)}` : '', named.ref ? `ref=${encodeURIComponent(named.ref)}` : ''].filter(Boolean).join('&');
   // Every address is relative to the page, so the page works wherever a front door serves it (at / or under a path).
   const at = (path, more = '') => `${path}?${[query, more].filter(Boolean).join('&')}`;
@@ -564,7 +565,7 @@ async function full() {
   function fit() {
     const room = $('full');
     // The video and its bar fill the first screen; the stages follow below it.
-    const free = innerHeight - room.querySelector('.top').offsetHeight - room.querySelector('.bar').offsetHeight - 56;
+    const free = (typeof viewportHeight === "function" ? viewportHeight() : innerHeight) - room.querySelector('.top').offsetHeight - room.querySelector('.bar').offsetHeight - 56;
     const scale = Math.min(Math.max(200, free) / plan.height, (room.clientWidth - 40) / plan.width);
     stage.style.transform = `scale(${scale})`;
     viewport.style.width = `${plan.width * scale}px`; viewport.style.height = `${plan.height * scale}px`;
@@ -631,7 +632,7 @@ async function full() {
   const following = followHeads({
     main, head: plan.head,
     read: async () => { const response = await fetch(at('plan.json')); if (!response.ok) throw new Error(String(response.status)); return response.json(); },
-    preview: head => at('preview.mp4', `head=${encodeURIComponent(head)}`),
+    preview: head => mediaUrl(at('preview.mp4', `head=${encodeURIComponent(head)}`)),
     commit: next => { plan = next; total = main.duration; scrub.max = String(Math.round(total * 1000)); drawLayers(); showExport(); showMaking(); },
     availability: () => comments?.refresh(),
     landed: detail => { window.__landed = { ...detail, at: performance.timeOrigin + performance.now() }; },
