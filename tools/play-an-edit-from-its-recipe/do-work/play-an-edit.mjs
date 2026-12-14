@@ -1259,6 +1259,11 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
         returning changed_at::text as revision, facts->'lines'->($2::int) as segment`,
           [id,String(index),JSON.stringify({text,color,label,pause_seconds:pause,delivery,parent:parent||null}),person,revision,line,parent]);
         json(response,saved.length ? 200 : 409,saved[0] ?? {error:'This script changed. Reload before editing.'});
+      } else if (url.pathname === '/access.json') {
+        // Reach this point only through the same admission as the player. A
+        // client binding never serves the owner's recording script.
+        if (!signedIn) { json(response, 401, { access_refs: [] }); return; }
+        json(response, 200, { access_refs: typeof clientAccess === 'undefined' || clientAccess ? ['video.review'] : ['video.review', 'video.prompt'] });
       } else if (url.pathname === '/home.json') {
         json(response, 200, { pieces: await readPieces() });
       } else if (url.pathname === '/home-events') {

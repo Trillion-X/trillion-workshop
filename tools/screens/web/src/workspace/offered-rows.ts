@@ -12,6 +12,31 @@ import { declaredSurfaceOffered } from '../../../../ui/show/placeable-surface-in
 export type OfferedRow = { id: string; label?: string; description?: string; job?: string; screen?: { kind: string } & Record<string, unknown> };
 
 type ModuleLoader = () => Promise<any>;
+// Only installed owner declarations may name a grant source. A source can
+// report its own rows, never a different owner's access or an audience.
+export async function readOfferedAccess(rows: OfferedRow[], read: typeof fetch = fetch) {
+  const sources = new Map<string, Set<string>>();
+  for (const row of rows) {
+    const surface = row.screen?.surface as Record<string, unknown> | undefined;
+    const path = surface?.access_source;
+    const ref = surface?.required_access_ref;
+    if (typeof path !== 'string' || !/^\/[a-zA-Z0-9_.-]+(?:\/[a-zA-Z0-9_.-]+)*$/.test(path)
+      || path.split('/').some(part => part === '.' || part === '..')
+      || typeof ref !== 'string' || !ref || ref.startsWith('audience:')) continue;
+    if (!sources.has(path)) sources.set(path, new Set());
+    sources.get(path)!.add(ref);
+  }
+  const access = await Promise.all([...sources].map(async ([path, allowed]) => {
+    const response = await read(path, {mode:'same-origin', cache:'no-store', redirect:'error', signal:AbortSignal.timeout(8000)});
+    if ([401,403,404].includes(response.status)) return [];
+    if (!response.ok) throw Error('Screen access could not load.');
+    const answer = await response.json();
+    if (!Array.isArray(answer?.access_refs)) throw Error('Invalid screen access response.');
+    return answer.access_refs.filter((ref: unknown) => typeof ref === 'string' && allowed.has(ref)) as string[];
+  }));
+  return {access_refs:[...new Set(access.flat())]};
+}
+
 let access: readonly string[] | undefined;
 let excluded = new Set<string>();
 export function allowsDescriptor(row: OfferedRow): boolean {

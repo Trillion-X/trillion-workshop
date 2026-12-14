@@ -59,7 +59,10 @@ const aliases = {
     builder.onLoad({ filter: /.*/, namespace: 'offers' }, accountOffers);
     // An owned document imported as a tab shares its markup and ES module
     // with its standalone entry. Only local build inputs become code.
-    builder.onLoad({ filter: /\/player\.html$/ }, ({path}) => {
+    builder.onLoad({ filter: /\.css$/ }, ({path, suffix}) => suffix === '?text'
+      ? {loader:'text', contents:readFileSync(path,'utf8')} : undefined);
+    builder.onLoad({ filter: /\.html$/ }, ({path, suffix}) => {
+      if (suffix !== '?document') return;
       const html = readFileSync(path, 'utf8');
       const [before, source] = html.split('<script type="module">');
       const body = before.split('<body>')[1];
@@ -69,7 +72,6 @@ const aliases = {
       return {loader:'js', contents:[
         'export const body=' + JSON.stringify(body) + ';',
         'export const css=' + JSON.stringify(css) + ';',
-        'export const stageStyles=' + JSON.stringify(readFileSync(join(dirname(path),'../pages/stages.css'),'utf8')) + ';',
         'export async function start({' + fields + '}) {',
         source.split('</script>')[0],
         '}'

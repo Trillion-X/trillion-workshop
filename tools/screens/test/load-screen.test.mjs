@@ -10,8 +10,22 @@ test('one grant controls discovery, direct descriptors and the exact compiled of
     bundle:true, write:false, platform:'node', format:'esm', logLevel:'silent',
     define:{'process.env.NODE_ENV':'"production"'},
   });
-  const {offeredScreens, setOfferedRows, offeredModule, offeredRow, allowsDescriptor} =
+  const {offeredScreens, setOfferedRows, offeredModule, offeredRow, allowsDescriptor, readOfferedAccess} =
     await import('data:text/javascript;base64,' + Buffer.from(bundle.text).toString('base64'));
+  const declares = (path, ref) => ({screen:{surface:{access_source:path, required_access_ref:ref}}});
+  const reads = [];
+  const declared = [declares('/provider/access','one'), declares('/provider/access','two'),
+    declares('/elsewhere/access','other'),declares('//foreign/access','foreign')];
+  const grants = await readOfferedAccess(declared, async (path, options) => {
+    reads.push(path);
+    assert.equal(options.mode,'same-origin');
+    assert.equal(options.redirect,'error');
+    if (path === '/elsewhere/access') return new Response(null, {status:403});
+    return Response.json({access_refs:['one','other','foreign','audience:members']});
+  });
+  assert.deepEqual(grants,{access_refs:['one']});
+  assert.deepEqual(reads,['/provider/access','/elsewhere/access']);
+  await assert.rejects(readOfferedAccess(declared,async () => Response.json({})),/Invalid screen access/);
   const surface = {id:'example', required_access_refs:['one','two'], audience:'members'};
   const row = {id:'tool:example', screen:{kind:'module',surface}};
   const load = async () => ({});

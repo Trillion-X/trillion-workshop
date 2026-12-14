@@ -45,7 +45,7 @@ import { onKeptAnswerReplaced } from '../../../../ui/show/request/kept-answers.t
 import { liftOpeningCover } from '../../../../ui/show/thread-cover/thread-cover.mjs';
 // The screens every tool offers, read when the page was built (scripts/build-workspace.mjs).
 import screensToolsOffer, { rows as rowsToolsOffer, modules } from 'offered-screen-rows';
-import { setOfferedRows } from '../../../../screens/web/src/workspace/offered-rows';
+import { readOfferedAccess, setOfferedRows } from '../../../../screens/web/src/workspace/offered-rows';
 
 type Listed = { tools: { id: string; label?: string; job?: string; screen?: Record<string, unknown> }[]; next?: string | null };
 const listPath = (after: string | null) => `/work/api/door/tools:list?input=${encodeURIComponent(JSON.stringify(after ? { after } : {}))}`;
@@ -111,9 +111,16 @@ const readPage = async (after: string | null) => {
   return { surfaces: catalogueRows(page.tools, screensToolsOffer), next: page.next };
 };
 const catalog = createScreenCatalog({
-  initial: { viewer },
-  read: (path: string) => path === SCREEN_CATALOG_READS.pursuits ? readJson(path) : readPage(new URL(path, location.origin).searchParams.get('after')),
-  offer: ({ tools: rows, pursuits }: { tools: ScreenRow[]; pursuits: Record<string, unknown>[] }) => offeredScreens(viewer, [...tools, ...rows], pursuits),
+  initial: accountSession ? {} : { viewer },
+  read: (path: string) => path === SCREEN_CATALOG_READS.viewer ? readOfferedAccess(rowsToolsOffer)
+    : path === SCREEN_CATALOG_READS.pursuits ? readJson(path) : readPage(new URL(path, location.origin).searchParams.get('after')),
+  offer: ({ viewer: current, tools: rows, pursuits }: { viewer: typeof viewer; tools: ScreenRow[]; pursuits: Record<string, unknown>[] }) => {
+    if (viewer.access_refs !== current.access_refs) {
+      viewer.access_refs = current.access_refs;
+      setOfferedRows(rowsToolsOffer, modules, current.access_refs);
+    }
+    return offeredScreens(current, [...tools, ...rows], pursuits);
+  },
   onChange: (rows: ScreenRow[], state: { complete: boolean }) => {
     catalogueComplete = state.complete;
     offered.splice(0, offered.length, ...rows);
@@ -139,5 +146,6 @@ let lifted = false;
 const liftCover = () => { if (!lifted) { lifted = true; document.getElementById('loading')?.remove(); void liftOpeningCover(); } };
 setTimeout(liftCover, COVER_MOST_MS);
 
+if (accountSession) void catalog.readViewer();
 void catalog.readPursuits();
 void readCatalogue();

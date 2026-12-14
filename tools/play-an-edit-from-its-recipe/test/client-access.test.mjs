@@ -89,7 +89,7 @@ test('a client binding cannot silently omit its team, point at another database,
 test('every HTTP, media, feedback and event route refuses unsigned and other-client requests before reading or writing', async () => {
   const f = await fixture();
   try {
-    const paths = ['', 'home.json', 'plan.json', 'versions.json', 'feedback.json', 'look.css', 'stages.js', 'stages.css',
+    const paths = ['', 'access.json', 'home.json', 'plan.json', 'versions.json', 'feedback.json', 'look.css', 'stages.js', 'stages.css',
       `progress.json?version=${identity('a')}`, `stages.json?version=${identity('a')}`, 'final.mp4', 'tile.mp4', 'still.jpg',
       'preview.mp4', 'm/deadbeef-0', 'export.json?run=1-2-workflow_export', 'events', 'home-events'];
     const before = f.calls.length;
@@ -106,6 +106,20 @@ test('every HTTP, media, feedback and event route refuses unsigned and other-cli
     assert.equal(f.calls.length, before, 'denied requests do not read client data');
     assert.equal(f.writes.length, 0, 'denied requests write no comment or action');
   } finally { await f.close(); }
+});
+
+test('screen access reports the admitted program scope without reading content', async () => {
+  for (const [scope, expected] of [[binding, ['video.review']], [null, ['video.review','video.prompt']]]) {
+    const f = await fixture(scope);
+    try {
+      const before = f.calls.length;
+      const answer = await fetch(f.url + 'access.json', {headers:{Authorization:token(member())}});
+      assert.equal(answer.status, 200);
+      assert.equal(answer.headers.get('cache-control'), 'no-store');
+      assert.deepEqual(await answer.json(), {access_refs:expected});
+      assert.equal(f.calls.length,before);
+    } finally { await f.close(); }
+  }
 });
 
 test('a current signed member plays and comments only in the configured database and preserves the exact feedback scope', async () => {
