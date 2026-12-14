@@ -79,6 +79,9 @@ export function screensOfQuery(rows, search) {
  *  The path's screen keeps the address's query as its input (`/connections?show_row=facebook-messenger` opens
  *  Connections narrowed to that row), except what its own row fixes (`screen`), whichever address opens it. */
 export function screensAtAddress(rows, pathname, search) {
+  // Match and read the same inputs whether the host supplies a complete address or split fields.
+  const split = pathname.indexOf('?');
+  if (!search && split >= 0) search = pathname.slice(split);
   const routed = screenAt(rows, pathname, search);
   const queried = screensOfQuery(rows, search);
   if (!routed) return queried;

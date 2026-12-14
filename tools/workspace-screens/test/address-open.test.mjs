@@ -12,6 +12,22 @@ const grants = { id: 'screen.grants', route_paths: ['/grants'], surface_input: {
 const address = '/grants';
 const search = '?computer=box-1&ask=abc';
 
+test('an unfamiliar offer opens with the same inputs from a declared address and split browser fields', () => {
+  const offered = {
+    id: 'example.unknown', route_paths: ['/?panel=measure&unit=m'],
+    route_query_on_path: { sample: 'sampleId' }, surface_input: { mode: 'read' },
+  };
+  const query = '?panel=measure&unit=m&sample=ice%20water&mode=write';
+  const address = '/' + query;
+  const open = addressOpener();
+  assert.deepEqual(open([], address), []);
+  const requests = open([offered], address);
+  assert.deepEqual(requests, addressOpener()([offered], '/', query));
+  assert.equal(requests[0].surfaceInput.sampleId, 'ice water');
+  assert.equal(requests[0].surfaceInput.mode, 'read');
+  assert.deepEqual(addressOpener()([], address), []);
+});
+
 test('an address opens nothing while its tool screen is not offered yet (the first read, before the tools answer)', () => {
   const opener = addressOpener();
   assert.equal(screenAt([home], address, search), null);
