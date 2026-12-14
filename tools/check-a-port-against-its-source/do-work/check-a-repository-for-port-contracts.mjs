@@ -79,7 +79,7 @@ function capabilitySearch(argv) {
 // The judgement of one span of one checkout. `span` is { staged: true } or { from, to }; `rules` the DATA above, or
 // undefined to read `rulesPath` from the judged tree.
 export function judgeRepository({ root, span, rules, rulesPath = 'ports/feature-files.json', searchRepositories = [],
-  repositories = {}, capabilitySearchArgv, now } = {}) {
+  repositories = {}, capabilitySearchArgv, now, requireReadableOldCopies = false } = {}) {
   const here = resolve(root);
   const tree = span.staged ? ':' : span.to;
   const readers = gitReaders({ root: here, repositories, repositoryNames: searchRepositories, tree });
@@ -153,6 +153,7 @@ export function judgeRepository({ root, span, rules, rulesPath = 'ports/feature-
     modes: rules.modes,
     retentionAtLeast: rules.retention_at_least,
     oldCopyDaysAtMost: rules.old_copy_days_at_most,
+    requireReadableOldCopy: requireReadableOldCopies,
     requireRepositorySources: rules.sources_by_repository !== false,
     now: now ?? new Date().toISOString(),
   };
