@@ -41,7 +41,7 @@ import { moduleSurfaceScopeKey } from '../../../../ui/show/isolated-module-surfa
 import { onKeptAnswerReplaced, readWithKeptAnswers } from '../../../../ui/show/request/kept-answers';
 import { moduleAddress, screenModuleSpecifier } from './screen-module-address.mjs';
 import { SCREEN_TOOL_ROWS } from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
-import { offeredModule, offeredRow } from './offered-rows';
+import { allowsDescriptor, offeredModule, offeredRow } from './offered-rows';
 
 // This loader reads full descriptors through the existing screen-inputs projection. Every screen row is its own tool's
 // (part.json `offers`), so the page holds none here; a tool's own screen opens through that tool's descriptor.
@@ -352,7 +352,7 @@ export function mountToolScreen(element: HTMLElement, props: Props, screens: Rec
   let latestProps = props;
   const named = String(props.surfaceInput?.tool_id ?? '');
   const id = named && !named.includes(':') ? `tool:${named}` : named;
-  if (!id) return unavailable(element);
+  if (!id || !allowsDescriptor({id})) return unavailable(element);
   // A screen row the page holds (one a tool offers in its part.json, offered-rows.ts) opens straight away from its row,
   // on every plan and in every space, with no Workshop read: its module, the workspace screen it names, or the shared
   // parts its spec declares. The kinds it can open are SHOWS' own, so a kind a tool may offer is never refused here.
@@ -375,6 +375,7 @@ export function mountToolScreen(element: HTMLElement, props: Props, screens: Rec
     const thisRead = ++readNumber;
     return read.then(async descriptor => {
       if (gone || thisRead !== readNumber) return;
+      if (!allowsDescriptor(descriptor)) throw Object.assign(new Error('This screen is unavailable.'), {status:403});
       let resolvedProps = latestProps;
       let nextSavedInput = savedInput;
       if (descriptor.screen?.kind === 'module' && latestProps.surfaceInput?.space_id && latestProps.surfaceInput?.screen_context_id) {

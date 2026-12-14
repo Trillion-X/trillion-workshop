@@ -84,10 +84,7 @@ installScreenRunner(screens, surfaces.address_label);
 void answerTargets().catch(error => console.warn('page targets failed to register', error));
 
 const viewer = { access_refs: [] as string[] };
-setOfferedRows(rowsToolsOffer.filter((row: { screen?: { surface?: ScreenRow } }) => {
-  const audience = row.screen?.surface?.audience;
-  return audience === undefined || viewer.access_refs.includes('audience:' + audience);
-}), modules);
+setOfferedRows(rowsToolsOffer, modules, viewer.access_refs);
 const tools: ScreenRow[] = [...(screensToolsOffer as ScreenRow[])];
 const offered = offeredScreens(viewer, tools);
 // The seed the screens read from the first draw (looks, the offered rows); the person's saved values fill in below.
