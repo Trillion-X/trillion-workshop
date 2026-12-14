@@ -3,7 +3,29 @@
 (() => {
   const main = document.querySelector('.share-items');
   const items = [...document.querySelectorAll('.share-item')];
-  if (!main || items.length < 2) return;
+  if (!main || !items.length) return;
+  // Forward the address to the browser's native media-fragment player.
+  // Leave the original download, grant and untimed items alone.
+  const fromAddress = () => {
+    const match = /^#(?:item-(\d+)&)?t=(\d+(?:\.\d+)?)(?:,(\d+(?:\.\d+)?))?$/.exec(location.hash);
+    const n = Number(match?.[1] ?? /^#item-(\d+)$/.exec(location.hash)?.[1] ?? 0);
+    if (n >= items.length) return 0;
+    if (match && Number.isFinite(+match[2]) &&
+        (!match[3] || (Number.isFinite(+match[3]) && +match[3] > +match[2]))) {
+      items[n].querySelectorAll('video,audio').forEach(media => {
+        const src = media.getAttribute('src');
+        if (!src) return;
+        media.preload = 'metadata';
+        media.src = src.split('#')[0] + '#t=' + match[2] + (match[3] ? ',' + match[3] : '');
+      });
+    }
+    return n;
+  };
+  if (items.length === 1) {
+    window.addEventListener('hashchange', fromAddress);
+    fromAddress();
+    return;
+  }
   document.documentElement.classList.add('one-at-a-time');
   const strip = document.createElement('nav');
   strip.className = 'share-strip';
@@ -35,10 +57,6 @@
       history.replaceState(null, '', `#item-${n}`);
       buttons[n].scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
-  };
-  const fromAddress = () => {
-    const n = Number((location.hash.match(/^#item-(\d+)$/) || [])[1]);
-    return Number.isInteger(n) && n < items.length ? n : 0;
   };
   document.addEventListener('keydown', event => {
     if (event.target.closest('input,textarea,select')) return;

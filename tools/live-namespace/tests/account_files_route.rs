@@ -268,7 +268,7 @@ fn search_finds_files_by_the_words_of_their_names_and_answers_the_call_that_open
     assert_eq!(results[0]["found_in"], json!(["name"]));
     assert_eq!(
         results[0]["address"],
-        json!({"resource": "@namespace", "operation": "find_file",
+        json!({"address": "@namespace", "method": "find_file",
         "input": {"name_or_identity": "/Recordings/club/player/day/C6637.MP4"}})
     );
     let opened = account_files

@@ -30,6 +30,7 @@ function page(count, hash = '') {
     const item = element();
     item.dataset = { name: `Clip ${n}`, poster: `/poster/${n}` };
     item.media = element();
+    item.media.setAttribute('src', '/media/' + n + '/play?quality=high');
     item.querySelectorAll = () => [item.media];
     return item;
   });
@@ -40,6 +41,19 @@ function page(count, hash = '') {
   runInNewContext(script, { document, window, location, history });
   return { items, document, window, location, buttons: main.following?.children ?? [] };
 }
+
+test('a timed address uses the selected playback source and preserves its query', () => {
+  const { items, location, window } = page(1, '#t=34,38');
+  assert.equal(items[0].media.src, '/media/0/play?quality=high#t=34,38');
+  location.hash = '#t=0.25';
+  window.dispatch('hashchange');
+  assert.equal(items[0].media.src, '/media/0/play?quality=high#t=0.25');
+  const group = page(3, '#item-1&t=0,2.5');
+  assert.equal(group.items[1].media.src, '/media/1/play?quality=high#t=0,2.5');
+  assert.deepEqual(group.items.map(i => i.media.preload), ['none', 'metadata', 'none']);
+  for (const bad of ['#t=-1', '#t=2,1', '#t=1,1', '#item-9&t=2', '#t=NaN', '#t=1&src=elsewhere'])
+    assert.equal(page(1, bad).items[0].media.src, undefined);
+});
 
 test('showing the first of several items reads no media metadata before viewer intent', () => {
   const { items, buttons } = page(3);

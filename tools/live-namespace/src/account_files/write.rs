@@ -8,7 +8,7 @@
 
 use base64::Engine as _;
 use super::{
-    AccountFiles, AccountFilesError, Answer, CHUNK_KIND, CHUNKS, FILE_KIND, FILES, LIVE, SPANS,
+    AccountFiles, AccountFilesError, Answer, CHUNK_KIND, CHUNKS, FILE_KIND, FILES, LIVE, OPEN_UPLOAD_KIND, OPEN_UPLOADS, SPANS,
     UPLOAD_KIND, UPLOADS, media_type, names_scope, now_iso,
     objects::{ObjectError, Origin},
     paged_spans::{self, Span},
@@ -131,16 +131,25 @@ impl AccountFiles {
             "name_once": once, "asked_name": name,
             "app": app, "origin": null, "started_at": now_iso(),
         });
-        self.mutate(
-            UPLOADS,
-            Mutation {
+        // The upload and its open record (`OPEN_UPLOADS`) are written together: an upload is never open without one.
+        let (open_version, _) = self.held(OPEN_UPLOADS, upload_id)?;
+        let open = json!({"kind": OPEN_UPLOAD_KIND, "started_at": value["started_at"]});
+        self.mutate_many(&[
+            (UPLOADS.to_owned(), Mutation {
                 id: upload_id.to_owned(),
                 expected_version: 0,
                 request_key: request_key(upload_id, "start", 0),
                 deleted: false,
                 value,
-            },
-        )?;
+            }),
+            (OPEN_UPLOADS.to_owned(), Mutation {
+                id: upload_id.to_owned(),
+                expected_version: open_version,
+                request_key: request_key(upload_id, "opened", 0),
+                deleted: false,
+                value: open,
+            }),
+        ])?;
         Ok(if let Some(byte_length) = byte_length {
             json!({"upload_id":upload_id,"state":"open","next_offset":0,"byte_length":byte_length})
         } else {
@@ -543,35 +552,134 @@ impl AccountFiles {
         Ok(json!({"upload_id": upload_id, "described": spans.len()}))
     }
 
-    /// Cancel an abandoned upload past its expiry (DATA `described.open_upload_expiry_days`), found in the first page of the
-    /// upload records. A new upload calls it, so abandoned uploads are cleared as uploads begin. Cancelling drops the
-    /// upload's described spans too.
+    /// Cancel each abandoned upload past its expiry (DATA `described.open_upload_expiry_days`). A new upload calls it, so
+    /// abandoned uploads are cleared as uploads begin. It reads only the open uploads' own records (`OPEN_UPLOADS`), one page
+    /// from its cursor, and reads an upload record only for an open record past its expiry; the cursor is written only when
+    /// it moves, so a start with fewer open uploads than a page writes nothing here. Cancelling drops the upload's described
+    /// spans and its open record too. Uploads opened before open records were kept are carried first (`carry_open_uploads`).
+    /// Why (Dec 13 2026): each start read a page of up to 1,000 upload records, finished and cancelled ones too, to find the
+    /// few still open, and wrote the cursor every time.
     fn expire_abandoned_upload(&mut self) -> Answer<()> {
+        self.carry_open_uploads()?;
         let days = crate::account_files::settings::settings().described.open_upload_expiry_days as i64;
         let cutoff = chrono::Utc::now() - chrono::Duration::days(days);
+        let (cursor_version, cursor) = self.held(OPEN_UPLOADS, EXPIRY_CURSOR)?;
+        let after = cursor.as_ref().and_then(|record| text(&record.value, "after")).unwrap_or("").to_owned();
+        let page = self.store.list_page(OPEN_UPLOADS, &after, crate::store::MAX_PAGE_ITEMS)?;
+        for open in page.items {
+            if open.id == EXPIRY_CURSOR || open.id == CARRIED {
+                continue;
+            }
+            let started = text(&open.value, "started_at")
+                .and_then(|at| chrono::DateTime::parse_from_rfc3339(at).ok())
+                .map(|at| at.with_timezone(&chrono::Utc));
+            if !started.is_some_and(|started| started < cutoff) {
+                continue;
+            }
+            match self.get(UPLOADS, &open.id)? {
+                Some(upload) if text(&upload.value, "status") == Some("open") => {
+                    let name = text(&upload.value, "name").unwrap_or_default().to_owned();
+                    self.write_file_cancel(&open.id, &name)?;
+                }
+                // An open record whose upload is gone or no longer open says nothing true: it is removed.
+                _ => {
+                    self.mutate(OPEN_UPLOADS, Mutation {
+                        id: open.id.clone(),
+                        expected_version: open.version,
+                        request_key: request_key(&open.id, "closed", open.version as u64),
+                        deleted: true,
+                        value: Value::Null,
+                    })?;
+                }
+            }
+        }
+        // The next start resumes after this page; the end of the open records wraps to the first page.
+        let next = page.next.unwrap_or_default();
+        if next != after {
+            self.mutate(OPEN_UPLOADS, Mutation {
+                id: EXPIRY_CURSOR.to_owned(),
+                expected_version: cursor_version,
+                request_key: request_key(EXPIRY_CURSOR, "advance", cursor_version as u64),
+                deleted: false,
+                value: json!({"kind": EXPIRY_CURSOR_KIND, "after": next}),
+            })?;
+        }
+        Ok(())
+    }
+
+    /// Write an open record (`OPEN_UPLOADS`) for each upload opened before open records were kept, once. The upload records
+    /// are walked one page per start from the walk's cursor (`EXPIRY_CURSOR` in `UPLOADS`, where the sweep kept its place
+    /// before); when the walk reaches their end, the cursor is removed and `CARRIED` is written, and no start reads the
+    /// upload records again.
+    fn carry_open_uploads(&mut self) -> Answer<()> {
+        if self.get(OPEN_UPLOADS, CARRIED)?.is_some() {
+            return Ok(());
+        }
         let (cursor_version, cursor) = self.held(UPLOADS, EXPIRY_CURSOR)?;
         let after = cursor.as_ref().and_then(|record| text(&record.value, "after")).unwrap_or("").to_owned();
         let page = self.store.list_page(UPLOADS, &after, crate::store::MAX_PAGE_ITEMS)?;
-        for record in page.items {
-            if record.id == EXPIRY_CURSOR || text(&record.value, "status") != Some("open") {
+        let mut changes = Vec::new();
+        for upload in &page.items {
+            if upload.id == EXPIRY_CURSOR || text(&upload.value, "status") != Some("open") {
                 continue;
             }
-            let started = text(&record.value, "started_at")
-                .and_then(|at| chrono::DateTime::parse_from_rfc3339(at).ok())
-                .map(|at| at.with_timezone(&chrono::Utc));
-            if started.is_some_and(|started| started < cutoff) {
-                let name = text(&record.value, "name").unwrap_or_default().to_owned();
-                self.write_file_cancel(&record.id, &name)?;
+            let (open_version, open) = self.held(OPEN_UPLOADS, &upload.id)?;
+            if open.is_none() {
+                changes.push((OPEN_UPLOADS.to_owned(), Mutation {
+                    id: upload.id.clone(),
+                    expected_version: open_version,
+                    request_key: request_key(&upload.id, "carried", 0),
+                    deleted: false,
+                    value: json!({"kind": OPEN_UPLOAD_KIND, "started_at": upload.value["started_at"]}),
+                }));
             }
         }
-        // The next start resumes after this page; the end of the upload records wraps to the first page.
-        self.mutate(UPLOADS, Mutation {
-            id: EXPIRY_CURSOR.to_owned(),
-            expected_version: cursor_version,
-            request_key: request_key(EXPIRY_CURSOR, "advance", cursor_version as u64),
-            deleted: false,
-            value: json!({"kind": EXPIRY_CURSOR_KIND, "after": page.next.unwrap_or_default()}),
-        })?;
+        match page.next {
+            Some(next) => changes.push((UPLOADS.to_owned(), Mutation {
+                id: EXPIRY_CURSOR.to_owned(),
+                expected_version: cursor_version,
+                request_key: request_key(EXPIRY_CURSOR, "carry", cursor_version as u64),
+                deleted: false,
+                value: json!({"kind": EXPIRY_CURSOR_KIND, "after": next}),
+            })),
+            None => {
+                if cursor.is_some() {
+                    changes.push((UPLOADS.to_owned(), Mutation {
+                        id: EXPIRY_CURSOR.to_owned(),
+                        expected_version: cursor_version,
+                        request_key: request_key(EXPIRY_CURSOR, "carried", cursor_version as u64),
+                        deleted: true,
+                        value: Value::Null,
+                    }));
+                }
+                let (carried_version, _) = self.held(OPEN_UPLOADS, CARRIED)?;
+                changes.push((OPEN_UPLOADS.to_owned(), Mutation {
+                    id: CARRIED.to_owned(),
+                    expected_version: carried_version,
+                    request_key: request_key(CARRIED, "carried", carried_version as u64),
+                    deleted: false,
+                    value: json!({"kind": CARRIED_KIND, "carried_at": now_iso()}),
+                }));
+            }
+        }
+        self.mutate_many(&changes)?;
+        Ok(())
+    }
+
+    /// The change that ends an upload (its finish or its cancel), with its open record (`OPEN_UPLOADS`) removed in the same change.
+    fn end_upload(&mut self, upload_id: &str, ended: Mutation) -> Answer<()> {
+        let (open_version, open) = self.held(OPEN_UPLOADS, upload_id)?;
+        let mut changes = vec![(UPLOADS.to_owned(), ended)];
+        if open.is_some() {
+            changes.push((OPEN_UPLOADS.to_owned(), Mutation {
+                id: upload_id.to_owned(),
+                expected_version: open_version,
+                request_key: request_key(upload_id, "closed", open_version as u64),
+                deleted: true,
+                value: Value::Null,
+            }));
+        }
+        self.mutate_many(&changes)?;
         Ok(())
     }
 
@@ -767,16 +875,13 @@ impl AccountFiles {
         finished["identity"] = json!(identity);
         finished["byte_length"] = json!(byte_length);
         finished["length_known"] = json!(true);
-        self.mutate(
-            UPLOADS,
-            Mutation {
-                id: upload_id.to_owned(),
-                expected_version: current_upload.version,
-                request_key: request_key(upload_id, "finish", 0),
-                deleted: false,
-                value: finished,
-            },
-        )?;
+        self.end_upload(upload_id, Mutation {
+            id: upload_id.to_owned(),
+            expected_version: current_upload.version,
+            request_key: request_key(upload_id, "finish", 0),
+            deleted: false,
+            value: finished,
+        })?;
         self.drop_described_spans(upload_id)?;
         self.with_name_row(name, json!({"upload_id":upload_id,"state":"finished","identity":identity,"name":name,"byte_length":byte_length}))
     }
@@ -836,16 +941,13 @@ impl AccountFiles {
         let mut cancelled = upload.value.clone();
         cancelled["kind"] = json!("namespace-upload-cancelled");
         cancelled["status"] = json!("cancelled");
-        self.mutate(
-            UPLOADS,
-            Mutation {
-                id: upload_id.to_owned(),
-                expected_version: upload.version,
-                request_key: request_key(upload_id, "cancel", 0),
-                deleted: false,
-                value: cancelled,
-            },
-        )?;
+        self.end_upload(upload_id, Mutation {
+            id: upload_id.to_owned(),
+            expected_version: upload.version,
+            request_key: request_key(upload_id, "cancel", 0),
+            deleted: false,
+            value: cancelled,
+        })?;
         if self.file_reads_upload_pages(upload_id, &upload.value)? {
             self.drop_described_spans(upload_id)?;
         } else {
@@ -1692,9 +1794,14 @@ fn checkpoint(value: &Value) -> Answer<Checkpoint> {
     .map_err(|_| AccountFilesError::Invalid("upload checkpoint is invalid", crate::cause!()))
 }
 
-/// The record id and kind of the expiry sweep's cursor, kept in the upload records (`expire_abandoned_upload`).
+/// The record id and kind of a cursor: the expiry sweep's, kept in the open records (`expire_abandoned_upload`), and the
+/// carry's, kept in the upload records where the sweep kept its place before (`carry_open_uploads`).
 const EXPIRY_CURSOR: &str = "expiry-cursor";
 const EXPIRY_CURSOR_KIND: &str = "namespace-expiry-cursor";
+
+/// The record id and kind that say every upload opened before open records were kept has its open record (`carry_open_uploads`).
+const CARRIED: &str = "carried";
+const CARRIED_KIND: &str = "namespace-open-uploads-carried";
 
 /// The kind of a described-span page (`write_described_spans`).
 const DESCRIBED_KIND: &str = "namespace-described-spans";
@@ -2505,42 +2612,98 @@ mod growing_tests {
         let chunk = vec![3u8; 64 * 1024];
         let spans = vec![json!({"ordinal": 0, "offset": 0, "length": chunk.len(), "chunk": Multihash::blake3(&chunk).to_code_hex()})];
         files.write_described_spans(abandoned, name, &spans).unwrap();
-        let mut record = files.get(UPLOADS, abandoned).unwrap().unwrap();
-        record.value["started_at"] = json!("2026-11-01T00:00:00.000Z");
-        files.mutate(UPLOADS, Mutation {
-            id: abandoned.to_owned(), expected_version: record.version, request_key: request_key(abandoned, "aged", 0),
-            deleted: false, value: record.value,
-        }).unwrap();
+        age(&mut files, OPEN_UPLOADS, abandoned);
         files.write_file_start_named("6666666666666666ffffffffffffffff", "/fresh.bin", Some(1), "application/octet-stream", None, Naming::At(None)).unwrap();
         assert_eq!(files.get(UPLOADS, abandoned).unwrap().unwrap().value["status"], json!("cancelled"));
         assert_eq!(files.read_described_spans(abandoned).unwrap()["spans"], json!([]));
+        assert!(files.get(OPEN_UPLOADS, abandoned).unwrap().is_none(), "a cancelled upload kept its open record");
     }
 
-
-
-    /// The expiry sweep keeps its place in a cursor record and wraps: a start that reaches the end of the upload records
-    /// clears the cursor, so the next start looks at the first page again and finds the abandoned upload.
-    #[test]
-    fn the_expiry_sweep_keeps_a_cursor_and_wraps() {
-        let (mut files, _held) = growing_files();
-        let abandoned = "7777777777777777aaaaaaaaaaaaaaaa";
-        files.write_file_start_named(abandoned, "/abandoned-cursor.bin", Some(64 * 1024), "application/octet-stream", None, Naming::At(None)).unwrap();
-        let mut record = files.get(UPLOADS, abandoned).unwrap().unwrap();
+    /// The record `id` of `scope` started on Nov 1 2026, past any expiry.
+    fn age(files: &mut AccountFiles, scope: &str, id: &str) {
+        let mut record = files.get(scope, id).unwrap().unwrap();
         record.value["started_at"] = json!("2026-11-01T00:00:00.000Z");
-        files.mutate(UPLOADS, Mutation {
-            id: abandoned.to_owned(), expected_version: record.version, request_key: request_key(abandoned, "aged-cursor", 0),
+        files.mutate(scope, Mutation {
+            id: id.to_owned(), expected_version: record.version, request_key: request_key(id, "aged", record.version as u64),
             deleted: false, value: record.value,
         }).unwrap();
-        // The cursor is placed past every record, so this start's page is empty and it wraps the cursor.
-        let (cursor_version, _) = files.held(UPLOADS, "expiry-cursor").unwrap();
-        files.mutate(UPLOADS, Mutation {
-            id: "expiry-cursor".to_owned(), expected_version: cursor_version, request_key: request_key("expiry-cursor", "place", 0),
-            deleted: false, value: json!({"kind": "namespace-expiry-cursor", "after": "~"}),
+    }
+
+    /// Rows that count each page listed, by scope (`list_page`), and pass every call to `rows`.
+    struct Counted {
+        rows: crate::store::Store,
+        listed: std::sync::Mutex<BTreeMap<String, usize>>,
+    }
+    impl crate::store::Rows for Counted {
+        fn get(&self, scope: &str, id: &str) -> Result<crate::store::Read, crate::store::Error> { self.rows.get(scope, id) }
+        fn get_many(&self, scope: &str, ids: &[&str]) -> Result<Vec<Option<Record>>, crate::store::Error> { self.rows.get_many(scope, ids) }
+        fn get_scoped(&self, pairs: &[(&str, &str)]) -> Result<Vec<Option<Record>>, crate::store::Error> { self.rows.get_scoped(pairs) }
+        fn held_record_with_version(&self, scope: &str, id: &str) -> Result<(i64, Option<Record>), crate::store::Error> {
+            self.rows.held_record_with_version(scope, id)
+        }
+        fn list_page(&self, scope: &str, after: &str, limit: usize) -> Result<crate::store::Page<Record, String>, crate::store::Error> {
+            *self.listed.lock().unwrap().entry(scope.to_owned()).or_default() += 1;
+            self.rows.list_page(scope, after, limit)
+        }
+        fn names_under(&self, folder: &str, after: &str, limit: usize, words: &[String]) -> Result<crate::store::Page<Record, String>, crate::store::Error> {
+            self.rows.names_under(folder, after, limit, words)
+        }
+        fn ids(&self, scope: &str, after: Option<&str>, limit: usize) -> Result<(Vec<String>, Option<String>), crate::store::Error> {
+            self.rows.ids(scope, after, limit)
+        }
+        fn mutate(&self, scope: &str, input: Mutation) -> Result<crate::store::Change, crate::store::Error> { self.rows.mutate(scope, input) }
+        fn mutate_many(&self, changes: &[(String, Mutation)]) -> Result<Vec<crate::store::Change>, crate::store::Error> { self.rows.mutate_many(changes) }
+        fn add_new(&self, rows: &[(String, String, Value)], prefix: &str) -> Result<crate::store::Added, crate::store::Error> { self.rows.add_new(rows, prefix) }
+        fn stamp(&self, scope: &str) -> Result<i64, crate::store::Error> { self.rows.stamp(scope) }
+        fn totals(&self) -> Result<Vec<crate::store::Total>, crate::store::Error> { self.rows.totals() }
+        fn count_under(&self, prefix: &str) -> Result<Vec<(String, i64)>, crate::store::Error> { self.rows.count_under(prefix) }
+        fn search(&self, words: &[String], hits: usize) -> Result<Vec<Record>, crate::store::Error> { self.rows.search(words, hits) }
+        fn place(&self) -> String { self.rows.place() }
+        fn order(&self) -> Result<i64, crate::store::Error> { self.rows.order() }
+        fn changes(&self, prefixes: &[&str], after: i64, limit: usize) -> Result<crate::store::Page<crate::store::Changed, i64>, crate::store::Error> {
+            self.rows.changes(prefixes, after, limit)
+        }
+        fn minted(&self, prefixes: &[&str], minted: &[i64]) -> Result<Vec<Option<(String, Record)>>, crate::store::Error> { self.rows.minted(prefixes, minted) }
+        fn wait_for_order(&self, after: i64, until: std::time::Instant) -> Result<i64, crate::store::Error> { self.rows.wait_for_order(after, until) }
+    }
+
+    /// An upload start reads only the open uploads' own records, never the finished and cancelled upload records (Dec 13 2026:
+    /// each start read a page of up to 1,000 upload records). Uploads opened before open records were kept are carried once:
+    /// the first start walks the upload records and gives each open one its record, and no later start reads them again.
+    #[test]
+    fn an_upload_start_reads_only_open_uploads_once_the_old_ones_are_carried() {
+        let counted = Arc::new(Counted { rows: Arc::new(SqlStore::memory().unwrap()), listed: Default::default() });
+        let store: crate::store::Store = counted.clone();
+        let held = Arc::new(Held::default());
+        let mut files = AccountFiles::with_objects(store, "account", Box::new(Port(held.clone())));
+        let origin = growing_files().0.get("@namespace/origins", "local").unwrap().unwrap().value;
+        files.mutate("@namespace/origins", Mutation {
+            id: "local".into(), expected_version: 0, request_key: "test-origin".into(), deleted: false, value: origin,
         }).unwrap();
-        files.write_file_start_named("8888888888888888bbbbbbbbbbbbbbbb", "/first-start.bin", Some(1), "application/octet-stream", None, Naming::At(None)).unwrap();
-        assert_eq!(files.get(UPLOADS, abandoned).unwrap().unwrap().value["status"], json!("open"), "the first start reads nothing past the cursor");
-        files.write_file_start_named("9999999999999999cccccccccccccccc", "/second-start.bin", Some(1), "application/octet-stream", None, Naming::At(None)).unwrap();
-        assert_eq!(files.get(UPLOADS, abandoned).unwrap().unwrap().value["status"], json!("cancelled"));
+        // Before open records: an upload left open and aged, and a finished one, written as the old start and finish wrote them.
+        let (old, done) = ("7777777777777777aaaaaaaaaaaaaaaa", "8888888888888888bbbbbbbbbbbbbbbb");
+        for (id, status, kind) in [(old, "open", UPLOAD_KIND), (done, "finished", "namespace-upload-finished")] {
+            files.mutate(UPLOADS, Mutation {
+                id: id.to_owned(), expected_version: 0, request_key: request_key(id, "old", 0), deleted: false,
+                value: json!({"kind": kind, "status": status, "name": format!("/{id}.bin"), "started_at": "2026-11-01T00:00:00.000Z"}),
+            }).unwrap();
+        }
+        files.write_file_start_named("9999999999999999cccccccccccccccc", "/first.bin", Some(1), "application/octet-stream", None, Naming::At(None)).unwrap();
+        assert_eq!(files.get(UPLOADS, old).unwrap().unwrap().value["status"], json!("cancelled"), "the carried abandoned upload was not cancelled");
+        assert_eq!(files.get(UPLOADS, done).unwrap().unwrap().value["status"], json!("finished"));
+        assert!(files.get(OPEN_UPLOADS, done).unwrap().is_none(), "a finished upload was given an open record");
+        assert!(files.get(OPEN_UPLOADS, old).unwrap().is_none(), "a cancelled upload kept its open record");
+        assert!(files.get(OPEN_UPLOADS, "9999999999999999cccccccccccccccc").unwrap().is_some(), "an open upload has no open record");
+
+        counted.listed.lock().unwrap().clear();
+        files.write_file_start_named("aaaaaaaaaaaaaaaadddddddddddddddd", "/second.bin", Some(1), "application/octet-stream", None, Naming::At(None)).unwrap();
+        let listed = counted.listed.lock().unwrap().clone();
+        assert_eq!(listed.get(UPLOADS), None, "a start after the carry read the upload records: {listed:?}");
+        assert_eq!(listed.get(OPEN_UPLOADS), Some(&1), "{listed:?}");
+        // A finish removes the upload's open record with it.
+        files.write_file_piece("aaaaaaaaaaaaaaaadddddddddddddddd", "/second.bin", 0, b"x").unwrap();
+        files.write_file_finish("aaaaaaaaaaaaaaaadddddddddddddddd", "/second.bin").unwrap();
+        assert!(files.get(OPEN_UPLOADS, "aaaaaaaaaaaaaaaadddddddddddddddd").unwrap().is_none(), "a finished upload kept its open record");
     }
 
 

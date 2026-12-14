@@ -37,6 +37,7 @@
 // - `@namespace/file-shares`: one record per share of a file (`share_file`), id = 32 random hex digits: the file's facts, the BLAKE3
 //   of the share's key (never the key), `can`, `published`, `revoked_at`, `expires_at`, `made_at`. The byte route reads it on every request.
 // - `@namespace/uploads`: uploads that were in progress when the hosted Worker stopped.
+// - `@namespace/open-uploads`: one record per upload still open (`OPEN_UPLOADS`), which the expiry sweep reads instead of every upload.
 // - `@namespace/usage`: the account's own usage counts, one row per UTC day (`usage.rs`): stored bytes (level and
 //   written), source bytes read and tool work milliseconds, written off the request path. No price lives here.
 // - `recent.rs` `RECENT_FILES` and `RECENT_ORDER`: the files the person used most recently, one row per file and one
@@ -249,6 +250,10 @@ pub const MOST_SHARE_ITEMS: usize = 2000;
 /// then half of what was in flight, and one more for each window that ran at it without a refusal (`read_pieces`).
 static IN_FLIGHT_CEILING: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(usize::MAX);
 pub const UPLOADS: &str = "@namespace/uploads";
+/// One record per upload still open, id = the upload's id: `{kind: OPEN_UPLOAD_KIND, started_at}`, written with the upload's
+/// start and removed with its finish or cancel, in the same change (`write.rs`). The expiry sweep reads only these, never the
+/// finished and cancelled upload records beside them (Dec 13 2026: each start read up to 1,000 upload records to find the open ones).
+pub const OPEN_UPLOADS: &str = "@namespace/open-uploads";
 pub const HOME: &str = "@namespace/home";
 /// The account's own usage counts, one row per UTC day (`usage.rs`).
 pub const USAGE: &str = "@namespace/usage";
@@ -274,6 +279,7 @@ pub const CHUNK_KIND: &str = "namespace-chunk";
 pub const ALIAS_KIND: &str = "namespace-alias";
 pub const ORIGIN_KIND: &str = "namespace-origin";
 pub const UPLOAD_KIND: &str = "namespace-upload";
+pub const OPEN_UPLOAD_KIND: &str = "namespace-open-upload";
 pub const FILE_SHARE_KIND: &str = "namespace-file-share";
 /// Where the person's share route answers (`SHARE_ROUTE`, id `SHARE_ROUTE_ID`): `{kind, origin}`, written by the route itself when it
 /// starts (`serve-shares` with settings `share.origin`), read by `share_file` when its own settings name no origin, so the files run
@@ -941,7 +947,7 @@ impl AccountFiles {
                     "found_in": [asked.place],
                     "places": [{"place": asked.place, "said": null}],
                     "said": null,
-                    "address": {"resource": door.resource(), "operation": asked.open, "input": {"name_or_identity": path}},
+                    "address": {"address": door.resource(), "method": asked.open, "input": {"name_or_identity": path}},
                     "score": (score * 1e5).round() / 1e5,
                 }));
             }

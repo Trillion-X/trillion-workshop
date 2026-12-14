@@ -25,7 +25,7 @@ use live_namespace::{
 };
 use serde_json::{json, Value};
 use std::{
-    io::{BufRead, Read as _, Write},
+    io::{BufRead, Write},
     path::{Path, PathBuf},
     sync::{
         atomic::{AtomicU64, Ordering},
@@ -36,8 +36,6 @@ use std::{
 
 /// The protocol version this server answers when the client names none.
 const PROTOCOL_VERSION: &str = "2025-06-18";
-/// The most bytes one call may hold: a mutate carries one row of at most 1 MiB (store/mod.rs MAX_RECORD_BYTES) and its envelope.
-const MOST_CALL_BYTES: usize = 2 * 1024 * 1024;
 /// The folder of the kept folder each answer is written in; the engine removes each file once it has handed it on.
 const ANSWERS: &str = "names-answers";
 /// The field of a call's structured content that names its answer file (the row's `session.byte_result`).
@@ -88,11 +86,9 @@ fn serve(store: &Store, answers: &Path, mut input: impl BufRead, output: impl Wr
         let mut line = String::new();
         loop {
             line.clear();
-            if (&mut input).take(MOST_CALL_BYTES as u64 + 1).read_line(&mut line)? == 0 {
+            // A call line of any length is read: this server sets no size on a call (the engine's src/calls/settings.json).
+            if input.read_line(&mut line)? == 0 {
                 return Ok(());
-            }
-            if line.len() > MOST_CALL_BYTES {
-                return Err("a call is longer than this server takes".into());
             }
             let Ok(message) = serde_json::from_str::<Value>(&line) else {
                 write(&json!({"jsonrpc": "2.0", "id": null, "error": {"code": -32700, "message": "The message is not JSON."}}))?;

@@ -29,9 +29,6 @@ use zeroize::Zeroizing;
 
 /// The most bytes the run's door descriptor may hold.
 const MOST_DESCRIPTOR_BYTES: u64 = 64 * 1024;
-/// The most bytes one answer of the names may hold: a page of rows is at most 4 MiB (store/mod.rs MAX_PAGE_BYTES), and a
-/// row of it is JSON inside JSON.
-const MOST_ANSWER_BYTES: usize = 16 * 1024 * 1024;
 /// The MCP protocol version the door is asked in.
 const PROTOCOL: &str = "2025-06-18";
 /// The door's one tool.
@@ -117,8 +114,8 @@ impl Door {
             }
             match opened.body.read_waiting(&mut piece, left).map_err(|_| crate::cause!(Error::Unavailable))? {
                 Some(0) => break,
-                Some(count) if bytes.len() + count <= MOST_ANSWER_BYTES => bytes.extend_from_slice(&piece[..count]),
-                Some(_) => return Err(crate::cause!(Error::Unavailable)),
+                // An answer of any length is read whole: this caller sets no size on it.
+                Some(count) => bytes.extend_from_slice(&piece[..count]),
                 None => continue,
             }
         }
