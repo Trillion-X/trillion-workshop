@@ -484,12 +484,14 @@ export async function add(input: AddInput, { reuseHeldDependencies = false } = {
           (registry && members.get(wanted.folder)?.fetched === null && lineFrom && typeof lineFrom === 'object' && 'repo' in lineFrom && lineFrom.repo === recorded
             ? lineFrom.path : undefined);
         if (localPath !== undefined) {
-          // Keep an explicit identical registry pointer when present; otherwise the
-          // requesting commit itself pins this local source dependency, even if the
-          // registry has no separately advertised tool for the dependency.
+          // The requesting commit pins a source-local dependency. An identical registry
+          // pointer can supply its name, not its future source selection: a later registry
+          // update must not change the dependency of an unchanged parent. Keep the legacy
+          // representation only for a copy already recorded through that exact pointer.
           const pointer = registry?.tools[need];
           if (pointer && pointer.repo === wanted.repo && pointer.path === localPath && pointer.commit === wanted.commit &&
-              !(lineFrom && typeof lineFrom === 'object' && 'repo' in lineFrom && lineFrom.repo === recorded && lineFrom.path === localPath)) {
+              lineFrom && typeof lineFrom === 'object' && 'registry' in lineFrom &&
+              lineFrom.registry === registry!.address && lineFrom.tool === need) {
             queue.push(wantedFromRegistry(registry!, need, need)); continue;
           }
           const paths = lineFrom && typeof lineFrom === 'object' && 'repo' in lineFrom &&
