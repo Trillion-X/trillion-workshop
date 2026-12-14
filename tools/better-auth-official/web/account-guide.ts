@@ -24,6 +24,7 @@ import screenWords from './account-guide-words.json' with { type: 'json' };
 
 export const ACCOUNT_ACTIONS = {
   signOut: 'sign-out',
+  turnOffKey: 'turn-off-key',
   removePasskey: 'remove-passkey',
   endSession: 'end-session',
   endOtherSessions: 'end-other-sessions',
@@ -39,6 +40,7 @@ export type AccountGuideInput = {
   user: AccountUser;
   accounts: SignInAccount[];
   passkeys: Passkey[];
+  keys?: Passkey[] | null;
   /** The sign-in's list of sessions; 'not-fresh' when the sign-in shows it only to a recent sign-in; 'failed' when unread. */
   sessions: SignedInSession[] | 'not-fresh' | 'failed';
   /** This browser's own session token, to mark it and never offer to end it here. */
@@ -131,14 +133,26 @@ function sessionsSection({ sessions, currentToken, here }: AccountGuideInput): G
   };
 }
 
+function keysSection({ keys }: AccountGuideInput): GuideSection {
+  return {
+    id: 'keys', heading: S.keys_heading,
+    ...(keys == null ? { note: S.failed } : keys.length ? { rows: keys.map(key => {
+      const name = key.name || W.account_key_unnamed;
+      return { id: 'key:' + key.id, title: name, detail: fill(W.account_key_made, { when: when(key.createdAt) }),
+        actions: [{ label: W.account_key_off, tone: 'quiet', send: { path: ACCOUNT_ACTIONS.turnOffKey, body: { keyId: key.id }, confirm: S.keys_confirm.replace('{name}', () => name) } }] };
+    }) } : { empty: { icon: 'KeyRound', title: S.keys_empty } }),
+  };
+}
+
 function deleteSection({ accounts, user }: AccountGuideInput): GuideSection {
   const hasPassword = accounts.some(account => account.providerId === 'credential');
-  const action = { label: W.account_delete, tone: 'danger', send: { path: ACCOUNT_ACTIONS.deleteAccount, confirm: S.delete_confirm.replace('{email}', () => user.email), ...(hasPassword ? { with_fields: true } : {}) } };
+  const action = { label: W.account_delete, tone: 'danger', send: { path: ACCOUNT_ACTIONS.deleteAccount, confirm: S.delete_confirm.replace('{email}', () => user.email), with_fields: true } };
   return {
     id: 'delete', heading: S.delete_heading, body: S.delete_body.replace('{email}', () => user.email),
-    ...(hasPassword
-      ? { rows: [{ id: 'delete', title: W.account_delete_title, detail: W.account_password_needed, starts_open: true, fields: [{ name: 'password', label: W.account_password, secret: true }], actions: [action] }] }
-      : { actions: [action] }),
+    rows: [{ id: 'delete', title: W.account_delete_title, fields: [
+      { name: 'confirm_email', label: S.confirm_email },
+      ...(hasPassword ? [{ name: 'password', label: W.account_password, secret: true }] : []),
+    ], actions: [action] }],
   };
 }
 
@@ -146,7 +160,7 @@ function deleteSection({ accounts, user }: AccountGuideInput): GuideSection {
 export function accountGuide(input: AccountGuideInput): GuideDescription {
   return {
     title: S.title, lead: S.lead,
-    sections: [profileSection(input), waysSection(input), passkeysSection(input), sessionsSection(input), deleteSection(input)].map(section => withProblem(section, input.problem)),
+    sections: [profileSection(input), waysSection(input), passkeysSection(input), sessionsSection(input), keysSection(input), deleteSection(input)].map(section => withProblem(section, input.problem)),
   };
 }
 
