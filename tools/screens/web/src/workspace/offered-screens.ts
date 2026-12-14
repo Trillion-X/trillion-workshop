@@ -17,6 +17,7 @@
 
 import { startRecords } from '../../../../records-door/show/records';
 import surfaces from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
+import { declaredSurfaceOffered } from '../../../../ui/show/placeable-surface-intent/placeable-surface-record.ts';
 import { oneRowPerId } from './one-row-per-id.mjs';
 import { pursuitNavigationRows } from '../../../../keep-goals-and-focus/web/src/workspace/pursuit-navigation-rows.mjs';
 import { conversationNavigationRows } from '../../../../messages-screen/web/src/workspace/conversation-navigation-rows.mjs';
@@ -31,13 +32,13 @@ export type ScreenRow = Record<string, unknown> & { id: string };
  *  /work/api/messages/threads' answer; when it has not been read, only the conversation every AI reads (All your AIs)
  *  has a row. */
 export function offeredScreens(viewer: { access_refs: string[] }, toolScreens: ScreenRow[], pursuits: Record<string, unknown>[] = [], conversations: Record<string, unknown>[] = []): ScreenRow[] {
-  const available = oneRowPerId([...surfaces.surfaces, ...toolScreens]);
+  const available = oneRowPerId([...surfaces.surfaces, ...toolScreens]).filter(row => declaredSurfaceOffered(row, viewer.access_refs));
   const inPursuit = available.filter(screen => screen.in_pursuit === true);
   return oneRowPerId([
     ...available.filter(screen => screen.in_pursuit !== true),
     ...pursuitNavigationRows(pursuits, available, pursuit => partsOf(pursuit, inPursuit, focusNow())),
     ...conversationNavigationRows(conversations, available),
-  ]).filter(surface => !('audience' in surface) || viewer.access_refs.includes(`audience:${String(surface.audience)}`));
+  ]).filter(surface => declaredSurfaceOffered(surface, viewer.access_refs));
 }
 
 const looksRead = import('../../../../choose-and-publish-screen-looks/src/workspace/looks.json').then(module => module.default);

@@ -314,6 +314,11 @@ test('a hosted account reads its records and opens the owner module in a pane', 
     await page.goto(origin + '/?tray=' + key + '&tray=other');
     await page.getByText('This screen isn’t available in this workspace.').waitFor({timeout:8000});
     assert.equal(loads, 1);
+    unknown.screen.surface.required_access_refs = ['private:' + key];
+    await page.goto(origin + '/?tray=' + key + '&specimen=ice%20water&access_refs=private:' + key);
+    await page.getByText('This screen isn’t available in this workspace.').waitFor({timeout:8000});
+    assert.equal(loads, 1);
+    delete unknown.screen.surface.required_access_refs;
     granted = false;
     await page.goto(origin + '/?tray=' + key + '&specimen=ice%20water');
     await page.getByText('This screen isn’t available in this workspace.').waitFor({timeout:8000});
