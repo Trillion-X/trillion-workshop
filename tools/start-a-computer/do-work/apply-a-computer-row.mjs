@@ -708,9 +708,11 @@ export function sqlRowStore(sql) {
       const [now] = objectsOf(await sql(`update computer set address = $2, os = $3, arch = $4, libc = $5, what_this_is = $6, runs = $7
         where name = $1 and address is not distinct from $8 and os is not distinct from $9 and arch is not distinct from $10
         and libc is not distinct from $11 and what_this_is is not distinct from $12 and runs::text = $13 and xmin::text = $14
-        returning address, os, arch, libc, what_this_is, runs::text as runs, xmin::text as version`, [name, ...next, ...was]));
+        returning address, os, arch, libc, what_this_is, runs::text = $7::json::text as runs_equal, xmin::text as version`, [name, ...next, ...was]));
       if (!now) throw new Error(`the ${name} row changed since it was read; read it again and redo the edit`);
-      const read_back_equal = isDeepStrictEqual(valuesOf(now), next);
+      // Compare the exact JSON text in Postgres. Returning a second copy of a
+      // multi-megabyte deployment over a slow connection can time out the write.
+      const read_back_equal = now.runs_equal === true && isDeepStrictEqual(valuesOf({ ...now, runs: next[5] }), next);
       if (read_back_equal) readAs.set(name, [...next, now.version]);
       return { read_back_equal };
     },

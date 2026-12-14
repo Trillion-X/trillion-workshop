@@ -697,6 +697,7 @@ test('a link target may name {home}, this computer\'s home, as the folder may', 
 test('the row store writes only a row still as it was read, and answers what the database holds', async () => {
   const stored = row(), calls = [];
   let version = 41;
+  let sameRuns = true;
   const fields = ['address', 'os', 'arch', 'libc', 'what_this_is', 'runs', 'version'];
   const current = () => [stored.address, stored.os, stored.arch, null, stored._what, JSON.stringify(stored.runs), String(version)];
   const sql = async (statement, params) => {
@@ -704,7 +705,8 @@ test('the row store writes only a row still as it was read, and answers what the
     if (statement.startsWith('select')) return { columns: ['name', ...fields, 'site'], rows: [['example-box', ...current(), null]] };
     assert.match(statement, /xmin::text = \$14/);
     if (!params.slice(7).every((value, i) => value === current()[i])) return { columns: fields, rows: [] };
-    return { columns: fields, rows: [[...params.slice(1, 7), String(++version)]] };
+    assert.ok(statement.includes('runs::text = $7::json::text as runs_equal'));
+    return { columns: [...fields.slice(0, 5), 'runs_equal', 'version'], rows: [[...params.slice(1, 6), sameRuns, String(++version)]] };
   };
   const store = sqlRowStore(sql);
   const { computer, rowVersion } = await store.read('example-box');
@@ -718,6 +720,9 @@ test('the row store writes only a row still as it was read, and answers what the
   stored.address = '192.0.2.8';
   await assert.rejects(store.write('example-box', computer), /changed since it was read/);
   assert.deepEqual(calls, ['select', 'update', 'update', 'update', 'select', 'update']);
+  sameRuns = false;
+  await store.read('example-box');
+  assert.deepEqual(await store.write('example-box', computer), { read_back_equal: false });
 });
 
 test('a run folder is named by its real path, so a program unpacked in it sees its argv equal to its own module path', () => {
