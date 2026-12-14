@@ -205,6 +205,7 @@ test('Caddy sends the query only to the signed-in page or program', { skip: spaw
   });
   const received = [];
   const upstream = await listen((request, response) => {
+    if (request.url.startsWith('/private/media/')) assert.equal(request.headers.cookie, undefined);
     if (request.url !== '/readyz') received.push([request.method, request.url, request.headers.authorization]);
     response.writeHead(200).end();
   });
@@ -214,7 +215,7 @@ test('Caddy sends the query only to the signed-in page or program', { skip: spaw
   await new Promise(resolve => free.close(resolve));
   const site = {
     ...signedIn, door_host: door, signed_in_pass_door: authDoor,
-    signed_in_program_origin: 'http://' + upstream,
+    signed_in_program_origin: 'http://' + upstream, signed_in_program_prefix: '/private/media',
     pools: { ...signedIn.pools, engine: { ...signedIn.pools.engine, listen: [upstream] } },
   };
   const rendered = (await siteFile(site)).text;
@@ -245,7 +246,7 @@ test('Caddy sends the query only to the signed-in page or program', { skip: spaw
   assert.deepEqual(received, [
     ['GET', guide, 'Bearer test-pass'],
     ['HEAD', guide, 'Bearer test-pass'],
-    ['POST', '/edit?id=one', 'Bearer test-pass'],
+    ['POST', '/private/media/edit?id=one', 'Bearer test-pass'],
   ]);
 });
 
