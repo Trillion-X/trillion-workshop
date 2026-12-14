@@ -21,6 +21,22 @@ const ENGINE = 'tools/keep-an-engine-on-a-computer/caddy-route-engine.caddy';
 const filesOf = async (site, pages = PAGES) => (await prepare({ unit: 'caddy.service', user: 'caddy', site }, { pages })).unit.files;
 const siteFile = async (site, pages) => (await filesOf(site, pages))[0];
 
+test('an account workspace replaces the home redirect and still serves the sign-in routes', async () => {
+  const route = 'tools/better-auth-official/on-a-computer/caddy-route-account-workspace.caddy';
+  const site = { ...single, workspace_root: '/var/lib/example-workspace', workspace_assets: ['/app.js', '/app.css'],
+    routes: single.routes.map(path => path.endsWith('-home.caddy') ? route : path) };
+  const { text } = await siteFile(site);
+  assert.ok(text.includes('redir @account_entry /?screen=account 302'));
+  assert.ok(text.includes('path /account /account/ /accounts /accounts/'));
+  assert.ok(text.includes('@workspace_assets path /app.js /app.css'));
+  assert.ok(text.includes('handle /api/auth/*'));
+  assert.ok(!text.includes('redir * /workspace'));
+  if (spawnSync('caddy', ['version']).status === 0) {
+    const result = spawnSync('caddy', ['adapt', '--config', '-', '--adapter', 'caddyfile'], { input: text, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+  }
+});
+
 const BLOCK = readFileSync(new URL('../sites/one-block-per-name.caddy', import.meta.url), 'utf8').trimEnd();
 const REFUSE = readFileSync(new URL('../sites/refuse-other-hosts.caddy', import.meta.url), 'utf8').trimEnd();
 const names = { site_hosts: ['place.example.test', 'www.example.test'], port: 7199 };

@@ -51,8 +51,8 @@ async function readSessions(): Promise<AccountGuideInput['sessions']> {
 async function loadAccount(): Promise<Read | null> {
   const session = await read<Session>('/get-session');
   if (!session) return null;
-  const [passkeys, accounts, sessions] = await Promise.all([read<Passkey[]>('/passkey/list-user-passkeys'), read<SignInAccount[]>('/list-accounts'), readSessions()]);
-  return { user: session.user, accounts, passkeys, sessions, currentToken: session.session?.token ?? null };
+  const [passkeys, accounts, sessions, listed] = await Promise.all([read<Passkey[]>('/passkey/list-user-passkeys'), read<SignInAccount[]>('/list-accounts'), readSessions(), read<{ apiKeys: Passkey[] }>('/api-key/list').catch(() => null)]);
+  return { user: session.user, accounts, passkeys, sessions, keys: listed?.apiKeys ?? null, currentToken: session.session?.token ?? null };
 }
 
 async function post(path: string, body: Record<string, unknown>, confirmedAccount?: string): Promise<{ ok: boolean; status: number; code?: string; id?: string }> {
@@ -63,13 +63,14 @@ async function post(path: string, body: Record<string, unknown>, confirmedAccoun
 
 /** Which sign-in route each kind of action goes to, with the body it sends there. */
 const ROUTES: Record<string, (body: Record<string, unknown>, values: GuideValues) => [string, Record<string, unknown>]> = {
+  [ACCOUNT_ACTIONS.turnOffKey]: body => ['/api-key/delete', { keyId: body.keyId }],
   [ACCOUNT_ACTIONS.signOut]: () => ['/sign-out', {}],
   [ACCOUNT_ACTIONS.removePasskey]: body => ['/passkey/delete-passkey', { id: body.id }],
   [ACCOUNT_ACTIONS.endSession]: body => ['/revoke-session', { token: body.token }],
   [ACCOUNT_ACTIONS.endOtherSessions]: () => ['/revoke-other-sessions', {}],
   [ACCOUNT_ACTIONS.deleteAccount]: (_body, values) => ['/delete-user', typeof values.password === 'string' && values.password ? { password: values.password } : {}],
 };
-const SECTION_OF: Record<string, string> = { [ACCOUNT_ACTIONS.signOut]: 'profile', [ACCOUNT_ACTIONS.removePasskey]: 'passkeys', [ACCOUNT_ACTIONS.endSession]: 'sessions', [ACCOUNT_ACTIONS.endOtherSessions]: 'sessions', [ACCOUNT_ACTIONS.deleteAccount]: 'delete' };
+const SECTION_OF: Record<string, string> = { [ACCOUNT_ACTIONS.turnOffKey]: 'keys', [ACCOUNT_ACTIONS.signOut]: 'profile', [ACCOUNT_ACTIONS.removePasskey]: 'passkeys', [ACCOUNT_ACTIONS.endSession]: 'sessions', [ACCOUNT_ACTIONS.endOtherSessions]: 'sessions', [ACCOUNT_ACTIONS.deleteAccount]: 'delete' };
 
 function AccountScreen() {
   const [state, setState] = React.useState<State>({ status: 'loading' });
@@ -86,7 +87,11 @@ function AccountScreen() {
     const route = ROUTES[kind];
     if (!route) return;
     const deleting = kind === ACCOUNT_ACTIONS.deleteAccount;
-    if (deleting && action.send?.with_fields && !values.password) { setProblem({ section: 'delete', text: words.account_password_needed }); return; }
+    if (deleting && (state.status !== 'ready' || String(values.confirm_email ?? '').trim() !== state.read.user.email)) {
+      setProblem({ section: 'delete', text: words.account_email_mismatch });
+      throw new Error(words.account_email_mismatch);
+    }
+    if (deleting && state.status === 'ready' && state.read.accounts.some(a => a.providerId === 'credential') && !values.password) { setProblem({ section: 'delete', text: words.account_password_needed }); return; }
     const [path, body] = route(action.send?.body ?? {}, values);
     const confirmed = deleting && state.status === 'ready' ? state.read.user.id : undefined;
     if (deleting && !confirmed) throw new Error(words.account_delete_failed);
