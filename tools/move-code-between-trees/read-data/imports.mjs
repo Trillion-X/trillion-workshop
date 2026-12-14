@@ -165,7 +165,10 @@ function conditionalEdge(node, key) {
       (key === 'consequent' || key === 'alternate')) ||
     (node.type === 'LogicalExpression' && key === 'right') ||
     (node.type === 'AssignmentExpression' && ['&&=', '||=', '??='].includes(node.operator) && key === 'right') ||
-    (node.type === 'SwitchCase' && key === 'consequent') ||
+    // A prior matching case skips later case expressions; a break in a do-while
+    // body can skip its condition. Preserve those references for actual execution.
+    (node.type === 'SwitchCase' && (key === 'test' || key === 'consequent')) ||
+    (node.type === 'DoWhileStatement' && key === 'test') ||
     // A caught failure may be the intended fallback (including a missing executable).
     // Eager admission would prevent the source from ever entering that handler.
     (node.type === 'TryStatement' && key === 'block' && node.handler != null) ||
