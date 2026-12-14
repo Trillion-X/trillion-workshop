@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "recipe": "workflow:make-one-piece-edit",
+  "source_key": "review_accept_uses_kept_project_thing",
+  "why": "Native V36 review#accept receipt 1f:6c8ca4377d6fe1957ba38d81cec263813fd6d028ef035acde7763d1574e9a23a refused because the concatenated project_folder:thing:ethos:piece:effortless-forehands-series-part-1 does not own the version. The existing edit#keep receipt 1f:97855e4efbc0d763790776d5868304b44b22201ba8dbbc56aa158de605bd31d6 has the actual verified project_folder:effortless-forehands-series-part-1. Bind the canonical project id from the existing keeper output, not a reconstructed input id. The branch tool still verifies version ownership. Missing keeper output must fail rather than invent a project id. Preserve the existing review gate and frozen acceptance rules. Do not apply or replay acceptance for V36 or start downstream effects on the strength of this correction; authentic review, current evidence and owner release are still required.",
+  "steps": [
+    {
+      "step": "review#accept",
+      "original_step_sha256": "2bd7024f4e71f40c5789522e91a29c9fca4ff8aef5ae2dfa7046a840b6ad67ce",
+      "corrected_step_sha256": "e11597dd6f15cfb7a0ebef6117308f9fa1f79c1727607bb825efbab43b390750",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "thing"
+          ],
+          "value_before": {
+            "$kind": "binding",
+            "resolve_nested_bindings": true,
+            "select": {
+              "from": "literal",
+              "value": null
+            },
+            "transform": [
+              {
+                "args": {
+                  "values": [
+                    "project_folder:",
+                    {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "input",
+                        "path": "piece_id"
+                      }
+                    }
+                  ]
+                },
+                "op": "op:core.concat"
+              }
+            ]
+          },
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "steps",
+              "key": "edit#keep",
+              "path": "output.piece"
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "value_before": "When the person the run acts for passed a version in their own words at review (a passing review with said, read back by the review gate), mark that version accepted on the piece's one history: tool:merge-changes-from-branches {op: branch, database, thing: project_folder:PIECE_ID, from: that version id, names: [release/accepted/ and the 8 hex after 1f: of that id]}, the same mark workflow:make-one-piece-of-content-from-audience-to-publish makes at its accept step. ref_rule:*:release-accepted-is-frozen lets nobody move it afterwards; an answer refused because the ref already exists means that version was accepted before. The mark is the seed of everything after the edit: its statements row reaches the pursuit's row_changes and every workflow row whose fires_when matches a release/accepted ref made starts its own run (Brian, Dec 10 2026: one seed \"is supposed to go down many branches and leaves ... automatically triggered ... no one is triggering these things manually\").",
+          "value_after": "When the person the run acts for passed a version in their own words at review (a passing review with said, read back by the review gate), mark that version accepted on the piece's one history: tool:merge-changes-from-branches {op: branch, database, thing: the canonical project folder id returned by edit#keep (never construct it from the piece id), from: that version id, names: [release/accepted/ and the 8 hex after 1f: of that id]}, the same mark workflow:make-one-piece-of-content-from-audience-to-publish makes at its accept step. ref_rule:*:release-accepted-is-frozen lets nobody move it afterwards; an answer refused because the ref already exists means that version was accepted before. The mark is the seed of everything after the edit: its statements row reaches the pursuit's row_changes and every workflow row whose fires_when matches a release/accepted ref made starts its own run (Brian, Dec 10 2026: one seed \"is supposed to go down many branches and leaves ... automatically triggered ... no one is triggering these things manually\")."
+        }
+      ]
+    }
+  ]
+}

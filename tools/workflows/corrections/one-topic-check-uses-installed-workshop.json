@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "recipe": "workflow:make-one-piece-of-content-from-audience-to-publish",
+  "source_key": "one_topic_check_uses_installed_workshop",
+  "why": "Existing program-step router finding (December 11, 2026) refuses executable paths under the retired .trillion/places tree. The deterministic stdin-only checks use the current workflow host's existing WF_WORKSHOP_PLACE shell route. Require that environment variable; preserve all inputs, output schemas, decisions and edges. This correction does not change a database reader, grant, active run snapshot or publication effect. Apply through the existing workflow owner after native tests.",
+  "steps": [
+    {
+      "step": "script#one-topic",
+      "original_step_sha256": "0e50d4f5662eed2f858e8c453e79d6647ce2d97fe953ac482135ebd6b4aeacce",
+      "corrected_step_sha256": "166bce11af19d7bbf63096737a823f30a837cb5cd29b0cbf623fd5950419c0c4",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "name"
+          ],
+          "value_before": "python3",
+          "value_after": "sh"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "argv"
+          ],
+          "value_before": [
+            "-I",
+            "/Users/brianakhtar/.trillion/places/trillion-workshop/tools/check-a-script-teaches-one-topic/do-work/check_a_script_teaches_one_topic.py"
+          ],
+          "value_after": [
+            "-c",
+            "exec python3 -I \"${WF_WORKSHOP_PLACE:?WF_WORKSHOP_PLACE is required}/tools/check-a-script-teaches-one-topic/do-work/check_a_script_teaches_one_topic.py\""
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "name"
+          ],
+          "value_before": "python3",
+          "value_after": "sh"
+        }
+      ]
+    }
+  ]
+}
