@@ -6,7 +6,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { offeredRows, offeredScreens } from '../src/workspace/offered-screens.mjs';
+import { offeredRows, offeredScreens, offeredScreenModules } from '../src/workspace/offered-screens.mjs';
 import { surfaceOfScreenTool } from '../src/workspace/screens.mjs';
 
 test('a module can open independently without registering a workspace placement', t => {
@@ -73,4 +73,23 @@ test('a screen a tool declares in shared parts, with its own spec, is offered; a
   assert.ok(offeredScreens(root).surfaces.some(surface => surface.id === 'tool:synthetic-board'));
   const bare = parts('tool:synthetic-bare'); delete bare.screen.spec;
   assert.throws(() => offeredRows(workshop(t, { 'synthetic-tool': { offers: [bare] } })), /with no spec of its own/);
+});
+
+test('a compiled module belongs to its declaring tool and needs its declared addresses', t => {
+  const item = row('tool:example');
+  item.screen.module.requires = ['/required'];
+  const root = workshop(t, { synthetic: {offers:[item]} });
+  writeFileSync(join(root, 'tools/synthetic/show.tsx'), 'export function mount() {}');
+  const absent = offeredScreenModules(root, () => false);
+  assert.equal(absent.modules.size, 0);
+  assert.deepEqual(absent.surfaces, []);
+  assert.deepEqual(absent.rows, []);
+  const available = offeredScreenModules(root, address => address === '/required');
+  assert.match(available.modules.get(item.id), /synthetic\/show\.tsx$/);
+  assert.equal(available.surfaces[0].id, item.id);
+  const foreign = workshop(t, { another: {offers:[item]} });
+  assert.throws(() => offeredScreenModules(foreign), /not offered by its owner/);
+  item.screen.module.entry = '../synthetic/../other/part.json';
+  const escape = workshop(t, { synthetic: {offers:[item]}, other:{} });
+  assert.throws(() => offeredScreenModules(escape), /leaves its owner/);
 });

@@ -18,7 +18,7 @@
 //      screen is drawn from a tool's description, input_schema or field kinds.
 //   2. An id is offered once: a row repeating a screen's id, or two tools offering the same id, is refused, never shadowed.
 //   3. Node reads the Workshop folder this file sits in (tools/*/part.json); the page bundle never imports this file.
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { realpathSync, existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import screens, { SCREEN_TOOL_ROWS, surfaceOfScreenTool } from './screens.mjs';
@@ -52,15 +52,35 @@ export function offeredRows(root = WORKSHOP) {
 }
 
 /** The workspace's screens and settings with every offered screen added. */
-export function offeredScreens(root = WORKSHOP) {
+export function offeredScreens(root = WORKSHOP, rows = offeredRows(root)) {
   const held = new Set(SCREEN_TOOL_ROWS.map(row => surfaceOfScreenTool(row).id));
-  const offered = offeredRows(root).filter(row => row.screen?.surface && typeof row.screen.surface === 'object').map(({ offeredBy, ...row }) => {
+  const offered = rows.filter(row => row.screen?.surface && typeof row.screen.surface === 'object').map(({ offeredBy, ...row }) => {
     const surface = surfaceOfScreenTool(row);
     if (held.has(surface.id)) throw new Error(`${surface.id} in tools/${offeredBy}/part.json is already a screen row.`);
     held.add(surface.id);
     return surface;
   });
   return { ...screens, surfaces: [...screens.surfaces, ...offered] };
+}
+
+/** Build-time module references are derived exclusively from the declaring tools.
+ * A second offer can share a module another owner has already offered. */
+export function offeredScreenModules(root = WORKSHOP, supports = () => true) {
+  const all = offeredRows(root);
+  const rows = all.filter(row => (row.screen.module?.requires ?? []).every(supports));
+  const modules = new Map();
+  const tools = realpathSync(join(root, 'tools'));
+  for (const row of rows) {
+    const spec = row.screen.module;
+    if (row.screen.kind !== 'module' || !spec?.package || !spec?.entry) continue;
+    if (!rows.some(owner => owner.offeredBy === spec.package && owner.screen.module?.package === spec.package
+        && owner.screen.module.entry === spec.entry)) throw Error('Module is not offered by its owner: ' + row.id);
+    const folder = join(tools, spec.package);
+    const file = realpathSync(join(folder, spec.entry));
+    if (!file.startsWith(folder + '/')) throw Error('Module leaves its owner: ' + row.id);
+    modules.set(row.id, file);
+  }
+  return { rows, modules, surfaces: offeredScreens(root, rows).surfaces };
 }
 
 export default offeredScreens();

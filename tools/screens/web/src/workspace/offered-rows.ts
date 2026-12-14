@@ -9,9 +9,24 @@
 
 export type OfferedRow = { id: string; label?: string; description?: string; job?: string; screen?: { kind: string } & Record<string, unknown> };
 
-let given: OfferedRow[] = [];
+type ModuleLoader = () => Promise<any>;
+let given = new Map<string, OfferedRow>();
+let code = new Map<OfferedRow, ModuleLoader>();
 
 /** The rows the page offers; mounted once at its entry. */
-export function setOfferedRows(rows: OfferedRow[]): void { given = rows; }
+export function setOfferedRows(rows: OfferedRow[], modules: Record<string, ModuleLoader> = {}): void {
+  const next = new Map<string, OfferedRow>();
+  const loaders = new Map<OfferedRow, ModuleLoader>();
+  for (const row of rows) {
+    if (next.has(row.id)) throw Error('Duplicate screen offer ' + row.id);
+    next.set(row.id, row);
+    if (Object.hasOwn(modules, row.id)) loaders.set(row, modules[row.id]);
+  }
+  given = next;
+  code = loaders;
+}
 
-export function offeredRow(id: string): OfferedRow | undefined { return given.find(row => row.id === id); }
+/** Only the exact supplied row can request the module it shipped with. */
+export const offeredModule = (row: OfferedRow) => code.get(row);
+
+export function offeredRow(id: string): OfferedRow | undefined { return given.get(id); }

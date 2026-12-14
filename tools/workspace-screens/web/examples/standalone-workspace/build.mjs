@@ -25,9 +25,38 @@ const tools = resolve(here, '../../../..');
 const modules = join(root, 'tools/build-engine-modules-for-web-hosts/built-stored-bytes');
 
 
+async function accountOffers() {
+  const owners = [];
+  for (const folder of readdirSync(tools)) {
+    const path = join(tools, folder, 'part.json');
+    if (!existsSync(path)) continue;
+    const { roles, exports } = JSON.parse(readFileSync(path, 'utf8'));
+    if (roles?.['native-screens']) owners.push(join(tools, folder, exports[roles['native-screens']]));
+  }
+  if (owners.length !== 1) throw Error('Expected one native screen discovery owner');
+  const { offeredScreenModules } = await import(owners[0]);
+  const { noOwnerAddressesIn } = await import(join(web, 'scripts/no-owner-gate.mjs'));
+  const { rows, modules, surfaces } = offeredScreenModules(root, address => {
+    if (!noOwnerAddressesIn(address).length) return true;
+    console.warn('This door has no provider for a required address', address);
+    return false;
+  });
+  const imports = [...modules].map(([key, file]) => JSON.stringify(key) + ':()=>import(' + JSON.stringify(file) + ')');
+  return {
+    loader: 'js', resolveDir: root,
+    contents: [
+      'export const rows=' + JSON.stringify(rows),
+      'export const modules={' + imports.join(',') + '}',
+      'export default ' + JSON.stringify(surfaces),
+    ].join(';'),
+  };
+}
+
 const aliases = {
   name: 'standalone-workspace-aliases',
   setup(builder) {
+    builder.onResolve({ filter: /^offered-screen-rows$/ }, ({path}) => ({path, namespace: 'offers'}));
+    builder.onLoad({ filter: /.*/, namespace: 'offers' }, accountOffers);
     // An owned document imported as a tab shares its markup and ES module
     // with its standalone entry. Only local build inputs become code.
     builder.onLoad({ filter: /\/player\.html$/ }, ({path}) => {
@@ -71,6 +100,8 @@ export async function buildPage({ entry, out, html = join(here, 'index.html'), f
   const result = await build({
     absWorkingDir: here,
     entryPoints: { 'standalone-workspace': entry },
+    splitting: entry === join(web, 'src/workspace/account-workspace.ts'),
+    chunkNames: 'modules/[name]-[hash]',
     bundle: true, format: 'esm', platform: 'browser', target: 'es2022', jsx: 'automatic', minify: true,
     outdir: out, entryNames: '[name]', assetNames: '[name]-[hash]', metafile: true, logLevel: 'warning', legalComments: 'none',
     define: { 'process.env.NODE_ENV': '"production"' },
@@ -111,10 +142,18 @@ export async function buildPage({ entry, out, html = join(here, 'index.html'), f
 
 }
 
-// Hosts supply their own entry and document. Build with the same owners and
-// stylesheet as the records tests, without installing a second web shell.
+// A hosted account supplies no executable entry, offers, records or replacement document.
+export async function buildAccountPage(out) {
+  await buildPage({ entry: join(web, 'src/workspace/account-workspace.ts'), out });
+  writeFileSync(join(out, 'index.html'), `<!doctype html>
+<html lang="en" data-theme="paper" data-account-session="/api/auth/get-session?disableCookieCache=true" data-sign-in="/sign-in">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Workspace</title><link rel="stylesheet" href="/standalone-workspace.css"></head>
+<body><p id="loading" role="status">Opening workspace…</p>
+<script type="module" src="/standalone-workspace.js"></script></body></html>`);
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const [entry, html, out] = process.argv.slice(2);
-  if (!entry || !html || !out) throw Error('Expected entry, HTML document and output folder');
-  await buildPage({ entry: resolve(entry), html: resolve(html), out: resolve(out) });
+  if (process.argv.length !== 3) throw Error('Expected only the output folder for the account workspace');
+  await buildAccountPage(resolve(process.argv[2]));
 }

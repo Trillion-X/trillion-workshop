@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { launchChromium } from '../test-helpers/chromium.mjs';
 import { join } from 'node:path';
-import { existsSync } from 'node:fs';
+import { mkdtempSync, rmSync, existsSync } from 'node:fs';
 const { HOST_BUILD: out, HOST_TABS: tabs } = process.env;
 test('owned screens open in arrangement tabs and restore query selection', {skip:!out || !tabs}, async t=>{
   const audio=process.env.PROMPT_AUDIO;
@@ -150,4 +150,76 @@ test('hosted sign-in renders the Screen Look display face', {skip:!process.env.S
   console.log(fonts);
   if(out)await page.screenshot({path:join(out,'signin.png')});
   assert.ok(fonts.some(f=>f.isCustomFont && /Recoleta/i.test(f.familyName) && f.glyphCount>0));
+});
+
+test('a hosted account reads its records and opens the owner module in a pane', async t => {
+  const build = process.env.ACCOUNT_BUILD || mkdtempSync(join(import.meta.dirname, '.account-test-'));
+  if (!process.env.ACCOUNT_BUILD) {
+    t.after(() => rmSync(build, {recursive:true, force:true}));
+    const { buildAccountPage } = await import('../tools/workspace-screens/web/examples/standalone-workspace/build.mjs');
+    await buildAccountPage(build);
+  }
+  const browser = await launchChromium({headless:true});
+  t.after(() => browser.close());
+  const page = await browser.newPage({viewport:{width:390,height:844}});
+  const calls = [], errors = [];
+  let granted = true, loads = 0;
+  const key = crypto.randomUUID();
+  const unknown = { id: 'tool:' + key, label: 'Specimens', screen: {
+    kind: 'module', icon: 'Box', module: {bundle:key, file:'read.mjs'},
+    surface:{ id:key, surface_id:key, route_paths:['/?tray=' + key],
+      route_query_on_path:{specimen:'choice'}, surface_input:{mode:'view'} }
+  } };
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text().slice(0,200)); });
+  await page.route('**/*', route => {
+    const request = route.request();
+    const { pathname } = new URL(request.url());
+    if (pathname.startsWith('/api/auth/')) return route.fulfill({json:pathname.endsWith('get-session')
+      ? {user:{id:'test',name:'Sample Account',email:'test@example.com',emailVerified:true}} : []});
+    if (pathname === '/workshop/modules/' + key + '/read.mjs') {
+      loads++;
+      return route.fulfill({
+      contentType:'text/javascript', body:`export function mount(element,{surfaceInput:input}) {
+        element.textContent = input.mode + ' ' + input.choice;
+        return () => element.replaceChildren();
+      }`
+      });
+    }
+    if (pathname === '/mcp') {
+      const {id,params:{arguments:call}} = request.postDataJSON();
+      calls.push(call);
+      const structuredContent = call.method === 'tools:list'
+        ? granted && call.input.tool === unknown.id ? unknown : call.input.after ? {tools:granted ? [unknown] : []} : {tools:[], next:'another'}
+        : call.method === 'secrets:names' ? {names:[]} :
+        {tool:call.input.tool, exit_code:0, result:{rows:[]}};
+      return route.fulfill({json:{jsonrpc:'2.0',id,result:{structuredContent}}});
+    }
+    const file = join(build, pathname === '/' ? 'index.html' : pathname);
+    if (existsSync(file)) return route.fulfill({path:file});
+    errors.push(pathname);
+    return route.fulfill({status:404, body:''});
+  });
+  await page.goto('https://workspace.example/?screen=account');
+  try {
+    await page.getByText('Sample Account',{exact:false}).first().waitFor({timeout:8000});
+    await page.goto('https://workspace.example/?tray=' + key + '&specimen=ice%20water&mode=edit');
+    await page.getByText('view ice water',{exact:true}).first().waitFor({timeout:8000});
+    assert.ok(calls.some(call => call.method === 'tools:list' && call.input.after === 'another'));
+    assert.equal(loads, 1);
+    await page.goto('https://workspace.example/?tray=' + key + '&tray=other');
+    await page.getByText('This screen isn’t available in this workspace.').waitFor({timeout:8000});
+    assert.equal(loads, 1);
+    granted = false;
+    await page.goto('https://workspace.example/?tray=' + key + '&specimen=ice%20water');
+    await page.getByText('This screen isn’t available in this workspace.').waitFor({timeout:8000});
+    assert.equal(loads, 1);
+    assert.equal(await page.getByText('view ice water',{exact:true}).count(), 0);
+    assert.ok(calls.some(call => call.method === 'secrets:names'));
+    assert.ok(calls.some(call => call.input?.input?.sql?.includes('workspace_records')));
+    assert.deepEqual(errors,[]);
+  } catch (error) {
+    console.error(errors.slice(0,4), calls.slice(0,5).map(call=>call.method), (await page.locator('body').innerText()).slice(0,400));
+    throw error;
+  }
 });

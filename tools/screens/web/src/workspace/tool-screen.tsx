@@ -41,7 +41,7 @@ import { moduleSurfaceScopeKey } from '../../../../ui/show/isolated-module-surfa
 import { onKeptAnswerReplaced, readWithKeptAnswers } from '../../../../ui/show/request/kept-answers';
 import { moduleAddress, screenModuleSpecifier } from './screen-module-address.mjs';
 import { SCREEN_TOOL_ROWS } from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
-import { offeredRow } from './offered-rows';
+import { offeredModule, offeredRow } from './offered-rows';
 
 // This loader reads full descriptors through the existing screen-inputs projection. Every screen row is its own tool's
 // (part.json `offers`), so the page holds none here; a tool's own screen opens through that tool's descriptor.
@@ -231,6 +231,8 @@ const moduleScreen: Show = (element, tool, screen, props) => {
   const address = spec.bundle && spec.file ? moduleAddress(spec.bundle, spec.file)
     : spec.package && spec.entry ? screenModuleSpecifier({ package: spec.package, entry: spec.entry }) : '';
   if (!address) return unavailable(element);
+  const compiled = offeredModule(tool);
+  const loadModule = compiled ?? (() => import(address));
   if (screen.resource_binding) {
     // Try again opens this pane's renderer again; the one it replaces is closed first.
     let closeRenderer: () => void = letGo(element);
@@ -239,7 +241,7 @@ const moduleScreen: Show = (element, tool, screen, props) => {
       mountScreenState(element, { status: 'loading', label: `Opening ${nameOf(tool, screen)}`, layout: 'rows' });
       closeRenderer = mountAddressedRenderer({ element: slotOf(element, 'screen'), binding: screen.resource_binding!, props,
         host: resourcePresentationHost(nativeResourcePresentationHost({ readJson })),
-        resolveRenderer: () => loadCode(() => import(address), module => module),
+        resolveRenderer: () => loadCode(loadModule, module => module),
         beforeMount: () => releaseScreenState(element),
         onError: (error: unknown) => mountScreenState(element, failedState(error, start, `${nameOf(tool, screen)} could not open`)),
       });
@@ -256,7 +258,7 @@ const moduleScreen: Show = (element, tool, screen, props) => {
   let latestProps = withScreenInput(props);
   // A module named by its spec that the page's import map does not hold was left out of this page's build (its code
   // did not build, scripts/screen-modules.mjs): it is said as not in this version, never as the browser's own words.
-  if (!spec.bundle && !inImportMap(address)) {
+  if (!compiled && !spec.bundle && !inImportMap(address)) {
     mountScreenState(element, failedState(Object.assign(new Error(failureWords.absent), { status: 404, absent: true }), () => location.reload(), `${nameOf(tool, screen)} could not open`));
     return () => { gone = true; unmount(); };
   }
@@ -264,7 +266,7 @@ const moduleScreen: Show = (element, tool, screen, props) => {
   // again opens it here again: the page and the other panes are not reloaded.
   const open = () => {
     mountScreenState(element, { status: 'loading', label: `Opening ${nameOf(tool, screen)}`, layout: 'rows' });
-    loadCode(() => import(address), (loaded: { mount?: Mount }) => loaded).then(
+    loadCode(loadModule, (loaded: { mount?: Mount }) => loaded).then(
       loaded => {
         if (gone) return;
         if (typeof loaded.mount !== 'function') { unmount = unavailable(element); return; }

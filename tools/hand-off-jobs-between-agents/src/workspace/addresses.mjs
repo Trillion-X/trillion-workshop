@@ -36,7 +36,7 @@ export function screenAt(rows, pathname, search = '') {
     const split = address.indexOf('?');
     if (split < 0 || address.slice(0, split) !== path) return [];
     const required = [...new URLSearchParams(address.slice(split))];
-    return required.length && required.every(([field, value]) => query.get(field) === value)
+    return required.length && required.every(([field, value]) => query.getAll(field).length === 1 && query.get(field) === value)
       ? [{ row, specificity: required.length }] : [];
   })).sort((a, b) => b.specificity - a.specificity)[0];
   if (qualified) return { row: qualified.row, input: null };
