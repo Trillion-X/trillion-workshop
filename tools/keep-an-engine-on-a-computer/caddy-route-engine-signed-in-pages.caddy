@@ -1,3 +1,18 @@
+	# Only an explicit same-origin browser call from the page uses the existing
+	# sign-in service. Ordinary MCP clients continue to supply their own pass.
+	@page_operation {
+		method POST
+		path /mcp
+		header X-Account-Page 1
+		header Content-Type application/json
+		header !Authorization
+		header Sec-Fetch-Site same-origin
+		expression `{http.request.header.Origin} == {http.request.scheme} + "://" + {http.request.hostport}`
+	}
+	forward_auth @page_operation {signed_in_pass_door} {
+		uri {signed_in_pass_path}?
+		copy_headers Authorization
+	}
 	# A page a signed-in person opens in a browser (engine_signed_in_paths: /pages/tool:<id>/<file> and the files it loads) is
 	# answered by the engine, which reads it through the person's own computer (trillion-x src/calls.rs page_routes). The browser
 	# holds only its session cookie, so the sign-in's own loopback listener (signed_in_pass_door, at signed_in_pass_path:

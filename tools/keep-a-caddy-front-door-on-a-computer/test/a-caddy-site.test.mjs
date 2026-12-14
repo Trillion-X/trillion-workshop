@@ -214,7 +214,7 @@ test('Caddy sends the query only to the signed-in page or program', { skip: spaw
   const door = 'http://127.0.0.1:' + free.address().port;
   await new Promise(resolve => free.close(resolve));
   const site = {
-    ...signedIn, door_host: door, signed_in_pass_door: authDoor,
+    ...signedIn, engine_paths: ['/mcp'], door_host: door, signed_in_pass_door: authDoor,
     signed_in_program_origin: 'http://' + upstream, signed_in_program_prefix: '/private/media',
     pools: { ...signedIn.pools, engine: { ...signedIn.pools.engine, listen: [upstream] } },
   };
@@ -242,11 +242,22 @@ test('Caddy sends the query only to the signed-in page or program', { skip: spaw
   assert.equal((await fetch(door + guide, { headers: signedInHeaders })).status, 200);
   assert.equal((await fetch(door + guide, { method: 'HEAD', headers: signedInHeaders })).status, 200);
   assert.equal((await fetch(door + '/review/edit?id=one', { method: 'POST', headers: signedInHeaders })).status, 200);
-  assert.deepEqual(asked, Array.from({ length: 4 }, () => ['GET', '/session/pass']));
+  const call = headers => fetch(door + '/mcp', { method: 'POST', headers, body: '{}' });
+  const page = { origin: door, 'x-account-page': '1', 'sec-fetch-site': 'same-origin', 'content-type': 'application/json' };
+  assert.equal((await call(page)).status, 401);
+  assert.equal((await call({ ...page, ...signedInHeaders })).status, 200);
+  await call({ ...page, ...signedInHeaders, origin: 'https://elsewhere.example' });
+  await call({ ...page, ...signedInHeaders, authorization: 'Bearer independent' });
+  await call(signedInHeaders);
+  assert.deepEqual(asked, Array.from({ length: 6 }, () => ['GET', '/session/pass']));
   assert.deepEqual(received, [
     ['GET', guide, 'Bearer test-pass'],
     ['HEAD', guide, 'Bearer test-pass'],
     ['POST', '/private/media/edit?id=one', 'Bearer test-pass'],
+    ['POST', '/mcp', 'Bearer test-pass'],
+    ['POST', '/mcp', undefined],
+    ['POST', '/mcp', 'Bearer independent'],
+    ['POST', '/mcp', undefined],
   ]);
 });
 
