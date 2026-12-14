@@ -79,7 +79,7 @@ import pacing from '../../../../record-log/do-work/maintenance-pacing.json' with
 import { blake3 } from '@noble/hashes/blake3.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { storeSums, lanesFrom, bucketOf, textHash, BUCKETS } from '../../../../record-log/do-work/record-digest.mjs';
-import { stateOf, stateFrom, merge, keptFrom, stampAfter, tieByContent, envelopeOfKept, sameKept } from '../../../../record-log/do-work/record-stamps.mjs';
+import { isSharedBaseline, stateOf, stateFrom, merge, keptFrom, stampAfter, tieByContent, envelopeOfKept, sameKept } from '../../../../record-log/do-work/record-stamps.mjs';
 import { recordModel, declarationIndexesOf, partsOf, setsOf, refusalOf, undeclaredOf, factsOf, valueKindOf, ModelRefused, ModelUndeclared } from '../../../../record-log/do-work/record-model.mjs';
 import { recordTables } from './record-tables.mjs';
 import { erasableKeys, erasureQueue, seal, open as openSealed, isSealed, keyIdOf, SEALED_MARK } from '../../../../record-log/do-work/erasable.mjs';
@@ -3349,7 +3349,9 @@ export function recordLogStore(host, { transaction = fn => fn(), readiness: host
   function mergeFrom(envelope, conflicts) {
     envelope = shareEnvelope(envelope);
     const held = keptOrRemoved(envelope.id);
-    const after = keptFrom(merge(stateOf(held), stateFrom(envelope, envelope.at), tieByContent));
+    const local = stateOf(held);
+    const incoming = stateFrom(envelope, envelope.at);
+    const after = keptFrom(merge(local, incoming, tieByContent));
     const here = held && held.type !== null ? held : null;
     const type = here?.type ?? envelope.type ?? null;
     // The later of the two writes that met: every copy that meets the same two stamps the versions it keeps apart alike.
@@ -3364,6 +3366,7 @@ export function recordLogStore(host, { transaction = fn => fn(), readiness: host
           const prior = envelope.prior?.type === now.type ? envelope.prior.value : {};
           for (const field of new Set([...Object.keys(now.value), ...Object.keys(there.value)])) {
             if (same(now.value[field], there.value[field]) || same(now.value[field], prior[field])) continue;
+            if (isSharedBaseline(local, incoming, field)) continue;
             conflicts.push({ id: envelope.id, type, field, reason: 'changed_here', here: now.value[field] ?? null, there: there.value[field] ?? null, before: prior[field] ?? null, kept: same(kept?.value?.[field], there.value[field]) ? 'there' : 'here', at: met });
           }
         } else {

@@ -2,15 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { recordLogStore } from '../../keep-and-wake-ai-sessions-on-this-computer/parts/record-log/do-work/record-log-store.mjs';
+import { recordLogStore as publicStore } from '../do-work/record-log-store.mjs';
+import { isSharedBaseline, stateFrom } from '../do-work/record-stamps.mjs';
 import { answerSettle, settleWith } from '../do-work/record-sync.mjs';
 import { bucketOf } from '../do-work/record-digest.mjs';
 
-const host = () => {
+const host = (makeStore = recordLogStore) => {
   const db = new DatabaseSync(':memory:'), statements = new Map();
   const sql = { exec(query, ...params) { let stmt = statements.get(query); if (!stmt) statements.set(query, stmt = db.prepare(query)); const rows = stmt.all(...params); return { toArray: () => rows, [Symbol.iterator]: () => rows[Symbol.iterator]() }; } };
   let depth = 0;
   const transaction = fn => { if (depth) return fn(); depth++; db.exec('BEGIN'); try { const answer = fn(); db.exec('COMMIT'); return answer; } catch (error) { db.exec('ROLLBACK'); throw error; } finally { depth--; } };
-  return { store: recordLogStore(sql, { transaction }), close: () => db.close() };
+  return { store: makeStore(sql, { transaction }), close: () => db.close() };
 };
 const idsIn = (bucket, count) => { const ids = []; for (let n = 0; ids.length < count; n++) { const id = 'selected:' + n; if (bucketOf(id) === bucket) ids.push(id); } return ids; };
 function fixture() {
@@ -127,4 +129,39 @@ test('a stopped or repeated reply never acknowledges buffered history', async ()
     assert.ok(done.equal);
     assert.deepEqual(b.store.read('x'), { i: 4 });
   } finally { a.close(); b.close(); }
+});
+
+for (const [name, makeStore] of [['runtime', recordLogStore], ['public', publicStore]]) {
+  test(name + ' recognizes a replayed creation across full distinct pages and retains both real edits', async () => {
+    const a = host(makeStore), b = host(makeStore);
+    const sync = () => settleWith(a.store, request => answerSettle(b.store, request), { id: 'a' });
+    const write = (peer, text) => peer.store.write([{ id: 'shared', type: 'note', value: { text } }]);
+    try {
+      write(a, 'original');
+      assert.ok((await sync()).equal);
+      for (let i = 0; i < 210; i++) {
+        a.store.write([{ id: 'other-' + i, type: 'note', value: { i } }]);
+      }
+      write(a, 'left');
+      write(b, 'right');
+      // No saved cursor. The original is in the first full page, left in the next.
+      assert.ok((await sync()).equal);
+      for (const peer of [a,b]) {
+        assert.deepEqual(Object.values(peer.store.read('kept-apart:shared')).map(s => s.value).sort(), ['left','right']);
+        assert.equal(peer.store.read('other-209').i, 209);
+      }
+    } finally { a.close(); b.close(); }
+  });
+}
+
+test('common baseline requires matching whole stamps and only one edited side', () => {
+  const item = (at, floor, value = { x: 'a' }) => stateFrom({ at, floor, type: 'note', value }, at);
+  const initial = item('1', '1');
+  const edited = item('2', '1', { x: 'b', y: 'c' });
+  assert.equal(isSharedBaseline(initial, edited, 'x'), true);
+  assert.equal(isSharedBaseline(edited, initial, 'y'), true);
+  assert.equal(isSharedBaseline(initial, item('1', '1', { x: 'tie' }), 'x'), false);
+  assert.equal(isSharedBaseline(initial, item('2', '2'), 'x'), false);
+  assert.equal(isSharedBaseline(edited, item('3', '1'), 'x'), false);
+  assert.equal(isSharedBaseline(initial, item('2', '', {}), 'x'), false);
 });
