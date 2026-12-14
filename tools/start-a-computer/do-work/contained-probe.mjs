@@ -35,7 +35,10 @@ export function createProbe(start, { loadSource = openSource, beginProbe = start
     const source = await loadSource(start, { ...(dependencies && { dependencies }) }), tree = join(source.folder, 'renderer');
     await source.archive(start.renderer_commit, tree);
     if (closing || now() >= start.session_deadline_ms) throw refuse('The observation ended while its source was being prepared.');
-    starting = beginProbe({ tree, urls: input.urls, expectedResource: input.expected_resource, log: join(source.folder, 'probe.jsonl'), deadlineMs: 12000 });
+    // This internal metadata owner has a fixed observation policy; callers
+    // cannot add pacing fields to the immutable native session contract.
+    starting = beginProbe({ tree, urls: input.urls, expectedResource: input.expected_resource,
+      everyMs: 50, maxInFlight: 3, log: join(source.folder, 'probe.jsonl'), deadlineMs: 12000 });
     probe = await starting;
     if (closing) { if (!finished) { finished = true; await probe.stop().catch(() => {}); } throw refuse('The observation was cancelled during startup.'); }
     return { started: true, session_id: input.session_id, source_identity: start.source_identity, renderer_commit: start.renderer_commit };

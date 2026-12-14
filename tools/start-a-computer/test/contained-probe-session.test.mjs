@@ -29,6 +29,28 @@ const deferred = () => {
 };
 const measured = { sent: 5, ok: 5, failed: 0, retried: 0, resource_checked: 5 };
 
+test('the contained metadata owner keeps explicit fixed probe limits without caller-controlled settings', async () => {
+  const start = fixture();
+  let selected;
+  const probe = createProbe(start, { loadSource: source, beginProbe: async input => {
+    selected = input;
+    return { stop: async () => measured };
+  } });
+  try {
+    for (const extra of [{ every_ms: 1 }, { max_in_flight: 100 }]) {
+      await assert.rejects(probe.call(asked(start, 'start', { ...extra, call_id: `bad-${Object.keys(extra)[0]}` })), /Probe phase has unsupported fields/);
+      assert.equal(selected, undefined, 'an undeclared setting must not begin a probe');
+    }
+    assert.equal((await probe.call(asked(start, 'start'))).started, true);
+    assert.equal(selected.everyMs, 50);
+    assert.equal(selected.maxInFlight, 3);
+    assert.deepEqual(selected.urls, start.urls);
+    assert.equal(selected.expectedResource, start.expected_resource);
+    assert.equal(selected.deadlineMs, 12000);
+    assert.deepEqual(await probe.call(asked(start, 'stop')), measured);
+  } finally { await probe.close(); }
+});
+
 test('closing during probe startup refuses success and stops the eventual child exactly once', { timeout: 1000 }, async () => {
   const start = fixture(), entered = deferred(), starting = deferred();
   let stops = 0;

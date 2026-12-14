@@ -12,10 +12,16 @@ import { join } from 'node:path';
 import { createServer as createTcpServer } from 'node:net';
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
-import { askOnce, keptLog, parseArgs, summarize } from '../do-work/probe-while-applying.mjs';
+import { askOnce, keptLog, parseArgs, startProbeWindow, summarize } from '../do-work/probe-while-applying.mjs';
 
 const at = '2026-11-21T18:00:00.000Z';
 const settings = { slow_ms: 1000, lag_ms: 250 };
+
+test('the fixed program contract reads no URL, starts no timer and completes normally', () => {
+  const output = execFileSync(process.execPath, [new URL('../do-work/probe-while-applying.mjs', import.meta.url).pathname, '--contract'],
+    { encoding: 'utf8', timeout: 2000 });
+  assert.deepEqual(JSON.parse(output), { bounded_probe_protocol: 1 });
+});
 
 test('a slow request sent on time is the served computer\'s, and names its target', () => {
   const requests = [
@@ -55,12 +61,97 @@ test('a refused or unanswered request is a failure, kept with its target', () =>
 
 test('the arguments are flags then URLs, and a URL is required', () => {
   assert.deepEqual(parseArgs(['--every-ms', '25', '--log', '/x', 'https://a.example/']),
-    { every_ms: 25, slow_ms: 1000, lag_ms: 250, log: '/x', log_max_bytes: null, urls: ['https://a.example/'] });
+    { every_ms: 25, max_in_flight: 3, slow_ms: 1000, lag_ms: 250, log: '/x', log_max_bytes: null, urls: ['https://a.example/'] });
   assert.throws(() => parseArgs([]), /at least one URL/);
   assert.throws(() => parseArgs(['--slow-ms', '0', 'https://a.example/']), /above 0/);
   assert.equal(parseArgs(['--log', '/x', '--log-max-bytes', '4096', 'https://a.example/']).log_max_bytes, 4096);
   assert.throws(() => parseArgs(['--log-max-bytes', '4096', 'https://a.example/']), /needs --log/);
   assert.throws(() => parseArgs(['--log', '/x', '--log-max-bytes', '1.5', 'https://a.example/']), /whole number of bytes/);
+  assert.equal(parseArgs(['--max-in-flight', '2', 'https://a.example/']).max_in_flight, 2);
+  for (const bad of ['0', '-1', '1.5', 'Infinity', '9007199254740992']) {
+    assert.throws(() => parseArgs(['--max-in-flight', bad, 'https://a.example/']), /whole number of requests/);
+  }
+  assert.throws(() => parseArgs(['--every-ms', '2147483648', 'https://a.example/']), /fit a Node timer/);
+});
+
+// Drive the production dispatch callback with a deterministic clock; only its network answers are held by the test.
+// No HTTP load, real timer sleep or second scheduling implementation is involved.
+function heldWindow({ urls = ['https://a.example/', 'https://b.example/', 'https://c.example/'], max = 2, ask, keep } = {}) {
+  let tick, now = 0, cleared = false, intervalMs;
+  const calls = [], samples = [];
+  const window = startProbeWindow(parseArgs(['--every-ms', '50', '--max-in-flight', String(max), ...urls]), keep ?? (sample => samples.push(sample)), {
+    now: () => now,
+    interval: (callback, milliseconds) => { tick = callback; intervalMs = milliseconds; return 'the-owned-timer'; },
+    clear: timer => { assert.equal(timer, 'the-owned-timer'); cleared = true; },
+    ask: ask ?? ((url, _fetch, resource) => new Promise(resolve => { calls.push({ url, resource, resolve }); })),
+  });
+  return { window, calls, samples, advance: (milliseconds = 50) => { now += milliseconds; tick(); },
+    state: () => ({ cleared, intervalMs }) };
+}
+const complete = async (call, answer = { status: 200, ms: 10, answered_by: null }) => {
+  call.resolve(answer);
+  await Promise.resolve();
+};
+
+test('a pending response holds a global slot, skipped slots never queue, and stop drains only already dispatched requests', async () => {
+  const h = heldWindow();
+  assert.equal(h.state().intervalMs, 50);
+  for (let i = 0; i < 6; i++) h.advance();
+  assert.deepEqual(h.calls.map(call => call.url), ['https://a.example/', 'https://b.example/']);
+  await complete(h.calls[0]);
+  assert.equal(h.calls.length, 2, 'freeing capacity never launches a queued burst');
+  h.advance();
+  assert.equal(h.calls.length, 3, 'only the next scheduled slot may launch');
+  let ended = false;
+  h.window.done.then(() => { ended = true; });
+  const stopping = h.window.stop();
+  assert.equal(h.state().cleared, true);
+  h.advance(); h.advance();
+  assert.equal(h.calls.length, 3, 'stop admits no further requests');
+  await complete(h.calls[1]);
+  assert.equal(ended, false, 'the last response is still incomplete');
+  await complete(h.calls[2], { error: 'TimeoutError', ms: 5000 });
+  await stopping;
+  assert.deepEqual(await h.window.done, { every_ms: 50, max_in_flight: 2, one_per_origin: true, slots: 7, skipped: 4, most_in_flight: 2 });
+  assert.equal(h.samples.length, 3);
+  assert.equal(summarize(h.samples, settings, at, at).failed, 1, 'a bounded timeout remains a real failed sample');
+});
+
+test('one origin cannot overlap itself through another path or default-port spelling, while another origin progresses', async () => {
+  const h = heldWindow({ max: 3, urls: ['https://a.example/one', 'https://A.example:443/two', 'https://b.example/'] });
+  for (let i = 0; i < 4; i++) h.advance();
+  assert.deepEqual(h.calls.map(call => call.url), ['https://a.example/one', 'https://b.example/']);
+  await complete(h.calls[0]); await complete(h.calls[1]);
+  h.advance();
+  assert.equal(h.calls[2].url, 'https://A.example:443/two');
+  await complete(h.calls[2]);
+  await h.window.stop();
+  assert.deepEqual(await h.window.done, { every_ms: 50, max_in_flight: 3, one_per_origin: true, slots: 5, skipped: 2, most_in_flight: 2 });
+});
+
+test('a delayed clock makes one scheduled sample and reports its lag without catching up missed intervals', async () => {
+  const h = heldWindow();
+  h.advance();
+  h.advance(5000);
+  assert.equal(h.calls.length, 2, 'a late timer does not manufacture a hundred catch-up calls');
+  await complete(h.calls[0]); await complete(h.calls[1]);
+  await h.window.stop();
+  assert.deepEqual(h.samples.map(sample => sample.lag_ms), [0, 4950]);
+  assert.equal((await h.window.done).slots, 2);
+});
+
+test('a synchronous request refusal or failed sample log ends observation without a successful summary', async () => {
+  for (const where of ['request', 'log']) {
+    const error = new Error(`fixture ${where} failed`);
+    const h = heldWindow(where === 'request' ? { ask: () => { throw error; } } : { keep: () => { throw error; } });
+    const refused = assert.rejects(h.window.done, error);
+    h.advance();
+    if (where === 'log') await complete(h.calls[0]);
+    await refused;
+    assert.equal(h.state().cleared, true);
+    h.advance();
+    assert.equal(h.samples.length, 0);
+  }
 });
 
 test('a bounded log moves itself to FILE.1 before a line would take it past its bound, and keeps one older file at most', () => {
@@ -131,6 +222,10 @@ test('run through a linked path, the probe asks until SIGTERM and prints its sum
   assert.equal(summary.from, hostname(), 'the summary says which computer asked');
   assert.match(summary.connections, /kept open/);
   assert.equal(summary.redirects, 'not followed');
+  assert.equal(summary.authenticated, false, 'a public response never proves authenticated application access');
+  assert.equal(summary.schedule.max_in_flight, 3);
+  assert.equal(summary.schedule.one_per_origin, true);
+  assert.ok(summary.schedule.most_in_flight <= 1, 'this fixture has one origin');
 });
 
 // A server that answers the first request on each connection and keeps it open; a request on a reused connection is a reload:
