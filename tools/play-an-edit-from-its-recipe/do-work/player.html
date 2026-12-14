@@ -157,6 +157,19 @@
   #line-form input[type=color]{width:64px;height:40px}
   #prompt .controls button:disabled{opacity:.48}
   @media(max-width:450px){#full{padding:10px}#title{font-size:16px}#prompt{padding-inline:8px}}
+  #making {container-type:inline-size}
+  @container (max-width:460px) {
+    #stages-view .px-6 {padding:10px 0}
+    #stages-view section[aria-label="Goals"] {padding:6px 8px}
+    #stages-view .tl-row {gap:6px;min-height:44px;flex-wrap:wrap;row-gap:0;padding-block:7px}
+    #stages-view .tl-row .break-words {min-width:min(135px,70%);line-height:1.35}
+    #stages-view .tl-row .tabular-nums {width:auto;white-space:nowrap;margin-left:auto}
+    #stages-view li[id^="row-"] li[id^="row-"] {padding-left:8px!important}
+    #stages-view li[id^="row-"] li[id^="row-"] li[id^="row-"] {padding-left:0!important}
+    #stages-view .tl-row>span:empty:first-child{display:none}
+    #stages-view .tl-row>span:last-child:not(.break-words){white-space:nowrap;margin-left:auto}
+    #stages-view .tl-row+div[style]{padding-left:8px!important}
+  }
 </style>
 </head>
 <body>
