@@ -529,6 +529,7 @@ function probeDuration(file) {
 }
 
 const round3 = (n) => Math.round(n * 1000) / 1000;
+const floor3 = (n) => Math.floor(n * 1000 + 1e-6) / 1000;
 
 /**
  * The `volume=<dB>dB,` that brings a narration placement's stretch to its `level`, or '' when it names none. The level is
@@ -2773,7 +2774,10 @@ if (videoOverlays.length > 0) {
   // (Dec 8 2026: an overlay read from the slice's own start began just after the picture's first frame, and the first frame of
   // every slice after the first came out with no overlay: a caption blank for one frame at 24.27 s of a 1092-frame cut).
   const overlayGraph = (shift, lead = 0) => {
-  const seekArgs = shift > 0 ? ['-ss', String(round3(shift))] : [];
+  // The picture is sought to the millisecond at or BEFORE the slice's first frame: rounded to the nearest, 728 / 30 = 24.26667 s became
+  // 24.267 s, after that frame, and the seek dropped it (a 1092-frame cut came out with 1091). The spine's frames sit exactly on
+  // the frame grid, so a seek past a frame's time loses that frame.
+  const seekArgs = shift > 0 ? ['-ss', String(floor3(shift))] : [];
   const overlaySeek = shift > 0 ? ['-ss', String(round3(Math.max(0, shift - lead)))] : [];
   const leadBack = shift > 0 ? round3(shift) - round3(Math.max(0, shift - lead)) : 0;
   const inputs = [...seekArgs, '-i', mixed];
