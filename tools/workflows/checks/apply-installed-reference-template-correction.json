@@ -1,0 +1,15 @@
+{
+  "what_this_does": "PRODUCTION MUTATION, separate from inspection. Replace the reviewed installed commit placeholder with the actual reviewed main-line commit before committing this manifest. The diagnostic runner verifies its own commit separately, fetches canonical main only in its disposable checkout, verifies all six actual installed source blobs and invokes the unchanged installed correction owner with its original receipt, current task claim, heartbeat, rule hashes, whole-row CAS and readback.",
+  "steps": [
+    {
+      "id": "install-reviewed-runner-dependencies",
+      "run": ["npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"],
+      "seconds": 180
+    },
+    {
+      "id": "apply-current-installed-reference-template-correction",
+      "run": ["node", "tools/workflows/checks/run-installed-reference-template-correction.mjs", "apply", "{commit}", "342e7aa07b24fea87af4127a3bf56e62a5f2e54b", "{out}/reference-template-apply.json"],
+      "seconds": 360
+    }
+  ]
+}

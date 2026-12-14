@@ -1,0 +1,14 @@
+{
+  "steps": [
+    {
+      "id": "place-reference-template-closure-on-mac",
+      "run": [
+        "/opt/homebrew/anaconda3/bin/python3",
+        "-I",
+        "test-helpers/place-reference-template-closure-on-mac.py",
+        "{out}"
+      ],
+      "seconds": 3600
+    }
+  ]
+}
