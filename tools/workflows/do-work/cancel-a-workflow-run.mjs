@@ -19,14 +19,21 @@ const RUN_KEY = /^[0-9a-f]{64}$/;
 const WHY_BYTES = 512;
 const DATABASE = /^[a-z][a-z0-9_]*$/;
 
-// The run's envelope fields, read from one of its waiting tasks (the same envelope every step carries).
+// The run's envelope fields, read from one of its waiting tasks (the same envelope every step carries), the starter its wf_runs
+// row records (the run-start reader writes engine:<wake> in the run's own insert), and the actors its unfinished steps were
+// given to (any of its steps, open or done): an engine-started run is held by those actors and the account it ran for (read-data/workflow-run-holder.mjs).
 async function runOf(door, database, runKey, fetchImpl) {
-  const rows = await sqlRows(door, database, `select t.details->'told_as'->'payload'->'run' as run from calendar_tasks t
-    where t.details->'told_as'->'payload'->'run'->>'run' = $1 limit 1`, [runKey], `cancel-read:${runKey}:${Date.now()}`, fetchImpl);
+  const rows = await sqlRows(door, database, `select t.details->'told_as'->'payload'->'run' as run,
+      (select nullif(w.started_by, '') from wf_runs w where w.run_id = $1) as recorded,
+      (select coalesce(jsonb_agg(distinct a), '[]'::jsonb) from calendar_tasks u,
+         jsonb_array_elements_text(case when jsonb_typeof(u.assignees) = 'array' then u.assignees else '[]'::jsonb end) a
+       where u.details->'told_as'->'payload'->'run'->>'run' = $1) as given_to
+    from calendar_tasks t where t.details->'told_as'->'payload'->'run'->>'run' = $1 limit 1`, [runKey], `cancel-read:${runKey}:${Date.now()}`, fetchImpl);
   const row = rows[0];
   if (row) {
-    const run = typeof row.run === 'string' ? JSON.parse(row.run) : row.run;
-    return { actor: run.actor ?? null, started_by: run.started_by ?? null };
+    const parsed = value => (typeof value === 'string' ? JSON.parse(value) : value);
+    const run = parsed(row.run);
+    return { actor: run.actor ?? null, started_by: run.started_by ?? row.recorded ?? null, given_to: parsed(row.given_to) ?? [] };
   }
   // No task is left to carry the envelope (its tasks were withdrawn earlier): the run's own row names its starter.
   const kept = (await sqlRows(door, database, 'select started_by, status from wf_runs where run_id = $1', [runKey],
