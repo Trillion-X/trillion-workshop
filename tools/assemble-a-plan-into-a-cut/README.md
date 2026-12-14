@@ -80,7 +80,7 @@ It runs twice in a build: on the plan's own graphics right after `lay_out` (befo
 
 ## The face reader
 
-Given picture files after its argv, it prints one line per file in order: `<name> eyes <open> ... mouth <open> box <x> <y> <w> <h>` (openness as height/width ratios, the box in pixels from the top left), or a line without `eyes` when there is no face. Held frames take open eyes and a closed mouth; graphics keep clear of the box. Apple Vision's face landmarks give these numbers on a Mac.
+Given picture files after its argv, it prints one line per file in order: `<name> eyes <open> ... mouth <open> box <x> <y> <w> <h>` (openness as height/width ratios, the box in pixels from the top left), or a line without `eyes` when there is no face. Held frames take open eyes and a closed mouth; graphics keep clear of the box. Apple Vision's face landmarks give these numbers on a Mac: `do-work/read_faces.swift` is that reader, run from this folder with nothing to install (`"face_reader": {"argv": ["/usr/bin/swift", {"workshop": "tools/assemble-a-plan-into-a-cut/do-work/read_faces.swift"}]}`); it prints `<name> no face` for a picture with none and `<name> unreadable` for one it cannot open. Tests: `test/test_read_faces.py` (its real-face case reads the picture `READ_FACES_REAL_FRAME` names, so no person's picture is kept here).
 
 ## Devices
 

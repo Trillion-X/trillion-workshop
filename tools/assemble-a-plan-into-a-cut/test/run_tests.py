@@ -23,6 +23,7 @@ suite = unittest.TestSuite([
     loader.loadTestsFromName('test_cut_in_the_wrong_place'),
     loader.loadTestsFromName('test_room_fill'),
     loader.loadTestsFromName('test_motion_graphics_renderer_row'),
+    loader.loadTestsFromName('test_read_faces'),
 ])
 stream = io.StringIO()
 result = unittest.TextTestRunner(stream=stream, verbosity=2).run(suite)
