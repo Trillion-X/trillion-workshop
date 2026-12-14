@@ -1,10 +1,15 @@
 {
-  "what_this_does": "READ ONLY production inspection, separate from tests and apply: use the installed CLI's existing selected Workshop pointer, exact main-line placement receipt, committed request and original correction owner to inspect the canonical recipe under the actual current repair claim.",
+  "what_this_does": "READ ONLY production inspection from a separate reviewed diagnostic runner. Replace the reviewed installed commit placeholder with the actual reviewed main-line commit before committing this manifest. The original installed receipt, six source blobs, current task claim and canonical correction guards remain required.",
   "steps": [
     {
-      "id": "inspect-current-installed-reference-template-correction",
-      "run": ["node", "tools/workflows/checks/run-installed-reference-template-correction.mjs", "inspect", "{commit}", "{out}/reference-template-inspection.json"],
+      "id": "install-reviewed-runner-dependencies",
+      "run": ["npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"],
       "seconds": 180
+    },
+    {
+      "id": "inspect-current-installed-reference-template-correction",
+      "run": ["node", "tools/workflows/checks/run-installed-reference-template-correction.mjs", "inspect", "{commit}", "cdbd9cdbc5312ec043f7e7339ce23e8cc7a659ec", "{out}/reference-template-inspection.json"],
+      "seconds": 360
     }
   ]
 }
