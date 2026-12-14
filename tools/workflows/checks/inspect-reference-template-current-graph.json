@@ -2,6 +2,17 @@
   "what_this_does": "Read the current canonical recipe and validate its complete guarded in-memory correction; no workflow, task or account write.",
   "steps": [
     {
+      "id": "install-reviewed-source-dependencies",
+      "run": [
+        "npm",
+        "ci",
+        "--ignore-scripts",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "seconds": 180
+    },
+    {
       "id": "validate-current-canonical-and-correction",
       "run": [
         "node",
