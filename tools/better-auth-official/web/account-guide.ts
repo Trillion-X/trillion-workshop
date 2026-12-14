@@ -23,6 +23,7 @@ import signInWords from '../pages/words.json' with { type: 'json' };
 import screenWords from './account-guide-words.json' with { type: 'json' };
 
 export const ACCOUNT_ACTIONS = {
+  signOut: 'sign-out',
   removePasskey: 'remove-passkey',
   endSession: 'end-session',
   endOtherSessions: 'end-other-sessions',
@@ -71,7 +72,7 @@ function profileSection({ user }: AccountGuideInput): GuideSection {
   const name = user.name?.trim();
   return {
     id: 'profile', heading: S.profile_heading,
-    actions: [{ label: S.sign_out_here, tone: 'quiet', href: '/sign-out' }],
+    actions: [{ label: S.sign_out_here, tone: 'quiet', send: { path: ACCOUNT_ACTIONS.signOut } }],
     rows: [
       { id: 'name', title: W.account_name, detail: name || W.account_name_unset, actions: [{ label: W.account_change, tone: 'quiet', href: '/sign-in/your-name' }] },
       { id: 'email', title: W.account_email, detail: user.email, ...(typeof user.emailVerified === 'boolean' ? { status: user.emailVerified ? { label: S.verified, tone: 'good' } : { label: S.not_verified, tone: 'attention' } } : {}), actions: [{ label: W.account_change, tone: 'quiet', href: '/sign-in/change-email' }] },
@@ -122,7 +123,7 @@ function sessionsSection({ sessions, currentToken, here }: AccountGuideInput): G
       const mine = session.token === currentToken;
       return {
         id: `session:${index}`, title: deviceName(session.userAgent), detail: fill(S.session_detail, { when: when(session.updatedAt ?? session.createdAt) }),
-        ...(mine ? { status: { label: S.this_device, tone: 'good' }, actions: [{ label: S.sign_out_here, tone: 'quiet', href: '/sign-out' }] }
+        ...(mine ? { status: { label: S.this_device, tone: 'good' } }
           : { actions: [{ label: W.account_session_end, tone: 'quiet', send: { path: ACCOUNT_ACTIONS.endSession, body: { token: session.token } } }] }),
       };
     }),

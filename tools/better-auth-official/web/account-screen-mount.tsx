@@ -63,12 +63,13 @@ async function post(path: string, body: Record<string, unknown>, confirmedAccoun
 
 /** Which sign-in route each kind of action goes to, with the body it sends there. */
 const ROUTES: Record<string, (body: Record<string, unknown>, values: GuideValues) => [string, Record<string, unknown>]> = {
+  [ACCOUNT_ACTIONS.signOut]: () => ['/sign-out', {}],
   [ACCOUNT_ACTIONS.removePasskey]: body => ['/passkey/delete-passkey', { id: body.id }],
   [ACCOUNT_ACTIONS.endSession]: body => ['/revoke-session', { token: body.token }],
   [ACCOUNT_ACTIONS.endOtherSessions]: () => ['/revoke-other-sessions', {}],
   [ACCOUNT_ACTIONS.deleteAccount]: (_body, values) => ['/delete-user', typeof values.password === 'string' && values.password ? { password: values.password } : {}],
 };
-const SECTION_OF: Record<string, string> = { [ACCOUNT_ACTIONS.removePasskey]: 'passkeys', [ACCOUNT_ACTIONS.endSession]: 'sessions', [ACCOUNT_ACTIONS.endOtherSessions]: 'sessions', [ACCOUNT_ACTIONS.deleteAccount]: 'delete' };
+const SECTION_OF: Record<string, string> = { [ACCOUNT_ACTIONS.signOut]: 'profile', [ACCOUNT_ACTIONS.removePasskey]: 'passkeys', [ACCOUNT_ACTIONS.endSession]: 'sessions', [ACCOUNT_ACTIONS.endOtherSessions]: 'sessions', [ACCOUNT_ACTIONS.deleteAccount]: 'delete' };
 
 function AccountScreen() {
   const [state, setState] = React.useState<State>({ status: 'loading' });
@@ -97,6 +98,7 @@ function AccountScreen() {
       throw new Error(text);
     }
     setProblem(null);
+    if (kind === ACCOUNT_ACTIONS.signOut) { location.replace('/sign-in'); return; }
     if (deleting) { location.assign('/'); return; }
     await reload();
   }, [reload, state]);
