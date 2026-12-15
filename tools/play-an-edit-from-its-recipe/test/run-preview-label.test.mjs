@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { callerReadBudget, noLimitBytes, releaseCaller, releaseOf, reserveCallerRead } from '../../live-namespace/do-work/caller-read-budget.mjs';
-import { PREVIEW_PREFIX, runReadLabel } from '../do-work/files-road.mjs';
+import { PREVIEW_PREFIX, runFolderOfThisStep, runReadLabel } from '../do-work/files-road.mjs';
 import { openVersion, startPlayer } from '../do-work/play-an-edit.mjs';
 
 // A run folder as wf keeps it: <seconds>-<number>-<workflow>, with who started it and the recipe it runs.
@@ -117,5 +117,31 @@ test('edge cases: another run\'s label, a folder that is not a run, a run with n
       '--files-caller', 'play-an-edit-from-its-recipe:p'], { encoding: 'utf8' });
     assert.notEqual(out.status, 0);
     assert.match(out.stdout + out.stderr, /--files-run RUN_FOLDER replaces --files-caller/);
+  }
+});
+
+test('a run\'s step that names no --files-run reads under its run\'s label: wf\'s WF_RUN finds the run folder, and none, or a WF_RUN with no folder, is refused', () => {
+  // Dec 15 2026, 4:09 PM CST: checks#version-preview of run 1797338226-78975553431000 started the player with no --files-run, so it
+  // read under the piece's own 12,000,000-byte label and was refused read_cap_reached on the music bed's sound.
+  const home = mkdtempSync(join(tmpdir(), 'run-step-folder-'));
+  const runs = join(home, 'runs');
+  const run = runFolder(runs, NAME);
+  runFolder(runs, '1797000000-7-workflow_a');
+  runFolder(runs, '1797000000-7-workflow_b');
+  assert.equal(runFolderOfThisStep({}), null, 'outside a run');
+  assert.equal(runFolderOfThisStep({ WF_RUN: NAME, WF_HOME: home }), run, 'the folder name wf hands its step');
+  assert.equal(runFolderOfThisStep({ WF_RUN: RUN, WF_HOME: home }), run, 'the run id alone');
+  assert.throws(() => runFolderOfThisStep({ WF_RUN: '1797000000-8', WF_HOME: home }), /names no run folder/);
+  assert.throws(() => runFolderOfThisStep({ WF_RUN: '1797000000-7', WF_HOME: home }), /names more than one run folder/);
+  const books = join(home, 'books');
+  assert.deepEqual(runReadLabel(runFolderOfThisStep({ WF_RUN: NAME, WF_HOME: home }), { folder: books }), { label: `preview-${RUN}`, run: RUN });
+  assert.equal(releaseOf(books, `preview-${RUN}`).cap_bytes, noLimitBytes);
+  // The player started inside the run takes the run's folder by itself, so a lane label named beside it is refused as with --files-run.
+  const player = fileURLToPath(new URL('../do-work/play-an-edit.mjs', import.meta.url));
+  for (const serve of [['--serve', 'false'], []]) {
+    const out = spawnSync(process.execPath, [player, '--piece', 'p', '--database', 'd', '--cache', home, ...serve, '--files-caller', 'play-an-edit-from-its-recipe:p'],
+      { encoding: 'utf8', env: { ...process.env, WF_RUN: NAME, WF_HOME: home } });
+    assert.notEqual(out.status, 0);
+    assert.match(out.stdout + out.stderr, /also when a run's step starts the player/);
   }
 });

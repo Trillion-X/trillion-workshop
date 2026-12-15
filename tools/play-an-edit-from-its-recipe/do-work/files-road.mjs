@@ -9,6 +9,7 @@
  *     read a recording from by byte range; `address(identity)` is where one is read. With `run` the stream names that workflow run
  *     for its own caller, which a label bound to the run needs.
  *   - runReadLabel(runFolder): the Files read label of a workflow run's previews, `preview-<run id>`, released to that run.
+ *   - runFolderOfThisStep(): the wf folder of the run whose step started this program (WF_RUN), or null outside a run.
  *   - soundAddress(address): where the stream serves a recording's sound alone (`<address>/audio`), for a reader of sound.
  *   - streamState(address): what the stream has refused so far (callers whose read budget is spent, recordings it failed).
  *
@@ -19,10 +20,11 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { createInterface } from 'node:readline';
-import { readFileSync } from 'node:fs';
-import { basename } from 'node:path';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { noLimitBytes, proxyFolder, releaseForARun, releaseOf } from '../../live-namespace/do-work/caller-read-budget.mjs';
+import { proxyFolder, releaseForARun, releaseOf } from '../../live-namespace/do-work/caller-read-budget.mjs';
 
 const STREAM = fileURLToPath(new URL('../../live-namespace/do-work/files-stream.mjs', import.meta.url));
 const IDENTITY = /^1f:[0-9a-f]{64}$/;
@@ -161,11 +163,11 @@ export const PREVIEW_PREFIX = 'preview';
  * preview of the same run. `runFolder` is the run's wf folder (`<runs>/<seconds>-<number>-<workflow>`): its `starter.json` names
  * who started the run and its `definition.json` the recipe. Answers {label, run}; the stream names the run for that label.
  *
- * The allowance is the recipe's: the player reads only the byte ranges of what the version's edit names (each segment and each
- * sound from its own recording at its own times), so the edit bounds what is read and the release states no number of its own
- * (`noLimitBytes`). Why (Dec 15 2026, 7:10 AM CST): the previews of two forehand shorts were refused read_cap_reached at
- * 11,973,013 and 11,994,537 of a 12,000,000-byte label, and a typed 400 MB label in its place was a ceiling picked by hand, not one
- * the work states (grade_rule:a-ceiling-once-removed-is-structurally-blocked-from-returning).
+ * A release bound to a run has no byte limit (caller-read-budget.mjs `releaseCaller`): the player reads only the byte ranges of
+ * what the version's edit names (each segment and each sound from its own recording at its own times), so the edit bounds what is
+ * read. Why (Dec 15 2026, 7:10 AM CST): the previews of two forehand shorts were refused read_cap_reached at 11,973,013 and
+ * 11,994,537 of a 12,000,000-byte label, and a typed 400 MB label in its place was a ceiling picked by hand, not one the work
+ * states (grade_rule:a-ceiling-once-removed-is-structurally-blocked-from-returning).
  */
 export function runReadLabel(runFolder, { folder = proxyFolder() } = {}) {
   const run = basename(String(runFolder ?? '')).split('-').slice(0, 2).join('-');
@@ -179,6 +181,22 @@ export function runReadLabel(runFolder, { folder = proxyFolder() } = {}) {
   const read = name => {
     try { return JSON.parse(readFileSync(`${runFolder}/${name}`, 'utf8')); } catch (error) { throw new Error(`${runFolder}/${name} can not be read: ${error.message}`); }
   };
-  releaseForARun(folder, { prefix: PREVIEW_PREFIX, run, cap_bytes: noLimitBytes, recipe: read('definition.json')?.id, started_by: read('starter.json') });
+  releaseForARun(folder, { prefix: PREVIEW_PREFIX, run, recipe: read('definition.json')?.id, started_by: read('starter.json') });
   return { label, run };
+}
+
+/**
+ * The wf folder of the workflow run whose step started this program, or null outside a run. wf hands its step the run's folder name
+ * as WF_RUN; the folder is under `<WF_HOME>/runs` (WF_HOME, else `<XDG_STATE_HOME or ~/.local/state>/wf`). A WF_RUN that names no
+ * one folder there is refused, so a step never reads under any label but its run's. Why (Dec 15 2026, 4:09 PM CST): run
+ * 1797338226-78975553431000 failed at checks#version-preview with read_cap_reached, because the step started the player with no
+ * --files-run and it read under the piece's own 12,000,000-byte label; a run's step now reads under its run's label by itself.
+ */
+export function runFolderOfThisStep(environment = process.env) {
+  const name = basename(String(environment.WF_RUN ?? ''));
+  if (!name) return null;
+  const runs = join(environment.WF_HOME || join(environment.XDG_STATE_HOME || join(homedir(), '.local', 'state'), 'wf'), 'runs');
+  const found = existsSync(join(runs, name)) ? [name] : (existsSync(runs) ? readdirSync(runs).filter(folder => folder.startsWith(name + '-')) : []);
+  if (found.length !== 1) throw new Error(`WF_RUN (${name}) names ${found.length ? 'more than one' : 'no'} run folder under ${runs}, so this step's Files read label cannot be found; nothing was read.`);
+  return join(runs, found[0]);
 }

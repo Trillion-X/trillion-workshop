@@ -36,9 +36,10 @@
  *        [--runs-database DB]: the database whose wf_runs the full view's run strip reads (progressOf).
  *        [--client-access FILE]: the owner's {client, database, team} binding, checked against every signed request.
  * A lead can explicitly select a subsequently released allowance with --files-caller LABEL[,LABEL...], one label per piece.
- * A workflow run names itself with --files-run RUN_FOLDER: its step's preview (--serve false) and its review player (the started
- * piece) read under the run's own preview label, preview-<run id>, released to that run once with the recipe's allowance
- * (files-road.mjs runReadLabel); every other piece the player shows reads under its own label.
+ * A workflow run names itself with --files-run RUN_FOLDER, and a run's step that names none is its run (WF_RUN, files-road.mjs
+ * runFolderOfThisStep): its step's preview (--serve false) and its review player (the started piece) read under the run's own
+ * preview label, preview-<run id>, released to that run once with no byte limit (files-road.mjs runReadLabel); every other piece
+ * the player shows reads under its own label.
  * Output (stdout, first line): {"result": {"url", "head", ...}}; the server then runs until stopped. With --serve false nothing is
  * served: the version's preview is made from the cache, {"result": {"preview", "identity", "bytes", "version", ...}} is answered
  * (previewOfVersion), and the program ends: the file a check measures when a cut is handed in as a version.
@@ -52,7 +53,7 @@ import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/ident
 import { SIDECAR, recordMadeFrom } from '../../content-identity/read-data/made-from.mjs';
 import { compositeOfVersion, geometryOfEdit, overlayOfEdit, wordsOfEdit } from './version-parts.mjs';
 import { previewEncode } from '../../media-composition/do-work/render-an-edit.mjs';
-import { readSmall, readSmallFromStream, runReadLabel, startStream } from './files-road.mjs';
+import { readSmall, readSmallFromStream, runFolderOfThisStep, runReadLabel, startStream } from './files-road.mjs';
 import { EDIT_PATH, askDatabase, readHead, writeDatabase } from './head.mjs';
 import { evictToBudget, touchPlayed } from './cache-budget.mjs';
 import { listenForRows } from './row-listener.mjs';
@@ -1445,8 +1446,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       if (!label.startsWith(`${readLabel('')}`) || !/^[A-Za-z0-9][A-Za-z0-9._-]*(:[a-z0-9][a-z0-9-]*)?$/.test(label.slice(readLabel('').length))) refuse(`${label} is not a Files read label of a piece (play-an-edit-from-its-recipe:PIECE or a released successor PIECE:NAME).`);
     }
     if (!['true', 'false'].includes(serve)) refuse('--serve is true (the player, the default) or false (make the version\'s preview, answer its file and stop).');
-    const filesRun = args.get('files-run');
-    if (filesRun !== undefined && filesCaller !== undefined) refuse('--files-run RUN_FOLDER replaces --files-caller: the run\'s piece reads under the run\'s own label.');
+    // A workflow run's step reads under its run's own label whether or not it names --files-run (files-road.mjs runFolderOfThisStep).
+    const filesRun = args.get('files-run') ?? runFolderOfThisStep() ?? undefined;
+    if (filesRun !== undefined && filesCaller !== undefined) refuse('--files-run RUN_FOLDER replaces --files-caller: the run\'s piece reads under the run\'s own label, also when a run\'s step starts the player.');
     if (serve === 'false') {
       const checksOut = args.get('checks-out');
       const caller = filesRun !== undefined ? runReadLabel(resolve(filesRun)) : labelOfPiece(args.get('piece'), filesCaller);

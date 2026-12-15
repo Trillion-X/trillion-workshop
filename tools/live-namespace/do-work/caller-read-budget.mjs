@@ -77,21 +77,26 @@ export function claimPreviewDrain(folder) {
 const refusal = (code, message) => Object.assign(new Error(code + ': ' + message), { code, permanent: true });
 
 /** The release of a caller label: {label, cap_bytes, lane, lead, released_at} and, when it was released to one run, that `run`; or null
- * when no lead has released it. */
+ * when no lead has released it. A release bound to a run has no byte limit (`noLimitBytes`), whatever a row written before that
+ * rule recorded: a run's reads are never capped (grade_rule:a-ceiling-once-removed-is-structurally-blocked-from-returning). Dec 15
+ * 2026, 4:09 PM CST: run 1797338226-78975553431000 failed at checks#version-preview with read_cap_reached after Workshop #1128 and
+ * #1129 had removed the cap from the run's preview label, because its checks read under labels that still carried one. */
 export function releaseOf(folder, label) {
   const row = existsSync(fileOf(folder)) && budgetBook(folder).prepare('SELECT * FROM releases WHERE label = ?').get(label);
   if (!row) return null;
   const { run, ...release } = row;
-  return run === null ? release : { ...release, run };
+  return run === null ? release : { ...release, cap_bytes: noLimitBytes, run };
 }
 
 /** A lead releases one caller label: the most bytes it may read from Files, the lane it is for, and the lead who gave it (made_by).
  * With `run` the release is bound to that workflow run: the stream serves the label only to a request that names the run
- * (`caller_not_yours` to any other); with none it is the lane's, open to whoever names the label. Written once and never
- * re-opened: a new allowance is a new label. A missing field, or a label already released, is refused. */
+ * (`caller_not_yours` to any other), and it has no byte limit, so no cap_bytes is read for it; with none it is the lane's, open to
+ * whoever names the label, and cap_bytes is needed. Written once and never re-opened: a new allowance is a new label. A missing
+ * field, or a label already released, is refused. */
 export function releaseCaller(folder, release = {}) {
-  const { label, cap_bytes: capBytes, lane, lead, run = null } = release;
+  const { label, lane, lead, run = null } = release;
   if (run !== null && (typeof run !== 'string' || run.trim() === '')) throw refusal('release_missing_field', 'run is a workflow run id when given');
+  const capBytes = run === null ? release.cap_bytes : noLimitBytes;
   const word = value => typeof value === 'string' && value.trim() !== '';
   for (const [field, value] of Object.entries({ label, lane, lead })) {
     if (!word(value)) throw refusal('release_missing_field', field + ' is needed');
@@ -108,15 +113,15 @@ export function releaseCaller(folder, release = {}) {
   return releaseOf(folder, label);
 }
 
-/** A run's own release at its start: the label is `prefix-run` (a recipe step's `files_read` states prefix and cap_bytes), the lane is
- * the recipe, and the lead is the run's started_by (verified by the engine that started it). It is bound to that run: only a request
- * that names the run reads under the label. Once per run: a restart is a new run with a new label, and a second release of the label
- * is refused. */
-export function releaseForARun(folder, { prefix, run, cap_bytes: capBytes, recipe, started_by: startedBy } = {}) {
+/** A run's own release at its start: the label is `prefix-run` (a recipe step's `files_read` states the prefix), the lane is the
+ * recipe, and the lead is the run's started_by (verified by the engine that started it). It is bound to that run: only a request
+ * that names the run reads under the label, with no byte limit. Once per run: a restart is a new run with a new label, and a second
+ * release of the label is refused. */
+export function releaseForARun(folder, { prefix, run, recipe, started_by: startedBy } = {}) {
   for (const [field, value] of Object.entries({ prefix, run, recipe, started_by: startedBy })) {
     if (typeof value !== 'string' || value.trim() === '') throw refusal('release_missing_field', field + ' is needed');
   }
-  return releaseCaller(folder, { label: prefix + '-' + run, cap_bytes: capBytes, lane: recipe, lead: startedBy, run });
+  return releaseCaller(folder, { label: prefix + '-' + run, lane: recipe, lead: startedBy, run });
 }
 
 /** What an internal program states where it starts its own caller label: the release when the label has none (a restart keeps
@@ -140,12 +145,18 @@ export function callerReadBudget(folder, caller) {
 export function reserveCallerRead(folder, caller, bytes, { cap = null, copy = false } = {}) {
   if (!(validBytes(bytes) && (cap === null || validBytes(cap)))) throw new TypeError('Files budgets count whole nonnegative bytes.');
   const db = budgetBook(folder);
-  // Before any byte: a label no lead has released reads nothing. Its release states the cap; a stated cap only lowers it.
+  // Before any byte: a label no lead has released reads nothing. A lane's release states the cap, and a stated cap only lowers it.
+  // A run's release has no limit: no stated cap lowers it, and a cap a book kept for it before that rule is replaced.
   const release = releaseOf(folder, caller);
   if (!release) throw refusal('caller_not_released', 'no lead has released the caller ' + caller);
-  db.prepare(`INSERT INTO callers VALUES (?, ?, 0, ?) ON CONFLICT (caller) DO UPDATE SET
-    cap = max(min(coalesce(cap, excluded.cap), excluded.cap), direct + copies)`
-  ).run(caller, cap === null ? release.cap_bytes : Math.min(cap, release.cap_bytes), legacyDrainBytes(folder, caller));
+  if (release.run !== undefined) {
+    db.prepare('INSERT INTO callers VALUES (?, ?, 0, ?) ON CONFLICT (caller) DO UPDATE SET cap = excluded.cap')
+      .run(caller, noLimitBytes, legacyDrainBytes(folder, caller));
+  } else {
+    db.prepare(`INSERT INTO callers VALUES (?, ?, 0, ?) ON CONFLICT (caller) DO UPDATE SET
+      cap = max(min(coalesce(cap, excluded.cap), excluded.cap), direct + copies)`
+    ).run(caller, cap === null ? release.cap_bytes : Math.min(cap, release.cap_bytes), legacyDrainBytes(folder, caller));
+  }
   const field = copy ? 'copies' : 'direct';
   const granted = db.prepare(`UPDATE callers SET ${field} = ${field} + ? WHERE caller = ?
     AND (cap IS NULL OR ? <= cap - direct - copies)`).run(bytes, caller, bytes).changes;
@@ -159,8 +170,9 @@ export function reserveCallerRead(folder, caller, bytes, { cap = null, copy = fa
   };
 }
 
-/** `node caller-read-budget.mjs release '{"label":..,"cap_bytes":..,"lane":..,"lead":..,"run":..?}' [proxy folder]` writes one release;
- * `release-run '{"prefix":..,"run":..,"cap_bytes":..,"recipe":..,"started_by":..}'` writes a run's own at its start. */
+/** `node caller-read-budget.mjs release '{"label":..,"cap_bytes":..,"lane":..,"lead":..}' [proxy folder]` writes one lane release, and
+ * with `"run"` one bound to that run (no limit; no cap_bytes is read); `release-run '{"prefix":..,"run":..,"recipe":..,"started_by":..}'`
+ * writes a run's own at its start. */
 const isProgram = () => { try { return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url)); } catch { return false; } };
 if (isProgram()) {
   const [verb, json, folder] = process.argv.slice(2);

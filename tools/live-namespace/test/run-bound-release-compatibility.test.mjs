@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import { callerReadBudget, releaseCaller, releaseOf } from '../do-work/caller-read-budget.mjs';
+import { callerReadBudget, noLimitBytes, releaseCaller, releaseOf } from '../do-work/caller-read-budget.mjs';
 import { streamServer } from '../do-work/files-stream.mjs';
 
 function legacyBook(t, columns) {
@@ -28,7 +28,8 @@ for (const columns of [5, 6]) test(`a ${columns}-column release book preserves p
   const before = { ...db.prepare('SELECT * FROM releases WHERE label = ?').get('prior') };
   const triggers = db.prepare("SELECT name, sql FROM sqlite_master WHERE type='trigger' ORDER BY name").all();
   const next = { label: 'successor', cap_bytes: 2000, lane: 'same lane', lead: 'new lead', run: 'original-run' };
-  assert.deepEqual(releaseCaller(folder, next), { ...next, released_at: releaseOf(folder, 'successor').released_at });
+  // A release bound to a run keeps no cap: the cap it states is not kept (grade_rule:a-ceiling-once-removed-is-structurally-blocked-from-returning).
+  assert.deepEqual(releaseCaller(folder, next), { ...next, cap_bytes: noLimitBytes, released_at: releaseOf(folder, 'successor').released_at });
   assert.deepEqual(releaseOf(folder, 'prior'), Object.fromEntries(Object.entries(before).filter(([key]) => key !== 'run')));
   assert.deepEqual({ ...callerReadBudget(folder, 'prior') }, { cap: 1000, direct: 999, copies: 0 });
   assert.deepEqual(db.prepare("SELECT name, sql FROM sqlite_master WHERE type='trigger' ORDER BY name").all(), triggers);
