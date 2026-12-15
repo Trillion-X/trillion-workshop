@@ -50,11 +50,14 @@ const pageFiles = (site, pages) => {
 // person's folder and a made page give is refused: one place says what it is.
 const madePages = async site => {
   const made = [];
-  for (const { module, export: name, arguments: args = [] } of site.made_pages ?? []) {
+  for (const { module, export: name, arguments: args = [], folder } of site.made_pages ?? []) {
     const where = `caddy made page ${module}`;
+    if (folder !== undefined && (typeof folder !== 'string' || !/^[A-Za-z0-9_-]+$/.test(folder))) {
+      throw new Error(`${where} needs a single folder name`);
+    }
     const make = (await import(pathToFileURL(publishedFile(module, where)).href))[name];
     if (typeof make !== 'function') throw new Error(`${where} exports no ${name}`);
-    made.push(...(await make(...args)).map(({ page, bytes }) => ({ name: page, bytes: Buffer.from(bytes) })));
+    made.push(...(await make(...args)).map(({ page, bytes }) => ({ name: folder ? `${folder}/${page}` : page, bytes: Buffer.from(bytes) })));
   }
   return made;
 };
