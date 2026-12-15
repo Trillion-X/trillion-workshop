@@ -25,6 +25,39 @@ const IDENTITY = /^1f:[a-f0-9]{64}$/;
 const NAME = /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/;
 const refuse = message => { throw new Refused(message); };
 const object = value => value && typeof value === 'object' && !Array.isArray(value);
+
+/**
+ * A span's reframe on a piece cut from it. The compositor reads a reframe track's `t`, and a motion-blur range's `from` and
+ * `to`, in seconds of the span's own picture from 0, so a piece that plays `from` to `to` seconds into the span carries the
+ * track moved onto its own clock: the centre at its first and last frame read from the span's track, and every point
+ * between them moved by `from`. Without it the piece after a cut point replayed the span's centres from the span's start
+ * (Dec 15 2026, the inside-out short: after a cut-away at 2.5 s the window looked at the fence 1000 px from the coach).
+ * A reframe with no track is the same on every piece.
+ */
+export function reframeOfPiece(reframe, from, to) {
+  if (!object(reframe) || !Array.isArray(reframe.track)) return reframe;
+  const points = reframe.track.filter(point => object(point) && finite(point.t)).sort((p, q) => p.t - q.t);
+  if (!points.length) return reframe;
+  const round = value => Math.round(value * 1e6) / 1e6;
+  const keys = [...new Set(points.flatMap(point => Object.keys(point).filter(key => key !== 't' && finite(point[key]))))];
+  const valueAt = (key, t) => {
+    const known = points.filter(point => finite(point[key]));
+    if (t <= known[0].t) return known[0][key];
+    for (let k = 1; k < known.length; k += 1) {
+      const p = known[k - 1], q = known[k];
+      if (t <= q.t) return q.t === p.t ? q[key] : round(p[key] + (q[key] - p[key]) * (t - p.t) / (q.t - p.t));
+    }
+    return known[known.length - 1][key];
+  };
+  const pointAt = t => Object.fromEntries([['t', round(t - from)], ...keys.map(key => [key, valueAt(key, t)])]);
+  const between = points.filter(point => point.t > from + 1e-9 && point.t < to - 1e-9).map(point => ({ ...point, t: round(point.t - from) }));
+  const piece = { ...clone(reframe), track: [pointAt(from), ...between, pointAt(to)] };
+  if (Array.isArray(reframe.blur)) {
+    piece.blur = reframe.blur.filter(range => object(range) && finite(range.from) && finite(range.to) && range.to > from && range.from < to)
+      .map(range => ({ ...range, from: round(Math.max(range.from, from) - from), to: round(Math.min(range.to, to) - from) }));
+  }
+  return piece;
+}
 const legacySha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 /** A pin names its bytes by `identity` (1f:<BLAKE3>), or, committed before BLAKE3 pins, by raw `sha256`; exactly one. */
 const pinShaped = pin => (pin.identity !== undefined) !== (pin.sha256 !== undefined)
@@ -657,6 +690,7 @@ const EDIT_OPERATIONS = {
         const piece = clone(span);
         Object.assign(piece, { id: `${span.id}:${suffix}`, in: spanIn + timeOf(f0, s0), out: spanIn + timeOf(f1, s1) });
         if (counted) piece.frames = f1 - f0;
+        if (span.reframe !== undefined) piece.reframe = reframeOfPiece(span.reframe, timeOf(f0, s0), timeOf(f1, s1));
         return piece;
       };
       const replaced = [];
@@ -807,6 +841,7 @@ const EDIT_OPERATIONS = {
         away = own ? clone(span) : { kind: 'clip', ...(span.muted === true ? { muted: true } : {}) };
         Object.assign(away, { id: `${span.id}:cut-away`, source, in: start, out: start + duration });
         if (media) away.source_identity = media.identity;
+        if (own && op.clip.reframe === undefined && span.reframe !== undefined) away.reframe = reframeOfPiece(span.reframe, a, b);
         for (const key of [...look, ...colour]) if (op.clip[key] !== undefined) away[key] = op.clip[key];
       }
       if (counted) away.frames = toF - fromF; else delete away.frames;
@@ -814,6 +849,7 @@ const EDIT_OPERATIONS = {
         const piece = clone(span);
         Object.assign(piece, { id: `${span.id}:${suffix}`, in: spanIn + timeOf(f0, s0), out: spanIn + timeOf(f1, s1) });
         if (counted) piece.frames = f1 - f0;
+        if (span.reframe !== undefined) piece.reframe = reframeOfPiece(span.reframe, timeOf(f0, s0), timeOf(f1, s1));
         return piece;
       };
       const replaced = [];
@@ -934,6 +970,7 @@ const EDIT_OPERATIONS = {
         const piece = clone(span);
         Object.assign(piece, { id: `${span.id}:${suffix}`, in: spanIn + timeOf(f0, s0), out: spanIn + timeOf(f1, s1) });
         if (counted) piece.frames = f1 - f0;
+        if (span.reframe !== undefined) piece.reframe = reframeOfPiece(span.reframe, timeOf(f0, s0), timeOf(f1, s1));
         else if (finite(span.duration)) piece.duration = timeOf(f1, s1) - timeOf(f0, s0);
         return piece;
       };

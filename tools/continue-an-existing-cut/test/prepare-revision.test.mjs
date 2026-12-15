@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { applyEditOperations, carriedOver, continueByOperations, deriveRevision, identityOfEntry, identityOfFile, makeVersionFromHead, planCompanions, prepareRevision, refuseWhatThePersonDidNotAsk, renderFinalOfRevision, renderFinalOfVersion, revisionCompanions, timelineOfEdit } from '../do-work/prepare-revision.mjs';
+import { applyEditOperations, carriedOver, reframeOfPiece, continueByOperations, deriveRevision, identityOfEntry, identityOfFile, makeVersionFromHead, planCompanions, prepareRevision, refuseWhatThePersonDidNotAsk, renderFinalOfRevision, renderFinalOfVersion, revisionCompanions, timelineOfEdit } from '../do-work/prepare-revision.mjs';
 import { jsonDigest, prepare } from '../do-work/continue-cut.mjs';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { readMadeFrom, recordMadeFrom } from '../../content-identity/read-data/made-from.mjs';
@@ -423,6 +423,40 @@ test('a stack is lined up at its measured contact, never at a typed start', t =>
   refuses(stack({ align: ALIGN }), /start before its file does/, contacts(clip.path, 0.2, 0.9));
   refuses(stack({ align: ALIGN }), /past its file's 10 s/, contacts(clip.path, 9.8, 0.1));
   refuses(stack({ align: ALIGN }), /could not be measured|no swing/, { measureContact: () => { throw new Error('no swing in the stretch'); } });
+});
+
+test('a piece cut from a tracked span keeps the span\'s centres on its own clock', () => {
+  const reframe = { aspect_w: 9, aspect_h: 16, track: [{ t: 0, cx: 0.8 }, { t: 2, cx: 0.6 }, { t: 4, cx: 0.5, cy: 0.4 }, { t: 6, cx: 0.5, cy: 0.6 }],
+    blur: [{ from: 1, to: 3, streak_x: 0.1 }, { from: 5, to: 5.5, streak_x: 0.2 }] };
+  const after = reframeOfPiece(reframe, 2.5, 6);
+  assert.deepEqual(after.track, [{ t: 0, cx: 0.575, cy: 0.4 }, { t: 1.5, cx: 0.5, cy: 0.4 }, { t: 3.5, cx: 0.5, cy: 0.6 }]);
+  assert.deepEqual(after.blur, [{ from: 0, to: 0.5, streak_x: 0.1 }, { from: 2.5, to: 3, streak_x: 0.2 }]);
+  assert.deepEqual([after.aspect_w, after.aspect_h], [9, 16]);
+  assert.deepEqual(reframeOfPiece(reframe, 0, 2.5).track, [{ t: 0, cx: 0.8, cy: 0.4 }, { t: 2, cx: 0.6 }, { t: 2.5, cx: 0.575, cy: 0.4 }],
+    'a point between the ends keeps its own keys; the ends read every key the track gives');
+  assert.deepEqual(reframeOfPiece(reframe, 7, 8).track, [{ t: 0, cx: 0.5, cy: 0.6 }, { t: 1, cx: 0.5, cy: 0.6 }], 'past the last point the centre holds');
+  const still = { fill_mode: 'blur', fill_blur: 40 };
+  assert.equal(reframeOfPiece(still, 1, 2), still, 'a reframe with no track is the same on every piece');
+  assert.equal(reframeOfPiece(undefined, 1, 2), undefined);
+  assert.deepEqual(reframe.track[0], { t: 0, cx: 0.8 }, 'the span\'s own track is not changed');
+});
+
+test('cut-away and remove move a tracked span\'s centres onto each piece\'s clock', t => {
+  const at = opsFolder(t), base = savedEdit(at);
+  const tracked = JSON.parse(JSON.stringify(base));
+  tracked.spine.segments[1].reframe = { aspect_w: 9, aspect_h: 16, track: [{ t: 0, cx: 0.9 }, { t: 1, cx: 0.5 }] };
+  const crop = { x: 0, y: 400, w: 3840, h: 1215 };
+  const { edl } = applyEditOperations(tracked, [{ op: 'cut-away', span: '02', from: 0.5, to: 1.1, clip: { crop }, why: 'Closer for 18 frames.' }]);
+  const [, before, away, after] = edl.spine.segments;
+  assert.deepEqual(before.reframe.track, [{ t: 0, cx: 0.9 }, { t: 0.5, cx: 0.7 }]);
+  assert.deepEqual(away.reframe.track, [{ t: 0, cx: 0.7 }, { t: 0.5, cx: 0.5 }, { t: 0.6, cx: 0.5 }], 'the span\'s own picture keeps following on the cut-away');
+  assert.deepEqual(away.crop, crop);
+  assert.deepEqual(after.reframe.track, [{ t: 0, cx: 0.5 }, { t: 0.4, cx: 0.5 }]);
+  const own = { aspect_w: 9, aspect_h: 16, track: [{ t: 0, cx: 0.3 }] };
+  const given = applyEditOperations(tracked, [{ op: 'cut-away', span: '02', from: 0.5, to: 1.1, clip: { reframe: own }, why: 'Its own centres.' }]).edl;
+  assert.deepEqual(given.spine.segments[2].reframe, own, 'a reframe the clip gives is used as given');
+  const trimmed = applyEditOperations(tracked, [{ op: 'remove', span: '02', from: 0, to: 0.5, why: 'w', cites: [] }]);
+  assert.deepEqual(trimmed.edl.spine.segments[1].reframe.track, [{ t: 0, cx: 0.7 }, { t: 0.5, cx: 0.5 }, { t: 1, cx: 0.5 }]);
 });
 
 test('cut-away shows another framing or file for a range inside a span and keeps the cut, its words and every other span', t => {
