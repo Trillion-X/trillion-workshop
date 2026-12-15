@@ -21,3 +21,14 @@ export function finishedRun(ran) {
   }
   return ran;
 }
+
+// Unknown is neither a refusal nor an invitation to issue a new operation.
+export function readRecovery(error) {
+  if (error?.outcome === 'unknown') return {};
+  const status = error?.status;
+  const settled = typeof status === 'number' && status >= 400 && status < 500 && status !== 408 && status !== 429;
+  return {
+    kept: failureWords.read_kept,
+    ...(settled ? {} : { again: { label: failureWords.retrying, after: failureWords.retry_after_ms } }),
+  };
+}
