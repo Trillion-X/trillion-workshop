@@ -24342,6 +24342,13 @@
    "at": "/opt/node_modules/@noble/hashes"
   },
   {
+   "package": "content-identity",
+   "paths": [
+    "read-data/made_from.py"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
    "package": "audio-transcription",
    "paths": [
     "hearing/lib/hearing/__init__.py",
