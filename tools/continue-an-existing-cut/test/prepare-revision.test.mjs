@@ -1251,6 +1251,40 @@ test('a failed check never unlocks an approved part, and a run that names no app
   assert.throws(approvedRun(opsFolder(t), [SPLICE_REMOVE], { approved: { parts: 'span 03' } }), /operations.approved must be \{parts: \[\.\.\.\]\}/);
 });
 
+// ---- A failed independent review drives the fix of a part no approval covers (Dec 15 2026) ----
+// The Dec 4 throw and inside-out shorts were never approved, yet their review misses (captions 64 px left of centre, practice lines
+// over his teaching, a crop past the source edge) stayed in the cut: the tool took only the person's words or a failed check.
+const VERSION = '1f:' + 'c'.repeat(64), MAKER = 'ai:maker-session/agent-builder';
+const REVIEW = { id: 'piece_gate_decisions:throw:1', version: VERSION, passed: false, reviewer: 'ai:reviewer-session/agent-reviewer',
+  misses: [{ words: 'Captions are not centred: every caption box is 64 px left of frame centre.', parts: ['overlay 0'] },
+    { words: 'The joined swing after drags plays over his teaching.', parts: ['span 03'] }] };
+function reviewedRun(at, ops, { reviews = [REVIEW], base = { version: VERSION, makers: [MAKER] }, ...extra } = {}) {
+  const file = cited(at, ops), asked = JSON.parse(readFileSync(file, 'utf8'));
+  writeFileSync(file, JSON.stringify({ ...asked, base: { ...asked.base, ...base }, reviews, ...extra }));
+  return () => continueByOperations({ heldInFiles: heldByFiles, operationsFile: file, out: join(at, 'out') });
+}
+const BY_REVIEW = { ...SPLICE_REMOVE, cites: [{ review: REVIEW.id, miss: 1 }] };
+
+test('a part no approval covers is fixed on a miss of a failed independent review that names it', t => {
+  const result = reviewedRun(opsFolder(t), [BY_REVIEW], { approved: { parts: ['span 01'] } })();
+  assert.deepEqual(result.asked, [{ index: 0, part: 'span 03', rows: [], reviews: [`${REVIEW.id}#1`] }]);
+  assert.throws(reviewedRun(opsFolder(t), [{ ...SPLICE_REMOVE, cites: [{ review: REVIEW.id, miss: 0 }] }], { approved: { parts: [] } }), /miss 0 of piece_gate_decisions:throw:1 names overlay 0, not span 03/);
+  assert.throws(reviewedRun(opsFolder(t), [BY_REVIEW], { approved: { parts: [] }, reviews: [{ ...REVIEW, passed: true }] }), /which passed: only a failed review/);
+  assert.throws(reviewedRun(opsFolder(t), [BY_REVIEW], { approved: { parts: [] }, reviews: [{ ...REVIEW, version: '1f:' + 'd'.repeat(64) }] }), /a review of 1f:d{64}, not of 1f:c{64}, the version this edit changes/);
+  assert.throws(reviewedRun(opsFolder(t), [BY_REVIEW], { approved: { parts: [] }, base: {} }), /operations.base needs version .* and makers/);
+  assert.throws(reviewedRun(opsFolder(t), [{ ...SPLICE_REMOVE, cites: [{ review: 'piece_gate_decisions:never-kept', miss: 0 }] }], { approved: { parts: [] } }), /not among the reviews of the version/);
+});
+
+test('a review by the version\'s maker is no citation', t => {
+  assert.throws(reviewedRun(opsFolder(t), [BY_REVIEW], { approved: { parts: [] }, reviews: [{ ...REVIEW, reviewer: MAKER }] }),
+    /reviewed by ai:maker-session\/agent-builder, who made 1f:c{64}: a maker's own review is not independent/);
+});
+
+test('a review never unlocks an approved part, and a run that names no approvals locks every part', t => {
+  assert.throws(reviewedRun(opsFolder(t), [BY_REVIEW], { approved: { parts: ['span 03'] } }), /cites the review piece_gate_decisions:throw:1 for an approved part: a review does not unlock an approved part/);
+  assert.throws(reviewedRun(opsFolder(t), [BY_REVIEW]), /for an approved part: a review does not unlock an approved part/);
+});
+
 // ---- Every word the person said stays unless the person names it (Brian, Dec 9 2026: "why did you remove the so") ----
 // Known bad: v31 removed the So Brian says before "then", on a reviewer's finding. Here narration row 1 plays a recording's seconds
 // 10 to 14 at cut second 3; its saved words put "so" at 11.0-11.3 s of the recording (cut 4.0-4.3 s).
@@ -1283,6 +1317,16 @@ test('an operation that removes a word the person said is refused unless their o
   assert.deepEqual(cut.speech_removed, [{ word: 'so', at: 11, recording: REC, row: 1 }]);
   const byLead = { id: 'message:team-lead:review', by: 'team-lead', words: 'cut the so', parts: ['narration 1', `word so at 11 s of ${REC}`] };
   assert.throws(() => continueByOperations({ operationsFile: spoken(at, [{ ...removesSo, cites: [{ row: byLead.id, words: 'cut the so' }] }], [byLead]), out: join(at, 'lead') }), /not of Jibran/);
+});
+
+test('a review miss about his speech never removes a word he said, even on a part no approval covers', t => {
+  const at = opsFolder(t), removesSo = { op: 'remove-narration-range', row: 1, from: 3.95, to: 4.35, why: 'The review found the So unneeded.' };
+  const aboutSo = { ...REVIEW, misses: [{ words: 'The So before then is a filler; cut it.', parts: ['narration 1', `word so at 11 s of ${REC}`] }] };
+  const file = spoken(at, [{ ...removesSo, cites: [{ review: aboutSo.id, miss: 0 }] }]), asked = JSON.parse(readFileSync(file, 'utf8'));
+  writeFileSync(file, JSON.stringify({ ...asked, base: { ...asked.base, version: VERSION, makers: [MAKER] }, approved: { parts: [] }, reviews: [aboutSo] }));
+  assert.throws(() => continueByOperations({ operationsFile: file, out: join(at, 'out') }),
+    /removes words the person said that their own words do not name: "so" at 11 s of 1f:7{64}.*grade_rule:speech-the-person-said-stays-unless-they-name-it/);
+  assert.equal(existsSync(join(at, 'out')), false);
 });
 
 test('a revision of an edit that plays a recording names the folder of its saved words, and a recording with no words file is refused', t => {
