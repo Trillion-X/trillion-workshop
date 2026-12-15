@@ -1603,7 +1603,7 @@ async function applyAdmittedScopedEngine(request, run, wait, mark) {
         run: async (target, command) => {
           const body = JSON.parse(await run(target, command));
           if (body.release_commit !== candidate.source.commit || body.draining !== false ||
-              (candidate.switch_check_command === allRunningCheck && body.all_running !== true)) throw refused('the candidate readiness response did not prove the requested release and readiness contract.');
+              (candidate.switch_check_command === allRunningCheck && body.kept_running?.all_running !== true)) throw refused('the candidate readiness response did not prove the requested release and readiness contract.');
         }, wait, tries: Math.max(1, Math.ceil(seconds / 5)),
       }, `${candidate.unit} readiness`);
       running = await final(candidate, false);
