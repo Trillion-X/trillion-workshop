@@ -17,6 +17,11 @@ export function receiverInbox(folder, { now = () => new Date(), retrySeconds = R
       if (typeof entry?.event?.type !== 'string' || (entry.event.event_id !== undefined && entry.event.event_id !== id)
           || !['pending', 'done', 'failed', 'refused'].includes(entry.state)
           || !Number.isSafeInteger(entry.attempts ?? 0) || entry.attempts < 0
+          || ('executing' in entry && typeof entry.executing !== 'boolean')
+          || ('confirmation' in entry && (entry.event.type !== 'handoff.created'
+            || typeof entry.confirmation?.taken_at !== 'string' || !entry.confirmation.taken_at
+            || !Number.isSafeInteger(entry.confirmation.generation) || entry.confirmation.generation < 0
+            || !/^1f:[a-f0-9]{64}$/.test(entry.confirmation.identity)))
           || (entry.next_at != null && !Number.isFinite(Date.parse(entry.next_at)))) throw new Error('Invalid event receipt.');
       return entry;
     } catch (error) {
@@ -33,6 +38,19 @@ export function receiverInbox(folder, { now = () => new Date(), retrySeconds = R
   };
   const due = entry => entry?.state === 'pending' && (!entry.next_at || Date.parse(entry.next_at) <= now().getTime());
   return {
+    due(id) { const entry = read(id); return due(entry) ? entry : null; },
+    executing(id) {
+      const entry = read(id);
+      if (entry?.state !== 'pending' || entry.executing || entry.confirmation) throw new Error('No command ready to start.');
+      save(id, { ...entry, executing: true });
+    },
+    // A successful command must never run again because its finish reply was lost.
+    // Keep only the result identity and original claim for read-only reconciliation.
+    confirming(id, confirmation) {
+      const entry = read(id);
+      if (entry?.state !== 'pending') throw new Error('No pending delivery to confirm.');
+      return save(id, { ...entry, executing: false, confirmation, next_at: null });
+    },
     accept(id, event) {
       const previous = read(id);
       if (previous) return previous;
@@ -44,7 +62,9 @@ export function receiverInbox(folder, { now = () => new Date(), retrySeconds = R
     // The existing presence pass calls begin; receiving the same event or restarting does not bypass next_at.
     begin(id) {
       const entry = read(id);
-      if (!due(entry)) return null;
+      if (!due(entry) || entry.confirmation) return null;
+      if (entry.executing) return save(id, { ...entry, state: 'failed', next_at: null,
+        last_error: 'Interrupted during a command. Check its effects before attempting recovery.' });
       const attempts = entry.attempts ?? 0;
       if (attempts >= retrySeconds.length + 1) return save(id, { ...entry, state: 'failed', next_at: null,
         last_error: entry.last_error ?? 'The receiver stopped during its last allowed attempt.' });
@@ -53,9 +73,11 @@ export function receiverInbox(folder, { now = () => new Date(), retrySeconds = R
       return save(id, { ...entry, attempts: attempts + 1, last_attempt_at: at.toISOString(),
         next_at: new Date(at.getTime() + wait * 1000).toISOString() });
     },
-    failed(id, reason) {
+    failed(id, reason, { exited = false } = {}) {
       const entry = read(id);
-      if (!entry || entry.state !== 'pending') return entry;
+      if (!entry || entry.state !== 'pending' || entry.confirmation) return entry;
+      if (entry.executing && !exited) return save(id, { ...entry, state: 'failed', next_at: null, last_error: reason });
+      if (entry.executing) entry.executing = false;
       return save(id, { ...entry, last_error: reason,
         ...((entry.attempts ?? 0) > retrySeconds.length ? { state: 'failed', next_at: null } : {}) });
     },

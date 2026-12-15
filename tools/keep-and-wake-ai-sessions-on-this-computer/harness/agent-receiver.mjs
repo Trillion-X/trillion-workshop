@@ -19,7 +19,9 @@
 //                     holds the account key); a type with no command is logged only
 // Every --presence-minutes it reports it is present (agent_presence) and renews its capacity; neither returns work.
 // Each event is checked against its signature and saved before 202; unfinished events replay after restart or presence,
-// within the delivery rail's existing retry budget and backoff. Exhaustion remains a failed receipt, never completion.
+// within the delivery rail's existing retry budget and backoff. Account reads before a command do not consume
+// attempts. Once a command produces a result, only the original claim and result may confirm a lost finish.
+// Exhaustion or interruption during a work command remains a failed receipt, never completion.
 // An identical retry retains that budget. Changed content under an existing id returns 409 and an exhausted or
 // unreadable receipt returns 503. A resend alone cannot establish that repeating the original effect is safe.
 // --fail-first answers the first n events
@@ -32,6 +34,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { deliveryHolds, signDelivery } from '../src/agent-delivery.mjs';
 import { receiverInbox } from './receiver-inbox.mjs';
+import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { accountOrigin, requireAccountKey } from './account-key.mjs';
 
 const pairs = process.argv.slice(2).reduce((found, value, index, all) => (value.startsWith('--') ? [...found, [value.slice(2), all[index + 1]?.startsWith('--') || all[index + 1] === undefined ? 'true' : all[index + 1]]] : found), []);
@@ -48,6 +51,7 @@ const inbox = receiverInbox(join(homedir(), '.trillion', 'agent-receiver', agent
 const log = entry => process.stdout.write(`${JSON.stringify({ at: new Date().toISOString(), agent_id: agentId, ...entry })}\n`);
 // What this receiver can never act on: the event stays settled instead of pending, so it is not read again.
 class NotForThisReceiver extends Error {}
+class CommandFailed extends Error {}
 
 async function readKey() {
   if (args['keychain-item']) return requireAccountKey({ item: args['keychain-item'], timeout: 0 });
@@ -118,28 +122,59 @@ setInterval(presence, Number(args['presence-minutes'] ?? 5) * 60_000).unref?.();
 
 let failFirst = Number(args['fail-first'] ?? 0);
 
-function processEvent(eventId) {
-  if (inFlight.has(eventId)) return Promise.resolve();
-  const entry = inbox.begin(eventId);
-  if (!entry) return Promise.resolve();
-  if (entry.state === 'failed') {
-    log({ did: 'recovery exhausted', event_id: eventId, subject_id: entry.event.subject_id,
-      attempts: entry.attempts, error: entry.last_error });
-    return Promise.resolve();
-  }
+async function processEvent(eventId) {
+  if (inFlight.has(eventId)) return;
+  const entry = inbox.due(eventId);
+  if (!entry) return;
   inFlight.add(eventId);
-  return handle(entry.event, eventId).then(() => {
+  let attempted = false;
+  try {
+    const { event, confirmation } = entry;
+    let current;
+    // Account reads cannot execute the command. During an outage leave its attempt budget intact.
+    if (event.type === 'handoff.created' && (takesWork || confirmation)) {
+      if (event.to_agent !== agentId || !event.subject_id || event.refs?.handoff_id !== event.subject_id)
+        throw new NotForThisReceiver('The signed event is not addressed to this agent and handoff.');
+      current = (await call('/handoffs/read', { handoff_id: event.subject_id })).handoff;
+      if (current?.handoff_id !== event.subject_id) throw new Error('Missing or mismatched handoff.');
+      if (!confirmation && args.wake && current.to_agent === null) {
+        inbox.done(eventId);
+        return log({ did: 'handled', event_id: eventId, reason: 'not addressed to this chat' });
+      }
+      if (current.to_agent !== agentId || (args['source-id'] && current.input?.arrived?.source_id !== args['source-id']))
+        throw new NotForThisReceiver('The handoff is not from this registered source chat.');
+    }
+    if (confirmation) confirmResult(current, event.subject_id, confirmation);
+    else if (current?.state !== 'finished') {
+      const started = inbox.begin(eventId);
+      if (!started) return;
+      if (started.state === 'failed') return log({ did: 'recovery exhausted', event_id: eventId,
+        subject_id: event.subject_id, attempts: started.attempts, error: started.last_error });
+      attempted = true;
+      await handle(event, eventId);
+    }
     inbox.done(eventId);
     log({ did: 'handled', event_id: eventId });
-  }).catch(error => {
+  } catch (error) {
+    if (inbox.read(eventId)?.confirmation)
+      return log({ did: 'confirmation pending', event_id: eventId, error: error.message });
     if (error instanceof NotForThisReceiver) {
       inbox.refused(eventId, error.message);
       return log({ did: 'not for this receiver', event_id: eventId, subject_id: entry.event.subject_id, reason: error.message });
     }
-    const failure = inbox.failed(eventId, error.message);
+    if (!attempted) return log({ did: 'read pending', event_id: eventId, error: error.message });
+    const failure = inbox.failed(eventId, error.message, { exited: error instanceof CommandFailed });
     log({ did: 'failed', event_id: eventId, subject_id: entry.event.subject_id, error: error.message,
       state: failure?.state, attempts: failure?.attempts, next_at: failure?.next_at });
-  }).finally(() => inFlight.delete(eventId));
+  } finally { inFlight.delete(eventId); }
+}
+
+function confirmResult(current, id, confirmation) {
+  if (current?.handoff_id !== id || current.state !== 'finished' || current.taken_by !== agentId ||
+      current.generation !== confirmation.generation ||
+      !confirmation.taken_at || current.taken_at !== confirmation.taken_at || typeof current.result !== 'string' ||
+      makeHashCodeHexFromBytes(Buffer.from(current.result)) !== confirmation.identity)
+    throw new Error('The original claim and result are not confirmed.');
 }
 
 async function handle(event, eventId) {
@@ -164,17 +199,7 @@ async function handle(event, eventId) {
   if (event.type === 'handoff.created') {
     if (!takesWork) return log({ did: 'not a work receiver', handoff_id: event.subject_id });
     const handoffId = event.subject_id;
-    if (event.to_agent !== agentId || event.refs?.handoff_id !== handoffId) throw new NotForThisReceiver('The signed event is not addressed to this agent and handoff.');
-    let current;
-    if (args['source-id'] || args.wake) {
-      current = (await call('/handoffs/read', { handoff_id: handoffId })).handoff;
-      if (args.wake && current?.to_agent === null) return log({ did: 'not addressed to this chat', handoff_id: handoffId });
-      if (current?.to_agent !== agentId || current?.input?.arrived?.source_id !== args['source-id']) {
-        throw new NotForThisReceiver('The handoff is not from this registered source chat.');
-      }
-    }
     if (args.wake) {
-      if (current.state === 'finished') return log({ did: 'already finished', handoff_id: handoffId });
       const previous = inbox.read(eventId)?.wake;
       if (!previous) {
         const sent = await run(args.wake, { handoff_id: handoffId, agent_id: agentId, source_id: args['source-id'] });
@@ -192,10 +217,20 @@ async function handle(event, eventId) {
       if (read.handoff?.state === 'finished' || (read.handoff?.to_agent && read.handoff.to_agent !== agentId)) return log({ did: 'not mine or already finished', handoff_id: handoffId });
       throw new Error(taken.note ?? `${handoffId} is still waiting.`);
     }
+    if (taken.handoff.handoff_id !== handoffId || taken.handoff.to_agent !== agentId || taken.handoff.taken_by !== agentId ||
+        !taken.handoff.taken_at || !Number.isSafeInteger(taken.generation) || taken.generation < 0 ||
+        taken.handoff.generation !== taken.generation || taken.handoff.state !== 'taken' ||
+        (args['source-id'] && taken.handoff.input?.arrived?.source_id !== args['source-id']))
+      throw new Error('The take did not return the original handoff and claim.');
     log({ did: 'took', handoff_id: handoffId });
+    inbox.executing(eventId);
     const done = await run(args.work, taken.handoff);
-    if (done.code !== 0 || !done.out) throw new Error(done.err || `The work command ended with ${done.code} or returned no result.`);
-    await call('/handoffs/finish', { handoff_id: handoffId, agent_id: agentId, result: done.out, summary: done.out.slice(0, 200) });
+    if (done.code > 0) throw new CommandFailed(done.err || `The work command ended with ${done.code}.`);
+    if (done.code !== 0 || !done.out) throw new Error('The work command ended without a confirmed result. Check its effects.');
+    const confirmation = { taken_at: taken.handoff.taken_at, generation: taken.generation, identity: makeHashCodeHexFromBytes(Buffer.from(done.out)) };
+    inbox.confirming(eventId, confirmation);
+    const finished = await call('/handoffs/finish', { handoff_id: handoffId, agent_id: agentId, generation: taken.generation, result: done.out, summary: done.out.slice(0, 200) });
+    confirmResult(finished.handoff, handoffId, confirmation);
     return log({ did: 'finished', handoff_id: handoffId, ok: true });
   }
   if (event.type === 'handoff.finished') {

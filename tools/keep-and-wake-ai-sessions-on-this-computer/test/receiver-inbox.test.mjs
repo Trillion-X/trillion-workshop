@@ -68,6 +68,21 @@ test('failed delivery retries retain their backoff and budget through restart an
   } finally { rmSync(folder, { recursive: true, force: true }); }
 });
 
+test('an interrupted work command cannot be launched again after restart or duplicate delivery', () => {
+  const folder = tempFolder(join(tmpdir(), 'receiver-ambiguous-'));
+  const open = () => receiverInbox(folder, { retrySeconds: [0, 0] });
+  const event = { event_id: 'ambiguous', type: 'handoff.created', subject_id: 'h1' };
+  open().accept(event.event_id, event);
+  open().begin(event.event_id);
+  open().executing(event.event_id);
+  const held = open().begin(event.event_id);
+  assert.equal(held.state, 'failed');
+  assert.equal(held.attempts, 1);
+  assert.deepEqual(open().accept(event.event_id, event), held);
+  assert.equal(open().begin(event.event_id), null);
+  assert.deepEqual(open().pending(), []);
+});
+
 test('disappearing during every command cannot create an unbounded restart loop', () => {
   const folder = tempFolder(join(tmpdir(), 'receiver-interrupted-'));
   let at = new Date('2026-12-04T06:00:00Z');

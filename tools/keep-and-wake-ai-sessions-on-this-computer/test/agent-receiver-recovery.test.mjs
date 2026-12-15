@@ -17,22 +17,34 @@ const secret = 'ab'.repeat(32);
 const listen = server => new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(server.address().port)));
 const close = server => new Promise(resolve => server.close(resolve));
 
-test('a failed agent command stays unfinished and the signed event recovers after restart', async () => {
+for (const offline of [false, true]) test(offline ? 'read outages and lost finish replies across restart never repeat a completed command' : 'a failed agent command stays unfinished and the signed event recovers after restart', async () => {
   const home = tempFolder(join(tmpdir(), 'trillion-agent-receiver-'));
   let finishCount = 0;
   let takeCount = 0;
+  let outages = 0;
+  let confirmed = !offline;
+  let generation = 3;
+  const taken_at = '2026-12-14T12:00:00.000Z';
   const requests = [];
   const api = createServer(async (request, response) => {
     let raw = '';
     for await (const chunk of request) raw += chunk;
     const input = JSON.parse(raw || '{}');
     requests.push({ path: request.url, input });
+    if (offline && request.url === '/mcp/api/handoffs/read' && input.handoff_id === 'h_recovery' && outages < RETRY_SECONDS.length + 2) {
+      outages++;
+      return response.writeHead(503).end(JSON.stringify({ error: 'offline' }));
+    }
+    if (offline && request.url === '/mcp/api/handoffs/finish') {
+      finishCount++;
+      return response.destroy();
+    }
     const result = request.url === '/mcp/api/agents/publish' ? { agent: { delivery: input.delivery }, delivery_secret: secret }
       : request.url === '/mcp/api/agents/presence' ? { sending_again: 0 }
         : request.url === '/mcp/api/agents/capacity' ? { agent: {} }
-          : request.url === '/mcp/api/handoffs/take' ? (++takeCount, { handoff: { handoff_id: 'h_recovery', job: 'Say done', to_agent: 'proof-receiver' } })
-            : request.url === '/mcp/api/handoffs/finish' ? (++finishCount, { handoff: { state: 'finished' } })
-              : request.url === '/mcp/api/handoffs/read' ? { handoff: { state: finishCount ? 'finished' : 'open', to_agent: 'proof-receiver', input: { arrived: { source_id: input.handoff_id === 'h_other_chat' ? 'codex:other-chat' : 'codex:proof-chat' } } } }
+          : request.url === '/mcp/api/handoffs/take' ? (++takeCount, { generation, handoff: { generation, state: 'taken', handoff_id: 'h_recovery', job: 'Say done', to_agent: 'proof-receiver', taken_at, taken_by: 'proof-receiver', input: { arrived: { source_id: 'codex:proof-chat' } } } })
+            : request.url === '/mcp/api/handoffs/finish' ? (++finishCount, { handoff: { generation: input.generation, state: 'finished', handoff_id: input.handoff_id, taken_by: input.agent_id, taken_at, result: input.result } })
+              : request.url === '/mcp/api/handoffs/read' ? { handoff: { generation, handoff_id: input.handoff_id, state: finishCount ? 'finished' : 'open', taken_at, taken_by: 'proof-receiver', result: confirmed ? 'done' : 'different', to_agent: 'proof-receiver', input: { arrived: { source_id: input.handoff_id === 'h_other_chat' ? 'codex:other-chat' : 'codex:proof-chat' } } } }
                 : {};
     response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(result));
   });
@@ -68,7 +80,7 @@ test('a failed agent command stays unfinished and the signed event recovers afte
   let first;
   let second;
   try {
-    first = start('false');
+    first = start(offline ? 'echo done' : 'false');
     await first.until(line => line.did === 'listening');
     const wrong = { ...event, event_id: 'ev_wrong', to_agent: 'another-agent' };
     const wrongBody = JSON.stringify(wrong);
@@ -84,8 +96,12 @@ test('a failed agent command stays unfinished and the signed event recovers afte
     assert.equal(takeCount, 0);
     const response = await fetch(`http://127.0.0.1:${receiverPort}`, { method: 'POST', headers: { 'trillion-event-id': event.event_id, 'trillion-signature': signDelivery(secret, body) }, body });
     assert.equal(response.status, 202);
-    await first.until(line => line.did === 'failed' && line.event_id === event.event_id);
-    assert.equal(finishCount, 0);
+    if (offline) {
+      await first.until(line => line.did === 'confirmation pending' && line.event_id === event.event_id);
+      assert.equal(outages, RETRY_SECONDS.length + 2);
+      assert.equal(takeCount, 1);
+    } else await first.until(line => line.did === 'failed' && line.event_id === event.event_id);
+    assert.equal(finishCount, offline ? 1 : 0);
     assert.equal(requests.find(item => item.path === '/mcp/api/handoffs/take')?.input.only_mine, true);
     assert.equal(requests.find(item => item.path === '/mcp/api/agents/publish')?.input.source_id, 'codex:proof-chat');
     first.child.kill();
@@ -98,11 +114,18 @@ test('a failed agent command stays unfinished and the signed event recovers afte
     inbox.accept(exhausted.event_id, exhausted);
     inbox.begin(exhausted.event_id);
     const before = inbox.failed(exhausted.event_id, 'offline');
-    second = start('echo done');
-    await second.until(line => line.did === 'finished' && line.handoff_id === 'h_recovery');
+    if (offline) { confirmed = true; generation = 4; }
+    second = start(offline ? 'exit 77' : 'echo done');
+    if (offline) {
+      await second.until(line => line.did === 'confirmation pending' && line.event_id === event.event_id);
+      assert.equal(inbox.read(event.event_id).state, 'pending');
+      generation = 3;
+    } else await second.until(line => line.did === 'finished' && line.handoff_id === 'h_recovery');
     assert.equal(finishCount, 1);
     await second.until(line => line.did === 'handled' && line.event_id === event.event_id);
     const saved = inbox.read(event.event_id);
+    assert.equal(requests.find(item => item.path === '/mcp/api/handoffs/finish').input.generation, 3);
+    assert.equal(takeCount, offline ? 1 : 2);
     assert.equal(saved.event.subject_id, 'h_recovery');
     assert.equal(saved.state, 'done');
     const resend = async payload => {
