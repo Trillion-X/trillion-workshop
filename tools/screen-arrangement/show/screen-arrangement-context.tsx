@@ -1,7 +1,7 @@
 'use client'
 
 import React from 'react'
-import { savedRecordBasis, useBitfieldData } from '#workspace-records'
+import { identityOfValue, savedRecordBasis, useBitfieldData } from '#workspace-records'
 import { Container } from '../../ui/show/container'
 import { Notice } from '../../ui/show/notice/Notice'
 import { ScreenState } from '../../ui/show/screen-state'
@@ -113,6 +113,7 @@ import { LayoutStateContext } from './layout-state-context'
 export { LayoutStateContext } from './layout-state-context'
 
 export const LayoutActionsContext = React.createContext<LayoutActions | null>(null)
+export const ArrangementReady = React.createContext(true)
 
 /** The stage this arrangement's tiles are drawn on now, written by the tiled arranger as it measures, so a reply is
  *  settled against what the person sees (keepPlacedRowsSideBySide). */
@@ -527,12 +528,22 @@ function LayoutOwnerProviderState({
   )
   const limitedPersistenceRef = React.useRef(limitedPersistence)
   limitedPersistenceRef.current = limitedPersistence
+  const limitedBasis = React.useRef<{ target: typeof limitedPersistence; identity: string | null } | null>(null)
   const limitedSaveTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
   const saveLimited = React.useCallback((state: LayoutState): Promise<void> => {
     const target = limitedPersistenceRef.current
     if (!target) return Promise.resolve()
+    const basis = limitedBasis.current
     const write = persistenceTailRef.current.catch(() => undefined).then(async () => {
-      await saveLayoutState(state, { mode: 'full' }, target)
+      if (!basis || basis.target !== target || basis !== limitedBasis.current) return
+      const saved = await saveLayoutState(state, { mode: 'full' }, target, basis.identity)
+      if (basis !== limitedBasis.current) return
+      if (saved.refused) {
+        limitedBasis.current = null
+        if (limitedSaveTimerRef.current) clearTimeout(limitedSaveTimerRef.current)
+        setRefusalShown(true)
+        setPolicyProjectionAttempt(value => value + 1)
+      } else if (saved.identity !== null) basis.identity = saved.identity
     })
     persistenceTailRef.current = write.catch(() => undefined)
     return write
@@ -568,13 +579,15 @@ function LayoutOwnerProviderState({
     // The limited view starts from its own kept copy when there is one (where the person was), else from the full
     // saved arrangement; either way the slot projects it under the limits.
     const limited = limitedPersistenceRef.current
-    // A kept copy the owner cannot give (no computer answers) is the same as none: the limits then apply to the saved
-    // arrangement, so the pane still draws under its limits instead of failing.
+    // A failed read may still draw the fallback. A create-only write cannot
+    // replace an existing layout that the account could not return.
     void (limited ? readKeptLayoutValue(limited).catch(() => null) : Promise.resolve(null)).then(async kept => {
       const source = kept === null ? persistedState : decodeLayoutState(kept, persistedState)
-      return { source, reply: await askScreenArrangement({ state: source, operation: 'constrain', constraints }) }
-    }).then(({ source, reply }) => {
+      const identity = kept === null || !limited || !('valueAddressLabel' in limited) ? null : identityOfValue(kept)
+      return { source, identity, reply: await askScreenArrangement({ state: source, operation: 'constrain', constraints }) }
+    }).then(({ source, identity, reply }) => {
       if (!current || policySourceKeyRef.current !== policySourceKey) return
+      limitedBasis.current = { target: limited, identity }
       const projected = preserveClientOwnedFields(source, reply.state)
       stateCursorRef.current = projected
       setLocalState(projected)
@@ -780,7 +793,7 @@ function LayoutOwnerProviderState({
             <PlaceableSurfaceListAddressContext.Provider value={placeableSurfaceListAddressLabel ?? null}>
               <VisiblePlaceableSurfaceIdsContext.Provider value={visiblePlaceableSurfaceIds}>
                 <Container hidden={!presentationReady} layout="vertical" padding="none" width="full" height="full" minHeight="0" minWidth="0">
-                  {children}
+                  <ArrangementReady.Provider value={presentationReady}>{children}</ArrangementReady.Provider>
                 </Container>
                 {policyProjectionFailed ? <ScreenState state={{ status: 'failed', title: 'Your arrangement could not be shown', description: 'The current viewing limits could not be applied. Your saved arrangement is still here.', retry: { label: 'Try again', run: () => { setPolicyProjectionAttempt(value => value + 1) } } }} /> : null}
                 <Notice text={refusalShown ? arrangementWords.stale : null} tone="error" placement="top-center" />
