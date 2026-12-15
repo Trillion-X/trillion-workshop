@@ -11,7 +11,19 @@ const safeId = value => {
 export function receiverInbox(folder, { now = () => new Date(), retrySeconds = RETRY_SECONDS } = {}) {
   mkdirSync(folder, { recursive: true, mode: 0o700 });
   const pathOf = id => join(folder, `${safeId(id)}.json`);
-  const read = id => { try { return JSON.parse(readFileSync(pathOf(id), 'utf8')); } catch { return null; } };
+  const read = id => {
+    try {
+      const entry = JSON.parse(readFileSync(pathOf(id), 'utf8'));
+      if (typeof entry?.event?.type !== 'string' || (entry.event.event_id !== undefined && entry.event.event_id !== id)
+          || !['pending', 'done', 'failed', 'refused'].includes(entry.state)
+          || !Number.isSafeInteger(entry.attempts ?? 0) || entry.attempts < 0
+          || (entry.next_at != null && !Number.isFinite(Date.parse(entry.next_at)))) throw new Error('Invalid event receipt.');
+      return entry;
+    } catch (error) {
+      if (error.code === 'ENOENT') return null;
+      throw error;
+    }
+  };
   const save = (id, value) => {
     const path = pathOf(id);
     const part = `${path}.part`;
@@ -54,7 +66,11 @@ export function receiverInbox(folder, { now = () => new Date(), retrySeconds = R
     woke(id, wake) { const entry = read(id); if (entry) save(id, { ...entry, wake }); },
     pending() {
       return readdirSync(folder).filter(name => /^[A-Za-z0-9_-]{1,200}\.json$/.test(name))
-        .map(name => [name.slice(0, -5), read(name.slice(0, -5))])
+        .map(name => {
+          const id = name.slice(0, -5);
+          try { return [id, read(id)]; }
+          catch { console.error('Unreadable event receipt:', id); return [id, null]; }
+        })
         .filter(([, entry]) => due(entry));
     },
     read,
