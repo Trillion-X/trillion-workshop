@@ -224,6 +224,14 @@ platform :mac do
       run_xcodegen("generate", "--spec", spec, "--project-root", macos, "--project", macos)
     end
     project = Dir[File.join(macos, "*.xcodeproj")].first
+    if o[:spec]
+      require "xcodeproj"
+      target = Xcodeproj::Project.open(project).targets.find { |item| item.name == o.fetch(:scheme) }
+      files = target.resources_build_phase.files_references.compact.map { |ref| ref.real_path.to_s }
+      destinations = files.select { |file| File.basename(file) == "share-goes-to.json" }
+      expected = File.join(File.dirname(spec), "share-goes-to.json")
+      UI.user_error!("The app must carry the selected share destination exactly once.") unless destinations == [expected]
+    end
     path = with_mac_release_build_settings_budget do
       with_mac_release_manifest_support do
         build_mac_app(project: project, scheme: o.fetch(:scheme), configuration: "Release",

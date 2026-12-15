@@ -177,6 +177,25 @@ async function verifyEngine(input, paths) {
   return { engine, host_events };
 }
 
+// The reviewed X tree supplies the managed deployment. No caller-supplied paths.
+export async function deploymentInputs(engine, built) {
+  const { spec: relativeSpec, resource, digest } = PLACES.deployment;
+  const spec = physical(join(engine, relativeSpec));
+  const bootstrap = physical(join(dirname(spec), resource));
+  if (built) {
+    const signed = physical(join(built, 'Contents/Resources', resource));
+    if (!readFileSync(signed).equals(readFileSync(bootstrap))) {
+      throw new Error('The signed share destination differs from the selected deployment.');
+    }
+  }
+  const hashes = await command(digest, ['--no-names', spec, bootstrap]);
+  const [spec_blake3, resource_blake3] = hashes.split(/\s+/);
+  if (![spec_blake3, resource_blake3].every(hash => /^[0-9a-f]{64}$/.test(hash))) {
+    throw new Error('Missing deployment digests.');
+  }
+  return { spec, spec_blake3, resource_blake3 };
+}
+
 export function releaseInput(input, app, workshop, carry) {
   return {
     app, scheme: PLACES.scheme, lane: join(workshop, PLACES.lane), carry,
@@ -244,6 +263,12 @@ export async function runRelease(given, { home = homedir(), platform = process.p
     if (!readFileSync(join(built, 'Contents/Resources/computer/product-settings.json')).equals(readFileSync(join(clones.app, 'computer/product-settings.json')))) {
       throw new Error('The signed app does not carry the reviewed product-settings bytes.');
     }
+    const deployment = await deploymentInputs(clones.engine, built);
+    if (context.input.carry?.spec !== deployment.spec ||
+        record.workshop_commit !== input.workshop_commit ||
+        Object.entries(deployment).some(([key, value]) => record.deployment?.[key] !== value)) {
+      throw new Error('The release receipt differs from the selected deployment.');
+    }
     const marker = join(paths.work, 'stage-started.json');
     if (existsSync(marker)) return { operation: 'inspect', work: paths.work, already_staged_or_pending: true,
       receipt: existsSync(join(paths.work, 'staged.json')) ? json(join(paths.work, 'staged.json')) : null,
@@ -281,12 +306,15 @@ export async function runRelease(given, { home = homedir(), platform = process.p
     run: existsSync(join(paths.work, 'release-run.json')) ? json(join(paths.work, 'release-run.json')) : null,
     reason: 'Reconcile or continue the same native release run; no second start was made.' };
   if (publishedSources.app.head !== input.app_commit) throw new Error('The native release requires current app main; re-review the newer app source before release.');
-  const nativeInput = releaseInput(input, clones.app, clones.workshop, await verifyEngine(input, paths));
+  const deployment = await deploymentInputs(clones.engine);
+  const nativeInput = releaseInput(input, clones.app, clones.workshop, {
+    ...await verifyEngine(input, paths), spec: deployment.spec,
+  });
   // The current admission supervisor owns its lifetime pipe and deliberately gives
   // workers stdin=DEVNULL. wf's existing @FILE input preserves the exact request
   // without changing that supervisor or exposing personal input in process argv.
   const inputArgument = keepNativeInput(paths.work, nativeInput);
-  keep(marker, { input, native_input: nativeInput, input_file: inputArgument.slice(1), at: new Date().toISOString() });
+  keep(marker, { input, deployment, native_input: nativeInput, input_file: inputArgument.slice(1), at: new Date().toISOString() });
   const log = join(paths.work, 'release.log');
   const runReceipt = join(paths.work, 'release-run.json');
   const saveRun = text => {
@@ -301,7 +329,7 @@ export async function runRelease(given, { home = homedir(), platform = process.p
   if (typeof nativeResult.run !== 'string' || typeof nativeResult.status !== 'string') throw new Error('The native release returned no run identity and state; inspect its retained log.');
   saveRun('run ' + nativeResult.run);
   const result = { operation: input.operation, workflow: WORKFLOW, actor: input.actor, app_commit: input.app_commit,
-    engine_commit: input.engine_commit, workshop_commit: input.workshop_commit, native: nativeResult, work: paths.work, log,
+    engine_commit: input.engine_commit, workshop_commit: input.workshop_commit, deployment, native: nativeResult, work: paths.work, log,
     installed: false, note: 'The native workflow owns its checks and publication. This receipt alone does not mean the app was installed or made public.' };
   keep(join(paths.work, 'release-result.json'), result);
   return result;
