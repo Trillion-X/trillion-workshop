@@ -267,6 +267,11 @@ test('a hosted account reads its records and opens the owner module in a pane', 
   const serve = async route => {
     const request = route.request();
     const { pathname } = new URL(request.url());
+    // Let the first open race the rule evaluator on a cold phone. The
+    // layout selected by those rules must still receive the address.
+    if (/\/formula_engine_bg-[^/]+\.wasm$/.test(pathname)) {
+      await new Promise(resolve => setTimeout(resolve, 650));
+    }
     if (pathname.startsWith('/api/auth/')) return route.fulfill({json:pathname.endsWith('get-session')
       ? {user:{id:'test',name:'Sample Account',email:'test@example.com',emailVerified:true}} : []});
     if (pathname.startsWith('/_screens/video/')) {
@@ -324,6 +329,13 @@ test('a hosted account reads its records and opens the owner module in a pane', 
   };
   await page.route('**/*', serve);
   const origin = gateway ?? 'https://workspace.example';
+  await page.addInitScript(() => {
+    window.opensSeen = {asked:0, taken:0};
+    window.addEventListener('application/x-placeable-surface+json', e => {
+      window.opensSeen.asked++;
+      setTimeout(() => { if(e.defaultPrevented) window.opensSeen.taken++; });
+    });
+  });
   await page.goto(origin + '/?screen=account');
   try {
     await page.getByText('Sample Account',{exact:false}).first().waitFor({timeout:8000});
@@ -391,7 +403,11 @@ test('a hosted account reads its records and opens the owner module in a pane', 
     assert.ok(calls.some(call => call.input?.input?.sql?.includes('workspace_records')));
     assert.deepEqual(errors,[]);
   } catch (error) {
-    console.error(errors.slice(0,4), calls.slice(0,5).map(call=>call.method), (await page.locator('body').innerText()).slice(0,400));
+    console.error(errors.slice(0,4), {startupReads, sawEarlyMount, loads, videoReads,
+      layoutCalls:calls.filter(c=>c.input?.input?.params?.[0]?.some?.(name=>String(name).startsWith(layout))).length},
+      await page.evaluate(()=>({roots:document.querySelectorAll('[data-screen-arrangement-root]').length,
+        opens:window.opensSeen, text:document.body.innerText.slice(0,400),
+        shadow:Array.from(document.querySelectorAll('*')).filter(e=>e.shadowRoot).map(e=>e.tagName).slice(0,10)})));
     throw error;
   }
 });
