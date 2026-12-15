@@ -3,6 +3,7 @@
     "Trillion-X/trillion"
   ],
   "public": [
-    "read-data/recipe-definition.mjs"
+    "read-data/recipe-definition.mjs",
+    "read-data/run-a-workflow.mjs"
   ]
 }
