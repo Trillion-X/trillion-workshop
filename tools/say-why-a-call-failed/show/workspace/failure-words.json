@@ -3,6 +3,8 @@
   "unreached": "Trillion could not be reached. Check your connection, then try again.",
   "broke": "Trillion had a problem answering. Try again in a moment.",
   "refused": "Trillion could not do that just now.",
+  "operation_unavailable": "This workspace does not allow the requested operation.",
+  "outcome_unknown": "We could not confirm whether the operation finished.",
   "absent": "This part of Trillion is not in the version you are running.",
   "read_kept": "Nothing was lost.",
   "screen_failed": "{name} could not be shown.",

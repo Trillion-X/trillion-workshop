@@ -14,6 +14,27 @@ function withAppChannel(answer) {
 
 test.afterEach(() => { delete globalThis.webkit; });
 
+test('a refused nested operation keeps the receipt and does not invite an automatic retry', async () => {
+  for (const code of ['current_workspace_rights_refused', 'tools_tool_capability_not_granted']) {
+    const error = JSON.stringify({ code, outcome: 'not_started', error: 'The native side refused the request.' });
+    withAppChannel(({ input }) => ({ tool: input.tool, exit_code: 1, error }));
+    await assert.rejects(runWorkshopTool('tool:example'), failure => {
+      assert.equal(failure.status, 403);
+      assert.equal(failure.code, code);
+      assert.equal(failure.ran.error, error);
+      assert.doesNotMatch(failure.message, /native side|[{}]/);
+      return true;
+    });
+  }
+});
+
+test('an uncertain outcome never becomes a permission decision', async () => {
+  const error = JSON.stringify({ code: 'tools_run_outcome_unknown', outcome: 'unknown' });
+  withAppChannel(({ input }) => ({ tool: input.tool, exit_code: null, error }));
+  await assert.rejects(runWorkshopTool('tool:example'), failure =>
+    failure.status === undefined && failure.ran.error === error && !failure.message.includes('{'));
+});
+
 test('inside the app, an allowed tool answers through the page channel with its tool, input and run key', async () => {
   const doorCalls = [];
   const realFetch = globalThis.fetch;
