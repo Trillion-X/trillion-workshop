@@ -21,6 +21,11 @@
   "wf": ".local/bin/wf",
   "wf_config": ".local/bin/wf.json",
   "scheme": "TrillionMac",
+  "deployment": {
+    "spec": "applications/apple/macos.yml",
+    "resource": "share-goes-to.json",
+    "digest": "/opt/homebrew/bin/b3sum"
+  },
   "lane": "tools/build-xcode-artifacts/fastlane",
   "expect_entitlements": {
     "Contents/Helpers/trillion": [

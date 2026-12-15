@@ -1,3 +1,4 @@
+import { deploymentInputs } from '../build/release-a-mac-app.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, symlinkSync, rmSync, realpathSync, statSync, readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
@@ -5,6 +6,27 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn, execFileSync } from 'node:child_process';
 import { requestOf, makeUnder, sourceOrigin, admissionCommand, releaseInput, checkedRelease, runRelease, retainOwnerOutput, keepNativeInput, placesOf, admitted } from '../build/release-a-mac-app.mjs';
+
+test('managed release binds the Apple spec and checks signed destination bytes', { skip: process.platform !== 'darwin' }, async t => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'managed-mac-')));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const source = join(root, 'applications/apple');
+  const signed = join(root, 'Contents/Resources');
+  for (const folder of [source, signed]) mkdirSync(folder, { recursive: true });
+  const spec = join(source, 'macos.yml');
+  writeFileSync(spec, 'managed');
+  writeFileSync(join(source, 'share-goes-to.json'), 'profile');
+  const resource = join(signed, 'share-goes-to.json');
+  const selected = await deploymentInputs(root);
+  assert.equal(selected.spec, spec);
+  assert.notEqual(selected.spec_blake3, selected.resource_blake3);
+  await assert.rejects(deploymentInputs(root, root), /physical path/);
+  writeFileSync(resource, 'needs-setup');
+  await assert.rejects(deploymentInputs(root, root), /signed share destination/);
+  writeFileSync(resource, 'profile');
+  assert.deepEqual(await deploymentInputs(root, root), selected);
+  assert.throws(() => requestOf({ ...request(), spec }), /no field/);
+});
 
 const request = () => ({ operation: 'plan', app_commit: 'a'.repeat(40), engine_commit: 'b'.repeat(40),
   workshop_commit: 'c'.repeat(40), actor: 'ai:test-release', prior_run: 'prior-native-run' });
