@@ -464,7 +464,11 @@ function programSource(ws) {
   let result = null;
   if (typeof src === 'string' && isCode(ws)) {
     try {
-      result = { modules: requestsIn(src, { runtimeOnly: true, includeComputed: true }), programs: src.includes('child_process') ? programRequestsIn(src, { commonJS: ws.endsWith('.cjs') }) : [] };
+      const modules = requestsIn(src, { runtimeOnly: true, includeComputed: true });
+      // Match the parser's decoded module specifiers, not raw spelling: JavaScript
+      // permits escaped characters in import/require string literals.
+      const childProcess = modules.some(({ specifier }) => specifier === 'node:child_process' || specifier === 'child_process');
+      result = { modules, programs: childProcess ? programRequestsIn(src, { commonJS: ws.endsWith('.cjs') }) : [] };
     } catch (error) {
       result = { modules: [], programs: [], refused: String(error.message ?? error).slice(0, 300) };
     }
