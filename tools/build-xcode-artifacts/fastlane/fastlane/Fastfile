@@ -261,7 +261,23 @@ platform :mac do
     signer = sh("codesign", "-dvv", path, log: false)[/^Authority=(Developer ID Application: .+)$/, 1]
     UI.user_error!("The exported app is not signed with a Developer ID Application identity.") unless signer
     dmg = File.join(out, "#{File.basename(path, '.app')}.dmg")
-    sh("hdiutil", "create", "-volname", File.basename(path, ".app"), "-srcfolder", path, "-ov", "-format", "UDZO", dmg)
+    # Build the filesystem directly. create -srcfolder writes to a transient
+    # /Volumes mount, which can be unavailable to a background release.
+    require "tmpdir"
+    Dir.mktmpdir("disk-image-", out) do |work|
+      root = File.join(work, "contents")
+      image = File.join(work, "app.dmg")
+      Dir.mkdir(root)
+      product = File.join(root, File.basename(path))
+      File.rename(path, product)
+      begin
+        sh("hdiutil", "makehybrid", "-hfs", "-hfs-volume-name", File.basename(path, ".app"), "-o", image, root)
+      ensure
+        File.rename(product, path)
+      end
+      sh("hdiutil", "convert", image, "-format", "UDZO", "-ov", "-o", dmg)
+    end
+    sh("hdiutil", "verify", dmg)
     sign = keychain ? ["--sign", identity, "--keychain", keychain] : ["--sign", signer]
     sh("codesign", *sign, "--timestamp", dmg)
     notarize.call(dmg)
