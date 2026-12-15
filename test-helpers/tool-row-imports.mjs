@@ -38,6 +38,7 @@
 //
 // Origin: the sweep's check-imports.mjs (inventory in the sweep lane's folder), moved here as the owner.
 
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -591,28 +592,33 @@ function programReferencesOf(desc, covers) {
         refs.push({ source: source.ws, name: null, how: request.how, start: request.start, end: request.end, deferred: 'computed-module' });
         continue;
       }
-      const specifier = request.specifier.split(/[?#]/, 1)[0];
-      // File-mode ESM resolves a URL, not a literal POSIX spelling. In
-      // particular, an encoded separator is refused by Node and an encoded
-      // filename can name different bytes than its written spelling.
-      // Do not use an ambiguous address to project a companion executable.
-      // A future exact layout resolver may establish its decoded address.
-      if (request.how !== 'require' && (isRelative(specifier) || specifier.startsWith('/'))
-          && /[%\\\\]/u.test(specifier)) {
-        refs.push({ source: source.ws, name: null, how: request.how, start: request.start, end: request.end,
-          specifier: request.specifier, deferred: 'module-address-not-proven' });
-        continue;
+      // ESM file addresses follow Node's URL grammar, not POSIX spelling.
+      // Resolve only source-local addresses; the existing selected mount below
+      // must prove the resulting file. Invalid encoded separators or nonlocal
+      // file hosts remain deferred, never a guessed executable or a new grant.
+      const specifier = request.specifier;
+      const fileAddress = request.how !== 'require' &&
+        (isRelative(specifier) || specifier.startsWith('/') || specifier.startsWith('file:'));
+      let fileTarget = null;
+      if (fileAddress) {
+        try {
+          fileTarget = fileURLToPath(new URL(specifier, pathToFileURL(place)));
+          if (fileTarget.includes('\0')) throw new Error('NUL in file address');
+        } catch {
+          refs.push({ source: source.ws, name: null, how: request.how, start: request.start, end: request.end,
+            specifier, deferred: 'module-address-not-proven' });
+          continue;
+        }
       }
       // The existing layout owner also maps Workshop self-name imports under OWN_ROOT.
-      // Follow that exact mapping; a bare external package is not a source-local file.
+      // Bare package and CommonJS requests are not file URLs; do not strip
+      // their query/hash-like filename characters or guess an exported subpath.
       const ownPrefix = selfName && `${selfName}/tools/`;
       const ownRelative = ownPrefix && specifier.startsWith(ownPrefix) ? specifier.slice(ownPrefix.length) : null;
-      // An absolute module import is also an exact installed source address.
-      // As for a relative import, only the existing declared mount can prove it;
-      // absolute paths outside that layout never become a program requirement.
-      const target = isRelative(specifier) ? resolveRel(place, specifier)
+      const target = fileAddress ? fileTarget
+        : isRelative(specifier) ? resolveRel(place, specifier)
         : specifier.startsWith('/') ? path.posix.normalize(specifier)
-        : ownRelative && relativeInside(ownRelative) ? `${OWN_ROOT()}/${ownRelative}` : null;
+        : ownRelative && relativeInside(ownRelative) && !/[%?#\\]/u.test(ownRelative) ? `${OWN_ROOT()}/${ownRelative}` : null;
       if (!target) continue;
       // Node's file-mode ESM loader does not try extensions or directory
       // indexes for relative/absolute imports. Packing a plausible neighbor
