@@ -56,12 +56,6 @@ export function sqlRecordsTransport(run: RunStatement, table: string, retry: Ret
     });
     return new Map(rows.map(row => [String(row.label), JSON.parse(String(row.value))]));
   };
-  const writeOne = (label: string, payload: unknown, expected: string | null | undefined) => {
-    const value = JSON.stringify(payload), identity = identityOf(payload);
-    if (expected === undefined) return run(`insert into ${table} (label, value, identity) values ($1, $2, $3) on conflict (label) do update set value = excluded.value, identity = excluded.identity, changed_at = now() returning label`, [label, value, identity]);
-    if (expected === null) return run(`insert into ${table} (label, value, identity) values ($1, $2, $3) on conflict (label) do nothing returning label`, [label, value, identity]);
-    return run(`update ${table} set value = $2, identity = $3, changed_at = now() where label = $1 and identity = $4 returning label`, [label, value, identity, expected]);
-  };
   return {
     async read(labels: readonly string[], options?: { fresh?: boolean }): Promise<RecordsRead> {
       return { records: Object.fromEntries(await held(labels, options?.fresh)) };
@@ -79,14 +73,52 @@ export function sqlRecordsTransport(run: RunStatement, table: string, retry: Ret
     },
   };
   async function writeBatch(body: RecordsWriteBody): Promise<RecordsWriteReply> {
+    const pending = new Map<string, boolean>();
+    const batch = body.writes.map(({ address_label: label, payload, expected_identity: expected }) => {
+      if (typeof label !== 'string' || pending.has(label)) throw new Error('Each change needs a distinct record label.');
+      if (expected != null && typeof expected !== 'string') throw new Error('Invalid expected identity.');
+      pending.set(label, expected === undefined);
+      return { label, value: JSON.stringify(payload), identity: identityOf(payload), expected, replace: expected === undefined };
+    });
+    if (!batch.length) return { written: 0 };
     await make();
-    const conflicts: RecordsConflict[] = [];
-    let written = 0;
-    for (const entry of body.writes) {
-      if ((await writeOne(entry.address_label, entry.payload, entry.expected_identity)).length) { written += 1; continue; }
-      const now = await held([entry.address_label], true);
-      conflicts.push({ address: entry.address_label, current: now.has(entry.address_label) ? { found: true, value: now.get(entry.address_label) } : { found: false } });
+    // Each label enters exactly one branch. SQL errors roll back the whole statement.
+    // A stale expectation is a normal result, distinct from a missing acknowledgement.
+    const rows = await run(`with edits as (
+      select * from unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::boolean[])
+        as e(label, value, identity, expected, replace)
+    ), replaced as (
+      insert into ${table} (label, value, identity)
+      select label, value, identity from edits where replace order by label
+      on conflict (label) do update set value = excluded.value, identity = excluded.identity, changed_at = now()
+      returning label
+    ), added as (
+      insert into ${table} (label, value, identity)
+      select label, value, identity from edits where not replace and expected is null order by label
+      on conflict (label) do nothing returning label
+    ), changed as (
+      update ${table} as r set value = e.value, identity = e.identity, changed_at = now()
+      from edits e where r.label = e.label and r.identity = e.expected returning r.label
+    ), saved as (
+      select label from replaced union all select label from added union all select label from changed
+    ) select e.label, s.label is not null as applied from edits e left join saved s using (label)`,
+    [batch.map(e => e.label), batch.map(e => e.value), batch.map(e => e.identity),
+      batch.map(e => e.expected ?? null), batch.map(e => e.replace)]);
+    const stale = new Set<string>();
+    for (const row of rows) {
+      if (typeof row?.label !== 'string' || !pending.has(row.label) || typeof row.applied !== 'boolean'
+          || (!row.applied && pending.get(row.label))) {
+        throw new Error('The saved change could not be verified.');
+      }
+      pending.delete(row.label);
+      if (!row.applied) stale.add(row.label);
     }
-    return conflicts.length ? { written, conflicts } : { written };
+    if (pending.size) throw new Error('The saved change could not be verified.');
+    if (!stale.size) return { written: batch.length };
+    const now = await held([...stale], true);
+    const conflicts: RecordsConflict[] = batch.filter(e => stale.has(e.label)).map(({ label }) => ({
+      address: label, current: now.has(label) ? { found: true, value: now.get(label) } : { found: false },
+    }));
+    return { written: batch.length - conflicts.length, conflicts };
   }
 }

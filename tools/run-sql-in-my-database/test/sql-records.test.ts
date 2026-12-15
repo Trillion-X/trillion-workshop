@@ -138,3 +138,87 @@ test('two account doors read their own saved value for the same label', async ()
   }
   await assert.rejects(accountRecords(async () => ({})).source.read(['layout']), /did not return/);
 });
+
+test('an error on a later value leaves no applied prefix', async () => {
+  const t = sqlRecordsTransport(run, 'atomic_records', RETRY);
+  await t.write({ writes: [{ address_label: 'a', payload: 0 }] });
+  await client.query("alter table atomic_records add check (label <> 'b')");
+  await assert.rejects(t.write({ writes: [{ address_label: 'a', payload: 1 }, { address_label: 'b', payload: 2 }] }), /check constraint/);
+  assert.deepEqual(await t.read(['a','b']), { records: { a: 0 } });
+});
+
+test('large batches use one mutation and one fresh read for all stale labels', async () => {
+  const t = sqlRecordsTransport(run, 'many_records', RETRY);
+  await t.write({ writes: [{ address_label: 'base', payload: 0 }] });
+  const writes = Array.from({ length: 100 }, (_, i) => ({ address_label: "a'🍐" + i, payload: [i], expected_identity: null }));
+  statements.length = 0;
+  const start = performance.now();
+  assert.deepEqual(await t.write({ writes }), { written: 100 });
+  console.log('100 inserts', performance.now() - start, 'ms', statements.length, 'statements');
+  assert.equal(statements.length, 1);
+  statements.length = 0;
+  const mixed = await t.write({ writes: [...writes, { address_label: 'base', payload: 1, expected_identity: identityOf(0) },
+    { address_label: 'another', payload: 3 }, { address_label: 'new', payload: 4, expected_identity: null }] });
+  assert.equal(statements.length, 2);
+  assert.equal(mixed.written, 3);
+  assert.deepEqual(mixed.conflicts, writes.map(w => ({ address: w.address_label, current: { found: true, value: w.payload } })));
+  assert.deepEqual(await t.read(['base','another','new']), { records: { base: 1, another: 3, new: 4 } });
+});
+
+test('a lost answer and stale retries never replace the next conditional winner', async () => {
+  let lose = true;
+  const t = sqlRecordsTransport(async (sql, params) => {
+    const rows = await run(sql, params);
+    if (lose && rows.length) { lose = false; throw Error('lost reply'); }
+    return rows;
+  }, 'lost_records', RETRY);
+  const edit = (payload: number, expected_identity: string | null) => ({ writes: [{ address_label: 'x', payload, expected_identity }] });
+  await assert.rejects(t.write(edit(1, null)), /lost reply/);
+  const outcomes = await Promise.all([2,3].map(n => t.write(edit(n, identityOf(1)))));
+  assert.equal(outcomes.filter(o => o.written === 1).length, 1);
+  const winner = outcomes[0].written ? 2 : 3;
+  assert.equal((await t.write(edit(1, null))).written, 0);
+  assert.deepEqual(await t.read(['x']), { records: { x: winner } });
+});
+
+test('duplicate inputs and missing, repeated, unrelated or malformed confirmations fail closed', async () => {
+  const a = { address_label: 'a', payload: 1 }, b = { ...a, address_label: 'b' };
+  let calls = 0;
+  const t = sqlRecordsTransport(async () => { calls++; return []; }, 'data', RETRY);
+  await assert.rejects(t.write({ writes: [a,a] }));
+  assert.equal(calls, 0);
+  const ok = { label: 'a', applied: true };
+  for (const rows of [[], [ok], [ok,ok], [ok,{label:'c',applied:true}], [ok,{label:'b',applied:1}], [ok,{label:'b',applied:false}]]) {
+    const source = sqlRecordsTransport(async () => rows, 'data', RETRY);
+    await assert.rejects(source.write({ writes: [a,b] }), /verified/);
+  }
+});
+
+test('1,024 mixed decisions agree with the original values across four batches', async () => {
+  const t = sqlRecordsTransport(run, 'mixed_records', RETRY);
+  const expected = new Map<string, number>();
+  for (let round = 0; round < 4; round++) {
+    const conflicts: string[] = [];
+    const writes = Array.from({ length: 256 }, (_, i) => {
+      const label = 'label-' + i, before = expected.get(label), payload = round * 256 + i;
+      const mode = (round + i) % 4;
+      const condition = [undefined, null, identityOf(before ?? -1), identityOf(-2)][mode];
+      if (mode === 0 || (mode === 1 && before === undefined) || (mode === 2 && before !== undefined)) {
+        expected.set(label, payload);
+      } else conflicts.push(label);
+      return { address_label: label, payload, expected_identity: condition };
+    });
+    const reply = await t.write({ writes });
+    assert.equal(reply.written, writes.length - conflicts.length);
+    assert.deepEqual(reply.conflicts?.map(c => c.address), conflicts);
+    assert.deepEqual((await t.read(writes.map(w => w.address_label))).records, Object.fromEntries(expected));
+  }
+});
+
+test('large escaped payloads round trip without wrapping the entire batch in a JSON string', async () => {
+  const t = sqlRecordsTransport(run, 'escaped_records', RETRY);
+  const payload = JSON.stringify(['"', String.fromCharCode(92), '\n']).repeat(32768);
+  const writes = ['a','b'].map(address_label => ({ address_label, payload }));
+  assert.deepEqual(await t.write({ writes }), { written: 2 });
+  assert.deepEqual(await t.read(['a','b']), { records: { a: payload, b: payload } });
+});
