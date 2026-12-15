@@ -1055,7 +1055,10 @@ export async function finishFromAnswer(call, settings, { job, read, logPath, at 
   try { written = JSON.parse(readFileSync(file, 'utf8')); } catch { /* no readable result */ }
   const evidence = written?.evidence;
   if (!written || typeof written !== 'object' || Array.isArray(written) || typeof evidence !== 'string' || !evidence.trim()) return fill(words.answer_missing, { log: logPath });
-  if (written.result === null || written.result === undefined) return fill(words.answer_refused, { why: evidence.trim().slice(0, 400) });
+  if (written.result === null || written.result === undefined) {
+    job.cannot_do = true;
+    return fill(words.answer_cannot_do, { why: evidence.trim().slice(0, 400) });
+  }
   return finishWithAnswer(call, settings, { job, read, answer: written.result, evidence: { ref: file, observation: evidence.trim().slice(0, 2000) }, at });
 }
 
@@ -1168,6 +1171,16 @@ export function parkedOnlyByLimits(record, history = []) {
 function notAnAttempt(job, records) {
   job.executor_starts = Math.max(0, (job.executor_starts ?? 0) - 1);
   records.update(job.handoff_id, { executor_starts: job.executor_starts });
+}
+
+/** A run that wrote a null result with its evidence said the task cannot be done as it stands, and another attempt on the
+ * same task sees the same facts. So it uses up the task's attempts (tasks.max_attempts): the release parks it at once
+ * (Waiting, worker state blocked) with the evidence as its reason, and the attempt cap keeps it parked until the task itself
+ * changes (its job contract) or is resumed after review. Dec 14 2026, 9:52 to 10:15 PM CST: a step whose accepted-questions
+ * were empty was given back to To do and run again by Claude every 7 minutes. */
+function cannotBeDone(job, records, settings) {
+  job.executor_starts = Math.max(job.executor_starts ?? 0, settings.tasks.max_attempts);
+  records.update(job.handoff_id, { executor_starts: job.executor_starts, cannot_do: true });
 }
 
 // Only a newly satisfied unchanged consumer rule can earn a productive continuation, once per original rule.
@@ -1736,6 +1749,7 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
           return { handoff_id: job.handoff_id, code, finished: false, completion_pending: true };
         }
         if (refusal !== null && job.check_refused) records.update(job.handoff_id, { check_refused: job.check_refused });
+        if (refusal !== null && job.cannot_do) cannotBeDone(job, records, settings);
         if (refusal === null) read = (await call('/handoffs/read', { handoff_id: job.handoff_id }))?.handoff;
       }
       const finished = read?.state === 'finished';

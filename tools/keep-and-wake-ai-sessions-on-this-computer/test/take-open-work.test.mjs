@@ -910,6 +910,26 @@ test('a run whose answer breaks the submit shape is given its task back with the
   assert.equal(f.task().answer, undefined);
 });
 
+test('a run that says its task cannot be done (a null result with evidence) parks it at once with that reason, and no run starts again until the task changes', async () => {
+  const f = await jobFixture();
+  f.task().asks = { do: 'Answer with the one word ready.', submit: SUBMIT, checks: [] };
+  const file = resultFileOf(f.configured, 'calendar-task:synthetic');
+  const pass = await f.pass(() => f.child(() => writeAnswer(file, { result: null, evidence: 'accepted-questions is empty, so no idea can pass.' })));
+  assert.equal((await Promise.all(pass.runs))[0].finished, false);
+  assert.equal(f.task().status, 'Waiting', 'parked after its first run, not given back to To do');
+  assert.equal(f.task().continuation.owner, f.as);
+  assert.match(f.task().continuation.reason, /cannot be done as it stands: accepted-questions is empty, so no idea can pass\./);
+  for (let n = 0; n < f.configured.tasks.max_attempts; n += 1) {
+    f.tick();
+    assert.equal((await f.pass(() => { throw new Error('A task its AI said cannot be done must not run again unchanged'); })).started.length, 0);
+  }
+  f.task().source = { evidence: 'fixture:the-run-changed' };
+  await f.resume();
+  const again = await f.pass(() => f.child(() => writeAnswer(file, { result: { word: 'ready' }, evidence: 'Now it can.' })));
+  assert.equal(again.started.length, 1, 'a task resumed after it changed is a new bounded cycle');
+  await Promise.all(again.runs);
+});
+
 test('a run that writes no readable result file gives its task back with the reason, never Done', async () => {
   const f = await jobFixture();
   f.task().asks = { do: 'Answer with the one word ready.', submit: SUBMIT, checks: [] };
