@@ -53,6 +53,7 @@ export function runScreens(win, { connect, words = {}, drawAnswer, checkReply })
   const host = doc.getElementById(words.host ?? 'screen');
   let code = null, ran = null, wanted = null, call = null, answer = null, text = '', madeBy = null, tried = false;
   let received = false, failed = false;
+  let operationReply, operationProblem;
   let shared = null, looked = null, toolScreen = null, undraw = null;
   const css = Array.from(doc.head.querySelectorAll('style'), style => style.textContent).join('\n');
   const hearers = new Set();
@@ -308,6 +309,9 @@ export function runScreens(win, { connect, words = {}, drawAnswer, checkReply })
     text = (result.content ?? []).filter(block => typeof block?.text === 'string').map(block => block.text).join('\n');
     received = true;
     failed = result.isError === true;
+    operationReply = result.structuredContent;
+    operationProblem?.remove();
+    operationProblem = null;
     if (!call?.whole) {
       // Some hosts supply only an answer. Show it without guessing a lookup
       // key, and allow a later complete input to select the actual screen.
@@ -318,12 +322,21 @@ export function runScreens(win, { connect, words = {}, drawAnswer, checkReply })
   }
 
   function resolveScreen() {
+    // Match the receipt to the completed input even when the result arrived first.
+    // A failed operation can still display its answer, but cannot change the saved view.
+    if (!failed) {
+      try { checkReply(call.method ?? call.operation, operationReply); }
+      catch (error) {
+        failed = true;
+        operationProblem = say(`${words.refused ?? 'This did not work:'} ${error?.message ?? error}`);
+      }
+    }
     if (typeof call.screen === 'string' && !failed && forOperation()) return keep(call.screen);
     if (code === null && !tried) { tried = true; return tryInOrder(); }
   }
 
   async function keep(kept) {
-    if (!words.keep) return;
+    if (failed || !words.keep) return;
     const id = bytesToHex(blake3(new TextEncoder().encode(kept)));
     if (keep.done?.has(id)) return;
     (keep.done ??= new Set()).add(id);
