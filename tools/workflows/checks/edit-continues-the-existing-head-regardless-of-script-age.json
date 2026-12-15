@@ -1,0 +1,13 @@
+{
+  "steps": [
+    {
+      "id": "existing-head-routing-regression",
+      "run": [
+        "node",
+        "--test",
+        "tools/workflows/test/edit-continues-the-existing-head-regardless-of-script-age.test.mjs"
+      ],
+      "seconds": 120
+    }
+  ]
+}

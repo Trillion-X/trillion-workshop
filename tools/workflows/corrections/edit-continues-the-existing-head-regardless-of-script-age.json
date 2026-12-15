@@ -1,0 +1,102 @@
+{
+  "recipe": "workflow:make-one-piece-edit",
+  "source_key": "edit_continues_the_existing_head_regardless_of_script_age",
+  "why": "An accepted later script is not authority to rebuild an existing cut. The original four December shorts have preserved heads; PR1035 and PR1040 route them to fresh_over. Remove the time-based replacement, keep the run-pinned SQL reader, refuse a missing saved edit on an existing head and remove the automatic fresh_over keep binding. Actual new hook/ending insertion remains a reviewed continuation operation, not an implicit rebuild.",
+  "steps": [
+    {
+      "step": "edit#prior-cut",
+      "original_step_sha256": "ae437c875c58bdca801aff302896fdab9f6232f0d1e711c1baf6fce5150d000d",
+      "corrected_step_sha256": "fa66a414629a840970d9f08aef5d575072768737d96e6d70d8c03ca2fcae09db",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "from datetime import datetime\n",
+          "text_after": ""
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "and answered_at.json says when its script was answered.",
+          "text_after": "the SQL reader is resolved from that pinned tree."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "so this run's Workshop and script answer cannot be read; nothing was read",
+          "text_after": "so this run's Workshop cannot be read; nothing was read"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "v.content->'files'->>'src/rebuild/timeline/edit.json', v.made_at from public.things p",
+          "text_after": "v.content->'files'->>'src/rebuild/timeline/edit.json' from public.things p"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "# A head made before this run's script was answered is the cut that script replaces (Dec 13 2026: four Dec 4 shorts were\n# cut from their A-roll before their content runs answered a hook and a script; continuing those heads could only lay the hook\n# over the recorded words). When a wrapping run handed script beats answered after the head was made, the edit is built fresh\n# from those beats, the hook a part of the recipe, and the head is named in fresh_over so the keep records the fresh cut as the\n# next version after it. A head made after the script (this run's own earlier cut) is continued.\nif found and found[1] and found[3] and embedded.get(\"beats\"):\n    answered = json.loads((run_folder / \"answered_at.json\").read_text())\n    script_at = next((answered[k] for k in (\"script\", \"script#answer\") if answered.get(k)), None)\n    if not script_at:\n        sys.exit(f\"the wrapping run handed script beats, but {run_folder}/answered_at.json names no script answer; nothing was read\")\n    if found[4] < datetime.fromisoformat(script_at.replace(\"Z\", \"+00:00\")):\n        answer[\"fresh_over\"] = {\"timeline\": found[1], \"head\": found[2], \"head_made_at\": found[4].isoformat(), \"script_answered_at\": script_at}\n        done(None, \"fresh: the timeline head was made before this run's script was answered\")\n",
+          "text_after": "# A newer script is not permission to replace an existing timeline. Continue its exact saved edit; any hook or ending is an explicit, reviewed edit operation.\nif found and found[1] and found[2] and not found[3]:\n    sys.exit(f\"piece {piece_id} already has timeline {found[1]} head {found[2]} but that version has no saved edit identity; recover the original edit before continuing; nothing was made\")\n"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "(a head made before the wrapping run's script was answered is not continued: the edit is built fresh from that script's beats and the head is named in fresh_over, so the keep records the fresh cut as the next version after it)",
+          "text_after": "(a newer script does not authorize rebuilding a timeline; continue its exact saved head with explicit reviewed edit operations, and refuse an existing head with no saved edit identity)"
+        }
+      ]
+    },
+    {
+      "step": "edit#keep",
+      "original_step_sha256": "8df4e6619941cdcb80f68314eef5487ae4235e0ac9ee6f0b602b16704c4e6b99",
+      "corrected_step_sha256": "b6c77e7f18a39229eaad86b56bd267240d9a581c14cdc07bfea407436c6d0d8f",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "stdin",
+            "transform",
+            "0",
+            "args",
+            "values",
+            "0",
+            "fresh_over"
+          ],
+          "value_before": {
+            "$kind": "binding",
+            "omit_if_missing": true,
+            "select": {
+              "from": "steps",
+              "key": "edit#prior-cut",
+              "path": "output.fresh_over"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
