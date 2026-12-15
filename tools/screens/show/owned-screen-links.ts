@@ -11,14 +11,11 @@ import guide from '../web/src/workspace/guide-page.json';
 
 type Row = (typeof program.surfaces)[number];
 
-const pages = new Map([
-  ['/home', '/pages/tool:keep-goals-and-focus/index.html'],
-  ['/menu-bar', '/pages/tool:screens/menu-bar.html'],
-  ['/find', '/pages/tool:find-anything-from-one-box/index.html'],
-  ['/look', '/pages/tool:screen-look/index.html'],
-]);
-
-const ownPage = (row: Row) => row.route_paths?.map(route => pages.get(route)).find(Boolean);
+function ownPage(row: Row): string | undefined {
+  const page = (row as { page_address?: unknown }).page_address;
+  if (typeof page !== 'string' || !/^\/pages\/tool:[a-z0-9][a-z0-9-]*\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.html$/.test(page)) return;
+  return page;
+}
 const isGuide = (row: Row) => row.package_entry?.entry_name === guide.entry;
 
 /** The guide page's address for a row, with the words of the request's own input the row does not already hold. */

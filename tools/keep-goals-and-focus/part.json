@@ -48,6 +48,7 @@
         "icon": "House",
         "surface": {
           "id": "trillion.home",
+          "page_address": "/pages/tool:keep-goals-and-focus/index.html",
           "everyday": true,
           "surface_id": "trillion.home",
           "control": "screens.home",
@@ -189,6 +190,7 @@
         "icon": "PanelTop",
         "surface": {
           "id": "trillion.menu-bar",
+          "page_address": "/pages/tool:screens/menu-bar.html",
           "surface_id": "trillion.menu-bar",
           "kind": "placeable-surface",
           "listed": false,

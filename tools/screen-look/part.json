@@ -196,6 +196,7 @@
         "icon": "Palette",
         "surface": {
           "id": "trillion.look",
+          "page_address": "/pages/tool:screen-look/index.html",
           "surface_id": "trillion.look",
           "kind": "placeable-surface",
           "sidebar_settings": {
