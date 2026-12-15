@@ -201,6 +201,7 @@ test('canonical apply and hold bytes remain identical to the current source base
   const blob = file => { const b = readFileSync(new URL(file, import.meta.url)); return createHash('sha1').update(`blob ${b.length}\0`).update(b).digest('hex'); };
   // Scoped planning and carrier verification extend the apply owner from blob 74450aef. The hold owner is unchanged.
   // This assertion proves preservation, not independent review or production admission of a renderer.
-  assert.equal(blob('../do-work/apply-a-computer-row.mjs'), '4b75c268c1ed9de404282b4538701108c3416a8f');
+  // Dec 15 2026 (from 4b75c268): the apply's probe counts a plan's slot switch as a start, now that a plan names it in `switched`.
+  assert.equal(blob('../do-work/apply-a-computer-row.mjs'), '399a01569ac59df7f9b7ced021cc76a2a788cc4e');
   assert.equal(blob('../do-work/hold-a-computer-row.mjs'), '365a8ed86fb2c9bd492dc052aa50080522ca5464');
 });

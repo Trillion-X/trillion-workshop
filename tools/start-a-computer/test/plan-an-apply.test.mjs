@@ -1,11 +1,13 @@
 // tools/start-a-computer/test/plan-an-apply.test.mjs
 //
 // The plan of an apply: the apply's own steps run through readsOnly, so the computer is read and never changed, and the answer says
-// which files the apply would write, which units it would restart and what it would remove, with every changing command held back.
+// which files the apply would write, which units it would restart, what it would remove and which slots it would switch, with every
+// changing command held back. The plan is the list the apply decides before it changes anything, the same list its receipt is made of.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { computerRowPlan, plannedFrom, readsOnly } from '../do-work/start-a-computer.mjs';
+import { readFileSync } from 'node:fs';
+import { applyWhatItRuns, computerRowPlan, readsOnly } from '../do-work/start-a-computer.mjs';
 import { renderWhatItRuns } from '../do-work/render-what-a-computer-runs.mjs';
 
 const runs = {
@@ -72,11 +74,83 @@ test('readsOnly sends the apply\'s reads and holds back every write, redirect, d
   assert.equal(reads.notRun.length, 7);
 });
 
-test('plannedFrom reads the files, units and removals from held-back commands', () => {
-  assert.deepEqual(plannedFrom([
-    "install -d -m 0755 '/etc/x' && t=$(mktemp '/etc/x/.write.XXXXXX') && cat > \"$t\" && chmod 0644 \"$t\" && chown root:root \"$t\" && mv -f \"$t\" '/etc/x/a.conf'",
-    "systemctl restart 'a.service'", "systemctl enable --now 'b.service' >/dev/null 2>&1", "rm -rf -- '/etc/old'", "systemctl restart 'a.service'",
-  ]), { written: ['/etc/x/a.conf'], restarted: ['a.service', 'b.service'], removed: ['/etc/old'] });
+// The gateway's change of Dec 15 2026 (wf run 1797332486): one words edit to screen.html, which example-engine.service reads, so the
+// unit switches slots (b ran, a takes over, built at the row's commit), and the account's pages folder (owned whole by caddy) gets 127
+// newly built files while the 125 it held from the build before go. The apply's receipt is the fixture; its plan had said 3 writes,
+// no removals and a restart of example-engine-a, because it was read back from the held-back commands' shapes.
+const gateway = JSON.parse(readFileSync(new URL('./fixtures/gateway-apply-1797332486.json', import.meta.url), 'utf8'));
+const PAGES = '/var/lib/front-door-pages/account-8e44a2178f';
+const SCREEN = '/var/lib/example-engine/door-resources/screen.html';
+const COMMIT = gateway.built[0].commit;
+const gatewayRuns = {
+  health_listen: '127.0.0.1:7199',
+  units: [{
+    unit: 'caddy.service', user: 'caddy', owned_folders: [PAGES],
+    files: gateway.written.filter(path => path.startsWith(`${PAGES}/`)).map(path => ({ path, text: `built ${path}\n`, then: [] })),
+  }, {
+    unit: 'example-engine.service', template: 'tools/keep-an-engine-on-a-computer/serve-computer.service', description: 'Example engine', user: 'example-engine',
+    state: '/var/lib/example-engine', builds: '/var/lib/example-engine/builds', program: 'example-engine', writable: '/var/lib/example-engine',
+    settings_file: '/etc/example-engine/computer.json', settings: { listen: '127.0.0.1:7199' }, health: { path: '/readyz', status: 200 },
+    source: { repository: 'https://git.example.test/example-engine.git', commit: COMMIT, build: ['cargo', 'build', '--locked', '--release', '--bin', 'example-engine'], output: '{builds}/target/release/example-engine', environment: ['HOME={state}', 'CARGO_TARGET_DIR={builds}/target'] },
+    slots: { a: { health_listen: '127.0.0.1:7199', 'settings.listen': '127.0.0.1:7199' }, b: { health_listen: '127.0.0.1:7198', 'settings.listen': '127.0.0.1:7198' } },
+    files: [{ path: SCREEN, text: 'The engine couldn\u2019t confirm this action.\n' }],
+  }],
+  unmanaged: [],
+};
+const gatewayRequest = { machine: { address: '192.0.2.9', name: 'signs-in-and-passes-requests' }, ssh: { known_hosts: '/dev/null' }, computer_row: { name: 'signs-in-and-passes-requests', address: '192.0.2.9', runs: gatewayRuns } };
+// The gateway as it was at 5:05 AM CST: slot b running the row's build, the old screen words, the old workspace bundle, and the
+// 125 module files of the build before in the pages folder.
+const gatewayBefore = () => {
+  const live = Object.fromEntries(renderWhatItRuns(gatewayRuns).map(({ path, text }) => [path, text]));
+  for (const path of gateway.written.filter(path => path.includes('/modules/'))) delete live[path];
+  live[`${PAGES}/standalone-workspace.js`] = 'the build before\n';
+  live[SCREEN] = 'The engine couldn\u2019t complete this action.\n';
+  const base = computer(live);
+  const run = async (machine, command, input) => {
+    if (command.startsWith(`if [ -d '${PAGES}' ]; then find `)) return `${[...gateway.removed, `${PAGES}/standalone-workspace.js`].join('\n')}\n`;
+    const active = command.match(/^systemctl is-active --quiet '([^']+)'/);
+    if (active) { if (active[1] === 'example-engine-b.service') return ''; throw Object.assign(new Error('inactive'), { code: 3 }); }
+    if (command.startsWith("readlink '/var/lib/example-engine/builds/current-b'")) return `${COMMIT}\n`;
+    if (command.startsWith('systemctl show -p MemoryCurrent')) return `${1260 * 1024 ** 2}\n`;
+    if (command.startsWith("awk '/^MemAvailable")) return `${4096 * 1024 ** 2}\n`;
+    if (command.startsWith('sh -c ')) return `${COMMIT}\n`;
+    if (/^curl .*\/readyz'/.test(command)) return '200';
+    return base.run(machine, command, input);
+  };
+  return { run, sent: base.sent };
+};
+const LISTS = ['written', 'restarted', 'removed', 'switched', 'booted'];
+const listsOf = answer => Object.fromEntries(LISTS.map(key => [key, answer[key] ?? []]));
+
+test('the plan of the gateway change of Dec 15 2026 lists the 128 writes, 125 removals and slot switch its apply made, and sends nothing that changes', async () => {
+  const { run, sent } = gatewayBefore();
+  const plan = await computerRowPlan(gatewayRequest, { run });
+  assert.equal(plan.refused, undefined, plan.refused);
+  assert.equal(plan.written.length, 128);
+  assert.deepEqual([...plan.written].sort(), [...gateway.written].sort());
+  assert.equal(plan.removed.length, 125);
+  assert.deepEqual([...plan.removed].sort(), [...gateway.removed].sort());
+  assert.deepEqual(plan.switched, gateway.switched);
+  assert.deepEqual(plan.restarted, gateway.restarted, 'a slot that takes over is a switch, not a restart');
+  assert.deepEqual(plan.booted, gateway.booted);
+  assert.deepEqual(plan.built, [{ unit: 'example-engine-a.service', from: null }]);
+  assert.equal(sent.filter(command => CHANGING.test(command)).length, 0, 'the computer was sent no changing command');
+});
+
+test('the plan and the apply answer one list: the apply of the same change lists exactly what its plan did', async () => {
+  const plan = await computerRowPlan(gatewayRequest, { run: gatewayBefore().run });
+  const applied = await applyWhatItRuns({ ssh: gatewayRequest.ssh, address: '192.0.2.9' }, gatewayRuns, gatewayBefore().run, {}, { wait: async () => {} });
+  assert.deepEqual(listsOf(applied), listsOf(plan));
+  assert.deepEqual(applied.built, [{ unit: 'example-engine-a.service', from: null, commit: COMMIT }]);
+});
+
+test('readsOnly sends the binary read of a file the row renders, so a binary file that matches is not planned as written', async () => {
+  const read = "if [ -f '/var/lib/front-door-pages/cli/install' ]; then base64 -w0 '/var/lib/front-door-pages/cli/install'; else exit 3; fi";
+  const { run, sent } = computer({ '/var/lib/front-door-pages/cli/install': 'IyEvYmluL3NoCg==' });
+  const reads = readsOnly(run);
+  assert.equal(await reads.run(null, read), 'IyEvYmluL3NoCg==');
+  assert.equal(await reads.run(null, read.replace('else exit 3;', "else rm -f '/x';")), '');
+  assert.deepEqual(sent, [read]);
 });
 
 test('readsOnly treats a Compose override path as a literal and still withholds chained writes', async () => {

@@ -469,7 +469,8 @@ async function applyHeld(request, { dryRun, plan, differences, stagePrebuilt }, 
   if (!scope && typeof renderer?.computerRowPlan === 'function') {
     const planned = await deps.runApply({ tree, requestFile: applyRequest, held, out: join(log, 'plan.out'), err: join(log, 'plan.err'), operation: 'plan' }).catch(() => null);
     const receipt = planned?.exit === 0 ? planned.receipt : undefined;
-    if (isObject(receipt) && !receipt.refused && Array.isArray(receipt.restarted) && !receipt.restarted.length && Array.isArray(receipt.removed) && !receipt.removed.length) everyMs = deps.targets.probe?.quiet_every_ms ?? 1000;
+    // A slot switch is a start too: the plan names it in `switched`, never as a restart (the same list the apply's receipt holds).
+    if (isObject(receipt) && !receipt.refused && Array.isArray(receipt.restarted) && !receipt.restarted.length && Array.isArray(receipt.removed) && !receipt.removed.length && !receipt.switched?.length) everyMs = deps.targets.probe?.quiet_every_ms ?? 1000;
   }
   const started = deps.now();
   const probe = await deps.startProbe({ tree, urls, log: join(log, 'probe-requests.jsonl'), deadlineMs: deps.targets.probe?.startup_deadline_ms, ...(everyMs && { everyMs }), ...(engineProbe && { expectedResource: engineProbe.expectedResource }) });
