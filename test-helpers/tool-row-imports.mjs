@@ -619,7 +619,17 @@ function programReferencesOf(desc, covers) {
         : isRelative(specifier) ? resolveRel(place, specifier)
         : specifier.startsWith('/') ? path.posix.normalize(specifier)
         : ownRelative && relativeInside(ownRelative) && !/[%?#\\]/u.test(ownRelative) ? `${OWN_ROOT()}/${ownRelative}` : null;
-      if (!target) continue;
+      if (!target) {
+        // Node package-import aliases select targets through the nearest actual
+        // package scope and its conditions. The repository's root mapping is
+        // not proof of the installed package scope; preserve the reference for
+        // runtime resolution rather than silently dropping it or guessing a pin.
+        if (specifier.startsWith('#') || typeof ownRelative === 'string') {
+          refs.push({ source: source.ws, name: null, how: request.how, start: request.start, end: request.end,
+            specifier, deferred: 'module-address-not-proven' });
+        }
+        continue;
+      }
       // Node's file-mode ESM loader does not try extensions or directory
       // indexes for relative/absolute imports. Packing a plausible neighbor
       // is not proof that Node will execute it. Require lookups stay deferred.
