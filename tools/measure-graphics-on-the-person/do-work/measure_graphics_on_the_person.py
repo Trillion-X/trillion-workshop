@@ -56,7 +56,7 @@ def cmd_analyze(args):
     os.makedirs(args.out, exist_ok=True)
     meta = people.analyze(args.clean, args.out, width, height, fps, settings)
     print(json.dumps({'frames': meta['frames'], 'width': width, 'height': height, 'fps': fps,
-                      'unresolved_face_frames': sum(1 for f in meta['per_frame'] if f['face_unresolved'])}))
+                      'frames_without_person_or_face': sum(1 for f in meta['per_frame'] if not f['person_px'] and not f['faces_found'])}))
 
 
 def cmd_measure(args):

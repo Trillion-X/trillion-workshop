@@ -21,7 +21,8 @@ The two laws it returns a verdict for:
 
 - `graphics-never-cover-the-person` (check `workflow:check-graphics-never-cover-the-person`): the graphics share on the
   person and every layer's share on the face must be within the bar. A frame where a person is on the frame but no face
-  point is found fails the law; the tool never passes a face it could not find.
+  point is found (the person is turned away) is judged by the person mask alone. A frame that carries a layer but has neither a
+  person nor a face fails with its reason; the tool never passes a frame it could not measure.
 - `everything-inside-platform-safe-zones` (check `workflow:check-inside-platform-safe-zones`): every layer inside every
   requested platform's safe rectangle on every frame. The row gives only `zones_from` (no number), so the bar recorded in
   the verdict is `outside_px_max: 0`.

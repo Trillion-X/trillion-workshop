@@ -5,7 +5,8 @@ per layer: the layer's pixels, the share of them on the person mask, the share o
 each platform's safe rectangle. Each law reads its own bar from its row; nothing about a bar is written here.
 
   graphics-never-cover-the-person: graphics person share <= graphics_person_overlap_max, and every layer's face share
-    <= any_layer_face_overlap_max; a frame with a person and no face point fails.
+    <= any_layer_face_overlap_max. A frame with a person and no face (turned away) is judged by the person mask alone;
+    a frame that carries a layer but has neither a person nor a face fails, named, never passes.
   everything-inside-platform-safe-zones: every layer's pixels inside every requested platform's safe rectangle. The row
     gives no number (zones_from only), so the bar is none outside: outside_px_max 0. The verdict records that rule.
 """
@@ -40,7 +41,7 @@ def measure_layers(out_dir, layer_paths, rects_by_platform, width, height):
         person_px_frame = int(person.sum())
         face_found = bool(face.any())
         row = {'frame': index, 't': round(index / meta['fps'], 6), 'person_px': person_px_frame,
-               'face_px': int(face.sum()), 'face_unresolved': bool(person_px_frame > 0 and not face_found), 'layers': {}}
+               'face_px': int(face.sum()), 'nothing_detected': person_px_frame == 0 and not face_found, 'layers': {}}
         for name, reader in readers.items():
             mask = next(reader, None)
             if mask is None:
@@ -54,6 +55,7 @@ def measure_layers(out_dir, layer_paths, rects_by_platform, width, height):
                 inside = int(mask[rect['y0']:rect['y1'], rect['x0']:rect['x1']].sum())
                 entry['outside_px'][pid] = px - inside
             row['layers'][name] = entry
+        row['nothing_detected'] = row['nothing_detected'] and any(e['px'] for e in row['layers'].values())
         frames.append(row)
     for name in readers:
         leftover = next(readers[name], None)
@@ -77,7 +79,7 @@ def summarize(result):
             'outside_px_max': {p: _worst([{'frame': s['frame'], 't': s['t'], 'v': s['outside_px'][p]} for s in series], 'v')
                                for p in result['platforms']},
         }
-    out['unresolved_face_frames'] = [f['t'] for f in frames if f['face_unresolved']]
+    out['nothing_detected_frames'] = [f['t'] for f in frames if f['nothing_detected']]
     return out
 
 
@@ -92,8 +94,9 @@ def law_graphics(result, bar, summary):
         worst = summary['layers'][name]['face_share_max']
         if worst['value'] > face_max:
             problems.append(f'{name} covers the face: worst share {worst["value"]:.6f} at {worst["t"]} s (max {face_max})')
-    if summary['unresolved_face_frames']:
-        problems.append(f'face not detected while a person is on the frame at {len(summary["unresolved_face_frames"])} frames')
+    if summary['nothing_detected_frames']:
+        problems.append(f'no person and no face detected on {len(summary["nothing_detected_frames"])} frames that carry a layer, '
+                        f'first at {summary["nothing_detected_frames"][0]} s; overlap cannot be measured')
     return ('pass', 'graphics clear of the person and the face on every frame') if not problems else ('fail', '; '.join(problems))
 
 
