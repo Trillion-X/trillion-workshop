@@ -642,8 +642,11 @@ async function overlapSlot(machine, group, target, run, { ready, notSwitched, be
   await changeSlot(target, 'enable', `systemctl enable ${q(target.unit)} >/dev/null 2>&1`);
   for (const unit of group.units.filter(unit => unit !== target)) await changeSlot(unit, 'retire', `systemctl disable --now ${q(unit.unit)} >/dev/null 2>&1`);
   try { await afterRetire?.(); } catch (cause) { throw slotUnconfirmed(target, target, 'readback', cause); }
-  return { to: target.unit, from: group.active.filter(unit => unit !== target).map(unit => unit.unit) };
+  return switchOf(group, target);
 }
+
+/** A slot switch as a plan and a receipt both name it: the slot that takes over and the slots that ran. */
+const switchOf = (group, target) => ({ to: target.unit, from: group.active.filter(unit => unit !== target).map(unit => unit.unit) });
 
 /** Point `link` at `target` with one rename, so a reader finds the old target or the new one and never no file. */
 const pointLink = (link, target) => `ln -sfn ${q(target)} ${q(`${link}.link-new`)} && mv -Tf ${q(`${link}.link-new`)} ${q(link)}`;
@@ -767,6 +770,30 @@ async function applyMarked(machine, given, run, held, deps, mark) {
   const switching = switches.filter(group => group.reason || group.units.some(unit => changed.has(unit.unit)))
     .map(group => ({ group, target: group.units.find(unit => !group.active.includes(unit)) ?? group.units.at(-1) }));
   if (!writes.length && !missing.length && !nodeMissing && !foldersMissing && !programsMissing && !triggersOff.length && !builds.length && !stale.length && !usersPresent.length && !containersPresent.length && !journalUncapped && !present.length && !portsClosed.length && !switching.length && !keysOwed.length && !surplus.length && !linksOff.length) return { written: [], restarted: [] };
+  // What this apply does, decided once here before anything changes: the receipt is this list with what the apply measured
+  // (each build's commit, the boot checks), and a plan (computerRowPlan) is this list as it stands. Until Dec 15 2026 a plan
+  // whose walk stopped at a boot check rebuilt its lists from the held-back commands by their shapes: it missed the pages
+  // written in one archive, the strays removed in one command and the slot switch, so a plan said 3 writes and a restart
+  // where the apply wrote 128 files, removed 125 and switched its slot b to slot a (wf run 1797332486, 5:05 AM CST).
+  const builtUnits = [...builds.map(({ unit }) => unit.unit), ...stale.map(({ unit }) => unit.unit)];
+  const units = [...new Set([...writes.flatMap(({ path }) => unitsOf(path)), ...missing.map(unit => unit.unit), ...keysOwed, ...triggersOff, ...builtUnits].filter(Boolean))]
+    .filter(unit => !slotted.has(unit));
+  // A slot that takes over gets its release built into its own link (`current-<slot>`) while the running slot still serves.
+  const toBuild = [...builds.map(({ unit, from }) => ({ unit, from: from || null })), ...switching.filter(({ target }) => target.source).map(({ target }) => ({ unit: target, from: null }))];
+  const switchedGroups = new Set(switching.map(({ group }) => group.of));
+  const linksPut = linksOff.filter(({ link }) => !switchedGroups.has(runs.units.find(unit => Object.hasOwn(unit.live_links ?? {}, link))?.slot?.of));
+  const listed = (key, list) => (list.length ? { [key]: list } : {});
+  const intent = {
+    written: writes.map(({ path }) => path), restarted: units,
+    ...listed('removed', [...present, ...usersPresent.map(user => `user ${user}`), ...containersPresent.map(name => `container ${name}`)]),
+    ...listed('switched', switching.map(({ group, target }) => switchOf(group, target))),
+    booted: [...switching.map(({ target }) => target.unit), ...units],
+    ...listed('linked', [...switching.flatMap(({ target }) => Object.keys(target.live_links ?? {})), ...linksPut.map(({ link }) => link)]),
+    ...listed('sealed', missing.map(unit => unit.secret_name)),
+    ...listed('built', toBuild.map(({ unit, from }) => ({ unit: unit.unit, from }))),
+    ...listed('builds_removed', surplus.flatMap(({ builds: folder, commits }) => commits.map(commit => `${folder}/${commit}`))),
+  };
+  deps.decided?.(intent);
   // Set-up makes what is missing (packages, node, accounts, folders); a computer whose accounts and node all exist needs
   // none, and running it would refresh the package lists on every apply.
   // A unit that names `uid` needs its account to have that id: one with another id is as missing, so set-up runs and refuses it
@@ -788,9 +815,7 @@ async function applyMarked(machine, given, run, held, deps, mark) {
   await dropSurplusBuilds(machine, surplus, run);
   // A unit behind its row's source commit is built there once set-up has made its user, builds folder and toolchain.
   const built = [];
-  for (const { unit, from } of builds) built.push({ unit: unit.unit, from: from || null, commit: await buildOnTheComputer(machine, unit, held, run) });
-  // A slot that takes over gets its release built into its own link (`current-<slot>`) while the running slot still serves.
-  for (const { target } of switching.filter(({ target }) => target.source)) built.push({ unit: target.unit, from: null, commit: await buildOnTheComputer(machine, target, held, run) });
+  for (const { unit, from } of toBuild) built.push({ unit: unit.unit, from, commit: await buildOnTheComputer(machine, unit, held, run) });
   // What the row says is absent goes only now, once every build is made, so a unit it replaces stops for the least time.
   // A unit file the row says is absent is a unit the computer must not run: it is stopped and disabled, and its drop-ins go
   // with its file. A folder the row says is absent (a program an old set-up left) goes with everything in it.
@@ -809,8 +834,6 @@ async function applyMarked(machine, given, run, held, deps, mark) {
   for (const user of usersPresent) await run(machine, `userdel -r ${q(user)}`);
   // A container the row says is absent is removed whatever its state (a paused one too), with what it holds in memory and swap.
   for (const name of containersPresent) await run(machine, `docker rm -f ${q(name)}`);
-  const removed = present.length || usersPresent.length || containersPresent.length
-    ? { removed: [...present, ...usersPresent.map(user => `user ${user}`), ...containersPresent.map(name => `container ${name}`)] } : {};
   if (journalUncapped) await capTheJournal(machine, run);
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   // A file in a folder a unit owns whole (a site's page) keeps no copy beside it: the person's own folder holds every page, and a
@@ -826,7 +849,7 @@ async function applyMarked(machine, given, run, held, deps, mark) {
   // apply removes and stops them, so the computer runs what it ran before (Nov 25 2026, 11:08 AM CST: a new sign-in unit that
   // failed its check stayed enabled with its files after the rollback and restarted about 55 times until 11:23).
   const backups = [], created = [], enabled = [];
-  let switched = [], booted, linked = [], checked, computer, units, containersRestarted = [];
+  let switched = [], booted, linked = [], checked, computer, containersRestarted = [];
   // A sealed credential is replaced like a file: the one the computer holds is copied beside it first and a new one is
   // recorded as made, so an apply that fails from here on puts the earlier seal back (or removes the new one) with the files.
   // Until Dec 4 2026 the seals were written before this rollback began, so a failing apply left the new seal behind: a login
@@ -860,9 +883,6 @@ async function applyMarked(machine, given, run, held, deps, mark) {
     // before this apply could load one until its replacement was in place (Nov 20 2026: old workspace bundles were removed one by
     // one, before the new pages, so a page loading then could miss its own scripts).
     if (strays.length) await run(machine, 'while IFS= read -r p; do rm -f -- "$p"; done', `${strays.join('\n')}\n`);
-    const builtUnits = [...builds.map(({ unit }) => unit.unit), ...stale.map(({ unit }) => unit.unit)];
-    units = [...new Set([...writes.flatMap(({ path }) => unitsOf(path)), ...missing.map(unit => unit.unit), ...keysOwed, ...triggersOff, ...builtUnits].filter(Boolean))]
-      .filter(unit => !slotted.has(unit));
     // A unit whose file or drop-in was there before is restarted. A new drop-in changes how a running unit starts, so it restarts
     // it too, unless the unit's own file is new as well: a new unit is enabled and started.
     // (A unit with no template is the computer's own, so it was there.)
@@ -927,9 +947,7 @@ async function applyMarked(machine, given, run, held, deps, mark) {
       switched.push(answer);
     }
     // A link that is off while no switch moves it (a link the row names for the first time, or one changed by hand) is put back.
-    const switchedGroups = new Set(switching.map(({ group }) => group.of));
-    for (const { link, target } of linksOff) {
-      if (switchedGroups.has(runs.units.find(unit => Object.hasOwn(unit.live_links ?? {}, link))?.slot?.of)) continue;
+    for (const { link, target } of linksPut) {
       await run(machine, pointLink(link, target));
       linked.push(link);
     }
@@ -969,7 +987,8 @@ async function applyMarked(machine, given, run, held, deps, mark) {
   }
   const backupsLeft = await dropTheBackups(machine, run, backups);
   const plainKeysRemoved = await removeThePlainKeys(machine, keys, booted, run);
-  return { written: writes.map(({ path }) => path), restarted: units, booted, ...(containersRestarted.length ? { containers_restarted: containersRestarted } : {}), ...(plainKeysRemoved.length ? { plain_keys_removed: plainKeysRemoved } : {}), ...(switched.length ? { switched } : {}), ...(linked.length ? { linked } : {}), ...(missing.length ? { sealed: missing.map(unit => unit.secret_name) } : {}), ...(built.length ? { built } : {}), ...(surplus.length ? { builds_removed: surplus.flatMap(({ builds, commits }) => commits.map(commit => `${builds}/${commit}`)) } : {}), ...removed, ...(checked.length ? { apply_checked: checked } : {}), ...(backupsLeft.length ? { backups_left: backupsLeft } : {}) };
+  // The receipt is the decided list (`intent`), every step of which ran, with what the apply measured beside it.
+  return { ...intent, ...listed('built', built), ...listed('containers_restarted', containersRestarted), ...listed('plain_keys_removed', plainKeysRemoved), ...listed('apply_checked', checked), ...listed('backups_left', backupsLeft) };
 }
 
 /** Puts back the files an apply replaced, from the copies it kept beside them, once the apply failed after it began writing:
@@ -1685,9 +1704,10 @@ export function readsOnly(run = onMachine) {
   const guarded = async (machine, command, input) => {
     // Use the identical memory measurement when planning a slot change.
     if (command === AVAILABLE_MEMORY) return run(machine, command, input);
-    // readOne emits this exact command for text files. A literal filename such
-    // as docker-compose.override.yml cannot turn this command into a write.
-    if (/^if \[ -f '(\/[A-Za-z0-9_./-]+)' \]; then cat '\1'; else exit 3; fi$/.test(command)) {
+    // readOne emits this exact command for text files (cat) and binary ones (base64 -w0). A literal filename such
+    // as docker-compose.override.yml cannot turn this command into a write. Until Dec 15 2026 the binary read was held back,
+    // so every binary file the row renders was planned as written (the gateway's cli/install, which the apply left alone).
+    if (/^if \[ -f '(\/[A-Za-z0-9_./-]+)' \]; then (cat|base64 -w0) '\1'; else exit 3; fi$/.test(command)) {
       return run(machine, command, input);
     }
     const binaryRead = command.match(/^docker exec '[A-Za-z0-9][A-Za-z0-9_.-]{0,127}' 'sha256sum' '(\/[A-Za-z0-9._/-]+)'$/);
@@ -1699,32 +1719,23 @@ export function readsOnly(run = onMachine) {
   return { run: guarded, notRun };
 }
 
-/** What an apply of the request would do, made by the apply's own steps (applyWhatItRuns) through readsOnly: the files it would
- * write, the units it would restart, what it would remove, and every command it would send that changes the computer, in order,
- * none of them sent. A refusal the apply would meet (a credential the vault does not hold yet) is the plan's answer. */
+/** What an apply of the request would do: the list the apply's own steps (applyWhatItRuns) decide before they change anything,
+ * the same list the apply's receipt is made of (the files it would write, the units it would restart, what it would remove,
+ * the slots it would switch, the links it would move, what it would seal and build), with every command it would send that
+ * changes the computer, in order, none of them sent (the walk runs through readsOnly). A refusal the apply would meet before it
+ * decides (a credential the vault does not hold yet) is the plan's answer. A check that reads what an unsent change would make
+ * (a restarted unit's health) cannot pass, so the walk stops there and `checks_after_the_changes` says which check stopped. */
 export async function computerRowPlan(request, { run = onMachine, held = {} } = {}) {
   const reads = readsOnly(run);
+  let decided;
+  const plan = check => ({ written: [], restarted: [], removed: [], ...decided, ...(check && { checks_after_the_changes: check }), not_run: reads.notRun });
   try {
-    const applied = await applyWhatItRuns({ ssh: request.ssh, address: request.machine.address }, runsOf(request), reads.run, held, { pages: readPages(request), computer: request.machine.name, wait: async () => {} });
-    return { written: applied.written ?? [], restarted: applied.restarted ?? [], removed: applied.removed ?? [], not_run: reads.notRun };
+    await applyWhatItRuns({ ssh: request.ssh, address: request.machine.address }, runsOf(request), reads.run, held, { pages: readPages(request), computer: request.machine.name, wait: async () => {}, decided: intent => { decided = intent; } });
+    return plan();
   } catch (error) {
-    // Refused before any change: that refusal is the plan. Refused after one: a check that reads what the unsent changes would have
-    // made (a restarted unit's health) cannot pass, so the plan is the changes it held back, read from their own commands.
-    if (!reads.notRun.length) return { refused: error.message, not_run: [] };
-    return { ...plannedFrom(reads.notRun), checks_after_the_changes: error.message, not_run: reads.notRun };
+    if (!decided) return { refused: error.message, not_run: reads.notRun };
+    return plan(error.message);
   }
-}
-
-/** The files, units and removals a list of held-back apply commands names, in the apply's own command shapes (writeOne, the
- * restart and enable lines, the removals). */
-export function plannedFrom(commands) {
-  const unique = list => [...new Set(list)];
-  const quoted = /'([^']+)'/;
-  return {
-    written: unique(commands.flatMap(command => [...command.matchAll(/mv -f "\$t" '([^']+)'/g)].map(found => found[1]))),
-    restarted: unique(commands.filter(command => /^systemctl (restart|enable --now) /.test(command)).map(command => command.match(quoted)?.[1]).filter(Boolean)),
-    removed: unique(commands.filter(command => /^rm -rf -- /.test(command)).map(command => command.match(quoted)?.[1]).filter(Boolean)),
-  };
 }
 
 export async function computerRowDifferences(request, { run = onMachine, held = {}, fetchImpl = fetch } = {}) {
