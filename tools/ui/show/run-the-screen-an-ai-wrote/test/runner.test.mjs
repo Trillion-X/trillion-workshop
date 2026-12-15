@@ -541,3 +541,21 @@ test('one new screen acts through MCP Apps and reopens through OpenAI globals in
     assert.equal(other({arguments:{method:'sample:advance',input:args.input}}).isError, true);
   } finally { await browser.close(); }
 });
+
+test('a failed saved screen read or write in a successful transport stays visible and runs once', async () => {
+  const browser = await launchChromium();
+  try {
+    for (const saving of [false, true]) {
+      const config = { ...words, keep: { method: 'tools:run', input: { sql: 'save' } } };
+      const one = await app(browser, config, () => ({ isError: false, structuredContent: {
+        tool: 'tool:storage', exit_code: 1, replayed: false, error: 'Connection terminated unexpectedly',
+      } }));
+      const args = saving ? { ...callArgs, screen: '<p>New screen</p>' } : callArgs;
+      await one.say('ui/notifications/tool-input', { arguments: args });
+      await one.say('ui/notifications/tool-result', { structuredContent: { count: 2 } });
+      const prefix = saving ? 'This screen was not kept' : 'A kept screen could not be read';
+      await one.frame().getByText(prefix + ': Connection terminated unexpectedly').waitFor({ timeout: 4000 });
+      assert.equal((await one.calls()).length, 1);
+    }
+  } finally { await browser.close(); }
+});
