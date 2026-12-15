@@ -138,3 +138,32 @@ resume refusal cases, both published entry layouts, and the existing reader and
 answer tests. A successful test is still separate from a successful continuation
 of a person's original run.
 
+
+## When the repaired thing is a workflow the run uses
+
+A repair can also be a fix to a workflow row the run holds in its uses, such as
+workflow:make-one-piece-checks after it was changed to read the piece's timeline
+from the piece row. On Dec 15 2026 two content runs failed inside that workflow,
+and `show` walked their held copy again and failed the same way, because a run
+keeps the definition it started with.
+
+The host's `show` and `correct` now handle this case (trillion-x
+`tools/workflow-host/src/correct.rs`, `refresh_failed_uses`). When the last walk
+failed inside a used workflow, and that workflow's row identity now differs from
+the held copy, the host replaces the held copy with the row before it walks. The
+host keeps the held definition beside the run as
+`definition.before-refresh-<time>.json`. It takes out the answers kept under the
+replaced workflow, so the walk makes them under the new definition. It records
+the refresh in `corrections.json` with `refreshed`, `made_stale`, `by` and `at`.
+
+The host keeps a run's held definition and answers in these cases:
+
+- the run failed inside the workflow, but the row is unchanged;
+- the run walked through the workflow and passed;
+- the run never reached the workflow. A correction still refreshes such a
+  workflow as before (`refresh_unreached_uses`).
+
+`reopen` is unchanged. After this tool runs `show`, the run's definition
+fingerprint can therefore differ from the original. The run's
+`corrections.json` names each refresh and the file that keeps the definition
+from before it.
