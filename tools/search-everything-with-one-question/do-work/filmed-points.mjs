@@ -20,6 +20,8 @@
 //            list of such objects, one per judge request, merged.
 // questions[].keys: optional key words for a question (a few words that the answer's own rows would hold, such as "chest" or "hips"),
 // made by an earlier ask. They are searched with the question's own words, so the asker's long comment no longer has to hold the answer's words.
+// query_vectors[].question: exact search words including keys, or the slot text. An unlabelled vector is only
+// usable for a single need. Missing or conflicting vectors leave encoding to searchEverything.
 // kept_vectors_in: when given, each need is also asked by meaning of the owner database's kept vectors (the semantic lane of
 // searchEverything, by the encoder the settings name); its hits on the recordings handed in are merged into the same pool
 // by best score per row, and the two rankings are fused by reciprocal rank. A refused lane is named in unavailable.
@@ -210,9 +212,13 @@ export async function prepare(input, host) {
     let asking = null;
     try { asking = doorOf(); } catch (error) { unavailable.push({ lane: 'semantic', reason: error.message }); }
     if (asking) {
+      const supplied = Array.isArray(fields.query_vectors) ? fields.query_vectors : [];
       const ask = async need => {
-        const answer = await searchEverything({ question: need.words, kept_vectors_in: keptIn, limit: settings.semantic_limit,
-          ...(Array.isArray(fields.query_vectors) ? { query_vectors: fields.query_vectors } : {}) }, asking);
+        const matches = supplied.filter(item => item?.question === need.words);
+        const candidates = matches.length || needs.length !== 1 ? matches : supplied.filter(item => item && item.question === undefined);
+        const query_vectors = candidates.filter(item => !candidates.some(other =>
+          other.model_id === item.model_id && other.vector_base64 !== item.vector_base64));
+        const answer = await searchEverything({ question: need.words, kept_vectors_in: keptIn, limit: settings.semantic_limit, query_vectors }, asking);
         for (const lane of answer.unavailable ?? []) if (lane.source === 'owner-databases') refused.set(`${lane.place}\n${lane.reason}`, { lane: 'semantic', place: lane.place, reason: lane.reason, needs: [...(refused.get(`${lane.place}\n${lane.reason}`)?.needs ?? []), need.id] });
         const mapped = [];
         for (const [place, hit] of (answer.results ?? []).entries()) {

@@ -149,9 +149,45 @@ test('part 1 fixtures: assemble with the reference picks gives an answer the ste
   accepts(assemble({ prepared, picks: {} }));
 });
 
-const vector = Buffer.from(JSON.stringify({ vector: Array.from({ length: 768 }, (_, at) => (at === 0 ? 1 : 0)) })).toString('base64');
-const QV = [{ model_id: 'embeddinggemma', vector_base64: vector }];
+const QV = [...INPUT.questions.map(q => q.words), 'a walrus that waits'].map((question, i) => ({
+  question, model_id: 'embeddinggemma',
+  vector_base64: Buffer.from(JSON.stringify({ vector: Array.from({ length: 768 }, (_, at) => Number(at === i)) })).toString('base64'),
+}));
+
+test('semantic SQL receives the vector of each question and slot even after reordering', async () => {
+  for (const reversed of [false, true]) {
+    const seen = [];
+    const host = { run: async (_, input) => {
+      const vectors = JSON.parse(input.statements[1].params[0]);
+      seen.push(JSON.parse(vectors.embeddinggemma).indexOf(1));
+      return { rows: [{ rows: [] }, { rows: [] }] };
+    } };
+    const questions = reversed ? [...INPUT.questions].reverse() : INPUT.questions;
+    await prepare({ ...INPUT, questions, kept_vectors_in: [{ database: 'made_up_db' }],
+      query_vectors: [{ ...QV[0], question: undefined }, ...QV] }, host);
+    assert.deepEqual(seen, reversed ? [1, 0, 2] : [0, 1, 2]);
+  }
+});
 const keptHost = hits => ({ asked: 0, run: async function run() { this.asked++; return { columns: ['statement'], rows: [{ statement: 0, rows: [] }, { statement: 1, rows: hits.map(r => ({ r })) }] }; } });
+
+test('single-query compatibility, changed keys and conflicting vectors with the encoder offline', async t => {
+  const offline = t.mock.method(globalThis, 'fetch', async () => { throw new Error('encoder offline'); });
+  const host = keptHost([]);
+  const single = { ...INPUT, questions: [INPUT.questions[0]], library_rows: [], kept_vectors_in: [{ database: 'made_up_db' }] };
+  await prepare({ ...single, query_vectors: [{ ...QV[0], question: undefined }] }, host);
+  assert.equal(host.asked, 1);
+  assert.equal(offline.mock.callCount(), 0);
+  for (const change of [
+    { questions: [{ ...INPUT.questions[0], keys: ['new words'] }], query_vectors: QV },
+    { query_vectors: [QV[0], { ...QV[1], question: QV[0].question }] },
+  ]) {
+    const result = await prepare({ ...single, ...change }, host);
+    assert.ok(result.unavailable.some(lane => lane.lane === 'semantic' && lane.reason === 'encoder_unreachable' && lane.needs.includes('q1')));
+    assert.ok(result.candidates.q1.length);
+  }
+  assert.equal(offline.mock.callCount(), 2);
+  assert.equal(host.asked, 1);
+});
 
 test('the semantic lane: its hits on the recordings handed in join the pool, one ask per need, hits elsewhere are left out', async () => {
   const host = keptHost([
