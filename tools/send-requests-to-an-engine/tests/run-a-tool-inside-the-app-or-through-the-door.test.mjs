@@ -74,3 +74,19 @@ test('a plain browser page has no channel: the run goes to the door, which answe
     globalThis.fetch = realFetch;
   }
 });
+
+test('an uncertain outcome neither promises the work is unchanged nor schedules a new call', async () => {
+  const { readRecovery } = await import('../../say-why-a-call-failed/show/workspace/finished-run.mjs');
+  const error = JSON.stringify({ code: 'tools_run_outcome_unknown', outcome: 'unknown' });
+  const calls = withAppChannel(({ input }) => ({ tool: input.tool, exit_code: null, error }));
+  await assert.rejects(runWorkshopTool('tool:example'), failure => {
+    assert.equal(failure.outcome, 'unknown');
+    assert.deepEqual(readRecovery(failure), {});
+    return true;
+  });
+  assert.equal(calls.length, 1);
+  assert.deepEqual(readRecovery({ status: 503, outcome: 'unknown' }), {});
+  assert.ok(readRecovery({ status: 403 }).kept);
+  assert.equal(readRecovery({ status: 403 }).again, undefined);
+  for (const status of [408, 429, 503]) assert.ok(readRecovery({ status }).again.after.length);
+});

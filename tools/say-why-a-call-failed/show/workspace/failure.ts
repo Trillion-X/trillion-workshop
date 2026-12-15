@@ -28,6 +28,7 @@ import { PlanNeeded, type UpgradeNeeded } from '../../../send-requests-to-an-eng
 import { sanitizeErrorText } from '../../../ui/show/safe-error-card/sanitize-error-text.ts';
 import { askChoices, CHOSEN_AI } from '../../../set-up-my-account/read-data/ask-your-ai.mjs';
 import words from './failure-words.json';
+import { readRecovery } from './finished-run.mjs';
 
 // The Plan screen (src/workspace/surfaces.json).
 const PLAN_SCREEN = 'trillion.plan';
@@ -39,6 +40,7 @@ export const planNeededTitle = (needed: UpgradeNeeded): string => needsPlanTitle
 
 /** Why a read was refused, in plain words: the Worker's (or a reason's) own words when they were written for a person. */
 export function reasonOf(error: unknown): string {
+  if ((error as { outcome?: string } | null)?.outcome === 'unknown') return words.outcome_unknown;
   // The sign-in server is busy: its words name how long to wait (account-pass.ts PassBusy).
   const busy = (error as { busy?: string } | null)?.busy;
   if (busy) return busy;
@@ -51,12 +53,6 @@ export function reasonOf(error: unknown): string {
   if (typeof status === 'number' && (status === 0 || status >= 500)) return status === 0 ? UNREACHED : BROKE;
   return sanitizeErrorText(error instanceof Error ? error.message : typeof error === 'string' ? error : null, BROKE);
 }
-
-// A refusal asking again cannot change (the request itself is refused), so it is not tried again by itself.
-const settled = (error: unknown) => {
-  const status = (error as { status?: number } | null)?.status;
-  return typeof status === 'number' && status >= 400 && status < 500 && status !== 408 && status !== 429;
-};
 
 const fill = (template: string, values: Record<string, string>) => template.replace(/\{(\w+)\}/g, (whole, name) => values[name] ?? whole);
 
@@ -95,10 +91,9 @@ export function failedState(error: unknown, retry: () => void, title: string, el
   // A read the host says is not for this person: the host's own words, no retry and no plan button.
   if (error instanceof NotForPersonError) return { status: 'empty', icon: 'Lock', title: error.not_for_person.title, ...(error.not_for_person.description ? { description: error.not_for_person.description } : {}) };
   return {
-    // Every state drawn here is a refused read, which changes nothing, so the person is told their work is as it was.
-    status: 'failed', title, description: reasonOf(error), kept: words.read_kept,
+    status: 'failed', title, description: reasonOf(error),
     retry: { label: words.retry, run: retry },
-    ...(settled(error) ? {} : { again: { label: words.retrying, after: words.retry_after_ms } }),
+    ...readRecovery(error),
     ask: askYourAi(askWords(title, error)),
     ...(elsewhere ? { secondary: elsewhere } : {}),
   };
