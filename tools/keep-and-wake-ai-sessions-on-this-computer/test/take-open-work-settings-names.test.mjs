@@ -10,15 +10,17 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import settingsFile from '../harness/take-open-work.json' with { type: 'json' };
 
-test('every tasks setting take-open-work.mjs reads is declared in take-open-work.json, and every declared one is read', () => {
+test('every tasks setting the taker and its execution-budget helper read is declared, and every declared one is read', () => {
   const source = readFileSync(new URL('../harness/take-open-work.mjs', import.meta.url), 'utf8');
+  assert.ok(source.includes("from './task-execution-budget.mjs'"), 'the budget settings belong to the imported runtime dependency');
+  const budget = readFileSync(new URL('../harness/task-execution-budget.mjs', import.meta.url), 'utf8');
   // taskCaller holds settings.tasks as `rules`; that name means settings.tasks only inside its body.
   const start = source.indexOf('export function taskCaller');
   const end = source.indexOf('\nexport ', start + 1);
   assert.ok(start > 0 && end > start, 'taskCaller is found');
   const names = (text, pattern) => [...text.matchAll(pattern)].map(found => found[1]);
-  const read = new Set([...names(source, /settings\.tasks\??\.(\w+)/g), ...names(source.slice(start, end), /\brules\.(\w+)/g)]);
+  const read = new Set([...names(source + '\n' + budget, /settings\.tasks\??\.(\w+)/g), ...names(source.slice(start, end), /\brules\.(\w+)/g)]);
   const declared = new Set(Object.keys(settingsFile.tasks).filter(name => name !== 'what_this_is'));
   assert.deepEqual([...read].filter(name => !declared.has(name)).sort(), [], 'read by the program but not declared in take-open-work.json tasks');
-  assert.deepEqual([...declared].filter(name => !read.has(name)).sort(), [], 'declared in take-open-work.json tasks but read nowhere in take-open-work.mjs');
+  assert.deepEqual([...declared].filter(name => !read.has(name)).sort(), [], 'declared in take-open-work.json tasks but read nowhere in the taker or its budget helper');
 });

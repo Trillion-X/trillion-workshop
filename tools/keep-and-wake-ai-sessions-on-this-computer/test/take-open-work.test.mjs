@@ -1030,22 +1030,24 @@ test('task unfinished exits keep bounded continuation and park for review at the
   assert.equal(f.held.size, 2, 'same task and canonical AI card before the consumer exists, no follow-up queue');
   f.task().source = { evidence: 'fixture:new-evidence-after-review' };
   await f.resume();
-  const reviewed = await f.pass(() => f.child(() => f.finish()));
-  assert.equal(reviewed.started.length, 1, 'an explicit reviewed resume is a new bounded execution cycle');
-  assert.equal((await Promise.all(reviewed.runs))[0].finished, true);
+  const reviewed = await f.pass(() => { throw new Error('A prose resume and source edit do not buy another execution.'); });
+  assert.equal(reviewed.started.length, 0);
+  assert.equal(startedRecords(f.configured.state_folder).one('calendar-task:synthetic').executor_starts, f.configured.tasks.max_attempts);
+  assert.notEqual(f.task().status, 'Done');
 });
 
-test('an explicit reviewed resume starts a fresh bounded cycle without changing the requested work', async () => {
+test('an explicit prose resume preserves cumulative starts and needs a bounded evidenced allowance', async () => {
   const f = await jobFixture();
   for (let n = 0; n < f.configured.tasks.max_attempts; n += 1) {
     const pass = await f.pass(() => f.child()); await Promise.all(pass.runs);
   }
   assert.equal(f.task().status, 'Waiting');
   f.tick(); await f.resume();
-  const resumed = await f.pass(() => f.child(() => f.finish()));
+  const resumed = await f.pass(() => { throw new Error('Prose does not replace a kept condition review.'); });
   await Promise.all(resumed.runs);
-  assert.deepEqual(resumed.started, ['calendar-task:synthetic']);
-  assert.equal(f.task().status, 'Done');
+  assert.deepEqual(resumed.started, []);
+  assert.equal(startedRecords(f.configured.state_folder).one('calendar-task:synthetic').executor_starts, f.configured.tasks.max_attempts);
+  assert.notEqual(f.task().status, 'Done');
 });
 
 test('task late take reply is recovered with the original key before another process starts', async () => {

@@ -55,9 +55,9 @@
 //
 import { randomUUID } from 'node:crypto';
 import { execFileSync, spawn } from 'node:child_process';
-import { accessSync, closeSync, constants, fsyncSync, linkSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { accessSync, closeSync, constants, fstatSync, fsyncSync, linkSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { availableParallelism, freemem, homedir, hostname, loadavg } from 'node:os';
-import { dirname, isAbsolute, join } from 'node:path';
+import { basename, dirname, isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { aiOrder, chosenAi as chosenAiOnThisComputer, computerSettings } from './chosen-ai.mjs';
 import { isOwnWork, takingOrder } from '../src/own-work.mjs';
@@ -68,10 +68,68 @@ export const accountOfSettings = settings => ({ ...accountWithWord(settings.acco
 import { runTaskMove, stateOfWord, tasksIn, wordsOfStates } from '../../plan-tasks-and-todo-lists/run-a-task-move.mjs';
 import { consumerProgress, moveFor, requestedOutcome, seeWhoCanTakeWork, taskHasStop } from '../../plan-tasks-and-todo-lists/task-moves.mjs';
 import { answerIssue, uncheckable, UnsupportedSchema } from './answer-shape.mjs';
-import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
+import { makeHashCodeHexFromBytes, makeHashCodeHexFromJson } from '../../content-identity/read-data/identity.mjs';
 import { acquireAiAuth, loginsOf, restingLogins } from './ai-auth.mjs';
+import { prepareNativeDelivery, continueNativeDelivery, nativeContinuationReady, nativeProcessAlive, nativeProcessState } from './native-workflow-delivery.mjs';
+import { inspectNativeParentRepair, nativeRepairResult, nativeJournalStopsRun } from './native-parent-repair.mjs';
+
+// An answered original can carry the prior native session into a reviewed claim. Archiving its old receipt
+// does not make that session disappear: both current and prior return authority need actual absence proof.
+export function nativeProcessesAbsent(record, settings) {
+  return [record?.native_delivery, record?.native_parent_previous_delivery, record?.native_return?.previous_delivery]
+    .filter(Boolean).every(delivery => nativeProcessState({ native_delivery: delivery }, settings).state === 'absent');
+}
+
+// Register a recovered child before any later account read can fail. The existing callback fills a freed slot;
+// this is only the pass's completion bookkeeping, with the durable receipt remaining the independent owner.
+function runTracker({ afterRuns = null, adoption = null } = {}) {
+  const tracked = new Set();
+  let generation = 0;
+  return promises => {
+    const fresh = promises.filter(promise => promise instanceof Promise && !tracked.has(promise));
+    if (!fresh.length) return;
+    for (const promise of fresh) tracked.add(promise);
+    adoption?.track(fresh);
+    const observed = ++generation;
+    if (afterRuns) Promise.allSettled([...tracked]).then(() => {
+      if (observed === generation) return afterRuns();
+    }).catch(() => {});
+  };
+}
+
+import { executionCeiling, cumulativeExecutions, executionAllowance, executionSourceKey, sourceReviewIdentity, sourceConditionCredit } from './task-execution-budget.mjs';
+
+// Captured at module initialization, never relabelled by rereading a later on-disk placement.
+const EXECUTION_SOURCE = Object.freeze({ protocol: 'task-execution-review-v1',
+  path: realpathSync(fileURLToPath(import.meta.url)), identity: makeHashCodeHexFromBytes(readFileSync(fileURLToPath(import.meta.url))),
+  budget_identity: makeHashCodeHexFromBytes(readFileSync(new URL('./task-execution-budget.mjs', import.meta.url))),
+  pid: process.pid, loaded_at: new Date().toISOString() });
+export const taskExecutionSource = () => ({ ...EXECUTION_SOURCE });
 
 const fill = (template, values) => String(template ?? '').replace(/\{(\w+)\}/g, (whole, name) => (Object.hasOwn(values, name) ? String(values[name]) : whole));
+/** The current canonical review and continuation, supplied by the successful exact take, not a stale queue listing.
+ *  Only the declared instruction fields travel to the executor. Keep them whole in the existing exact claim receipt. */
+export function taskInstructionContext(task) {
+  const fields = { resumed: ['by', 'at', 'words'], continuation: ['owner', 'action', 'after', 'reason'] };
+  const context = {};
+  for (const [name, keys] of Object.entries(fields)) {
+    const value = task?.[name];
+    if (!value || typeof value !== 'object' || Array.isArray(value)) continue;
+    const selected = Object.fromEntries(keys.filter(key => typeof value[key] === 'string' && value[key].trim())
+      .map(key => [key, value[key]]));
+    if (Object.keys(selected).length) context[name] = selected;
+  }
+  return Object.keys(context).length ? context : null;
+}
+/** Bound the prompt without deleting an instruction. Delegated executors already may read their exact started receipt;
+ *  asking them to query the original task instead would contradict their prohibition on task/store tools. */
+export function instructionPromptContext(context, settings, receipt) {
+  if (!context) return null;
+  const maximum = settings.tasks?.instruction_context_max_chars ?? 8000;
+  if (!Number.isInteger(maximum) || maximum < 512) throw new Error('instruction_context_max_chars must be an integer of at least 512.');
+  return JSON.stringify(context).length <= maximum ? context
+    : { read_complete_instruction_context_before_work: { receipt, field: 'task_instruction_context' }, complete_fields_exceed_prompt_limit: true };
+}
 // The value at a dotted path of a task ('told_as.source', 'asks.submit'), or undefined.
 const valueAt = (item, path) => String(path).split('.').reduce((at, key) => (at && typeof at === 'object' ? at[key] : undefined), item);
 const holdsSomething = value => value !== undefined && value !== null && value !== ''
@@ -213,6 +271,207 @@ export function continuationFor(settings, task, record, workerId) {
   return { request_key: old.request_key, taken_at: old.taken_at, acting_for: actingFor,
     ...(record.worker_finishes ? { worker_finishes: true } : {}) };
 }
+
+// An exhausted original may be reviewed by another provider the person already configured, once for that
+// unchanged contract. This is an allowance for one actual executor, not a reset of its cumulative attempts.
+const reviewTaskContract = (task, settings) => taskContract({ ...task,
+  priority: typeof task.priority === 'number' ? task.priority : priorityNumber(task.priority) }, settings);
+const reviewContractIdentity = (task, settings) => makeHashCodeHexFromJson({ ...reviewTaskContract(task, settings),
+  asks: task.asks ?? null, for: task.for ?? null, told_as: task.told_as ?? null });
+// rearm_pending only marks an already ended receipt's durable archive; it is not an account or result effect.
+const pendingTaskEffect = record => Object.entries(record ?? {}).some(([key, value]) => key !== 'rearm_pending' && key.endsWith('_pending') && value === true)
+  || Boolean(record?.native_delivery && (record.native_delivery.pending || record.native_delivery.needs_review
+    || record.native_delivery.pid && !record.native_delivery.ended_at && alive(record.native_delivery.pid)));
+const reviewRows = task => Array.isArray(task.continuation_reviews) ? task.continuation_reviews : [];
+const exactRetainedTake = (task, record) => task.take_request?.key === `${record.request_key}:take:${task.id ?? task.handoff_id}`
+  && task.take_request.taken_at === record.taken_at;
+
+/** A kept changed-condition review is usable only by its named provider and exact original receipt. A refused
+ * pre-launch claim retains it; a process that actually started consumes it, even if this coordinator disappears. */
+export function providerReviewCredit(task, record, settings) {
+  if (!task || !record || taskHasStop(task) || task.in_the_way || task.stuck || task.continuation?.owner !== record.agent_id
+    || task.for && !['anyone', 'ai'].includes(task.for)
+    || ![settings.tasks.review_action, settings.tasks.recovery_action].includes(task.continuation.action)) return null;
+  const identity = reviewContractIdentity(task, settings);
+  const reviews = reviewRows(task);
+  if (reviews.length > 64) return null;
+  return reviews.find(review => ['configured-provider', 'native-parent-repair'].includes(review.kind) && review.contract_identity === identity
+    && review.by === record.agent_id && Number.isSafeInteger(review.executor_ceiling)
+    && review.executor_ceiling === review.executor_starts_before + 1
+    && (record.executor_starts ?? 0) === review.executor_starts_before
+    && (record.request_key === review.from?.request_key && record.taken_at === review.from.taken_at
+      || (!record.pid || record.not_a_task_attempt) && record.provider_review?.id === review.id)
+    && (!record.provider_review || record.provider_review.id !== review.id || !record.pid || record.not_a_task_attempt)) ?? null;
+}
+
+const needsProviderRestoration = record => Boolean(record?.provider_review && record.provider_failure_applied
+  && record.not_a_task_attempt && ['usage_limit', 'login_refused'].includes(record.provider_failure?.kind));
+
+/** A reviewed executor that met a typed quota still counts as an actual start. Its one retained provider-refusal
+ * allowance can be reviewed after the provider's named reset, with a new exact before-count and the same provider.
+ * This never reuses a consumed review or turns a service error, guessed login or elapsed generic rest into progress. */
+export function restoredProviderReview(task, record, settings, now = new Date().toISOString(), runnable = () => true, nativeProof = null) {
+  if (!needsProviderRestoration(record)) return null;
+  const no = reason => ({ review: null, reason });
+  const failure = record.provider_failure, previous = record.provider_review;
+  if (!settings.tasks_store || !task || taskHasStop(task) || task.stuck || task.in_the_way
+    || workerStateOf(task.status, settings) !== 'blocked' || task.continuation?.owner !== record.agent_id
+    || task.continuation.action !== settings.tasks.review_action || task.for && !['anyone', 'ai'].includes(task.for)
+    || !Number.isFinite(Date.parse(task.continuation.after)) || Date.parse(task.continuation.after) > Date.parse(now)
+    || !Number.isFinite(Date.parse(record.ended_at)) || !Number.isFinite(Date.parse(record.taken_at))
+    || !Number.isSafeInteger(record.pid) || record.pid < 1 || alive(record.pid)
+    || !exactRetainedTake(task, record) || task.taken_by && !sameClaim(task, record)
+    || Object.entries(record).some(([key, value]) => key !== 'rearm_pending' && key.endsWith('_pending') && value === true)
+    || !nativeProcessesAbsent(record, settings)) return no('The prior reviewed original still has an active or unresolved claim or effect.');
+  const contract = reviewContractIdentity(task, settings);
+  if (!['configured-provider', 'native-parent-repair'].includes(previous.kind)
+    || previous.contract_identity !== contract || previous.by !== record.agent_id || previous.ai_id !== record.ai_id
+    || !reviewRows(task).some(row => makeHashCodeHexFromJson(row) === makeHashCodeHexFromJson(previous))
+    || makeHashCodeHexFromJson(record.job_contract) !== makeHashCodeHexFromJson(reviewTaskContract(task, settings))
+    || makeHashCodeHexFromJson(previous.assignees) !== makeHashCodeHexFromJson(task.assignees ?? []))
+    return no('The exact original provider review, assignment or unchanged work contract is not retained.');
+  if (previous.kind === 'native-parent-repair') {
+    if (!nativeProof?.admitted || previous.condition_identity !== nativeProof.condition_identity
+      || makeHashCodeHexFromJson(previous.native_parent) !== makeHashCodeHexFromJson(nativeProof.native_parent))
+      return no('The native repair condition changed before the same provider could continue.');
+  } else if (record.native_delivery || record.native_parent_previous_delivery || turnOf(settings, task) || task.input?.arrived?.source_id) {
+    return no('The original result or named provider keeps its existing authority.');
+  }
+  const resultFile = previous.kind === 'native-parent-repair' ? record.native_repair_result_file : record.result_file;
+  if (resultFile) {
+    try { lstatSync(resultFile); return no('The retained original result requires reconciliation before another provider execution.'); }
+    catch (error) { if (error.code !== 'ENOENT') return no('The original result cannot currently be read.'); }
+  }
+  if (failure.kind !== 'usage_limit' || failure.ai_id !== record.ai_id || failure.rests_as !== record.rests_as
+    || !Array.isArray(record.provider_outputs) || !record.provider_outputs.length || failure.output_identity !== providerOutputIdentity(record)
+    || !Number.isFinite(Date.parse(failure.reset_at)) || failure.reset_at !== failure.until
+    || Date.parse(failure.reset_at) <= Date.parse(record.ended_at) || Date.parse(failure.reset_at) > Date.parse(now))
+    return no('The exact provider quota has no independently kept, elapsed reset for this original attempt.');
+  const allowanceId = makeHashCodeHexFromJson({ kind: 'provider-refusal', request_key: record.request_key,
+    taken_at: record.taken_at ?? null, evidence: null });
+  const allowances = (record.execution_allowances ?? []).filter(row => row.id === allowanceId);
+  if (allowances.length !== 1 || allowances[0].kind !== 'provider-refusal'
+    || allowances[0].request_key !== record.request_key || allowances[0].taken_at !== record.taken_at
+    || allowances[0].executor_starts !== record.executor_starts || !Number.isSafeInteger(record.executor_starts)
+    || allowances[0].executor_ceiling !== record.executor_starts + 1
+    || executionCeiling(settings, record) !== allowances[0].executor_ceiling || reviewRows(task).length >= 64)
+    return no('This exact quota refusal has no unused finite execution allowance.');
+  const provider = settings.ais.find(row => row.id === record.ai_id && orderOf(settings).includes(row.id));
+  if (!provider || restOf(settings, provider.id, now) || !runnable(provider))
+    return no('The same reviewed provider is not currently configured, installed and available.');
+  if (previous.kind === 'native-parent-repair' && !settings.chats.some(chat => (chat.ai ?? chat.id) === provider.id
+    && chat.turn?.task_context === true && Array.isArray(chat.turn.start)))
+    return no('The same provider cannot perform the qualified native repair.');
+  const restored = { review_id: previous.id, allowance_id: allowanceId,
+    refusal_identity: makeHashCodeHexFromJson(failure), reset_at: failure.reset_at };
+  const id = makeHashCodeHexFromJson({ kind: previous.kind, contract, provider: provider.id, restored });
+  if (reviewRows(task).some(row => row.id === id)) return no('This exact quota restoration review must be reconciled before another is kept.');
+  return { review: { id, kind: previous.kind, contract_identity: contract,
+    ...(nativeProof ? { condition_identity: nativeProof.condition_identity, native_parent: nativeProof.native_parent } : {}),
+    by: record.agent_id, ai_id: provider.id, assignees: task.assignees ?? [],
+    executor_starts_before: record.executor_starts, executor_ceiling: record.executor_starts + 1,
+    restored_after: restored, from: { request_key: record.request_key, taken_at: record.taken_at,
+      ended_at: record.ended_at, ai_id: record.ai_id, log: record.log ?? null, reason: task.continuation.reason }, checked_at: now } };
+}
+
+/** A consumed/uncertain native answer needs a repair of that same parent, not another answerer. Each installed
+ * configured provider may review one unchanged failure condition once; cumulative attempts remain recorded. */
+export function nativeParentReview(task, record, settings, now = new Date().toISOString(), runnable = () => true) {
+  const no = reason => ({ review: null, reason });
+  if (!settings.tasks_store || !task || taskHasStop(task) || task.stuck || task.in_the_way
+    || workerStateOf(task.status, settings) !== 'blocked' || task.continuation?.owner !== record?.agent_id
+    || task.continuation.action !== settings.tasks.review_action || Date.parse(task.continuation.after) > Date.parse(now)
+    || !Number.isFinite(Date.parse(task.continuation.after)) || !Number.isFinite(Date.parse(record?.ended_at))
+    || !Number.isFinite(Date.parse(record?.taken_at)) || record.pid && alive(record.pid)
+    || !Number.isSafeInteger(record.executor_starts) || record.executor_starts < 0
+    || !exactRetainedTake(task, record) || task.taken_by && !sameClaim(task, record)
+    || Object.entries(record).some(([key, value]) => key !== 'rearm_pending' && key.endsWith('_pending') && value === true))
+    return no('The same native original has no quiet exact owned review.');
+  const delivery = record.native_delivery ?? record.native_parent_previous_delivery;
+  if (!nativeProcessesAbsent(record, settings)) return no('The original native process or its descendants have no qualified absence proof.');
+  const proof = inspectNativeParentRepair(task, delivery, settings);
+  if (!proof.admitted) return { ...no(proof.reason), proof };
+  const existing = providerReviewCredit(task, record, settings);
+  if (existing) return existing.kind === 'native-parent-repair' && existing.condition_identity === proof.condition_identity
+    ? { review: existing, proof, kept: true } : no('Another original review must be reconciled first.');
+  const restored = restoredProviderReview(task, record, settings, now, runnable, proof);
+  if (restored) return { ...restored, proof };
+  const reviews = reviewRows(task);
+  if (reviews.length >= 64) return no('The existing bounded original review history requires its owner.');
+  const tried = new Set(reviews.filter(row => row.kind === 'native-parent-repair' && row.condition_identity === proof.condition_identity).map(row => row.ai_id));
+  const provider = [...new Set(orderOf(settings))].map(id => settings.ais.find(row => row.id === id))
+    .find(row => row && !tried.has(row.id) && !restOf(settings, row.id, now) && runnable(row)
+      && settings.chats.some(chat => (chat.ai ?? chat.id) === row.id && chat.turn?.task_context === true && Array.isArray(chat.turn.start)));
+  if (!provider) return no('No unused capable configured provider can review this unchanged native failure.');
+  const contract = reviewContractIdentity(task, settings);
+  const id = makeHashCodeHexFromJson({ kind: 'native-parent-repair', contract, condition: proof.condition_identity, provider: provider.id });
+  return { proof, review: { id, kind: 'native-parent-repair', contract_identity: contract,
+    condition_identity: proof.condition_identity, native_parent: proof.native_parent,
+    by: record.agent_id, ai_id: provider.id, assignees: task.assignees ?? [],
+    executor_starts_before: record.executor_starts, executor_ceiling: record.executor_starts + 1,
+    from: { request_key: record.request_key, taken_at: record.taken_at, ended_at: record.ended_at, ai_id: record.ai_id ?? null,
+      log: record.log ?? null, reason: task.continuation.reason }, checked_at: now } };
+}
+
+/** Pure selection within the already configured provider order. A named chat, human dependency, unknown old
+ * provider, live/uncertain claim or retained result is not permission to substitute another executor. */
+export function alternateProviderReview(task, record, history, settings, now = new Date().toISOString(), runnable = () => true) {
+  const no = reason => ({ review: null, reason });
+  if (!settings.tasks_store || !task || taskHasStop(task) || task.stuck || task.in_the_way
+    || workerStateOf(task.status, settings) !== 'blocked'
+    || task.continuation?.owner !== record?.agent_id || task.continuation?.action !== settings.tasks.review_action
+    || !Number.isFinite(Date.parse(task.continuation.after)) || Date.parse(task.continuation.after) > Date.parse(now)
+    || task.for && !['anyone', 'ai'].includes(task.for)) return no('This is not the same due owned failure review.');
+  if (!record || !Number.isFinite(Date.parse(record.ended_at)) || !Number.isFinite(Date.parse(record.taken_at))
+    || record.pid && alive(record.pid) || pendingTaskEffect(record)
+    || !Number.isSafeInteger(record.executor_starts)
+    || record.executor_starts < executionCeiling(settings, record) && !needsProviderRestoration(record)
+    || !record.request_key || !record.taken_at || !exactRetainedTake(task, record)
+    || task.taken_by && !sameClaim(task, record)) return no('The previous exact attempt is active, uncertain or not retained.');
+  if (typeof record.ai_id !== 'string' || !record.ai_id || makeHashCodeHexFromJson(record.job_contract) !== makeHashCodeHexFromJson(reviewTaskContract(task, settings)))
+    return no('The original provider or unchanged work contract is not known.');
+  if (turnOf(settings, task) || task.input?.arrived?.source_id) return no('A named chat or provider keeps its existing authorization.');
+  if (record.result_file) {
+    try { lstatSync(record.result_file); return no('The original typed result must be reconciled before another executor.'); }
+    catch (error) { if (error.code !== 'ENOENT') return no('The original result cannot currently be read.'); }
+  }
+  const contract = reviewContractIdentity(task, settings);
+  const reviews = reviewRows(task);
+  if (reviews.length >= 64) return no('The original review evidence reached its existing bounded observation limit.');
+  const existing = providerReviewCredit(task, record, settings);
+  if (existing) {
+    const selected = settings.ais.find(row => row.id === existing.ai_id);
+    if (selected && orderOf(settings).includes(selected.id) && !restOf(settings, selected.id, now) && runnable(selected))
+      return { review: existing, kept: true };
+    return no('The already reviewed provider is not currently available.');
+  }
+  const restored = restoredProviderReview(task, record, settings, now, runnable);
+  if (restored) return restored;
+  if (!Number.isSafeInteger(record.pid) || record.pid < 1)
+    return no('No actual previous executor is proved for another provider review.');
+  const attempts = [...history.filter(old => old.handoff_id === record.handoff_id), record]
+    .filter(old => old.pid && makeHashCodeHexFromJson(old.job_contract) === makeHashCodeHexFromJson(record.job_contract));
+  if (attempts.some(old => typeof old.ai_id !== 'string' || !old.ai_id)) return no('An earlier actual provider is unknown; it cannot be guessed.');
+  const tried = new Set([...attempts.map(old => old.ai_id), ...reviews.filter(one => one.contract_identity === contract).map(one => one.ai_id)]);
+  const step = String(task.id ?? task.handoff_id).startsWith(settings.tasks.step_task_prefix)
+    || settings.tasks.execution_context.sources.includes(task.told_as?.source);
+  const original = !step && (Boolean(task.obligations?.length) || !task.asks?.submit || Boolean(task.acceptance));
+  const capable = row => !original || settings.chats.some(chat => (chat.ai ?? chat.id) === row.id
+    && chat.turn?.task_context === true && Array.isArray(chat.turn.start));
+  const order = [...new Set(orderOf(settings))];
+  if (order.length < 2 || order.length > 64) return no('No bounded alternative provider order is configured.');
+  const row = order.map(id => settings.ais.find(one => one.id === id))
+    .find(one => one && !tried.has(one.id) && !restOf(settings, one.id, now) && runnable(one) && capable(one));
+  if (!row) return no('No untried, installed, non-resting configured provider can take this original.');
+  const id = makeHashCodeHexFromJson({ kind: 'configured-provider', contract, provider: row.id });
+  return { review: { id, kind: 'configured-provider', contract_identity: contract, ai_id: row.id, by: record.agent_id,
+    assignees: task.assignees ?? [],
+    executor_starts_before: record.executor_starts, executor_ceiling: record.executor_starts + 1,
+    from: { request_key: record.request_key, taken_at: record.taken_at, ai_id: record.ai_id, ended_at: record.ended_at,
+      code: record.code ?? null, lost: record.lost === true, stopped_timeout: record.stopped_timeout === true,
+      log: record.log ?? null, check_refused: record.check_refused ?? null, reason: task.continuation.reason },
+    tried: [...tried], checked_at: now } };
+}
 // A task shape (take_unassigned_when, an acts_for row's when) as the tests a store filters by: a list of values is `in`, true
 // and false are `holds`.
 const shapeTests = (shape, setting) => Object.fromEntries(Object.entries(shape ?? {}).map(([path, wanted]) => {
@@ -257,6 +516,23 @@ export function hasHeadroom(measured, limits) {
   return measured.load_per_core < limits.most_load_per_core && measured.free_memory_bytes >= limits.least_free_memory_bytes;
 }
 
+/** Native continuations use the same configured capacity and observed headroom as new AI work. A pass may
+ * admit only one new process; looking up an existing child, saved reply or accepted answer consumes no start. */
+export function nativeStartAllowance(settings, records, budget, measure = measureHeadroom, isNativeAlive = nativeProcessAlive) {
+  if (!budget || !Number.isSafeInteger(budget.started) || budget.started < 0)
+    return { allowed: false, why: 'The native continuation has no valid current pass allowance.' };
+  if (budget.started) return { allowed: false, why: 'This pass has already started its one new process.' };
+  const cap = settings.max_concurrent ?? Infinity;
+  if (cap !== Infinity && (!Number.isInteger(cap) || cap < 0)) throw new Error('max_concurrent must be a nonnegative integer.');
+  const current = [...records.all().values()];
+  const running = current.filter(record => !record.ended_at || isNativeAlive(record, settings)).length;
+  const observed = measure();
+  if (!hasHeadroom(observed, settings.headroom)) return { allowed: false, why: 'The current computer does not have the configured free memory or load headroom.' };
+  if (running >= cap) return { allowed: false, why: 'The existing original workers and native sessions already occupy this computer\'s configured capacity.' };
+  budget.started += 1;
+  return { allowed: true };
+}
+
 const cannotFinishHere = read => (taskHasStop(read) ? 'the original task is explicitly stopped'
   : Array.isArray(read?.asks?.checks) && read.asks.checks.length ? 'the task names checks, which this computer does not evaluate'
   : Array.isArray(read?.obligations) && read.obligations.length ? 'the task names obligations that require their original consumer checks'
@@ -268,12 +544,61 @@ const ASKED = new Set(['do', 'submit', 'checks']);
 const givenOf = item => {
   const step = Object.fromEntries(Object.entries(item.asks ?? {}).filter(([key]) => !ASKED.has(key)));
   const run = item.told_as?.payload?.run && typeof item.told_as.payload.run === 'object' ? item.told_as.payload.run : {};
+  const native = item.told_as?.source === 'wf-step-answered' && typeof item.told_as?.payload?.run === 'string' ? item.told_as.payload.run : null;
   const given = { ...(Object.keys(step).length ? { step } : {}), ...(run.input !== undefined ? { run_input: run.input } : {}),
-    ...(run.answers && Object.keys(run.answers).length ? { earlier_answers: run.answers } : {}) };
+    ...(run.answers && Object.keys(run.answers).length ? { earlier_answers: run.answers } : {}),
+    ...(native ? { native_parent: { run: native, run_input_file: join(native, 'input.json'),
+      accepted_answer_log_file: join(native, 'answers.jsonl'), legacy_accepted_answers_file: join(native, 'answers.json') } } : {}) };
   return Object.keys(given).length ? JSON.stringify(given) : 'none';
 };
 // The receipt field keeps its name (job_contract): a receipt written before this change keeps its attempt count.
 const taskContract = (task, settings) => Object.fromEntries((settings.tasks?.revision_fields ?? []).map(field => [field, task?.[field] ?? null]));
+export const sourceReviewContract = (task, settings) => makeHashCodeHexFromJson({
+  ...taskContract({ ...task, priority: typeof task.priority === 'number' ? task.priority : priorityNumber(task.priority) }, settings),
+  asks: task.asks ?? null, for: task.for ?? null, told_as: task.told_as ?? null,
+});
+const sourceReviewProvider = (task, record, settings, at) => {
+  const ref = turnOf(settings, task);
+  const named = ref && chatOf(settings, ref)?.row;
+  const current = named ? named.ai ?? named.id : chosenAi(settings, at)?.id;
+  const proved = typeof record?.ai_id === 'string' ? record.ai_id
+    : record?.mode === 'turn' && record.turn_context?.source_id === ref
+      && record.job_contract?.source?.ref === ref ? named?.ai ?? named?.id : null;
+  return current && current === proved ? current : null;
+};
+function executionRecord(records, record, settings, history) {
+  if (!record?.ended_at || record.pid && alive(record.pid)) return record;
+  const observed = cumulativeExecutions(record, history), prior = record.executor_starts ?? 0;
+  if (record.execution_counter_version === 1 && observed === prior) return record;
+  // Preserve the old remaining logical budget while recovering known actual starts from retained receipts.
+  // This can only increase the count; it grants no additional remaining execution.
+  return records.update(record.handoff_id, { executor_starts: observed,
+    execution_ceiling: executionCeiling(settings, record) + Math.max(0, observed - prior),
+    execution_counter_version: 1, execution_count_reconciled: {
+      previous_count: prior, observed_count: observed,
+      history_identity: makeHashCodeHexFromJson(history.filter(row => row.handoff_id === record.handoff_id)
+        .map(row => ({ request_key: row.request_key ?? null, pid: row.pid ?? null, executor_starts: row.executor_starts ?? null }))),
+    } });
+}
+export function reviewedSourceCredit(task, record, settings, history = [], at = new Date().toISOString(), allowCurrentTake = false) {
+  return sourceConditionCredit({ task: { ...task, state: workerStateOf(task?.status, settings) }, record, history, settings,
+    source: EXECUTION_SOURCE, contract: sourceReviewContract(task, settings),
+    job_contract: taskContract({ ...task, priority: typeof task.priority === 'number' ? task.priority : priorityNumber(task.priority) }, settings),
+    provider: sourceReviewProvider(task, record, settings, at), now: at, alive, allowCurrentTake });
+}
+/** Produce a review proposal only. The original giver/continuation owner still keeps it through the existing
+ * canonical edit/CAS/history after verifying the actual running consumer card and the repair evidence. */
+export function proposeSourceReview(task, record, settings, history, { by, because, evidence, checked_at, source }) {
+  const provider = sourceReviewProvider(task, record, settings, checked_at);
+  if (!provider || !source || !['task-execution-review-v1'].includes(source.protocol))
+    throw new Error('The original provider and actual loaded consumer source are required.');
+  const contract = sourceReviewContract(task, settings), starts = cumulativeExecutions(record, history);
+  return { protocol: 'task-execution-review-v1', kind: 'loaded-source-condition',
+    id: sourceReviewIdentity({ task: task.id ?? task.handoff_id, contract, source, provider }),
+    by, because, evidence, checked_at, source: executionSourceKey(source), contract_identity: contract,
+    assignees: task.assignees ?? [], ai_id: provider, executor_starts_before: starts, executor_ceiling: starts + 1,
+    from: { request_key: record.request_key, taken_at: record.taken_at, ended_at: record.ended_at } };
+}
 const home = path => String(path).replace(/^~(?=\/|$)/, homedir());
 // The original take belongs to one nonempty actor identity and one valid exact timestamp. A later claim by the same
 // actor is not this run's, and missing local fences cannot be filled from a later read. State is checked by each caller.
@@ -294,6 +619,93 @@ export function workflowContextOf(task, settings) {
   if (!rules || !settings.tasks_store || !Array.isArray(rules.sources) || !rules.sources.includes(task?.told_as?.source)
     || ![run, workflow, step].every(value => typeof value === 'string' && value.trim())) return null;
   return { protocol: rules.protocol, store: settings.tasks_store, source: task.told_as.source, run, workflow, step };
+}
+
+/** An unassigned step may use this computer only while its existing parent still asks this exact generation of the
+ * question. This is a read before any claim, local attempt receipt or provider login; the ordinary hook remains the
+ * fence before each worker effect. A row in wf_runs is a projection and is never used instead of the parent owner. */
+export async function currentWorkflowQuestion(task, settings, operation, { ownedQuestion = false } = {}) {
+  const object = value => value && typeof value === 'object' && !Array.isArray(value);
+  const no = (reason, unavailable = false) => ({ admitted: false, reason, unavailable });
+  const rules = settings.tasks?.execution_context;
+  const context = workflowContextOf(task, settings);
+  const event = task?.told_as?.event_id;
+  if (!context || !rules?.native_runs || !Number.isSafeInteger(rules.max_parent_bytes) || rules.max_parent_bytes < 1
+    || typeof event !== 'string' || !event || task.id !== `${settings.tasks.step_task_prefix}${event}`
+    || !['anyone', 'ai'].includes(task.for) || task.told_as.payload.for !== task.for
+    || (task.assignees ?? []).length && !ownedQuestion || taskHasStop(task) || task.in_the_way || task.stuck
+    || !task.asks?.do || !task.asks?.submit || cannotFinishHere(task)
+    || Array.isArray(task.unfilled) && task.unfilled.length) return no('The unassigned task has no supported exact workflow question.');
+  const readNativeText = (path, optional = false) => {
+    try {
+      const info = lstatSync(path);
+      if (!info.isFile() || info.isSymbolicLink() || info.size > rules.max_parent_bytes) throw new Error('The parent file is not a bounded ordinary file.');
+      return readFileSync(path, 'utf8');
+    } catch (error) { if (optional && error.code === 'ENOENT') return null; throw error; }
+  };
+  const readNative = (path, optional = false) => {
+    const text = readNativeText(path, optional);
+    return text === null ? null : JSON.parse(text);
+  };
+  let parent;
+  try {
+    if (context.source === 'wf-step-answered') {
+      const root = realpathSync(home(rules.native_runs));
+      if (!isAbsolute(context.run) || realpathSync(dirname(context.run)) !== root || lstatSync(context.run).isSymbolicLink()
+        || !basename(context.run).endsWith(`-${context.workflow.replaceAll(':', '_')}`)) return no('The native question names a different run store.');
+      const stopped = () => {
+        for (const marker of ['cancelled.json', 'replaced_by.json']) {
+          try { lstatSync(join(context.run, marker)); return true; }
+          catch (error) { if (error.code !== 'ENOENT') throw error; }
+        }
+        const journal = readNative(join(dirname(root), 'unsynced', basename(context.run)), true);
+        return nativeJournalStopsRun(journal, context.run);
+      };
+      if (stopped()) return no('The native parent is explicitly cancelled or replaced.');
+      const told = readNative(join(context.run, 'told_waiting.json'))?.[context.step];
+      if (told?.task !== task.id || told.fact_id !== event || told.for !== task.for) return no('The native parent names another question generation.');
+      if (!object(readNative(join(context.run, 'input.json')))) return no('The native parent original input is unreadable.', true);
+      parent = readNative(join(context.run, 'last.json'));
+      // answers.rs owns the format: current runs append answers.jsonl (last record wins, removed clears it),
+      // while unopened older runs retain answers.json. Never consult a stale legacy file when the log exists.
+      const lines = readNativeText(join(context.run, 'answers.jsonl'), true);
+      let answered = false;
+      if (lines !== null) {
+        // A trailing record without its newline is uncommitted according to answers.rs. Keep every earlier
+        // complete record and leave the tail untouched; the native owner's next append repairs its boundary.
+        for (const line of lines.slice(0, lines.lastIndexOf('\n') + 1).split('\n')) {
+          let kept;
+          try { kept = JSON.parse(line); } catch { continue; } // The native owner also skips cut/invalid complete records.
+          if (kept?.step === context.step) answered = kept.removed !== true;
+        }
+      } else {
+        const answers = readNative(join(context.run, 'answers.json'), true);
+        if (answers !== null && !object(answers)) return no('The native accepted answers are unreadable.', true);
+        answered = answers !== null && Object.hasOwn(answers, context.step);
+        if (answers === null && Object.values(parent?.steps ?? {}).some(step => step === 'completed' || step?.status === 'completed'))
+          return no('The native parent has prior completed work but neither accepted-answer store is readable.', true);
+      }
+      if (answered) return no('This question already has an accepted native answer.');
+      if (stopped()) return no('The native parent was cancelled or replaced during admission.');
+    } else {
+      parent = await operation('@tools', 'tools:read', { workflow_run: context.run });
+    }
+  } catch { return no('The current parent could not be read through its existing owner.', true); }
+  if (!object(parent) || parent.run !== context.run || parent.workflow !== undefined && parent.workflow !== context.workflow)
+    return no('The parent owner returned no exact run identity.', true);
+  if (taskHasStop(parent) || parent.cancelled || ['completed', 'cancelled', 'failed', 'skipped'].includes(parent.status))
+    return no('The original parent is stopped or already finished.');
+  if (parent.status !== 'paused' || !Array.isArray(parent.waiting)) return no('The parent is not currently waiting on a readable question.', true);
+  const waiting = parent.waiting.find(row => object(row) && row.step === context.step);
+  if (!waiting || waiting.for !== task.for || !object(waiting.asks)
+    || makeHashCodeHexFromJson(waiting.asks) !== makeHashCodeHexFromJson(task.asks)
+    || Array.isArray(waiting.unfilled) && waiting.unfilled.length) return no('The parent no longer asks this exact supported question.');
+  if (context.source === 'workflow-step-answered' && (waiting.told_as?.source !== context.source
+    || waiting.told_as?.event_id !== event || waiting.told_as?.payload?.step !== context.step
+    || waiting.told_as?.payload?.for !== task.for
+    || waiting.told_as?.payload?.run?.run !== context.run)) return no('The engine question or definition generation changed.');
+  return { admitted: true, task_identity: makeHashCodeHexFromJson(task),
+    context: { ...context, event_id: event, strict_question: true } };
 }
 
 // Programs. A helper the Mac app starts has a short PATH, so a program a command names is looked for on this PATH, then in
@@ -595,7 +1007,9 @@ export function providerErrorLines(words) {
 }
 
 /** Whether a failed AI run contains a provider usage-limit refusal; the caller checks the process outcome first. */
-export const reachedLimit = (settings, words) => providerErrorLines(words).some(line =>
+const reachedRateLimit = (settings, words) => providerErrorLines(words).some(line =>
+  (settings.rate_limit_patterns ?? []).some(pattern => new RegExp(pattern, 'im').test(line)));
+export const reachedLimit = (settings, words) => reachedRateLimit(settings, words) || providerErrorLines(words).some(line =>
   (settings.limit_patterns ?? []).some(pattern => new RegExp(pattern, 'im').test(line)));
 
 /** The line of a run's words in which the provider refused the login itself (settings.login_refused.patterns: an account
@@ -604,7 +1018,7 @@ export const reachedLimit = (settings, words) => providerErrorLines(words).some(
  * subscription access for Claude Code" ended a run every 40-60 s and gave each task back). Pure. */
 export function loginRefusedLine(settings, words) {
   const patterns = (settings.login_refused?.patterns ?? []).map(pattern => new RegExp(pattern, 'i'));
-  return String(words ?? '').split('\n').find(line => patterns.some(pattern => pattern.test(line)))?.trim().slice(0, 300) ?? null;
+  return providerErrorLines(words).find(line => patterns.some(pattern => pattern.test(line)))?.trim().slice(0, 300) ?? null;
 }
 /** The board finding for one refused login (settings.login_refused.finding, its holes filled), one row per computer and
  * login: the same row is counted again by each refusal, and marked Done when a run on that login finishes a task. Pure. */
@@ -687,7 +1101,7 @@ export async function finishTurn(call, settings, { job, read, out, outPath, logP
  * → { ready: every job that could start, in taking order; start: the first of them while the computer has headroom
  *     ([{ handoff_id, mode, agent_id, command, cwd, prompt, source_id? }]); left: { reason: count } }
  */
-export function plan({ open, agents, settings, started, headroom, chats, agent_id, computer, now, triaged = null, runnable = () => true, liveChats = new Set() }) {
+export function plan({ open, agents, settings, started, headroom, chats, agent_id, computer, now, triaged = null, runnable = () => true, liveChats = new Set(), liveNative = new Set() }) {
   // What the person said themselves (a share from their phone, their own message: priority at or above
   // src/inbound-words.json from_person) goes first (takingOrder).
   const own = isOwnWork;
@@ -696,8 +1110,16 @@ export function plan({ open, agents, settings, started, headroom, chats, agent_i
   if (cap !== Infinity && (!Number.isInteger(cap) || cap < 0)) throw new Error('max_concurrent must be a nonnegative integer.');
   // Started receipts outlive the helper. Recovery has already marked dead workers ended, so a still-open receipt
   // reserves its slot even after this coordinator restarts. One start per pass alone is not a concurrency cap.
-  const running = [...started.values()].filter(record => !record.ended_at).length;
+  const running = [...started.values()].filter(record => !record.ended_at || liveNative.has(record.handoff_id)).length;
   const room = hasRoom && running < cap ? 1 : 0;
+  // One retained native result protects its own parent while that walk is active or its effects are unresolved.
+  // It does not occupy unrelated task capacity when no process is alive. The original task itself remains in
+  // started and cannot be admitted again; same-parent questions also wait for the original native owner.
+  const nativeParents = new Set([...started.values()].filter(record => liveNative.has(record.handoff_id)
+    || (record.native_delivery?.pending || record.native_delivery?.needs_review)
+      && !record.native_delivery.closed_for_stop && !record.native_delivery.closed_for_changed_claim)
+    .filter(record => record.native_delivery?.request?.store === settings.tasks_store)
+    .map(record => record.native_delivery.request.run));
   const sourceOwners = new Map(agents.filter(card => card.takes_work && card.source_id).map(card => [card.source_id, card.agent_id]));
   const busyChats = new Set([...started.values()].filter(record => (record.mode === 'chat' || record.mode === 'turn') && record.source_id && !record.ended_at).map(record => record.source_id));
   // The AI that takes unnamed work now: the first chosen AI whose program is installed (null when none is).
@@ -715,6 +1137,15 @@ export function plan({ open, agents, settings, started, headroom, chats, agent_i
     // whose three attempts had all ended at limits (limit_hit) was planned into the only slot every pass and refused at its
     // claim as already started, so 32 tasks waited behind it.
     if (started.has(item.handoff_id)) { leave('already started here'); continue; }
+    const review = item.provider_review;
+    const repairing = review?.kind === 'native-parent-repair';
+    const selectedAi = review ? settings.ais.find(row => row.id === review.ai_id && orderOf(settings).includes(row.id)) : ai;
+    if (review && (!selectedAi || restOf(settings, selectedAi.id, now) || !runnable(selectedAi))) {
+      leave('the reviewed provider is not currently available'); continue;
+    }
+    if (item.told_as?.source === 'wf-step-answered' && nativeParents.has(item.told_as.payload?.run)) {
+      leave('its native parent still owns an unresolved result'); continue;
+    }
     const source_id = item.input?.arrived?.source_id;
     const recovery = item.task && !liveChats.has(item.recovery?.owner) ? item.recovery : null;
     const continuing = item.task ? item.continuing : null;
@@ -724,14 +1155,21 @@ export function plan({ open, agents, settings, started, headroom, chats, agent_i
     // A chat source is an address. Without an explicit answer schema this is the original work, even on its first
     // attempt, before it has saved obligations or acceptance. A presence-only acceptance from an older worker does
     // not authorize that worker's reply fallback either.
-    const original = item.task && !step && (!item.asks?.submit || Boolean(item.obligations?.length)
+    const original = item.task && !repairing && !step && (!item.asks?.submit || Boolean(item.obligations?.length)
       || Boolean(item.acceptance && !sameAcceptance(item.acceptance, ownAnswerAcceptance)));
     const addressedTurn = turnOf(settings, item);
     let turn = addressedTurn;
+    if (repairing) {
+      const chat = selectedAi && settings.chats.find(row => (row.ai ?? row.id) === selectedAi.id
+        && row.turn?.task_context === true && Array.isArray(row.turn.start));
+      if (!chat || !item.native_parent_previous_delivery) { leave('the native repair has no exact previous effect receipt or capable turn'); continue; }
+      turn = `${chat.source_prefix}${settings.turns.new_session}`;
+    }
     if (!turn && original && (settings.tasks_store || recovery || continuing)) {
       const native = row => settings.chats.find(chat => (chat.ai ?? chat.id) === row.id
         && chat.turn?.task_context === true && Array.isArray(chat.turn.start));
-      const capable = chosenAi(settings, now, row => runnable(row) && Boolean(native(row)));
+      const capable = review ? selectedAi && native(selectedAi) ? selectedAi : null
+        : chosenAi(settings, now, row => runnable(row) && Boolean(native(row)));
       const chat = capable && native(capable);
       if (!chat) { leave('no configured native turn can continue this original task'); continue; }
       turn = `${chat.source_prefix}${settings.turns.new_session}`;
@@ -774,8 +1212,10 @@ export function plan({ open, agents, settings, started, headroom, chats, agent_i
       const words = [item.description, requestedOutcome(item)].find(said => typeof said === 'string' && said.trim());
       if (!words) { leave('the turn says nothing'); continue; }
       const session = fresh ? (chat.row.turn.session?.mint === 'uuid' ? randomUUID() : '') : chat.session;
-      const prompt = original ? fill(settings.prompts.original_task, { handoff_id: item.handoff_id, agent_id,
-        outcome: requestedOutcome(item), words, continuation: item.continuation ? JSON.stringify(item.continuation) : 'none',
+      const prompt = repairing ? fill(settings.prompts.native_parent_repair, { handoff_id: item.handoff_id, agent_id,
+        outcome: requestedOutcome(item), words, receipt_file: review.receipt })
+        : original ? fill(settings.prompts.original_task, { handoff_id: item.handoff_id, agent_id,
+        outcome: requestedOutcome(item), words,
         finish_tool: settings.tasks.finish_tool, move_tool: settings.tasks.move_tool }) : fill(settings.turns.prompt, { words });
       job = { handoff_id: item.handoff_id, mode: 'turn', agent_id, source_id: turn, fresh, session, cwd: found?.cwd ?? home(settings.working_folder), prompt,
         // The AI the run is, for its login (ai_auth), rest and trouble: the `ais` row the chat row names (`ai`), else the
@@ -804,20 +1244,25 @@ export function plan({ open, agents, settings, started, headroom, chats, agent_i
       if (unaskedStep(item, settings)) { leave('a workflow step with no asks'); continue; }
       const unchecked = item.task ? cannotFinishHere(item) : null;
       if (unchecked) { leave(unchecked); continue; }
-      if (!ai) { leave('no chosen AI is installed here'); continue; }
-      const prompt = fill(item.task ? settings.prompts.task : settings.prompts.claim, { handoff_id: item.handoff_id, agent_id, computer, take_tool: settings.tasks?.take_tool, move_tool: settings.tasks?.move_tool, finish_tool: settings.tasks?.finish_tool, continuation: item.continuation ? JSON.stringify(item.continuation) : 'none', do: item.asks?.do ?? requestedOutcome(item) ?? '', given: givenOf(item), submit: JSON.stringify(item.asks?.submit ?? null), result_file: resultFileOf(settings, item.handoff_id) });
+      if (!selectedAi) { leave('no chosen AI is installed here'); continue; }
+      const prompt = fill(item.task ? settings.prompts.task : settings.prompts.claim, { handoff_id: item.handoff_id, agent_id, computer, take_tool: settings.tasks?.take_tool, move_tool: settings.tasks?.move_tool, finish_tool: settings.tasks?.finish_tool, do: item.asks?.do ?? requestedOutcome(item) ?? '', given: givenOf(item), submit: JSON.stringify(item.asks?.submit ?? null), result_file: resultFileOf(settings, item.handoff_id) });
       job = { handoff_id: item.handoff_id, mode: 'claim', agent_id, cwd: home(settings.working_folder), prompt,
-        command: ai.command.map(part => fill(part, { prompt })), ai_id: ai.id, work_mcp: ai.work_mcp, ...(ai.env ? { env: envOf(ai) } : {}) };
+        command: selectedAi.command.map(part => fill(part, { prompt })), ai_id: selectedAi.id, work_mcp: selectedAi.work_mcp, ...(selectedAi.env ? { env: envOf(selectedAi) } : {}) };
     }
     // Named turns must honor the same provider rest as unnamed work. Otherwise a source chat can repeatedly start
     // its exhausted login even though the worker already recorded the provider's reset.
     if (restOf(settings, job.ai_id, now)) { leave('its AI is resting'); continue; }
     if (item.task) {
       job.job_contract = taskContract(item, settings);
+      // Only the existing explicitly configured unassigned workflow route needs this additional pre-claim read.
+      // Addressed work and full-original responsibility transfer retain their own authority and admission.
+      if (job.mode === 'claim' && !item.assignees.length && step && takesUnassigned(item, settings.tasks?.take_unassigned_when ?? [])) job.unassigned_workflow = true;
       // The actor this computer takes it for: one of its assignees it acts for, when the task does not name this worker.
       if (item.assignees.length > 0 && !item.assignees.includes(agent_id)) job.acting_for = actedFor(settings, item, liveChats);
       if (recovery) { job.recovery = recovery; job.acting_for = recovery.acting_for; }
       if (continuing) { job.continuing = continuing; job.acting_for = continuing.acting_for; delete job.recovery; }
+      if (review) job.provider_review = review;
+      if (repairing) { job.native_parent_review = review; job.native_parent_previous_delivery = item.native_parent_previous_delivery; }
     }
     ready.push(job);
     if (job.mode === 'chat') busyChats.add(source_id);
@@ -893,8 +1338,9 @@ export function startedRecords(folder) {
       }
       return found;
     },
-    history() {
-      return readdirSync(dir).filter(name => name.endsWith('.history')).map(read);
+    history(id = null) {
+      const prefixes = id === null ? null : [`${encodeURIComponent(id)}.json.attempt-`, `${id.replace(/[^A-Za-z0-9_-]/g, '_')}.json.attempt-`];
+      return readdirSync(dir).filter(name => name.endsWith('.history') && (!prefixes || prefixes.some(prefix => name.startsWith(prefix)))).map(read);
     },
     // Exclusive create: false when this computer already started (or is starting) that handoff.
     claim(record) {
@@ -1054,10 +1500,24 @@ export async function finishWithAnswer(call, settings, { job, read, answer, evid
   const check = { target, outcome, checked_at: at.toISOString(), evidence: [evidence], obligations: [] };
   if (read.acceptance && !sameAcceptance(read.acceptance, acceptance)) return fill(words.answer_refused, { why: 'the saved acceptance requires its original consumer checks' });
   try {
+    const records = startedRecords(home(settings.state_folder));
+    const native = prepareNativeDelivery(settings, records, job, read, answer, at);
     await call('/handoffs/answer', { handoff_id: job.handoff_id, agent_id: job.agent_id, taken_at: job.taken_at, answer });
+    // A native result is delivered before Done. The host consumes the original stored answer and keeps its next
+    // asks; a queued fact with no native recipient is not a successful return to this original workflow.
+    if (native) {
+      const delivered = await call('/handoffs/continue-native', { handoff_id: job.handoff_id, agent_id: job.agent_id, taken_at: job.taken_at,
+        ...(job.defer_native_delivery ? { defer_until_exit: true } : {}),
+        ...(job.native_start_budget ? { native_start_budget: job.native_start_budget } : {}) });
+      if (delivered?.completion instanceof Promise) job.native_completion = delivered.completion;
+      if (delivered?.state !== 'accepted') throw Object.assign(new Error(delivered?.why ?? 'The original native workflow has not acknowledged this answer.'),
+        delivered?.state === 'refused' ? { refused: true } : {});
+    }
     // A retry finds the acceptance an earlier attempt saved; a different saved acceptance is never replaced (the shared plan refuses it).
     if (!sameAcceptance(read.acceptance, acceptance)) await call('/handoffs/plan', { handoff_id: job.handoff_id, agent_id: job.agent_id, taken_at: job.taken_at, acceptance });
     await call('/handoffs/finish', { handoff_id: job.handoff_id, agent_id: job.agent_id, taken_at: job.taken_at, result: JSON.stringify(answer), check });
+    if (native) records.update(job.handoff_id, { answer_pending: false,
+      native_delivery: { ...records.one(job.handoff_id).native_delivery, finished_at: at.toISOString() } });
   } catch (error) {
     // The complete result is still on disk. A lost finish response must not release this exact claim and cause a new
     // AI to repeat the work; the ordinary recovery pass rereads the original task before retrying its completion.
@@ -1065,6 +1525,78 @@ export async function finishWithAnswer(call, settings, { job, read, answer, evid
     return fill(words.answer_not_finished, { why: error?.message ?? String(error) });
   }
   return null;
+}
+
+/** Complete a qualified review from its bound result, including after its executor or coordinator disappears.
+ * The previous native answer remains the task's result; this worker contributes only one evidenced effect review. */
+export async function settleNativeParentRepair({ call, settings, records, record, log = () => {}, now = () => new Date(),
+  deferNativeDelivery = false, nativeStartBudget = { started: 0 } }) {
+  if (!record.native_parent_repair_context || !record.ended_at || record.released_at) return null;
+  const at = now(), stamp = at.toISOString();
+  const pending = () => ({ handoff_id: record.handoff_id, code: record.code ?? null, finished: false, completion_pending: true });
+  try {
+    const response = await call('/handoffs/read', { handoff_id: record.handoff_id });
+    if (!response || !Object.hasOwn(response, 'handoff')) throw new Error('The current original review task is unavailable.');
+    let task = response.handoff;
+    if (taskHasStop(task) || task === null || !sameClaim(task, record) || !['taken', 'finished'].includes(task.state)) {
+      records.update(record.handoff_id, { answer_pending: false, release_pending: false, finalization_pending: false, released_at: stamp });
+      return { handoff_id: record.handoff_id, finished: task?.state === 'finished', released: true };
+    }
+    let refusal = null;
+    if (task.state === 'finished') {
+      const kept = records.one(record.handoff_id)?.native_delivery;
+      if (!kept) throw new Error('The finished original has no kept native return for this review claim.');
+      const reply = await call('/handoffs/continue-native', { handoff_id: record.handoff_id, agent_id: record.agent_id, taken_at: record.taken_at,
+        ...(deferNativeDelivery ? { defer_until_exit: true } : {}), native_start_budget: nativeStartBudget });
+      if (reply?.completion instanceof Promise) return { ...pending(), completion: reply.completion };
+      if (reply?.state !== 'accepted') throw new Error('The original native parent has not acknowledged the kept review result.');
+    } else {
+      try {
+        if (record.native_delivery) {
+          // The kept review already admitted this exact native walk. Its parent can now legitimately advance;
+          // rechecking the old failed-state snapshot would strand or release a running accepted continuation.
+          const delivered = await call('/handoffs/continue-native', { handoff_id: record.handoff_id, agent_id: record.agent_id,
+            taken_at: record.taken_at, ...(deferNativeDelivery ? { defer_until_exit: true } : {}), native_start_budget: nativeStartBudget });
+          if (delivered?.completion instanceof Promise) return { ...pending(), completion: delivered.completion };
+          if (delivered?.state === 'pending') return pending();
+          if (delivered?.state !== 'accepted') throw Object.assign(new Error(delivered?.why ?? 'The kept native review return needs its original owner.'), { refused: true });
+        } else {
+          const result = await call('/handoffs/keep-native-review', { handoff_id: record.handoff_id, agent_id: record.agent_id, taken_at: record.taken_at });
+          if (!result?.review?.result_identity || !result.handoff) throw new Error('The effect review has no canonical result readback.');
+          task = result.handoff;
+          record = records.update(record.handoff_id, { native_parent_repair_context: {
+            ...record.native_parent_repair_context, review_identity: result.review.result_identity } });
+        }
+        const job = { ...record, defer_native_delivery: deferNativeDelivery, native_start_budget: nativeStartBudget };
+        refusal = await finishWithAnswer(call, settings, { job, read: task,
+          answer: JSON.parse(record.native_parent_repair_context.original_answer_text), at,
+          evidence: { ref: record.native_repair_result_file, observation: 'The exact claimed native review is kept; its existing owner validated and acknowledged the original retained result and remaining parent.' } });
+        if (job.native_completion instanceof Promise) return { ...pending(), completion: job.native_completion };
+        if (job.finish_pending) throw new Error('The original native review continuation awaits exact acknowledgment.');
+      } catch (error) {
+        if (!error.refused) throw error;
+        refusal = String(error.message ?? error);
+      }
+      if (refusal) {
+        record = records.update(record.handoff_id, { answer_pending: false, recovery_because: refusal, release_pending: true });
+        const released = await releaseHeld(call, settings, record, refusal);
+        records.update(record.handoff_id, { release_pending: !released, ...(released ? { released_at: stamp, finalization_pending: false } : {}) });
+        log({ did: 'native parent review retained on its original', handoff_id: record.handoff_id, released });
+        return { handoff_id: record.handoff_id, finished: false, released, ...(!released ? { completion_pending: true } : {}) };
+      }
+      const reread = await call('/handoffs/read', { handoff_id: record.handoff_id });
+      if (reread?.handoff?.state !== 'finished' || !sameClaim(reread.handoff, record))
+        throw new Error('The original reviewed outcome has no canonical completion readback.');
+    }
+    records.update(record.handoff_id, { answer_pending: false, release_pending: false, final_read_pending: false,
+      finalization_pending: false, released_at: stamp, finished_at: stamp });
+    log({ did: 'original native parent accepted its qualified repair', handoff_id: record.handoff_id });
+    return { handoff_id: record.handoff_id, finished: true };
+  } catch {
+    records.update(record.handoff_id, { answer_pending: true, release_pending: false });
+    log({ did: 'native repair result awaits original owner readback', handoff_id: record.handoff_id });
+    return pending();
+  }
 }
 
 /**
@@ -1100,29 +1632,129 @@ export function parkedByAnOlderCheck(record, reason, check = ANSWER_CHECK) {
 }
 
 export function parkedOnlyByLimits(record, history = []) {
-  if (!record?.parked || !record.limit_hit) return false;
+  if (!record?.parked || !record.limit_hit || record.provider_review || record.provider_failure?.requires_availability_evidence) return false;
   return history.filter(item => item.handoff_id === record.handoff_id).every(item => item.limit_hit === true);
 }
 
-/** A run that ended at its login's usage limit did no work, so it is not one of the task's attempts (tasks.max_attempts):
- * a pool whose logins hit their limits in turn never parks the task for review (Nov 22 2026: two tasks were parked at
- * 5:07 and 5:32 AM CST after runs that only met spent limits). Its record keeps the count it had before the run. */
-function notAnAttempt(job, records) {
-  job.executor_starts = Math.max(0, (job.executor_starts ?? 0) - 1);
-  records.update(job.handoff_id, { executor_starts: job.executor_starts });
+const providerOutputBoundary = (path, fd) => {
+  const file = fstatSync(fd, { bigint: true });
+  if (file.size > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error('The provider output is too large to bind to this attempt.');
+  return { path, from: Number(file.size), device: String(file.dev), inode: String(file.ino) };
+};
+const providerOutputIdentity = record => makeHashCodeHexFromBytes(Buffer.from(JSON.stringify(record.provider_outputs)));
+
+// Task logs append across attempts. Read only bytes after the kept launch boundary on the same opened file;
+// the turn reply is bound separately after its normal truncation. A legacy or replaced file supplies no proof.
+function providerOutputOf(record) {
+  if (!Array.isArray(record.provider_outputs) || !record.provider_outputs.length) return null;
+  const paths = new Set([record.log, record.turn_context?.out].filter(value => typeof value === 'string'));
+  const parts = [];
+  for (const boundary of record.provider_outputs) {
+    if (!paths.has(boundary?.path) || !Number.isSafeInteger(boundary.from) || boundary.from < 0
+      || typeof boundary.device !== 'string' || typeof boundary.inode !== 'string') return null;
+    let fd;
+    try {
+      fd = openSync(boundary.path, 'r');
+      const file = fstatSync(fd, { bigint: true });
+      if (String(file.dev) !== boundary.device || String(file.ino) !== boundary.inode
+        || file.size < BigInt(boundary.from) || file.size > BigInt(Number.MAX_SAFE_INTEGER)) return null;
+      const size = Number(file.size), from = Math.max(boundary.from, size - 20000);
+      const bytes = Buffer.alloc(size - from);
+      if (readSync(fd, bytes, 0, bytes.length, from) !== bytes.length) return null;
+      let text = bytes.toString('utf8');
+      // A cropped JSON line is not plain provider output: dropping its envelope must never turn an assistant
+      // quotation into a provider refusal. Only complete lines after the crop remain attributable.
+      if (from > boundary.from) text = text.includes('\n') ? text.slice(text.indexOf('\n') + 1) : '';
+      parts.push(text);
+    } catch (error) {
+      if (error.code === 'ENOENT') return null;
+      throw error;
+    } finally { if (fd !== undefined) closeSync(fd); }
+  }
+  return parts.join('\n');
 }
+
+// The provider identity is kept before launch. A coordinator may die after recording the exit but before keeping
+// its cooldown; replay must use that original login and error, never today's chosen provider. This is the existing
+// cooldown and attempt receipt, with the pending fact kept before its local effect and any bounded allowance afterward.
+function keepProviderFailure(settings, records, record, log) {
+  if (!record?.ended_at || !record.pid || record.provider_failure_applied
+    || (record.released_at && !record.provider_failure_pending)
+    || typeof record.ai_id !== 'string' || !record.ai_id || typeof record.rests_as !== 'string' || !record.rests_as
+    || !Array.isArray(record.provider_outputs) || !record.provider_outputs.length) return record;
+  try {
+    let failure = record.provider_failure;
+    if (!failure) {
+      if (record.code === 0 || (record.stopped_busy && !record.stopped_timeout)) return record;
+      const said = providerOutputOf(record);
+      if (said === null) return record.provider_output_unavailable ? record
+        : records.update(record.handoff_id, { provider_output_unavailable: true });
+      const refused = !record.stopped_timeout ? loginRefusedLine(settings, said) : null;
+      const limited = reachedLimit(settings, said);
+      if (!refused && !limited) return record;
+      const ended = Date.parse(record.ended_at);
+      if (!Number.isFinite(ended)) throw new Error('The provider refusal has no original end time.');
+      const words = refused ?? (providerErrorLines(said).find(line => reachedLimit(settings, line)) ?? '').trim().slice(0, 200);
+      const reset = refused ? null : limitResetAt(settings, said, ended);
+      const rateLimited = !refused && reachedRateLimit(settings, said);
+      failure = { kind: refused ? 'login_refused' : 'usage_limit', ai_id: record.ai_id, rests_as: record.rests_as,
+        output_identity: providerOutputIdentity(record),
+        at: record.ended_at, said: words,
+        reset_at: reset, rest_basis: reset ? 'provider-reset' : 'configured-backoff',
+        ...(rateLimited ? { provider_error: 'rate_limit_error', requires_availability_evidence: !reset } : {}),
+        until: refused ? new Date(ended + settings.login_refused.rest_hours * 3_600_000).toISOString() : restUntil(settings, said, ended),
+        because: fill(settings.words.rested_because, { said: words }) };
+      record = records.update(record.handoff_id, { provider_failure: failure, provider_failure_pending: true });
+    }
+    if (failure.ai_id !== record.ai_id || failure.rests_as !== record.rests_as
+      || failure.output_identity !== providerOutputIdentity(record)
+      || !['usage_limit', 'login_refused'].includes(failure.kind) || !Number.isFinite(Date.parse(failure.until)))
+      throw new Error('The kept provider refusal does not match this original attempt.');
+    // Block this exact login in the current pass even if its durable cooldown write temporarily fails.
+    const memoryUntil = settings.resting?.[failure.rests_as];
+    const memoryBecause = settings.resting_because?.[failure.rests_as] ?? null;
+    const provisional = Date.parse(memoryUntil) > Date.parse(failure.until) ? memoryUntil : failure.until;
+    settings.resting = { ...settings.resting, [failure.rests_as]: provisional };
+    const held = readOwnConfig(join(home(settings.state_folder), 'resting.json'))[failure.rests_as];
+    const heldUntil = typeof held === 'string' ? held : held?.until;
+    const until = Date.parse(heldUntil) > Date.parse(provisional) ? heldUntil : provisional;
+    const because = until === heldUntil && heldUntil !== failure.until ? held?.because ?? null
+      : until === memoryUntil && memoryUntil !== failure.until ? memoryBecause : failure.because;
+    if (until !== heldUntil) restAi(settings, failure.rests_as, until, because);
+    settings.resting = { ...settings.resting, [failure.rests_as]: until };
+    settings.resting_because = { ...settings.resting_because, [failure.rests_as]: because };
+    const alreadyWaived = record.not_a_task_attempt || record.limit_hit || record.login_refused;
+    const next = records.update(record.handoff_id, { not_a_task_attempt: true,
+      ...(alreadyWaived || failure.requires_availability_evidence ? {} : executionAllowance(record, settings, 'provider-refusal')),
+      provider_failure_pending: false, provider_failure_applied: true,
+      ...(failure.kind === 'usage_limit' ? { limit_hit: true } : { login_refused: true }),
+      recovery_because: failure.kind === 'usage_limit'
+        ? fill(failure.requires_availability_evidence ? settings.words.released_provider_backoff : settings.words.released_limit,
+          { ai: failure.rests_as, until })
+        : fill(settings.words.released_login_refused, { login: failure.rests_as, said: failure.said }) });
+    log({ did: 'rested', ai: failure.rests_as, until, because });
+    return next;
+  } catch (error) {
+    log({ did: 'provider refusal awaits durable cooldown', handoff_id: record.handoff_id, error: String(error?.message ?? error) });
+    return records.update(record.handoff_id, { provider_failure_pending: true });
+  }
+}
+
+const originalProgressNeedsReview = record => Boolean(record?.worker_finishes && record.ended_at && record.pid
+  && !record.progress_reviewed && !record.provider_failure_pending && !record.not_a_task_attempt && !record.limit_hit && !record.login_refused);
 
 // Only a newly satisfied unchanged consumer rule can earn a productive continuation, once per original rule.
 // Its proof is kept on the original task before the exact local receipt receives that allowance. Restart can
-// replay the task proof without granting it twice. A changed note, wait alone or stdout reply earns nothing.
+// replay the task proof without granting it twice. A clean process exit is not the proof: an interrupted worker
+// may already have satisfied a rule. A changed note, wait alone or stdout reply earns nothing.
 async function keepProductiveContinuation(call, settings, records, record, log) {
-  if (!call.tasks || !record.worker_finishes || record.code !== 0 || record.progress_reviewed) return record;
+  if (!call.tasks || !originalProgressNeedsReview(record)) return record;
   try {
     const answer = await call('/handoffs/keep-progress', { handoff_id: record.handoff_id, agent_id: record.agent_id, taken_at: record.taken_at });
     if (!answer || !Object.hasOwn(answer, 'progress')) throw new Error('The original consumer progress was not read.');
     const progress = answer.progress;
     const next = records.update(record.handoff_id, { progress_reviewed: true, progress_pending: false,
-      ...(progress ? { productive_continuation: progress, executor_starts: Math.max(0, (record.executor_starts ?? 0) - 1) } : {}) });
+      ...(progress ? { productive_continuation: progress, ...executionAllowance(record, settings, 'accepted-consumer-progress', progress) } : {}) });
     if (progress) log({ did: 'kept productive original continuation', handoff_id: record.handoff_id, met: progress.met });
     return next;
   } catch (error) {
@@ -1141,65 +1773,123 @@ function endLogin(auth, job, log, records) {
 
 /** Reconcile this computer's durable receipts before any backlog listing or triage can fail. The original
  * claim key and timestamp remain the only authority to release it; a new worker's claim is never borrowed. */
-export async function recoverOwnedRuns({ settings, call, log = () => {}, now = () => new Date() }) {
+export async function recoverOwnedRuns({ settings, call, log = () => {}, now = () => new Date(), deferNativeDelivery = false,
+  nativeStartBudget = { started: 0 }, trackRuns = null }) {
   const records = startedRecords(home(settings.state_folder));
+  const runs = [];
+  const keepRun = promise => { runs.push(promise); trackRuns?.([promise]); };
   const nowIso = now().toISOString();
+  // A retained-result return has no model executor. Its exact review/take/result intent survives independently
+  // of this process; resume that intent before generic claim recovery could give its new claim back.
   for (const record of records.all().values()) {
-    if (record.ended_at) await keepProductiveContinuation(call, settings, records, record, log);
+    if (!record.native_return_pending) continue;
+    try {
+      const returned = await call('/handoffs/recover-native-return', { handoff_id: record.handoff_id, agent_id: record.agent_id,
+        ...(deferNativeDelivery ? { defer_until_exit: true } : {}), native_start_budget: nativeStartBudget });
+      if (returned?.completion instanceof Promise) keepRun(returned.completion);
+    }
+    catch { log({ did: 'retained native result awaits its exact return', handoff_id: record.handoff_id }); }
   }
   // A transport loss may hide a still-running atomic take. Recover its original request key before deciding
   // whether this task was claimed; a fresh key could take it twice after a release or strand a late claim.
   for (const record of records.all().values()) {
-    if (!record.claim_pending) continue;
+    if (!record.claim_pending || record.native_return_pending) continue;
     try {
-      const taken = await call('/handoffs/take', { agent_id: record.agent_id, handoff_id: record.handoff_id, request_key: record.request_key, ...(record.acting_for ? { acting_for: record.acting_for } : {}), ...(record.recovery ? { recovery: record.recovery } : {}), ...(record.continuing ? { continuing: record.continuing } : {}) });
+      const taken = await call('/handoffs/take', { agent_id: record.agent_id, handoff_id: record.handoff_id, request_key: record.request_key, ...(record.execution_review ? { execution_review: record.execution_review.id } : {}), ...(record.acting_for ? { acting_for: record.acting_for } : {}), ...(record.recovery ? { recovery: record.recovery } : {}), ...(record.continuing ? { continuing: record.continuing } : {}), ...(record.workflow_admission ? { workflow_admission: record.workflow_admission } : {}), ...(record.provider_review ? { provider_review: record.provider_review } : {}) });
       if (taken.handoff && typeof taken.handoff.taken_at !== 'string') throw new Error('The recovered claim names no original taken_at.');
       // Keep the answer to the original take before releasing it. If this coordinator also disappears, the next one
       // still has the exact claim timestamp rather than a pending-release receipt that lost its ownership fence.
       const recovered = records.update(record.handoff_id, { claim_pending: false, ended_at: nowIso,
         release_pending: Boolean(taken.handoff), ...(taken.handoff ? { taken_at: taken.handoff.taken_at } : {}) });
       const released = !taken.handoff || await releaseHeld(call, settings, recovered);
-      records.update(record.handoff_id, { claim_pending: false, ended_at: nowIso, release_pending: !released, ...(released ? { released_at: nowIso } : {}) });
+      records.update(record.handoff_id, { claim_pending: false, ended_at: nowIso, release_pending: !released, ...(released ? { released_at: now().toISOString() } : {}) });
     } catch (error) { log({ did: 'claim recovery pending', handoff_id: record.handoff_id, error: String(error?.message ?? error) }); }
   }
   // Recover orphaned claims before listing the backlog: a large account may fail
   // that read while these dead runs still occupy every available slot.
   for (const record of records.all().values()) {
-    if (!record.ended_at && !record.claim_pending && (record.pid ? !alive(record.pid) : now().getTime() - Date.parse(record.started_at) > STARTING_MS))
+    if (!record.ended_at && !record.claim_pending && !record.native_return_pending && (record.pid ? !alive(record.pid) : now().getTime() - Date.parse(record.started_at) > STARTING_MS))
       records.update(record.handoff_id, { ended_at: nowIso, lost: true });
+  }
+  // The missing-process observation above must precede this read, so a worker that disappeared without an exit
+  // receipt can preserve accepted consumer progress before the same pass gives back its original claim.
+  for (const record of records.all().values()) {
+    if (record.ended_at && !record.native_return_pending) {
+      const kept = keepProviderFailure(settings, records, record, log);
+      if (!kept.provider_failure_pending) await keepProductiveContinuation(call, settings, records, kept, log);
+    }
+  }
+  // A repair result can have been kept just before its worker or this coordinator disappeared. Observe the
+  // worker's exit first, then preserve/check that result before the common ended-claim release below.
+  for (const record of records.all().values()) {
+    if (record.native_parent_repair_context && !record.provider_failure_pending) {
+      const repaired = await settleNativeParentRepair({ call, settings, records, record, log, now, deferNativeDelivery, nativeStartBudget });
+      if (repaired?.completion instanceof Promise) keepRun(repaired.completion);
+    }
   }
   for (const record of records.all().values()) {
     // Only outputs bound to this attempt before the launch gate opened are eligible. A lost claim's typed result
     // carries its own evidence; an unstructured chat reply additionally needs the kept successful exit. Old receipts
     // and unfinished chat text never acquire invented success, and the existing answer/consumer checks still apply.
+    if (nativeProcessAlive(record, settings)) continue;
     const claimedResult = record.mode === 'claim' && record.result_file === resultFileOf(settings, record.handoff_id);
-    const turn = record.mode === 'turn' && !record.worker_finishes && record.code === 0 && record.turn_context;
-    if (!call.tasks || !record.ended_at || record.released_at || !record.pid || (!claimedResult && !turn)
-      || (!record.lost && !record.final_read_pending && !record.answer_pending && record.code !== 0)) continue;
+    const turn = record.mode === 'turn' && !record.worker_finishes && !record.native_parent_repair_context && record.code === 0 && record.turn_context;
+    if (!call.tasks || record.native_return_pending || !record.ended_at || record.released_at || !record.pid || (!claimedResult && !turn)
+      || (!claimedResult && !record.lost && !record.final_read_pending && !record.answer_pending && record.code !== 0)) continue;
+    if (claimedResult && !record.lost && !record.final_read_pending && !record.answer_pending && record.code !== 0) {
+      try { accessSync(record.result_file); } catch (error) {
+        if (error.code !== 'ENOENT') records.update(record.handoff_id, { answer_pending: true, release_pending: false });
+        continue;
+      }
+    }
     let read;
     try {
       const answer = await call('/handoffs/read', { handoff_id: record.handoff_id });
       if (!answer || !Object.hasOwn(answer, 'handoff')) throw new Error('The original task was not read.');
       read = answer.handoff;
       if (read !== null && (!read || typeof read.state !== 'string')) throw new Error('The original task state is unreadable.');
-      if (read?.state !== 'taken' || !sameClaim(read, record)) {
-        records.update(record.handoff_id, { answer_pending: false });
+      if (taskHasStop(read) && record.native_delivery) {
+        records.update(record.handoff_id, { answer_pending: false, native_delivery: {
+          ...record.native_delivery, pending: false, closed_for_stop: nowIso } });
         continue;
       }
-      const job = { ...record };
+      if (read?.state === 'finished' && sameClaim(read, record) && record.native_delivery) {
+        const delivered = await call('/handoffs/continue-native', { handoff_id: record.handoff_id, agent_id: record.agent_id, taken_at: record.taken_at,
+          ...(deferNativeDelivery ? { defer_until_exit: true } : {}), native_start_budget: nativeStartBudget });
+        if (delivered?.completion instanceof Promise) keepRun(delivered.completion);
+        if (delivered?.state !== 'accepted') throw new Error(delivered?.why ?? 'The finished task still awaits its native workflow acknowledgment.');
+        records.update(record.handoff_id, { answer_pending: false, final_read_pending: false, release_pending: false,
+          released_at: now().toISOString(), finished_at: now().toISOString(), finalization_pending: false });
+        continue;
+      }
+      if (read?.state !== 'taken' || !sameClaim(read, record)) {
+        records.update(record.handoff_id, { answer_pending: false, ...(record.native_delivery ? {
+          native_delivery: { ...record.native_delivery, pending: false, closed_for_changed_claim: nowIso } } : {}) });
+        continue;
+      }
+      const job = { ...record, defer_native_delivery: deferNativeDelivery, native_start_budget: nativeStartBudget };
       const refusal = claimedResult
         ? await finishFromAnswer(call, settings, { job, read, logPath: record.log, at: now() })
         : await finishTurn(call, settings, { job: Object.assign(job, turn), read,
           out: readFileSync(turn.out, 'utf8'), outPath: turn.out, logPath: record.log, computer: turn.computer, at: now() });
+      if (job.native_completion instanceof Promise) keepRun(job.native_completion);
       if (job.finish_pending) throw new Error('The original result awaits its finish readback.');
       if (refusal === null) {
         const finished = (await call('/handoffs/read', { handoff_id: record.handoff_id }))?.handoff;
         if (finished?.state !== 'finished') throw new Error('The original result has no accepted finish readback.');
         records.update(record.handoff_id, { answer_pending: false, final_read_pending: false,
-          release_pending: false, released_at: nowIso, finished_at: nowIso, finalization_pending: false });
+          release_pending: false, released_at: now().toISOString(), finished_at: now().toISOString(), finalization_pending: false });
         log({ did: 'finished from kept result', handoff_id: record.handoff_id });
-      } else records.update(record.handoff_id, { answer_pending: false, recovery_because: refusal,
-        ...(job.check_refused ? { check_refused: job.check_refused } : {}) });
+      } else {
+        const native = records.one(record.handoff_id)?.native_delivery;
+        // A changed original answer contract can refuse before the native return is invoked. Keep that same
+        // result for a qualified review rather than leaving its old pending flag as a permanent backlog lock.
+        records.update(record.handoff_id, { answer_pending: false, recovery_because: refusal,
+          ...(native?.pending && !native.needs_review ? { native_delivery: { ...native, pending: false,
+            needs_review: true, repair_kind: 'native-answer-contract', review_at: nowIso,
+            refusal: { state: 'refused', why: refusal } } } : {}),
+          ...(job.check_refused ? { check_refused: job.check_refused } : {}) });
+      }
     } catch {
       records.update(record.handoff_id, { answer_pending: true, release_pending: false });
       log({ did: 'kept result awaits completion', handoff_id: record.handoff_id });
@@ -1212,17 +1902,18 @@ export async function recoverOwnedRuns({ settings, call, log = () => {}, now = (
     // their exact claim too, after the kept-result and original-consumer checks above, before any backlog read.
     const endedUnsettled = call.tasks && record.ended_at && !record.released_at && !record.finished_at
       && typeof record.taken_at === 'string' && Number.isFinite(Date.parse(record.taken_at));
-    if (record.claim_pending || record.answer_pending || record.progress_pending
+    if (nativeProcessAlive(record, settings) || record.claim_pending || record.native_return_pending || record.answer_pending || record.progress_pending || record.provider_failure_pending || record.native_delivery?.pending
       || (!record.lost && !record.release_pending && !endedUnsettled)
       || (record.released_at && !record.release_pending) || (record.mode !== 'claim' && record.mode !== 'turn')) continue;
     // Publish the exact unfinished recovery before the account call, including when a previous helper only kept
     // ended_at. Losing this coordinator or the release response then leaves the same claim for the next pass.
     records.update(record.handoff_id, { release_pending: true });
     if (await releaseHeld(call, settings, record, record.recovery_because)) {
-      records.update(record.handoff_id, { released_at: nowIso, release_pending: false, final_read_pending: false, finalization_pending: false });
+      records.update(record.handoff_id, { released_at: now().toISOString(), release_pending: false, final_read_pending: false, finalization_pending: false });
       log({ did: record.lost ? 'released lost run' : 'released pending run', handoff_id: record.handoff_id });
     } else records.update(record.handoff_id, { release_pending: true });
   }
+  return runs;
 }
 
 /** The configured AI cannot start before its PID is durably attached to the original task. The short shell is
@@ -1245,13 +1936,16 @@ export function spawnAfterReceipt(program, args, options, keep) {
   return child;
 }
 
-export async function runPass({ settings, call, computer, log = () => {}, now = () => new Date(), spawnRun = spawnAfterReceipt, knownAgents = null, onlyHandoffId = null, alreadyPublished = false, listed = null, locate = resolveProgram, checkConnection = preflightTrillion, measure = measureHeadroom }) {
+export async function runPass({ settings, call, computer, log = () => {}, now = () => new Date(), spawnRun = spawnAfterReceipt, knownAgents = null, onlyHandoffId = null, alreadyPublished = false, listed = null, locate = resolveProgram, checkConnection = preflightTrillion, measure = measureHeadroom,
+  nativeStartBudget = { started: 0 }, trackRuns = null, adoption = null }) {
+  if (adoption) call = adoption.account(call);
   const folder = home(settings.state_folder);
   const records = startedRecords(folder);
   const ai = chosenAi(settings);
   const agent_id = `${call.tasks ? 'ai:' : ''}${takerCard(settings, computer).agent_id}`;
   const nowIso = now().toISOString();
-  await recoverOwnedRuns({ settings, call, log, now });
+  const recovering = await recoverOwnedRuns({ settings, call, log, now, deferNativeDelivery: true, nativeStartBudget, trackRuns });
+  if (adoption && !adoption.afterRecovery()) return { runs: recovering, started: [], agent_id, left: { 'source adoption is draining': 1 } };
   const open = [];
   const listedCards = new Map();
   let listedAgents = [];
@@ -1282,6 +1976,9 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
   const selected = onlyHandoffId ? open.filter(item => item.handoff_id === onlyHandoffId) : open;
   const agents = Array.isArray(knownAgents) && knownAgents.length ? knownAgents : listedAgents;
   const started = records.all();
+  const executionHistory = records.history();
+  for (const [id, record] of started) started.set(id, executionRecord(records, record, settings, executionHistory));
+  const sourceReviews = new Map();
   // An older helper could leave an ended source-chat run held and blocked by its
   // own error report. Give that exact attempt back; its local retry count remains.
   for (const item of selected) {
@@ -1302,7 +1999,82 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
   const retryAfterMinutes = settings.retry_unfinished_minutes ?? [0, 1, 5];
   const attempts = new Map();
   const executions = new Map();
+  const headroom = measure();
+  const runnable = row => programReady(row, locate);
+  // One existing pass may connect one exhausted original to an untried configured provider. The same task keeps
+  // the reviewed condition and its canonical resume; a disappearing reviewer cannot lose or multiply the credit.
+  if (call.tasks && hasHeadroom(headroom, settings.headroom)
+    && [...started.values()].filter(record => !record.ended_at || nativeProcessAlive(record, settings)).length < (settings.max_concurrent ?? Infinity)) {
+    for (const item of [...selected].sort(takingOrder)) {
+      if (adoption && !adoption.admit()) break;
+      const receipt = started.get(item.handoff_id);
+      // Older releases may have returned a quota-refused reviewed attempt to To do. Its remaining logical
+      // allowance stays with that reviewed provider; do not let the ordinary chosen provider borrow it.
+      if (item.state === 'open' && needsProviderRestoration(receipt) && !providerReviewCredit(item, receipt, settings)) {
+        try {
+          const parked = await call('/handoffs/release', { handoff_id: item.handoff_id, agent_id,
+            taken_at: receipt.taken_at, because: receipt.recovery_because ?? settings.tasks.review_action, park: true });
+          if (parked?.job) Object.assign(item, parked.job);
+        } catch { log({ did: 'reviewed provider refusal awaits exact original park', handoff_id: item.handoff_id }); }
+        continue;
+      }
+      if (receipt?.ended_at && item.state === 'blocked' && receipt.native_delivery?.needs_review) {
+        try {
+          const returned = await call('/handoffs/recover-native-return', { handoff_id: item.handoff_id, agent_id,
+            defer_until_exit: true, native_start_budget: nativeStartBudget });
+          if (returned?.completion instanceof Promise) { recovering.push(returned.completion); trackRuns?.([returned.completion]); }
+          if (returned?.acted) {
+            if (returned.handoff) Object.assign(item, returned.handoff);
+            log({ did: 'returned a retained native result without another model', handoff_id: item.handoff_id, state: returned.state });
+            break;
+          }
+        } catch { log({ did: 'native retained-result review awaits exact readback', handoff_id: item.handoff_id }); break; }
+      }
+      if (receipt?.ended_at && item.state === 'blocked'
+        && (receipt.native_delivery ?? receipt.native_parent_previous_delivery)?.needs_review) {
+        const candidate = nativeParentReview(item, receipt, settings, nowIso, runnable);
+        if (candidate.review) {
+          try {
+            const observed = await call('/handoffs/review-native-parent', { handoff_id: item.handoff_id, agent_id });
+            if (observed?.handoff?.state === 'open' && observed.review) {
+              Object.assign(item, observed.handoff);
+              log({ did: 'kept one qualified repair on the same native original', handoff_id: item.handoff_id, review: observed.review.id });
+              break;
+            }
+            if (observed?.unavailable) break;
+          } catch { log({ did: 'native original repair review awaits exact readback', handoff_id: item.handoff_id }); break; }
+        }
+        continue;
+      }
+      if (!receipt?.ended_at || (receipt.executor_starts ?? 0) < executionCeiling(settings, receipt)
+        && !needsProviderRestoration(receipt) || item.state !== 'blocked') continue;
+      const candidate = alternateProviderReview(item, receipt, records.history(item.handoff_id), settings, nowIso, runnable);
+      if (!candidate.review) continue;
+      try {
+        const observed = await call('/handoffs/review-alternative', { handoff_id: item.handoff_id, agent_id });
+        if (observed?.handoff?.state === 'open' && observed.review) {
+          Object.assign(item, observed.handoff);
+          log({ did: 'kept one reviewed alternate provider on the original', handoff_id: item.handoff_id, ai: observed.review.ai_id, review: observed.review.id });
+          break;
+        }
+        if (observed?.unavailable) break;
+      } catch (error) {
+        log({ did: 'original alternate-provider review awaits readback', handoff_id: item.handoff_id, error: String(error?.message ?? error) });
+        break;
+      }
+    }
+  }
   for (const item of selected) {
+    const retained = started.get(item.handoff_id);
+    const readyReview = call.tasks && reviewedSourceCredit(item, retained, settings, executionHistory, nowIso);
+    if (item.state === 'blocked' && readyReview) {
+      try {
+        const resumed = await call('/handoffs/resume', { handoff_id: item.handoff_id, agent_id,
+          because: readyReview.because, execution_review: readyReview.id });
+        if (!resumed?.handoff) continue;
+        Object.assign(item, resumed.handoff);
+      } catch (error) { log({ did: 'source-condition review awaits exact readback', handoff_id: item.handoff_id, error: String(error?.message ?? error) }); continue; }
+    }
     // Work this computer parked only because its runs met spent logins is resumed by the taker itself (its own id, which
     // the task's rule allows the holder of the continuation), so it is taken again once a login has room (Nov 22 2026:
     // two tasks were parked at 5:07 and 5:32 AM CST after runs that only met spent limits).
@@ -1327,34 +2099,41 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
     if (item.state !== 'open' && !(call.tasks && item.state === 'taken')) continue;
     const record = started.get(item.handoff_id);
     const attempt = record?.attempt ?? 1;
-    const reviewed = call.tasks && (record?.executor_starts ?? 0) >= settings.tasks.max_attempts
-      && typeof item.resumed?.words === 'string' && item.resumed.words.trim()
-      && Date.parse(item.resumed.at) > Date.parse(record.ended_at);
-    const revised = reviewed || record?.job_contract && JSON.stringify(record.job_contract) !== JSON.stringify(taskContract(item, settings));
-    if (call.tasks && (record?.executor_starts ?? 0) >= settings.tasks.max_attempts && !revised) {
+    const credit = providerReviewCredit(item, record, settings);
+    const reviewedProvider = credit && settings.ais.find(row => row.id === credit.ai_id && orderOf(settings).includes(row.id));
+    const usableCredit = reviewedProvider && !restOf(settings, reviewedProvider.id, nowIso) && runnable(reviewedProvider) ? credit : null;
+    const sourceReview = call.tasks && reviewedSourceCredit(item, record, settings, executionHistory, nowIso);
+    if (needsProviderRestoration(record) && !usableCredit && !sourceReview) continue;
+    // A resume or a changed description is not permission to reset a cumulative count.
+    if (call.tasks && (record?.executor_starts ?? 0) >= executionCeiling(settings, record) && !sourceReview && !usableCredit) {
       if (item.state === 'open' && item.continuation?.owner === agent_id) {
         try { await call('/handoffs/release', { handoff_id: item.handoff_id, agent_id, taken_at: record.taken_at, because: settings.tasks.review_action, park: true }); } catch { /* The next pass retains the cap and retries the canonical park. */ }
       }
       continue;
     }
-    if (record?.claim_pending || record?.release_pending || record?.answer_pending || record?.progress_pending || !record?.ended_at || (!call.tasks && attempt >= retryAfterMinutes.length) || nowMs - Date.parse(record.ended_at) < retryAfterMinutes[Math.min(attempt, retryAfterMinutes.length - 1)] * 60_000) continue;
+    if (!nativeProcessesAbsent(record, settings) || record?.claim_pending || record?.native_return_pending || record?.release_pending || record?.answer_pending || record?.progress_pending || record?.provider_failure_pending || record?.native_delivery?.pending
+      || record?.native_delivery?.needs_review && usableCredit?.kind !== 'native-parent-repair'
+      || !record?.ended_at || (!call.tasks && attempt >= retryAfterMinutes.length) || nowMs - Date.parse(record.ended_at) < retryAfterMinutes[Math.min(attempt, retryAfterMinutes.length - 1)] * 60_000) continue;
     if (record.parked && record.parked_move === item.last_move?.key) continue;
-    executions.set(item.handoff_id, revised ? 0 : record.executor_starts ?? (record.pid ? attempt : 0));
-    attempts.set(item.handoff_id, revised ? 1 : attempt + 1);
+    executions.set(item.handoff_id, record.executor_starts ?? (record.pid ? attempt : 0));
+    attempts.set(item.handoff_id, attempt + 1);
+    if (sourceReview) sourceReviews.set(item.handoff_id, sourceReview);
+    if (usableCredit) {
+      item.provider_review = usableCredit;
+      if (usableCredit.kind === 'native-parent-repair') item.native_parent_previous_delivery = record.native_delivery ?? record.native_parent_previous_delivery;
+    }
   }
   // Jobs stopped while the account was busy are released as soon as it answers again.
   for (const record of started.values()) {
-    if (!record.release_pending || record.claim_pending || record.answer_pending || record.progress_pending) continue;
-    if (await releaseHeld(call, settings, record)) { records.update(record.handoff_id, { release_pending: false, released_at: nowIso }); log({ did: 'released', handoff_id: record.handoff_id }); }
+    if (nativeProcessAlive(record, settings) || !record.release_pending || record.claim_pending || record.native_return_pending || record.answer_pending || record.progress_pending || record.provider_failure_pending || record.native_delivery?.pending) continue;
+    if (await releaseHeld(call, settings, record)) { records.update(record.handoff_id, { release_pending: false, released_at: now().toISOString() }); log({ did: 'released', handoff_id: record.handoff_id }); }
   }
   const current = records.all();
-  const headroom = measure();
   const chats = findChats(settings, new Set(selected.map(item => turnOf(settings, item) ?? item.input?.arrived?.source_id).filter(Boolean)), now().getTime());
   // What the triage step (harness/triage-open-work.mjs) sorted, when this computer sorts work before running it.
   const triaged = settings.triage && !call.tasks ? readTriaged(folder) : null;
   // An AI whose program is not installed where Trillion looks is neither claimed for nor run. Its trouble says which program
   // and the folders tried (words.program_missing_trouble), the card shows it, and it clears once the program is found.
-  const runnable = row => programReady(row, locate);
   const card = () => ({ ...takerCard(settings, computer, now().toISOString(), runnable), agent_id });
   const republish = () => call('/agents/publish', card()).catch(() => {});
   const trouble = (ai_id, what) => {
@@ -1372,7 +2151,35 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
   }
   if (programChanged) await republish();
   const liveChats = liveActorChats(settings, new Set(selected.flatMap(item => [...(item.assignees ?? []), ...(item.taken_by ? [item.taken_by] : [])])), now().getTime());
-  const planned = plan({ open: selected, agents, settings, started: new Map([...current].filter(([id]) => !attempts.has(id))), headroom, chats, agent_id, computer, now: nowIso, triaged, runnable, liveChats });
+  const liveNative = new Set([...current.values()].filter(record => nativeProcessAlive(record, settings)).map(record => record.handoff_id));
+  const planned = plan({ open: selected, agents, settings, started: new Map([...current].filter(([id]) => !attempts.has(id))), headroom, chats, agent_id, computer, now: nowIso, triaged, runnable, liveChats, liveNative });
+  if (nativeStartBudget.started && planned.start.length) {
+    planned.left['this pass already started a native continuation'] = planned.start.length;
+    planned.start = [];
+  }
+  // Read the actual parent only after capacity/program checks chose work, and before any attempt or login is used.
+  // A definitively ended/replaced question does not prevent a later ready task from running. An unavailable owner
+  // stops this pass's admission reads; the existing ordinary pass can try again without a retry loop or AI attempt.
+  if (call.tasks && planned.start.length) {
+    const room = planned.start.length, admitted = [];
+    for (const job of planned.ready) {
+      if (admitted.length >= room) break;
+      if (job.unassigned_workflow) {
+        let admission;
+        try { admission = await call('/handoffs/admit-workflow', { handoff_id: job.handoff_id, agent_id }); }
+        catch { admission = { admitted: false, unavailable: true, reason: 'The current workflow question could not be read.' }; }
+        if (admission?.admitted !== true) {
+          log({ did: 'workflow admission waits before claim', handoff_id: job.handoff_id, reason: admission?.reason ?? 'No exact current question was returned.' });
+          planned.left['workflow question not currently admitted'] = (planned.left['workflow question not currently admitted'] ?? 0) + 1;
+          if (admission?.unavailable) break;
+          continue;
+        }
+        job.workflow_admission = admission;
+      }
+      admitted.push(job);
+    }
+    planned.start = admitted;
+  }
   log({ did: 'planned', open: selected.length, headroom, starting: planned.start.map(job => job.handoff_id), left: planned.left });
   // A workflow step with no asks is left for its workflow's owner, and said once: its mark in the state folder's unasked/.
   for (const item of selected.filter(row => unaskedStep(row, settings))) {
@@ -1396,16 +2203,9 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
       log({ did: 'card not published', error: String(error?.message ?? error) });
     }
   }
-  const runs = [];
+  const runs = [...recovering];
+  const keepRun = promise => { runs.push(promise); trackRuns?.([promise]); };
   const begun = [];
-  // Whatever rests an AI or goes wrong with it is shown in Trillion at once: the taker's card is published again with it
-  // (takerCard), and a failed publish is left to the next pass, which publishes whatever is then true.
-  const rest = (ai_id, until, because) => {
-    restAi(settings, ai_id, until, because);
-    settings.resting = { ...settings.resting, [ai_id]: until };
-    settings.resting_because = { ...settings.resting_because, [ai_id]: because };
-    log({ did: 'rested', ai: ai_id, until, because });
-  };
   // A run that could not start (the system refused, or its program went missing): the task is given back, the AI does not
   // rest (nothing says its budget is spent), and why is on the card (`what`, the words the card shows).
   const failedToStart = async (job, error, what = fill(settings.words.start_failed_trouble, { error: error?.message ?? error })) => {
@@ -1420,8 +2220,15 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
   };
   let connectionChecked = null;
   for (const job of planned.start) {
+    if (adoption && !adoption.admit()) break;
     job.attempt = attempts.get(job.handoff_id) ?? 1;
     job.executor_starts = executions.get(job.handoff_id) ?? 0;
+    const priorExecution = started.get(job.handoff_id);
+    const sourceReview = sourceReviews.get(job.handoff_id);
+    if (sourceReview && sourceReview.ai_id !== job.ai_id) continue;
+    job.execution_ceiling = Math.max(executionCeiling(settings, priorExecution), sourceReview?.executor_ceiling ?? 0, job.provider_review?.executor_ceiling ?? 0, job.native_parent_review?.executor_ceiling ?? 0);
+    job.execution_allowances = priorExecution?.execution_allowances ?? [];
+    if (sourceReview) job.execution_review = sourceReview;
     // A later attempt may need a larger context/model for the same exact chat.
     // The choice is data on that chat row; the handoff and session IDs stay fixed.
     const chat = job.mode === 'chat' ? chatOf(settings, job.source_id) : null;
@@ -1447,6 +2254,7 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
         continue;
       }
     }
+    if (adoption && !adoption.admit()) break;
     if (attempts.has(job.handoff_id) && records.all().has(job.handoff_id)) {
       try { records.rearm(job.handoff_id); } catch { log({ did: 'already starting here', handoff_id: job.handoff_id }); continue; }
     }
@@ -1466,11 +2274,12 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
     // goes stale (Nov 22 2026, 5:45 AM CST: one such login stayed locked with no run for its whole stale time).
     const actingFor = job.acting_for ?? null;
     const claimPending = call.tasks && (job.mode === 'claim' || job.mode === 'turn');
-    if (!records.claim({ handoff_id: job.handoff_id, mode: job.mode, source_id: job.fresh ? null : job.source_id ?? null, agent_id: job.agent_id, started_at: nowIso, attempt: attempts.get(job.handoff_id) ?? 1, request_key: randomUUID(), ...(claimPending ? { claim_pending: true } : {}), ...(actingFor ? { acting_for: actingFor } : {}), ...(job.recovery ? { recovery: job.recovery } : {}), ...(job.continuing ? { continuing: job.continuing } : {}), ...(job.worker_finishes ? { worker_finishes: true } : {}), ...(job.job_contract ? { job_contract: job.job_contract } : {}), executor_starts: job.executor_starts })) { log({ did: 'already started here', handoff_id: job.handoff_id }); endLogin(auth, job, log, records); continue; }
+    if (!records.claim({ handoff_id: job.handoff_id, mode: job.mode, source_id: job.fresh ? null : job.source_id ?? null, agent_id: job.agent_id,
+      ai_id: job.ai_id, rests_as: job.rests_as, started_at: nowIso, attempt: attempts.get(job.handoff_id) ?? 1, request_key: randomUUID(), ...(claimPending ? { claim_pending: true } : {}), ...(actingFor ? { acting_for: actingFor } : {}), ...(job.recovery ? { recovery: job.recovery } : {}), ...(job.continuing ? { continuing: job.continuing } : {}), ...(job.workflow_admission ? { workflow_admission: job.workflow_admission } : {}), ...(job.provider_review ? { provider_review: job.provider_review } : {}), ...(job.native_parent_review ? { native_parent_review: job.native_parent_review, native_parent_previous_delivery: job.native_parent_previous_delivery } : {}), ...(job.worker_finishes ? { worker_finishes: true } : {}), ...(job.job_contract ? { job_contract: job.job_contract } : {}), executor_starts: job.executor_starts, execution_ceiling: job.execution_ceiling, execution_allowances: job.execution_allowances, execution_counter_version: 1, execution_source: EXECUTION_SOURCE, ...(job.execution_review ? { execution_review: job.execution_review } : {}) })) { log({ did: 'already started here', handoff_id: job.handoff_id }); endLogin(auth, job, log, records); continue; }
     // A claim and a turn are taken by this computer before they run; a chat's handed work is taken by the chat itself.
     if (job.mode === 'claim' || job.mode === 'turn') {
       let taken;
-      try { taken = await call('/handoffs/take', { agent_id, handoff_id: job.handoff_id, ...(actingFor ? { acting_for: actingFor } : {}), ...(job.recovery ? { recovery: job.recovery } : {}), ...(job.continuing ? { continuing: job.continuing } : {}), ...(call.tasks ? { request_key: records.all().get(job.handoff_id).request_key } : {}) }); }
+      try { taken = await call('/handoffs/take', { agent_id, handoff_id: job.handoff_id, ...(actingFor ? { acting_for: actingFor } : {}), ...(job.recovery ? { recovery: job.recovery } : {}), ...(job.continuing ? { continuing: job.continuing } : {}), ...(job.workflow_admission ? { workflow_admission: job.workflow_admission } : {}), ...(job.provider_review ? { provider_review: job.provider_review } : {}), ...(job.execution_review ? { execution_review: job.execution_review.id } : {}), ...(call.tasks ? { request_key: records.all().get(job.handoff_id).request_key } : {}) }); }
       catch (error) {
         records.update(job.handoff_id, { ended_at: nowIso, refused: error.message, ...(call.tasks ? { claim_pending: !error.refused } : {}) });
         log({ did: 'not taken', handoff_id: job.handoff_id, note: error.message });
@@ -1480,6 +2289,13 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
       if (!taken.handoff) { records.update(job.handoff_id, { ended_at: nowIso, refused: taken.note ?? 'not taken', ...(call.tasks ? { claim_pending: false } : {}) }); log({ did: 'not taken', handoff_id: job.handoff_id, note: taken.note }); endLogin(auth, job, log, records); continue; }
       if (call.tasks) {
         job.taken_at = taken.handoff.taken_at;
+        if (job.execution_review && !reviewedSourceCredit(taken.handoff, records.one(job.handoff_id), settings, records.history(), now().toISOString(), true)) {
+          records.update(job.handoff_id, { claim_pending: false, taken_at: job.taken_at, ended_at: now().toISOString(), release_pending: true,
+            recovery_because: 'The exact loaded-source review changed before execution.' });
+          await releaseHeld(call, settings, job, 'The exact loaded-source review changed before execution.');
+          endLogin(auth, job, log, records);
+          continue;
+        }
         // The shared take may legitimately return a newer original than this pass planned. Never launch the old
         // prompt/admission with its newer claim: keep the exact fence, return it through the existing owner route,
         // and let a later pass plan the current outcome, obligations and acceptance. Formatting is not a revision.
@@ -1492,20 +2308,42 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
           if (released) records.update(job.handoff_id, { released_at: now().toISOString(), release_pending: false, finalization_pending: false });
           endLogin(auth, job, log, records);
           log({ did: 'original changed before execution', handoff_id: job.handoff_id, released });
-          runs.push(Promise.resolve({ handoff_id: job.handoff_id, code: null, finished: false, started: false, released }));
+          keepRun(Promise.resolve({ handoff_id: job.handoff_id, code: null, finished: false, started: false, released }));
           continue;
         }
         const earlierPrompt = job.prompt;
         job.prompt = fill(job.prompt, { taken_at: job.taken_at });
+        const instructionContext = taskInstructionContext(taken.handoff);
+        if (instructionContext) job.prompt = fill(settings.prompts.task_review, {
+          handoff_id: job.handoff_id, agent_id: job.agent_id, taken_at: job.taken_at,
+          instructions: JSON.stringify(instructionPromptContext(instructionContext, settings, records.file(job.handoff_id))),
+        }) + '\n\n' + job.prompt;
+        if (job.execution_review) job.prompt += '\n' + JSON.stringify({ task_review: {
+          resumed: { by: job.execution_review.by, at: job.execution_review.checked_at, words: job.execution_review.because },
+          complete_review: { receipt: records.file(job.handoff_id), field: 'execution_review' },
+        } });
         // The planner had already filled the command. Bind the actual claim in both transports, not only job.prompt.
         job.command = job.command.map(part => part.replaceAll(earlierPrompt, job.prompt));
         if (job.stdin !== undefined) job.stdin = job.stdin.replaceAll(earlierPrompt, job.prompt);
-        const context = job.mode === 'claim' ? workflowContextOf(taken.handoff, settings) : null;
+        const reviewedQuestion = job.provider_review?.question?.context;
+        const repair = job.native_parent_review ? { protocol: settings.tasks.execution_context.protocol, store: settings.tasks_store,
+          parent: { source: 'wf-step-answered', store: settings.tasks_store, run: job.native_parent_review.native_parent.run,
+            workflow: job.native_parent_review.native_parent.workflow, step: job.native_parent_review.native_parent.step,
+            event_id: job.native_parent_review.native_parent.event_id }, review_id: job.native_parent_review.id,
+          original_answer_text: job.native_parent_previous_delivery.request.answer_text } : null;
+        const context = !repair && job.mode === 'claim' ? (reviewedQuestion
+          ? { ...reviewedQuestion, owned_review: job.provider_review.id }
+          : job.workflow_admission?.context ?? workflowContextOf(taken.handoff, settings)) : null;
         const original = job.worker_finishes && settings.tasks_store && settings.tasks.execution_context
           ? { protocol: settings.tasks.execution_context.protocol, store: settings.tasks_store } : null;
         const receipt = records.update(job.handoff_id, { claim_pending: false, taken_at: job.taken_at,
+          ...(reviewedQuestion || repair ? { take_signature: taken.handoff.take_request?.signature } : {}),
+          ...(repair ? { native_parent_repair_context: repair,
+            native_repair_result_file: `${records.file(job.handoff_id)}.${records.one(job.handoff_id).request_key}.review-result` } : {}),
+          ...(instructionContext ? { task_instruction_context: instructionContext } : {}),
           ...(context ? { workflow_context: context } : {}), ...(original ? { original_task_context: original } : {}) });
-        const admission = context ?? original;
+        const admission = repair ?? context ?? original;
+        if (repair) job.native_parent_repair_context = repair;
         if (admission) job.execution_env = { [settings.tasks.execution_context.environment]: JSON.stringify({
           protocol: admission.protocol, receipt: records.file(job.handoff_id), request_key: receipt.request_key,
         }) };
@@ -1514,8 +2352,8 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
     const logPath = join(folder, 'runs', `${call.tasks ? encodeURIComponent(job.handoff_id) : job.handoff_id}.log`);
     mkdirSync(join(folder, 'runs'), { recursive: true });
     try { job.command = withWorkMcp(job, job.command, settings, folder); }
-    catch (error) { endLogin(auth, job, log, records); runs.push(failedToStart(job, error)); continue; }
-    if (call.tasks) { mkdirSync(join(folder, 'results'), { recursive: true }); try { unlinkSync(resultFileOf(settings, job.handoff_id)); } catch { /* none from an earlier run */ } }
+    catch (error) { endLogin(auth, job, log, records); keepRun(failedToStart(job, error)); continue; }
+    if (call.tasks && !job.native_parent_repair_context) { mkdirSync(join(folder, 'results'), { recursive: true }); try { unlinkSync(resultFileOf(settings, job.handoff_id)); } catch { /* none from an earlier run */ } }
     if (call.tasks && job.worker_finishes) {
       try {
         const observed = await call('/handoffs/consumer-progress', { handoff_id: job.handoff_id, agent_id: job.agent_id, taken_at: job.taken_at });
@@ -1526,15 +2364,18 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
     // A turn's standard output is its reply (and, for a new chat, its session), kept apart from the log; its errors go to the log.
     const replyPath = job.mode === 'turn' ? join(folder, 'runs', `${encodeURIComponent(job.handoff_id)}.out`) : null;
     const replyOut = replyPath ? openSync(replyPath, 'w') : out;
+    const providerOutputs = [providerOutputBoundary(logPath, out),
+      ...(replyPath ? [providerOutputBoundary(replyPath, replyOut)] : [])];
     let child;
     const executionEnv = { ...childEnv(), ...(job.env ?? {}), ...auth.env };
     // A helper started inside another task must never inherit that task's admission to a different claim.
     if (settings.tasks?.execution_context?.environment) delete executionEnv[settings.tasks.execution_context.environment];
     Object.assign(executionEnv, job.execution_env ?? {});
+    if (job.native_parent_repair_context) delete executionEnv.WF_ACTOR;
     let startedKept = false;
     const keepStarted = spawned => {
-      if (spawned.pid) job.executor_starts += 1;
-      records.update(job.handoff_id, { pid: spawned.pid, log: logPath, executor_starts: job.executor_starts,
+      if (spawned.pid) { job.executor_starts += 1; nativeStartBudget.started += 1; }
+      records.update(job.handoff_id, { pid: spawned.pid, log: logPath, provider_outputs: providerOutputs, executor_starts: job.executor_starts,
         ...(call.tasks && job.mode === 'claim' ? { result_file: resultFileOf(settings, job.handoff_id) } : {}),
         ...(call.tasks && job.mode === 'turn' ? { turn_context: { source_id: job.source_id, fresh: job.fresh,
           session: job.session, out: replyPath, computer } } : {}) });
@@ -1544,7 +2385,7 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
       closeSync(out);
       if (replyPath) closeSync(replyOut);
       endLogin(auth, job, log, records);
-      runs.push(failedToStart(job, error));
+      keepRun(failedToStart(job, error));
       continue;
     }
     closeSync(out);
@@ -1591,7 +2432,7 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
       } finally { checking = false; }
     }, settings.busy.check_every_seconds * 1000);
     watch.unref?.();
-    runs.push(new Promise(resolve => {
+    keepRun(new Promise(resolve => {
       child.on('close', code => resolve(code));
       child.on('error', error => { if (!child.pid) { startError = error; resolve(null); } });
     }).then(async code => {
@@ -1601,21 +2442,75 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
       if (startError) return failedToStart(job, startError);
       records.update(job.handoff_id, { ended_at: now().toISOString(), code, ...(call.tasks ? { finalization_pending: true } : {}),
         ...(stoppedBusy ? { stopped_busy: true } : {}), ...(stoppedTimeout ? { stopped_timeout: true } : {}) });
-      let said = '';
-      try { said = tailOf(logPath, 20000); } catch { /* no words kept */ }
-      // A turn's own words (its standard output) may be where it says it reached its limit.
-      if (replyPath) { try { said = `${said}\n${tailOf(replyPath, 20000)}`; } catch { /* nothing said */ } }
-      // A line of the run's words that says it reached its limit, for the reason shown beside the rest.
-      const limitLine = () => (providerErrorLines(said).find(line => reachedLimit(settings, line)) ?? '').trim().slice(0, 200);
+      const keptFailure = keepProviderFailure(settings, records, records.one(job.handoff_id), log);
+      job.executor_starts = keptFailure.executor_starts;
+      job.execution_ceiling = keptFailure.execution_ceiling;
+      job.execution_allowances = keptFailure.execution_allowances;
+      if (keptFailure.provider_failure_pending) return { handoff_id: job.handoff_id, code, finished: false, completion_pending: true };
+      if (job.native_parent_repair_context) return settleNativeParentRepair({ call, settings, records, record: records.one(job.handoff_id), log, now });
+      const providerLimit = keptFailure.provider_failure?.kind === 'usage_limit';
+      const refusedLine = keptFailure.provider_failure?.kind === 'login_refused' ? keptFailure.provider_failure.said : null;
+      // A qualified provider refusal already keeps its separate allowance. Every other ended original checks its actual
+      // consumer before a timeout, busy-account or ordinary failure release can exhaust the remaining budget.
+      if (call.tasks && job.worker_finishes && !providerLimit && !refusedLine) {
+        const observed = await keepProductiveContinuation(call, settings, records, records.one(job.handoff_id), log);
+        job.executor_starts = observed.executor_starts;
+        job.execution_ceiling = observed.execution_ceiling;
+        job.execution_allowances = observed.execution_allowances;
+        if (observed.progress_pending) {
+          log({ did: 'original consumer continuation awaits readback', handoff_id: job.handoff_id });
+          return { handoff_id: job.handoff_id, code, finished: false, completion_pending: true,
+            ...(stoppedTimeout ? { timeout: true } : {}) };
+        }
+      }
+      // A typed result belongs to the exact claim before its launch gate opens. A later timeout or nonzero exit
+      // does not erase that result: judge it against the original consumer before any failure branch can release
+      // the claim and a later attempt can replace its file. Unstructured chat text still requires a successful exit.
+      const boundResult = records.one(job.handoff_id)?.result_file;
+      let boundRefusal = null;
+      if (call.tasks && !job.worker_finishes && job.mode === 'claim' && boundResult === resultFileOf(settings, job.handoff_id)) {
+        let present = false;
+        try { accessSync(boundResult); present = true; } catch (error) {
+          if (error.code !== 'ENOENT') {
+            records.update(job.handoff_id, { answer_pending: true, release_pending: false });
+            return { handoff_id: job.handoff_id, code, finished: false, completion_pending: true };
+          }
+        }
+        if (present) {
+          try {
+            const original = (await call('/handoffs/read', { handoff_id: job.handoff_id }))?.handoff;
+            if (original === undefined) throw new Error('The original task result has no current readback.');
+            if (original?.state === 'taken' && sameClaim(original, job) && !taskHasStop(original)) {
+              const refused = await finishFromAnswer(call, settings, { job, read: original, logPath, at: now() });
+              if (job.finish_pending) throw new Error('The original result awaits its owner and finish readback.');
+              if (refused === null) {
+                const finished = (await call('/handoffs/read', { handoff_id: job.handoff_id }))?.handoff;
+                if (finished?.state !== 'finished') throw new Error('The original result has no accepted finish readback.');
+                records.update(job.handoff_id, { answer_pending: false, release_pending: false, final_read_pending: false,
+                  finalization_pending: false, released_at: now().toISOString(), finished_at: now().toISOString() });
+                log({ did: 'finished from bound result before failure release', handoff_id: job.handoff_id, code });
+                return { handoff_id: job.handoff_id, code, finished: true, ...(stoppedTimeout ? { timeout: true } : {}) };
+              }
+              records.update(job.handoff_id, { answer_pending: false, recovery_because: refused,
+                ...(job.check_refused ? { check_refused: job.check_refused } : {}) });
+              boundRefusal = refused;
+            }
+          } catch {
+            records.update(job.handoff_id, { answer_pending: true, release_pending: false });
+            log({ did: 'bound result awaits completion before failure release', handoff_id: job.handoff_id });
+            return { handoff_id: job.handoff_id, code, finished: false, completion_pending: true,
+              ...(stoppedTimeout ? { timeout: true } : {}) };
+          }
+        }
+      }
       // A run that timed out is NOT a reason to rest its AI (2026-10-08: Codex was rested 6h for a timeout caused by
       // the Trillion account erroring, not by Codex): it rests only when its own words say it reached its limit, until
       // the reset they name. Otherwise why it was stopped is kept and shown on the card.
       if (stoppedTimeout) {
-        const limited = reachedLimit(settings, said);
-        if (limited) { rest(job.rests_as, restUntil(settings, said, now().getTime()), fill(settings.words.rested_because, { said: limitLine() })); notAnAttempt(job, records); }
-        else trouble(job.ai_id, fill(settings.words.timed_out_trouble, { minutes: settings.run_timeout_minutes ?? 30 }));
+        const limited = providerLimit;
+        if (!limited) trouble(job.ai_id, fill(settings.words.timed_out_trouble, { minutes: settings.run_timeout_minutes ?? 30 }));
         const released = await releaseHeld(call, settings, job, limited
-          ? fill(settings.words.released_limit, { ai: job.rests_as, until: settings.resting[job.rests_as] })
+          ? keptFailure.recovery_because
           : fill(settings.words.released_timeout, { minutes: settings.run_timeout_minutes ?? 30, log: logPath, computer }));
         if (!released) records.update(job.handoff_id, { release_pending: true });
         log({ did: released ? 'released timed out run' : 'timed out run awaits release', handoff_id: job.handoff_id, ai: job.ai_id, rested: limited });
@@ -1629,12 +2524,9 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
         return { handoff_id: job.handoff_id, code, finished: false, released };
       }
       // A run the provider refused its login itself (login_refused.patterns) rests that login for login_refused.rest_hours and
-      // keeps one finding on the board for it; the task is given back without counting an attempt, and no further task runs
+      // keeps one finding on the board for it; the task is given back with its actual start retained, and no further task runs
       // on that login, so a refused login never burns the queue task after task.
-      const refusedLine = code !== 0 ? loginRefusedLine(settings, said) : null;
       if (refusedLine) {
-        notAnAttempt(job, records);
-        rest(job.rests_as, new Date(now().getTime() + settings.login_refused.rest_hours * 3_600_000).toISOString(), fill(settings.words.rested_because, { said: refusedLine }));
         trouble(job.ai_id, fill(settings.words.login_refused_trouble, { login: job.rests_as, said: refusedLine }));
         if (call.tasks) {
           try { await call('/findings/keep', loginRefusedFinding(settings, { computer, login: job.rests_as, ai: job.ai_id, said: refusedLine, at: now().toISOString() })); }
@@ -1648,10 +2540,8 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
       }
       // An AI that reached its usage limit rests until the reset its words name (limit_reset; else limit_rest_hours from
       // now); its task is given back and planned again, and the next of the person's chosen AIs runs work meanwhile (chosenAi).
-      if (code !== 0 && reachedLimit(settings, said)) {
-        notAnAttempt(job, records);
-        rest(job.rests_as, restUntil(settings, said, now().getTime()), fill(settings.words.rested_because, { said: limitLine() }));
-        const released = await releaseHeld(call, settings, job, fill(settings.words.released_limit, { ai: job.rests_as, until: settings.resting[job.rests_as] }));
+      if (providerLimit) {
+        const released = await releaseHeld(call, settings, job, keptFailure.recovery_because);
         records.update(job.handoff_id, { limit_hit: true, ...(released ? {} : { release_pending: true }) });
         log({ did: 'AI reached its usage limit', ai: job.ai_id, login: auth.login, handoff_id: job.handoff_id, released });
         await republish();
@@ -1667,8 +2557,8 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
       }
       // A task run is finished by this computer from the result file the run wrote, checked against the step's submit shape
       // (finishFromAnswer). The run never finishes its own task. A refusal gives the task back with its reason.
-      let refusal = null;
-      if (call.tasks && !job.worker_finishes && code === 0 && read?.state === 'taken' && sameClaim(read, job)) {
+      let refusal = boundRefusal;
+      if (call.tasks && !job.worker_finishes && boundRefusal === null && code === 0 && read?.state === 'taken' && sameClaim(read, job)) {
         refusal = job.mode === 'turn'
           ? await finishTurn(call, settings, { job, read, out: readFileSync(replyPath, 'utf8'), outPath: replyPath, logPath, computer, at: now() })
           : await finishFromAnswer(call, settings, { job, read, logPath, at: now() });
@@ -1681,20 +2571,12 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
         if (refusal === null) read = (await call('/handoffs/read', { handoff_id: job.handoff_id }))?.handoff;
       }
       const finished = read?.state === 'finished';
-      if (call.tasks && job.worker_finishes && code === 0) {
-        const observed = await keepProductiveContinuation(call, settings, records, records.one(job.handoff_id), log);
-        job.executor_starts = observed.executor_starts;
-        if (observed.progress_pending) {
-          log({ did: 'original consumer continuation awaits readback', handoff_id: job.handoff_id });
-          return { handoff_id: job.handoff_id, code, finished: false, completion_pending: true };
-        }
-      }
       let released = false;
       if (!finished && read?.state === 'taken' && read.taken_by === job.agent_id) {
         released = await releaseHeld(call, settings, job, refusal ?? fill(settings.words.not_finished, { code, log: logPath, computer }));
         if (!released) records.update(job.handoff_id, { release_pending: true });
       }
-      if (call.tasks && !finished && job.executor_starts >= settings.tasks.max_attempts && read?.state === 'open' && read.continuation?.owner === job.agent_id) {
+      if (call.tasks && !finished && job.executor_starts >= executionCeiling(settings, job) && read?.state === 'open' && read.continuation?.owner === job.agent_id) {
         try { await call('/handoffs/release', { handoff_id: job.handoff_id, agent_id: job.agent_id, taken_at: job.taken_at, because: settings.tasks.review_action, park: true }); }
         catch { records.update(job.handoff_id, { review_pending: true }); }
       }
@@ -1717,9 +2599,9 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
 /** Whether an error is the account saying it is busy (it answered, and asked to be sent again). */
 export const isBusy = error => Boolean(error?.busy);
 
-/** Gives back a task this computer's run held, so the next AI can take it at once (`because` is what the task then says;
- * the busy account's words when none is given). → true when the account took it back. */
-export async function releaseHeld(call, settings, job, because = settings.words.released_busy) {
+/** Gives back the exact original take. A replay carries its recorded failure cause, rather than attributing every
+ * missing worker or deadline to an account outage. → true when the exact claim no longer needs this release. */
+export async function releaseHeld(call, settings, job, because = null) {
   try {
     // A task recovery belongs to the original take, not whichever claim the latest read happens to show.
     // Missing local evidence stays pending for review; borrowing a fresh timestamp would authorize another run's release.
@@ -1734,7 +2616,18 @@ export async function releaseHeld(call, settings, job, because = settings.words.
       if (read.state === 'taken' && (typeof read.taken_by !== 'string' || typeof read.taken_at !== 'string' || !Number.isFinite(Date.parse(read.taken_at)))) return false;
     }
     if (read?.state !== 'taken' || read.taken_by !== job.agent_id || (job.taken_at && read.taken_at !== job.taken_at)) return true;
-    await call('/handoffs/release', { handoff_id: job.handoff_id, agent_id: job.agent_id, generation: read.generation, because, ...(call.tasks ? { taken_at: job.taken_at } : {}), ...(call.tasks && (job.executor_starts ?? 0) >= settings.tasks.max_attempts ? { park: true } : {}) });
+    const records = call.tasks && startedRecords(home(settings.state_folder));
+    const local = records && records.one(job.handoff_id);
+    const exactLocal = local && local.agent_id === job.agent_id && local.taken_at === job.taken_at
+      && (!job.request_key || local.request_key === job.request_key);
+    const kept = exactLocal ? { ...job, ...local } : job;
+    because ??= kept.stopped_timeout ? settings.words.released_recorded_deadline
+      : kept.lost ? settings.words.released_disappeared
+      : kept.recovery_because ?? (kept.stopped_busy || !call.tasks ? settings.words.released_busy
+        : fill(settings.words.not_finished, { code: kept.code ?? 'unrecorded', log: kept.log ?? 'the original task receipt', computer: 'this computer' }));
+    if (exactLocal) records.update(job.handoff_id, { recovery_because: because, release_pending: true });
+    const nativeReview = (local?.native_delivery ?? local?.native_parent_previous_delivery)?.needs_review;
+    await call('/handoffs/release', { handoff_id: job.handoff_id, agent_id: job.agent_id, generation: read.generation, because, ...(call.tasks ? { taken_at: job.taken_at } : {}), ...(call.tasks && ((kept.executor_starts ?? 0) >= executionCeiling(settings, kept) || nativeReview || needsProviderRestoration(kept)) ? { park: true } : {}) });
     return true;
   } catch { return false; }
 }
@@ -1771,7 +2664,8 @@ export function readSettings() {
 // only queue and the only authority for claims and transitions: each tool runs over the records it names, and the writes
 // it answers are kept by run-a-task-move.mjs, each conditioned on the value it was read at. This transport adapter leaves
 // legacy direct callers unchanged.
-export function taskCaller(call, settings, { now = () => new Date(), computer = computerName() } = {}) {
+export function taskCaller(call, settings, { now = () => new Date(), computer = computerName(), nativeReady = nativeContinuationReady,
+  nativeContinue = continueNativeDelivery, measure = measureHeadroom } = {}) {
   const rules = settings.tasks;
   if (!rules) return call;
   if (typeof call.resource !== 'function') throw new Error('The task worker needs the addressed resource transport.');
@@ -1849,10 +2743,11 @@ export function taskCaller(call, settings, { now = () => new Date(), computer = 
   } : null;
   const resumeDue = async task => {
     if (taskHasStop(task)) return task;
-    const record = localReceipts.one(task?.id);
-    if (record && !record.ended_at || record?.progress_pending
-      || record?.worker_finishes && record.code === 0 && !record.progress_reviewed) return task;
-    if ((record?.executor_starts ?? 0) >= rules.max_attempts && JSON.stringify(record.job_contract) === JSON.stringify(taskContract(shown(task), settings))) return task;
+    const record = executionRecord(localReceipts, localReceipts.one(task?.id), settings, localReceipts.history());
+    if (record && !record.ended_at || record?.progress_pending || record?.provider_failure_pending
+      || record?.native_delivery?.pending || record?.native_delivery?.needs_review || record?.native_parent_previous_delivery?.needs_review
+      || needsProviderRestoration(record) || originalProgressNeedsReview(record)) return task;
+    if ((record?.executor_starts ?? 0) >= executionCeiling(settings, record)) return task;
     if (workerStateOfTask(task) !== 'blocked' || task.continuation?.owner !== workerId || Date.parse(task.continuation.after) > now().getTime()) return task;
     const resumed = await act(rules.move_tool, { as: workerId, id: task.id, action: 'resume', because: rules.recovery_action });
     if (!resumed.kept) throw new Error('The task changed before its resume was written; the next pass reads it again.');
@@ -1860,6 +2755,310 @@ export function taskCaller(call, settings, { now = () => new Date(), computer = 
     return resumed.result.task;
   };
   const adapted = async (path, body = {}) => {
+    if (path === '/handoffs/recover-native-return') {
+      const no = reason => ({ acted: false, reason });
+      if (!store || body.agent_id !== workerId) return no('Only the original configured consumer may return its retained native result.');
+      let record = localReceipts.one(body.handoff_id);
+      let current = await operation('@own-records', 'records:read', { id: body.handoff_id, with_metadata: true });
+      let task = current?.value && { id: body.handoff_id, ...current.value };
+      if (!record || record.agent_id !== workerId || !task) return no('The exact original receipt or task is unavailable.');
+      const close = reason => {
+        localReceipts.update(body.handoff_id, { native_return_pending: false, claim_pending: false,
+          answer_pending: false, release_pending: false, released_at: now().toISOString(), native_return_closed: reason });
+        return { acted: true, state: 'closed', handoff: shown(task), reason };
+      };
+      if (taskHasStop(task) || task.withdrawn || ['done', 'withdrawn'].includes(workerStateOfTask(task))
+        && !sameClaim(task, record)) return record.native_return_pending ? close('The original was stopped or completed by another worker.') : no('The original is stopped or completed.');
+      let intent = record.native_return_pending ? record.native_return : null;
+      const delivering = intent && record.request_key === intent.request_key && exactRetainedTake(task, record)
+        && sameClaim(task, record) && ['taken', 'done'].includes(workerStateOfTask(task));
+      if (!delivering) {
+        if (!record.ended_at || record.pid && alive(record.pid) || !nativeProcessesAbsent(record, settings))
+          return no('The original worker or native descendants have no qualified absence proof.');
+        if (task.stuck || task.in_the_way || task.for && !['anyone', 'ai'].includes(task.for)
+          || task.continuation?.owner !== workerId || task.continuation.action !== rules.review_action
+          || !Number.isFinite(Date.parse(task.continuation.after)) || Date.parse(task.continuation.after) > now().getTime())
+          return no('The same original has no due owned result-return review.');
+        const old = intent?.from ?? record;
+        const oldClaim = exactRetainedTake(task, old);
+        const uncertainTake = intent && record.request_key === intent.request_key && record.claim_pending;
+        if (!oldClaim && !uncertainTake) return record.native_return_pending ? close('Another canonical take superseded this original result return.') : no('The previous exact claim is not retained.');
+        const ready = await nativeReady(settings, resolveProgram, childEnv());
+        const host = ready?.host;
+        if (!ready?.ready || !host || !/^[0-9a-f]{40}$/.test(host.built_from ?? '')
+          || typeof host.program !== 'string' || !host.program || typeof host.native_runs !== 'string')
+          return no('The restored native owner has no current qualified build and run-root proof.');
+        if (!intent) {
+          if (workerStateOfTask(task) !== 'blocked' || !record.native_delivery?.needs_review
+            || Object.entries(record).some(([key, value]) => key !== 'rearm_pending' && key.endsWith('_pending') && value === true))
+            return no('The old native result still has an unresolved operation.');
+          const delivery = record.native_delivery, request = delivery.request;
+          if (!request || request.protocol !== 'native-task-answer-v1' || request.task !== task.id
+            || request.store !== settings.tasks_store || typeof request.answer_text !== 'string'
+            || makeHashCodeHexFromBytes(Buffer.from(request.answer_text)) !== request.answer_identity)
+            return no('The original native result bytes are not retained.');
+          let answer;
+          try { answer = JSON.parse(request.answer_text); } catch { return no('The retained original result is unreadable.'); }
+          if (makeHashCodeHexFromJson(answer) !== makeHashCodeHexFromJson(task.answer)) return no('Another canonical result replaced this original answer.');
+          let condition, parent;
+          const completed = inspectNativeParentRepair(task, delivery, settings);
+          if (completed.outcome_ready) {
+            condition = { kind: 'completed-parent', state_identity: completed.native_parent.state_identity };
+            parent = completed.parent;
+          } else if (delivery.repair_kind === 'native-host-unavailable' && !record.native_parent_repair_context) {
+            const question = await currentWorkflowQuestion(task, settings, operation, { ownedQuestion: true });
+            if (!question.admitted || question.context.source !== 'wf-step-answered') return no(question.reason ?? 'The current native owner has no matching original question.');
+            condition = { kind: 'restored-native-host' };
+            parent = question.context;
+          } else return no('This native failure needs an actual effect review, not an automatic result return.');
+          if (parent.run !== request.run || parent.step !== request.step || parent.workflow !== request.workflow
+            || parent.event_id !== request.event_id || dirname(parent.run) !== host.native_runs)
+            return no('The healthy host does not own the exact original native result.');
+          const identity = makeHashCodeHexFromJson({ task: task.id, answer: request.answer_identity,
+            event: request.event_id, host, condition });
+          if (reviewRows(task).length >= 64 || reviewRows(task).some(row => row.kind === 'native-result-return' && row.condition_identity === identity))
+            return no('This unchanged native owner/result condition already used its bounded return; its retained failure needs an actual repair.');
+          const review = { id: identity, kind: 'native-result-return', condition_identity: identity,
+            contract_identity: reviewContractIdentity(task, settings), by: workerId, host, condition,
+            answer_identity: request.answer_identity, parent, checked_at: now().toISOString(),
+            executor_starts_before: record.executor_starts ?? 0, executor_ceiling: record.executor_starts ?? 0,
+            from: { request_key: record.request_key, taken_at: record.taken_at },
+            because: `Return the unchanged original answer through verified native build ${host.built_from}; this is a mechanical result return with no additional model execution.` };
+          intent = { review, request_key: randomUUID(), from: review.from, parent,
+            original_answer_text: request.answer_text, acting_for: record.acting_for ?? null,
+            previous_delivery: delivery,
+            executor_starts: record.executor_starts ?? 0, attempt: record.attempt ?? 1 };
+          record = localReceipts.update(task.id, { native_return: intent, native_return_pending: true });
+        }
+        if (makeHashCodeHexFromJson(host) !== makeHashCodeHexFromJson(intent.review.host)
+          || reviewContractIdentity(task, settings) !== intent.review.contract_identity)
+          return no('The verified host or original contract changed before this exact retained-result take.');
+        if (!uncertainTake) {
+          const kept = reviewRows(task).find(row => row.id === intent.review.id);
+          if (kept && makeHashCodeHexFromJson(kept) !== makeHashCodeHexFromJson(intent.review)) return no('Another result review replaced this exact return intent.');
+          if (!kept) {
+            await operation('@own-records', 'records:write', { records: [{ id: task.id, type: rules.kind,
+              value: { ...current.value, continuation_reviews: [...reviewRows(task), intent.review] }, expected: { type: rules.kind, value: current.value } }],
+              guards: [{ id: task.id, type: rules.kind, value: current.value, changed_at: current.changed_at }],
+              history: { kind: 'review', by: workerId, reason: intent.review.because, review: intent.review } });
+            current = await operation('@own-records', 'records:read', { id: task.id, with_metadata: true });
+            task = current?.value && { id: body.handoff_id, ...current.value };
+            if (!task || taskHasStop(task) || !exactRetainedTake(task, intent.from)
+              || !reviewRows(task).some(row => makeHashCodeHexFromJson(row) === makeHashCodeHexFromJson(intent.review)))
+              throw new Error('The retained original return review awaits exact readback.');
+          }
+          if (workerStateOfTask(task) === 'blocked') {
+            const resumed = await act(rules.move_tool, { as: workerId, id: task.id, action: 'resume', because: intent.review.because },
+              `native-return-${intent.review.id}`, [{ id: task.id, type: rules.kind, value: current.value, changed_at: current.changed_at }],
+              { kind: 'resume', by: workerId, reason: intent.review.because, native_result_return: intent.review.id });
+            if (!resumed.kept || !resumed.result?.moved) throw new Error('The exact original native return resume awaits readback.');
+            task = { id: task.id, ...resumed.result.task };
+          }
+          if (workerStateOfTask(task) !== 'open' || !exactRetainedTake(task, intent.from)) return close('The original changed before its mechanical return take.');
+          localReceipts.rearm(task.id);
+          const pending = { handoff_id: task.id, mode: 'claim', agent_id: workerId, request_key: intent.request_key,
+            started_at: now().toISOString(), ended_at: now().toISOString(), claim_pending: true,
+            native_return_pending: true, native_return: intent, not_a_task_attempt: true,
+            executor_starts: intent.executor_starts, attempt: intent.attempt, execution_ceiling: record.execution_ceiling, execution_allowances: record.execution_allowances, execution_counter_version: record.execution_counter_version,
+            continuing: { ...intent.from, acting_for: intent.acting_for }, ...(intent.acting_for ? { acting_for: intent.acting_for } : {}),
+            workflow_context: { ...intent.parent, protocol: rules.execution_context.protocol, store: settings.tasks_store },
+            job_contract: reviewTaskContract(task, settings) };
+          if (!localReceipts.claim(pending)) throw new Error('The retained original return already has a newer local receipt.');
+          record = pending;
+        }
+        const taken = await adapted('/handoffs/take', { handoff_id: task.id, agent_id: workerId, request_key: intent.request_key,
+          continuing: record.continuing, ...(intent.acting_for ? { acting_for: intent.acting_for } : {}) });
+        if (!taken.handoff) throw new Error(taken.note ?? 'The original retained result has no new canonical claim readback.');
+        task = taken.handoff;
+        record = localReceipts.update(task.id, { claim_pending: false, taken_at: task.taken_at,
+          take_signature: task.take_request.signature, answer_pending: true });
+      }
+      // The new claim supplies return authority; the old result and its effects are never rerun or rewritten.
+      task = shown(task);
+      let refusal;
+      if (task.state === 'finished') {
+        const ack = await adapted('/handoffs/continue-native', { handoff_id: task.id, agent_id: workerId, taken_at: record.taken_at,
+          ...(body.defer_until_exit ? { defer_until_exit: true } : {}), native_start_budget: body.native_start_budget ?? { started: 0 } });
+        if (ack?.completion instanceof Promise) return { acted: true, state: 'pending', completion: ack.completion };
+        if (ack?.state !== 'accepted') throw new Error('The finished retained result still awaits its native acknowledgment.');
+        refusal = null;
+      } else {
+        const job = { ...record, defer_native_delivery: body.defer_until_exit === true, native_start_budget: body.native_start_budget ?? { started: 0 } };
+        refusal = await finishWithAnswer(adapted, settings, { job, read: task, answer: JSON.parse(intent.original_answer_text), at: now(),
+          evidence: { ref: intent.parent.run, observation: 'The unchanged retained result returned through its verified original native owner without another model execution.' } });
+        if (job.native_completion instanceof Promise) return { acted: true, state: 'pending', completion: job.native_completion };
+        if (job.finish_pending) throw new Error('The same retained native result awaits exact completion readback.');
+      }
+      if (refusal !== null) {
+        const currentReceipt = localReceipts.update(task.id, { answer_pending: false, recovery_because: refusal });
+        if (!await releaseHeld(adapted, settings, currentReceipt, refusal)) throw new Error('The retained result refusal awaits its canonical park.');
+        localReceipts.update(task.id, { native_return_pending: false, released_at: now().toISOString(), release_pending: false });
+        return { acted: true, state: 'needs-review', handoff: (await adapted('/handoffs/read', { handoff_id: task.id })).handoff };
+      }
+      const done = await adapted('/handoffs/read', { handoff_id: task.id });
+      if (done?.handoff?.state !== 'finished' || !sameClaim(done.handoff, record)) throw new Error('The retained original result has no actual canonical completion readback.');
+      localReceipts.update(task.id, { native_return_pending: false, answer_pending: false, release_pending: false,
+        finished_at: now().toISOString(), released_at: now().toISOString() });
+      return { acted: true, state: 'accepted', handoff: done.handoff };
+    }
+    if (path === '/handoffs/review-native-parent') {
+      if (!store || body.agent_id !== workerId) return { review: null, reason: 'Only this exact existing original owner may arrange its native repair.' };
+      let current = await operation('@own-records', 'records:read', { id: body.handoff_id, with_metadata: true });
+      let task = current?.value && { id: body.handoff_id, ...current.value };
+      const receipt = localReceipts.one(body.handoff_id);
+      if (!task || receipt?.agent_id !== workerId) return { review: null, unavailable: true, reason: 'The exact original task or receipt is unavailable.' };
+      const ready = await nativeReady(settings, resolveProgram, childEnv());
+      if (!ready?.ready || ready.review_protocol !== 'native-parent-review-v1') return { review: null, unavailable: true, reason: 'The current native owner has not adopted the qualified original-review protocol.' };
+      let credit = providerReviewCredit(task, receipt, settings);
+      if (workerStateOfTask(task) === 'open' && credit?.kind === 'native-parent-repair' && exactRetainedTake(task, receipt)
+        && task.resumed?.by === workerId && task.resumed.words === credit.because) return { review: credit, handoff: shown(task) };
+      const candidate = nativeParentReview(task, receipt, settings, now().toISOString(), row => programReady(row));
+      if (!candidate.review) return candidate;
+      credit = candidate.review;
+      if (!candidate.kept) {
+        credit = { ...credit, receipt: localReceipts.file(body.handoff_id), receipt_identity: makeHashCodeHexFromJson(receipt),
+          because: `Review ${credit.id} repairs the same native parent ${credit.native_parent.run} with configured provider ${credit.ai_id}. Preserve the accepted original answer and actual effect evidence; return one qualified review under the new exact claim, never execute the original parent directly.` };
+        await operation('@own-records', 'records:write', { records: [{ id: body.handoff_id, type: rules.kind,
+          value: { ...current.value, continuation_reviews: [...reviewRows(task), credit] }, expected: { type: rules.kind, value: current.value } }],
+          guards: [{ id: body.handoff_id, type: rules.kind, value: current.value, changed_at: current.changed_at }],
+          history: { kind: 'review', by: workerId, reason: 'A qualified executor repairs the same answered native parent; no accepted answer or cumulative attempt is reset.', review: credit } });
+        current = await operation('@own-records', 'records:read', { id: body.handoff_id, with_metadata: true });
+        task = current?.value && { id: body.handoff_id, ...current.value };
+        if (!task || !reviewRows(task).some(row => makeHashCodeHexFromJson(row) === makeHashCodeHexFromJson(credit)))
+          throw new Error('The same original native review awaits exact readback.');
+      }
+      const actual = inspectNativeParentRepair(task, receipt.native_delivery ?? receipt.native_parent_previous_delivery, settings);
+      if (taskHasStop(task) || !exactRetainedTake(task, receipt) || !providerReviewCredit(task, receipt, settings)
+        || !actual.admitted || actual.condition_identity !== credit.condition_identity)
+        return { review: null, reason: 'The original native failure or claim changed before review continuation.' };
+      const resumed = await act(rules.move_tool, { as: workerId, id: body.handoff_id, action: 'resume', because: credit.because },
+        `native-parent-review-${credit.id}`, [{ id: body.handoff_id, type: rules.kind, value: current.value, changed_at: current.changed_at }],
+        { kind: 'resume', by: workerId, reason: credit.because, native_parent_review: credit.id });
+      if (!resumed.kept || !resumed.result?.moved) throw new Error('The original native repair resume awaits exact readback.');
+      return { review: credit, handoff: shown(resumed.result.task) };
+    }
+    if (path === '/handoffs/keep-native-review') {
+      if (!store || body.agent_id !== workerId) throw new Error('Only the actual original worker may keep its claim-bound effect review.');
+      const current = await operation('@own-records', 'records:read', { id: body.handoff_id, with_metadata: true });
+      const task = current?.value && { id: body.handoff_id, ...current.value };
+      const receipt = localReceipts.one(body.handoff_id), review = receipt?.native_parent_review;
+      const kept = task && reviewRows(task).find(row => row.id === review?.id);
+      if (!task || taskHasStop(task) || workerStateOfTask(task) !== 'taken' || !sameClaim(task, body)
+        || !sameClaim(task, receipt) || !exactRetainedTake(task, receipt) || !review || !kept
+        || kept.kind !== 'native-parent-repair' || kept.by !== workerId)
+        throw Object.assign(new Error('The effect review lost its exact original claim or kept review.'), { refused: true });
+      let result;
+      try { result = nativeRepairResult(settings, localReceipts, receipt, task, now().toISOString()); }
+      catch (error) { if (!error.code || ['ENOENT', 'EISDIR', 'ELOOP'].includes(error.code)) error.refused = true; throw error; }
+      if (kept.result_identity) {
+        if (kept.result_identity !== result.result_identity || kept.result_text !== result.result_text
+          || makeHashCodeHexFromJson(kept.actor_receipt) !== makeHashCodeHexFromJson(result.actor_receipt))
+          throw Object.assign(new Error('A different effect review is already kept for this exact original.'), { refused: true });
+        return { review: kept, handoff: shown(task) };
+      }
+      if (makeHashCodeHexFromJson(kept) !== makeHashCodeHexFromJson(review))
+        throw Object.assign(new Error('The original review changed before its result was kept.'), { refused: true });
+      const proof = inspectNativeParentRepair(task, receipt.native_parent_previous_delivery, settings);
+      if (!proof.admitted || makeHashCodeHexFromJson(proof.native_parent) !== makeHashCodeHexFromJson(review.native_parent))
+        throw Object.assign(new Error(proof.reason ?? 'The current native parent no longer matches the reviewed evidence.'), { refused: true });
+      const completed = { ...kept, ...result };
+      await operation('@own-records', 'records:write', { records: [{ id: body.handoff_id, type: rules.kind,
+        value: { ...current.value, continuation_reviews: reviewRows(task).map(row => row.id === kept.id ? completed : row) },
+        expected: { type: rules.kind, value: current.value } }],
+        guards: [{ id: body.handoff_id, type: rules.kind, value: current.value, changed_at: current.changed_at }],
+        history: { kind: 'review-result', by: workerId, review: kept.id, result_identity: result.result_identity, actor_receipt: result.actor_receipt } });
+      const reread = await operation('@own-records', 'records:read', { id: body.handoff_id });
+      if (!reread || !sameClaim(reread, receipt) || taskHasStop(reread)
+        || !reviewRows(reread).some(row => makeHashCodeHexFromJson(row) === makeHashCodeHexFromJson(completed)))
+        throw new Error('The original effect review result awaits exact readback.');
+      return { review: completed, handoff: shown({ id: body.handoff_id, ...reread }) };
+    }
+    if (path === '/handoffs/review-alternative') {
+      if (!store || body.agent_id !== workerId) return { review: null, reason: 'Only this existing task consumer may review its own exhausted original.' };
+      let current = await operation('@own-records', 'records:read', { id: body.handoff_id, with_metadata: true });
+      if (!current?.value) return { review: null, unavailable: true, reason: 'The exact original task is unavailable.' };
+      let task = { id: body.handoff_id, ...current.value };
+      const receipt = localReceipts.one(body.handoff_id);
+      if (receipt?.agent_id !== workerId || task.continuation?.owner !== workerId)
+        return { review: null, reason: 'The exact exhausted original belongs to another responsible actor.' };
+      let credit = providerReviewCredit(task, receipt, settings);
+      // A lost review/resume reply is resolved from the same original proof, before considering another provider.
+      if (workerStateOfTask(task) === 'open' && credit && exactRetainedTake(task, receipt)
+        && task.resumed?.by === workerId && task.resumed.words === credit.because) return { review: credit, handoff: shown(task) };
+      const proposed = alternateProviderReview(task, receipt, localReceipts.history(body.handoff_id), settings, now().toISOString(), row => programReady(row));
+      if (!proposed.review) return proposed;
+      credit = proposed.review;
+      const step = String(task.id).startsWith(rules.step_task_prefix) || rules.execution_context.sources.includes(task.told_as?.source);
+      let question = null, consumer = null;
+      if (step) {
+        question = await currentWorkflowQuestion(task, settings, operation, { ownedQuestion: true });
+        if (!question.admitted) return { review: null, unavailable: question.unavailable, reason: question.reason };
+      } else if (task.acceptance?.target?.id && task.acceptance.target.type) {
+        const observed = await operation('@own-records', 'records:read', { id: task.acceptance.target.id, with_metadata: true });
+        if (!observed?.value) return { review: null, unavailable: true, reason: 'The original consumer cannot currently be reviewed.' };
+        try { consumer = consumerProgress(task, observed.value); }
+        catch { return { review: null, reason: 'The original saved consumer contract requires its owner before another attempt.' }; }
+      }
+      if (!proposed.kept) {
+        credit = { ...credit, ...(question ? { question: { ...question, asks: task.asks, for: task.for } } : {}), consumer,
+          receipt: localReceipts.file(body.handoff_id), receipt_identity: makeHashCodeHexFromJson(receipt),
+          because: credit.restored_after
+            ? `Review ${credit.id} continues the same original with provider ${credit.ai_id} after its kept quota reset ${credit.restored_after.reset_at}. Preserve every prior start and result; this exact refusal permits only the one retained next execution.`
+            : fill(settings.words.resumed_with_new_provider, { provider: credit.ai_id, previous: credit.from.ai_id,
+              review: credit.id, receipt: localReceipts.file(body.handoff_id) }) };
+        const reviews = [...reviewRows(task), credit];
+        await operation('@own-records', 'records:write', { records: [{ id: body.handoff_id, type: rules.kind,
+          value: { ...current.value, continuation_reviews: reviews }, expected: { type: rules.kind, value: current.value } }],
+          guards: [{ id: body.handoff_id, type: rules.kind, value: current.value, changed_at: current.changed_at }],
+          history: { kind: 'review', by: workerId, reason: credit.restored_after
+            ? 'The same configured provider may use one retained allowance after its exact quota reset; cumulative starts and the unchanged original acceptance remain.'
+            : 'One untried configured provider may review and finish the same unchanged original; preserve cumulative executor starts.', review: credit } });
+        current = await operation('@own-records', 'records:read', { id: body.handoff_id, with_metadata: true });
+        task = current?.value && { id: body.handoff_id, ...current.value };
+        if (!task || !reviewRows(task).some(one => makeHashCodeHexFromJson(one) === makeHashCodeHexFromJson(credit)))
+          throw new Error('The exact original provider review has no kept readback.');
+      }
+      if (taskHasStop(task) || !exactRetainedTake(task, receipt) || !providerReviewCredit(task, receipt, settings))
+        return { review: null, reason: 'The original changed before its reviewed continuation.' };
+      const { result, kept } = await act(rules.move_tool, { as: workerId, id: body.handoff_id, action: 'resume', because: credit.because },
+        `provider-review-${credit.id}`, [{ id: body.handoff_id, type: rules.kind, value: current.value, changed_at: current.changed_at }],
+        { kind: 'resume', by: workerId, reason: credit.because, provider_review: credit.id });
+      if (!kept || !result?.moved) throw new Error('The canonical reviewed continuation awaits exact readback.');
+      return { review: credit, handoff: shown(result.task) };
+    }
+    if (path === '/handoffs/admit-workflow') {
+      if (!store || body.agent_id !== workerId) return { admitted: false, reason: 'Only this configured store consumer may admit an unassigned step.' };
+      const current = await operation('@own-records', 'records:read', { id: body.handoff_id, with_metadata: true });
+      if (!current?.value) return { admitted: false, unavailable: true, reason: 'The original task is absent or unreadable.' };
+      const task = { id: body.handoff_id, ...current.value };
+      if (body.taken_at !== undefined ? workerStateOfTask(task) !== 'taken' || !sameClaim(task, body)
+        : workerStateOfTask(task) !== 'open' || task.taken_by || task.taken_at) return { admitted: false, reason: 'The original task is no longer open or held by this exact claim.' };
+      if (!takesUnassigned(task, rules.take_unassigned_when ?? [])) return { admitted: false, reason: 'This computer has no configured route for the question.' };
+      if (task.told_as?.source === 'wf-step-answered') {
+        const ready = nativeReady(settings, resolveProgram, childEnv());
+        if (!ready.ready) return { admitted: false, unavailable: true, reason: ready.reason };
+      }
+      return currentWorkflowQuestion(task, settings, operation);
+    }
+    if (path === '/handoffs/continue-native') {
+      if (!store || body.agent_id !== workerId) throw Object.assign(new Error('Only this actual configured consumer may return its native answer.'), { refused: true });
+      const receipt = localReceipts.one(body.handoff_id);
+      const task = await operation('@own-records', 'records:read', { id: body.handoff_id });
+      if (!receipt?.native_delivery || receipt.agent_id !== body.agent_id || receipt.taken_at !== body.taken_at
+        || !sameClaim(task, body) || taskHasStop(task)
+        || task?.take_request?.key !== receipt.native_delivery.request.take_key
+        || task?.take_request?.signature !== receipt.native_delivery.request.take_signature
+        || task?.take_request?.taken_at !== body.taken_at
+        || !['In progress', 'Done'].includes(task.status)) {
+        if (receipt?.native_delivery) localReceipts.update(body.handoff_id, { native_delivery: {
+          ...receipt.native_delivery, pending: false, needs_review: true, review_at: now().toISOString(),
+          refusal: { state: 'refused', why: 'The original native delivery no longer has this exact current task claim.' } } });
+        return { state: 'refused', why: 'The original native delivery no longer has this exact current task claim.' };
+      }
+      return nativeContinue(settings, localReceipts, receipt, { now, locate: resolveProgram, env: childEnv(), spawnRun: spawnAfterReceipt,
+        defer: body.defer_until_exit === true,
+        canStart: () => nativeStartAllowance(settings, localReceipts, body.native_start_budget ?? { started: 0 }, measure) });
+    }
     if (path === '/handoffs/consumer-progress' || path === '/handoffs/keep-progress') {
       if (!store || body.agent_id !== workerId) return { progress: null };
       const current = await operation('@own-records', 'records:read', { id: body.handoff_id, with_metadata: true });
@@ -1867,9 +3066,11 @@ export function taskCaller(call, settings, { now = () => new Date(), computer = 
       const task = current.value;
       const keeping = path === '/handoffs/keep-progress';
       const receipt = localReceipts.one(body.handoff_id);
-      if (keeping && (workerStateOfTask(task) !== 'blocked' || task.continuation?.owner !== workerId
-        || !String(task.last_move?.key ?? '').endsWith(`:wait:${body.handoff_id}`)
-        || !receipt?.worker_finishes || receipt.code !== 0 || !sameClaim(task, receipt))) return { progress: null };
+      const heldOriginal = workerStateOfTask(task) === 'taken';
+      const ownedWait = workerStateOfTask(task) === 'blocked' && task.continuation?.owner === workerId
+        && String(task.last_move?.key ?? '').endsWith(`:wait:${body.handoff_id}`);
+      if (keeping && ((!heldOriginal && !ownedWait) || !originalProgressNeedsReview(receipt)
+        || !sameClaim(task, receipt))) return { progress: null };
       if (!keeping && workerStateOfTask(task) !== 'taken') return { progress: null };
       const baseline = receipt?.consumer_baseline;
       if (keeping && !baseline) return { progress: null };
@@ -1936,6 +3137,7 @@ export function taskCaller(call, settings, { now = () => new Date(), computer = 
         if (pending && (receipt.claim_request || receipt.ended_at)) {
           const current = await operation('@own-records', 'records:read', { id: body.handoff_id });
           if (!current || typeof current.status !== 'string') throw new Error('The original pending claim task was not read.');
+          if (taskHasStop(current)) throw Object.assign(new Error('The original task is explicitly stopped.'), { refused: true });
           const expected = `${body.request_key}:take:${body.handoff_id}`;
           if (current.take_request?.key === expected && current.taken_by === body.agent_id
             && workerStateOfTask(current) === 'taken' && typeof current.taken_at === 'string'
@@ -1947,6 +3149,69 @@ export function taskCaller(call, settings, { now = () => new Date(), computer = 
           if (Number.isFinite(Date.parse(receipt.ended_at)) && typeof receipt.refused === 'string'
             && /^Trillion refused this call before it ran, so nothing happened: This request is larger than the engine door takes:/.test(receipt.refused))
             return { handoff: null, note: 'The original request was refused before execution; its retained receipt is settled.' };
+        }
+        if (!(pending && receipt.claim_request) && (body.execution_review || receipt?.execution_review)) {
+          const current = await operation('@own-records', 'records:read', { id: body.handoff_id, with_metadata: true });
+          const allowed = current?.value && reviewedSourceCredit({ id: body.handoff_id, ...current.value }, receipt,
+            settings, localReceipts.history(), now().toISOString());
+          if (!allowed || allowed.id !== (body.execution_review ?? receipt.execution_review?.id) || allowed.by === undefined)
+            throw Object.assign(new Error('The exact original loaded-source review is no longer applicable.'), { refused: true });
+          guards = [{ id: body.handoff_id, type: rules.kind, value: current.value, changed_at: current.changed_at }];
+        }
+        if (!(pending && receipt.claim_request) && body.provider_review) {
+          if (!store || body.agent_id !== workerId) return { handoff: null, note: 'A reviewed alternative must take as the existing original worker.' };
+          const current = await operation('@own-records', 'records:read', { id: body.handoff_id, with_metadata: true });
+          const task = current?.value && { id: body.handoff_id, ...current.value };
+          const receipt = localReceipts.one(body.handoff_id);
+          const kept = task && reviewRows(task).find(review => review.id === body.provider_review.id);
+          if (!task || taskHasStop(task) || !kept || makeHashCodeHexFromJson(kept) !== makeHashCodeHexFromJson(body.provider_review)
+            || receipt?.agent_id !== workerId || kept.by !== workerId || receipt.request_key !== body.request_key || receipt.ai_id !== kept.ai_id
+            || receipt.provider_review?.id !== kept.id || receipt.executor_starts !== kept.executor_starts_before)
+            return { handoff: null, note: 'The original provider review or exact launch receipt changed.' };
+          const replay = task.take_request;
+          const sameRequest = replay?.key === `${body.request_key}:take:${body.handoff_id}`
+            && replay.taken_at === task.taken_at && task.taken_by === workerId && workerStateOfTask(task) === 'taken';
+          if (!sameRequest) {
+            const chosen = settings.ais.find(row => row.id === kept.ai_id && orderOf(settings).includes(row.id));
+            const unstartedTake = receipt.continuing && exactRetainedTake(task, receipt.continuing)
+              && localReceipts.history(body.handoff_id).some(old => old.agent_id === workerId
+                && old.provider_review?.id === kept.id && old.executor_starts === kept.executor_starts_before
+                && old.ended_at && old.released_at && (!old.pid || old.not_a_task_attempt === true)
+                && !pendingTaskEffect(old) && exactRetainedTake(task, old));
+            if (workerStateOfTask(task) !== 'open' || !providerReviewCredit(task, receipt, settings)
+              || !(exactRetainedTake(task, kept.from) || unstartedTake)
+              || !chosen || restOf(settings, chosen.id, now().toISOString()) || !programReady(chosen))
+              return { handoff: null, note: 'The original reviewed condition or configured provider is no longer available.' };
+            if (kept.kind === 'native-parent-repair') {
+              const ready = await nativeReady(settings, resolveProgram, childEnv());
+              const proof = inspectNativeParentRepair(task, receipt.native_parent_previous_delivery, settings);
+              if (!nativeProcessesAbsent(receipt, settings) || !ready?.ready || ready.review_protocol !== 'native-parent-review-v1' || !proof.admitted
+                || proof.condition_identity !== kept.condition_identity
+                || makeHashCodeHexFromJson(proof.native_parent) !== makeHashCodeHexFromJson(kept.native_parent))
+                return { handoff: null, note: proof.reason ?? 'The exact reviewed native owner or parent is no longer current.' };
+            } else if (String(task.id).startsWith(rules.step_task_prefix) || rules.execution_context.sources.includes(task.told_as?.source)) {
+              const question = await currentWorkflowQuestion(task, settings, operation, { ownedQuestion: true });
+              if (!question.admitted) return { handoff: null, note: question.reason };
+            }
+          }
+          guards.push({ id: body.handoff_id, type: rules.kind, value: current.value, changed_at: current.changed_at });
+        }
+        if (!(pending && receipt.claim_request) && body.workflow_admission) {
+          if (!store || body.agent_id !== workerId) return { handoff: null, note: 'Only this actual configured consumer may claim the admitted question.' };
+          const current = await operation('@own-records', 'records:read', { id: body.handoff_id, with_metadata: true });
+          if (!current?.value) return { handoff: null, note: 'The admitted question is absent or unreadable.' };
+          const task = { id: body.handoff_id, ...current.value };
+          const replay = task.take_request;
+          if (!taskHasStop(task) && replay?.key === `${body.request_key}:take:${body.handoff_id}`
+            && replay.taken_at === task.taken_at && task.taken_by === workerId && workerStateOfTask(task) === 'taken')
+            return { handoff: shown(task), note: 'The original admitted take was already kept.' };
+          if (workerStateOfTask(task) !== 'open' || task.taken_by || task.taken_at
+            || makeHashCodeHexFromJson(task) !== body.workflow_admission.task_identity
+            || !takesUnassigned(task, rules.take_unassigned_when ?? [])) return { handoff: null, note: 'The original task or its authority changed after admission.' };
+          const latest = await currentWorkflowQuestion(task, settings, operation);
+          if (!latest.admitted || makeHashCodeHexFromJson(latest.context) !== makeHashCodeHexFromJson(body.workflow_admission.context))
+            return { handoff: null, note: latest.reason ?? 'The original question changed before take.' };
+          guards.push({ id: body.handoff_id, type: rules.kind, value: current.value, ...(current.changed_at ? { changed_at: current.changed_at } : {}) });
         }
         if ((body.recovery || body.continuing) && body.agent_id !== workerId) return { handoff: null, note: 'A successor must take as this actual existing worker.' };
         if (!(pending && receipt.claim_request) && (body.recovery || body.continuing)) {
@@ -1964,7 +3229,7 @@ export function taskCaller(call, settings, { now = () => new Date(), computer = 
             // may add worker_finishes between listing and claim; only the exact prior take and actor are authority.
             if (!allowed || ['request_key', 'taken_at', 'acting_for'].some(field => allowed[field] !== body.continuing[field])
               || allowed.acting_for !== (body.acting_for ?? null)) return { handoff: null, note: 'The original owned continuation or delegation changed before take.' };
-            guards = [{ id: body.handoff_id, type: rules.kind, value: current.value, changed_at: current.changed_at }];
+            guards.push({ id: body.handoff_id, type: rules.kind, value: current.value, changed_at: current.changed_at });
           } else if (!sameRequest) {
             const ids = workerStateOfTask(task) === 'taken' ? [task.taken_by] : task.assignees ?? [];
             const currentOwners = [];
@@ -1980,11 +3245,15 @@ export function taskCaller(call, settings, { now = () => new Date(), computer = 
               || String(allowed.changed_at) !== String(body.recovery.changed_at)) return { handoff: null, note: 'The original owner, task progress or authority changed before transfer.' };
             if (liveActorChats(settings, new Set([allowed.owner]), now().getTime()).has(allowed.owner)) return { handoff: null, note: 'The original native session is still making progress.' };
             const owner = currentOwners.find(record => record.id === allowed.owner);
-            guards = [owner, { id: body.handoff_id, type: rules.kind, value: current.value, changed_at: current.changed_at }];
+            guards.push(owner, { id: body.handoff_id, type: rules.kind, value: current.value, changed_at: current.changed_at });
           }
         }
-        const history = guards.length && body.recovery ? { kind: 'take', by: workerId, canonical_tool: rules.take_tool,
-          request_key: body.request_key, reason: 'The recorded responsible AI expired; preserve its exact original work and claim during qualified responsibility transfer.', recovery: body.recovery } : null;
+        const history = guards.length && body.provider_review ? { kind: 'take', by: workerId, canonical_tool: rules.take_tool,
+          request_key: body.request_key, reason: 'The same original continues with its one kept untried-provider allowance; cumulative attempts and original acceptance remain.', provider_review: body.provider_review.id }
+          : guards.length && body.recovery ? { kind: 'take', by: workerId, canonical_tool: rules.take_tool,
+          request_key: body.request_key, reason: 'The recorded responsible AI expired; preserve its exact original work and claim during qualified responsibility transfer.', recovery: body.recovery }
+          : guards.length && body.continuing ? { kind: 'take', by: workerId, canonical_tool: rules.take_tool,
+          request_key: body.request_key, reason: 'The same original continues from its exact retained claim; preserve completed effects, original acceptance and cumulative attempts.', continuing: body.continuing } : null;
         const { result, kept } = await act(rules.take_tool, { as: body.agent_id, id: body.handoff_id, ...(body.acting_for ? { acting_for: body.acting_for } : {}) }, body.request_key, guards, history);
         if (!Object.hasOwn(result, 'taken')) throw new Error('The shared take returned no claim result.');
         // Refused whole by the account's conditional write: nothing was taken, so the next pass reads the task again.
@@ -2050,14 +3319,32 @@ export function taskCaller(call, settings, { now = () => new Date(), computer = 
       return { kept: true };
     }
     if (path === '/handoffs/resume') {
-      const { result, kept } = await act(rules.move_tool, { as: body.agent_id, id: body.handoff_id, action: 'resume', because: body.because }, randomUUID());
+      let guards = [];
+      if (body.execution_review) {
+        if (!store || body.agent_id !== workerId) throw new Error('A source review must resume through its actual original worker.');
+        const current = await operation('@own-records', 'records:read', { id: body.handoff_id, with_metadata: true });
+        const record = executionRecord(localReceipts, localReceipts.one(body.handoff_id), settings, localReceipts.history());
+        const allowed = current?.value && reviewedSourceCredit({ id: body.handoff_id, ...current.value }, record,
+          settings, localReceipts.history(), now().toISOString());
+        if (!allowed || allowed.id !== body.execution_review || allowed.because !== body.because)
+          throw Object.assign(new Error('The loaded-source review no longer matches the exact original.'), { refused: true });
+        guards = [{ id: body.handoff_id, type: rules.kind, value: current.value, changed_at: current.changed_at }];
+      }
+      const { result, kept } = await act(rules.move_tool, { as: body.agent_id, id: body.handoff_id, action: 'resume', because: body.because }, randomUUID(), guards);
       if (!kept) throw new Error('The task changed before its resume was written; the next pass reads it again.');
       if (typeof result?.moved !== 'boolean') throw new Error('The shared resume returned no transition result.');
-      return { moved: result.moved };
+      return { moved: result.moved, handoff: shown(result.task) };
     }
     if (path === '/handoffs/release') {
+      const receipt = localReceipts.one(body.handoff_id);
+      const retainedNative = receipt?.native_delivery ?? receipt?.native_parent_previous_delivery;
+      const nativeReview = body.park && retainedNative?.needs_review && receipt.agent_id === body.agent_id && receipt.taken_at === body.taken_at
+        ? { ...retainedNative, request: { ...retainedNative.request, answer_text: undefined },
+          receipt: localReceipts.file(body.handoff_id), original_result_file: receipt.result_file ?? null,
+          result_is_original_task_answer: true } : null;
       const { result, kept } = await act(rules.move_tool, { as: body.agent_id, id: body.handoff_id, action: body.park ? 'wait' : 'release', taken_at: body.taken_at, because: body.because,
-        continuation: { owner: body.agent_id, action: body.park ? rules.review_action : rules.recovery_action, after: new Date(now().getTime() + (rules.recovery_after_seconds ?? 60) * 1000).toISOString(), reason: body.because } }, body.request_key);
+        continuation: { owner: body.agent_id, action: body.park ? rules.review_action : rules.recovery_action, after: new Date(now().getTime() + (rules.recovery_after_seconds ?? 60) * 1000).toISOString(), reason: body.because,
+          ...(nativeReview ? { native_delivery: nativeReview } : {}) } }, body.request_key);
       if (!kept) throw new Error('The task changed before this release was written; the next pass reads it again.');
       if (typeof result?.moved !== 'boolean') throw new Error('The shared recovery returned no transition result.');
       const job = shown(result.task);
@@ -2165,6 +3452,7 @@ export function takerCard(settings, computer = computerName(), now = new Date().
     name: fill(settings.agent_name, { ai: ai.label, computer }),
     description: [fill(settings.agent_description, { ai: ai.label, computer }), ...lines].join(' '),
     harness: ai.label, where: computer, takes_work: true,
+    execution_source: taskExecutionSource(),
     capacity: { headroom: settings.headroom, ttl_minutes: 60, ...(resting.length ? { resting, all_resting } : {}), ...(troubled.length ? { trouble: troubled } : {}) },
     delivery: { stream: true },
   };
@@ -2200,17 +3488,27 @@ export async function listOpenWork(call, retry) {
 /** The helper's handler's pass (wake-handlers/take-open-work.mjs): one full pass that reads the open work once for
  * sorting and taking and returns once the runs are started; it answers `idle` when it sorted nothing and started nothing.
  * afterRuns (optional) is called once every run this pass started has ended, so a freed slot is filled at once. */
-export default async function takeOpenWork({ afterRuns = null } = {}) {
+export default async function takeOpenWork({ afterRuns = null, adoption = null } = {}) {
   const settings = readSettings();
   const log = entry => process.stdout.write(`${JSON.stringify({ at: new Date().toISOString(), part: 'take-open-work', ...entry })}\n`);
   const call = taskCaller(operationCaller(accountOfSettings(settings), { env: childEnv() }), settings);
-  return takeOpenWorkPass({ settings, call, computer: computerName(), log, afterRuns });
+  return takeOpenWorkPass({ settings, call, computer: computerName(), log, afterRuns, adoption });
 }
 
 /** The helper's full pass, with its account and computer supplied. Recovery uses exact task reads before a
  * failed backlog page or triage can prevent old claims from returning to their existing owner. */
-export async function takeOpenWorkPass({ settings, call, computer, log = () => {}, afterRuns = null, now = () => new Date() }) {
-  await recoverOwnedRuns({ settings, call, log, now });
+export async function takeOpenWorkPass({ settings, call, computer, log = () => {}, afterRuns = null, now = () => new Date(), adoption = null }) {
+  if (adoption) {
+    call = adoption.account(call);
+    const folder = home(settings.state_folder), records = startedRecords(folder);
+    adoption.attach({ file: join(folder, settings.card.file), keep: keepStateJson, records: () => records.all(),
+      busy: () => [...records.all().values()].some(record => !nativeProcessesAbsent(record, settings)),
+      pending: record => record.native_delivery?.pending === true || Object.entries(record).some(([key, value]) => key.endsWith('_pending') && value === true) });
+  }
+  const trackRuns = runTracker({ afterRuns, adoption });
+  const nativeStartBudget = { started: 0 };
+  await recoverOwnedRuns({ settings, call, log, now, deferNativeDelivery: true, nativeStartBudget, trackRuns });
+  if (adoption && !adoption.afterRecovery()) return { started: [], idle: true, left: { 'source adoption is draining': 1 } };
   // New work is sorted before execution, after the receipts of earlier work have been reconciled.
   let listed = await listOpenWork(call, { backoff_seconds: settings.page_retry?.backoff_seconds });
   let sorted = null;
@@ -2220,8 +3518,7 @@ export async function takeOpenWorkPass({ settings, call, computer, log = () => {
     const closed = new Set(sorted?.closed ?? []);
     if (closed.size) listed = { ...listed, work: listed.work.filter(item => !closed.has(item.handoff_id)) };
   }
-  const { runs, ...rest } = await runPass({ settings, call, computer, log, now, alreadyPublished: !call.tasks, listed });
-  if (afterRuns && runs.length) Promise.allSettled(runs).then(() => afterRuns());
+  const { runs, ...rest } = await runPass({ settings, call, computer, log, now, alreadyPublished: !call.tasks, listed, nativeStartBudget, trackRuns, adoption });
   return { ...rest, idle: !rest.started.length && !(sorted?.verdicts?.length) };
 }
 
@@ -2231,10 +3528,11 @@ async function main(argv) {
   if (!pairs.once) throw new Error('Run one pass with --once.');
   const log = entry => process.stdout.write(`${JSON.stringify({ at: new Date().toISOString(), ...entry })}\n`);
   const call = taskCaller(operationCaller(accountOfSettings(settings), { env: childEnv() }), settings);
-  await recoverOwnedRuns({ settings, call, log });
+  const nativeStartBudget = { started: 0 };
+  const recovering = await recoverOwnedRuns({ settings, call, log, deferNativeDelivery: true, nativeStartBudget });
   if (settings.triage && !call.tasks && !pairs['handoff-id']) { const triage = await import('./triage-open-work.mjs'); await triage.runTriage({ settings, call, computer: computerName(), log }); }
-  const pass = await runPass({ settings, call, computer: computerName(), log, onlyHandoffId: pairs['handoff-id'] ?? null });
-  const ended = await Promise.all(pass.runs);
+  const pass = await runPass({ settings, call, computer: computerName(), log, onlyHandoffId: pairs['handoff-id'] ?? null, nativeStartBudget });
+  const ended = await Promise.all([...recovering, ...pass.runs]);
   log({ did: 'pass done', agent_id: pass.agent_id, started: pass.started, ended, left: pass.left });
 }
 

@@ -92,14 +92,14 @@ async function fixture(t, { immutableRuns = false } = {}) {
     ...(item.continuing ? { continuing: item.continuing, acting_for: item.continuing.acting_for } : {}) });
   const move = (tool, input, key) => runTaskMove(tasksIn(resource, { credential_name: settings.tasks_store }), {
     tool, input, key, read: { ids: [{ id: ID, type: 'calendar-task' }, { id: ME, type: 'user' }, { id: CONSUMER, type: 'user' }] } });
-  const child = action => {
+  const child = (action, exitCode = 0) => {
     const events = new EventEmitter(); events.pid = process.pid; events.kill = () => {};
-    setImmediate(async () => { try { await action(); events.emit('close', 0); } catch (error) { events.emit('error', error); events.emit('close', 1); } });
+    setImmediate(async () => { try { await action(); events.emit('close', exitCode); } catch (error) { events.emit('error', error); events.emit('close', 1); } });
     return events;
   };
-  const pass = action => runPass({ settings, call: currentCall(), computer: 'Fixture', now: () => time,
+  const pass = (action, exitCode = 0) => runPass({ settings, call: currentCall(), computer: 'Fixture', now: () => time,
     locate: () => '/fixture/native-worker', measure: () => measured, spawnRun: (_program, _args, options) => {
-      launches.push({ context: options.env[settings.tasks.execution_context.environment] }); return child(action);
+      launches.push({ context: options.env[settings.tasks.execution_context.environment] }); return child(action, exitCode);
     } });
   return { db, direct, settings, put, task, read, take, currentCall, moves, sqls, launches, move, pass, folder,
     now: () => time, advance: ms => { time = new Date(time.getTime() + ms); },
@@ -240,7 +240,9 @@ test('an explicit stop, external wait, blocked task, fresh progress or a newer a
   for (const change of [{ status: 'Not needed' }, { status: 'Waiting', continuation: { owner: 'person:dependency' } },
     { status: 'Blocked' }, { status: 'Done' }, { status: 'Broken' }, { stuck: { words: 'Wait for permission' } },
     { for: 'person:answerer' }, { taken_by: 'ai:new-active-holder' }, { user_stop: true },
-    { user_stop: { requested: true, no_automatic_resume: true } }, { continuation: { cancelled: true } }]) {
+    { user_stop: { requested: true, no_automatic_resume: true } },
+    { user_stop: { resume_only_on_new_explicit_user_instruction: true, source: 'explicit user message' } },
+    { continuation: { cancelled: true } }]) {
     assert.equal(recoveryFor(settings, { ...original(), ...change }, owners, ME, OLD, new Date(NOW)), null);
   }
   assert.equal(recoveryFor(settings, original(), owners, ME, NOW, new Date(NOW)), null);
@@ -251,6 +253,7 @@ test('an explicit stop, external wait, blocked task, fresh progress or a newer a
 test('kept explicit stop fields defeat ordinary ownership, continuation, canonical take and canonical finish', async t => {
   const w = await fixture(t);
   for (const marker of [{ user_stop: true }, { user_stop: { requested: true, no_automatic_resume: true } },
+    { user_stop: { resume_only_on_new_explicit_user_instruction: true, source: 'explicit user message' } },
     { continuation: { cancelled: { by: 'person:original-giver', at: NOW } } }]) {
     await w.put(ID, 'calendar-task', { ...original(), ...marker, assignees: [ME], taken_by: ME });
     const item = await w.read(w.currentCall());
@@ -508,7 +511,8 @@ test('only a newly satisfied unchanged consumer rule earns one allowance; repeat
     await waitForNext(w, 'partial-outcome');
   });
   await Promise.all(first.runs);
-  assert.equal(receipts.one(ID).executor_starts, 0);
+  assert.equal(receipts.one(ID).executor_starts, 1);
+  assert.equal(receipts.one(ID).execution_ceiling, w.settings.tasks.max_attempts + 1);
   assert.deepEqual(receipts.one(ID).productive_continuation.met, ['outcome']);
   const checkpoint = (await w.task()).continuation_progress;
   assert.deepEqual(checkpoint.achieved, ['outcome']);
@@ -524,7 +528,8 @@ test('only a newly satisfied unchanged consumer rule earns one allowance; repeat
     });
     assert.equal(again.started.length, 1, 'the existing exact continuation is resumed, not rediscovered as stale');
     await Promise.all(again.runs);
-    assert.equal(receipts.one(ID).executor_starts, i);
+    assert.equal(receipts.one(ID).executor_starts, i + 1);
+    assert.equal(receipts.one(ID).execution_ceiling, w.settings.tasks.max_attempts + 1);
   }
   w.advance(1000);
   const bounded = await w.pass(() => { throw new Error('An unchanged wait must not reset the bounded attempts.'); });
@@ -546,10 +551,13 @@ test('a durable productive checkpoint survives a lost reply and grants its exact
   assert.equal((await w.task()).continuation_progress.observations.length, 1);
   const recovery = () => recoverOwnedRuns({ settings: w.settings, call: w.currentCall(), now: w.now });
   await recovery();
-  assert.equal(receipts.one(ID).executor_starts, 0);
+  assert.equal(receipts.one(ID).executor_starts, 1);
+  assert.equal(receipts.one(ID).execution_ceiling, w.settings.tasks.max_attempts + 1);
   assert.equal(receipts.one(ID).progress_pending, false);
   await recovery();
-  assert.equal(receipts.one(ID).executor_starts, 0);
+  assert.equal(receipts.one(ID).executor_starts, 1);
+  assert.equal(receipts.one(ID).execution_ceiling, w.settings.tasks.max_attempts + 1);
+  assert.equal(receipts.one(ID).execution_allowances.length, 1);
   assert.equal((await w.task()).continuation_progress.observations.length, 1);
 });
 
@@ -567,7 +575,8 @@ test('the same consumer rule cannot earn a second allowance after regression and
     await waitForNext(w, 'repeated-progress');
   });
   await Promise.all(second.runs);
-  assert.equal(receipts.one(ID).executor_starts, 1);
+  assert.equal(receipts.one(ID).executor_starts, 2);
+  assert.equal(receipts.one(ID).execution_ceiling, w.settings.tasks.max_attempts + 1);
   assert.equal((await w.task()).continuation_progress.observations.length, 1);
 });
 
@@ -584,4 +593,119 @@ test('a consumer changed during checkpoint publication cannot buy another execut
   await recoverOwnedRuns({ settings: w.settings, call: w.currentCall(), now: w.now });
   assert.equal(receipts.one(ID).executor_starts, 1);
   assert.equal(receipts.one(ID).progress_pending, false);
+});
+
+const interruptedOriginal = async (w, overrides = {}) => {
+  const call = w.currentCall(), taken = await w.take(call, await w.read(call));
+  const baseline = (await call('/handoffs/consumer-progress', {
+    handoff_id: ID, agent_id: ME, taken_at: taken.handoff.taken_at,
+  })).progress;
+  const receipts = startedRecords(w.folder);
+  receipts.claim({ handoff_id: ID, agent_id: ME, request_key: 'first-transfer', taken_at: taken.handoff.taken_at,
+    acting_for: OLD_OWNER, worker_finishes: true, mode: 'turn', pid: 2_000_000_000,
+    started_at: NOW, ended_at: NOW, code: 143, executor_starts: w.settings.tasks.max_attempts,
+    consumer_baseline: baseline, ...overrides });
+  return receipts;
+};
+
+test('accepted original progress survives an interrupted last attempt and only the remaining obligation runs', async t => {
+  const w = await fixture(t), receipts = await interruptedOriginal(w);
+  await w.put(CONSUMER, 'user', { kind: 'consumer', ready: true, installed: false });
+  await recoverOwnedRuns({ settings: w.settings, call: w.currentCall(), now: w.now });
+  assert.equal(receipts.one(ID).executor_starts, w.settings.tasks.max_attempts);
+  assert.equal(receipts.one(ID).execution_ceiling, w.settings.tasks.max_attempts + 1);
+  assert.deepEqual((await w.task()).continuation_progress.achieved, ['outcome']);
+  assert.equal((await w.task()).status, 'To do');
+  await recoverOwnedRuns({ settings: w.settings, call: w.currentCall(), now: w.now });
+  assert.equal(receipts.one(ID).executor_starts, w.settings.tasks.max_attempts);
+  assert.equal(receipts.one(ID).execution_allowances.length, 1);
+  assert.equal((await w.task()).continuation_progress.observations.length, 1);
+  const remaining = await w.pass(async () => {
+    const consumer = await w.direct('@own-records', 'records:read', { id: CONSUMER });
+    assert.equal(consumer.ready, true, 'the accepted effect is read, not repeated');
+    await w.put(CONSUMER, 'user', { ...consumer, installed: true });
+    const task = await w.task();
+    await w.move(w.settings.tasks.finish_tool, { id: ID, as: ME, taken_at: task.taken_at,
+      result: 'The retained consumer is now installed.', check: finishCheck(task) }, 'finish-after-interruption');
+  });
+  assert.deepEqual(remaining.started, [ID]);
+  const [done] = await Promise.all(remaining.runs);
+  assert.equal(done.finished, true);
+  assert.equal((await w.task()).status, 'Done');
+  assert.equal(receipts.one(ID).executor_starts, w.settings.tasks.max_attempts + 1);
+});
+
+test('a disappeared original worker with no exit receipt keeps consumer progress before release in the same pass', async t => {
+  const w = await fixture(t), receipts = await interruptedOriginal(w, { ended_at: undefined, code: undefined });
+  await w.put(CONSUMER, 'user', { kind: 'consumer', ready: true, installed: false });
+  await recoverOwnedRuns({ settings: w.settings, call: w.currentCall(), now: w.now });
+  assert.equal(receipts.one(ID).lost, true);
+  assert.equal(receipts.one(ID).executor_starts, w.settings.tasks.max_attempts);
+  assert.equal(receipts.one(ID).execution_ceiling, w.settings.tasks.max_attempts + 1);
+  assert.equal((await w.task()).status, 'To do');
+  assert.deepEqual((await w.task()).continuation_progress.achieved, ['outcome']);
+});
+
+test('the ordinary nonzero exit path preserves accepted original progress without requiring a prior wait', async t => {
+  const w = await fixture(t), receipts = startedRecords(w.folder);
+  const pass = await w.pass(async () => {
+    await w.put(CONSUMER, 'user', { kind: 'consumer', ready: true, installed: false });
+  }, 143);
+  const [ended] = await Promise.all(pass.runs);
+  assert.equal(ended.code, 143);
+  assert.equal(ended.finished, false);
+  assert.equal(receipts.one(ID).executor_starts, 1);
+  assert.equal(receipts.one(ID).execution_ceiling, w.settings.tasks.max_attempts + 1);
+  assert.deepEqual((await w.task()).continuation_progress.achieved, ['outcome']);
+  assert.equal((await w.task()).status, 'To do');
+  assert.equal(w.moves.some(row => row.tool === w.settings.tasks.finish_tool), false);
+});
+
+test('interrupted progress never overrides an external wait, explicit stop, changed acceptance or replacement claim', async t => {
+  const w = await fixture(t), receipts = await interruptedOriginal(w);
+  const held = await w.task();
+  await w.put(CONSUMER, 'user', { kind: 'consumer', ready: true, installed: false });
+  for (const change of [
+    { status: 'Waiting', continuation: { owner: 'person:external-dependency', after: NOW, action: 'Wait for the authorized person.', reason: 'External approval remains required.' } },
+    { user_stop: true },
+    { continuation: { cancelled: true } },
+    { acceptance: { ...held.acceptance, rules: [...held.acceptance.rules, { id: 'extra', path: 'extra', equals: [true] }] } },
+    { taken_at: '2026-12-04T12:00:00.001Z' },
+    { taken_by: 'ai:replacement' },
+  ]) {
+    await w.put(ID, 'calendar-task', { ...held, ...change }, NOW);
+    const answer = await w.currentCall()('/handoffs/keep-progress', { handoff_id: ID, agent_id: ME, taken_at: held.taken_at });
+    assert.equal(answer.progress, null);
+    assert.equal((await w.task()).continuation_progress, undefined);
+    assert.equal(receipts.one(ID).executor_starts, w.settings.tasks.max_attempts);
+  }
+});
+
+test('an interrupted accepted progress write whose reply is lost grants only one allowance after recovery', async t => {
+  const w = await fixture(t), receipts = await interruptedOriginal(w);
+  await w.put(CONSUMER, 'user', { kind: 'consumer', ready: true, installed: false });
+  w.loseReply();
+  const recover = () => recoverOwnedRuns({ settings: w.settings, call: w.currentCall(), now: w.now });
+  await recover();
+  assert.equal(receipts.one(ID).progress_pending, true);
+  assert.equal((await w.task()).status, 'In progress');
+  assert.equal((await w.task()).continuation_progress.observations.length, 1);
+  await recover();
+  await recover();
+  assert.equal(receipts.one(ID).executor_starts, w.settings.tasks.max_attempts);
+  assert.equal(receipts.one(ID).execution_ceiling, w.settings.tasks.max_attempts + 1);
+  assert.equal(receipts.one(ID).execution_allowances.length, 1);
+  assert.equal((await w.task()).continuation_progress.observations.length, 1);
+  assert.equal((await w.task()).status, 'To do');
+});
+
+test('a provider attempt already waived does not receive a second interrupted-progress allowance', async t => {
+  const w = await fixture(t), receipts = await interruptedOriginal(w, {
+    not_a_task_attempt: true, executor_starts: shared.tasks.max_attempts - 1,
+  });
+  await w.put(CONSUMER, 'user', { kind: 'consumer', ready: true, installed: false });
+  await recoverOwnedRuns({ settings: w.settings, call: w.currentCall(), now: w.now });
+  assert.equal(receipts.one(ID).executor_starts, w.settings.tasks.max_attempts - 1);
+  assert.equal((await w.task()).continuation_progress, undefined);
+  assert.equal((await w.task()).status, 'To do');
 });
