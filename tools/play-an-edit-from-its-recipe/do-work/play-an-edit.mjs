@@ -36,6 +36,8 @@
  *        [--runs-database DB]: the database whose wf_runs the full view's run strip reads (progressOf).
  *        [--client-access FILE]: the owner's {client, database, team} binding, checked against every signed request.
  * A lead can explicitly select a subsequently released allowance with --files-caller LABEL[,LABEL...], one label per piece.
+ * A workflow run's step names its run with --files-run RUN_FOLDER (with --serve false): the version is read under the run's own
+ * preview label, preview-<run id>, released to that run once with the recipe's allowance (files-road.mjs runReadLabel).
  * Output (stdout, first line): {"result": {"url", "head", ...}}; the server then runs until stopped. With --serve false nothing is
  * served: the version's preview is made from the cache, {"result": {"preview", "identity", "bytes", "version", ...}} is answered
  * (previewOfVersion), and the program ends: the file a check measures when a cut is handed in as a version.
@@ -49,7 +51,7 @@ import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/ident
 import { SIDECAR, recordMadeFrom } from '../../content-identity/read-data/made-from.mjs';
 import { compositeOfVersion, geometryOfEdit, overlayOfEdit, wordsOfEdit } from './version-parts.mjs';
 import { previewEncode } from '../../media-composition/do-work/render-an-edit.mjs';
-import { readSmall, readSmallFromStream, startStream } from './files-road.mjs';
+import { readSmall, readSmallFromStream, runReadLabel, startStream } from './files-road.mjs';
 import { EDIT_PATH, askDatabase, readHead, writeDatabase } from './head.mjs';
 import { evictToBudget, touchPlayed } from './cache-budget.mjs';
 import { listenForRows } from './row-listener.mjs';
@@ -66,14 +68,17 @@ const TYPES = { '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; char
 const refuse = message => { throw new Error(message); };
 /** The Files read label of a piece: each piece has its own allowance, released once by a lead, so one piece never spends another's. */
 export const readLabel = piece => `play-an-edit-from-its-recipe:${piece}`;
+// The label a version is read under and the run it is bound to: a workflow run's own preview label ({label, run} from
+// files-road.mjs runReadLabel), else the piece's label or its released successor, bound to no run.
 function readLabelFor(piece, caller) {
+  if (caller && typeof caller === 'object' && typeof caller.label === 'string' && typeof caller.run === 'string') return { label: caller.label, run: caller.run };
   const first = readLabel(piece);
-  if (caller == null || caller === first) return first;
+  if (caller == null || caller === first) return { label: first, run: null };
   if (typeof caller !== 'string' || caller.length > 80 ||
       !caller.startsWith(first) || !/^:[a-z0-9][a-z0-9-]*$/.test(caller.slice(first.length))) {
     refuse(`The Files read label must belong to ${piece}; use ${first} or its explicitly released successor.`);
   }
-  return caller;
+  return { label: caller, run: null };
 }
 // A comment typed on the full view is kept as one seed: a row of the owner's own `seeds` table (id, words, came_from, at,
 // kept_at), the table and columns the shared composer keeps a message in (messages-screen send-to-seeds.json) and a chat
@@ -351,7 +356,7 @@ async function keepOnce(file, identity, readBytes) {
  * the export's full-size render both start from this, so a version is read one way.
  */
 export async function openVersion({ database, piece, ref, cache, filesCaller }, reads = { readHead, readSmall, readSmallFromStream, startStream, previewSegments }) {
-  const label = readLabelFor(piece, filesCaller);
+  const { label, run } = readLabelFor(piece, filesCaller);
   const started = Date.now();
   const head = await reads.readHead({ database, piece, ref });
   const headRead = Date.now();
@@ -377,7 +382,7 @@ export async function openVersion({ database, piece, ref, cache, filesCaller }, 
       // A computer with no engine command (a server running the player on its own) reads the edit through the stream instead, opened
       // for the two edits first (Dec 12 2026, Elestio: "Files did not answer"); the stream is the Files road every player has.
       if (stream || !reads.readSmallFromStream || !edits.includes(identity)) throw engineRoad;
-      stream = await reads.startStream(edits, label);
+      stream = await reads.startStream(edits, label, run);
       return readSmall(identity);
     }
   });
@@ -389,7 +394,7 @@ export async function openVersion({ database, piece, ref, cache, filesCaller }, 
   // The stream for every file of the head: the player's own stream of this label takes the new names; a stream started for the
   // edits alone by a caller that keeps none is ended first, so one head holds one stream.
   if (stream && !stream.shared) stream.stop();
-  stream = held.length ? await reads.startStream(held, label) : null;
+  stream = held.length ? await reads.startStream(held, label, run) : null;
   const streamOpened = Date.now();
   let parentFile = null;
   if (head.parentEditIdentity) {
@@ -1408,16 +1413,19 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const args = new Map();
   for (let at = 2; at < process.argv.length; at += 2) args.set(process.argv[at].replace(/^--/, ''), process.argv[at + 1]);
   try {
-    for (const name of ['piece', 'database', 'cache']) if (!args.get(name)) refuse('usage: play-an-edit.mjs --piece PIECE --database DB --cache DIR [--ref main|VERSION_ID] [--port N] [--budget-mb N] [--serve false [--checks-out DIR]] [--feedback-database DB (--pass-keys URL [--pass-issuer I --pass-audience A] [--pass-admit EMAILS] | --person-header NAME)] [--client-access FILE] [--faces FILE] [--runs-database DB]');
+    for (const name of ['piece', 'database', 'cache']) if (!args.get(name)) refuse('usage: play-an-edit.mjs --piece PIECE --database DB --cache DIR [--ref main|VERSION_ID] [--port N] [--budget-mb N] [--serve false [--checks-out DIR] [--files-run RUN_FOLDER]] [--feedback-database DB (--pass-keys URL [--pass-issuer I --pass-audience A] [--pass-admit EMAILS] | --person-header NAME)] [--client-access FILE] [--faces FILE] [--runs-database DB]');
     const serve = args.get('serve') ?? 'true';
     const filesCaller = args.get('files-caller');
     for (const label of String(filesCaller ?? '').split(',').map(item => item.trim()).filter(Boolean)) {
       if (!label.startsWith(`${readLabel('')}`) || !/^[A-Za-z0-9][A-Za-z0-9._-]*(:[a-z0-9][a-z0-9-]*)?$/.test(label.slice(readLabel('').length))) refuse(`${label} is not a Files read label of a piece (play-an-edit-from-its-recipe:PIECE or a released successor PIECE:NAME).`);
     }
     if (!['true', 'false'].includes(serve)) refuse('--serve is true (the player, the default) or false (make the version\'s preview, answer its file and stop).');
+    const filesRun = args.get('files-run');
+    if (filesRun !== undefined && (serve !== 'false' || filesCaller !== undefined)) refuse('--files-run RUN_FOLDER is for --serve false (a run step\'s preview) and replaces --files-caller.');
     if (serve === 'false') {
       const checksOut = args.get('checks-out');
-      const made = await previewOfVersion({ database: args.get('database'), piece: args.get('piece'), ref: args.get('ref') ?? 'main', cache: resolve(args.get('cache')), filesCaller: labelOfPiece(args.get('piece'), filesCaller), checksOut });
+      const caller = filesRun !== undefined ? runReadLabel(resolve(filesRun)) : labelOfPiece(args.get('piece'), filesCaller);
+      const made = await previewOfVersion({ database: args.get('database'), piece: args.get('piece'), ref: args.get('ref') ?? 'main', cache: resolve(args.get('cache')), filesCaller: caller, checksOut });
       process.stdout.write(`${JSON.stringify({ result: made })}\n`);
       process.exit(0);
     }

@@ -5,8 +5,10 @@
  * ranges and never copied (CLAUDE.md rule 17):
  *   - readSmall(identity): a small file (an edit, a grade table) whole, as raw spans of `read_file_span` through the engine's
  *     tools:run of tool:your-files.
- *   - startStream(identities): live-namespace's files-stream.mjs, the seekable local address a renderer and a browser read a
- *     recording from by byte range; `address(identity)` is where one is read.
+ *   - startStream(identities, caller, run): live-namespace's files-stream.mjs, the seekable local address a renderer and a browser
+ *     read a recording from by byte range; `address(identity)` is where one is read. With `run` the stream names that workflow run
+ *     for its own caller, which a label bound to the run needs.
+ *   - runReadLabel(runFolder): the Files read label of a workflow run's previews, `preview-<run id>`, released to that run.
  *   - soundAddress(address): where the stream serves a recording's sound alone (`<address>/audio`), for a reader of sound.
  *   - streamState(address): what the stream has refused so far (callers whose read budget is spent, recordings it failed).
  *
@@ -17,7 +19,10 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { createInterface } from 'node:readline';
+import { readFileSync } from 'node:fs';
+import { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { noLimitBytes, proxyFolder, releaseForARun, releaseOf } from '../../live-namespace/do-work/caller-read-budget.mjs';
 
 const STREAM = fileURLToPath(new URL('../../live-namespace/do-work/files-stream.mjs', import.meta.url));
 const IDENTITY = /^1f:[0-9a-f]{64}$/;
@@ -75,12 +80,12 @@ export async function readSmallFromStream(identity, stream) {
  * The stream server for `identities`: its program is started with the names and kept open on its standard input, which is how
  * it is told to stop. Answers {address(identity), stop(), admit(identities), alive()}.
  */
-export async function startStream(identities, caller) {
+export async function startStream(identities, caller, run = null) {
   for (const identity of identities) if (!IDENTITY.test(identity)) throw new Error(`A Files identity is 1f: and 64 hex digits (got ${JSON.stringify(String(identity).slice(0, 80))}).`);
   const child = spawn(process.execPath, [STREAM], { stdio: ['pipe', 'pipe', 'pipe'] });
   let said = '';
   child.stderr.on('data', chunk => { said = (said + chunk).slice(-1500); });
-  child.stdin.write(`${JSON.stringify({ identities, caller })}\n`);
+  child.stdin.write(`${JSON.stringify({ identities, caller, ...(run ? { run } : {}) })}\n`);
   const lines = createInterface({ input: child.stdout });
   const base = await Promise.race([
     once(lines, 'line').then(([line]) => line.trim()),
@@ -145,4 +150,35 @@ export async function streamState(address) {
     capped: Object.entries(status.callers ?? {}).filter(([, caller]) => caller.read_cap_reached).map(([who]) => who),
     failed: Number(status.failed ?? 0),
   };
+}
+
+/** The prefix of a workflow run's preview read label: `preview-<run id>`. */
+export const PREVIEW_PREFIX = 'preview';
+
+/**
+ * The Files read label a workflow run's previews read under: `preview-<run id>`, released once to that run (caller-read-budget.mjs
+ * `releaseForARun`: bound to the run, the run's recipe as lane, its verified starter as lead) and answered again for each later
+ * preview of the same run. `runFolder` is the run's wf folder (`<runs>/<seconds>-<number>-<workflow>`): its `starter.json` names
+ * who started the run and its `definition.json` the recipe. Answers {label, run}; the stream names the run for that label.
+ *
+ * The allowance is the recipe's: the player reads only the byte ranges of what the version's edit names (each segment and each
+ * sound from its own recording at its own times), so the edit bounds what is read and the release states no number of its own
+ * (`noLimitBytes`). Why (Dec 15 2026, 7:10 AM CST): the previews of two forehand shorts were refused read_cap_reached at
+ * 11,973,013 and 11,994,537 of a 12,000,000-byte label, and a typed 400 MB label in its place was a ceiling picked by hand, not one
+ * the work states (grade_rule:a-ceiling-once-removed-is-structurally-blocked-from-returning).
+ */
+export function runReadLabel(runFolder, { folder = proxyFolder() } = {}) {
+  const run = basename(String(runFolder ?? '')).split('-').slice(0, 2).join('-');
+  if (!/^\d+-\d+$/.test(run)) throw new Error(`${runFolder} is not a workflow run's folder (<seconds>-<number>-<workflow>).`);
+  const label = `${PREVIEW_PREFIX}-${run}`;
+  const held = releaseOf(folder, label);
+  if (held) {
+    if (held.run !== run) throw new Error(`The Files read label ${label} is released, but not to run ${run}.`);
+    return { label, run };
+  }
+  const read = name => {
+    try { return JSON.parse(readFileSync(`${runFolder}/${name}`, 'utf8')); } catch (error) { throw new Error(`${runFolder}/${name} can not be read: ${error.message}`); }
+  };
+  releaseForARun(folder, { prefix: PREVIEW_PREFIX, run, cap_bytes: noLimitBytes, recipe: read('definition.json')?.id, started_by: read('starter.json') });
+  return { label, run };
 }
