@@ -1258,10 +1258,15 @@ const plainWords = text => text.normalize('NFKC').replace(/[‘’]/g, "'").repl
  * not the person's words); when its quoted words are not in the row; when no cited row records the part the op changes in its `parts`
  * (the part a correction asks for is decided once, when its row is kept, by the grade rule's judge; quoted words alone never name a
  * part); when a cited check did not fail or does not name the part; and when it cites a failed check for an approved part (only the
- * person's words change an approved part). Answers [{index, part, rows, checks?}] for the receipt ([] for a revision with no
- * operation, which only lays the room again by the room rule).
+ * person's words change an approved part). `reviews` is [{id, version, passed, reviewer, misses: [{words, parts}]}]: the independent
+ * reviews of a version as the step read them (piece_gate_decisions, or the run's edit#answer/review answer), each miss with the parts
+ * of the cut it names. A part no approval covers also changes on a cite {review, miss} (the miss's index): refused for an approved
+ * part, when the review passed, when it reviewed another version than `base.version` (the version this edit changes), when its
+ * reviewer is one of `base.makers` (who made that version), and when the miss does not name the part. A review never names the
+ * person's own words to remove: refuseRemovedSpeechThePersonDidNotName reads only the person's rows. Answers [{index, part, rows,
+ * checks?, reviews?}] for the receipt ([] for a revision with no operation, which only lays the room again by the room rule).
  */
-export function refuseWhatThePersonDidNotAsk(said, ops, changes, { approved, checks } = {}) {
+export function refuseWhatThePersonDidNotAsk(said, ops, changes, { approved, checks, reviews, base } = {}) {
   if (!changes.length) return [];
   if (approved !== undefined && !(object(approved) && Array.isArray(approved.parts) && approved.parts.every(part => typeof part === 'string' && part.trim()))) {
     refuse('operations.approved must be {parts: [...]}: the parts of the cut an approval record covers ("span 03").');
@@ -1279,6 +1284,22 @@ export function refuseWhatThePersonDidNotAsk(said, ops, changes, { approved, che
     if (typeof check.id !== 'string' || !check.id || verdicts.has(check.id)) refuse(`operations.checks[${at}].id must name one verdict of the piece's required checks, once.`);
     if (typeof check.verdict !== 'string' || !Array.isArray(check.parts) || !check.parts.every(part => typeof part === 'string' && part.trim())) refuse(`operations.checks[${at}] needs verdict and parts: the parts of the cut the check judged ("span 03").`);
     verdicts.set(check.id, check);
+  });
+  const reviewed = new Map();
+  (reviews ?? []).forEach((review, at) => {
+    fields(review, ['id', 'version', 'passed', 'reviewer', 'misses'], `operations.reviews[${at}]`);
+    if (typeof review.id !== 'string' || !review.id || reviewed.has(review.id)) refuse(`operations.reviews[${at}].id must name one review of the version, once.`);
+    if (!IDENTITY.test(review.version ?? '') || typeof review.passed !== 'boolean' || typeof review.reviewer !== 'string' || !review.reviewer.trim()) {
+      refuse(`operations.reviews[${at}] needs version (the Files identity of the version reviewed), passed (true or false) and reviewer (who reviewed it).`);
+    }
+    if (!Array.isArray(review.misses)) refuse(`operations.reviews[${at}].misses must list the review's misses, each {words, parts}.`);
+    review.misses.forEach((miss, m) => {
+      fields(miss, ['words', 'parts'], `operations.reviews[${at}].misses[${m}]`);
+      if (typeof miss.words !== 'string' || !miss.words.trim() || !Array.isArray(miss.parts) || !miss.parts.every(part => typeof part === 'string' && part.trim())) {
+        refuse(`operations.reviews[${at}].misses[${m}] needs words (the miss as the review holds it) and parts (the parts of the cut it names, "span 03").`);
+      }
+    });
+    reviewed.set(review.id, review);
   });
   // the person's own words are needed when an op cites a row, or changes an approved part (which only they can ask for)
   const needsSaid = changes.some(change => {
@@ -1307,11 +1328,28 @@ export function refuseWhatThePersonDidNotAsk(said, ops, changes, { approved, che
     if (!Array.isArray(op.cites) || !op.cites.length) {
       refuse(locked
         ? `${label} cites nothing: every operation cites the person's own words that ask for it (a correction or review row, by id, with the words quoted).`
-        : `${label} cites nothing: a part no approval covers changes for a reason, so cite the person's words ({row, words}) or a failed required check ({check}).`);
+        : `${label} cites nothing: a part no approval covers changes for a reason, so cite the person's words ({row, words}), a failed required check ({check}) or a miss of a failed independent review ({review, miss}).`);
     }
-    const asking = [], failing = [];
+    const asking = [], failing = [], missed = [];
     op.cites.forEach((cite, at) => {
-      if (!object(cite)) refuse(`ops[${index}].cites[${at}] must be {row, words} or {check}.`);
+      if (!object(cite)) refuse(`ops[${index}].cites[${at}] must be {row, words}, {check} or {review, miss}.`);
+      if (cite.review !== undefined) {
+        fields(cite, ['review', 'miss'], `ops[${index}].cites[${at}]`);
+        if (locked) refuse(`${label} cites the review ${cite.review} for an approved part: a review does not unlock an approved part, and an approved part changes only when the person's own words ask for that part.`);
+        const review = reviewed.get(cite.review);
+        if (!review) refuse(`${label} cites ${cite.review}, which is not among the reviews of the version (operations.reviews).`);
+        if (review.passed) refuse(`${label} cites ${review.id}, which passed: only a failed review is a reason to change a part no approval covers.`);
+        if (!object(base) || !IDENTITY.test(base.version ?? '') || !Array.isArray(base.makers) || !base.makers.length || !base.makers.every(maker => typeof maker === 'string' && maker.trim())) {
+          refuse(`${label} cites a review, so operations.base needs version (the Files identity of the version this edit changes) and makers (who made it), to know the review is of this version and independent.`);
+        }
+        if (review.version !== base.version) refuse(`${label} cites ${review.id}, a review of ${review.version}, not of ${base.version}, the version this edit changes.`);
+        if (base.makers.includes(review.reviewer)) refuse(`${label} cites ${review.id}, reviewed by ${review.reviewer}, who made ${base.version}: a maker's own review is not independent.`);
+        const miss = Number.isInteger(cite.miss) ? review.misses[cite.miss] : undefined;
+        if (!miss) refuse(`${label} cites miss ${cite.miss} of ${review.id}, which has ${review.misses.length} misses (miss is the index of one).`);
+        if (!miss.parts.includes(part)) refuse(`${label}: miss ${cite.miss} of ${review.id} names ${miss.parts.join(', ') || 'no part'}, not ${part}.`);
+        missed.push(`${review.id}#${cite.miss}`);
+        return;
+      }
       if (cite.check !== undefined) {
         fields(cite, ['check'], `ops[${index}].cites[${at}]`);
         if (locked) refuse(`${label} cites the check ${cite.check} for an approved part: a failed check does not unlock an approved part, and an approved part changes only when the person's own words ask for that part.`);
@@ -1329,11 +1367,11 @@ export function refuseWhatThePersonDidNotAsk(said, ops, changes, { approved, che
       if (typeof cite.words !== 'string' || plainWords(cite.words).length < 3 || !plainWords(row.words).includes(plainWords(cite.words))) refuse(`${label} quotes words that are not in ${row.id}: quote the person's words exactly as the row holds them.`);
       asking.push(row);
     });
-    if (!failing.length && !asking.some(row => row.parts?.includes(part))) {
+    if (!failing.length && !missed.length && !asking.some(row => row.parts?.includes(part))) {
       const recorded = [...new Set(asking.flatMap(row => row.parts ?? []))];
       refuse(`${label}: the person's cited words do not ask for ${part}${recorded.length ? `; they ask for ${recorded.join(', ')}` : ', and no cited row records the part it asks for (its parts, decided once by the grade rule\'s judge when the row is kept)'}. An approved part changes only when the person's own words ask for that part.`);
     }
-    return { index, part, rows: asking.map(row => row.id), ...(failing.length ? { checks: failing.map(check => check.id) } : {}) };
+    return { index, part, rows: asking.map(row => row.id), ...(failing.length ? { checks: failing.map(check => check.id) } : {}), ...(missed.length ? { reviews: missed } : {}) };
   });
 }
 
@@ -1650,7 +1688,7 @@ export function continueByOperations({ operationsFile, out, measureContact: meas
   const receiptPath = join(out, 'operations-applied.json');
   if (!dryRun && existsSync(receiptPath)) refuse('This folder already holds an operations receipt; give a new folder.');
   const raw = readFileSync(operationsFile), operations = JSON.parse(raw.toString('utf8'));
-  fields(operations, ['version', 'piece', 'kind', 'base', 'said', 'approved', 'checks', 'ops', 'render', 'words_folder', 'script'], 'operations');
+  fields(operations, ['version', 'piece', 'kind', 'base', 'said', 'approved', 'checks', 'reviews', 'ops', 'render', 'words_folder', 'script'], 'operations');
   if (operations.script !== undefined) absoluteFile(operations.script, 'operations.script (the piece\'s accepted script lines, read from its script row)');
   if (operations.script !== undefined && operations.render === undefined) refuse('operations.script is heard against a render: give render too, or leave script out.');
   if (operations.version !== 1) refuse('operations.version must be 1.');
@@ -1669,7 +1707,7 @@ export function continueByOperations({ operationsFile, out, measureContact: meas
       renderer = rendererOf(operations.render.workshop, 'operations.render.workshop');
     }
   }
-  fields(operations.base, ['edl', 'edl_identity', 'cut_identity'], 'operations.base');
+  fields(operations.base, ['edl', 'edl_identity', 'cut_identity', 'version', 'makers'], 'operations.base');
   absoluteFile(operations.base.edl, 'operations.base.edl');
   if (!IDENTITY.test(operations.base.edl_identity ?? '')) refuse('operations.base.edl_identity must be the Files identity of the prior edit file.');
   if (operations.base.cut_identity !== undefined && !IDENTITY.test(operations.base.cut_identity)) refuse('operations.base.cut_identity must be a Files identity.');
@@ -1679,7 +1717,7 @@ export function continueByOperations({ operationsFile, out, measureContact: meas
   let applied, room_relaid, asked, speech_removed;
   try {
     applied = applyEditOperations(baseEdl, operations.ops, { out, words: savedWords(operations.words_folder), resolveFile: pathResolver(operations.base.edl, process.cwd()),...(dryRun ? { dryRun: true } : {}), ...(measured ? { measureContact: measured } : {}), ...(geometryOf ? { geometryOf } : {}) });
-    asked = refuseWhatThePersonDidNotAsk(operations.said, operations.ops, applied.changes, { approved: operations.approved, checks: operations.checks });
+    asked = refuseWhatThePersonDidNotAsk(operations.said, operations.ops, applied.changes, { approved: operations.approved, checks: operations.checks, reviews: operations.reviews, base: operations.base });
     // after the operations, the room is laid so none repeats or runs past the end (room_relaid names each row changed, as the operations left it)
     room_relaid = relayRoom(applied.edl, { wordsFolder: operations.words_folder });
     // every word the person said that the batch would take out is named by their own cited words, or the batch is refused
