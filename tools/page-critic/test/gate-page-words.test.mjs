@@ -4,8 +4,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { PGlite } from '@electric-sql/pglite';
 import { gatePageWords, keepPageWords, pageLines, siteRules } from '../do-work/gate-page-words.mjs';
 import { judgeWords } from '../do-work/judge-words.mjs';
+import { heldAsk, keepOnHeld } from '../do-work/keep-page-words.mjs';
+import { endStatementsBy } from '../../run-sql-in-my-database/do-work/run-sql.mjs';
 
 const { rows } = JSON.parse(readFileSync(new URL('./grade-rules-read-2026-12-03.json', import.meta.url), 'utf8'));
 const RUBRICS = rows.map(({ id, facts }) => ({ ...facts, id }));
@@ -147,4 +150,130 @@ test('a client\'s own rules join the agency\'s, and a client rule with the same 
   assert.equal(owner.rubrics.find(rule => rule.id === dash.id).kept_in, 'client_for_who_runs_it');
   const report = gatePageWords({ rubrics: owner.rubrics, values: { body: 'It costs two hundred dollars — every month.' } });
   assert.deepEqual(refusedBy(report), ['client-price-in-words']);
+});
+
+// Real PostgreSQL, the real heldAsk/runOne SQL owner and this package's existing rule fixture. No credentials or
+// scratch-only imports: the two held names open only these two isolated fixture databases.
+async function textPatchFixture() {
+  const site = new PGlite(), store = new PGlite();
+  await Promise.all([site.waitReady, store.waitReady]);
+  const SITE = 'school_words', STORE = 'school_rules';
+  await store.exec('CREATE TABLE site_page_sets (site text PRIMARY KEY, site_database text, grade_rules_databases text[]); CREATE TABLE things (id text PRIMARY KEY, kind text, facts jsonb)');
+  await store.query('INSERT INTO site_page_sets VALUES ($1,$2,$3)', ['school.example', SITE, [STORE]]);
+  for (const { id, facts } of rows) await store.query('INSERT INTO things VALUES ($1,$2,$3)', [id, 'grade_rule', JSON.stringify(facts)]);
+  await site.exec(`CREATE TABLE pages (path text PRIMARY KEY, title text, access text, layout jsonb, updated_at timestamptz);
+    CREATE TABLE row_changes (position bigint GENERATED ALWAYS AS IDENTITY, op text, before_row jsonb, after_row jsonb);
+    CREATE FUNCTION record_fixture_change() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+      INSERT INTO row_changes (op, before_row, after_row) VALUES (TG_OP, to_jsonb(OLD), to_jsonb(NEW)); RETURN NEW;
+    END $$;
+    CREATE TRIGGER tell_row_change AFTER UPDATE ON pages FOR EACH ROW EXECUTE FUNCTION record_fixture_change();`);
+  const layout = [{ key: 'closing', props: { label: 'Buy my loaf', href: '#bread', note: null, count: 2 } },
+    { key: 'earlier', props: { body: 'Included: storage for your files.' } }];
+  await site.query('INSERT INTO pages VALUES ($1,$2,$3,$4,$5)', ['/', 'Bread every morning', 'public', JSON.stringify(layout), '2026-01-01T00:00:00Z']);
+  const statements = [];
+  const ask = heldAsk({ [SITE]: 'fixture-site', [STORE]: 'fixture-rules' }, async (held, timeout) => {
+    const database = held === 'fixture-site' ? site : held === 'fixture-rules' ? store : null;
+    assert.ok(database, 'only the two held fixture connections may open');
+    const client = { query: ({ text, values }) => { statements.push(text); return database.query(text, values); }, end: async () => {} };
+    await endStatementsBy(client, timeout);
+    return client;
+  });
+  const request = patch => ({ store: STORE, database: SITE, site: 'school.example', table: 'pages', key: { path: '/' }, patch });
+  const read = async () => (await site.query('SELECT to_jsonb(p) AS row FROM pages p ORDER BY path')).rows.map(item => item.row);
+  const audit = async () => (await site.query('SELECT op, before_row, after_row FROM row_changes ORDER BY position')).rows;
+  const close = async () => { await ask.end(); await Promise.all([site.close(), store.close()]); };
+  return { site, ask, request, read, audit, statements, close };
+}
+
+test('a guarded text leaf uses PostgreSQL and the real SQL owner to preserve every unrelated value', async () => {
+  const f = await textPatchFixture();
+  try {
+    const before = await f.read();
+    const fullRequest = { ...f.request(undefined), values: { layout: before[0].layout } };
+    const full = await keepOnHeld(fullRequest, f.ask);
+    assert.equal(full.kept, false, 'existing full-value findings remain refusals');
+    assert.ok(full.findings.some(finding => finding.rubric.endsWith('colon-reveal')));
+    assert.deepEqual(await f.audit(), []);
+
+    const patch = { column: 'layout', path: ['0', 'props', 'label'], expected: 'Buy my loaf', value: "Choose this week's loaf" };
+    const answer = await keepOnHeld(f.request(patch), f.ask);
+    assert.equal(answer.kept, true, answer.says.join('\n'));
+    assert.deepEqual(answer.wrote, { path: '/' });
+    assert.equal(answer.lines, 1, 'the only newly supplied text is judged');
+    assert.ok(answer.left_for_the_page.length, 'the rendered-page backstop is still required');
+    const expected = structuredClone(before);
+    expected[0].layout[0].props.label = patch.value;
+    assert.deepEqual(await f.read(), expected);
+    assert.deepEqual(await f.audit(), [{ op: 'UPDATE', before_row: before[0], after_row: expected[0] }]);
+    assert.equal((await keepOnHeld({ ...fullRequest, values: { layout: expected[0].layout } }, f.ask)).kept, false,
+      'a leaf update does not waive the unchanged full-layout findings');
+
+    // A sibling changed after the caller read its target leaf must survive. jsonb_set uses the current locked row.
+    await f.site.query('UPDATE pages SET title=$1 WHERE path=$2', ['Another writer changed the title', '/']);
+    const newest = await f.read();
+    const again = { ...patch, expected: patch.value, value: 'Pick my loaf' };
+    assert.equal((await keepOnHeld(f.request(again), f.ask)).kept, true);
+    newest[0].layout[0].props.label = again.value;
+    assert.deepEqual(await f.read(), newest);
+    const writes = f.statements.filter(sql => sql.startsWith('WITH candidates'));
+    assert.equal(writes.length, 2, 'each successful patch is one owner statement');
+  } finally { await f.close(); }
+});
+
+test('a guarded text leaf refuses stale, absent, nontext and ambiguous targets with no audit write', async () => {
+  const f = await textPatchFixture();
+  try {
+    await f.site.query('INSERT INTO pages (path,title,access,layout) SELECT $1,title,access,layout FROM pages WHERE path=$2', ['/another', '/']);
+    const before = await f.read();
+    const patch = { column: 'layout', path: ['0', 'props', 'label'], expected: 'Buy my loaf', value: 'Choose my loaf' };
+    const cases = [
+      f.request({ ...patch, expected: 'An older label' }),
+      f.request({ ...patch, path: ['0', 'props', 'missing'] }),
+      f.request({ ...patch, path: ['4', 'props', 'label'] }),
+      f.request({ ...patch, path: ['0', 'props', 'note'], expected: 'null' }),
+      f.request({ ...patch, path: ['0', 'props', 'count'], expected: '2' }),
+      f.request({ ...patch, path: ['0', 'props'] }),
+      { ...f.request(patch), key: { path: '/missing' } },
+      { ...f.request(patch), key: { access: 'public' } },
+      f.request({ ...patch, path: ["0'); DROP TABLE pages; --"] }),
+    ];
+    for (const input of cases) {
+      const answer = await keepOnHeld(input, f.ask);
+      assert.equal(answer.kept, false, JSON.stringify(input));
+      assert.equal(answer.wrote, null);
+      assert.match(answer.says[0], /absent, ambiguous, or has changed/);
+      assert.deepEqual(await f.read(), before);
+      assert.deepEqual(await f.audit(), []);
+    }
+    const refused = await keepOnHeld(f.request({ ...patch, value: 'Included: storage for your files.' }), f.ask);
+    assert.equal(refused.kept, false, 'the same measured rule still refuses newly supplied words');
+    assert.ok(refused.findings.some(finding => finding.rubric.endsWith('colon-reveal')));
+    assert.deepEqual(await f.read(), before);
+    assert.deepEqual(await f.audit(), []);
+  } finally { await f.close(); }
+});
+
+test('text patches are explicit, bounded to one existing string, and keep the held credential contract', async () => {
+  const patch = { column: 'layout', path: ['0', 'props', 'label'], expected: 'Buy my loaf', value: 'Choose my loaf' };
+  const input = { store: 'store', site: 'school.example', table: 'pages', key: { path: '/' }, patch };
+  let called = false;
+  const ask = async () => { called = true; throw new Error('no owner should be called'); };
+  for (const wrong of [null, {}, { ...patch, path: [] }, { ...patch, path: [0] }, { ...patch, path: [''] },
+    { ...patch, expected: null }, { ...patch, value: {} }, { ...patch, column: 'layout; DROP TABLE pages' },
+    { ...patch, create_missing: true }]) {
+    await assert.rejects(keepPageWords({ ...input, patch: wrong }, ask), /patch must name/);
+  }
+  await assert.rejects(keepPageWords({ ...input, values: { layout: [] } }, ask), /never both/);
+  await assert.rejects(keepPageWords({ ...input, key: { layout: [] } }, ask), /cannot change a column that names/);
+  assert.equal(called, false);
+  const row = JSON.parse(readFileSync(new URL('../what-this-tool-does-and-how-to-run-it.json', import.meta.url), 'utf8')).records
+    .map(record => record.payload).find(payload => payload.id === 'tool:keep-page-words');
+  assert.deepEqual(row.input_schema.oneOf, [{ required: ['values'] }, { required: ['patch'] }]);
+  assert.deepEqual(row.input_schema.properties.patch.required, ['column', 'path', 'expected', 'value']);
+  assert.equal(row.input_schema.properties.patch.additionalProperties, false);
+  assert.deepEqual(row.invoke.key, [
+    { secret_name_from_input: 'database', held_suffix: '-connection', fd: 3, only_when: { input: 'database', present: true } },
+    { secret_name_from_input: 'store', held_suffix: '-connection', fd: 4, only_when: { input: 'store', present: true } },
+  ]);
+  assert.deepEqual(row.invoke.may_reach, []);
 });

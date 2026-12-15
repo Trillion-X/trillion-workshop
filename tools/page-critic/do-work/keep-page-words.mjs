@@ -5,9 +5,10 @@
 //   caller that has no database login and no gate code (ChatGPT or Claude on the web, a schedule, a workflow step). The
 //   run is handed two held connections, the site's database (descriptor 3, held as `<database>-connection`) and the
 //   account's rules store (descriptor 4, held as `<store>-connection`), reads the site's site_page_sets row in the store
-//   and the grade_rule rows it names, judges every value (gate-page-words.mjs keepPageWords) and writes one upsert into
-//   the site's database only when the words are kept. A refusal answers { kept: false, says, wrote: null } and nothing is
-//   written. Request on standard input: { store, database, site, table, key, values }. Answer on standard output.
+//   and the grade_rule rows it names, judges every supplied value (gate-page-words.mjs keepPageWords) and writes one
+//   upsert or one guarded existing JSON text leaf into the site's database only when the words are kept. A refusal
+//   answers { kept: false, says, wrote: null } and nothing is written. Request on standard input:
+//   { store, database, site, table, key, values? or patch?: { column, path, expected, value } }. Answer on standard output.
 //
 //   keepOnHeld(request, ask)   the gate's answer for one request; `ask` is run-sql's call shape, held to the two names
 //   heldAsk(held, open)        ask over { name: connection }: each named database on its own connection, opened once
@@ -17,7 +18,7 @@
 //      grade_rules_databases) that is neither is refused by name, before anything is written: the tool never reaches a
 //      database it was not handed, and no other tool row holds a second connection.
 //   2. The answer is the gate's, unchanged: this file adds no rule, skip or flag of its own, and no write besides the
-//      gate's one upsert.
+//      gate's one statement.
 //   3. No held value is in an answer, an error's words, argv, a file or the environment (sayWithout).
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.

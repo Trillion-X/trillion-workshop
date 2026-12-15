@@ -13,7 +13,8 @@
 //   gatePageWords({ rubrics, values, given? }) -> { kept, says, findings, refused, left_for_the_page, lines, elapsed_ms }
 //     given: values a rule names in rule.given (like the buyer's words), as the rendered-page judge takes them
 //   siteRules({ store, site }, ask) -> { site, site_database, grade_rules_databases, rubrics }
-//   keepPageWords({ store, site, table, key, values }, ask) -> { kept, says, findings, ..., wrote: { key } | null }
+//   keepPageWords({ store, site, table, key, values?, patch? }, ask) -> { kept, says, findings, ..., wrote: { key } | null }
+//     patch: { column, path: [JSON key or array index, ...], expected: old text, value: new text }; one existing text leaf only.
 //   `store` is the account's own database that keeps its site_page_sets rows (as tool:check-a-sites-page-set reads them).
 //   `ask` is tool:run-sql-in-my-database's call: ask(request) -> { columns, rows, row_count }, throwing the database's words.
 //
@@ -32,6 +33,9 @@
 //      client is one row, never new wiring.
 //   4. Words are written by one statement after they pass, in the same call: the gate is not a check a writer may skip
 //      and then write anyway through this function.
+//   5. A text-leaf patch judges its replacement through the same gate, with its JSON path's heading/quote context. It
+//      changes only that leaf on exactly one existing row, only while the old text still matches, with create_missing
+//      false. It never turns an absent, stale, nontext or ambiguous target into an insert or a whole-value replacement.
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import { readFileSync } from 'node:fs';
@@ -156,13 +160,63 @@ const quoted = name => {
 };
 const asParam = value => (value !== null && typeof value === 'object' ? JSON.stringify(value) : value);
 
-export async function keepPageWords({ store, site, table, key, values }, ask) {
+const textPatch = patch => {
+  if (!patch || typeof patch !== 'object' || Array.isArray(patch)
+    || Object.keys(patch).some(name => !['column', 'path', 'expected', 'value'].includes(name))
+    || typeof patch.column !== 'string' || !IDENTIFIER.test(patch.column)
+    || !Array.isArray(patch.path) || !patch.path.length
+    || patch.path.some(part => typeof part !== 'string' || part === '')
+    || typeof patch.expected !== 'string' || typeof patch.value !== 'string') {
+    throw new Error('patch must name one column, a nonempty JSON path, the expected existing text and its replacement value');
+  }
+  return patch;
+};
+
+// The gate sees only the supplied text, in the same semantic path it has in a full value. Existing sibling words are
+// neither resubmitted nor replaced; the full-value gate and the rendered-page backstop retain their ordinary scope.
+const patchWords = patch => ({
+  [patch.column]: patch.path.reduceRight((value, part) => ({ [part]: value }), patch.value),
+});
+
+async function keepTextPatch({ database, table, key, patch }, ask) {
+  const params = [];
+  const parameter = value => { params.push(asParam(value)); return `$${params.length}`; };
+  const keys = Object.keys(key);
+  const where = keys.map(column => `${quoted(column)} IS NOT DISTINCT FROM ${parameter(key[column])}`).join(' AND ');
+  // JSON paths are text[] parameters, never SQL syntax. A bound array is already a PostgreSQL array, not JSON text.
+  params.push(patch.path);
+  const path = `$${params.length}::text[]`;
+  const expected = `to_jsonb(${parameter(patch.expected)}::text)`;
+  const value = `to_jsonb(${parameter(patch.value)}::text)`;
+  const column = `page.${quoted(patch.column)}`;
+  const sql = `WITH candidates AS MATERIALIZED (SELECT tableoid, ctid FROM ${quoted(table)} WHERE ${where} LIMIT 2 FOR UPDATE), `
+    + 'one_row AS (SELECT tableoid, ctid FROM candidates WHERE (SELECT count(*) FROM candidates) = 1) '
+    + `UPDATE ${quoted(table)} AS page SET ${quoted(patch.column)} = jsonb_set(${column}, ${path}, ${value}, false) `
+    + 'WHERE (page.tableoid, page.ctid) IN (SELECT tableoid, ctid FROM one_row) '
+    + `AND jsonb_typeof(${column} #> ${path}) = 'string' AND ${column} #> ${path} = ${expected} `
+    + `RETURNING ${keys.map(column => `page.${quoted(column)}`).join(', ')}`;
+  const wrote = await ask({ database, sql, params });
+  return wrote.rows?.[0] ?? null;
+}
+
+export async function keepPageWords({ store, site, table, key, values, patch }, ask) {
   if (!site || !table) throw new Error('site and table are required: the site whose page shows the words, and the table they are kept in');
   if (!key || typeof key !== 'object' || !Object.keys(key).length) throw new Error('key is required: the columns that name the row, { column: value }');
-  if (!values || typeof values !== 'object' || !Object.keys(values).length) throw new Error('values is required: the columns to write, { column: value }');
+  if (patch !== undefined) {
+    if (values !== undefined) throw new Error('Give values or patch, never both');
+    patch = textPatch(patch);
+    if (Object.hasOwn(key, patch.column)) throw new Error('A text patch cannot change a column that names the row');
+  } else if (!values || typeof values !== 'object' || !Object.keys(values).length) throw new Error('values is required: the columns to write, { column: value }');
   const owner = await siteRules({ store, site }, ask);
-  const judged = gatePageWords({ rubrics: owner.rubrics, values });
+  const judged = gatePageWords({ rubrics: owner.rubrics, values: patch ? patchWords(patch) : values });
   if (!judged.kept) return { ...judged, site, table, wrote: null };
+  if (patch) {
+    const wrote = await keepTextPatch({ database: owner.site_database, table, key, patch }, ask);
+    return wrote ? { ...judged, site, table, wrote } : {
+      ...judged, kept: false, site, table, wrote: null,
+      says: ['The row or text at that path is absent, ambiguous, or has changed. Read it again before retrying.'],
+    };
+  }
   const keyColumns = Object.keys(key);
   const columns = [...keyColumns, ...Object.keys(values).filter(column => !(column in key))];
   const row = { ...values, ...key };
