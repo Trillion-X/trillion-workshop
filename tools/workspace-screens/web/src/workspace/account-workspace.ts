@@ -95,7 +95,9 @@ const saved = await readStartupRecords().catch(error => {
 });
 await startScreenRecords(offered, saved);
 // No rules are assigned to this page by an operator: the person's own rules are their records, applied as on every page.
-void keepShowRules({ rules: [] }).catch(error => console.warn('show rules failed to start', error));
+// Resolve the initial rules before the arrangement can accept an address.
+// A late change from the full layout to a limited one would discard that open.
+await keepShowRules({ rules: [] }).catch(error => console.warn('show rules failed to start', error));
 const root = newWorkspaceRoot();
 document.body.prepend(root);
 const awaitingAddress = location.pathname !== '/' || !!location.search;
