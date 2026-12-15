@@ -36,8 +36,9 @@
  *        [--runs-database DB]: the database whose wf_runs the full view's run strip reads (progressOf).
  *        [--client-access FILE]: the owner's {client, database, team} binding, checked against every signed request.
  * A lead can explicitly select a subsequently released allowance with --files-caller LABEL[,LABEL...], one label per piece.
- * A workflow run's step names its run with --files-run RUN_FOLDER (with --serve false): the version is read under the run's own
- * preview label, preview-<run id>, released to that run once with the recipe's allowance (files-road.mjs runReadLabel).
+ * A workflow run names itself with --files-run RUN_FOLDER: its step's preview (--serve false) and its review player (the started
+ * piece) read under the run's own preview label, preview-<run id>, released to that run once with the recipe's allowance
+ * (files-road.mjs runReadLabel); every other piece the player shows reads under its own label.
  * Output (stdout, first line): {"result": {"url", "head", ...}}; the server then runs until stopped. With --serve false nothing is
  * served: the version's preview is made from the cache, {"result": {"preview", "identity", "bytes", "version", ...}} is answered
  * (previewOfVersion), and the program ends: the file a check measures when a cut is handed in as a version.
@@ -974,7 +975,7 @@ export async function lookOfOwner(database, ask) {
   return `${lookVariablesCss(chosen.palette)}\n:root{color-scheme:${chosen.scheme}}\n${lookFontFacesCss(chosen.palette)}`;
 }
 
-export async function startPlayer({ database, piece, ref = 'main', cache, port = 0, budgetBytes = null, filesCaller, feedbackDatabase = null, personHeader = null, passCheck = null, runsDatabase = null, clientAccess = null }, reads) {
+export async function startPlayer({ database, piece, ref = 'main', cache, port = 0, budgetBytes = null, filesCaller, filesRun = null, feedbackDatabase = null, personHeader = null, passCheck = null, runsDatabase = null, clientAccess = null }, reads) {
   clientAccess = clientAccessFor(clientAccess, database);
   if (clientAccess && (typeof passCheck !== 'function' || personHeader !== null)) refuse('Client access requires the signed pass checker, without a person header.');
   if (clientAccess) await (reads?.readHead ?? readHead)({ database, piece, ref });
@@ -985,10 +986,10 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
   // One Files stream for each read label: the first head of a piece opens it, every later head of that piece names its new
   // recordings to it, so a head no longer pays to start a stream (2 to 9 s) and one piece never reads under another's label.
   const streams = new Map();
-  const streamOf = (identities, label) => {
+  const streamOf = (identities, label, run = null) => {
     const opened = (streams.get(label) ?? Promise.resolve(null)).catch(() => null).then(async have => {
       if (have && (have.alive?.() ?? true)) { have.admit?.(identities); return have; }
-      return (reads?.startStream ?? startStream)(identities, label);
+      return (reads?.startStream ?? startStream)(identities, label, run);
     });
     streams.set(label, opened);
     return opened.then(open => ({ address: open.address, stop() {}, shared: true }));
@@ -997,7 +998,9 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
   // Heads load one at a time: a home view asks for every piece at once, and each load may render segments.
   let turn = Promise.resolve();
   const inTurn = work => { const run = turn.then(work); turn = run.catch(() => {}); return run; };
-  const loadOne = (of, name, version = null) => inTurn(() => loadTracked(of, { database, piece: of, ref: version ?? name, cache: cacheOfPiece({ piece, cache }, of), filesCaller: labelOfPiece(of, filesCaller) }, readers));
+  // The started piece of a run's review reads under the run's own label ({label, run} from runReadLabel); every other piece under its own.
+  const callerOf = of => (filesRun && of === piece ? filesRun : labelOfPiece(of, filesCaller));
+  const loadOne = (of, name, version = null) => inTurn(() => loadTracked(of, { database, piece: of, ref: version ?? name, cache: cacheOfPiece({ piece, cache }, of), filesCaller: callerOf(of) }, readers));
   let loading = 0;
   const lineFiles = () => new Set([...lines.values()].flatMap(line => line.state?.used ?? []));
   /** Load a head, touch what it plays from, and, when nothing else is loading, bring its piece's cache back inside its budget. */
@@ -1365,7 +1368,8 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
           final = held?.identity === namedFinal ? namedFinal : null;
         }
         if (!final) { response.writeHead(404, { 'Cache-Control': 'no-store' }); response.end(); return; }
-        const stream = await streamOf([final], labelOfPiece(of, filesCaller));
+        const caller = callerOf(of);
+        const stream = await streamOf([final], caller.label ?? caller, caller.run ?? null);
         await relayRange(request, response, stream.address(final), { immutable: !clientAccess && namedFinal === final });
       } else if (url.pathname === '/tile.mp4') {
         // A home tile plays only a preview already made for the head; it never renders and never reads Files.
@@ -1385,7 +1389,7 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
           json(response, 404, { error: 'This version is not part of this client\'s work.' }); return;
         }
         const key = `${of} ${head}`;
-        if (!stills.has(key)) stills.set(key, inTurn(() => stillOfVersion({ database, piece: of, ref: head, cache: cacheOfPiece({ piece, cache }, of), filesCaller: labelOfPiece(of, filesCaller) }, readers)).catch(error => { stills.delete(key); throw error; }));
+        if (!stills.has(key)) stills.set(key, inTurn(() => stillOfVersion({ database, piece: of, ref: head, cache: cacheOfPiece({ piece, cache }, of), filesCaller: callerOf(of) }, readers)).catch(error => { stills.delete(key); throw error; }));
         sendFile(request, response, await stills.get(key));
       } else if (url.pathname === '/preview.mp4') {
         const shown = await stateOf(pieceOf(url), refOf(url));
@@ -1413,7 +1417,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const args = new Map();
   for (let at = 2; at < process.argv.length; at += 2) args.set(process.argv[at].replace(/^--/, ''), process.argv[at + 1]);
   try {
-    for (const name of ['piece', 'database', 'cache']) if (!args.get(name)) refuse('usage: play-an-edit.mjs --piece PIECE --database DB --cache DIR [--ref main|VERSION_ID] [--port N] [--budget-mb N] [--serve false [--checks-out DIR] [--files-run RUN_FOLDER]] [--feedback-database DB (--pass-keys URL [--pass-issuer I --pass-audience A] [--pass-admit EMAILS] | --person-header NAME)] [--client-access FILE] [--faces FILE] [--runs-database DB]');
+    for (const name of ['piece', 'database', 'cache']) if (!args.get(name)) refuse('usage: play-an-edit.mjs --piece PIECE --database DB --cache DIR [--ref main|VERSION_ID] [--port N] [--budget-mb N] [--serve false [--checks-out DIR]] [--files-run RUN_FOLDER] [--feedback-database DB (--pass-keys URL [--pass-issuer I --pass-audience A] [--pass-admit EMAILS] | --person-header NAME)] [--client-access FILE] [--faces FILE] [--runs-database DB]');
     const serve = args.get('serve') ?? 'true';
     const filesCaller = args.get('files-caller');
     for (const label of String(filesCaller ?? '').split(',').map(item => item.trim()).filter(Boolean)) {
@@ -1421,7 +1425,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     }
     if (!['true', 'false'].includes(serve)) refuse('--serve is true (the player, the default) or false (make the version\'s preview, answer its file and stop).');
     const filesRun = args.get('files-run');
-    if (filesRun !== undefined && (serve !== 'false' || filesCaller !== undefined)) refuse('--files-run RUN_FOLDER is for --serve false (a run step\'s preview) and replaces --files-caller.');
+    if (filesRun !== undefined && filesCaller !== undefined) refuse('--files-run RUN_FOLDER replaces --files-caller: the run\'s piece reads under the run\'s own label.');
     if (serve === 'false') {
       const checksOut = args.get('checks-out');
       const caller = filesRun !== undefined ? runReadLabel(resolve(filesRun)) : labelOfPiece(args.get('piece'), filesCaller);
@@ -1494,7 +1498,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     if (faces !== null && (typeof faces !== 'object' || Array.isArray(faces) || Object.values(faces).some(file => typeof file !== 'string' || !existsSync(file)))) {
       refuse('--faces is a JSON file of {"<face a recipe names>": "<face file on this computer>"}, each drawn-instead file present.');
     }
-    const { url, state, server } = await startPlayer({ database, piece, ref, cache, port: Number(args.get('port') ?? 0), budgetBytes: budget === undefined ? null : Number(budget) * 1e6, filesCaller, feedbackDatabase, personHeader, passCheck, runsDatabase, clientAccess }, faces ? { faces } : undefined);
+    const { url, state, server } = await startPlayer({ database, piece, ref, cache, port: Number(args.get('port') ?? 0), budgetBytes: budget === undefined ? null : Number(budget) * 1e6, filesCaller, filesRun: filesRun === undefined ? null : runReadLabel(resolve(filesRun)), feedbackDatabase, personHeader, passCheck, runsDatabase, clientAccess }, faces ? { faces } : undefined);
     if (ref === 'main' && cache.endsWith(`/${piece}/preview-cache`)) {
       const registration = join(cache, 'player.json');
       const pending = `${registration}.${process.pid}`;

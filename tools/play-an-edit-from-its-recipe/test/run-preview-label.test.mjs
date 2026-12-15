@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { callerReadBudget, noLimitBytes, releaseCaller, releaseOf, reserveCallerRead } from '../../live-namespace/do-work/caller-read-budget.mjs';
 import { PREVIEW_PREFIX, runReadLabel } from '../do-work/files-road.mjs';
-import { openVersion } from '../do-work/play-an-edit.mjs';
+import { openVersion, startPlayer } from '../do-work/play-an-edit.mjs';
 
 // A run folder as wf keeps it: <seconds>-<number>-<workflow>, with who started it and the recipe it runs.
 function runFolder(root, name, starter = 'ai:the-run-starter') {
@@ -80,7 +80,27 @@ test('the version is read under the run\'s label and the stream is told the run,
   assert.deepEqual(started.map(({ label, run }) => ({ label, run })), [{ label: 'play-an-edit-from-its-recipe:dec04-forehand-start-the-racket-throw-behind-you', run: null }]);
 });
 
-test('edge cases: another run\'s label, a folder that is not a run, a run with no starter, and --files-run outside a step\'s preview are refused', () => {
+test('a run\'s review player reads its started piece under the run\'s label, and tells the stream the run', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'run-preview-player-'));
+  const cache = join(root, 'p', 'preview-cache');
+  const started = [];
+  const reads = {
+    readHead: ({ piece, ref }) => ({ thing: 'project_folder:' + piece, ref, head: `1f:${'a'.repeat(64)}`, generation: 1, parent: null,
+      parentEditIdentity: null, files: {}, editIdentity: makeHashCodeHexFromBytes(Buffer.from(edit4k)) }),
+    readSmall: () => Buffer.from(edit4k),
+    startStream: async (identities, label, run) => { started.push({ label, run }); return { address: value => value, stop() {} }; },
+    previewSegments: async () => { const out = join(cache, 'preview.mp4'); writeFileSync(out, 'fixture'); return { out, segments: 1, segments_reused: 1, rendered: [], flat_reused: true, bytes: 7, mbps: 0.1 }; },
+    listen: () => ({ stop() {} }),
+    ask: async () => [],
+  };
+  const served = await startPlayer({ database: 'd', piece: 'p', cache, filesRun: { label: `preview-${RUN}`, run: RUN } }, reads);
+  try {
+    assert.ok(started.length >= 1, 'the started piece opened a stream');
+    assert.deepEqual([...new Set(started.map(one => `${one.label}|${one.run}`))], [`preview-${RUN}|${RUN}`]);
+  } finally { served.server.closeAllConnections(); served.server.close(); }
+});
+
+test('edge cases: another run\'s label, a folder that is not a run, a run with no starter, and --files-run with --files-caller are refused', () => {
   const root = mkdtempSync(join(tmpdir(), 'run-preview-edges-'));
   const books = join(root, 'books');
   // The label was released to another run: this run does not read under it.
@@ -92,10 +112,10 @@ test('edge cases: another run\'s label, a folder that is not a run, a run with n
   mkdirSync(unread);
   assert.throws(() => runReadLabel(unread, { folder: books }), /can not be read/);
   const player = fileURLToPath(new URL('../do-work/play-an-edit.mjs', import.meta.url));
-  for (const extra of [['--files-caller', 'play-an-edit-from-its-recipe:p'], []]) {
-    const serve = extra.length ? ['--serve', 'false'] : [];
-    const out = spawnSync(process.execPath, [player, '--piece', 'p', '--database', 'd', '--cache', root, '--files-run', join(root, NAME), ...serve, ...extra], { encoding: 'utf8' });
+  for (const serve of [['--serve', 'false'], []]) {
+    const out = spawnSync(process.execPath, [player, '--piece', 'p', '--database', 'd', '--cache', root, '--files-run', join(root, NAME), ...serve,
+      '--files-caller', 'play-an-edit-from-its-recipe:p'], { encoding: 'utf8' });
     assert.notEqual(out.status, 0);
-    assert.match(out.stdout + out.stderr, /--files-run RUN_FOLDER is for --serve false/);
+    assert.match(out.stdout + out.stderr, /--files-run RUN_FOLDER replaces --files-caller/);
   }
 });
