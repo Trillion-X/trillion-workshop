@@ -544,6 +544,25 @@ test('add-placement lays music or an effect as a placement of its own with its r
   refuses([{ op: 'add-placement', role: 'music', artifact: bed.path, artifact_identity: bed.identity, start: 0, volume: -1, why: 'w' }], /volume/);
 });
 
+test('a file the prior edit already plays is laid again by its name and identity with no bytes here; any other name needs its bytes (Dec 15 2026)', t => {
+  // The music bed and the recording are kept only in Files: the edit names them, and nothing of them is on this computer.
+  const at = opsFolder(t), base = savedEdit(at), BED = '1f:' + 'd'.repeat(64), RECORDING = '1f:' + 'e'.repeat(64);
+  base.audio_graph.narration.push({ artifact: 'assets/kept/bed.mp3', artifact_identity: BED, role: 'music', start: 0, in: 43.257, out: 57.457, volume: 0.12 });
+  base.spine.segments[3] = span('04', 'sources/C0240.MP4', 30, { identity: RECORDING });
+  const { edl } = applyEditOperations(base, [
+    { op: 'remove-narration', row: 2, why: 'The bed ends with his voice.' },
+    { op: 'add-placement', role: 'music', artifact: 'assets/kept/bed.mp3', artifact_identity: BED, start: 0, in: 37.057, out: 57.457, volume: 0.12, why: 'The same bed from earlier, so it runs under the written beat and ends with the cut.' },
+    { op: 'insert-span', id: 'tail', clip: { source: 'sources/C0240.MP4', identity: RECORDING, in: 74.1, out: 80.3 }, why: 'The same recording continues.' },
+  ]);
+  assert.deepEqual(edl.audio_graph.narration.at(-1), { artifact: 'assets/kept/bed.mp3', artifact_identity: BED, role: 'music', start: 0, in: 37.057, out: 57.457, volume: 0.12 });
+  assert.equal(edl.spine.segments.at(-1).source, 'sources/C0240.MP4');
+  assert.equal(edl.spine.segments.at(-1).source_identity, RECORDING);
+  const refuses = (ops, pattern) => assert.throws(() => applyEditOperations(base, ops), pattern);
+  // another identity under a held name, or a name the edit does not play, still needs the bytes here
+  refuses([{ op: 'add-placement', role: 'music', artifact: 'assets/kept/bed.mp3', artifact_identity: '1f:' + 'f'.repeat(64), start: 0, why: 'w' }], /must be an absolute path|does not exist/);
+  refuses([{ op: 'add-placement', role: 'music', artifact: 'assets/kept/other.mp3', artifact_identity: BED, start: 0, why: 'w' }], /must be an absolute path|does not exist/);
+});
+
 test('remove-narration-range takes a breath out of the middle of a row as two rows of the same file, or trims a row at either end', t => {
   const at = opsFolder(t), base = savedEdit(at);
   // the row plays its recording from 10.5 s (its own in, 0.5 s of its file); the recording's saved words leave every range below in a pause
