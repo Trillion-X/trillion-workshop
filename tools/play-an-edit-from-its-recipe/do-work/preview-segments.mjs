@@ -303,6 +303,48 @@ async function composeStem({ edl, graph, seconds, resolveFile, root, work, out }
  */
 export const independentPlacements = graph => Object.keys(graph).every(name => name === 'narration') && graph.narration.length > 1 && graph.narration.every(row => !row.duck);
 
+/** A file's integrated loudness in LUFS (ebur128), NaN when it holds none. */
+export function integratedLoudnessOf(file) {
+  const heard = spawnSync(FFMPEG, ['-hide_banner', '-nostats', '-i', file, '-af', 'ebur128', '-f', 'null', '-'], { encoding: 'utf8' }).stderr;
+  return Number([...heard.matchAll(/^\s+I:\s+(-?[\d.]+) LUFS/gm)].at(-1)?.[1]);
+}
+
+export const MASTER_PASSES = 4;
+export const MASTER_CLOSE_LU = 0.2;
+
+/**
+ * The preview's master: one gain to the edit's loudness and a limiter at its true-peak ceiling, then the one lossy encode at `out`.
+ * The final's own master (video-compose masterLinear: measure-and-correct passes, 19 s of a head) stays the final's. A limiter takes
+ * loudness off a mix whose peaks stand far above its speech: on a tennis lesson short (Dec 15 2026) one gain of the measured
+ * shortfall to -16 came out at -17.1 LUFS, outside the cut's loudness check. So the encoded sound is measured again and the gain
+ * raised by what is still missing, scaled by how much loudness the last change of gain actually bought (the limiter returns
+ * less than a dB a dB, so a plain shortfall step creeps up on the target), up to MASTER_PASSES encodes in all, until it is within
+ * MASTER_CLOSE_LU of the target; about a second a pass for a short cut. Returns the passes, the delivered loudness and the gain.
+ */
+export function masterToLoudness(summed, out, master) {
+  const target = typeof master.master_loudnorm === 'number' ? master.master_loudnorm : null;
+  const ceiling = typeof master.master_true_peak_dbfs === 'number' ? master.master_true_peak_dbfs : -1.5;
+  const encode = gain => execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-i', summed, '-af',
+    gain === null ? 'anull' : `volume=${gain.toFixed(2)}dB,alimiter=limit=${(10 ** (ceiling / 20)).toFixed(4)}:level=false`,
+    '-ar', '48000', '-ac', '2', '-c:a', 'aac', '-b:a', '96k', out]);
+  const loudness = target === null ? NaN : integratedLoudnessOf(summed);
+  let gain = Number.isFinite(loudness) ? target - loudness : null;
+  encode(gain);
+  let passes = 1;
+  let heard = gain === null ? null : integratedLoudnessOf(out);
+  let before = null;
+  while (gain !== null && passes < MASTER_PASSES && Number.isFinite(heard) && Math.abs(target - heard) > MASTER_CLOSE_LU) {
+    // dB of gain per LU heard, from the last two passes; 1 before there are two, held between 1 and 4
+    const rate = before && heard !== before.heard ? Math.min(4, Math.max(1, (gain - before.gain) / (heard - before.heard))) : 1;
+    before = { gain, heard };
+    gain += (target - heard) * rate;
+    encode(gain);
+    passes += 1;
+    heard = integratedLoudnessOf(out);
+  }
+  return { passes, lufs: heard, gain_db: gain };
+}
+
 async function soundFromStems({ edl, graph, master, seconds, resolveFile, root, cache, work, out }) {
   const stems = graph.narration.map(row => {
     const key = makeHashCodeHexFromJson({ protocol: 'stem/1', row, seconds, files: namedFileFingerprints({ narration: [row] }, resolveFile) });
@@ -326,19 +368,7 @@ async function soundFromStems({ edl, graph, master, seconds, resolveFile, root, 
   const stemmed = Date.now();
   const summed = join(work, 'sum.flac');
   execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', ...stems.flatMap(stem => ['-i', stem.file]), '-filter_complex', `amix=inputs=${stems.length}:duration=first:normalize=0`, '-c:a', 'flac', summed]);
-  // The preview's master is one gain to the edit's loudness (measured once on the sum with ebur128) and a limiter at its true-peak
-  // ceiling, then the one lossy encode. The final's own master (video-compose masterLinear: measure-and-correct passes, 19 s of
-  // this head) stays the final's. Measured on the Ethos forehands piece the preview lands within a few tenths of a LU of the whole
-  // mix, and costs about a second.
-  const target = typeof master.master_loudnorm === 'number' ? master.master_loudnorm : null;
-  const ceiling = typeof master.master_true_peak_dbfs === 'number' ? master.master_true_peak_dbfs : -1.5;
-  let filter = 'anull';
-  if (target !== null) {
-    const heard = spawnSync(FFMPEG, ['-hide_banner', '-nostats', '-i', summed, '-af', 'ebur128', '-f', 'null', '-'], { encoding: 'utf8' }).stderr;
-    const loudness = Number([...heard.matchAll(/^\s+I:\s+(-?[\d.]+) LUFS/gm)].at(-1)?.[1]);
-    if (Number.isFinite(loudness)) filter = `volume=${(target - loudness).toFixed(2)}dB,alimiter=limit=${(10 ** (ceiling / 20)).toFixed(4)}:level=false`;
-  }
-  execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-i', summed, '-af', filter, '-ar', '48000', '-ac', '2', '-c:a', 'aac', '-b:a', '96k', `${out}.part.m4a`]);
+  masterToLoudness(summed, `${out}.part.m4a`, master);
   renameSync(`${out}.part.m4a`, out);
   process.stderr.write(`sound from stems: ${made} of ${stems.length} made in ${stemmed - began} ms, sum and master ${Date.now() - stemmed} ms\n`);
   return made;
@@ -349,7 +379,7 @@ async function soundOf(edit, edl, pictureSeconds, resolveFile, cache, root) {
   if (!graph || !(graph.narration ?? []).length) return { file: null, key: null, made: false };
   const seconds = Math.ceil(pictureSeconds / SOUND_STEP_SECONDS) * SOUND_STEP_SECONDS;
   const master = Object.fromEntries(Object.entries(edit).filter(([name]) => name.startsWith('master_')));
-  const key = makeHashCodeHexFromJson({ protocol: 'sound/2', audio_graph: graph, master, seconds, files: namedFileFingerprints(graph, resolveFile) });
+  const key = makeHashCodeHexFromJson({ protocol: 'sound/3', audio_graph: graph, master, seconds, files: namedFileFingerprints(graph, resolveFile) });
   const file = join(cache, `sound-${key.replace(':', '-')}.m4a`);
   try { if (existsSync(file) && probe(file) > 0) return { file, key, made: false }; } catch { /* made again below */ }
   const work = `${file}.work`;
