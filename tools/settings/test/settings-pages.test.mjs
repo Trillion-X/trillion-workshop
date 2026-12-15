@@ -33,7 +33,9 @@ test('Account & security is a tool screen drawn in the pane, and its tool offers
   const offered = offeredRows(join(tools, '..')).find(row => row.id === account.tool);
   assert.ok(offered, `${account.tool} is offered by no part.json`);
   assert.equal(offered.screen.kind, 'module');
-  assert.equal(offered.screen.surface, undefined, 'a tool Settings opens is not a sidebar screen of its own');
+  assert.equal(offered.screen.surface.sidebar_collection, 'settings');
+  assert.deepEqual(offered.screen.surface.route_paths, ['/?screen=account']);
+  assert.equal(offered.screen.surface.surface_input.screen, account.id);
   assert.ok(existsSync(join(tools, offered.screen.module.package, offered.screen.module.entry)));
 });
 

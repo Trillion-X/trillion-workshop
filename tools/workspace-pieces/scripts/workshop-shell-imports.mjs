@@ -115,6 +115,10 @@ export function workshopShellImportsPlugin(root, { fs = disk, modules = join(roo
   return {
     name: 'workshop-shell-imports',
     setup(build) {
+      build.onLoad({ filter: /[/\\]native-screen-program\.json$/ }, async () => {
+        const { offeredScreens } = await screenDiscovery(workshop);
+        return { loader: 'json', contents: JSON.stringify(offeredScreens(workshop)) };
+      });
       // `trillion-workshop/...` names the Workshop's own folder (esbuild's documented `alias`, https://esbuild.github.io/api/#alias):
       // nothing in node_modules links the Workshop to itself, because the Mac's engine refuses a lock file with a link entry.
       build.initialOptions.alias = { ...build.initialOptions.alias, [WORKSHOP]: workshop };
@@ -149,4 +153,18 @@ export function workshopShellImportsPlugin(root, { fs = disk, modules = join(roo
       });
     },
   };
+}
+
+/** Resolve the declared owner for independent pages and the account build. */
+export async function screenDiscovery(workshop) {
+  const tools = join(workshop, "tools");
+  const owners = [];
+  for (const folder of readdirSync(tools)) {
+    const path = join(tools, folder, 'part.json');
+    if (!existsSync(path)) continue;
+    const { roles, exports } = JSON.parse(readFileSync(path, 'utf8'));
+    if (roles?.['native-screens']) owners.push(join(tools, folder, exports[roles['native-screens']]));
+  }
+  if (owners.length !== 1) throw Error('Expected one native screen discovery owner');
+  return import(owners[0]);
 }

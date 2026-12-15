@@ -39,9 +39,9 @@ import { mountReactSurface } from '../../../../ui/show/react-surface-mount';
 import { IsolatedModuleSurface } from '../../../../ui';
 import { moduleSurfaceScopeKey } from '../../../../ui/show/isolated-module-surface/module-surface-requests.mjs';
 import { onKeptAnswerReplaced, readWithKeptAnswers } from '../../../../ui/show/request/kept-answers';
-import { moduleAddress, screenModuleSpecifier } from './screen-module-address.mjs';
+import { declaredModuleAddress, moduleAddress, screenModuleSpecifier } from './screen-module-address.mjs';
 import { SCREEN_TOOL_ROWS } from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
-import { offeredRow } from './offered-rows';
+import { allowsDescriptor, offeredModule, offeredRow } from './offered-rows';
 
 // This loader reads full descriptors through the existing screen-inputs projection. Every screen row is its own tool's
 // (part.json `offers`), so the page holds none here; a tool's own screen opens through that tool's descriptor.
@@ -61,7 +61,7 @@ import failureWords from '../../../../say-why-a-call-failed/show/workspace/failu
 
 type ModuleSpec = { bundle?: string; file?: string; package?: string; entry?: string };
 export type Screen = { kind: string; spec?: PartsSpec; runtime?: string; label?: string; about?: string; icon?: string; url?: string; entry?: string; input?: Record<string, unknown>; module?: ModuleSpec; requests?: Record<string, unknown>; resource_binding?: ResourcePresentationBinding };
-export type Descriptor = { id: string; label?: string; job?: string; description?: string; input_schema?: ToolInputSchema; output_schema?: JsonSchema; screen?: Screen };
+export type Descriptor = { id: string; pages?: { package: string; folder: string }; label?: string; job?: string; description?: string; input_schema?: ToolInputSchema; output_schema?: JsonSchema; screen?: Screen };
 type Mount = (element: HTMLElement, props: { surfaceInput?: Record<string, unknown> }) => Unmount;
 type Props = ScreenProps;
 export type Show = (element: HTMLElement, tool: Descriptor, screen: Screen, props: Props, screens: Record<string, Mount>) => Unmount;
@@ -228,9 +228,12 @@ const moduleScreen: Show = (element, tool, screen, props) => {
     };
     return dispose;
   }
-  const address = spec.bundle && spec.file ? moduleAddress(spec.bundle, spec.file)
-    : spec.package && spec.entry ? screenModuleSpecifier({ package: spec.package, entry: spec.entry }) : '';
+  const page = declaredModuleAddress(tool, screen);
+  const address = page || (spec.bundle && spec.file ? moduleAddress(spec.bundle, spec.file)
+    : spec.package && spec.entry ? screenModuleSpecifier({ package: spec.package, entry: spec.entry }) : '');
   if (!address) return unavailable(element);
+  const compiled = offeredModule(tool);
+  const loadModule = compiled ?? (() => import(address));
   if (screen.resource_binding) {
     // Try again opens this pane's renderer again; the one it replaces is closed first.
     let closeRenderer: () => void = letGo(element);
@@ -239,7 +242,7 @@ const moduleScreen: Show = (element, tool, screen, props) => {
       mountScreenState(element, { status: 'loading', label: `Opening ${nameOf(tool, screen)}`, layout: 'rows' });
       closeRenderer = mountAddressedRenderer({ element: slotOf(element, 'screen'), binding: screen.resource_binding!, props,
         host: resourcePresentationHost(nativeResourcePresentationHost({ readJson })),
-        resolveRenderer: () => loadCode(() => import(address), module => module),
+        resolveRenderer: () => loadCode(loadModule, module => module),
         beforeMount: () => releaseScreenState(element),
         onError: (error: unknown) => mountScreenState(element, failedState(error, start, `${nameOf(tool, screen)} could not open`)),
       });
@@ -254,9 +257,20 @@ const moduleScreen: Show = (element, tool, screen, props) => {
   // (a guide's `screen`, a Home card's `card`) opens the same whether the screen's code is in the page or a module.
   const withScreenInput = (given: Props): Props => ({ ...given, surfaceInput: { ...(given.surfaceInput ?? {}), ...(screen.input ?? {}) } });
   let latestProps = withScreenInput(props);
+  // The same module may be mounted by loadScreen on an independent page.
+  // The descriptor fixes the operation owner. A route or call cannot supply it.
+  const moduleProps = () => ({
+    ...latestProps,
+    surfaceInput: latestProps.surfaceInput ?? {},
+    answer: latestProps.surfaceInput ?? {},
+    action: async (name: string, input: Record<string, unknown> = {}) => {
+      if (gone || !Object.hasOwn(screen.requests ?? {}, name)) throw Error('This screen request is unavailable.');
+      return declaredCall(screen.requests, latestProps.surfaceInput ?? {}, name, input, tool.id);
+    },
+  });
   // A module named by its spec that the page's import map does not hold was left out of this page's build (its code
   // did not build, scripts/screen-modules.mjs): it is said as not in this version, never as the browser's own words.
-  if (!spec.bundle && !inImportMap(address)) {
+  if (!compiled && !page && !spec.bundle && !inImportMap(address)) {
     mountScreenState(element, failedState(Object.assign(new Error(failureWords.absent), { status: 404, absent: true }), () => location.reload(), `${nameOf(tool, screen)} could not open`));
     return () => { gone = true; unmount(); };
   }
@@ -264,7 +278,7 @@ const moduleScreen: Show = (element, tool, screen, props) => {
   // again opens it here again: the page and the other panes are not reloaded.
   const open = () => {
     mountScreenState(element, { status: 'loading', label: `Opening ${nameOf(tool, screen)}`, layout: 'rows' });
-    loadCode(() => import(address), (loaded: { mount?: Mount }) => loaded).then(
+    loadCode(loadModule, (loaded: { mount?: Mount }) => loaded).then(
       loaded => {
         if (gone) return;
         if (typeof loaded.mount !== 'function') { unmount = unavailable(element); return; }
@@ -275,7 +289,7 @@ const moduleScreen: Show = (element, tool, screen, props) => {
         // cannot take the module's own root down; it goes as soon as that drawing is done, as shared screens do
         // (tools/ui/show/react-surface-mount).
         try {
-          const mountedProps = { ...latestProps, surfaceInput: latestProps.surfaceInput ?? {} };
+          const mountedProps = moduleProps();
           const stop = preserveScreenInputs(element, loaded.mount(slotOf(element, 'screen'), mountedProps), mountedProps);
           mountedScreen = stop;
           const dispose: Unmount = () => queueMicrotask(() => stop?.());
@@ -293,7 +307,7 @@ const moduleScreen: Show = (element, tool, screen, props) => {
     const changed = !sameInput(latestProps.surfaceInput, next.surfaceInput);
     latestProps = next;
     if (!changed || gone) return;
-    mountedScreen?.update?.(next);
+    mountedScreen?.update?.(moduleProps());
   };
   return dispose;
 };
@@ -339,7 +353,7 @@ export function mountToolScreen(element: HTMLElement, props: Props, screens: Rec
   let latestProps = props;
   const named = String(props.surfaceInput?.tool_id ?? '');
   const id = named && !named.includes(':') ? `tool:${named}` : named;
-  if (!id) return unavailable(element);
+  if (!id || !allowsDescriptor({id})) return unavailable(element);
   // A screen row the page holds (one a tool offers in its part.json, offered-rows.ts) opens straight away from its row,
   // on every plan and in every space, with no Workshop read: its module, the workspace screen it names, or the shared
   // parts its spec declares. The kinds it can open are SHOWS' own, so a kind a tool may offer is never refused here.
@@ -362,6 +376,7 @@ export function mountToolScreen(element: HTMLElement, props: Props, screens: Rec
     const thisRead = ++readNumber;
     return read.then(async descriptor => {
       if (gone || thisRead !== readNumber) return;
+      if (!allowsDescriptor(descriptor)) throw Object.assign(new Error('This screen is unavailable.'), {status:403});
       let resolvedProps = latestProps;
       let nextSavedInput = savedInput;
       if (descriptor.screen?.kind === 'module' && latestProps.surfaceInput?.space_id && latestProps.surfaceInput?.screen_context_id) {

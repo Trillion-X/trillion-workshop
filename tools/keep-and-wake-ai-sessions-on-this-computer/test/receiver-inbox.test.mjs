@@ -1,10 +1,28 @@
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import assert from 'node:assert/strict';
-import { rmSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { receiverInbox } from '../harness/receiver-inbox.mjs';
+
+test('an unreadable receipt is never overwritten or allowed to strand unrelated events', () => {
+  const folder = tempFolder(join(tmpdir(), 'receiver-receipt-'));
+  try {
+    const inbox = receiverInbox(folder);
+    const path = join(folder, 'broken.json');
+    const event = { type: 'proof.result', subject_id: 'h_result' };
+    inbox.accept('healthy', event);
+    for (const raw of ['{', 'null', '{}', '{"state":"pending","event":false}',
+      ...[{ attempts: -1 }, { next_at: 'invalid' }, { event: { ...event, event_id: 'other' } }]
+        .map(fields => JSON.stringify({ event, state: 'pending', ...fields }))]) {
+      writeFileSync(path, raw);
+      assert.throws(() => inbox.accept('broken', event));
+      assert.equal(readFileSync(path, 'utf8'), raw);
+      assert.deepEqual(inbox.pending().map(([id]) => id), ['healthy']);
+    }
+  } finally { rmSync(folder, { recursive: true, force: true }); }
+});
 
 test('a signed event kept before 202 survives restart and is not replayed after completion', () => {
   const folder = tempFolder(join(tmpdir(), 'trillion-receiver-inbox-'));

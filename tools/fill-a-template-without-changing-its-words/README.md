@@ -2,17 +2,18 @@
 
 Word-level templates, so changed words cannot hide inside rewritten chunks. A template keeps the author's literal words (and every other measured value) of any piece of content: a spoken script, a post, a slide, an article section, a page. Only the author's own specifics become typed slots. A fill may change slots only, every change is visible word by word, and events tied to words (a transition, a graphic, a caption, a section break) follow those words when the script is rewritten.
 
-Four commands, run by the person's AI on the person's own computer, and `build.py`, which keeps a whole library of templates and drift reports up to date. Python 3, standard library only.
+The draft commands run on the person's own computer, and `build.py` keeps a whole library of templates and drift reports up to date. Their existing behavior is unchanged. A native production check reruns the existing word-template machinery on the final reviewed script and its actual retained files before filming or voicing. The draft commands use Python 3's standard library; the native wrapper also uses the shared content-identity and reference-contract owners.
 
 ## Files
 
 | File | Purpose |
 |------|---------|
-| `what-this-tool-does-and-how-to-run-it.json` | The six Workshop rows: `tool:make-a-word-template`, `tool:fill-a-word-template`, `tool:check-words-against-a-word-template`, `tool:re-time-events-tied-to-words`, `tool:write-a-word-template-from-the-words-i-keep-and-the-slots`, `tool:make-spoken-line-candidates-one-slot-at-a-time`. All `on-your-computer`. |
+| `what-this-tool-does-and-how-to-run-it.json` | The six existing draft commands and native `tool:check-a-script-keeps-its-word-template`, which runs through a granted folder. |
 | `part.json` | The modules other code may import: the core, the operations, the renderer and the registry. |
 | `do-work/make_template.py` | `make_template.py <spec.json or one measurement> <out.template.json>`: measures a piece into a template and writes `<out>.md` beside it. |
 | `do-work/fill.py` | `fill.py <template.json> <fills.json> <out.md> [--piece out.piece.json]`: fills the slots from sourced values. |
 | `do-work/drift.py` | `drift.py <template.json> <script.md or piece.json> [--check] [--exceptions exc.json] [--json report.json]`: judges a piece against the template, dimension by dimension. |
+| `do-work/check-script-template.mjs`, `do-work/check_script_template.py` | Native production check: pin the real evidence, apply current review rewrites, rerun fill/drift, and refuse incomplete or unchecked script words. |
 | `do-work/build.py` | `build.py <discovery.json> [--registry R] [--only TEXT] [--force]`: rebuilds every template, fill and drift a discovery file describes, only where an input changed, and writes an INDEX. |
 | `do-work/retime.py` | `retime.py <piece.json> <new-transcript.json> <out.piece.json> [--report]`: moves every token bound to words to where those words now play. |
 | `do-work/token_table_from_parts.py` | `token_table_from_parts.py --request FILE [--request FILE ...]`: writes word-template tables by hand from kept words and slot words (README: Hand-written token tables). |
@@ -27,6 +28,31 @@ Four commands, run by the person's AI on the person's own computer, and `build.p
 | `test/test_token_table_from_parts.py`, `test/test_vary_slots.py` | The two hand-written-table commands on made-up words: ids, slot bookkeeping, the files written, a dropped sentence, layered request files, the settings row and `settings` laid under the request (also through the settings wrapper), a row for another tool or retired refused, every refusal. |
 | `test/sample_registry.py` | The registry the tests use: the shipped one plus invented tasting-sample dimensions and a few sound and rhythm dimensions, so no one person's vocabulary is in the repository. |
 | `test/fill-a-template.test.mjs` | Runs the Python tests under `npm test`, then the four commands end to end on a written example. |
+| `test/script-template-completion.test.mjs` | Production regressions, including later review drift, missing evidence, unread sources, original work, scoped inspiration, and a fixed literal `u`. |
+| `test/make-completion-fixtures.mjs` | Retains owned synthetic files and `cases.json` for checking the registered tool on its actual computer after installation. |
+
+## Production completion
+
+Call `tool:check-a-script-keeps-its-word-template` with `computer.read-a-folder.folder`, `format`, `script`, and the original `reference_video` and current `review` when present. The checker uses `review.rewrites` (or top-level `rewrites`) to recompute the final beat words. It uses `review.word_template_evidence` when that field exists, otherwise `script.word_template_evidence`; a current missing or invalid review proof cannot silently inherit an earlier proof.
+
+The native row declares Python as a companion with the same verified interpreter pins and runtime closure as `pinned-files.json`. The engine resolves that declared interpreter and puts its `python3` alias first on the run's PATH. A Node entry point does not automatically receive Python merely because its child process uses that name; the companion declaration is required. The verified macOS ARM64 standalone archive explicitly declares an empty `runtime_programs` list because it contains no framework companion. Its library directories remain declared, and searched installations retain their original runtime declaration. It adds no input capability or access to the person's folders.
+
+Word-template evidence contains `template_file`, `template_identity`, `filled_piece_file`, and `filled_piece_identity`. Each identity is the existing Files BLAKE3 identity of the exact file bytes. A template that names a settings row also needs `settings_record_file` and `settings_record_identity`. The schema's `folder` field helps the workflow request the grant; the checker uses the runtime's granted folder. Template, fill, registry and slot sources must remain inside that grant.
+
+The selected template's measured text dimensions all need actual final words. A one-dimension template needs ordinary `{id, words}` beats. With several text dimensions, each beat also names `word_template_dimension`. This stage verifies script text; it does not establish rendered geometry, timing, or completed visual production. A separate render check still owns those measurements.
+
+Every changed text slot is checked again against readable local text or transcript spans. A stored `sourced` status, unchecked URL, media-only timestamp, or unexplained derived claim cannot certify itself. Empty and removed slots are acceptable draft states in the generic tool but refuse production here. The existing drift machinery compares each actual slot to its declared sourced value; another word merely occurring in the same source cannot replace it without regenerating the fill. Every KEEP word must survive. Writer-supplied drift reports and exception reasons never waive a change.
+
+An original piece with no applicable reference passes as original work. A reference can come from `reference_video.source`, the selected format's `reference_adaptation.source`, or its chosen candidate's `reference`; unselected candidates do not make an original piece a reference adaptation. A selected `format.word_template` always requires its actual word evidence. A reference without one needs `adaptation_contract_file` and `adaptation_contract_identity` for the existing source-bound `INSPIRATION_ONLY` or `VISUAL_REPLICA` contract. The checker preserves the original directive, binds its source, and calls the existing reference-contract validator at `pre-edit` for applicability only. An omitted directive uses the workflow's documented default: adapt the observed format and presentation to the goal and the owner's own material and purpose. An ambiguous scope is held for evidence; it is never turned into an instruction to copy words.
+
+Run the completion suite and prepare retained synthetic cases:
+
+```bash
+node --test tools/fill-a-template-without-changing-its-words/test/script-template-completion.test.mjs
+node tools/fill-a-template-without-changing-its-words/test/make-completion-fixtures.mjs /path/to/check-output --check
+```
+
+The second command writes `/path/to/check-output/reference-template-fixtures/cases.json`. Each case contains a complete registered-tool input and its expected verdict, so deployment can be checked through the actual tools runner rather than treating a local unit test as proof of installation.
 
 ## How to run it
 
@@ -198,7 +224,7 @@ A reader that measures something with automatic labels can set `ctx["<name>_prov
 
 **Depends on:** Python 3 standard library; `tesseract` for the `ocr_images` reader only; `tools/settings/read-data/settings.py` (the shared settings reader) when `--settings-record` is given, or when a request of `token_table_from_parts.py` or `vary_slots_one_at_a_time.py` carries `settings_record`.
 
-**Depended on by:** nothing in this repository; the Workshop rows run the six commands.
+**Depended on by:** the draft Workshop commands and the content workflow's production word-template gate.
 
 ## Known limits
 
@@ -208,3 +234,4 @@ A reader that measures something with automatic labels can set `ctx["<name>_prov
 - difflib is quadratic in the worst case. A 30,000-word piece drifts in seconds in the test, but highly repetitive text is the slow case.
 - A dimension measured from an analysis file no shipped reader knows stays `pending` until a reader is added (one function in `wt_core.py` and one `readers` row) or the records are given as data.
 - The FilmCraft reader reads `schema_version` 16 project files only, and never guesses the sequence: the source names it. It measures the editable project, not the exported pixels.
+

@@ -78,6 +78,35 @@ async function launch(input, serve = false) {
   } };
 }
 
+test('an issuer change preserves the exact subjects, rejects unrelated identities and can roll back', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'review-grants-'));
+  try {
+    const file = join(folder, 'policy.json');
+    const input = { piece: 'fixture', database: 'client_a', cache: folder, pass_grants: file };
+    const grant = (issuer, subject) => ({ issuer, audience: issuer, keys: issuer + '/keys', subjects: [subject] });
+    const a = grant('https://first.example', 'one'), b = grant('https://second.example', 'two');
+    const check = async grants => {
+      writeFileSync(file, JSON.stringify({ database: input.database, grants }));
+      const run = await launch(input);
+      assert.equal(run.exit, 0);
+      return run.started[0].passCheck;
+    };
+    const first = { iss: a.issuer, aud: a.audience, sub: 'one', exp: Date.now()/1000 + 120, email: 'same@example.com', emailVerified: true };
+    const second = { ...first, iss: b.issuer, aud: b.audience, sub: 'two' };
+    const both = await check([a,b]);
+    assert.equal((await both(token(first))).subject, 'one');
+    assert.equal((await both(token(second))).subject, 'two');
+    for (const wrong of [{ ...first, sub: 'other' }, { ...first, sub: 'two' }, { ...second, sub: 'one' },
+      { ...first, aud: b.audience }, { ...first, exp: 1 }, { ...second, iss: 'https://other.example' }]) {
+      assert.equal(await both(token(wrong)), null);
+    }
+    assert.equal(await (await check([b]))(token(first)), null);
+    assert.equal((await (await check([a]))(token(first))).subject, 'one');
+    assert.equal((await launch({ ...input, database: 'other' })).exit, 1);
+    assert.equal((await launch({ ...input, person_header: 'person' })).exit, 1);
+  } finally { rmSync(folder, { recursive: true, force: true }); }
+});
+
 test('the published descriptor admits explicit progress and signed client options that the actual CLI forwards unchanged', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'review-explicit-config-'));
   let result;

@@ -48,7 +48,8 @@
 import { blake3 } from '@noble/hashes/blake3.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { createKeptValues, type KeptValues } from '../../ui/show/request/kept-values.ts';
-import firstAnswers from '../../workspace-screens/web/src/workspace/first-answers.json' with { type: 'json' };
+import { keptAccount } from '../../ui/show/page-storage/page-storage.ts';
+import pageAccount from '../../refuse-a-change-made-from-an-open-page/src/page-account.json' with { type: 'json' };
 import settings from './quiet-writes.json' with { type: 'json' };
 
 /** The owner supplies opaque version identities and the exact condition field; only owners that explicitly identify
@@ -94,15 +95,17 @@ function releaseGenerationWhenIdle(key: string): void {
   if (!waiting.has(key) && !onTheirWay.has(key) && !acceptanceWaiters.has(key)) generations.delete(key);
 }
 
-let device: KeptValues | null = (() => {
-  if (typeof document === 'undefined' || typeof indexedDB === 'undefined') return null;
-  const kept = JSON.parse(document.getElementById(firstAnswers.kept.element_id)?.textContent || 'null') as { store: string; key: string } | null;
-  return kept ? createKeptValues(kept.store, { key: kept.key }) : null;
-})();
-/** Keep the outbox in another device store (a test's stand-in), or nowhere; forgets what this page restored. */
+// Capture once. A later sign-in in another tab must not relabel already queued changes.
+const account = keptAccount();
+let device: KeptValues | null = account?.store && account.key && typeof indexedDB !== 'undefined'
+  ? createKeptValues(account.store, { key: account.key }) : null;
+
+/** A page can supply its device at startup. A different account needs a new page and its own queue. */
 export function keepQuietWritesIn(store: KeptValues | null): void {
-  const leaving = device;
-  if (leaving && leaving !== store) void letGoOfSession(leaving);
+  if (device === store) return;
+  if (device || waiting.size || onTheirWay.size || acceptanceWaiters.size || readOnly) {
+    throw new Error('Open a new page before changing the account for pending saves.');
+  }
   device = store;
   restoring = null;
   pendingDeviceCopy = null;
@@ -168,8 +171,14 @@ function updateIndex(store: KeptValues, change: (index: DeviceIndex) => boolean)
       const changed = change(index);
       const pruned = pruneDead(index);
       if (changed || pruned) {
-        await store.write(settings.kept_under, encodeIndex(index), { unsynced: Object.values(index.sessions).some(session => session.entries.length > 0) });
-        return indexOf(await store.read(settings.kept_under));
+        // Storage may silently decline a write. No claim, retry or removal takes effect
+        // until this tab observes the complete change under the same lock.
+        const expected = JSON.stringify(encodeIndex(index));
+        await store.write(settings.kept_under, encodeIndex(index), {
+          unsynced: index.dead.length > 0 || Object.values(index.sessions).some(session => session.entries.length > 0),
+        });
+        const saved = await store.read(settings.kept_under);
+        if (readOnly || device !== store || JSON.stringify(saved) !== expected) return null;
       }
       return index;
     } catch { return null; }
@@ -212,7 +221,7 @@ async function claimSilentSessions(store: KeptValues): Promise<KeptWrite[]> {
     index.sessions[tabId()] = { beat: now, entries: [...(mine?.entries ?? []), ...claimed] };
     return true;
   });
-  if (found === null) return [];
+  if (!found || readOnly || device !== store) return [];
   deadLetters = found.dead;
   tellDeadLetters();
   return claimed;
@@ -240,7 +249,8 @@ async function beat(): Promise<void> {
     return true;
   });
   if (store !== device || readOnly) return;
-  takeInto(await claimSilentSessions(store));
+  const claimed = await claimSilentSessions(store);
+  if (store === device && !readOnly) takeInto(claimed);
 }
 /** Put writes another page left (or another tab's silent session held) back in line; a write this page already made under the same key wins. */
 function takeInto(kept: KeptWrite[]): QuietWrite[] {
@@ -282,12 +292,22 @@ export async function retryQuietDeadLetters(ids?: readonly string[]): Promise<nu
   if (!store || readOnly) return 0;
   let taken: DeadLetter[] = [];
   const found = await updateIndex(store, index => {
-    taken = index.dead.filter(letter => !ids || ids.includes(letter.id));
+    taken = index.dead.filter(letter => {
+      if (ids && !ids.includes(letter.id)) return false;
+      try { validateComparison(letter.write); return true; } catch { return false; }
+    });
+    if (!taken.length) return false;
+    // Move, never delete then re-create. If this page closes before enqueue, the next
+    // page can still claim the original request with its original identity.
+    const entries = taken.map(letter => ({ ...plain(letter.write), request_identity: letter.request_identity }));
+    const mine = index.sessions[tabId()];
+    index.sessions[tabId()] = { beat: Date.now(), entries: [...(mine?.entries ?? []), ...entries] };
     index.dead = index.dead.filter(letter => !taken.includes(letter));
-    return taken.length > 0;
+    return true;
   });
   if (found && store === device) { deadLetters = found.dead; tellDeadLetters(); }
-  for (const letter of taken) { try { enqueueQuietly(letter.write, savedRequestIdentity(letter.request_identity)); } catch { /* a letter whose comparison no longer holds is dropped, not sent */ } }
+  if (!found || readOnly || device !== store) return 0;
+  for (const letter of taken) enqueueQuietly(letter.write, savedRequestIdentity(letter.request_identity));
   return taken.length;
 }
 /** Drop dead letters (those named, else all) for good; how many. */
@@ -302,7 +322,7 @@ export async function discardQuietDeadLetters(ids?: readonly string[]): Promise<
     return dropped > 0;
   });
   if (found && store === device) { deadLetters = found.dead; tellDeadLetters(); }
-  return dropped;
+  return found && !readOnly && device === store ? dropped : 0;
 }
 
 const changeListeners = new Set<() => void>();
@@ -758,7 +778,10 @@ async function sendGroup(entries: Entry[]) {
   let timeout: ReturnType<typeof setTimeout> | undefined;
   try {
     const request = async () => {
-      const response = await fetch(first.path, { method: 'POST', credentials: 'same-origin', keepalive, signal: controller.signal, headers: { 'content-type': 'application/json', 'idempotency-key': requestKey }, body: text });
+      const response = await fetch(first.path, { method: 'POST', credentials: 'same-origin', mode: 'same-origin', keepalive, signal: controller.signal, headers: {
+        'content-type': 'application/json', 'idempotency-key': requestKey,
+        ...(account?.store && first.path.startsWith(pageAccount.path_prefix) ? { [pageAccount.header]: account.store } : {}),
+      }, body: text });
       const responseStatus = response.status;
       askedToWait = retryAfterMs(response.headers.get('retry-after'));
       const responseResult = responseStatus >= 200 && responseStatus <= 299

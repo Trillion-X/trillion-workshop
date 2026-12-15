@@ -146,6 +146,7 @@
   "account_intro": "Your name and email, and how you sign in.",
   "account_loading": "Loading your account.",
   "account_failed": "Your account could not be read right now. Try again in a moment.",
+  "account_email_mismatch": "Type the email address shown above to confirm.",
   "account_delete_title": "Delete your account",
   "account_delete_confirm": "Confirm that you want to delete your account. It cannot be undone.",
   "account_delete": "Delete my account",

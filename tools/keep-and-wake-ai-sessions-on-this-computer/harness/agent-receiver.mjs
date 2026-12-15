@@ -20,9 +20,12 @@
 // Every --presence-minutes it reports it is present (agent_presence) and renews its capacity; neither returns work.
 // Each event is checked against its signature and saved before 202; unfinished events replay after restart or presence,
 // within the delivery rail's existing retry budget and backoff. Exhaustion remains a failed receipt, never completion.
+// An identical retry retains that budget. Changed content under an existing id returns 409 and an exhausted or
+// unreadable receipt returns 503. A resend alone cannot establish that repeating the original effect is safe.
 // --fail-first answers the first n events
 // with 503, to show that the service tries again. One JSON line per thing that happened goes to stdout.
 import { createServer } from 'node:http';
+import { isDeepStrictEqual } from 'node:util';
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { homedir } from 'node:os';
@@ -236,12 +239,14 @@ createServer((request, response) => {
     }
     try {
       const event = JSON.parse(body);
-      if (!eventId || event.event_id !== eventId || event.to_agent !== agentId) throw new Error('Event identity or recipient does not match.');
-      const previous = inbox.read(eventId);
-      inbox.accept(eventId, event);
+      if (!eventId || event.event_id !== eventId || event.to_agent !== agentId || typeof event.type !== 'string' || !event.type)
+        throw new Error('Event identity, type or recipient does not match.');
+      const receipt = inbox.accept(eventId, event);
+      if (!isDeepStrictEqual(receipt.event, event)) return response.writeHead(409).end();
+      if (receipt.state === 'failed') return response.writeHead(503).end();
       response.writeHead(202).end();
-      if (previous?.state === 'done') return log({ did: 'already handled', event_id: eventId });
-      log({ did: previous ? 'already received' : 'received', event_id: eventId, type: event.type, subject_id: event.subject_id, handoff_id: event.refs?.handoff_id, summary: event.summary });
+      if (receipt.state === 'done') return log({ did: 'already handled', event_id: eventId });
+      log({ did: receipt.event === event ? 'received' : 'already received', event_id: eventId, type: event.type, subject_id: event.subject_id, handoff_id: event.refs?.handoff_id, summary: event.summary });
       processEvent(eventId);
     } catch (error) {
       log({ did: 'refused', reason: error.message });

@@ -1532,6 +1532,12 @@
             "budget": {
               "steps": 40,
               "wall_ms": 2400000
+            },
+            "retry": {
+              "attempts": 12,
+              "factor": 2,
+              "first_ms": 30000,
+              "most_ms": 1800000
             }
           },
           {

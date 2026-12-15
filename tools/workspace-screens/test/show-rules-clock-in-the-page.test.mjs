@@ -8,7 +8,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 import { build } from 'esbuild';
 
-const web = new URL('../web/', import.meta.url).pathname;
+const web = new URL('../../decide-when-things-show/web/', import.meta.url).pathname;
 const workshop = new URL('../../../', import.meta.url).pathname;
 const formulaBytes = readFileSync(new URL('../../formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm', import.meta.url));
 const AT = Date.parse('2026-11-08T12:00:00.000Z');

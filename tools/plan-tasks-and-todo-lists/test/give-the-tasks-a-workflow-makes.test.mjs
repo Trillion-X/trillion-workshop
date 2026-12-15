@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
-import { checkedInput, giveTheTasksAWorkflowMakes, taskKeyOf } from '../do-work/give-the-tasks-a-workflow-makes.mjs';
+import { confirmStatements, checkedInput, giveTheTasksAWorkflowMakes, taskKeyOf } from '../do-work/give-the-tasks-a-workflow-makes.mjs';
 import { recordsInTables, readFor, runTaskMove } from '../run-a-task-move.mjs';
 import { prepareProducedTask, takeATask } from '../task-moves.mjs';
 
@@ -24,7 +24,10 @@ async function fixture(t) {
     kind text, status text, title text, superseded_because text);`);
   const runSql = async (sql, params) => (await db.query(sql, params)).rows;
   let clock = Date.parse('2026-12-13T12:00:00Z');
-  const deps = { runSql, recordsInTables, prepareProducedTask, rules, now: () => new Date(clock) };
+  const commit = statements => db.transaction(async tx => {
+    for (const { sql, params } of statements) await tx.query(sql, params);
+  });
+  const deps = { runSql, commit, recordsInTables, prepareProducedTask, rules, now: () => new Date(clock) };
   return { db, runSql, deps, later: () => { clock += 60_000; } };
 }
 
@@ -88,4 +91,78 @@ test('only a bounded batch of named tasks for one workflow is accepted', () => {
   assert.throws(() => checkedInput({ database: 'tasks', workflow, tasks: [] }), /1 to 500/);
   assert.throws(() => checkedInput({ database: 'tasks', workflow, tasks: [{ key: 'a' }, { key: 'a' }] }), /its own key/);
   assert.throws(() => checkedInput({ database: 'tasks', workflow, tasks: Array.from({ length: 501 }, (_, i) => ({ key: `k${i}` })) }), /1 to 500/);
+});
+
+test('replay preserves the current claim and rejects changed work before giving siblings', async t => {
+  const { db, deps, later } = await fixture(t);
+  const task = { ...rows[0], input: { request: 'A', depends_on: ['one', 'two'] } };
+  const give = tasks => giveTheTasksAWorkflowMakes({ database: 'tasks', workflow, tasks }, deps);
+  await give([task]);
+  await db.exec("update calendar_tasks set status='In progress', taken_by='person:owner'; delete from task_changes");
+  later();
+  for (const changed of [{ input: { ...task.input, request: 'private B' } }, { input: { ...task.input, depends_on: ['two', 'one'] } },
+    { outcome: 'other' }, { title: 'other' }, { description: 'other' }]) {
+    await assert.rejects(give([rows[1], { ...task, ...changed }]), e => /different work/.test(e.message) && !e.message.includes('private B'));
+  }
+  assert.equal((await db.query('select * from task_changes')).rows.length, 0);
+  const same = await give([{ ...task, input: { depends_on: ['one', 'two'], request: 'A' } }]);
+  assert.equal(same.already_there, 1);
+  assert.deepEqual((await db.query('select status,taken_by from calendar_tasks')).rows, [{ status: 'In progress', taken_by: 'person:owner' }]);
+  await db.exec("update calendar_tasks set status='Done', details=details-'source'");
+  await assert.rejects(give([task]), /different work/);
+});
+
+test('a changed or missing task or history between giving and reading cannot be confirmed', async t => {
+  const { db, deps } = await fixture(t);
+  for (const statement of ["update calendar_tasks set outcome='changed'", 'delete from calendar_tasks', 'delete from task_changes']) {
+    await db.exec('delete from calendar_tasks; delete from task_changes');
+    const commit = async statements => {
+      await deps.commit(statements);
+      await db.exec(statement);
+    };
+    await assert.rejects(giveTheTasksAWorkflowMakes({ database: 'tasks', workflow, tasks: [rows[0]] }, { ...deps, commit }), /different work|confirm/);
+  }
+});
+
+test('the last of 500 obligations is checked without a per-task replay lookup', async t => {
+  const { db, deps } = await fixture(t);
+  const tasks = Array.from({ length: 500 }, (_, i) => ({ key: 'k' + i, input: { i } }));
+  const input = { database: 'tasks', workflow, tasks };
+  await giveTheTasksAWorkflowMakes(input, deps);
+  let queries = 0;
+  const runSql = (...args) => { queries++; return deps.runSql(...args); };
+  assert.equal((await giveTheTasksAWorkflowMakes(input, { ...deps, runSql })).already_there, 500);
+  assert.equal(queries, 1);
+  tasks[499].input.i++;
+  await assert.rejects(giveTheTasksAWorkflowMakes(input, deps), /different work/);
+  assert.equal((await db.query('select count(*)::int n from task_changes')).rows[0].n, 500);
+});
+
+test('two missing-history repairs recheck after locking and duplicate history fails closed', async t => {
+  const { db, deps } = await fixture(t);
+  const give = () => giveTheTasksAWorkflowMakes({ database: 'tasks', workflow, tasks: rows }, deps);
+  await give();
+  await db.exec('delete from task_changes');
+  await Promise.all([give(), give()]);
+  assert.equal((await db.query('select * from task_changes')).rows.length, rows.length);
+  await db.exec('insert into task_changes (task_id, kind) select task_id, kind from task_changes limit 1');
+  await assert.rejects(give(), /duplicate task receipts/);
+});
+
+test('the installed local SQL transaction response must confirm every statement in order', () => {
+  const one = { statement: 0, rows: [{ id: 'test' }] }, two = { statement: 1, rows: [] };
+  const answer = statements => ({ exit_code: 0, result: { statements } });
+  confirmStatements(answer([one, two]), 2);
+  for (const changed of [null, answer([one]), answer([two, one]), answer([one, one]),
+    answer([one, { ...two, error: 'refused' }]), { ...answer([one, two]), exit_code: 1 }]) {
+    assert.throws(() => confirmStatements(changed, 2), /confirm/);
+  }
+});
+
+test('a truncated preflight never becomes permission to create the missing rows', async t => {
+  const { deps } = await fixture(t);
+  let calls = 0;
+  const runSql = async () => { calls++; return []; };
+  await assert.rejects(giveTheTasksAWorkflowMakes({ database: 'tasks', workflow, tasks: rows }, { ...deps, runSql }), /incomplete/);
+  assert.equal(calls, 1);
 });

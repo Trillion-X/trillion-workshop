@@ -1,0 +1,75 @@
+{
+  "by": "ai:chatgpt-reference-template-20261214",
+  "claim_key": "reference-template-repair-20261214-own-take:take:record:calendar-task:reference-template-repair-20261214",
+  "correction_name": "content-script-reference-completion-after-review",
+  "rule_sha256": "72774fbf91a90b03248552e66e21e27a913fbc5cc21d16974d4da43423dad633",
+  "step_hashes": [
+    {
+      "corrected": "105371b8621918412f610a613a4e71fcb03f5c196a3b4c5983a10c267e4f0bc3",
+      "original": "a8a18ce71283080e4157eec4a84272f4e553ebb3dc68044fdcda674c31a9e60c",
+      "step": "script"
+    },
+    {
+      "corrected": "6c6672b85a98e055ed8bec70711b742f75d7c96ec5af7682f3e96638de13d20d",
+      "original": "5d51b2e1649c62a51f26ad5cb9eb4bcaa984ff1110c367ce02aad1efd8c667d5",
+      "step": "script#again"
+    },
+    {
+      "corrected": "f643db40e712db01c02bb35f7d54905fcf2b558b4edd7ce8cb0a47d03ee12272",
+      "original": "88e2c8e83798835f3bda8742cb08f703b79af7fdd155751684070c2f5e3756b2",
+      "step": "check-words"
+    },
+    {
+      "corrected": "2acd04a030a49ce78ff29e28e055862ab8fdfb29753d3bcf201c0531c5a8f3e3",
+      "original": "f974c3ac29b28f493df86cb61f5a229c3ab96de7e4475b31a140c10d1989101d",
+      "step": "check-words#again"
+    },
+    {
+      "corrected": "a5d7b7884baa73356db0c1fcce20e02d3f8424f029e67cdf5d41ddbc39806564",
+      "original": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "step": "script#template-input"
+    },
+    {
+      "corrected": "ab95d138f921b92a773515faba6bcb48f5c43b454dd584855ff479ccc64d5bad",
+      "original": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "step": "script#template-route"
+    },
+    {
+      "corrected": "961c9b11c3cff50668b8ea1c894ccde8f6fd7987489fa2ffbbf53cf9e38ca3ec",
+      "original": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "step": "script#template-evidence"
+    },
+    {
+      "corrected": "1c554e4f4d55a40fd16aa26179b2eac59ab1df975cdfdf815da1b6148457883d",
+      "original": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "step": "script#template-missing"
+    },
+    {
+      "corrected": "549a0270d38e88395a373d3fac40c0d3b217c09d587151fc99a677245c08112c",
+      "original": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "step": "script#template-check"
+    },
+    {
+      "corrected": "a2da4787090ec4f10075d3e97fc0e6f403e2a5e919da17e6aaf69c10f5a7e32c",
+      "original": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "step": "script#template-refused"
+    },
+    {
+      "corrected": "d4840d5efdb1465fa080f9660dfed27b17fcafde8a9ea52e686e48de6481c712",
+      "original": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "step": "script#template-unavailable"
+    },
+    {
+      "corrected": "0aa3042f5d363d83b5b11c54f3d6c316688a9e893929a627d63f56d034431d27",
+      "original": "35ff43a162062501bb00614c4d8a81880c081240ac1143454f235f3e828794f5",
+      "step": "script#template-edges"
+    },
+    {
+      "corrected": "b01e0fef7062347be66f84fb6e97e4ab164898465434aac763e24010891b948d",
+      "original": "6d0f9250187f294aa55d21bed9e1aa1ef5019566adb0fb978e571616c4f1abf6",
+      "step": "review-reference"
+    }
+  ],
+  "taken_at": "2026-12-14T17:14:07.699Z",
+  "task_id": "record:calendar-task:reference-template-repair-20261214"
+}

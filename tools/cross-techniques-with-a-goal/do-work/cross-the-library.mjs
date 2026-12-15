@@ -80,7 +80,8 @@ export async function readRows({ database, sql, pin = null }, run) {
   }
   const result = answer.result ?? answer;
   if (answer.error || result.error) throw new Error(`${database}: ${JSON.stringify(answer.error ?? result.error).slice(0, 300)}`);
-  return result.rows ?? [];
+  if (!Array.isArray(result.rows)) throw new Error(`${database}: missing SQL rows`);
+  return result.rows;
 }
 
 /** One write to the person's own database, committed: { database, statements, pin? } -> the tool's answer. The SQL tool takes 1
@@ -126,21 +127,80 @@ export function crossingRow(row, source, reading = READING) {
   } };
 }
 
-/** Every row of one source, page by page (invariant 2). With a cache folder, the source's content digest (one read: its
- *  row count and the md5 of its rows' md5s) is read first, and rows already kept under that digest are not read again. */
-export async function sourceRows(source, { read, reading = READING, cacheFolder = null } = {}) {
-  for (const part of [source.schema ?? 'public', source.table]) if (!IDENT.test(part)) throw new Error(`${part} is not a plain table name`);
-  const where = source.where ? ` WHERE ${source.where}` : '';
-  let kept = null;
-  if (cacheFolder) {
-    const [seen] = await read({ database: source.database, pin: pinOf(source),
-      sql: `SELECT count(*) AS n, md5(coalesce(string_agg(md5(to_jsonb(t)::text), '' ORDER BY md5(to_jsonb(t)::text)), '')) AS d FROM "${source.schema ?? 'public'}"."${source.table}" t${where}` });
-    kept = path.join(cacheFolder, `source-${digest({ database: source.database, schema: source.schema ?? 'public', table: source.table, where: source.where ?? null, n: seen?.n, d: seen?.d }).slice(3, 35)}.json`);
-    if (existsSync(kept)) return json(kept).rows;
+function filterOf(source) {
+  for (const part of [source.schema ?? 'public', source.table])
+    if (typeof part !== 'string' || !IDENT.test(part)) throw new Error(`${part} is not a plain table name`);
+  return source.where ? ` WHERE ${source.where}` : '';
+}
+
+// Keep the reader's concurrency bound for both version queries and cache misses.
+async function eachLane(items, visit) {
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(items.length, READING.read_lanes) }, async () => {
+    while (next < items.length) await visit(items[next++]);
+  }));
+}
+
+// One statement snapshot per database and computer. UNION ALL has no ordering guarantee.
+async function versions(items, read) {
+  const groups = Map.groupBy(items, item => JSON.stringify([item.source.database, pinOf(item.source)]));
+  await eachLane([...groups.values()], async group => {
+    const { source } = group[0];
+    const sql = group.map(({ source: s, where }, i) =>
+      `SELECT count(*) AS n, md5(coalesce(string_agg(md5(to_jsonb(t)::text), '' ORDER BY md5(to_jsonb(t)::text)), '')) AS d, ${i} AS ordinal FROM "${s.schema ?? 'public'}"."${s.table}" t${where}`
+    ).join('\nUNION ALL\n');
+    const rows = await read({ database: source.database, pin: pinOf(source), sql });
+    const seen = new Set();
+    for (const { ordinal, n, d } of rows) {
+      if (!Number.isInteger(ordinal) || !group[ordinal] || seen.has(ordinal) || !/^\d+$/.test(n)
+          || !Number.isSafeInteger(Number(n)) || typeof d !== 'string' || !d)
+        throw new Error(`${source.database}: invalid source version`);
+      seen.add(ordinal);
+      const item = group[ordinal];
+      const version = { n: Number(n), d };
+      if (item.version && (item.version.n !== version.n || item.version.d !== d))
+        throw new Error(`${item.source.table}: source changed during paging`);
+      item.version = version;
+    }
+    if (seen.size !== group.length) throw new Error(`${source.database}: incomplete source versions`);
+  });
+}
+
+function cachedRows(item, folder, reading) {
+  const { source, where, version } = item;
+  const key = digest([source.database, pinOf(source), source.schema ?? 'public', source.table, where, wantedFields(reading), version]);
+  item.file = path.join(folder, `source-${key.slice(3, 35)}.json`);
+  item.key = key;
+  if (!existsSync(item.file)) return;
+  try {
+    const cached = json(item.file);
+    if (Array.isArray(cached?.rows) && cached.rows.length === version.n && cached.check === digest([key, cached.rows]))
+      item.rows = cached.rows;
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
   }
-  const rows = await pages(source, where, { read, reading });
-  if (kept) keep(kept, { rows });
-  return rows;
+}
+
+async function readSources(sources, { read, reading = READING, cacheFolder }) {
+  const items = sources.map(source => ({ source, where: filterOf(source) }));
+  if (cacheFolder) {
+    await versions(items, read);
+    for (const item of items) cachedRows(item, cacheFolder, reading);
+  }
+  const misses = items.filter(item => !item.rows);
+  await eachLane(misses, async item => {
+    item.rows = await pages(item.source, item.where, { read, reading });
+    if (item.version && item.rows.length !== item.version.n) throw new Error(`${item.source.table}: incomplete source rows`);
+  });
+  if (cacheFolder && misses.length) {
+    await versions(misses, read);
+    for (const { file, key, rows } of misses) keep(file, { rows, check: digest([key, rows]) });
+  }
+  return items.map(item => item.rows);
+}
+
+export async function sourceRows(source, options = {}) {
+  return (await readSources([source], options))[0];
 }
 
 /** The row's own fields the reading needs (its id, name, words and crossing fields), never the rest of the row. */
@@ -189,11 +249,7 @@ export async function crossTheLibrary(input, deps = {}) {
   const readCounts = {}, crossed = [], notCrossed = [], listed = [];
   // Sources are read a few at a time (READING.read_lanes): ten reads at once through one door came back with outcomes it
   // could not tell (measured 2026-12-02 02:10 CST), one at a time each answered in about 1 s.
-  const perSource = new Array(sources.length);
-  let nextSource = 0;
-  await Promise.all(Array.from({ length: Math.min(sources.length, READING.read_lanes) }, async () => {
-    while (nextSource < sources.length) { const at = nextSource++; perSource[at] = await sourceRows(sources[at], { read, cacheFolder }); }
-  }));
+  const perSource = await readSources(sources, { read, cacheFolder });
   let described = null;
   if (input.describe) {
     // Only rows that cannot be crossed (no required crossing fields) are described (invariant 1 of describe-the-library).

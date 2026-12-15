@@ -23,13 +23,15 @@ import signInWords from '../pages/words.json' with { type: 'json' };
 import screenWords from './account-guide-words.json' with { type: 'json' };
 
 export const ACCOUNT_ACTIONS = {
+  signOut: 'sign-out',
+  turnOffKey: 'turn-off-key',
   removePasskey: 'remove-passkey',
   endSession: 'end-session',
   endOtherSessions: 'end-other-sessions',
   deleteAccount: 'delete-account',
 } as const;
 
-export type AccountUser = { name?: string | null; email: string; emailVerified?: boolean | null; twoFactorEnabled?: boolean | null };
+export type AccountUser = { id?: string; name?: string | null; email: string; emailVerified?: boolean | null; twoFactorEnabled?: boolean | null };
 export type SignInAccount = { providerId: string };
 export type Passkey = { id: string; name?: string | null; createdAt?: string | null };
 export type SignedInSession = { token: string; userAgent?: string | null; createdAt?: string | null; updatedAt?: string | null };
@@ -38,6 +40,7 @@ export type AccountGuideInput = {
   user: AccountUser;
   accounts: SignInAccount[];
   passkeys: Passkey[];
+  keys?: Passkey[] | null;
   /** The sign-in's list of sessions; 'not-fresh' when the sign-in shows it only to a recent sign-in; 'failed' when unread. */
   sessions: SignedInSession[] | 'not-fresh' | 'failed';
   /** This browser's own session token, to mark it and never offer to end it here. */
@@ -71,6 +74,7 @@ function profileSection({ user }: AccountGuideInput): GuideSection {
   const name = user.name?.trim();
   return {
     id: 'profile', heading: S.profile_heading,
+    actions: [{ label: S.sign_out_here, tone: 'quiet', send: { path: ACCOUNT_ACTIONS.signOut } }],
     rows: [
       { id: 'name', title: W.account_name, detail: name || W.account_name_unset, actions: [{ label: W.account_change, tone: 'quiet', href: '/sign-in/your-name' }] },
       { id: 'email', title: W.account_email, detail: user.email, ...(typeof user.emailVerified === 'boolean' ? { status: user.emailVerified ? { label: S.verified, tone: 'good' } : { label: S.not_verified, tone: 'attention' } } : {}), actions: [{ label: W.account_change, tone: 'quiet', href: '/sign-in/change-email' }] },
@@ -121,7 +125,7 @@ function sessionsSection({ sessions, currentToken, here }: AccountGuideInput): G
       const mine = session.token === currentToken;
       return {
         id: `session:${index}`, title: deviceName(session.userAgent), detail: fill(S.session_detail, { when: when(session.updatedAt ?? session.createdAt) }),
-        ...(mine ? { status: { label: S.this_device, tone: 'good' }, actions: [{ label: S.sign_out_here, tone: 'quiet', href: '/sign-out' }] }
+        ...(mine ? { status: { label: S.this_device, tone: 'good' } }
           : { actions: [{ label: W.account_session_end, tone: 'quiet', send: { path: ACCOUNT_ACTIONS.endSession, body: { token: session.token } } }] }),
       };
     }),
@@ -129,14 +133,26 @@ function sessionsSection({ sessions, currentToken, here }: AccountGuideInput): G
   };
 }
 
-function deleteSection({ accounts }: AccountGuideInput): GuideSection {
-  const hasPassword = accounts.some(account => account.providerId === 'credential');
-  const action = { label: W.account_delete, tone: 'danger', send: { path: ACCOUNT_ACTIONS.deleteAccount, confirm: S.delete_confirm, ...(hasPassword ? { with_fields: true } : {}) } };
+function keysSection({ keys }: AccountGuideInput): GuideSection {
   return {
-    id: 'delete', heading: S.delete_heading, body: S.delete_body,
-    ...(hasPassword
-      ? { rows: [{ id: 'delete', title: W.account_delete_title, detail: W.account_password_needed, starts_open: true, fields: [{ name: 'password', label: W.account_password, secret: true }], actions: [action] }] }
-      : { actions: [action] }),
+    id: 'keys', heading: S.keys_heading,
+    ...(keys == null ? { note: S.failed } : keys.length ? { rows: keys.map(key => {
+      const name = key.name || W.account_key_unnamed;
+      return { id: 'key:' + key.id, title: name, detail: fill(W.account_key_made, { when: when(key.createdAt) }),
+        actions: [{ label: W.account_key_off, tone: 'quiet', send: { path: ACCOUNT_ACTIONS.turnOffKey, body: { keyId: key.id }, confirm: S.keys_confirm.replace('{name}', () => name) } }] };
+    }) } : { empty: { icon: 'KeyRound', title: S.keys_empty } }),
+  };
+}
+
+function deleteSection({ accounts, user }: AccountGuideInput): GuideSection {
+  const hasPassword = accounts.some(account => account.providerId === 'credential');
+  const action = { label: W.account_delete, tone: 'danger', send: { path: ACCOUNT_ACTIONS.deleteAccount, confirm: S.delete_confirm.replace('{email}', () => user.email), with_fields: true } };
+  return {
+    id: 'delete', heading: S.delete_heading, body: S.delete_body.replace('{email}', () => user.email),
+    rows: [{ id: 'delete', title: W.account_delete_title, fields: [
+      { name: 'confirm_email', label: S.confirm_email },
+      ...(hasPassword ? [{ name: 'password', label: W.account_password, secret: true }] : []),
+    ], actions: [action] }],
   };
 }
 
@@ -144,7 +160,7 @@ function deleteSection({ accounts }: AccountGuideInput): GuideSection {
 export function accountGuide(input: AccountGuideInput): GuideDescription {
   return {
     title: S.title, lead: S.lead,
-    sections: [profileSection(input), waysSection(input), passkeysSection(input), sessionsSection(input), deleteSection(input)].map(section => withProblem(section, input.problem)),
+    sections: [profileSection(input), waysSection(input), passkeysSection(input), sessionsSection(input), keysSection(input), deleteSection(input)].map(section => withProblem(section, input.problem)),
   };
 }
 

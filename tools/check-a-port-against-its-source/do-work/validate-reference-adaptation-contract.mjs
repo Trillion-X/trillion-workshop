@@ -21,7 +21,18 @@ const BLAKE3_MULTIHASH = /^1f:[0-9a-f]{64}$/;
 const SOURCE_FIRST_WORDS = /\b(copy|copied|port|ported|exact same|same animation|bring (?:it|this) over|use that exact)\b/i;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-function absolute(path) { return isAbsolute(path) ? path : resolve(process.env.WF_WORK_PLACE ?? '.', path); }
+function sourceFirstDirectiveRequested(value) {
+  const quote = String(value ?? '');
+  // A directly negated copy/port clause does not request that operation. Stop at
+  // punctuation or a new clause so a later affirmative request remains binding.
+  // Keep the original directive and its identity intact throughout validation.
+  const negatives = [...quote.matchAll(/\b(?:do\s+not|don['’]t|never)\s+(?:copy|port|bring\s+(?:it|this)\s+over|use\s+that\s+exact)\b(?!\s+(?:just|only|merely)\b)(?:(?!\b(?:and|or|but|yet|then|however|instead|also|so)\b)[^.!?;,:()—–\r\n-])*/gi)]
+    .map(match => [match.index, match.index + match[0].length]);
+  return [...quote.matchAll(new RegExp(SOURCE_FIRST_WORDS.source, 'gi'))]
+    .some(match => !negatives.some(([start, end]) => match.index >= start && match.index < end));
+}
+
+function absolute(path, baseFolder = process.env.WF_WORK_PLACE ?? '.') { return isAbsolute(path) ? path : resolve(baseFolder, path); }
 function multihash(bytes) { return makeHashCodeHexFromBytes(bytes); }
 function readJson(path) { return JSON.parse(readFileSync(path, 'utf8')); }
 function meaningfulLines(text) { return text.split(/\r?\n/).map((line) => line.trim()).filter((line) => line.length >= 24); }
@@ -206,12 +217,12 @@ function calculateRgbaDifference(referencePath, renderPath) {
   return absoluteDelta / (reference.pixels.length * 255);
 }
 
-function validateMeasuredFile(row, label, errors, { png = false } = {}) {
+function validateMeasuredFile(row, label, errors, { png = false, baseFolder } = {}) {
   if (!isRecord(row)) {
     errors.push(`${label} is required`);
     return null;
   }
-  const path = row.path ? absolute(row.path) : null;
+  const path = row.path ? absolute(row.path, baseFolder) : null;
   if (!path || !existsSync(path)) {
     errors.push(`${label} missing: ${path ?? '(no path)'}`);
     return null;
@@ -255,13 +266,13 @@ function requireMeasurementArray(reference, key, minimum, errors) {
   return rows;
 }
 
-function validateVisualPixelLock(contract, stage, errors) {
+function validateVisualPixelLock(contract, stage, errors, { baseFolder } = {}) {
   const receipt = contract?.pixel_lock ?? contract?.proof?.pixel_lock;
   if (!isRecord(receipt)) {
     errors.push('VISUAL_REPLICA requires pixel_lock path and BLAKE3 multihash');
     return null;
   }
-  const lockPath = receipt.path ? absolute(receipt.path) : null;
+  const lockPath = receipt.path ? absolute(receipt.path, baseFolder) : null;
   if (!lockPath || !existsSync(lockPath)) {
     errors.push(`VISUAL_REPLICA pixel lock missing: ${lockPath ?? '(no path)'}`);
     return null;
@@ -287,9 +298,9 @@ function validateVisualPixelLock(contract, stage, errors) {
   const referenceById = new Map(references.map((reference) => [reference?.id, reference]));
 
   for (const reference of references) {
-    const sourceDimensions = validateMeasuredFile(reference?.source, `pixel lock reference ${reference?.id} source`, errors, { png: true });
-    const cropDimensions = validateMeasuredFile(reference?.crop, `pixel lock reference ${reference?.id} crop`, errors, { png: true });
-    validateMeasuredFile(reference?.annotated_proof, `pixel lock reference ${reference?.id} annotated_proof`, errors, { png: true });
+    const sourceDimensions = validateMeasuredFile(reference?.source, `pixel lock reference ${reference?.id} source`, errors, { png: true, baseFolder });
+    const cropDimensions = validateMeasuredFile(reference?.crop, `pixel lock reference ${reference?.id} crop`, errors, { png: true, baseFolder });
+    validateMeasuredFile(reference?.annotated_proof, `pixel lock reference ${reference?.id} annotated_proof`, errors, { png: true, baseFolder });
     const crop = reference?.crop;
     if (!finiteNonNegative(crop?.source_x_px) || !finiteNonNegative(crop?.source_y_px)) {
       errors.push(`pixel lock reference ${reference?.id} crop requires source_x_px and source_y_px`);
@@ -350,7 +361,7 @@ function validateVisualPixelLock(contract, stage, errors) {
       validateBounds(mapping?.reference_bounds, `element mapping ${mapping?.id ?? '(missing id)'} reference_bounds`, errors, reference ? { width: reference.crop?.width, height: reference.crop?.height } : null);
     }
     if (stage === 'completion') {
-      const render = validateMeasuredFile(screen?.render_proof, `target screen ${screen?.id} render_proof`, errors, { png: true });
+      const render = validateMeasuredFile(screen?.render_proof, `target screen ${screen?.id} render_proof`, errors, { png: true, baseFolder });
       if (render && (render.width !== screen.replica_dimensions?.width || render.height !== screen.replica_dimensions?.height)) {
         errors.push(`target screen ${screen.id} render_proof must match replica_dimensions`);
       }
@@ -362,7 +373,7 @@ function validateVisualPixelLock(contract, stage, errors) {
           multihash: comparison.pixel_diff_multihash,
           width: screen.replica_dimensions?.width,
           height: screen.replica_dimensions?.height,
-        }, `target screen ${screen?.id} pixel diff`, errors, { png: true });
+        }, `target screen ${screen?.id} pixel diff`, errors, { png: true, baseFolder });
         if (comparison.method !== 'mean-absolute-rgba-byte-difference') errors.push(`target screen ${screen?.id} comparison method must be mean-absolute-rgba-byte-difference`);
         if (!finiteNonNegative(comparison.difference_ratio) || !finiteNonNegative(comparison.maximum_difference_ratio) || comparison.maximum_difference_ratio > 0.03) {
           errors.push(`target screen ${screen?.id} comparison requires ratios and maximum_difference_ratio <= 0.03`);
@@ -371,7 +382,7 @@ function validateVisualPixelLock(contract, stage, errors) {
         }
         if (reference?.crop?.path && screen?.render_proof?.path) {
           try {
-            const actualDifferenceRatio = calculateRgbaDifference(absolute(reference.crop.path), absolute(screen.render_proof.path));
+            const actualDifferenceRatio = calculateRgbaDifference(absolute(reference.crop.path, baseFolder), absolute(screen.render_proof.path, baseFolder));
             if (Math.abs(actualDifferenceRatio - comparison.difference_ratio) > 0.000001) {
               errors.push(`target screen ${screen.id} declared difference_ratio ${comparison.difference_ratio} does not match measured ${actualDifferenceRatio}`);
             }
@@ -593,10 +604,10 @@ function checkNoPriorOwner(contract, options, errors, deferred) {
 }
 
 // The reader of every target byte the validator judges: options.readers (read-from-repositories.mjs) when given, so a
-// commit gate reads the staged or committed bytes, else the file on disk relative to the current folder.
+// commit gate reads the staged or committed bytes, else the file on disk relative to the caller's base folder.
 function readTargetBytes(path, options) {
   if (options.readers?.readTarget) return options.readers.readTarget(path);
-  const file = absolute(path);
+  const file = absolute(path, options.baseFolder);
   return existsSync(file) ? readFileSync(file) : null;
 }
 
@@ -607,7 +618,7 @@ function readContractEvidence(contract, options) {
   contract = contract && typeof contract === 'object' && !Array.isArray(contract) ? contract : {};
   const stage = options.stage ?? 'completion';
   if (!['pre-edit', 'completion'].includes(stage)) errors.push(`invalid stage ${stage}`);
-  const targetNeedle = options.target ? (options.readers ? options.target : absolute(options.target)) : null;
+  const targetNeedle = options.target ? (options.readers ? options.target : absolute(options.target, options.baseFolder)) : null;
   const required = ['schema', 'id', 'status', 'directive', 'mode', 'sources', 'targets', 'preserve', 'allowed_deltas', 'banned_substitutions', 'baseline', 'proof'];
   for (const key of required) if (!(key in (contract ?? {}))) errors.push(`missing ${key}`);
   if (contract?.schema !== CURRENT_SCHEMA) errors.push('unsupported schema');
@@ -617,7 +628,7 @@ function readContractEvidence(contract, options) {
   if (options.modes && !options.modes.includes(contract?.mode)) errors.push(`mode ${contract?.mode} is not one this repository accepts (${options.modes.join(', ')})`);
   if (!BLAKE3_MULTIHASH.test(contract?.directive?.message_multihash ?? '')) errors.push('directive requires a valid BLAKE3 message_multihash');
   if (!String(contract?.directive?.quote ?? '').trim()) errors.push('directive.quote is required');
-  if (SOURCE_FIRST_WORDS.test(String(contract?.directive?.quote ?? '')) && contract?.mode !== 'SOURCE_FIRST_PORT') {
+  if (sourceFirstDirectiveRequested(contract?.directive?.quote) && contract?.mode !== 'SOURCE_FIRST_PORT') {
     errors.push('literal copy/port/exact-same directive requires SOURCE_FIRST_PORT');
   }
   const noPriorOwner = contract?.mode === 'NO_PRIOR_OWNER';
@@ -625,7 +636,7 @@ function readContractEvidence(contract, options) {
   if (!Array.isArray(contract?.targets) || contract.targets.length === 0) errors.push('targets must be non-empty');
   const sources = Array.isArray(contract?.sources) ? contract.sources : [];
   const targets = Array.isArray(contract?.targets) ? contract.targets : [];
-  const ownsTarget = (row) => (options.readers ? row?.path === targetNeedle : absolute(row?.path ?? '') === targetNeedle);
+  const ownsTarget = (row) => (options.readers ? row?.path === targetNeedle : absolute(row?.path ?? '', options.baseFolder) === targetNeedle);
   if (targetNeedle && !targets.some(ownsTarget)) errors.push(`contract does not own target ${targetNeedle}`);
 
   const source = sources[0];
@@ -697,7 +708,7 @@ function readContractEvidence(contract, options) {
     } else if (options.requireRepositorySources) {
       errors.push(`source ${one?.path ?? '(no path)'} must be named by repository, commit and path, so every checkout reads the same bytes`);
     } else {
-      const sourcePath = one?.path ? absolute(one.path) : null;
+      const sourcePath = one?.path ? absolute(one.path, options.baseFolder) : null;
       if (sourcePath && existsSync(sourcePath)) {
         const bytes = readFileSync(sourcePath);
         sourceTexts.push(bytes.toString('utf8'));
@@ -736,7 +747,9 @@ function readContractEvidence(contract, options) {
     sourceTexts, sourceChecks, fullSourceBaseline, copied };
 }
 
-/** Pinned source bytes and declared copy identities, without claiming that a copy completed or a port is admitted. */
+/** Pinned source bytes and declared copy identities, without claiming that a copy completed or a port is admitted.
+ * options.baseFolder resolves local relative paths; omitted, the existing work-folder/current-directory default remains.
+ * Repository readers keep their own source and target resolution. */
 export function validateReferenceAdaptationEvidence(contract, options = {}) {
   const evidence = readContractEvidence(contract, { ...options, requireRepositorySources: true });
   if (evidence.noPriorOwner) evidence.errors.push('NO_PRIOR_OWNER requires fresh searches outside immutable contract evidence');
@@ -748,6 +761,8 @@ export function validateReferenceAdaptationEvidence(contract, options = {}) {
   };
 }
 
+/** Validate the original contract without rewriting its declared paths. options.baseFolder resolves local relative
+ * source, target and measured-evidence paths. Omitted, the existing work-folder/current-directory default remains. */
 export function validateReferenceAdaptationContract(contract, options = {}) {
   const evidence = readContractEvidence(contract, options);
   const { errors, deferred, stage, noPriorOwner, sources, targets, source, target,
@@ -776,7 +791,7 @@ export function validateReferenceAdaptationContract(contract, options = {}) {
       // independently constrained feature scope supplies retained mechanisms.
       if (!activeScope || activeScope.has(one.path)) targetTexts.push(bytes.toString('utf8'));
       if (one === target) targetBytes = bytes;
-    } else if ((options.readers || stage === 'completion' || separateBaseline || activeScope) && one?.path) errors.push(`target missing: ${options.readers ? one.path : absolute(one.path)}`);
+    } else if ((options.readers || stage === 'completion' || separateBaseline || activeScope) && one?.path) errors.push(`target missing: ${options.readers ? one.path : absolute(one.path, options.baseFolder)}`);
   }
 
 
@@ -852,7 +867,7 @@ export function validateReferenceAdaptationContract(contract, options = {}) {
   }
   let visualMeasurements = null;
   if (contract?.mode === 'VISUAL_REPLICA') {
-    visualMeasurements = validateVisualPixelLock(contract, stage, errors);
+    visualMeasurements = validateVisualPixelLock(contract, stage, errors, options);
   }
   const search = noPriorOwner ? checkNoPriorOwner(contract, options, errors, deferred) : null;
   if (stage === 'completion' && !(contract?.proof?.test_refs?.length > 0)) errors.push('completion requires test refs');
@@ -891,3 +906,4 @@ if (import.meta.url === `file://${realpathSync(process.argv[1])}`) {
     process.exitCode = 1;
   }
 }
+

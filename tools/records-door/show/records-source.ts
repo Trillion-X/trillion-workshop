@@ -47,7 +47,7 @@ export type RecordsReceipt = RecordsOutboxWrite & { readonly generation: number 
 export type RecordsOutbox = {
   /** Keep the write until the store accepts it, and send it again while the store is busy. */
   send(write: RecordsOutboxWrite): void;
-  /** Be told when the store accepts the next write under this key; null when writes are read only. */
+  /** Track the next matching path and body under this key (empty body matches any); null when writes are read only. */
   track(write: Pick<RecordsOutboxWrite, 'key' | 'path' | 'body' | 'compare'>): { accepted: Promise<void>; cancel: () => void } | null;
   isWaiting(key: string): boolean;
   isPendingVersion(key: string, after: string): boolean;
@@ -128,9 +128,43 @@ function applyBatch(held: Map<string, unknown>, body: RecordsWriteBody): Records
 type AcceptedListener = (writes: RecordsReceipt[], result: unknown) => void;
 
 /** The outbox over one batch applier: a send is applied in a later turn, and confirmed to the listeners when the applier
- *  answers; an applier that throws is refused to the refusal listeners with status 0 (a lost connection) and the write
+ *  answers; a failure reaches refusal listeners with its status (0 when unknown) and the write
  *  is no longer waiting. The memory and seeded sources apply to their own rows; a remote source applies over the wire. */
-function applierOutbox(apply: (body: RecordsWriteBody) => RecordsWriteReply | Promise<RecordsWriteReply>): RecordsOutbox {
+function orderedWrites(apply: WorkspaceRecordsSource['write']): Pick<WorkspaceRecordsSource, 'write' | 'outbox'> {
+  // Reserve all addresses synchronously, including for direct writes. A failed predecessor
+  // releases its place without turning the following write into a failure.
+  const tails = new Map<string, Promise<void>>();
+  function submit(body: RecordsWriteBody, key?: string) {
+    const resources = new Set(body.writes.map(row => 'label:' + row.address_label));
+    if (key !== undefined) resources.add('key:' + key);
+    const previous = new Set<Promise<void>>();
+    for (const resource of resources) {
+      const tail = tails.get(resource);
+      if (tail) previous.add(tail);
+    }
+    const ready = previous.size === 1 ? previous.values().next().value! : Promise.all(previous);
+    const result = ready.then(() => apply(body)).then(reply => {
+      const conflicts = reply?.conflicts === undefined ? [] : reply.conflicts;
+      const count = reply?.written ?? reply?.write_count;
+      if (!Array.isArray(conflicts) || !Number.isSafeInteger(count)
+          || count !== body.writes.length - conflicts.length
+          || (reply.write_count !== undefined && reply.write_count !== count)
+          || (reply.written !== undefined && reply.written !== count)
+          || (conflicts.length > 1 && new Set(conflicts.map(c => c?.address)).size !== conflicts.length)
+          || conflicts.some(c => !resources.has('label:' + c?.address) || typeof c?.address !== 'string')) {
+        throw new Error('The saved change could not be verified.');
+      }
+      return reply;
+    });
+    const release = () => {
+      for (const resource of resources) if (tails.get(resource) === tail) tails.delete(resource);
+    };
+    const tail = result.then(release, release);
+    for (const resource of resources) tails.set(resource, tail);
+    return result;
+  }
+  type Waiter = { path: string; body?: string; resolve: () => void; reject: (error: Error) => void };
+  const tracking = new Map<string, Set<Waiter>>();
   let latest = 0;
   const generations = new Map<string, number>();
   const onTheirWay = new Map<string, RecordsReceipt>();
@@ -140,31 +174,45 @@ function applierOutbox(apply: (body: RecordsWriteBody) => RecordsWriteReply | Pr
     acceptedListeners.add(listener);
     return () => { acceptedListeners.delete(listener); };
   };
-  return {
+  const outbox: RecordsOutbox = {
     send(write) {
-      latest += 1;
-      const receipt: RecordsReceipt = { ...write, generation: latest };
-      generations.set(write.key, latest);
-      onTheirWay.set(write.key, receipt);
-      queueMicrotask(() => {
-        Promise.resolve().then(() => apply(write.body as RecordsWriteBody)).then(result => {
-          if (onTheirWay.get(write.key) === receipt) onTheirWay.delete(write.key);
-          for (const listener of [...acceptedListeners]) listener([receipt], result);
-        }, () => {
-          if (onTheirWay.get(write.key) === receipt) onTheirWay.delete(write.key);
-          for (const listener of [...refusedListeners]) listener([receipt], 0);
-        });
+      const receipt: RecordsReceipt = { ...JSON.parse(JSON.stringify(write)), generation: ++latest };
+      const { key, path, body } = receipt;
+      const waiters = tracking.get(key);
+      const waiter = waiters && [...waiters].find(w => w.path === path &&
+        (w.body === undefined || w.body === JSON.stringify(body)));
+      const result = submit(body as RecordsWriteBody, key);
+      if (waiter) waiters?.delete(waiter);
+      if (!waiters?.size) tracking.delete(key);
+      generations.set(key, receipt.generation);
+      onTheirWay.set(key, receipt);
+      const finish = () => { if (onTheirWay.get(key) === receipt) onTheirWay.delete(key); };
+      void result.then(reply => {
+        finish();
+        if (reply.conflicts?.length) waiter?.reject(new Error('The saved change conflicted and was not accepted.'));
+        else waiter?.resolve();
+        // The engine also consumes valid partial replies to reconcile each conflict.
+        for (const listener of [...acceptedListeners]) listener([receipt], reply);
+      }, error => {
+        finish();
+        waiter?.reject(error instanceof Error ? error : new Error('The saved change was refused.'));
+        const status = Number.isInteger(error?.status) ? error.status : 0;
+        for (const listener of [...refusedListeners]) listener([receipt], status);
       });
     },
     track(write) {
-      let resolveAccepted: () => void = () => {};
-      const accepted = new Promise<void>(resolve => { resolveAccepted = resolve; });
-      const stop = onAccepted(writes => {
-        if (!writes.some(one => one.key === write.key)) return;
-        stop();
-        resolveAccepted();
+      const waiters = tracking.get(write.key) ?? new Set<Waiter>();
+      let waiter!: Waiter;
+      const accepted = new Promise<void>((resolve, reject) => {
+        waiter = { path: write.path, body: Object.keys(write.body).length ? JSON.stringify(write.body) : undefined, resolve, reject };
       });
-      return { accepted, cancel: stop };
+      waiters.add(waiter);
+      tracking.set(write.key, waiters);
+      return { accepted, cancel() {
+        waiters.delete(waiter);
+        if (!waiters.size && tracking.get(write.key) === waiters) tracking.delete(write.key);
+        waiter.resolve();
+      } };
     },
     isWaiting: key => onTheirWay.has(key),
     isPendingVersion: (key, after) => onTheirWay.get(key)?.compare?.after === after,
@@ -177,10 +225,7 @@ function applierOutbox(apply: (body: RecordsWriteBody) => RecordsWriteReply | Pr
     restore: async () => [],
     readOnly: () => false,
   };
-}
-
-function memoryOutbox(held: Map<string, unknown>): RecordsOutbox {
-  return applierOutbox(async body => applyBatch(held, body));
+  return { write: async body => submit(JSON.parse(JSON.stringify(body))), outbox };
 }
 
 /** Records held in this page's memory only: nothing is written anywhere else, and a reload starts empty. */
@@ -194,8 +239,7 @@ export function seededRecordsSource(rows: Record<string, unknown>): WorkspaceRec
   const held = new Map<string, unknown>(Object.entries(rows));
   return {
     read: async labels => ({ records: Object.fromEntries(labels.filter(label => held.has(label)).map(label => [label, held.get(label)])) }),
-    write: async body => applyBatch(held, body),
-    outbox: memoryOutbox(held),
+    ...orderedWrites(async body => applyBatch(held, body)),
   };
 }
 
@@ -205,7 +249,6 @@ export function seededRecordsSource(rows: Record<string, unknown>): WorkspaceRec
 export function remoteRecordsSource(transport: { read(labels: readonly string[], options?: { fresh?: boolean }): Promise<RecordsRead>; write(body: RecordsWriteBody): Promise<RecordsWriteReply> }): WorkspaceRecordsSource {
   return {
     read: (labels, options) => transport.read(labels, options),
-    write: body => transport.write(body),
-    outbox: applierOutbox(body => transport.write(body)),
+    ...orderedWrites(body => transport.write(body)),
   };
 }

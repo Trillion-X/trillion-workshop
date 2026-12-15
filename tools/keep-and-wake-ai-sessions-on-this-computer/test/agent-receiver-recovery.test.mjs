@@ -4,10 +4,11 @@ import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import test from 'node:test';
-import { deliverDue, signDelivery } from '../src/agent-delivery.mjs';
+import { deliverDue, RETRY_SECONDS, signDelivery } from '../src/agent-delivery.mjs';
+import { receiverInbox } from '../harness/receiver-inbox.mjs';
 
 // The Trillion address these tests talk to is the one the caller gives; no address is built in.
 process.env.TRILLION_ORIGIN ??= 'https://app.example.com';
@@ -89,13 +90,34 @@ test('a failed agent command stays unfinished and the signed event recovers afte
     assert.equal(requests.find(item => item.path === '/mcp/api/agents/publish')?.input.source_id, 'codex:proof-chat');
     first.child.kill();
     await new Promise(resolve => first.child.once('exit', resolve));
+    // A different event exhausted its local budget before the server saw a receipt.
+    const receipts = readdirSync(home, { recursive: true }).filter(path => path.endsWith('/' + event.event_id + '.json'));
+    assert.equal(receipts.length, 1);
+    const inbox = receiverInbox(dirname(join(home, receipts[0])), { retrySeconds: [] });
+    const exhausted = { ...event, event_id: 'ev_exhausted' };
+    inbox.accept(exhausted.event_id, exhausted);
+    inbox.begin(exhausted.event_id);
+    const before = inbox.failed(exhausted.event_id, 'offline');
     second = start('echo done');
     await second.until(line => line.did === 'finished' && line.handoff_id === 'h_recovery');
     assert.equal(finishCount, 1);
     await second.until(line => line.did === 'handled' && line.event_id === event.event_id);
-    const saved = JSON.parse(readFileSync(join(home, '.trillion', 'agent-receiver', 'proof-receiver', 'ev_recovery.json'), 'utf8'));
+    const saved = inbox.read(event.event_id);
     assert.equal(saved.event.subject_id, 'h_recovery');
     assert.equal(saved.state, 'done');
+    const resend = async payload => {
+      const [receipt] = await deliverDue({ store: {
+        dueDeliveries: () => [{ event_id: payload.event_id, agent_id: payload.to_agent, event: payload, attempts: RETRY_SECONDS.length }],
+        card: () => ({ delivery: { url: `http://127.0.0.1:${receiverPort}` } }), deliverySecret: () => secret,
+        putDelivery() {}, putCard() {},
+      }, send: (url, body, headers) => fetch(url, { method: 'POST', headers, body }) });
+      return [receipt.state, receipt.last_error];
+    };
+    assert.deepEqual(await resend(Object.fromEntries(Object.entries(event).reverse())), ['delivered', null]);
+    assert.deepEqual(await resend({ ...event, refs: { handoff_id: 'changed' } }), ['dead', 'The address answered 409.']);
+    assert.deepEqual(await resend(exhausted), ['dead', 'The address answered 503.']);
+    assert.deepEqual(inbox.read(exhausted.event_id), before);
+    assert.deepEqual(inbox.read(event.event_id), saved);
     assert.equal(finishCount, 1);
   } finally {
     first?.child.kill();

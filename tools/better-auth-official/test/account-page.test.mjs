@@ -14,7 +14,7 @@ const dir = new URL('../pages/', import.meta.url);
 const page = pageOf('/account');
 const html = String(page);
 const client = readFileSync(new URL('sign-in-client.mjs', dir), 'utf8');
-const bundle = readFileSync(new URL('assets/sign-in.js', dir), 'utf8');
+const bundle = readFileSync(new URL('assets/sign-in.min.js', dir), 'utf8');
 
 test('/account is a route that answers the shared page with its title and description', () => {
   const route = table.routes.find(({ path }) => path === '/account');
@@ -42,7 +42,7 @@ test('/account names the account\'s delete step: one button opens a confirm step
 
 test('the delete step is confirmed before anything is deleted, and calls Better Auth\'s delete-user', () => {
   assert.match(client, /function deleteStart\(\)/);
-  assert.match(client, /client\.deleteUser\(accountHasPassword \? \{ password: box\.value \} : \{\}\)/);
+  assert.match(client, /client\.deleteUser\(accountHasPassword \? \{ password: box\.value \} : \{\},/);
   assert.match(client, /if \(action === '\/account\/delete'\) return deleteAccount\(form\);/);
   assert.match(client, /SESSION_EXPIRED/, 'a sign-in too old to delete goes to sign-in and back');
   assert.match(client, /INVALID_PASSWORD/);
@@ -111,9 +111,26 @@ test('the Account controls render at matching sizes and preserve their actions',
       const deleteAccount = page.getByRole('button', { name: 'Delete my account' });
       assert.equal(await deleteAccount.getAttribute('data-button-face'), 'danger');
       await deleteAccount.click();
+      assert.equal(await page.locator('[data-step="confirm"] [data-delete-email]').textContent(), user.email);
+      await page.locator('#delete-email').fill('someone-else@example.test');
+      await page.getByRole('button', { name: 'Delete account', exact: true }).click();
+      await page.getByText('Type the email address shown above to confirm.').first().waitFor({ timeout: 4000 });
+      assert.equal(calls.length, 1);
       await page.getByRole('button', { name: 'Keep my account' }).click();
       assert.equal(await deleteAccount.isVisible(), true);
       assert.equal(calls.length, 1);
+      await deleteAccount.click();
+      assert.equal(await page.locator('#delete-email').inputValue(), '');
+      await page.locator('#delete-email').fill(user.email);
+      const sent = page.waitForRequest(request => request.url().endsWith('/delete-user'), { timeout: 5000 });
+      await page.getByRole('button', { name: 'Delete account', exact: true }).click();
+      assert.equal((await sent).headers()['x-confirmed-account'], user.id);
+      await page.route('https://example.test/api/auth/list-sessions', route => route.fulfill({ status: 403, json: {} }));
+      await page.goto('https://example.test/account');
+      await page.locator('[data-fill-list="sessions"] a').waitFor({ timeout: 5000 });
+      await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+      await page.waitForURL('https://example.test/sign-in', { timeout: 5000 });
+      assert.equal(calls.at(-1).path, '/api/auth/sign-out');
       await page.close();
     }
   } finally {

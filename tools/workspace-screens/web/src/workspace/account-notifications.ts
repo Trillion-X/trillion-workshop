@@ -13,7 +13,7 @@
 //   3. A mark names only the person's own notices by their numbers; any other id is refused before a statement runs.
 
 import type { PageAnswer } from '../../../../send-requests-to-an-engine/show/workspace/api';
-import type { RunStatement } from './sql-records';
+import type { RunStatement } from '../../../../records-door/show/workspace/sql-records';
 import notices from './account-notices.json' with { type: 'json' };
 
 const LIST = '/work/api/notifications', READ = '/work/api/notifications/read';

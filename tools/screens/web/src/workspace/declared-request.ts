@@ -18,7 +18,7 @@ import { runWorkshopTool, newRunKey } from '../../../../send-requests-to-an-engi
 import { isRunRequest, runFor, runInputFor } from './declared-run.mjs';
 
 /** Sends the request `name` that `requests` declares, with `input`, for a screen opened on `surfaceInput`. A `run`
- *  request (parts screens only) runs `declaringTool`, the tool the shell opened the screen of, with the surface input the
+ *  request (parts and mounted modules) runs `declaringTool`, the tool the shell opened the screen of, with the surface input the
  *  tool's input schema names under the call's own input (declared-run.mjs). */
 export function declaredCall(requests: Record<string, unknown> | undefined, surfaceInput: Record<string, unknown>, name: string, input: Record<string, unknown> = {}, declaringTool?: string): Promise<unknown> {
   const declarations = requests ?? {};

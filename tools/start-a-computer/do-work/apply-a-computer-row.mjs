@@ -53,7 +53,7 @@ import { isDeepStrictEqual, promisify } from 'node:util';
 import { createHash } from 'node:crypto';
 import { engineScopeForEdit, engineScopeSiteFile, prebuiltStore, readEngineScope, repositoryCache, ROW_ENGINE_SCOPE_PROTOCOL, ROW_ENGINE_PREBUILT_PROTOCOL } from './start-a-computer.mjs';
 import { withSlots } from './render-what-a-computer-runs.mjs';
-import { WORKSHOP_REPOSITORY } from './contained-source.mjs';
+import { WORKSHOP_REPOSITORY, gitEnvironment } from './contained-source.mjs';
 import { holdComputerRow } from './hold-a-computer-row.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -621,9 +621,21 @@ export async function keptWorkshopRepository(cache, repository = WORKSHOP_REPOSI
   return folder;
 }
 
-/** The archive of `commit` as tar bytes, from a bare copy under `cache` that holds only the commits asked for, each fetched once
+/** A mover already fetched main. Read that exact object without another fetch or the working tree.
+ *  Other callers use the bare copy under `cache` that holds only the commits asked for, each fetched once
  *  with its own files and no history (one Workshop commit is 22 thousand files, 230 MB). */
-export async function archiveOfCommit(cache, commit, repository = WORKSHOP_REPOSITORY) {
+export async function archiveOfCommit(cache, commit, repository = WORKSHOP_REPOSITORY, local) {
+  if (!COMMIT.test(commit)) throw refused('An archive needs a full commit id.');
+  if (local) {
+    const env = { ...gitEnvironment(), GIT_NO_LAZY_FETCH: '1', GIT_NO_REPLACE_OBJECTS: '1', GIT_ALLOW_PROTOCOL: '' };
+    const read = (args, options) => run('git', ['-C', local, ...args], { env, ...options });
+    const origin = await read(['remote', 'get-url', 'origin']);
+    if (origin.stdout.trim() !== repository) throw refused('The local archive origin differs from the Workshop source.');
+    const admitted = await read(['merge-base', '--is-ancestor', commit, 'refs/remotes/origin/main'])
+      .then(() => true, () => false);
+    if (!admitted) throw refused('The requested commit is missing or outside the local origin/main history.');
+    return (await read(['archive', '--format=tar', commit], { encoding: 'buffer', maxBuffer: 1 << 30 })).stdout;
+  }
   const folder = join(cache, `workshop-commits-${createHash('sha256').update(repository).digest('hex').slice(0, 24)}`);
   const git = (args, options) => run('git', ['-C', folder, ...args], options);
   if (!existsSync(folder)) {
@@ -695,9 +707,19 @@ export function sqlRowStore(sql) {
   return {
     async read(name) {
       // The tuple's inserting transaction identifies its version for the lifetime of this apply.
-      const [row] = objectsOf(await sql(`select name, address, os, arch, libc, what_this_is, runs::text as runs, xmin::text as version,
-        (select value::text from setting where name = 'site') as site from computer where name = $1`, [name]));
+      const span = 262144;
+      const [row] = objectsOf(await sql(`select name, address, os, arch, libc, what_this_is,
+        left(runs::text, $2) as runs, length(runs::text) as characters, xmin::text as version,
+        (select value::text from setting where name = 'site') as site from computer where name = $1`, [name, span]));
       if (!row) throw refused(`no computer row named ${name}`);
+      // Bound each reply on slow links. A concurrent edit invalidates the
+      // whole read, including when only the very last part changed.
+      for (let offset = span; offset < row.characters; offset += span) {
+        const [part] = objectsOf(await sql(`select substring(runs::text from $3::integer for $4::integer) as chunk
+          from computer where name = $1 and xmin::text = $2`, [name, row.version, offset + 1, span]));
+        if (!part || typeof part.chunk !== 'string') throw refused(`the ${name} row changed during the read`);
+        row.runs += part.chunk;
+      }
       readAs.set(name, [...valuesOf(row), row.version]);
       const computer = { _what: row.what_this_is, name: row.name, address: row.address, os: row.os, arch: row.arch, ...(row.libc ? { libc: row.libc } : {}), runs: JSON.parse(row.runs) };
       return { computer, siteSetting: row.site ?? null, rowVersion: row.version };
@@ -708,9 +730,11 @@ export function sqlRowStore(sql) {
       const [now] = objectsOf(await sql(`update computer set address = $2, os = $3, arch = $4, libc = $5, what_this_is = $6, runs = $7
         where name = $1 and address is not distinct from $8 and os is not distinct from $9 and arch is not distinct from $10
         and libc is not distinct from $11 and what_this_is is not distinct from $12 and runs::text = $13 and xmin::text = $14
-        returning address, os, arch, libc, what_this_is, runs::text as runs, xmin::text as version`, [name, ...next, ...was]));
+        returning address, os, arch, libc, what_this_is, runs::text = $7::json::text as runs_equal, xmin::text as version`, [name, ...next, ...was]));
       if (!now) throw new Error(`the ${name} row changed since it was read; read it again and redo the edit`);
-      const read_back_equal = isDeepStrictEqual(valuesOf(now), next);
+      // Compare the exact JSON text in Postgres. Returning a second copy of a
+      // multi-megabyte deployment over a slow connection can time out the write.
+      const read_back_equal = now.runs_equal === true && isDeepStrictEqual(valuesOf({ ...now, runs: next[5] }), next);
       if (read_back_equal) readAs.set(name, [...next, now.version]);
       return { read_back_equal };
     },
@@ -861,7 +885,7 @@ const realDeps = ({ store, targets, workshop, repository, connection }) => ({
   runFolder,
   async archive(commit, folder) {
     mkdirSync(folder, { recursive: true });
-    const tarball = await archiveOfCommit(repositoryCache(), commit);
+    const tarball = await archiveOfCommit(repositoryCache(), commit, WORKSHOP_REPOSITORY, targets.workshop_repository);
     await new Promise((done, fail) => {
       const tar = spawn('tar', ['-x', '-C', folder], { stdio: ['pipe', 'ignore', 'inherit'] });
       tar.on('error', fail).on('exit', code => (code === 0 ? done() : fail(new Error(`tar exited ${code}`))));

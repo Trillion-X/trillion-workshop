@@ -37,7 +37,7 @@
 import looks from '../../../keep-and-wake-ai-sessions-on-this-computer/src/workshop-looks.json' with { type: 'json' };
 import { personReportVerified } from '../../../keep-and-wake-ai-sessions-on-this-computer/src/check-uses.mjs';
 import firstAnswers from './workspace/first-answers.json' with { type: 'json' };
-import workspaceScreens, { SCREEN_TOOL_ROWS } from '../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
+import workspaceScreens, { catalogueSurfaces, SCREEN_TOOL_ROWS } from '../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
 import { passing } from './cut-off.mjs';
 import { takesFile, takesOf } from '../../../ui/show/file-field/takes-file.mjs';
 
@@ -221,55 +221,8 @@ export function thingActions(tools, { type = '', name = '', carries = [] } = {})
 }
 const NAMESPACE_FILE = 'namespace-file';
 
-export function toolSurfaces(tools) {
-  const defaults = looks.tool_surface_defaults;
-  const named = value => typeof value === 'string' && value.length > 0;
-  if (!defaults || !named(defaults.package_entry?.package_name) || !named(defaults.package_entry?.entry_name)
-    || !named(defaults.material_target) || !Array.isArray(defaults.placement_labels)
-    || !defaults.placement_labels.length || !defaults.placement_labels.every(named)) {
-    throw new TypeError('Tool screen mount DATA is missing or invalid.');
-  }
-  return (tools ?? []).filter(card => card?.tool_id && (card.next_call || (card.screen && typeof card.screen === 'object'))).map(card => replacing(card, {
-    id: card.tool_id,
-    surface_id: card.tool_id,
-    kind: 'placeable-surface',
-    label: card.screen?.label ?? titleOf(card).title,
-    icon: card.screen?.icon ?? looks.screen_icon,
-    package_entry: { ...defaults.package_entry },
-    surface_input: { tool_id: card.tool_id },
-    // Its own address, derived from its id, so a tab opened there carries the tool's own name.
-    route_paths: [`/use/${encodeURIComponent(String(card.tool_id).replace(/^tool:/, ''))}`],
-    placement_labels: [...defaults.placement_labels],
-    placement_order_key: `tool:${card.tool_id}`,
-    wrap_material: false,
-    // The shared screen list reads a row only when it names what it puts on screen.
-    material_target: defaults.material_target,
-    description: card.screen?.about ?? card.description ?? card.job ?? '',
-    // The words that asked for this screen (`screen.asked`), so the same words typed again pick it at once
-    // (src/instant-screens.mjs).
-    ...(Array.isArray(card.screen?.asked) && card.screen.asked.length ? { asked: card.screen.asked.filter(words => typeof words === 'string') } : {}),
-    // When the tool was first offered: a sidebar list may hold what is new by it (surfaces.json `list_rule_facts`).
-    ...(card.listed_on ? { listed_on: card.listed_on } : {}),
-    // A tool kept new until a date (its screen's `new_until`) stays in New until then (surfaces.json sidebar_row_facts).
-    ...(typeof card.screen?.new_until === 'string' ? { sidebar_new_until: card.screen.new_until } : {}),
-    // Which folder the tool sits in is its own screen's `group`: a sidebar list holds rows by it (surfaces.json `holds`).
-    source: { kind: 'tool', tool_id: card.tool_id, ...(typeof card.screen?.group === 'string' && card.screen.group ? { group: card.screen.group } : {}) },
-    actions: [],
-  }));
-}
-
-// A tool whose screen names `replaces` (the id of one of the workspace's own screens, src/workspace/screens.mjs) takes
-// that screen's id and place: its list, order, addresses and what opens it, with this tool's words and screen in it.
-const SHIPPED = new Map(workspaceScreens.surfaces.map(row => [row.id, row]));
-function replacing(card, row) {
-  const replaced = SHIPPED.get(card.screen?.replaces);
-  if (!replaced) return row;
-  // A screen that is the replaced screen itself (an app-entry naming its entry) keeps opening it straight away, with no
-  // Workshop read first, so it opens on every plan.
-  const same = card.screen.kind === 'app-entry' && card.screen.entry === replaced.package_entry?.entry_name;
-  const { label, icon, description, source, listed_on, sidebar_new_until, asked } = row;
-  const { package_entry, surface_input, material_target } = same ? replaced : row;
-  return { ...replaced, label, icon, package_entry, ...(surface_input ? { surface_input } : {}), material_target, description, source, ...(asked ? { asked } : {}), ...(listed_on ? { listed_on } : {}), ...(sidebar_new_until ? { sidebar_new_until } : {}), route_paths: [...new Set([...(replaced.route_paths ?? []), ...row.route_paths])] };
+export function toolSurfaces(tools, offered = workspaceScreens.surfaces) {
+  return catalogueSurfaces(tools, titleOf, offered);
 }
 
 export async function handleWorkWorkshop(request, { person, url, userId }) {

@@ -21,7 +21,10 @@ const ROOT = resolve(TOOL, '../..');
 const OUT = join(TOOL, 'pages');
 
 mkdirSync(OUT, { recursive: true });
-await build({ entryPoints: [join(TOOL, 'show/stages-view.tsx')], bundle: true, minify: true, format: 'iife', outfile: join(OUT, 'stages.js'),
+// The independent document needs only the stage mount. Its embedded counterpart
+// passes the same mount into the player without installing a browser global.
+await build({ stdin: { contents: "import {mount} from '../../see-what-is-being-worked-on/task-page/show/mount-task-page.tsx'; window.mountStages = mount;",
+  resolveDir: join(TOOL, 'show'), loader:'tsx' }, bundle: true, minify: true, format: 'iife', outfile: join(OUT, 'stages.js'),
   alias: { 'trillion-workshop': ROOT }, define: { 'process.env.NODE_ENV': '"production"' }, logLevel: 'warning' });
 
 const scratch = mkdtempSync(join(tmpdir(), 'stages-view-'));

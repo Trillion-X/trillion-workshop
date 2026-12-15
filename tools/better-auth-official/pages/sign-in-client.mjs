@@ -3,7 +3,7 @@
 // What the sign-in pages' forms and buttons do: each calls Better Auth through its official client (better-auth/client
 // with the passkey, email OTP and two-factor client plugins, as the docs show). The pages themselves are sections in this
 // folder; this script only reads their own forms (by action and hidden `way`), buttons (data-passkey, data-consent,
-// data-device) and steps (data-step), and the words it may show are words.json. Bundled to assets/sign-in.js
+// data-device) and steps (data-step), and the words it may show are words.json. Bundled to assets/sign-in.min.js
 // by `npm run build-pages`.
 import { createAuthClient } from 'better-auth/client';
 import { emailOTPClient, twoFactorClient } from 'better-auth/client/plugins';
@@ -427,6 +427,7 @@ async function disconnect(button) {
 // /account: the person's name, email and how they sign in, each with the page that changes it, and deleting the account. Deleting asks for the
 // password when the account has one; an account with none is deleted on a sign-in that is still recent (Better Auth's delete-user).
 let accountHasPassword = false;
+let displayedUser;
 const accountControl = (node, variant = 'secondary', size = 'md') => {
   node.className = buttonClass({ variant, size });
   node.dataset.buttonFace = variant;
@@ -532,6 +533,9 @@ async function accountPage() {
   if (!session) return;
   const [passkeys, accounts] = await Promise.all([client.passkey.listUserPasskeys(), client.listAccounts()]);
   const user = session.user;
+  displayedUser = user;
+  for (const node of document.querySelectorAll('[data-delete-email]')) node.textContent = user.email;
+  document.querySelector('[data-delete-start]').disabled = !user.id || !user.email || !!accounts.error;
   const linked = accounts.data ?? [];
   accountHasPassword = linked.some(account => account.providerId === 'credential');
   const others = linked.filter(account => account.providerId !== 'credential').map(account => humane(account.providerId));
@@ -552,6 +556,7 @@ async function accountPage() {
 // The confirm step: the password box only for an account that has a password, cleared each time it is opened.
 function deleteStart() {
   const form = document.querySelector('form[action="/account/delete"]');
+  form.reset();
   form.querySelector('[data-delete-password]').hidden = !accountHasPassword;
   form.querySelector('[name="password"]').value = '';
   show('confirm');
@@ -559,7 +564,12 @@ function deleteStart() {
 async function deleteAccount(form) {
   const box = form.querySelector('[name="password"]');
   if (accountHasPassword && !box.value) return fail(words.account_password_needed, undefined, box);
-  const { error } = await client.deleteUser(accountHasPassword ? { password: box.value } : {});
+  const confirmation = form.elements.namedItem('confirm_email');
+  if (!displayedUser?.id || confirmation.value.trim() !== displayedUser.email) return fail(words.account_email_mismatch, undefined, confirmation);
+  const { error } = await client.deleteUser(accountHasPassword ? { password: box.value } : {}, {
+    headers: { 'X-Confirmed-Account': encodeURIComponent(displayedUser.id) },
+  });
+  if (error?.code === 'ACCOUNT_CHANGED') return location.reload();
   if (error?.code === 'INVALID_PASSWORD') return fail(words.account_wrong_password, undefined, box);
   if (error?.code === 'SESSION_EXPIRED' || signedOut(error)) return toSignIn();
   if (error) return refusal(error);

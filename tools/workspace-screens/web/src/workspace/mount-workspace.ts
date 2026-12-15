@@ -82,7 +82,7 @@ export function newWorkspaceRoot(): HTMLDivElement {
 }
 
 /** Draws the whole workspace into `root` for the screens `offered` (offered-screens.ts, already started as records). */
-export function mountWorkspace(root: HTMLElement, offered: Row[], options: { catalogComplete?: boolean } = {}): Workspace {
+export function mountWorkspace(root: HTMLElement, offered: Row[], options: { catalogComplete?: boolean; awaitingAddress?: boolean } = {}): Workspace {
   // The catalog arrives in pages. A saved row never offered here is unknown until all sources answer; a row
   // withdrawn from an accepted offer is known unavailable at once. Top-level and nested panes hear the same state.
   const catalogStateAddressLabel = `${surfaces.address_label}::catalog-state`;
@@ -143,15 +143,16 @@ export function mountWorkspace(root: HTMLElement, offered: Row[], options: { cat
     const focus = mountFocusEditorInto(surfaces.sidebar_header_content_host, { nodeId: APP_FOCUS_NODE, operators: operators.default as never, store: scopeFocus, fields: [], words: focusWords.words, opens });
     void focusRead.then(chosen => focus.update(chosen), () => {});
   }, () => {});
+  const initialIds = options.awaitingAddress ? [] : startingScreenIds(surfaces.open_at_start, offered);
   const arrangementProps = {
     placeableSurfaceListAddressLabel: surfaces.address_label,
     surface_collections_scope: HOST_PACKAGE,
     surface_collections_graph: lists,
     persist_collection_edits: true,
-    visiblePlaceableSurfaceIds: { default: startingScreenIds(surfaces.open_at_start, offered) },
+    visiblePlaceableSurfaceIds: { default: initialIds },
     // The screens an empty pane opens (the first one this person is offered). A plain list: a { default } value is only
     // resolved with a when_browsing_surface rule, so the object would read as no screens.
-    empty_container_surface_ids: startingScreenIds(surfaces.open_at_start, offered),
+    empty_container_surface_ids: initialIds,
     surface_intent_destination_ref: `destination:${HOST_PACKAGE}`,
     // Unknown saved tabs wait for complete tool pages and conversations; explicitly withdrawn owners close at once.
     tabsOutsideCatalog: 'close',

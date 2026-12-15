@@ -36,7 +36,7 @@ export function screenAt(rows, pathname, search = '') {
     const split = address.indexOf('?');
     if (split < 0 || address.slice(0, split) !== path) return [];
     const required = [...new URLSearchParams(address.slice(split))];
-    return required.length && required.every(([field, value]) => query.get(field) === value)
+    return required.length && required.every(([field, value]) => query.getAll(field).length === 1 && query.get(field) === value)
       ? [{ row, specificity: required.length }] : [];
   })).sort((a, b) => b.specificity - a.specificity)[0];
   if (qualified) return { row: qualified.row, input: null };
@@ -75,29 +75,54 @@ export function screensOfQuery(rows, search) {
   });
 }
 
+// An omitted destination can open the default. An explicit blank, repeated or competing
+// destination cannot. Check the original entries before converting them to one value per key.
+function validDestination(row, query, input, onPath = false) {
+  const fields = row.route_exclusive_inputs;
+  if (fields === undefined) return true;
+  if (!Array.isArray(fields) || !fields.every(field => typeof field === 'string' && field)) return false;
+  const entries = [];
+  for (const [field, value] of query) {
+    const key = (onPath && row.route_query_on_path?.[field]) || row.route_query?.[field] || field;
+    if (fields.includes(key)) entries.push([key, value]);
+  }
+  input = { ...row.surface_input, ...input };
+  const selected = fields.filter(key => Object.hasOwn(input, key));
+  if (!selected.length) return entries.length === 0;
+  const key = selected[0], value = input[key];
+  return selected.length === 1 && typeof value === 'string' && value.trim().length > 0 &&
+    (!entries.length || (entries.length === 1 && entries[0][0] === key && entries[0][1] === value));
+}
+
 /** The path and its query ask for one copy of each screen. A query about the path's own screen selects that screen.
  *  The path's screen keeps the address's query as its input (`/connections?show_row=facebook-messenger` opens
  *  Connections narrowed to that row), except what its own row fixes (`screen`), whichever address opens it. */
 export function screensAtAddress(rows, pathname, search) {
+  // Match and read the same inputs whether the host supplies a complete address or split fields.
+  const split = pathname.indexOf('?');
+  if (!search && split >= 0) search = pathname.slice(split);
   const routed = screenAt(rows, pathname, search);
   const queried = screensOfQuery(rows, search);
-  if (!routed) return queried;
   const query = new URLSearchParams(search);
+  if (queried.some(({ row, input }) => row.id !== routed?.row.id && !validDestination(row, query, input))) return [];
+  if (!routed) return queried;
   const fixed = routed.row.surface_input ?? {};
   // A field some screen's `route_query` (or this path's `route_query_on_path`) names is read under its own input name, so it is not carried raw.
   const mapped = new Set([...rows.flatMap(row => Object.keys(row.route_query ?? {})), ...Object.keys(routed.row.route_query_on_path ?? {})]);
   const given = Object.fromEntries([...query].filter(([name]) => !(name in fixed) && !mapped.has(name)));
   const onOwnPath = Object.fromEntries(Object.entries(routed.row.route_query_on_path ?? {}).flatMap(([field, name]) => (query.get(field) ? [[name, query.get(field)]] : [])));
   const own = queried.find(asked => asked.row.id === routed.row.id);
+  const input = { ...given, ...(routed.input ?? {}), ...onOwnPath, ...(own?.input ?? {}) };
+  if (!validDestination(routed.row, query, input, true)) return [];
   return [
-    { row: routed.row, input: { ...given, ...(routed.input ?? {}), ...onOwnPath, ...(own?.input ?? {}) } },
+    { row: routed.row, input },
     ...queried.filter(asked => asked.row.id !== routed.row.id),
   ];
 }
 
 /** The screen the path of an address opens with all that address asks of it (screensAtAddress), or null when the path
  *  opens none; the one answer a link or a request to open an address in place reads. */
-export const screenOfAddress = (rows, pathname, search = '') => (screenAt(rows, pathname, search) ? screensAtAddress(rows, pathname, search)[0] : null);
+export const screenOfAddress = (rows, pathname, search = '') => (screenAt(rows, pathname, search) ? screensAtAddress(rows, pathname, search)[0] ?? null : null);
 
 /**
  * The one screen an address inside the workspace opens, with everything it opens on: the row's own input, what the

@@ -53,6 +53,7 @@
         "icon": "Search",
         "surface": {
           "id": "trillion.command-palette",
+          "page_address": "/pages/tool:find-anything-from-one-box/index.html",
           "surface_id": "trillion.command-palette",
           "kind": "placeable-surface",
           "sidebar_collection": "start",

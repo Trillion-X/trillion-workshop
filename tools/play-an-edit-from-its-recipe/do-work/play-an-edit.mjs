@@ -1259,6 +1259,11 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
         returning changed_at::text as revision, facts->'lines'->($2::int) as segment`,
           [id,String(index),JSON.stringify({text,color,label,pause_seconds:pause,delivery,parent:parent||null}),person,revision,line,parent]);
         json(response,saved.length ? 200 : 409,saved[0] ?? {error:'This script changed. Reload before editing.'});
+      } else if (url.pathname === '/access.json') {
+        // Reach this point only through the same admission as the player. A
+        // client binding never serves the owner's recording script.
+        if (!signedIn) { json(response, 401, { access_refs: [] }); return; }
+        json(response, 200, { access_refs: typeof clientAccess === 'undefined' || clientAccess ? ['video.review'] : ['video.review', 'video.prompt'] });
       } else if (url.pathname === '/home.json') {
         json(response, 200, { pieces: await readPieces() });
       } else if (url.pathname === '/home-events') {
@@ -1422,6 +1427,39 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const ref = args.get('ref') ?? 'main', cache = resolve(args.get('cache'));
     const feedbackDatabase = args.get('feedback-database') ?? null, personHeader = args.get('person-header') ?? null;
     if (feedbackDatabase !== null && !/^[a-z0-9_]+$/.test(feedbackDatabase)) refuse('--feedback-database is the held name of the database whose seeds table keeps the comments.');
+    // During a move each authority verifies its own subjects against its own keys.
+    // A matching email at another issuer never grants access.
+    const grantsPath = args.get('pass-grants');
+    let checkGrants = null;
+    if (args.has('pass-grants')) {
+      if (!grantsPath || ['pass-keys', 'pass-issuer', 'pass-audience', 'pass-admit', 'person-header', 'client-access'].some(key => args.has(key))) {
+        refuse('--pass-grants needs a file and cannot be combined with another access policy.');
+      }
+      const policy = JSON.parse(readFileSync(grantsPath, 'utf8'));
+      if (policy?.database !== database || !Array.isArray(policy.grants) || !policy.grants.length) refuse('Expected grants for the selected database.');
+      const exact = value => typeof value === 'string' && value.length && value === value.trim();
+      const seen = new Set();
+      const checks = policy.grants.map(({ issuer, audience, keys, subjects }) => {
+        if (![issuer, audience, keys].every(exact) || !issuer.startsWith('https://') || new URL(keys).origin !== new URL(issuer).origin ||
+            seen.has(issuer) || !Array.isArray(subjects) || !subjects.length || !subjects.every(exact)) {
+          refuse('Each issuer needs its own audience, public keys and subjects.');
+        }
+        seen.add(issuer);
+        const allowed = new Set(subjects);
+        const verify = passChecker({ keys, issuer, audience });
+        return async authorization => {
+          const user = await verify(authorization);
+          return user && allowed.has(user.subject) ? user : null;
+        };
+      });
+      checkGrants = async authorization => {
+        for (const check of checks) {
+          const user = await check(authorization);
+          if (user) return user;
+        }
+        return null;
+      };
+    }
     const passKeys = args.get('pass-keys') ?? null;
     if (passKeys !== null && !/^https:\/\/[^\s]+$/.test(passKeys)) refuse('--pass-keys is the https address of the sign-in\'s public key list (its /api/auth/jwks).');
     if (personHeader !== null && passKeys !== null) refuse('--person-header and --pass-keys are two ways to name the person; give one.');
@@ -1440,7 +1478,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     if (accessFile !== null && (!clientAccess || !passKeys || !args.get('pass-issuer') || !args.get('pass-audience'))) {
       refuse('--client-access needs a client/database/team JSON file and --pass-keys, --pass-issuer and --pass-audience.');
     }
-    const passCheck = passKeys === null ? null : passChecker({ keys: passKeys, issuer: args.get('pass-issuer') ?? null, audience: args.get('pass-audience') ?? null, admit: admitList, teamClaim: clientAccess?.team_claim ?? null });
+    const passCheck = checkGrants ?? (passKeys === null ? null : passChecker({ keys: passKeys, issuer: args.get('pass-issuer') ?? null, audience: args.get('pass-audience') ?? null, admit: admitList, teamClaim: clientAccess?.team_claim ?? null }));
     // --faces FILE: this computer's face map, {"<face file a recipe names>": "<open-licence face file drawn instead>"}, for faces
     // it may not hold (a Mac system face on a Linux server); each face drawn instead must be on this computer.
     const facesFile = args.get('faces') ?? null;

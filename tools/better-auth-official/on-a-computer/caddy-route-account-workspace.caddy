@@ -1,0 +1,22 @@
+	# A workspace host serves its own document and assets. The document reads
+	# the current session before mounting anything. Account data stays private.
+	@account_entry {
+		method GET HEAD
+		path /account /account/ /accounts /accounts/
+	}
+	redir @account_entry /?screen=account 302
+	handle / {
+		root * {workspace_root}
+		header Cache-Control "private, no-store"
+		header X-Frame-Options DENY
+		file_server
+	}
+	@workspace_assets path {workspace_assets}
+	handle @workspace_assets {
+		root * {workspace_root}
+		@versioned_module path_regexp versioned_module ^/modules/[A-Za-z0-9_.-]+-[A-Z0-9]{8}[.](js|css)$
+		header @versioned_module Cache-Control "private, max-age=31536000, immutable"
+		header ?Cache-Control no-cache
+		encode gzip zstd
+		file_server
+	}

@@ -125,19 +125,40 @@ export async function keepPassages(client, rows) {
 
 const handleOf = handle => String(handle ?? '').trim().replace(/^@/, '').replace(/^.*\/(?=[^/]+$)/, '').toLowerCase();
 
-/** A channel the library already holds is never given a second row. A video_channels row names a platform and a handle: it is kept on
- *  the row already there for that platform and handle (or channel_id), preferring the row that has a channel_id. Another row for the
- *  same channel is not deleted or changed in its counts: its extra says duplicate_of and the row it was merged onto. */
+const CHANNEL_ID = /^UC[\w-]{22}$/;
+/** The YouTube channel id a row names: its channel_id, else a handle that is itself a channel id (a creator file may name a channel by id). */
+const channelIdOf = row => row.channel_id || (CHANNEL_ID.test(String(row.handle ?? '').trim().replace(/^.*\/(?=[^/]+$)/, '')) ? String(row.handle).trim().replace(/^.*\//, '') : '');
+/** What a duplicate row holds that the row it is merged onto does not yet: carried over once, so the one row holds the whole channel. */
+const CARRIED = ['videos_known', 'transcripts', 'analysed_items', 'subscribed_by', 'library_folder', 'seen_in', 'channel_url'];
+const empty = value => value === null || value === undefined || value === '';
+
+/** A channel the library already holds is never given a second row. A video_channels row names a platform and a channel: it is kept on
+ *  the row already there for that platform and handle, channel id (also when the handle is the channel id) or, for an older row that
+ *  holds neither handle nor channel id, the same channel name, preferring the row that has a channel_id. Another row for the same
+ *  channel is not deleted: its extra says duplicate_of and the row it was merged onto, and what it held that the one row lacks
+ *  (counts, folder, link) is carried onto that row. */
 export async function onTheChannelsAlreadyHeld(client, schema, rows) {
   const out = [];
   for (const row of rows) {
+    const channelId = channelIdOf(row);
+    const handleIsId = channelId !== '' && !row.channel_id && handleOf(row.handle) === channelId.toLowerCase();
     const held = (await client.query(
-      `select id, channel_id, extra from ${schema}.video_channels where platform = $1
-         and (lower(regexp_replace(coalesce(handle, ''), '^@|^.*/', '')) = $2 or ($3::text <> '' and channel_id = $3)) order by id`,
-      [row.platform, handleOf(row.handle), row.channel_id ?? ''])).rows;
-    if (!held.length) { out.push(row); continue; }
-    const canonical = held.find(h => h.id === row.id) ?? held.find(h => h.channel_id) ?? held[0];
-    out.push({ ...row, id: canonical.id });
+      `select to_jsonb(v) as j from ${schema}.video_channels v where platform = $1
+         and (($2::text <> '' and lower(regexp_replace(coalesce(handle, ''), '^@|^.*/', '')) = $2)
+           or ($3::text <> '' and (channel_id = $3 or handle = $3))
+           or ($4::text <> '' and coalesce(handle, '') = '' and coalesce(channel_id, '') = '' and lower(btrim(coalesce(channel, ''))) = $4))
+         order by id`,
+      [row.platform, handleOf(row.handle), channelId, String(row.channel ?? '').trim().toLowerCase()])).rows.map(r => r.j);
+    if (!held.length) { out.push(handleIsId ? { ...row, channel_id: channelId } : row); continue; }
+    // The row that holds a real handle and a channel id is the channel's row; a row a pull made from a channel id alone is not.
+    const real = h => !empty(h.channel_id) && /^@/.test(h.handle ?? '');
+    const canonical = held.find(h => h.id === row.id && real(h)) ?? held.find(real) ?? held.find(h => h.id === row.id) ?? held.find(h => h.channel_id) ?? held[0];
+    const merged = { ...row, id: canonical.id };
+    if (handleIsId) { delete merged.handle; merged.channel_id = canonical.channel_id || channelId; }
+    for (const other of held.filter(h => h.id !== canonical.id)) {
+      for (const column of CARRIED) if (empty(canonical[column]) && empty(merged[column]) && !empty(other[column])) merged[column] = other[column];
+    }
+    out.push(merged);
     for (const other of held.filter(h => h.id !== canonical.id)) {
       let extra = {};
       try { extra = JSON.parse(other.extra ?? '{}') ?? {}; } catch { extra = { earlier_extra: other.extra }; }

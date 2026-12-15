@@ -7,11 +7,69 @@
 //   catalogue tools, so the account's door does not describe it. A page given none (the Mac release's page, whose
 //   screen rows come with it) finds none here.
 
+import { declaredSurfaceOffered } from '../../../../ui/show/placeable-surface-intent/placeable-surface-record.ts';
+
 export type OfferedRow = { id: string; label?: string; description?: string; job?: string; screen?: { kind: string } & Record<string, unknown> };
 
-let given: OfferedRow[] = [];
+type ModuleLoader = () => Promise<any>;
+// Only installed owner declarations may name a grant source. A source can
+// report its own rows, never a different owner's access or an audience.
+export async function readOfferedAccess(rows: OfferedRow[], read: typeof fetch = fetch) {
+  const sources = new Map<string, Set<string>>();
+  for (const row of rows) {
+    const surface = row.screen?.surface as Record<string, unknown> | undefined;
+    const path = surface?.access_source;
+    const ref = surface?.required_access_ref;
+    if (typeof path !== 'string' || !/^\/[a-zA-Z0-9_.-]+(?:\/[a-zA-Z0-9_.-]+)*$/.test(path)
+      || path.split('/').some(part => part === '.' || part === '..')
+      || typeof ref !== 'string' || !ref || ref.startsWith('audience:')) continue;
+    if (!sources.has(path)) sources.set(path, new Set());
+    sources.get(path)!.add(ref);
+  }
+  const access = await Promise.all([...sources].map(async ([path, allowed]) => {
+    const response = await read(path, {mode:'same-origin', cache:'no-store', redirect:'error', signal:AbortSignal.timeout(8000)});
+    if ([401,403,404].includes(response.status)) return [];
+    if (!response.ok) throw Error('Screen access could not load.');
+    const answer = await response.json();
+    if (!Array.isArray(answer?.access_refs)) throw Error('Invalid screen access response.');
+    return answer.access_refs.filter((ref: unknown) => typeof ref === 'string' && allowed.has(ref)) as string[];
+  }));
+  return {access_refs:[...new Set(access.flat())]};
+}
+
+let access: readonly string[] | undefined;
+let excluded = new Set<string>();
+export function allowsDescriptor(row: OfferedRow): boolean {
+  if (excluded.has(row.id)) return false;
+  const surface = row.screen?.surface;
+  return access === undefined || surface === undefined || (!!surface && typeof surface === 'object' &&
+    declaredSurfaceOffered(surface as Record<string, unknown>, access));
+}
+let given = new Map<string, OfferedRow>();
+let code = new Map<OfferedRow, ModuleLoader>();
 
 /** The rows the page offers; mounted once at its entry. */
-export function setOfferedRows(rows: OfferedRow[]): void { given = rows; }
+export function setOfferedRows(rows: OfferedRow[], modules: Record<string, ModuleLoader> = {}, held?: readonly string[]): void {
+  const next = new Map<string, OfferedRow>();
+  const loaders = new Map<OfferedRow, ModuleLoader>();
+  for (const row of rows) {
+    if (next.has(row.id)) throw Error('Duplicate screen offer ' + row.id);
+    next.set(row.id, row);
+    if (Object.hasOwn(modules, row.id)) loaders.set(row, modules[row.id]);
+  }
+  access = held;
+  excluded = new Set();
+  for (const row of rows) {
+    if (allowsDescriptor(row)) continue;
+    excluded.add(row.id);
+    next.delete(row.id);
+    loaders.delete(row);
+  }
+  given = next;
+  code = loaders;
+}
 
-export function offeredRow(id: string): OfferedRow | undefined { return given.find(row => row.id === id); }
+/** Only the exact supplied row can request the module it shipped with. */
+export const offeredModule = (row: OfferedRow) => code.get(row);
+
+export function offeredRow(id: string): OfferedRow | undefined { return given.get(id); }

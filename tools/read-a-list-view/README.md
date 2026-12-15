@@ -71,7 +71,7 @@ Nothing is kept outside the rows. A row made from a file holds that file's ident
 | The folder's text and the list's text are the same | Nothing, except writing changed file facts (size, times) to the list. A frontmatter value only the list changed goes into the file. |
 | The file is still the one the row was made from, and the list's text differs | The list changed: the file is written with the list's text, then its rows are written again. |
 | The list's text is still the file the row was made from, and the file differs | The file changed: its rows are written to the list. |
-| Both changed | The later change wins: the file's modified time against the row's newest version time (`history_method`). The other side's text is written as a version of the row first, so it stays in the row's history. Without times, both are kept as they are and the answer names the document. |
+| Both changed | A newer file updates the list with a checked write that retains the previous list version. For a newer list edit, keep the returned `kept-apart` records and include them in `stored.records` on the next refresh. The file stays untouched until every part is read back through these records. Two versions shows the competing edits. Missing or invalid times leave both in place. |
 | Only rows, and their text is the file they were made from | The file was removed: the rows are removed. |
 | Only rows the list wrote or changed | The file is made. |
 | Only a file | A new file: its rows are written. If the row's newest version is a removal of this same file's text, the list removed it, and the file is removed. |

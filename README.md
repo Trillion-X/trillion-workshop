@@ -31,7 +31,7 @@ Each tool is one folder: its code, the rows that tell Trillion what it does and 
 ## The tools
 
 <!-- tool-catalogue:start -->
-Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `node test-helpers/write-tool-catalogue.mjs`; do not edit it by hand. 1241 tools in 427 folders. A tool's job, inputs, outputs and sample run are in its row. `test/tool-catalogue-is-current.test.mjs` fails when this table is stale.
+Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `node test-helpers/write-tool-catalogue.mjs`; do not edit it by hand. 1242 tools in 427 folders. A tool's job, inputs, outputs and sample run are in its row. `test/tool-catalogue-is-current.test.mjs` fails when this table is stale.
 
 | Folder | Tools |
 |---|---|
@@ -154,7 +154,7 @@ Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `no
 | `field-values` | `tool:plan-a-column-fill`, `tool:set-fields-by-rules`, `tool:settle-field-values` |
 | `file-spoken-moments-into-topic-buckets` | `tool:file-spoken-moments-into-topic-buckets` |
 | `fill-a-list-from-a-feed` | `tool:fill-a-list-from-a-feed` |
-| `fill-a-template-without-changing-its-words` | `tool:check-words-against-a-word-template`, `tool:fill-a-word-template`, `tool:make-a-word-template`, `tool:make-spoken-line-candidates-one-slot-at-a-time`, `tool:re-time-events-tied-to-words`, `tool:write-a-word-template-from-the-words-i-keep-and-the-slots` |
+| `fill-a-template-without-changing-its-words` | `tool:check-a-script-keeps-its-word-template`, `tool:check-words-against-a-word-template`, `tool:fill-a-word-template`, `tool:make-a-word-template`, `tool:make-spoken-line-candidates-one-slot-at-a-time`, `tool:re-time-events-tied-to-words`, `tool:write-a-word-template-from-the-words-i-keep-and-the-slots` |
 | `find-a-spoken-passage-in-word-times` | `tool:find-a-spoken-passage-in-word-times` |
 | `find-files-in-an-index` | `tool:find-files-in-an-index` |
 | `find-media-for-a-description` | `tool:find-media-for-a-description` |

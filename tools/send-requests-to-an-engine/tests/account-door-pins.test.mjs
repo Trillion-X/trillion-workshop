@@ -93,6 +93,7 @@ test('a page served at a door sends no pass of its own, with its cookie, and doe
   const answer = await answerAtTheFrontDoor(`${ORIGIN}/work/api/door/tools:run`, { method: 'POST', body: '{"tool":"tool:x","input":{}}' });
   assert.equal(sent.length, 1, 'one call: nothing is held here to drop and renew');
   assert.equal('authorization' in sent[0].headers, false);
+  assert.equal(sent[0].headers['x-account-page'], '1');
   assert.equal(sent[0].credentials, 'same-origin');
   assert.equal(answer.status, 401);
 });
