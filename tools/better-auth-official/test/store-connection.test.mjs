@@ -40,7 +40,7 @@ test('another store is a settings change: the server signs a person up into a no
   const store = { ...settings.store, module: 'node:sqlite', export: 'DatabaseSync', arguments: ['{connection}'], close: 'close', migration_lock: null };
   const given = {
     ...settings, store, port, internal: { ...settings.internal, port: internal }, email: sender.email,
-    base_url: `http://localhost:${home}`, issuer: `http://localhost:${home}`, audience: `http://localhost:${home}`, trusted_origins: [`http://localhost:${home}`],
+    base_url: `http://localhost:${home}`, issuer: `http://localhost:${home}`, audience: `http://localhost:${home}`, trusted_origins: [`http://localhost:${home}`, 'https://product.example.test'],
     email_password: { require_verification: false }, disabled_paths: [], rate_limit: { enabled: false },
   };
   writeFileSync(join(dir, 'settings.json'), JSON.stringify(given));
@@ -74,6 +74,28 @@ test('another store is a settings change: the server signs a person up into a no
     assert.equal(back.status, 302);
     assert.match(back.headers.get('location'), /^\/sign-in\?/);
     assert.equal(await (await visit(given.base_path + '/get-session?disableCookieCache=true')).json(), null);
+    // The same person returns on a declared product hostname. No second
+    // account store is involved, including when JS has yet to load.
+    const product = given.trusted_origins[1];
+    const login = await fetch(new URL(given.base_path + '/sign-in/email', browser), {
+      method:'POST', headers:{origin:product,'content-type':'application/json'},
+      body:JSON.stringify({email:'person@example.com',password:'a-long-enough-password-1'}),
+    });
+    assert.equal(login.status,200);
+    const productCookie = login.headers.getSetCookie().map(value=>value.split(';')[0]).join('; ');
+    const session = async () => (await fetch(new URL(given.base_path + '/get-session?disableCookieCache=true',browser),
+      {headers:{cookie:productCookie}})).json();
+    assert.equal((await session()).user.email,'person@example.com');
+    const {request} = await import('node:http');
+    const signOut = host => new Promise((resolve,reject)=>{
+      request(new URL('/sign-out',browser), {method:'POST',headers:{host,origin:product,cookie:productCookie}}, response=>{
+        response.resume();
+        resolve(response.statusCode);
+      }).on('error',reject).end();
+    });
+    assert.equal(await signOut('other.example.test'),403);
+    assert.equal(await signOut(new URL(product).host),303);
+    assert.equal(await session(),null);
     const db = new DatabaseSync(file, { readOnly: true });
     try { assert.deepEqual(db.prepare('select email from "user"').all().map(row => row.email), ['person@example.com']); } finally { db.close(); }
   } finally {

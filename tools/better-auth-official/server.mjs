@@ -41,7 +41,10 @@ const server = createServer(async (request, response) => {
   // The browser can submit before the client has loaded, including on a stale tab.
   if (request.method === 'POST' && new URL(url, settings.base_url).pathname === '/sign-out') {
     const headers = { 'cache-control': 'no-store' };
-    if (request.headers.origin !== new URL(settings.base_url).origin) {
+    const origin = request.headers.origin;
+    const home = new URL(settings.base_url).origin;
+    if (!origin || (origin !== home && !(settings.trusted_origins.includes(origin)
+        && origin === 'https://' + request.headers.host))) {
       return response.writeHead(403, headers).end();
     }
     try {

@@ -119,6 +119,26 @@ const SITE_FILE = name => {
 // The names come from the row alone; a name it does not list keeps the one socket programs_root/<name>/http.sock.
 const SITE_SOCKETS = readFileSync(new URL('./routes/site-sockets.fragment', import.meta.url), 'utf8').trimEnd();
 const HOST_NAME = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
+// A product edge terminates its own TLS and connects using the door's TLS
+// name. Keep the public Host intact for same-origin checks. An expression
+// avoids enrolling the edge's names in this computer's certificate manager.
+function otherHosts(site) {
+  const names = site.proxied_hosts;
+  if (names === undefined) return REFUSE_OTHER_HOSTS;
+  if (site.site_file !== 'single-name-front-door' || !Array.isArray(names)
+      || names.some(name => typeof name !== 'string' || !HOST_NAME.test(name) || name === site.door_host)
+      || new Set(names).size !== names.length) throw new Error('caddy.proxied_hosts needs distinct public host names');
+  if (!names.length) return REFUSE_OTHER_HOSTS;
+  return `https:// {
+	@proxied expression \`{http.request.host} in ${JSON.stringify(names)}\`
+	handle @proxied {
+		import front_door_routes
+	}
+	handle {
+		respond 421
+	}
+}`;
+}
 const siteSockets = site => Object.entries(site.site_sockets ?? {}).map(([name, sockets], at) => {
   const where = `caddy.site_sockets ${name}`;
   if (!HOST_NAME.test(name)) throw new Error(`${where}: a name is a host name in small letters`);
@@ -245,7 +265,7 @@ const wholeFile = (site, texts) => {
   const isRoutes = key => key === 'routes' || key.endsWith('_routes');
   const lines = Object.fromEntries(Object.entries(LINE_FIELDS).map(([key, make]) => [key, make(site)]));
   const text = SITE_FILE(site.site_file).replace(/^\{\{([a-z_]+)\}\}\n/gm, (line, key) => (isRoutes(key) && !routes(key)) || lines[key] === '' ? '' : line);
-  return fillFields(text, site, where, key => (isRoutes(key) ? routes(key) : key === 'refuse_other_hosts' ? REFUSE_OTHER_HOSTS : lines[key]));
+  return fillFields(text, site, where, key => (isRoutes(key) ? routes(key) : key === 'refuse_other_hosts' ? otherHosts(site) : lines[key]));
 };
 
 /** The Caddy unit as the computer runs it: its `files` are the site file (checked by the site's Caddy, `binary`, and applied by
