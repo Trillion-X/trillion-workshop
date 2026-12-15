@@ -427,3 +427,117 @@ test('a call that runs another method is not looked up, and the runner names no 
   assert.deepEqual(named, [], 'the runner names no tool folder');
   assert.deepEqual(source.match(/\btool:[a-z][\w-]*/g)?.filter(word => word !== 'tool:page') ?? [], [], 'the runner names no tool id');
 });
+
+test('a result arriving before its input waits for the operation before reading a saved screen', async () => {
+  const browser = await launchChromium();
+  try {
+    const one = await app(browser, words, ({ arguments: { input } }) => ({
+      structuredContent: { rows: input.params[0] === callArgs.method ? [{ code: '<p id="late">Restored</p>', made_by: 'ai:chat' }] : [] },
+    }));
+    await one.say('ui/notifications/tool-result', result);
+    await one.say('ui/notifications/tool-input', { arguments: callArgs });
+    await one.frame().waitForSelector('#late', { timeout: 2500 });
+    assert.deepEqual((await one.calls()).map(c => c.arguments.input.params), [[callArgs.method]]);
+  } finally { await browser.close(); }
+});
+
+test('a partial screen is never kept even when the result arrives before the final input', async () => {
+  const browser = await launchChromium();
+  try {
+    const one = await app(browser, { ...words, keep: { method: 'tools:run', input: { params: ['{for_operation}', '{code}'] } } });
+    await one.say('ui/notifications/tool-input-partial', { arguments: { ...callArgs, screen: '<p>' } });
+    await one.say('ui/notifications/tool-result', result);
+    const complete = '<p id="final">Complete</p>';
+    await one.say('ui/notifications/tool-input', { arguments: { ...callArgs, screen: complete } });
+    await one.frame().waitForSelector('#final', { timeout: 2500 });
+    assert.deepEqual((await one.calls()).map(c => c.arguments.input.params), [[callArgs.method, complete]]);
+  } finally { await browser.close(); }
+});
+
+test('an omitted preview never runs, even when the completed call has an answer', async () => {
+  const browser = await launchChromium();
+  try {
+    const one = await app(browser, words);
+    const preview = { arguments: { ...callArgs, screen: '<p id="prefix">Draft</p><script>window.executed=true</script>' } };
+    await one.say('ui/notifications/tool-input-partial', preview);
+    await one.frame().waitForSelector('#prefix', { timeout: 2500 });
+    await one.say('ui/notifications/tool-input', { arguments: callArgs });
+    await one.say('ui/notifications/tool-result', result);
+    await one.say('ui/notifications/tool-input-partial', preview);
+    await one.frame().waitForSelector('#prefix', { state: 'detached', timeout: 2500 });
+    assert.equal(await one.frame().evaluate(() => !!window.executed), false);
+  } finally { await browser.close(); }
+});
+
+test('one new screen acts through MCP Apps and reopens through OpenAI globals in an independent host', async () => {
+  const browser = await launchChromium();
+  const { DatabaseSync } = await import('node:sqlite');
+  const path = join(folder, 'screen-' + crypto.randomUUID() + '.db');
+  const operation = 'sample:' + crypto.randomUUID();
+  const config = { ...words, keep: { method: 'tools:run', input: { sql: 'keep', params: ['{for_operation}', '{code}', '{made_by}'] } } };
+  const doc = page(config);
+  const caller = crypto.randomUUID();
+  // The host chooses the account, never the HTML or its input. Reopen the
+  // database on each call so an in-memory view cannot stand in for a save.
+  const door = account => ({ arguments: { method, input } }) => {
+    const db = new DatabaseSync(path);
+    try {
+      db.exec('CREATE TABLE IF NOT EXISTS screens (owner TEXT, operation TEXT, code TEXT, made_by TEXT, clicks INTEGER DEFAULT 0, PRIMARY KEY(owner,operation))');
+      if (input.sql === 'keep') {
+        db.prepare('INSERT INTO screens(owner,operation,code,made_by) VALUES(?,?,?,?)').run(account,...input.params);
+        return { structuredContent: {} };
+      }
+      if (method === 'sample:advance') {
+        const changed = db.prepare('UPDATE screens SET clicks=clicks+1 WHERE owner=? AND operation=? RETURNING clicks').get(account, input.operation);
+        return changed ? { structuredContent: changed } : { isError: true, content: [{type:'text', text:'No grant'}] };
+      }
+      const rows = db.prepare('SELECT code,made_by FROM screens WHERE owner=? AND operation=?').all(account, input.params[0]);
+      return { structuredContent: { rows } };
+    } finally { db.close(); }
+  };
+  const code = `<button id="advance">Advance</button><script>
+    document.querySelector('button').onclick = async event => {
+      const saved = await door.run('sample:advance', { operation: door.input.operation });
+      event.target.textContent = 'Saved ' + saved.clicks;
+    };</script>`;
+  const args = { method: operation, request_key: crypto.randomUUID(), input: { operation } };
+  try {
+    const one = await app(browser, config, door(caller));
+    await one.say('ui/notifications/tool-input', { arguments: { ...args, screen: code } });
+    await one.say('ui/notifications/tool-result', result);
+    await one.tab.waitForFunction(() => window.calls.length > 0);
+    await one.frame().click('#advance', {timeout: 3000});
+    await one.frame().getByText('Saved 1').waitFor({ timeout: 3000 });
+    await one.tab.close();
+
+    const two = await browser.newPage();
+    await two.exposeFunction('answer', door(caller));
+    await two.setContent('<iframe sandbox="allow-scripts"></iframe>');
+    const open = async () => {
+      await two.evaluate(html => new Promise(done => {
+        const frame = document.querySelector('iframe');
+        frame.onload = () => done(true);
+        frame.srcdoc = html;
+      }), doc.replace('<head>', `<head><script>window.openai={toolOutput:{total:42},callTool:(name,args)=>window.answer({name,arguments:args})};</script>`));
+      const frame = two.frames()[1];
+      await frame.evaluate(input => {
+        window.openai.toolInput = input;
+        window.dispatchEvent(new Event('openai:set_globals'));
+      }, {...args, request_key: crypto.randomUUID()});
+      return frame;
+    };
+    for (const count of [2,3]) {
+      const frame = await open();
+      await frame.click('#advance', { timeout: 3000 });
+      await frame.getByText('Saved ' + count).waitFor({timeout: 3000});
+    }
+    const other = door(crypto.randomUUID());
+    const unrelated = await app(browser, config, other);
+    await unrelated.say('ui/notifications/tool-input', { arguments: args });
+    await unrelated.say('ui/notifications/tool-result', { structuredContent: { dinners: [] }, content: [] });
+    await unrelated.frame().getByText('Nothing came back.').waitFor({ timeout: 3000 });
+    assert.deepEqual((await unrelated.calls()).map(c => c.arguments.input.params), [[operation]]);
+    assert.equal(await unrelated.frame().locator('#advance').count(), 0);
+    assert.equal(other({arguments:{method:'sample:advance',input:args.input}}).isError, true);
+  } finally { await browser.close(); }
+});
