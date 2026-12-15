@@ -17,8 +17,12 @@ const secret = 'ab'.repeat(32);
 const listen = server => new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(server.address().port)));
 const close = server => new Promise(resolve => server.close(resolve));
 
-for (const offline of [false, true]) test(offline ? 'read outages and lost finish replies across restart never repeat a completed command' : 'a failed agent command stays unfinished and the signed event recovers after restart', async () => {
+for (const offline of [false, true, 'unsent']) test(offline === 'unsent' ? 'recover an unsent finish only on the unchanged claim, then erase the local result' : offline ? 'read outages and lost finish replies across restart never repeat a completed command' : 'a failed agent command stays unfinished and the signed event recovers after restart', async () => {
   const home = tempFolder(join(tmpdir(), 'trillion-agent-receiver-'));
+  const unsent = offline === 'unsent';
+  const binding = '1f:' + 'b'.repeat(64);
+  let readBinding = binding;
+  let committed = false;
   let finishCount = 0;
   let takeCount = 0;
   let outages = 0;
@@ -36,15 +40,21 @@ for (const offline of [false, true]) test(offline ? 'read outages and lost finis
       return response.writeHead(503).end(JSON.stringify({ error: 'offline' }));
     }
     if (offline && request.url === '/mcp/api/handoffs/finish') {
-      finishCount++;
-      return response.destroy();
+      if (unsent) assert.equal(input.finish_binding, binding);
+      if (!unsent || !finishCount) {
+        finishCount++;
+        committed = !unsent;
+        return response.destroy();
+      }
+      assert.equal(committed, false);
+      committed = true;
     }
     const result = request.url === '/mcp/api/agents/publish' ? { agent: { delivery: input.delivery }, delivery_secret: secret }
       : request.url === '/mcp/api/agents/presence' ? { sending_again: 0 }
         : request.url === '/mcp/api/agents/capacity' ? { agent: {} }
-          : request.url === '/mcp/api/handoffs/take' ? (++takeCount, { generation, handoff: { generation, state: 'taken', handoff_id: 'h_recovery', job: 'Say done', to_agent: 'proof-receiver', taken_at, taken_by: 'proof-receiver', input: { arrived: { source_id: 'codex:proof-chat' } } } })
+          : request.url === '/mcp/api/handoffs/take' ? (++takeCount, { ...(unsent && input.recoverable_finish && { finish_binding: binding }), generation, handoff: { generation, state: 'taken', handoff_id: 'h_recovery', job: 'Say done', to_agent: 'proof-receiver', taken_at, taken_by: 'proof-receiver', input: { arrived: { source_id: 'codex:proof-chat' } } } })
             : request.url === '/mcp/api/handoffs/finish' ? (++finishCount, { handoff: { generation: input.generation, state: 'finished', handoff_id: input.handoff_id, taken_by: input.agent_id, taken_at, result: input.result } })
-              : request.url === '/mcp/api/handoffs/read' ? { handoff: { generation, handoff_id: input.handoff_id, state: finishCount ? 'finished' : 'open', taken_at, taken_by: 'proof-receiver', result: confirmed ? 'done' : 'different', to_agent: 'proof-receiver', input: { arrived: { source_id: input.handoff_id === 'h_other_chat' ? 'codex:other-chat' : 'codex:proof-chat' } } } }
+              : request.url === '/mcp/api/handoffs/read' ? { ...(unsent && input.recoverable_finish && { finish_binding: readBinding }), handoff: { generation, handoff_id: input.handoff_id, state: committed ? 'finished' : takeCount ? 'taken' : 'open', taken_at, taken_by: 'proof-receiver', result: confirmed ? 'done' : 'different', to_agent: 'proof-receiver', input: { arrived: { source_id: input.handoff_id === 'h_other_chat' ? 'codex:other-chat' : 'codex:proof-chat' } } } }
                 : {};
     response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(result));
   });
@@ -120,11 +130,27 @@ for (const offline of [false, true]) test(offline ? 'read outages and lost finis
     if (offline) {
       await second.until(line => line.did === 'confirmation pending' && line.event_id === event.event_id);
       assert.equal(inbox.read(event.event_id).state, 'pending');
+      if (unsent) {
+        assert.equal(inbox.read(event.event_id).confirmation.pending.result, 'done');
+        readBinding = '1f:' + 'a'.repeat(64);
+        generation = 3;
+        const reads = requests.length;
+        await second.until(line => line.did === 'confirmation pending' && requests.length > reads);
+        assert.equal(finishCount, 1);
+        readBinding = binding;
+      }
       generation = 3;
     } else await second.until(line => line.did === 'finished' && line.handoff_id === 'h_recovery');
     assert.equal(finishCount, 1);
     await second.until(line => line.did === 'handled' && line.event_id === event.event_id);
     const saved = inbox.read(event.event_id);
+    assert.equal(saved.confirmation?.pending, undefined);
+    if (unsent) {
+      assert.equal(committed, true);
+      const sent = requests.filter(item => item.path.endsWith('/finish'));
+      assert.equal(sent.length, 2);
+      assert.deepEqual(sent[0].input, sent[1].input);
+    }
     assert.equal(requests.find(item => item.path === '/mcp/api/handoffs/finish').input.generation, 3);
     assert.equal(takeCount, offline ? 1 : 2);
     assert.equal(saved.event.subject_id, 'h_recovery');
@@ -142,7 +168,7 @@ for (const offline of [false, true]) test(offline ? 'read outages and lost finis
     assert.deepEqual(await resend(exhausted), ['dead', 'The address answered 503.']);
     assert.deepEqual(inbox.read(exhausted.event_id), before);
     assert.deepEqual(inbox.read(event.event_id), saved);
-    assert.equal(finishCount, 1);
+    assert.equal(finishCount, unsent ? 2 : 1);
   } finally {
     first?.child.kill();
     second?.child.kill();

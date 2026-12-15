@@ -45,7 +45,7 @@ export function receiverInbox(folder, { now = () => new Date(), retrySeconds = R
       save(id, { ...entry, executing: true });
     },
     // A successful command must never run again because its finish reply was lost.
-    // Keep only the result identity and original claim for read-only reconciliation.
+    // A server-bound pending result is retained privately only until confirmation.
     confirming(id, confirmation) {
       const entry = read(id);
       if (entry?.state !== 'pending') throw new Error('No pending delivery to confirm.');
@@ -81,7 +81,12 @@ export function receiverInbox(folder, { now = () => new Date(), retrySeconds = R
       return save(id, { ...entry, last_error: reason,
         ...((entry.attempts ?? 0) > retrySeconds.length ? { state: 'failed', next_at: null } : {}) });
     },
-    done(id) { const entry = read(id); if (entry) save(id, { ...entry, state: 'done', next_at: null }); },
+    done(id) {
+      const entry = read(id);
+      if (!entry) return;
+      if (entry.confirmation) delete entry.confirmation.pending;
+      save(id, { ...entry, state: 'done', next_at: null });
+    },
     // An event this receiver can never act on (work for another chat, a check addressed elsewhere) is settled with its
     // reason and never replayed: replaying it only reads the account again and again for nothing.
     refused(id, reason) { const entry = read(id); if (entry) save(id, { ...entry, state: 'refused', next_at: null, reason }); },

@@ -89,3 +89,9 @@ The writer takes one exclusive lock shared by all calls to `keepRunSettings`, ch
 Keep the same reviewed settings through the computer row's existing owner before applying them locally, and refuse disagreement between that row and the file. This command does not edit the row, task claims, saved rests or worker receipts. Changing a provider order does not establish provider availability or resume another task: verify the actual provider route first, and continue waiting tasks only through their existing owner.
 
 `checks/settings-only.json` runs synthetic settings and existing startup-contract checks. It updates only disposable test folders and never reads or changes this computer's actual task settings.
+
+### Recovering a completed command after a disconnect
+
+With an authenticated account that returns a finish binding, the work receiver keeps the result in its private 0600 event receipt before sending it. Presence checks and restarts first read the handoff. A matching finished result clears the saved payload. If the original claim remains active and unchanged, only the result is sent again. The account checks the binding again when admitting the write. The command never runs again during confirmation.
+
+A different route, changed claim, expired hold or conflicting result leaves the receipt pending for reconciliation. The payload stays private on that device until confirmation. Accounts without binding support retain only the digest and can confirm a committed result. A crash during execution before saving the result still requires checking the command's effects.

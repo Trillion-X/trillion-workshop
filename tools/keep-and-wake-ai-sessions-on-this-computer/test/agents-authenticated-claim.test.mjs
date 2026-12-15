@@ -60,3 +60,43 @@ test('an explicitly present but invalid claim principal fails closed', () => {
     ? { ...attempt, claim_reader: null } : attempt) });
   assert.throws(() => agents.finish({ ...input, result: 'done' }), /different authenticated reader/);
 });
+
+test('a recoverable finish is bound to the active authenticated claim at admission', () => {
+  const store = agentStoreForTests();
+  let now = new Date('2026-12-15T00:00:00Z');
+  const agents = makeAgents({ store, now: () => now });
+  agents.publish({ agent_id: 'worker', name: 'Worker', description: 'Works on handoffs' });
+  const { handoff_id } = agents.handOff({ request_key: 'recover', job: 'Complete this work', to_agent: 'worker' }).handoff;
+  const call = (verb, extra = {}, reader = 'app:holder') =>
+    agents[verb]({ handoff_id, agent_id: 'worker', recoverable_finish: true, ...extra }, { reader });
+  const { generation, finish_binding } = call('take');
+  assert.match(finish_binding, /^1f:[a-f0-9]{64}$/);
+  assert.equal((call('read')).finish_binding, finish_binding);
+  assert.equal((call('read', {}, 'app:other')).finish_binding, null);
+  const reply = { generation, finish_binding, result: 'done' };
+  assert.throws(() => call('finish', { ...reply, finish_binding: null }), /no longer active/);
+  now = new Date(+now + 1000);
+  const renewed = call('take', { generation });
+  assert.notEqual(renewed.finish_binding, finish_binding);
+  assert.equal((call('read')).finish_binding, renewed.finish_binding);
+  assert.throws(() => call('finish', reply), /no longer active/);
+  reply.finish_binding = renewed.finish_binding;
+  assert.throws(() => call('finish', reply, 'app:other'), /different authenticated reader/);
+  assert.equal((call('finish', reply)).handoff.state, 'finished');
+  assert.equal((call('read')).finish_binding, null);
+  assert.equal((call('finish', reply)).handoff.result, 'done');
+});
+
+test('expiry prevents recovery even before a new worker takes the job', () => {
+  const { store, input } = claimed();
+  const reader = { reader: 'app:claimant' };
+  const { hold_until } = store.handoff(input.handoff_id);
+  let now = new Date(Date.parse(hold_until) - 1);
+  const agents = makeAgents({ store, now: () => now });
+  const read = () => agents.read({ ...input, recoverable_finish: true }, reader).finish_binding;
+  const finish_binding = read();
+  assert.ok(finish_binding);
+  now = new Date(hold_until);
+  assert.equal(read(), null);
+  assert.throws(() => agents.finish({ ...input, finish_binding, result: 'done' }, reader), /no longer active/);
+});

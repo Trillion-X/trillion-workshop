@@ -1356,6 +1356,7 @@ export function makeAgents({ store, stream = { send: () => false, live: () => fa
       const renewed = put({ ...current, hold_until, attempts: (current.attempts ?? []).map(attempt => (attempt.generation === generation ? { ...attempt, hold_until } : attempt)) }, onReviewDue);
       const atLongest = hold_until === longestHoldOf(current);
       return { handoff: view(renewed), renewed: true, generation, hold_until,
+        ...(input.recoverable_finish === true && { finish_binding: finishBinding(renewed, reader) }),
         ...(!atLongest ? {} : { note: `${wanted} has been held since ${current.taken_at} and cannot be held past ${hold_until}. Finish it, say what is in the way, or release it before then; after that it goes back up for any AI to take.` }),
         next_call: { tool: 'finish_work', arguments: { handoff_id: wanted, agent_id, generation, result: '(what was done)' } } };
     }
@@ -1442,9 +1443,17 @@ export function makeAgents({ store, stream = { send: () => false, live: () => fa
     const taken = put({ ...unblocked(expired), state: 'taken', taken_by: agent_id, taken_at: nowIso, hold_until, generation,
       attempts: [...attempts, attempt].slice(-MAX_ATTEMPTS_KEPT), review_at: null }, onReviewDue);
     const source_message_id = taken.input?.arrived?.message_id;
-    return { handoff: view(taken), generation,
+    return { handoff: view(taken), generation, ...(input.recoverable_finish === true && { finish_binding: finishBinding(taken, reader) }),
       coordinate_with: { tool: 'start_workflow', arguments: { purpose: COORDINATE_PURPOSE, request_key: chosen.handoff_id, input: { task: taken.job, ...(source_message_id ? { source_message_id } : {}) } } },
       next_call: { tool: 'finish_work', arguments: { handoff_id: chosen.handoff_id, agent_id, generation, result: '(what was done)' } } };
+  }
+
+  // Only the authenticated original holder may recover an unsent result. The read
+  // is advisory: recheck the binding at finish after any asynchronous admission.
+  function finishBinding(item, reader) {
+    if (!reader || item.state !== 'taken' || !item.taken_at || !item.hold_until || !holding(item, at()) ||
+        claimReader(item).reader !== reader || item.in_the_way || item.withdrawal || item.closing) return null;
+    return identity([item.handoff_id, item.taken_by, item.taken_at, item.generation, item.revision, item.to_agent, item.job, item.input, reader]);
   }
 
   const RESULT_ADMISSION = { fields: ['generation', 'attempts', 'effects', 'result_source_receipt', 'finished_at', 'revision', 'input'] };
@@ -1457,6 +1466,9 @@ export function makeAgents({ store, stream = { send: () => false, live: () => fa
     if (current.taken_by !== agent_id || !['taken', 'finished'].includes(current.state))
       throw new AgentsError(`${handoff_id} is not taken by ${agent_id}; take it first.`, { tool: 'take_work', arguments: { agent_id, handoff_id } });
     if (!(verifiedSourceAdmission && legacySourceAdmission(current, input))) assertClaimReader(current, reader);
+    if (Object.hasOwn(input, 'finish_binding') && current.state !== 'finished' &&
+        (!input.finish_binding || input.finish_binding !== finishBinding(current, reader)))
+      throw new AgentsError('The original finish claim is no longer active and unchanged.');
     const unsettled = Object.values(current.effects ?? {}).filter(unsettledEffect);
     if (unsettled.length) throw new AgentsError(`Effect ${unsettled[0].effect_id} is ${unsettled[0].state}: check its target and record it done or failed before finishing.`, { tool: 'record_effect', arguments: { handoff_id, agent_id, generation: current.generation ?? 0, effect_id: unsettled[0].effect_id, state: 'done' } });
     return current;
@@ -1949,13 +1961,13 @@ export function makeAgents({ store, stream = { send: () => false, live: () => fa
     return jobs.map(view);
   }
 
-  function read(input = {}) {
+  function read(input = {}, { reader = null } = {}) {
     const handoff_id = optionalText(input.handoff_id, 200);
     if (handoff_id) {
       const found = handoff(handoff_id);
       if (!found) throw new AgentsError(`No handoff ${handoff_id} on this account.`);
       const handed_on = store.handedOnFrom(handoff_id).map(view);
-      return { handoff: view(found), handed_on, progress: progressOfParts(handed_on), deliveries: store.deliveriesFor(handoff_id).map(deliveryOutward) };
+      return { handoff: view(found), ...(input.recoverable_finish === true && { finish_binding: finishBinding(found, reader) }), handed_on, progress: progressOfParts(handed_on), deliveries: store.deliveriesFor(handoff_id).map(deliveryOutward) };
     }
     const handoffs = store.newestHandoffs(MAX_LISTED).map(view);
     return { handoffs };

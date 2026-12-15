@@ -132,12 +132,16 @@ async function processEvent(eventId) {
   let attempted = false;
   try {
     const { event, confirmation } = entry;
-    let current;
+    let current, binding;
     // Account reads cannot execute the command. During an outage leave its attempt budget intact.
     if (event.type === 'handoff.created' && (takesWork || confirmation)) {
       if (event.to_agent !== agentId || !event.subject_id || event.refs?.handoff_id !== event.subject_id)
         throw new NotForThisReceiver('The signed event is not addressed to this agent and handoff.');
-      current = (await call('/handoffs/read', { handoff_id: event.subject_id })).handoff;
+      if (confirmation?.pending && (confirmation.pending.origin !== origin || !args.work ||
+          confirmation.pending.source !== (args['source-id'] ?? null))) throw new Error('The original receiver route is required.');
+      ({ handoff: current, finish_binding: binding } = await call('/handoffs/read', {
+        handoff_id: event.subject_id, ...(confirmation?.pending && { recoverable_finish: true }),
+      }));
       if (current?.handoff_id !== event.subject_id) throw new Error('Missing or mismatched handoff.');
       if (!confirmation && args.wake && current.to_agent === null) {
         inbox.done(eventId);
@@ -146,7 +150,18 @@ async function processEvent(eventId) {
       if (current.to_agent !== agentId || (args['source-id'] && current.input?.arrived?.source_id !== args['source-id']))
         throw new NotForThisReceiver('The handoff is not from this registered source chat.');
     }
-    if (confirmation) confirmResult(current, event.subject_id, confirmation);
+    if (confirmation) {
+      if (current?.state === 'taken' && confirmation.pending) {
+        const { pending } = confirmation;
+        if (pending.handoff_id !== event.subject_id || !confirmation.taken_at ||
+            !Number.isSafeInteger(confirmation.generation) || confirmation.generation < 0 ||
+            current.taken_by !== agentId || current.taken_at !== confirmation.taken_at || current.generation !== confirmation.generation ||
+            !/^1f:[a-f0-9]{64}$/.test(binding) || binding !== pending.binding || typeof pending.result !== 'string' ||
+            makeHashCodeHexFromBytes(Buffer.from(pending.result)) !== confirmation.identity)
+          throw new Error('The original handoff or result changed.');
+        await sendResult(event.subject_id, confirmation, pending.result);
+      } else confirmResult(current, event.subject_id, confirmation);
+    }
     else if (current?.state !== 'finished') {
       const started = inbox.begin(eventId);
       if (!started) return;
@@ -159,7 +174,7 @@ async function processEvent(eventId) {
     log({ did: 'handled', event_id: eventId });
   } catch (error) {
     if (inbox.read(eventId)?.confirmation)
-      return log({ did: 'confirmation pending', event_id: eventId, error: error.message });
+      return log({ did: 'confirmation pending', event_id: eventId });
     if (error instanceof NotForThisReceiver) {
       inbox.refused(eventId, error.message);
       return log({ did: 'not for this receiver', event_id: eventId, subject_id: entry.event.subject_id, reason: error.message });
@@ -177,6 +192,12 @@ function confirmResult(current, id, confirmation) {
       !confirmation.taken_at || current.taken_at !== confirmation.taken_at || typeof current.result !== 'string' ||
       makeHashCodeHexFromBytes(Buffer.from(current.result)) !== confirmation.identity)
     throw new Error('The original claim and result are not confirmed.');
+}
+
+async function sendResult(id, confirmation, result) {
+  const finished = await call('/handoffs/finish', { handoff_id: id, agent_id: agentId, generation: confirmation.generation,
+    ...(confirmation.pending && { finish_binding: confirmation.pending.binding }), result, summary: result.slice(0, 200) });
+  confirmResult(finished.handoff, id, confirmation);
 }
 
 async function handle(event, eventId) {
@@ -213,7 +234,7 @@ async function handle(event, eventId) {
       // replaying the delivery until finish would create another user-visible turn for the same event.
       return log({ did: 'wake queued', handoff_id: handoffId });
     }
-    const taken = await call('/handoffs/take', { agent_id: agentId, handoff_id: handoffId, only_mine: true });
+    const taken = await call('/handoffs/take', { agent_id: agentId, handoff_id: handoffId, only_mine: true, recoverable_finish: true });
     if (!taken.handoff) {
       const read = await call('/handoffs/read', { handoff_id: handoffId });
       if (read.handoff?.state === 'finished' || (read.handoff?.to_agent && read.handoff.to_agent !== agentId)) return log({ did: 'not mine or already finished', handoff_id: handoffId });
@@ -230,9 +251,10 @@ async function handle(event, eventId) {
     if (done.code > 0) throw new CommandFailed(done.err || `The work command ended with ${done.code}.`);
     if (done.code !== 0 || !done.out) throw new Error('The work command ended without a confirmed result. Check its effects.');
     const confirmation = { taken_at: taken.handoff.taken_at, generation: taken.generation, identity: makeHashCodeHexFromBytes(Buffer.from(done.out)) };
+    if (/^1f:[a-f0-9]{64}$/.test(taken.finish_binding))
+      confirmation.pending = { handoff_id: handoffId, origin, source: args['source-id'] ?? null, binding: taken.finish_binding, result: done.out };
     inbox.confirming(eventId, confirmation);
-    const finished = await call('/handoffs/finish', { handoff_id: handoffId, agent_id: agentId, generation: taken.generation, result: done.out, summary: done.out.slice(0, 200) });
-    confirmResult(finished.handoff, handoffId, confirmation);
+    await sendResult(handoffId, confirmation, done.out);
     return log({ did: 'finished', handoff_id: handoffId, ok: true });
   }
   if (event.type === 'handoff.finished') {
