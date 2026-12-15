@@ -260,13 +260,18 @@ test('a step addressed to a chat is taken for it only once that chat has stalled
   assert.throws(() => actedFor({ tasks: { acts_for: [{ id: 'a', its_chat: {} }] } }, step('s', 'a')), /its_chat/);
 });
 
-test('a task whose step names checks is left before any claim, assigned or not, so no AI run is spent on an answer the finish would refuse', () => {
+test('a task whose step names checks no run of it judges is left before any claim, so no AI run is spent on an answer the finish would refuse; one whose run judges them is taken', () => {
   const me = 'ai:take-open-work-mac';
   const checked = { do: 'Plant the seed.', submit: { type: 'object' }, checks: ['The root task id is given.'] };
-  const open = [stepTask('s1', { assignees: [me], asks: checked }), stepTask('s2', { assignees: [me], asks: { ...checked, checks: [] } })];
+  const elsewhere = { source: 'some-other-road', event_id: 's1:say' };
+  const open = [stepTask('s1', { assignees: [me], asks: checked, told_as: elsewhere }), stepTask('s2', { assignees: [me], asks: { ...checked, checks: [] }, told_as: elsewhere })];
   const { start, left } = plan({ ...base, agent_id: me, open, settings: { ...settings, headroom: OPEN } });
   assert.deepEqual(start.map(item => item.handoff_id), ['s2']);
   assert.deepEqual(left, { 'the task names checks, which this computer does not evaluate': 1 });
+  // The same checked step told back by an engine run (tasks.checks_judged_by_their_run) is taken: that run judges its checks.
+  const judged = plan({ ...base, agent_id: me, open: [stepTask('s3', { assignees: [me], asks: checked })], settings: { ...settings, headroom: OPEN } });
+  assert.deepEqual(judged.start.map(item => item.handoff_id), ['s3']);
+  assert.match(judged.start[0].prompt, /meet each one: The root task id is given\./);
 });
 
 test('a task whose step\'s submit names a keyword this computer does not check is left before any claim; one using the checked keywords is claimed', () => {
