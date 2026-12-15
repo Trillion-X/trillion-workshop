@@ -14,6 +14,7 @@ From the root of the Workshop checkout:
 ```sh
 D=tools/play-an-edit-from-its-recipe/do-work
 node $D/play-an-edit.mjs --piece PIECE --database DB --cache DIR [--ref main|VERSION_ID] [--port N] [--files-caller LABEL[,LABEL...]] [--feedback-database DB (--pass-keys URL [--pass-issuer I --pass-audience A] [--pass-admit EMAILS] | --person-header NAME)] [--client-access FILE] [--faces FILE] [--runs-database DB]
+node $D/play-an-edit.mjs --piece PIECE --database DB --cache DIR --ref VERSION_ID --serve false --files-run RUN_FOLDER
 node $D/preview-segments.mjs --edit EDIT.json --cache DIR [--out FILE.mp4] [--root DIR] [--parent PARENT_EDIT.json] [--version-out FILE.json]
 node $D/preview-segments.mjs --dry-run true --edit EDIT.json --parent HEAD_EDIT.json [--cache DIR] [--root DIR]
 node --test tools/play-an-edit-from-its-recipe/test/recipe.test.mjs
@@ -43,6 +44,8 @@ The bare address (`/`) is the home view. It shows every piece of `--database` wh
 The only words on either main view are each piece's name: its `things.title`, or its id in words when the title is only the id (Jibran, Dec 11 2026: "do not do eyebreows lables secondary text anything ... i get extrme anxiety and overhwelm from all th ttat shit"). A stage is told by its place and one quiet mark (done: a green ring; being checked: a breathing dot; in progress: none). Export and history are icons; the optional history dialog names the choices it contains. Export is on a done piece only, and the server answers 409 to an export of any other piece. Every state of an icon is named for a screen reader and shown to no one.
 
 One server serves every piece. Each piece reads Files under its own label (`--files-caller` takes one label per piece, separated by commas; a piece with none given reads under `play-an-edit-from-its-recipe:PIECE`) and keeps its own cache beside the started piece's (`<place>/<piece>/preview-cache`, the same budget). Only the full view loads a head (and renders only the segments the cache does not hold); heads load one at a time. A piece whose head cannot load (its label not released, its read budget spent) answers its reason at `/plan.json?piece=PIECE`; it is tried again when a ref of that piece moves, or five minutes later (a released allowance is not announced by any row).
+
+A workflow run's step makes its preview with `--serve false --files-run RUN_FOLDER` (the run's wf folder). The version is read under the run's own label, `preview-<run id>`, released once to that run through live-namespace's `releaseForARun` (the run's recipe as lane, its `starter.json` as lead) and used again by every later preview of the run (`files-road.mjs` `runReadLabel`). The stream names the run, so no other run and no caller without the run reads under it. The release states the recipe's allowance and no number of its own (`noLimitBytes`): the player reads only the byte ranges of the spans and sounds the version's edit names. Why (Dec 15 2026): the previews of two forehand shorts were refused `read_cap_reached` at 11,973,013 and 11,994,537 of a 12,000,000-byte piece label, while one 14.2 s span of their 96.85 Mbps 4K recording is about 172 MB.
 
 ## No tile is ever black, and no words sit under a tile
 
