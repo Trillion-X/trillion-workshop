@@ -542,6 +542,30 @@ test('one new screen acts through MCP Apps and reopens through OpenAI globals in
   } finally { await browser.close(); }
 });
 
+test('a failed operation never replaces a saved screen even if the host reports transport success', async () => {
+  const browser = await launchChromium();
+  try {
+    for (const resultFirst of [false, true]) {
+      const one = await app(browser, { ...words, keep: { method: 'tools:run', input: { sql: 'save' } } });
+      const args = { method: 'tools:run', input: { tool: 'tool:sample' }, screen: '<p id="fresh">New view</p>' };
+      const input = () => one.say('ui/notifications/tool-input', { arguments: args });
+      const send = exit_code => one.say('ui/notifications/tool-result', { isError: false, structuredContent: {
+        tool: args.input.tool, exit_code, error: exit_code ? 'Could not finish the operation' : null,
+      } });
+      if (!resultFirst) await input();
+      await send(1);
+      if (resultFirst) await input();
+      await one.frame().waitForSelector('#fresh', { timeout: 2500 });
+      assert.equal((await one.calls()).length, 0);
+      await one.frame().getByText(/Could not finish the operation/).waitFor({timeout: 2000});
+      await send(0);
+      await one.tab.waitForFunction(() => window.calls.length === 1, null, {timeout: 2000});
+      assert.equal((await one.calls())[0].arguments.input.sql, 'save');
+      assert.equal(await one.frame().getByText(/Could not finish the operation/).count(), 0);
+    }
+  } finally { await browser.close(); }
+});
+
 test('a failed saved screen read or write in a successful transport stays visible and runs once', async () => {
   const browser = await launchChromium();
   try {
