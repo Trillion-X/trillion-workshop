@@ -4,7 +4,7 @@
 // its looks.json, and prepare-workspace-pages.mjs then failed reading that part's card, so no Mac page module was built.
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readFile, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, stat, symlink, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -18,7 +18,7 @@ import { arrangedPage } from '../../screens/show/load-screen.mjs';
 import { pageMounts, screenDiscovery, workshopShellImportsPlugin } from '../scripts/workshop-shell-imports.mjs';
 
 const workshop = fileURLToPath(new URL('../../../', import.meta.url));
-const { build } = createRequire(join(workshop, 'package.json'))('esbuild');
+const { build, transform } = createRequire(join(workshop, 'package.json'))('esbuild');
 
 test('a link answered { compile } is compiled into the page; any other object is refused', async () => {
   const tools = await mkdtemp(join(tmpdir(), 'parts-compile-'));
@@ -61,6 +61,24 @@ test('the Workshop page build makes no part a page owner and every owner a tool 
   assert.ok(existsSync(join(part, 'part.json')) && !existsSync(join(part, TOOL_CARD)), 'choose-and-publish-screen-looks is a part');
   const stage = await mkdtemp(join(tmpdir(), 'workshop-owned-pages-test-'));
   const { owners } = await buildOwnedWorkspacePages(workshop, stage);
+  // Managed tools:page regression fixture. The local listener could serve a 1,241,188 byte
+  // guide dependency while the managed engine refused its base64 answer. Leave room for
+  // the envelope, identity, path and media type within the 1,114,112 byte answer page.
+  // Larger modules (e.g. inline WebAssembly) use the engine's byte pages. Fail if a
+  // module would have fit in one answer simply by compiling it for production.
+  const fits = size => 4 * Math.ceil(size / 3) + 4096 <= 1_114_112;
+  const avoidable = [];
+  for (const owner of owners) {
+    const root = join(stage, owner, 'show');
+    for (const file of await readdir(root, { recursive: true })) {
+      if (!/\.m?js$/.test(file)) continue;
+      const { size } = await stat(join(root, file));
+      if (fits(size)) continue;
+      const { code } = await transform(await readFile(join(root, file)), { format: 'esm', minify: true, keepNames: true });
+      if (fits(Buffer.byteLength(code))) avoidable.push({ owner, file, size });
+    }
+  }
+  assert.deepEqual(avoidable, [], 'Avoid unnecessary multi-page reads for browser modules');
   assert.ok(!owners.includes('choose-and-publish-screen-looks'), `a part became a page owner: ${owners.join(', ')}`);
   assert.ok(owners.includes('keep-goals-and-focus') && owners.includes('screen-look'), `owners: ${owners.join(', ')}`);
   const boot = await readFile(join(stage, 'screens/show/menu-bar-boot.mjs'), 'utf8');

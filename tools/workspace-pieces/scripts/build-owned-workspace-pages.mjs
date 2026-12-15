@@ -234,7 +234,10 @@ export async function buildOwnedWorkspacePages(workshop, output, buildOwnedPage)
       };
       crossToolEdges.set(`${edge.from}\0${edge.to}\0${address}`, edge);
     };
-    const result = await buildOwnedPage({ build, folder: scope, entries: { [name]: entry }, outdir: assets, resolvers,
+    // Like the vendor modules below, shared chunks travel as base64 in one tools:page answer.
+    // Compact them before esbuild assigns content names so all importers reference the shipped bytes.
+    const result = await buildOwnedPage({ build: options => build({ ...options, minify: true, keepNames: true }),
+      folder: scope, entries: { [name]: entry }, outdir: assets, resolvers,
       link: async (request, lookup) => {
         if (request.path.startsWith('/pages/tool:')) return request.path;
         if (aliases.has(request.path)) {
