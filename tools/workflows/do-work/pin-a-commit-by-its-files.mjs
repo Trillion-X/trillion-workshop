@@ -34,7 +34,7 @@
 import { execFileSync } from 'node:child_process';
 import { manifestIdentity, tarFiles } from '../../content-identity/read-data/manifest.mjs';
 import { pathToFileURL } from 'node:url';
-import { realpathSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 
 const LAYOUT_FILE = 'package-files.json';
 
@@ -165,7 +165,7 @@ export function pinOf(repository, commit, address) {
   return { address: at, files_blake3: manifestIdentity(files), files: files.length };
 }
 
-if (import.meta.url === (process.argv[1] ? pathToFileURL(realpathSync(process.argv[1])).href : '')) {
+if (import.meta.url === (process.argv[1] && existsSync(process.argv[1]) ? pathToFileURL(realpathSync(process.argv[1])).href : '')) {
   const [repository, commit, address] = process.argv.slice(2);
   if (!repository || !commit || !address) { console.error('Give the repository folder, the full commit and the archive address: node pin-a-commit-by-its-files.mjs REPOSITORY COMMIT ADDRESS'); process.exit(2); }
   // The landing check: the commit's problems judged against its parent's. Exit 1 only for a problem the commit adds.

@@ -16,7 +16,7 @@
 //
 // The walk reads git objects at HEAD, so the file is made from a commit: commit the code change, run this, commit the file.
 import { execFileSync } from 'node:child_process';
-import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { canonicalJson } from '../tools/content-identity/read-data/identity.mjs';
@@ -89,7 +89,7 @@ export function packageFilesAfter({ repo, base, ref }) {
 
 const argument = name => process.argv[process.argv.indexOf(name) + 1];
 
-if (import.meta.url === (process.argv[1] ? pathToFileURL(realpathSync(process.argv[1])).href : '') && process.argv.includes('--print')) {
+if (import.meta.url === (process.argv[1] && existsSync(process.argv[1]) ? pathToFileURL(realpathSync(process.argv[1])).href : '') && process.argv.includes('--print')) {
   // Run from any tree (an export of REF): every commit is read through the named checkout's git objects.
   const [repo, base, ref] = ['--repo', '--base', '--ref'].map(argument);
   if (![repo, base, ref].every(word => word && !word.startsWith('--'))) {
@@ -97,7 +97,7 @@ if (import.meta.url === (process.argv[1] ? pathToFileURL(realpathSync(process.ar
     process.exit(2);
   }
   process.stdout.write(packageFilesAfter({ repo: resolve(repo), base, ref }));
-} else if (import.meta.url === (process.argv[1] ? pathToFileURL(realpathSync(process.argv[1])).href : '')) {
+} else if (import.meta.url === (process.argv[1] && existsSync(process.argv[1]) ? pathToFileURL(realpathSync(process.argv[1])).href : '')) {
   const repo = resolve(import.meta.dirname, '..');
   // Writing is refused from a tree older than origin/main (a check reads no file it would write).
   if (!process.argv.includes('--check')) {

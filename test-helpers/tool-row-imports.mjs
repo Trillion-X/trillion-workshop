@@ -43,6 +43,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { MODULES, SCRIPTS_NOT_NEEDED, treeOf } from './pinned-files.mjs';
 import { CARD, programOf } from './tool-rows.mjs';
+import { requestsIn, isCode, isRelative } from '../tools/move-code-between-trees/read-data/imports.mjs';
 
 const SYSTEM_DATA = 'test-helpers/tool-row-imports.json';
 const PINNED_FILES = 'pinned-files.json';
@@ -123,6 +124,8 @@ export const loadsOf = (src) => {
 
 export function toolRowFindings({ repo, ref = 'HEAD' }) {
   const REF = ref;
+// A pathname can name different bytes in another repository or revision. Cache only within this pinned tree scan.
+const codeUrlCache = new Map();
 // Read-only: for every ai-tool-descriptor row in trillion-workshop origin/main,
 // follow static relative imports from the row's declared files and report any
 // reached file that the row's invoke.files.package_files does not list.
@@ -286,7 +289,7 @@ function coverageOf(entries) {
 // beside the other tools. An entry for the package at a module-style path (/opt/node_modules/...) is where a bare import of the
 // package name resolves, and leaves the sibling place empty: the program starts without the file, so the package name alone does
 // not cover it.
-const mountedAt = (covers, pkg, rel) => covers.some((c) => c.pkg === pkg && !c.at.startsWith('/opt/node_modules/') && (rel === c.rel || rel.startsWith(c.rel + '/') || c.rel === '.'));
+const mountedAt = (covers, pkg, rel) => covers.some((c) => c.pkg === pkg && c.at === `/opt/${pkg}` && (rel === c.rel || rel.startsWith(c.rel + '/') || c.rel === '.'));
 
 // Map an installed absolute path to its workshop path via the row's declared roots,
 // falling back to the /opt/<pkg>/ convention (installed dir name == tools/<name>).
@@ -295,7 +298,7 @@ function toWorkshop(installed, covers) {
   // that root is: an entry whose `at` is a subfolder of the package maps through its own paths, not the package root.
   let best = null;
   for (const c of covers) {
-    const root = c.at + '/' + c.rel;
+    const root = c.rel === '.' ? c.at : `${c.at}/${c.rel}`;
     if ((installed === root || installed.startsWith(root + '/')) && (!best || root.length > best.root.length)) best = { ...c, root };
   }
   if (best) return { pkg: best.pkg, ws: path.posix.join('tools', best.pkg, best.rel, installed.slice(best.root.length)), declared: true };
@@ -447,6 +450,23 @@ function layOnce(items) {
   return out;
 }
 
+// Reuse the existing source parser for literal source-relative file URLs.
+// This is source packaging only, not permission to execute a child or an eager program pin.
+function sourceRelativeUrls(codeUrlCache, ws, src) {
+  if (codeUrlCache.has(ws)) return codeUrlCache.get(ws);
+  let urls = new Set();
+  if (isCode(ws) && src.includes('import.meta.url')) {
+    try {
+      urls = new Set(requestsIn(src).filter(request => request.how === 'url'
+        && typeof request.specifier === 'string' && isRelative(request.specifier)
+        && !/[%?#]/u.test(request.specifier))
+        .map(request => request.specifier));
+    } catch { /* Unparsed source does not establish a new mount. */ }
+  }
+  codeUrlCache.set(ws, urls);
+  return urls;
+}
+
 function checkRow(rowFile, desc) {
   const rawFiles = desc.invoke?.files;
   const shape = rawFiles === undefined ? "no-files" : Array.isArray(rawFiles.package_files) ? "array" : rawFiles.package_files && typeof rawFiles.package_files === "object" ? "single-object" : "other";
@@ -462,12 +482,14 @@ function checkRow(rowFile, desc) {
   const findings = [];
   const seen = new Set();
   const queue = [];
-  // Roots: every code file inside a declared directory or file, plus argv scripts.
+  const declaredQueue = [];
+  // Preserve the legacy import walk of declared files, but new source URL edges must originate in the actual entry graph.
+  // Walk the argv graph first so a packed neighbour cannot make its unrelated child scripts a requirement.
   for (const c of covers) {
     const dir = path.posix.join('tools', c.pkg, c.rel);
     // A Python file of a declared folder is packed with it; it is walked only where a program loads or imports it.
     const hits = fileSet.has(dir) ? [dir] : codeFiles.filter((f) => f.startsWith(dir + '/') && !PY.test(f));
-    for (const h of hits) queue.push({ ws: h, from: 'declared', at: path.posix.join(c.at, h.slice(`tools/${c.pkg}/`.length)) });
+    for (const h of hits) declaredQueue.push({ ws: h, from: 'declared', at: path.posix.join(c.at, h.slice(`tools/${c.pkg}/`.length)) });
   }
   for (const a of programOf(desc.invoke)) {
     if (typeof a !== 'string' || !a.startsWith('/opt/')) continue;
@@ -475,7 +497,7 @@ function checkRow(rowFile, desc) {
     if (w && fileSet.has(w.ws)) queue.push({ ws: w.ws, from: 'argv', at: a });
     else if (w && !w.declared) findings.push({ kind: 'argv-target-not-in-tree', target: a });
     // An entry program is a code file in the tree; an output or input path (out, sealed.bin) is not packed.
-    if (w && fileSet.has(w.ws) && /\.(mjs|js|cjs|py|sh)$/.test(w.ws) && !mountedAt(covers, w.pkg, w.ws.split('/').slice(2).join('/'))) findings.push({ kind: 'argv-not-declared', target: a, pkg: w.pkg, needs: w.ws });
+    if (w && fileSet.has(w.ws) && /\.(mjs|js|cjs|py|sh)$/.test(w.ws) && !w.declared) findings.push({ kind: 'argv-not-declared', target: a, pkg: w.pkg, needs: w.ws });
   }
   const visited = new Set();
   const readFiles = new Set();
@@ -492,6 +514,47 @@ function checkRow(rowFile, desc) {
   // The folder that holds the tool folders a file is laid among: /opt, /opt/parts, or OWN_ROOT. A relative import that leaves its
   // tool lands in another tool's folder under that same root, never under /opt unless the importer is there.
   const rootOf = (place, ws) => { const tail = `/${ws.replace(/^tools\//, '')}`; return place.endsWith(tail) ? place.slice(0, -tail.length) || '/' : '/opt'; };
+  // A renamed declared mount is not a visit to the package's default /opt address.
+  // Preserve the exact declared source identity and only add a default copy if a
+  // separate walk actually reaches that address.
+  const declaredAt = (place, ws) => {
+    const mapped = toWorkshop(place, covers);
+    return mapped?.declared && mapped.ws === ws;
+  };
+  // A same-package exact relative import from a declared renamed mount
+  // resolves at that mount, not at the repository's default package name.
+  const renamedMounts = new Map();
+  const generatedRenamedAt = (ws, place) => {
+    const [, pkg, ...parts] = ws.split('/');
+    const rel = parts.join('/');
+    const tail = '/' + rel;
+    return place.endsWith(tail) && renamedMounts.get(place.slice(0, -tail.length))?.get(pkg)?.has(rel);
+  };
+  const renamedSibling = (ws, installed, target, spec) => {
+    if (!isRelative(spec) || /[%?#]/u.test(spec)) return null;
+    const [, pkg, ...parts] = ws.split('/');
+    const tail = '/' + parts.join('/');
+    if (!installed.endsWith(tail)) return null;
+    const at = installed.slice(0, -tail.length);
+    if (!at.startsWith('/opt/') || path.posix.basename(at) === pkg) return null;
+    if (!declaredAt(installed, ws) && !generatedRenamedAt(ws, installed)) return null;
+    const source = path.posix.normalize(path.posix.join(path.posix.dirname(ws), spec));
+    if (!source.startsWith(`tools/${pkg}/`) || !fileSet.has(source)) return null;
+    const rel = source.slice(`tools/${pkg}/`.length);
+    if (target !== path.posix.join(at, rel) || toWorkshop(target, covers)?.declared) return null;
+    return { pkg, ws: source, at, rel };
+  };
+  const rememberRenamed = ({ at, pkg, rel }) => {
+    if (!renamedMounts.has(at)) renamedMounts.set(at, new Map());
+    const packages = renamedMounts.get(at);
+    if (!packages.has(pkg)) packages.set(pkg, new Set());
+    packages.get(pkg).add(rel);
+  };
+  const markReached = (ws, place) => {
+    const defaultPlace = '/opt/' + ws.replace(/^tools\//, '');
+    const elsewhere = rootOf(place, ws) !== '/opt' || (place !== defaultPlace && (declaredAt(place, ws) || generatedRenamedAt(ws, place)));
+    (elsewhere ? ownReached : plain).add(ws);
+  };
   const others = new Map(); // root (not /opt, not OWN_ROOT) -> Map(package -> Set(rel))
   const foldersAt = (root) => (selfName && root === OWN_ROOT() ? ownFolders : (others.get(root) ?? others.set(root, new Map()).get(root)));
   const laidAtPlace = (place) => covers.some((c) => { const root = c.rel === '.' ? c.at : `${c.at}/${c.rel}`; return place === root || place.startsWith(`${root}/`); })
@@ -530,14 +593,16 @@ function checkRow(rowFile, desc) {
     if (/\.(mjs|js|cjs|ts|py)$/.test(hit)) { if (!visited.has(hit)) queue.push({ ws: hit, from: ws }); }
     else readFiles.add(hit);
   };
-  while (queue.length) {
+  let entryReachable = true;
+  while (queue.length || declaredQueue.length) {
+    if (!queue.length) { entryReachable = false; queue.push(...declaredQueue); declaredQueue.length = 0; }
     const { ws, from, at } = queue.shift();
     const installed = placeOf(ws, at);
     if (walked.has(installed)) continue;
     walked.add(installed);
     visited.add(ws);
     const root = rootOf(installed, ws);
-    (root === '/opt' ? plain : ownReached).add(ws);
+    markReached(ws, installed);
     const src = text(ws);
     if (src === null) continue;
     const pyFile = PY.test(ws);
@@ -545,7 +610,9 @@ function checkRow(rowFile, desc) {
       if (spec.startsWith('.') || spec.startsWith('/')) {
         const target = spec.startsWith('/') ? spec : resolveRel(installed, spec);
         let w = toWorkshop(target, covers);
-        if ((!w || !w.declared) && root !== '/opt' && target.startsWith(`${root}/`)) {
+        const renamed = !pyFile && !w?.declared ? renamedSibling(ws, installed, target, spec) : null;
+        if (renamed) { w = { pkg: renamed.pkg, ws: renamed.ws, declared: false }; rememberRenamed(renamed); }
+        if (!renamed && (!w || !w.declared) && root !== '/opt' && target.startsWith(`${root}/`)) {
           const m = target.slice(root.length + 1).match(/^([^/]+)\/(.*)$/);
           if (m) w = { pkg: m[1], ws: path.posix.join('tools', m[1], m[2]), declared: false };
         }
@@ -558,13 +625,13 @@ function checkRow(rowFile, desc) {
         const hitRoot = rootOf(hitPlace, hit);
         const own = hitRoot !== '/opt';
         if (pyFile) { reachPy(ws, spec, hit); continue; }
-        if (own ? !laidAtPlace(hitPlace) : !mountedAt(covers, w.pkg, rel)) {
+        if (!declaredAt(hitPlace, hit) && (own ? !laidAtPlace(hitPlace) : !mountedAt(covers, w.pkg, rel))) {
           const key = `${ws}|${spec}`;
           if (!seen.has(key)) { seen.add(key); findings.push({ kind: 'missing-relative-import', from: ws, spec, needs: hit, pkg: w.pkg, declared_pkg: w.declared }); }
           // Keep walking the missing file so chains show up.
-          if (own) layAt(hitRoot, w.pkg, rel);
+          if (own && !renamed) layAt(hitRoot, w.pkg, rel);
         }
-        if (!/\.(mjs|js|cjs|ts)$/.test(hit)) { readFiles.add(hit); (own ? ownReached : plain).add(hit); }
+        if (!/\.(mjs|js|cjs|ts)$/.test(hit)) { readFiles.add(hit); markReached(hit, hitPlace); }
         else queue.push({ ws: hit, from: ws, at: hitPlace });
       } else if (pyFile) {
         if (PYTHON_STDLIB.has(spec)) continue;
@@ -668,20 +735,42 @@ function checkRow(rowFile, desc) {
       }
     }
     // A file the module reads at run time (read-data/whole-file.mjs reads large-file.json) is laid out beside it, as an import is.
-    for (const read of readsOf(src)) {
+    const sourceUrls = entryReachable ? sourceRelativeUrls(codeUrlCache, ws, src) : new Set();
+    for (const read of new Set([...readsOf(src), ...sourceUrls])) {
       const file = path.posix.normalize(path.posix.join(path.posix.dirname(ws), read));
-      if (!fileSet.has(file) || /\.(mjs|js|cjs|ts)$/.test(file)) continue;
-      const [, pkg, ...rest] = file.split('/');
+      const code = /\.(mjs|js|cjs|ts)$/.test(file);
+      if (!fileSet.has(file) || (code && !sourceUrls.has(read))) continue;
       const place = path.posix.normalize(path.posix.join(path.posix.dirname(installed), read));
+      // A source-relative spelling is not proof of the installed source identity.
+      // If the owner mounted a different package at that address, the declared
+      // layout owns those bytes and its existing walk; never acquire the guessed
+      // sibling from the source tree as a second dependency at that same place.
+      if (sourceUrls.has(read)) {
+        const actual = toWorkshop(place, covers);
+        if (actual?.declared && actual.ws !== file) {
+          const key = `source-url-address|${installed}|${read}`;
+          if (!seen.has(key)) {
+            seen.add(key);
+            findings.push({ kind: 'source-url-address-conflict', from: ws, read, place, source_candidate: file, declared_source: actual.ws });
+          }
+          continue;
+        }
+      }
+      // Literal child URLs resolve relative to the installed module too.
+      // Reuse the exact same-package mount proof used by relative imports.
+      const renamed = sourceUrls.has(read) ? renamedSibling(ws, installed, place, read) : null;
+      if (renamed) rememberRenamed(renamed);
+      const [, pkg, ...rest] = file.split('/');
       const placeRoot = rootOf(place, file);
       const own = placeRoot !== '/opt';
-      if (own ? !laidAtPlace(place) : !mountedAt(covers, pkg, rest.join('/'))) {
+      if (!declaredAt(place, file) && (own ? !laidAtPlace(place) : !mountedAt(covers, pkg, rest.join('/')))) {
         const key = `read|${ws}|${read}`;
         if (!seen.has(key)) { seen.add(key); findings.push({ kind: 'read-file-not-packed', from: ws, read, needs: file, pkg }); }
-        if (own) layAt(placeRoot, pkg, rest.join('/'));
+        if (own && !renamed) layAt(placeRoot, pkg, rest.join('/'));
       }
-      readFiles.add(file);
-      (own ? ownReached : plain).add(file);
+      if (code) queue.push({ ws: file, from: ws, at: place });
+      else readFiles.add(file);
+      markReached(file, place);
     }
   }
   const items = [...files];
@@ -697,6 +786,9 @@ function checkRow(rowFile, desc) {
     extra.get(pkg).add(rel);
   }
   for (const pkg of [...extra.keys()].sort()) items.push({ package: pkg, paths: [...extra.get(pkg)], at: `/opt/${pkg}` });
+  for (const [at, packages] of [...renamedMounts].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) {
+    for (const pkg of [...packages.keys()].sort()) items.push({ package: pkg, paths: [...packages.get(pkg)].sort(), at });
+  }
   for (const pkg of [...ownFolders.keys()].sort()) items.push({ package: pkg, paths: [...ownFolders.get(pkg)].sort(), at: `/opt/${MODULES}${selfName}/tools/${pkg}` });
   for (const [root, folders] of [...others].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
     for (const pkg of [...folders.keys()].sort()) items.push({ package: pkg, paths: [...folders.get(pkg)].sort(), at: `${root}/${pkg}` });
