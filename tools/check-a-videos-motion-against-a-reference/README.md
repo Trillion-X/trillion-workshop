@@ -61,6 +61,10 @@ echo '{"reference":"reference.mp4","render":"mine.mp4","end_card_start_seconds":
 node do-work/list-holds.mjs --video mine.mp4 --seconds 44.2 --still 1.2 --top 12
 ```
 
+A video kept in Files is never copied to disk to be measured: give its Files stream address on this computer
+(`http://127.0.0.1:PORT/.../1f:<identity>`, from the person's Files stream) as `reference` or `render`, and ffprobe and
+ffmpeg read it as byte ranges. Any other address is refused as missing, and the bar is always a file.
+
 The hold list's `text` is one line, `2.13s@39.20  1.60s@12.04 ...`: each hold's length, then the second it starts.
 
 ## Dependencies

@@ -136,6 +136,61 @@ test('the command: a moving video passes against itself and a still one fails ag
     'a different bar gives a different verdict on the same pieces');
 });
 
+// A Files stream on this computer: serves one file's bytes, honouring byte ranges, at http://127.0.0.1:PORT/<id>/<identity>.
+async function served(path) {
+  const { createServer } = await import('node:http');
+  const bytes = readFileSync(path);
+  const server = createServer((request, response) => {
+    const range = /^bytes=(\d+)-(\d*)$/.exec(request.headers.range ?? '');
+    const from = range ? Number(range[1]) : 0;
+    const to = range && range[2] ? Math.min(Number(range[2]), bytes.length - 1) : bytes.length - 1;
+    response.writeHead(range ? 206 : 200, { 'accept-ranges': 'bytes', 'content-length': to - from + 1, 'content-type': 'video/mp4',
+      ...(range ? { 'content-range': `bytes ${from}-${to}/${bytes.length}` } : {}) });
+    response.end(bytes.subarray(from, to + 1));
+  });
+  await new Promise(done => server.listen(0, '127.0.0.1', done));
+  return { address: `http://127.0.0.1:${server.address().port}/stream/1f:${'0'.repeat(64)}`, close: () => server.close() };
+}
+const nodeAsync = async input => {
+  const { spawn } = await import('node:child_process');
+  const child = spawn('node', [command], { stdio: ['pipe', 'pipe', 'pipe'] });
+  let stdout = '';
+  child.stdout.on('data', chunk => { stdout += chunk; });
+  child.stdin.end(JSON.stringify(input));
+  const status = await new Promise(done => child.on('exit', done));
+  return { status, stdout };
+};
+
+test('a reference kept in Files is read through its stream address as byte ranges, with the same verdict as the file', { skip }, async () => {
+  const reference = moving('streamed.mp4');
+  const stream = await served(reference);
+  try {
+    const asked = { reference: stream.address, render: reference, end_card_start_seconds: 5, bar };
+    const run = await nodeAsync(asked);
+    assert.equal(run.status, 0, run.stdout);
+    const streamed = lastLine(run).result;
+    const local = lastLine(node({ ...asked, reference })).result;
+    assert.equal(streamed.verdict, 'passed');
+    assert.equal(streamed.reference.path, stream.address);
+    assert.equal(streamed.reference.moving_share, local.reference.moving_share);
+    assert.equal(streamed.still_threshold, local.still_threshold);
+  } finally {
+    stream.close();
+  }
+});
+
+test('a stream address off this computer, or a bar given as an address, is refused as missing', { skip }, () => {
+  const reference = moving('not-streamed.mp4');
+  for (const [input, message] of [
+    [{ reference: 'http://example.com/1f:abc', render: reference, end_card_start_seconds: 5, bar }, /reference file .* is not there/],
+    [{ reference, render: reference, end_card_start_seconds: 5, bar: 'http://127.0.0.1:9/bar.json' }, /bar file .* is not there/],
+  ]) {
+    const run = node(input);
+    assert.equal(run.status, 2, JSON.stringify(input));
+    assert.match(lastLine(run).error, message);
+  }
+});
+
 test('a missing field, bar, bad end card, video or measure name are refused with what to change', { skip }, () => {
   const reference = moving('refusals.mp4');
   const base = { reference, render: reference, end_card_start_seconds: 5, bar };
