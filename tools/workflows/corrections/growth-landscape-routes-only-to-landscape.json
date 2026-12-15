@@ -1,0 +1,129 @@
+{
+  "recipe": "workflow:reverse-engineer-how-something-grows",
+  "source_key": "growth_landscape_routes_only_to_landscape",
+  "why": "The existing landscape mode explicitly skips site and other single-company stages, but the stored graph routes setup through site, whose mandatory homepage check rejected the original approved landscape answer twice (run 1797177851-24903629375000). Route approved landscape setup directly to the existing landscape group and terminate at its accepted answer. Route the other five modes around the landscape-only group. Preserve the original collectors, checks, retry/failure edges and all stored history. Other mode-specific inconsistencies require separate verification.",
+  "steps": [
+    {
+      "edges_changed": [
+        {
+          "before": {
+            "from": "setup",
+            "kind": "always",
+            "to": "site"
+          },
+          "after": {
+            "from": "setup",
+            "kind": "on_result",
+            "to": "site",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.person_said"
+              },
+              "transform": [
+                {
+                  "args": {
+                    "value": "continue"
+                  },
+                  "op": "op:core.equals"
+                },
+                {
+                  "args": {
+                    "then": {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "input",
+                        "path": "output.mode"
+                      },
+                      "transform": [
+                        {
+                          "args": {
+                            "values": [
+                              "full",
+                              "content",
+                              "quick",
+                              "funnel-hack",
+                              "watch"
+                            ]
+                          },
+                          "op": "op:core.in_list"
+                        }
+                      ]
+                    },
+                    "else": false
+                  },
+                  "op": "op:core.if"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "after": {
+            "from": "setup",
+            "kind": "on_result",
+            "to": "landscape",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.person_said"
+              },
+              "transform": [
+                {
+                  "args": {
+                    "value": "continue"
+                  },
+                  "op": "op:core.equals"
+                },
+                {
+                  "args": {
+                    "then": {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "input",
+                        "path": "output.mode"
+                      },
+                      "transform": [
+                        {
+                          "args": {
+                            "values": [
+                              "landscape"
+                            ]
+                          },
+                          "op": "op:core.in_list"
+                        }
+                      ]
+                    },
+                    "else": false
+                  },
+                  "op": "op:core.if"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "before": {
+            "from": "go-inside",
+            "kind": "always",
+            "to": "landscape"
+          },
+          "after": {
+            "from": "go-inside",
+            "kind": "always",
+            "to": "moves-vs-growth"
+          }
+        },
+        {
+          "before": {
+            "from": "landscape#answer",
+            "kind": "always",
+            "to": "moves-vs-growth"
+          }
+        }
+      ]
+    }
+  ]
+}

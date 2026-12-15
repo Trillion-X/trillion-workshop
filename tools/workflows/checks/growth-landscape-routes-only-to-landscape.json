@@ -1,0 +1,13 @@
+{
+  "steps": [
+    {
+      "id": "landscape-routing-regression",
+      "run": [
+        "node",
+        "--test",
+        "tools/workflows/test/growth-landscape-routes-only-to-landscape.test.mjs"
+      ],
+      "seconds": 120
+    }
+  ]
+}
