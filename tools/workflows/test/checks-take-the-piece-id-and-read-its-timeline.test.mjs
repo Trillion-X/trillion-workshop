@@ -85,14 +85,17 @@ test('no timeline found leads only to checks#piece#none, which fails the run nam
   const out = edgesFrom(after, 'checks#piece');
   assert.deepEqual(out.map(edge => [edge.to, edge.kind]).sort(), [['checks#buyer-words', 'on_result'], ['checks#piece#none', 'on_result']]);
   const found = out.find(edge => edge.to === 'checks#buyer-words').config, none = out.find(edge => edge.to === 'checks#piece#none').config;
-  // Both edges read the same answer, the timeline or '' when no row came back; the found edge is the none edge negated.
+  // An edge condition reads only its step's own answer (the owner database's save trigger refuse_edges_that_read_steps
+  // refuses any select.from but "input" anywhere in it). The SQL answers a row only for a non-empty timeline, so the
+  // row count decides: none is row_count = 0, found is the same test negated.
   for (const config of [found, none]) {
-    assert.deepEqual(config.transform[0].args.values[0].select, { from: 'input', path: 'output.rows.0.timeline' });
-    assert.equal(config.transform[0].args.values[1], '');
-    assert.deepEqual(config.transform[1], { op: 'op:core.eq', args: { value: '' } });
+    assert.deepEqual(bindings(config, () => true).map(select => select.from), ['input']);
+    assert.deepEqual(config.select, { from: 'input', path: 'output.row_count' });
+    assert.deepEqual(config.transform[0], { op: 'op:core.eq', args: { value: 0 } });
   }
-  assert.equal(none.transform.length, 2);
-  assert.deepEqual(found.transform.slice(2), [{ op: 'op:core.not' }]);
+  assert.equal(none.transform.length, 1);
+  assert.deepEqual(found.transform.slice(1), [{ op: 'op:core.not' }]);
+  for (const edge of after.edges) assert.deepEqual(bindings(edge, select => select.from !== 'input'), [], `${edge.from} -> ${edge.to}`);
   const stop = stepOf(after, 'checks#piece#none');
   assert.equal(stop.kind, 'fail');
   assert.deepEqual(edgesFrom(after, 'checks#piece#none'), [], 'the run ends there: nothing reaches the version preview');
