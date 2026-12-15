@@ -151,3 +151,24 @@ test('destructuring defaults retain conditional executable provenance', () => {
     ['default','conditional-executable'], ['input',null],
   ]);
 });
+
+test('empty iteration never evaluates its executable assignment target', () => {
+  const source = `import { execFileSync as run } from 'node:child_process';
+    const target = {};
+    for (target[run('trillion-test-unreachable-of-target', [])] of []) {}
+    for (target[run('trillion-test-unreachable-in-target', [])] in {}) {}
+    for await (target[run('trillion-test-unreachable-await-target', [])] of []) {}
+    if (Object.keys(target).length) throw new Error('unexpected iteration');`;
+  assert.deepEqual(observed(source).map(({name,deferred})=>[name,deferred]), [
+    ['trillion-test-unreachable-of-target','conditional-executable'],
+    ['trillion-test-unreachable-in-target','conditional-executable'],
+    ['trillion-test-unreachable-await-target','conditional-executable'],
+  ]);
+  execFileSync(process.execPath, ['--input-type=module','-e',source]);
+  assert.deepEqual(observed(`import { execFileSync as run } from 'node:child_process';
+    const target = {};
+    for (target[run('target', [])] of JSON.parse(run('iterable', []))) {}
+    for (let i = run('initializer', []); false;) {}`).map(({name,deferred})=>[name,deferred]), [
+    ['target','conditional-executable'], ['iterable',null], ['initializer',null],
+  ]);
+});
