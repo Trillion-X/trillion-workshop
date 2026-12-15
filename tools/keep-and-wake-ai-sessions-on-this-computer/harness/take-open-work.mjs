@@ -241,8 +241,8 @@ export function tasksThisWorkerMayTake(settings, ids) {
     ...shapes.map(shape => ({ ...nobody, ...shapeTests(shape, 'tasks.take_unassigned_when') })),
   ];
 }
-// Why this computer could not finish a step task however its AI answers, or null: the step names checks, which this
-// computer does not evaluate, or its submit names a keyword answer-shape.mjs does not check. The one rule plan() (before
+// Why this computer could not finish a step task however its AI answers, or null: the step names checks and its run does
+// not judge them (roadOf, below), or its submit names a keyword answer-shape.mjs does not check. The one rule plan() (before
 // any claim, so no AI run is spent on it) and finishFromAnswer apply.
 /** Whether a task is a workflow step that carries no asks (no instruction, inputs or answer shape to do it by). Pure. */
 export const unaskedStep = (item, settings) => Boolean(item?.task) && typeof settings.tasks?.step_task_prefix === 'string'
@@ -257,8 +257,13 @@ export function hasHeadroom(measured, limits) {
   return measured.load_per_core < limits.most_load_per_core && measured.free_memory_bytes >= limits.least_free_memory_bytes;
 }
 
-const cannotFinishHere = read => (taskHasStop(read) ? 'the original task is explicitly stopped'
-  : Array.isArray(read?.asks?.checks) && read.asks.checks.length ? 'the task names checks, which this computer does not evaluate'
+// The road by which the run that told this step is handed its answer and judges the step's checks (tasks.
+// checks_judged_by_their_run.roads, DATA: the row for the task's told_as.source), or null when no run of it judges them. This
+// computer hands the answer on by that road and never judges the checks itself. Dec 14 2026: every content run step carries
+// checks, and leaving them all here kept 91 content runs paused with no chat open.
+const roadOf = (read, settings) => (settings.tasks?.checks_judged_by_their_run?.roads ?? []).find(road => road.source === read?.told_as?.source) ?? null;
+const cannotFinishHere = (read, settings) => (taskHasStop(read) ? 'the original task is explicitly stopped'
+  : Array.isArray(read?.asks?.checks) && read.asks.checks.length && !roadOf(read, settings) ? 'the task names checks, which this computer does not evaluate'
   : Array.isArray(read?.obligations) && read.obligations.length ? 'the task names obligations that require their original consumer checks'
   : read?.asks?.submit ? uncheckable(read.asks.submit) : null);
 // What a step's AI works from, as its workflow gave it, for the task prompt: the step's own input (every asks field but do,
@@ -271,6 +276,12 @@ const givenOf = item => {
   const given = { ...(Object.keys(step).length ? { step } : {}), ...(run.input !== undefined ? { run_input: run.input } : {}),
     ...(run.answers && Object.keys(run.answers).length ? { earlier_answers: run.answers } : {}) };
   return Object.keys(given).length ? JSON.stringify(given) : 'none';
+};
+// The step's checks, for the task prompt: the words of each one its run judges the answer by (a check written as words is
+// those words; one written as a record is its own JSON), so the AI meets them on its one attempt. 'none' when it names none.
+const checksOf = item => {
+  const checks = Array.isArray(item.asks?.checks) ? item.asks.checks : [];
+  return checks.length ? checks.map(check => (typeof check === 'string' ? check : JSON.stringify(check))).join(' | ') : 'none';
 };
 // The receipt field keeps its name (job_contract): a receipt written before this change keeps its attempt count.
 const taskContract = (task, settings) => Object.fromEntries((settings.tasks?.revision_fields ?? []).map(field => [field, task?.[field] ?? null]));
@@ -687,6 +698,21 @@ export async function finishTurn(call, settings, { job, read, out, outPath, logP
  * → { ready: every job that could start, in taking order; start: the first of them while the computer has headroom
  *     ([{ handoff_id, mode, agent_id, command, cwd, prompt, source_id? }]); left: { reason: count } }
  */
+// The workflow a task is a step of: the one its told_as names, else the task's own workflow field. Null for other work.
+const workflowOf = item => item?.told_as?.payload?.workflow ?? item?.workflow ?? null;
+/** The taking order with the settings' workflow order (tasks.workflow_order.first, DATA, first listed first): the person's
+ * own words still come first, then the steps of the listed workflows in their listed order, then everything else; within
+ * each, takingOrder (priority, then age). Dec 14 2026: content steps waited behind older work of every other kind. */
+export function takingOrderOf(settings) {
+  const first = settings.tasks?.workflow_order?.first ?? [];
+  const place = item => { const at = first.indexOf(workflowOf(item)); return at < 0 ? first.length : at; };
+  return (a, b) => (Number(isOwnWork(b)) - Number(isOwnWork(a))) || (place(a) - place(b)) || takingOrder(a, b);
+}
+/** Whether a task is a step of a workflow whose steps only the chat that started it takes (tasks.workflow_order.
+ * only_its_own_chat, DATA): such a step is taken here only when it names this worker itself, never acting for another
+ * chat. Dec 14 2026: 2,244 open steps were chats' own workflow:do-a-job-no-workflow-fits-yet jobs. Pure. */
+export const onlyItsOwnChat = (item, settings) => (settings.tasks?.workflow_order?.only_its_own_chat ?? []).includes(workflowOf(item));
+
 export function plan({ open, agents, settings, started, headroom, chats, agent_id, computer, now, triaged = null, runnable = () => true, liveChats = new Set() }) {
   // What the person said themselves (a share from their phone, their own message: priority at or above
   // src/inbound-words.json from_person) goes first (takingOrder).
@@ -705,7 +731,7 @@ export function plan({ open, agents, settings, started, headroom, chats, agent_i
   const left = {};
   const leave = reason => { left[reason] = (left[reason] ?? 0) + 1; };
   const ready = [];
-  const ordered = [...open].sort(takingOrder);
+  const ordered = [...open].sort(takingOrderOf(settings));
   for (const item of ordered) {
     if (item.state === 'finished') continue;
     const why = notTakeable(item, now, settings.trillion_marks_as);
@@ -715,6 +741,7 @@ export function plan({ open, agents, settings, started, headroom, chats, agent_i
     // whose three attempts had all ended at limits (limit_hit) was planned into the only slot every pass and refused at its
     // claim as already started, so 32 tasks waited behind it.
     if (started.has(item.handoff_id)) { leave('already started here'); continue; }
+    if (item.task && onlyItsOwnChat(item, settings) && !item.assignees.includes(agent_id)) { leave('only its own chat takes this workflow\'s steps'); continue; }
     const source_id = item.input?.arrived?.source_id;
     const recovery = item.task && !liveChats.has(item.recovery?.owner) ? item.recovery : null;
     const continuing = item.task ? item.continuing : null;
@@ -802,10 +829,10 @@ export function plan({ open, agents, settings, started, headroom, chats, agent_i
     }
     if (!job) {
       if (unaskedStep(item, settings)) { leave('a workflow step with no asks'); continue; }
-      const unchecked = item.task ? cannotFinishHere(item) : null;
+      const unchecked = item.task ? cannotFinishHere(item, settings) : null;
       if (unchecked) { leave(unchecked); continue; }
       if (!ai) { leave('no chosen AI is installed here'); continue; }
-      const prompt = fill(item.task ? settings.prompts.task : settings.prompts.claim, { handoff_id: item.handoff_id, agent_id, computer, take_tool: settings.tasks?.take_tool, move_tool: settings.tasks?.move_tool, finish_tool: settings.tasks?.finish_tool, continuation: item.continuation ? JSON.stringify(item.continuation) : 'none', do: item.asks?.do ?? requestedOutcome(item) ?? '', given: givenOf(item), submit: JSON.stringify(item.asks?.submit ?? null), result_file: resultFileOf(settings, item.handoff_id) });
+      const prompt = fill(item.task ? settings.prompts.task : settings.prompts.claim, { handoff_id: item.handoff_id, agent_id, computer, take_tool: settings.tasks?.take_tool, move_tool: settings.tasks?.move_tool, finish_tool: settings.tasks?.finish_tool, continuation: item.continuation ? JSON.stringify(item.continuation) : 'none', do: item.asks?.do ?? requestedOutcome(item) ?? '', given: givenOf(item), submit: JSON.stringify(item.asks?.submit ?? null), checks: checksOf(item), result_file: resultFileOf(settings, item.handoff_id) });
       job = { handoff_id: item.handoff_id, mode: 'claim', agent_id, cwd: home(settings.working_folder), prompt,
         command: ai.command.map(part => fill(part, { prompt })), ai_id: ai.id, work_mcp: ai.work_mcp, ...(ai.env ? { env: envOf(ai) } : {}) };
     }
@@ -1015,7 +1042,9 @@ const sameAcceptance = (saved, wanted) => Boolean(saved) && JSON.stringify(canon
 
 /**
  * Finishes a task run from its result file: the answer is checked against the step's submit shape (asks.submit) and refused
- * when it names a keyword this computer does not check or when the task names checks (asks.checks, not evaluated here). The
+ * when it names a keyword this computer does not check or when the task names checks its run does not judge (asks.checks;
+ * a step told back by a road of tasks.checks_judged_by_their_run.roads is handed to its run, which judges the checks: through
+ * the road's answer_with command, which closes the task itself, else by finishing the task here). Otherwise the
  * answer is recorded on the task, the acceptance saved (one rule: the answer is present), and the task finished against that
  * acceptance. Resolves null when the task is finished; otherwise the reason it was not, which the caller gives the task back with.
  */
@@ -1030,6 +1059,33 @@ export async function finishFromAnswer(call, settings, { job, read, logPath, at 
   return finishWithAnswer(call, settings, { job, read, answer: written.result, evidence: { ref: file, observation: evidence.trim().slice(0, 2000) }, at });
 }
 
+/**
+ * Hands a step's answer to the run that told it, by its road's command (tasks.checks_judged_by_their_run.roads[].answer_with:
+ * command words with {run} and {step} from told_as.payload, the answer as standard input, actor_env naming the actor that
+ * holds the task's claim). The run judges the step's checks on it and closes the step's task itself.
+ * → null when the command ended well; otherwise the refusal words with the last said_chars of what it said.
+ */
+export function answerThroughItsRun(through, { read, answer, actor, words }) {
+  const { run, step } = read?.told_as?.payload ?? {};
+  if (typeof run !== 'string' || typeof step !== 'string') return Promise.resolve(fill(words.answer_refused, { why: 'the step names no run and step to hand its answer to' }));
+  const [name, ...args] = through.command.map(part => fill(part, { run, step }));
+  const program = isAbsolute(name) ? name : resolveProgram(name);
+  if (!program) return Promise.resolve(fill(words.answer_not_finished, { why: programMissingWords(name) }));
+  return new Promise(resolve => {
+    let said = '';
+    let settled = false;
+    const settle = refusal => { if (!settled) { settled = true; resolve(refusal); } };
+    const child = spawn(program, args, { env: { ...childEnv(), [through.actor_env]: actor }, stdio: ['pipe', 'pipe', 'pipe'], timeout: through.most_seconds * 1000 });
+    const hear = chunk => { said = (said + chunk).slice(-through.said_chars); };
+    child.stdout.on('data', hear);
+    child.stderr.on('data', hear);
+    child.stdin.on('error', () => {});
+    child.on('error', error => settle(fill(words.answer_not_finished, { why: error.message })));
+    child.on('close', (code, signal) => settle(code === 0 ? null : fill(words.answer_refused, { why: said.trim() || `${name} ended with ${signal ?? code}` })));
+    child.stdin.end(JSON.stringify(answer));
+  });
+}
+
 /** Finishes only an explicitly shaped answer task, after checking that exact schema and all existing refusal rules.
  *  The same check protects result-file delivery, chat replies and recovery before any answer/plan/finish mutation.
  *  Evidence is {ref, observation}. → refusal words, or null when finished. */
@@ -1041,12 +1097,14 @@ export async function finishWithAnswer(call, settings, { job, read, answer, evid
   if (!read.asks?.submit) return fill(words.answer_refused, { why: 'the task names no submit shape to check the answer against' });
   // A refusal by the answer check names that check on the job, so a park it causes can be lifted by a newer check.
   const byCheck = why => { job.check_refused = ANSWER_CHECK; return fill(words.answer_refused, { why }); };
-  const unchecked = cannotFinishHere(read);
+  const unchecked = cannotFinishHere(read, settings);
   if (unchecked) return unchecked === uncheckable(read.asks.submit) ? byCheck(unchecked) : fill(words.answer_refused, { why: unchecked });
   let issue;
   try { issue = answerIssue(answer, read.asks.submit); }
   catch (error) { if (error instanceof UnsupportedSchema) return byCheck(error.message); throw error; }
   if (issue) return byCheck(issue);
+  const through = roadOf(read, settings)?.answer_with;
+  if (through) return answerThroughItsRun(through, { read, answer, actor: job.agent_id, words });
   const outcome = requestedOutcome(read);
   if (!outcome) return fill(words.answer_refused, { why: 'the task names no outcome to check against' });
   const target = { type: settings.tasks.kind, id: job.handoff_id };
