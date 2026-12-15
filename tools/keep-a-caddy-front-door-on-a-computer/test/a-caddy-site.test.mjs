@@ -187,6 +187,52 @@ test('Caddy reads the signed-in page route: the pass check runs before the engin
   assert.match(routes, /"Authorization":\["\{http\.reverse_proxy\.header\.Authorization\}"\]/, 'the pass the sign-in answered is the one the engine gets');
 });
 
+test('a proxied name serves the same routes and preserves the product address', {skip: spawnSync('caddy', ['version']).status !== 0}, async t => {
+  const { createServer, request } = await import('node:http');
+  const { spawn } = await import('node:child_process');
+  const name = 'product.example.test';
+  for (const proxied_hosts of [[name,name], ['*.example.test'], ['example.test/path'], [single.door_host], name]) {
+    await assert.rejects(siteFile({...signedIn, proxied_hosts}), /proxied_hosts/);
+  }
+  const workspace = mkdtempSync(join(tmpdir(), 'product-workspace-'));
+  writeFileSync(join(workspace,'index.html'),'shared workspace');
+  const {text} = await siteFile({...signedIn, proxied_hosts:[name],
+    workspace_root:workspace, workspace_assets:['/modules/*'],
+    routes:single.routes.map(path=>path.endsWith('-home.caddy')
+      ? 'tools/better-auth-official/on-a-computer/caddy-route-account-workspace.caddy' : path)});
+  const free = createServer();
+  await new Promise(resolve => free.listen(0, '127.0.0.1', resolve));
+  const port = free.address().port;
+  await new Promise(resolve => free.close(resolve));
+  const path = join(mkdtempSync(join(tmpdir(), 'product-door-')), 'Caddyfile');
+  writeFileSync(path, text);
+  const adapted = spawnSync('caddy', ['adapt','--config',path], {encoding:'utf8'});
+  assert.equal(adapted.status,0,adapted.stderr);
+  // Use one loopback port for the primary and forwarded host in the test.
+  writeFileSync(path, text.replace('admin localhost:2019','admin off\n\tauto_https off')
+    .replace(single.door_host + ' {', 'http://' + single.door_host + ':' + port + ' {')
+    .replace('\nhttps:// {','\nhttp://:' + port + ' {'));
+  const child = spawn('caddy',['run','--config',path],{stdio:'ignore'});
+  t.after(()=>child.kill());
+  const read = (host, path='/?screen=sample') => new Promise((resolve,reject) => {
+    request({host:'127.0.0.1',port,path,headers:{host}}, response => {
+      let body = '';
+      response.on('data', chunk => { body += chunk; });
+      response.on('end', () => resolve([response.statusCode,response.headers.location ?? body]));
+    }).on('error',reject).end();
+  });
+  for (let attempt=0; ; attempt++) {
+    try { assert.deepEqual(await read(name),[200,'shared workspace']); break; }
+    catch (error) {
+      if (error.code !== 'ECONNREFUSED' || attempt >= 60 || child.exitCode !== null) throw error;
+      await new Promise(resolve => setTimeout(resolve,50));
+    }
+  }
+  assert.deepEqual(await read(single.door_host),[200,'shared workspace']);
+  assert.deepEqual(await read(name,'/account'),[302,'/?screen=account']);
+  assert.equal((await read('other.example.test'))[0],421);
+});
+
 test('Caddy sends the query only to the signed-in page or program', { skip: spawnSync('caddy', ['version']).status !== 0 && 'caddy is not installed' }, async t => {
   const { createServer } = await import('node:http');
   const { spawn } = await import('node:child_process');

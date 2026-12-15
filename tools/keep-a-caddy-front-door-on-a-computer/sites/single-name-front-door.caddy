@@ -13,7 +13,7 @@
 	}
 }
 
-{{door_host}} {
+(front_door_routes) {
 	# A raw upload (application/octet-stream, the engine's X-Call road) may be as long as upload_max; every other body request_max.
 	# Each matcher excludes the other, because two body limits on one request nest and the smaller would win.
 	@upload header Content-Type application/octet-stream
@@ -24,6 +24,20 @@
 	request_body @not_upload {
 		max_size {{request_max}}
 	}
+{{routes}}
+	handle /healthz {
+		respond "tls-ready
+" 200
+	}
+{{single_name_owned_pages}}
+{{engine_routes}}
+	handle {
+		respond "Not found" 404
+	}
+}
+
+{{door_host}} {
+	import front_door_routes
 	# One line per request in the journal: its method, its address without the query, its status and how long it took; no header,
 	# no client address, no cookie, no query value.
 	log {
@@ -42,16 +56,6 @@
 		}
 	}
 
-{{routes}}
-	handle /healthz {
-		respond "tls-ready
-" 200
-	}
-{{single_name_owned_pages}}
-{{engine_routes}}
-	handle {
-		respond "Not found" 404
-	}
 	# A body past request_max or upload_max is refused by name, as the engine door refuses one past its own limit
 	# (trillion-rust src/calls/words.json too_large): which hop, both limits and the size the caller said it sent. Without this
 	# a 5 MB body got only Go's bare "Request Entity Too Large" (Dec 2 2026, 4:16 PM CST) and its sender could not tell why.
