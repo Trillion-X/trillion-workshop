@@ -3,7 +3,8 @@
 // reference, and the piece is measured from 0 to its end card at that threshold. How much the piece must move is not in
 // this file: the person passes their own bar (--bar FILE, a record of kind motion-bar; see the README).
 // usage: node check-motion.mjs < REQUEST.json, the step input: {"reference": "REF.mp4", "render": "RENDER.mp4",
-// "end_card_start_seconds": SECONDS, "bar": "BAR.json"}
+// "end_card_start_seconds": SECONDS, "bar": "BAR.json"}. A video may be a file path or its Files stream address on this
+// computer (http://127.0.0.1:PORT/.../1f:<identity>), read as byte ranges.
 // The last line printed is {"result": {...}} or {"error": "what to change"}.
 import { existsSync, readFileSync } from 'node:fs';
 import { measureMotion } from '../read-data/measure-motion.mjs';
@@ -35,8 +36,12 @@ const { reference, render, bar: barPath } = given;
 const endCard = Number(given.end_card_start_seconds);
 if (!reference || !render || given.end_card_start_seconds === undefined || !barPath) fail(USAGE);
 if (!(endCard > 0)) fail('end_card_start_seconds is the second the end card begins, above 0; the piece is measured from 0 to there.');
+// A video kept in Files is read as byte ranges through the person's own Files stream on this computer
+// (http://127.0.0.1:PORT/.../1f:<identity>), never copied to disk; ffprobe and ffmpeg read that address as they read a file.
+const STREAM = /^http:\/\/127\.0\.0\.1:\d+\/\S+$/;
 for (const [name, path] of [['reference', reference], ['render', render], ['bar', barPath]]) {
-  if (!existsSync(path)) fail(`The ${name} file ${path} is not there. Give the path of ${name === 'bar' ? 'a motion-bar JSON file' : 'a video file'}.`);
+  if (name !== 'bar' && STREAM.test(path)) continue;
+  if (!existsSync(path)) fail(`The ${name} file ${path} is not there. Give the path of ${name === 'bar' ? 'a motion-bar JSON file' : 'a video file, or its Files stream address on this computer'}.`);
 }
 let record;
 try {
