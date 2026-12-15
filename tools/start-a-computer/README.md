@@ -115,6 +115,8 @@ An engine-slot request names `scope: { kind: "engine-slot", unit, incumbent: { u
 
 Use `--plan` or `--differences` on the scoped request to check the incumbent, existing rendered files, standby selection and available memory. Both read the machine without staging any bytes. The target pin describes the requested release. Only the held apply verifies the staged bytes and switches the active slot.
 
+A scoped release verifies the memory controls set by the row’s guarded `systemctl set-property` commands. It checks the declared script, generated systemd files and effective MemoryHigh and MemoryMax values without running the script. A changed file, extra override or mismatched limit stops the release. For slot settings, a different JSON key order is accepted only when the values agree and the renderer reproduces the observed bytes exactly.
+
 For an engine reached through a reverse tunnel, the carrier settings must name the computer, its loopback engine port and an accepted relay host. The inner door must lead to both selected slots. The command uses the signed-in command from the matching site setting to read one tool pinned to that computer through the relay before staging and after applying. A clean probe records `pinned_before_and_after`. Losing the final read after a successful switch returns exit 7. Read the live slots before retrying. A contained caller without a pinned reader cannot confirm this route.
 
 By default both releases must already be resident, and the inactive, disabled standby must already select the candidate. Add `--stage-prebuilt` to a real scoped apply when the candidate is only in the applying computer's BLAKE3-named prebuilt store:

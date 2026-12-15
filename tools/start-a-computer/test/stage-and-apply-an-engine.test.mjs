@@ -63,7 +63,7 @@ function fixture(t, options = {}) {
     const s = f.slots[unit];
     return Object.entries({ Id: unit, LoadState: 'loaded', ActiveState: s.pid ? 'active' : 'inactive', SubState: s.pid ? 'running' : 'dead',
       UnitFileState: s.enabled ? 'enabled' : 'disabled', MainPID: s.pid, InvocationID: s.invocation, NeedDaemonReload: 'no', Job: 0,
-      FragmentPath: `/etc/systemd/system/${unit}`, DropInPaths: '',
+      FragmentPath: `/etc/systemd/system/${unit}`, DropInPaths: '', ...s.controls,
     }).map(([key, value]) => `${key}=${value}`).join('\n');
   };
   const run = async (_, command, input) => {
@@ -478,6 +478,52 @@ test('a changed, missing, malformed or ambiguous setting and unrelated JSON drif
     await assert.rejects(f.apply(), /existing rendered files differ/);
     assert.equal(f.events.includes('stage'), false);
     assert.equal(f.writes.length, 0);
+    noSwitch(f);
+  }
+});
+
+function withMemoryLimits(f) {
+  const path = '/etc/example/limits.sh';
+  const text = [a, b].map(unit => `systemctl cat ${unit} >/dev/null 2>&1 && systemctl set-property ${unit} MemoryHigh=infinity MemoryMax=3G\n`).join('');
+  const file = { path, text, then: [['sh', path]] };
+  f.row.runs.units.push({ unit: 'limits.service', files: [file] });
+  f.rendered[path] = text;
+  for (const unit of [a, b]) {
+    const limits = { MemoryHigh: 'infinity', MemoryMax: '3221225472' };
+    const paths = Object.entries(limits).map(([key, value]) => {
+      const control = `/etc/systemd/system.control/${unit}.d/50-${key}.conf`;
+      f.rendered[control] = `# This is a drop-in unit file extension, created via "systemctl set-property"\n# or an equivalent operation. Do not edit.\n[Service]\n${key}=${value}\n`;
+      return control;
+    });
+    f.slots[unit].controls = { ...limits, DropInPaths: paths.join(' ') };
+  }
+  return file;
+}
+
+test('scoped plan and switch verify declared systemd memory settings without running the producer', async t => {
+  const f = fixture(t);
+  withMemoryLimits(f);
+  assert.equal((await f.apply({ plan: true })).code, 0);
+  assert.equal((await f.apply()).code, 0);
+  assert.ok(f.commands.every(command => !command.includes('set-property')));
+});
+
+test('unexpected controls, changed declarations, file drift and runtime drift stop staging', async t => {
+  for (const change of ['extra', 'absent', 'changed', 'effective', 'missing', 'producer', 'duplicate', 'no action']) {
+    const f = fixture(t);
+    const file = withMemoryLimits(f);
+    const first = f.slots[a].controls, second = f.slots[b].controls;
+    if (change === 'extra') second.DropInPaths += ' /etc/other.conf';
+    if (change === 'absent') first.DropInPaths = '';
+    if (change === 'changed') f.rendered[first.DropInPaths.split(' ')[0]] += 'MemorySwapMax=0\n';
+    if (change === 'effective') second.MemoryMax = 'infinity';
+    if (change === 'missing') delete second.MemoryHigh;
+    if (change === 'producer') f.rendered[file.path] += ' ';
+    if (change === 'duplicate') file.text += file.text;
+    if (change === 'no action') delete file.then;
+    await assert.rejects(f.apply(), /unmanaged unit|rendered files differ|effective memory limits|unambiguous/);
+    assert.equal(f.writes.length, 0);
+    assert.equal(f.events.includes('stage'), false);
     noSwitch(f);
   }
 });

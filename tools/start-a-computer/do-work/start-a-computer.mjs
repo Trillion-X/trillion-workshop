@@ -1353,6 +1353,42 @@ export function engineScopeForEdit(before, after, asked) {
   return { ...scope, rollback: old.source };
 }
 
+// A row can set persistent resource properties from a declared file action. Recognize
+// only the exact guarded command, never execute it. Bind the producer and its outputs
+// to the same hash batch as the service files, and check the effective properties too.
+const slotControls = Symbol('declared slot controls');
+function bindSlotControls(row, units, rendered) {
+  const producers = new Map();
+  for (const slot of units) {
+    const prefix = `systemctl cat ${slot.unit} >/dev/null 2>&1 && systemctl set-property ${slot.unit} `;
+    for (const owner of row.runs.units) for (const file of owner.files ?? []) {
+      if (typeof file.text !== 'string' || !file.text.includes(prefix) ||
+          !isDeepStrictEqual(file.then, [['sh', file.path]])) continue;
+      if (!/^\/[A-Za-z0-9_./-]+$/.test(file.path) || file.path.split('/').includes('..')) throw refused('invalid resource control file path.');
+      for (const line of file.text.split('\n')) {
+        if (!line.startsWith(prefix)) continue;
+        const found = /^MemoryHigh=(infinity|[1-9]\d*[KMGT]?) MemoryMax=(infinity|[1-9]\d*[KMGT]?)$/.exec(line.slice(prefix.length));
+        if (!found || slot[slotControls]) throw refused(`${slot.unit} needs one unambiguous resource control declaration.`);
+        if (producers.has(file.path) && producers.get(file.path) !== file) throw refused('conflicting resource control producers.');
+        if (!producers.has(file.path)) {
+          rendered.push({ path: file.path, text: file.text });
+          producers.set(file.path, file);
+        }
+        slot[slotControls] = ['MemoryHigh', 'MemoryMax'].map((name, index) => {
+          const raw = found[index + 1];
+          const [, digits, suffix] = /^([1-9]\d*)([KMGT]?)$/.exec(raw) ?? [];
+          const power = { '': 0n, K: 1n, M: 2n, G: 3n, T: 4n };
+          const value = digits ? String(BigInt(digits) * 1024n ** power[suffix]) : raw;
+          const path = `/etc/systemd/system.control/${slot.unit}.d/50-${name}.conf`;
+          const text = `# This is a drop-in unit file extension, created via "systemctl set-property"\n# or an equivalent operation. Do not edit.\n[Service]\n${name}=${value}\n`;
+          rendered.push({ path, text });
+          return { path, name, value };
+        });
+      }
+    }
+  }
+}
+
 function checkedEngineRequest(request) {
   const allowed = new Set(['machine', 'ssh', 'computer_row', 'scope', 'prebuilt_preparation']);
   if (Object.keys(request).some(key => !allowed.has(key))) throw refused('the engine scope does not accept page, name or other apply arguments.');
@@ -1382,15 +1418,20 @@ function checkedEngineRequest(request) {
   const before = { ...incumbent, source: scope.rollback };
   const rendered = renderWhatItRuns({ units: [before, candidate] });
   if (!isDeepStrictEqual(rendered, renderWhatItRuns({ units }))) throw refused('the engine scope would change a rendered file; use its owner to reconcile that drift separately.');
+  bindSlotControls(request.computer_row, [before, candidate], rendered);
+  if (new Set(rendered.map(file => file.path)).size !== rendered.length) throw refused('conflicting scoped file declarations.');
   return { scope, machine: { address: request.machine.address, ssh: request.ssh }, units, incumbent: before, candidate, rendered, preparation: request.prebuilt_preparation };
 }
 
 const slotFields = ['Id', 'LoadState', 'ActiveState', 'SubState', 'UnitFileState', 'MainPID', 'InvocationID', 'NeedDaemonReload', 'Job', 'FragmentPath', 'DropInPaths'];
 async function scopeSlotState(machine, unit, run) {
-  const output = await run(machine, `systemctl show ${slotFields.map(field => `-p ${field}`).join(' ')} ${q(unit.unit)}`);
+  const controls = unit[slotControls] ?? [];
+  const fields = [...slotFields, ...controls.map(control => control.name)];
+  const output = await run(machine, `systemctl show ${fields.map(field => `-p ${field}`).join(' ')} ${q(unit.unit)}`);
   const state = Object.fromEntries(output.trim().split('\n').map(line => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]));
   const fragment = `/etc/systemd/system/${unit.unit}`;
-  const dropIns = (unit.drop_ins ?? []).map(path => `${fragment}.d/${dropInName(path)}.conf`).sort();
+  const dropIns = (unit.drop_ins ?? []).map(path => `${fragment}.d/${dropInName(path)}.conf`).concat(controls.map(control => control.path)).sort();
+  if (controls.some(({ name, value }) => state[name] !== value)) throw refused(`${unit.unit} has different effective memory limits.`);
   if (state.Id !== unit.unit || state.LoadState !== 'loaded' || state.NeedDaemonReload !== 'no' || !['0', ''].includes(state.Job) ||
       state.FragmentPath !== fragment || !isDeepStrictEqual(state.DropInPaths?.split(/\s+/).filter(Boolean).sort(), dropIns)) {
     throw refused(`${unit.unit} has unmanaged unit or job drift; no scoped change is admitted.`);
