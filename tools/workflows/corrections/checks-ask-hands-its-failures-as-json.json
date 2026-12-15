@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "recipe": "workflow:make-one-piece-checks",
+  "source_key": "checks_ask_hands_its_failures_as_json",
+  "why": "checks#ask hands workflow:answer-a-question-before-it-reaches-the-person the failed results as why_it_came_up through op:core.to_string, which writes a list as the text [Array]. Runs 1797273027-25976314088000 and 1797338226-78975553431000 (Ethos forehand shorts, Dec 15 2026) put a generic question to read-the-rulings with why_it_came_up \"[Array]\", so nothing said which check failed or what the choice was. op:core.stringify with format json (the question workflow's own way of handing an object to a model) writes the failed results as JSON.",
+  "steps": [
+    {
+      "step": "checks#ask",
+      "original_step_sha256": "3350523d3105ccdc2a2494c62a0159e3757703377fa8c6253d9be57e722a7b4e",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "inputs",
+            "why_it_came_up",
+            "transform",
+            "0"
+          ],
+          "value_before": {
+            "op": "op:core.to_string"
+          },
+          "value_after": {
+            "op": "op:core.stringify",
+            "args": {
+              "format": "json"
+            }
+          }
+        }
+      ],
+      "corrected_step_sha256": "4fed16e58c992bba51338d6476f9ff1089872a05852f37be517ed1ac0db2df84"
+    }
+  ]
+}
