@@ -282,3 +282,28 @@ test('ESM URL resolution projects only the actual decoded mounted file and rejec
   assert.ok(result.refs.some(ref=>ref.source==='tools/user/do-work/url-target.mjs' && ref.name==='common-probe' && !ref.deferred));
   assert.ok(!result.refs.some(ref=>ref.name==='probe' || ref.name==='hidden-probe'));
 });
+
+
+test('package-scope aliases retain source provenance without assuming the repository mapping is installed', () => {
+  const repo=fixture();
+  const file=join(repo,'tools/user/what-this-tool-does-and-how-to-run-it.json');
+  const data=JSON.parse(readFileSync(file,'utf8'));
+  const base=data.records.find(row=>row.payload.id==='tool:user');
+  data.records.push({...base,payload:{...base.payload,id:'tool:package-scope-address',invoke:{...base.payload.invoke,run:['node','do-work/package-scope-address.mjs']}}});
+  const put=(name,source)=>writeFileSync(join(repo,'tools/user/do-work',name),source);
+  writeFileSync(join(repo,'package.json'),JSON.stringify({name:'fixture-workshop',imports:{'#chosen':{node:'./tools/user/do-work/actual-package.mjs',default:'./tools/user/do-work/other-package.mjs'}}}));
+  put('package-scope-address.mjs',"import '#chosen'; if (flag) await import('#missing'); import './exact-package.mjs';");
+  put('actual-package.mjs',"import {execFileSync} from 'node:child_process'; execFileSync('probe', []);");
+  put('other-package.mjs',"import {execFileSync} from 'node:child_process'; execFileSync('hidden-probe', []);");
+  put('exact-package.mjs',"import {execFileSync} from 'node:child_process'; execFileSync('own-probe', []);");
+  writeFileSync(file,JSON.stringify(data));
+  const git=args=>execFileSync('git',['-C',repo,...args],{env:{...process.env,GIT_AUTHOR_NAME:'check',GIT_AUTHOR_EMAIL:'check@example.test',GIT_COMMITTER_NAME:'check',GIT_COMMITTER_EMAIL:'check@example.test'}});
+  git(['add','-A']); git(['commit','-qm','package scope addresses']);
+  const resolved=execFileSync(process.execPath,['--input-type=module','-e',"import {fileURLToPath} from 'node:url'; console.log(fileURLToPath(import.meta.resolve('#chosen')));"],{cwd:join(repo,'tools/user/do-work'),encoding:'utf8'}).trim();
+  assert.equal(resolved,realpathSync(join(repo,'tools/user/do-work/actual-package.mjs')));
+  const result=toolRowFindings({repo,discoverPrograms:true}).results.find(row=>row.id==='tool:package-scope-address').programReferences;
+  assert.deepEqual(result.uses,['own-probe']);
+  for (const specifier of ['#chosen','#missing'])
+    assert.ok(result.refs.some(ref=>ref.source==='tools/user/do-work/package-scope-address.mjs' && ref.specifier===specifier && ref.deferred==='module-address-not-proven' && Number.isInteger(ref.start) && ref.end>ref.start));
+  assert.ok(!result.refs.some(ref=>ref.name==='probe' || ref.name==='hidden-probe'));
+});
