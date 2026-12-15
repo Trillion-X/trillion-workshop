@@ -198,31 +198,14 @@
             "config": {
               "$kind": "binding",
               "select": {
-                "from": "literal",
-                "value": null
+                "from": "input",
+                "path": "output.row_count"
               },
-              "resolve_nested_bindings": true,
               "transform": [
-                {
-                  "op": "op:core.coalesce",
-                  "args": {
-                    "values": [
-                      {
-                        "$kind": "binding",
-                        "select": {
-                          "from": "input",
-                          "path": "output.rows.0.timeline"
-                        },
-                        "omit_if_missing": true
-                      },
-                      ""
-                    ]
-                  }
-                },
                 {
                   "op": "op:core.eq",
                   "args": {
-                    "value": ""
+                    "value": 0
                   }
                 },
                 {
@@ -240,31 +223,14 @@
             "config": {
               "$kind": "binding",
               "select": {
-                "from": "literal",
-                "value": null
+                "from": "input",
+                "path": "output.row_count"
               },
-              "resolve_nested_bindings": true,
               "transform": [
-                {
-                  "op": "op:core.coalesce",
-                  "args": {
-                    "values": [
-                      {
-                        "$kind": "binding",
-                        "select": {
-                          "from": "input",
-                          "path": "output.rows.0.timeline"
-                        },
-                        "omit_if_missing": true
-                      },
-                      ""
-                    ]
-                  }
-                },
                 {
                   "op": "op:core.eq",
                   "args": {
-                    "value": ""
+                    "value": 0
                   }
                 }
               ]
