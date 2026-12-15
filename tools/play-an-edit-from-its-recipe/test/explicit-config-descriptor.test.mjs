@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import Ajv from 'ajv';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
-import { VERSION_SQL, clientAccessFor, passChecker, startPlayer } from '../do-work/play-an-edit.mjs';
+import { VERSION_SQL, answerOfError, clientAccessFor, passChecker, startPlayer } from '../do-work/play-an-edit.mjs';
 
 const descriptor = JSON.parse(readFileSync(new URL('../what-this-tool-does-and-how-to-run-it.json', import.meta.url)))
   .records.find(row => row.payload.id === 'tool:play-an-edit-from-its-recipe').payload;
@@ -19,7 +19,7 @@ assert.ok(source.includes(marker), 'exercise the actual CLI entry block');
 const cli = source.slice(source.indexOf(marker)).replaceAll('import.meta.url', JSON.stringify(moduleUrl.href));
 const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
 const execute = new AsyncFunction('process', 'resolve', 'fileURLToPath', 'readFileSync', 'existsSync',
-  'clientAccessFor', 'passChecker', 'startPlayer', 'previewOfVersion', 'readLabel', 'refuse', 'join', 'writeFileSync', 'renameSync', 'rmSync', cli);
+  'clientAccessFor', 'passChecker', 'startPlayer', 'previewOfVersion', 'readLabel', 'refuse', 'join', 'writeFileSync', 'renameSync', 'rmSync', 'answerOfError', cli);
 const pair = generateKeyPairSync('ed25519');
 const jwk = { ...pair.publicKey.export({ format: 'jwk' }), kid: 'fixture-key' };
 const b64 = value => Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -69,7 +69,7 @@ async function launch(input, serve = false) {
         captionProxiesMade: 0, timing_ms: {},
       } }; },
       () => { throw new Error('This test never renders a preview'); }, piece => `play-an-edit-from-its-recipe:${piece}`,
-      message => { throw new Error(message); }, join, writeFileSync, renameSync, rmSync);
+      message => { throw new Error(message); }, join, writeFileSync, renameSync, rmSync, answerOfError);
   } catch (error) { if (!(error instanceof Exit)) throw error; }
   return { output: output.map(JSON.parse), started, checked, reads, live, exit, async close() {
     if (!live) return;

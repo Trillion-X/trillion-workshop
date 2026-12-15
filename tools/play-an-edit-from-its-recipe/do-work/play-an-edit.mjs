@@ -67,6 +67,27 @@ const OVERLAY_RENDERER = fileURLToPath(new URL('../../render-a-motion-graphics-o
 const TYPES = { '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mp4': 'video/mp4', '.webm': 'video/webm', '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' };
 
 const refuse = message => { throw new Error(message); };
+/** How much of a failed program's own words the answer carries, from their end, and of the command that ran it. */
+const REASON_CHARS = 1200;
+const COMMAND_CHARS = 300;
+/**
+ * The answer of a failure. A program the player ran that failed (node's child_process error: `Command failed: COMMAND\nSTDERR`)
+ * is said by its own reason first: the program, how it ended, and the end of what it wrote on its error stream, then the head of
+ * the command. A caller that keeps only the start of the error keeps the reason. Dec 15 2026, 10:04 AM CST: checks#version-preview
+ * kept the first 600 characters of `Command failed: ffmpeg -i ... -i ... -i ...`, so the refusal ffmpeg's guard wrote after the
+ * command was never seen on either forehand run.
+ */
+export function answerOfError(error) {
+  const said = String(error?.message ?? error);
+  const ran = /^Command failed: ([^\n]*)/.exec(said);
+  if (!ran) return { error: said };
+  const reason = String(error.stderr ?? said.slice(ran[0].length)).trim();
+  const program = ran[1].split(' ')[0];
+  const ended = error.signal ? `was stopped by ${error.signal}` : `exited ${error.status ?? 'with no status'}`;
+  const tail = reason.length > REASON_CHARS ? `...${reason.slice(-REASON_CHARS)}` : reason;
+  const command = ran[1].length > COMMAND_CHARS ? `${ran[1].slice(0, COMMAND_CHARS)}...` : ran[1];
+  return { error: `${program} ${ended}: ${tail || 'it wrote nothing on its error stream'} (command: ${command})`, program, exit: error.status ?? null, signal: error.signal ?? null, reason: tail };
+}
 /** The Files read label of a piece: each piece has its own allowance, released once by a lead, so one piece never spends another's. */
 export const readLabel = piece => `play-an-edit-from-its-recipe:${piece}`;
 // The label a version is read under and the run it is bound to: a workflow run's own preview label ({label, run} from
@@ -1513,7 +1534,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     }
     process.stdout.write(`${JSON.stringify({ result: { url, piece: state.plan.piece, ref: state.plan.ref, head: state.head, generation: state.plan.generation, segments: state.plan.segments.length, seconds: Math.round(state.plan.seconds * 1000) / 1000, prepared: state.plan.prepared, local_only: state.plan.local_only, caption_proxies_made: state.captionProxiesMade, timing_ms: state.plan.timing_ms } })}\n`);
   } catch (error) {
-    process.stdout.write(`${JSON.stringify({ error: error.message })}\n`);
+    process.stdout.write(`${JSON.stringify(answerOfError(error))}\n`);
     process.exit(1);
   }
 }
