@@ -254,3 +254,28 @@ test('publisher rejects missing, deferred, invalid-span and wrong-variant source
   assert.throws(()=>programUsesFromFindings(row({uses:[],refs:[],variants:{normal:selected,other:{...selected,refs:[]}}})),/tool:example\/other: source program use probe has no eager source provenance/);
   assert.deepEqual(programUsesFromFindings(row({uses:[],refs:[],variants:{normal:selected,other:{uses:[],refs:[{...ref,deferred:'conditional-module'}]}}})),{'tool:example':{normal:['probe']}});
 });
+
+
+test('encoded ESM addresses never promote a literal lookalike file into an executable pin', () => {
+  const repo=fixture();
+  const file=join(repo,'tools/user/what-this-tool-does-and-how-to-run-it.json');
+  const data=JSON.parse(readFileSync(file,'utf8'));
+  const base=data.records.find(row=>row.payload.id==='tool:user');
+  data.records.push({...base,payload:{...base.payload,id:'tool:encoded-esm-address',invoke:{...base.payload.invoke,run:['node','do-work/encoded-esm-address.mjs']}}});
+  const put=(name,source)=>writeFileSync(join(repo,'tools/user/do-work',name),source);
+  put('encoded-esm-address.mjs',"import './encoded%2Fseparator.mjs'; import './space%20name.mjs'; import './exact-address.mjs';");
+  put('encoded%2Fseparator.mjs',"import {execFileSync} from 'node:child_process'; execFileSync('probe', []);");
+  put('space%20name.mjs',"import {execFileSync} from 'node:child_process'; execFileSync('hidden-probe', []);");
+  put('space name.mjs',"export const actual=true;");
+  put('exact-address.mjs',"import {execFileSync} from 'node:child_process'; execFileSync('own-probe', []);");
+  writeFileSync(file,JSON.stringify(data));
+  const git=args=>execFileSync('git',['-C',repo,...args],{env:{...process.env,GIT_AUTHOR_NAME:'check',GIT_AUTHOR_EMAIL:'check@example.test',GIT_COMMITTER_NAME:'check',GIT_COMMITTER_EMAIL:'check@example.test'}});
+  git(['add','-A']); git(['commit','-qm','encoded ESM addresses']);
+  assert.throws(()=>execFileSync(process.execPath,[join(repo,'tools/user/do-work/encoded-esm-address.mjs')],{stdio:'pipe'}),error=>String(error.stderr).includes('ERR_INVALID_MODULE_SPECIFIER'));
+  execFileSync(process.execPath,['--input-type=module','-e',"import {actual} from './space%20name.mjs'; if(!actual) throw Error('wrong file');"],{cwd:join(repo,'tools/user/do-work')});
+  const result=toolRowFindings({repo,discoverPrograms:true}).results.find(row=>row.id==='tool:encoded-esm-address').programReferences;
+  assert.deepEqual(result.uses,['own-probe']);
+  for(const specifier of ['./encoded%2Fseparator.mjs','./space%20name.mjs'])
+    assert.ok(result.refs.some(ref=>ref.specifier===specifier && ref.deferred==='module-address-not-proven' && Number.isInteger(ref.start)));
+  assert.ok(!result.refs.some(ref=>ref.name==='probe' || ref.name==='hidden-probe'));
+});
