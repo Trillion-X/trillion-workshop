@@ -615,7 +615,8 @@ async function memoryForASlot(machine, group, target, run) {
     const measured = target.state ? (await run(machine, `cat ${q(`${target.state}/start-peak-bytes`)} 2>/dev/null || true`)).trim() : '';
     if (/^[0-9]+$/.test(measured)) need = Math.max(need, Number(measured));
   }
-  const available = Number((await run(machine, "awk '/^MemAvailable:/ { print $2 * 1024 }' /proc/meminfo")).trim());
+  const measuredAvailable = (await run(machine, AVAILABLE_MEMORY)).trim();
+  const available = measuredAvailable === '' ? NaN : Number(measuredAvailable);
   if (!Number.isSafeInteger(available)) throw refused(`${target.unit} cannot be checked: the computer's MemAvailable in /proc/meminfo is not a number.`);
   if (available >= need + margin) return;
   throw refused(`${target.unit} was not started: it needs ${need + margin} bytes of MemAvailable and the computer has ${available}. ${group.active.length ? `${group.active.map(unit => unit.unit).join(' and ')} kept serving.` : 'No slot of it serves.'}`);
@@ -1676,11 +1677,14 @@ export function computerRowApplyFailure(error, { ordinary = false } = {}) {
  * apply's reads and names no writing verb, no redirect into a file and no download; a read it cannot tell from a write is held
  * back too, so the plan may show more than the apply would do, never less. The computer-vault read (onComputerState: the value
  * kept in a shell variable there, only an exit code answered) is sent, so a credential is sealed in the plan as it would be. */
+const AVAILABLE_MEMORY = "awk '/^MemAvailable:/ { print $2 * 1024 }' /proc/meminfo";
 const PLAN_READS = /^(test |cat |ls |ufw status |if \[ -[df] |\[ "\$\(id -u |\[ "\$\(cat |getent passwd |dpkg -s |systemctl (is-active|is-enabled|is-failed|show) |docker inspect |readlink |stat |sha256sum |while IFS= read -r p; do if \[ -f "\$p" \]; then sha256sum |v=\$\()/;
 const PLAN_WRITES = /\brm\b|\bmv\b|\binstall\b|\btee\b|\bchmod\b|\bchown\b|\bln\b|\bcp\b|\bdd\b|\btouch\b|\bmkdir\b|\bsed -i|\buser(add|del|mod)\b|\bencrypt\b|\bpsql\b|\bkill|\bdocker\b(?! inspect )|\bapt(-get)? +(install|remove|purge|upgrade|update)|\bwget\b|\bsh -s\b|\bsystemctl +(start|stop|restart|reload|enable|disable|daemon-reload|try-|mask|unmask|reset-failed)|\bjournalctl +--(vacuum|rotate)|>(?!\s*\/dev\/null|&[12])/;
 export function readsOnly(run = onMachine) {
   const notRun = [];
   const guarded = async (machine, command, input) => {
+    // Use the identical memory measurement when planning a slot change.
+    if (command === AVAILABLE_MEMORY) return run(machine, command, input);
     // readOne emits this exact command for text files. A literal filename such
     // as docker-compose.override.yml cannot turn this command into a write.
     if (/^if \[ -f '(\/[A-Za-z0-9_./-]+)' \]; then cat '\1'; else exit 3; fi$/.test(command)) {
