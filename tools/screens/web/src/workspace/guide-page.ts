@@ -7,7 +7,7 @@
 //
 // NON-NEGOTIABLE INVARIANTS
 //   1. No screen is named here: any row whose package entry is the guide opens, and a new guide screen is only its row.
-//   2. Every other word of the address is the screen's own input (a decision's `id`), laid over the row's input.
+//   2. Address words supply the screen's own input (a decision's `id`) except for fields fixed by its owner.
 //   3. An address that names no guide row draws the shared empty state (tools/ui/show/screen-state), never a blank page.
 
 import { mountScreenState, releaseScreenState } from '../../../../ui/show/screen-state';
@@ -19,7 +19,8 @@ type Row = { id: string; label?: string; surface_input?: Record<string, unknown>
 
 /** The guide row an address names, or none. */
 export function guideRowOf(address: URLSearchParams): Row | undefined {
-  const id = address.get(page.row);
+  const [id, duplicate] = address.getAll(page.row);
+  if (!id || duplicate !== undefined) return;
   return (program.surfaces as Row[]).find(row => row.id === id && row.package_entry?.entry_name === page.entry);
 }
 
@@ -32,5 +33,5 @@ export function mount(element: HTMLElement): () => void {
   }
   if (row.label) document.title = row.label;
   const own = Object.fromEntries([...address].filter(([word]) => word !== page.row));
-  return mountGuideScreen(element, { surfaceInput: { ...row.surface_input, ...own } });
+  return mountGuideScreen(element, { surfaceInput: { ...own, ...row.surface_input } });
 }

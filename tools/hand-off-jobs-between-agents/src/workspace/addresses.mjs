@@ -255,7 +255,7 @@ export function signedInReturn(data, next) {
 }
 
 /**
- * The sign-in page's address, carrying where to go after signing in as a readable `next` (`/account?next=/activity`):
- * encoded like any query value, with its slashes left as they are. Signing in returns there when `signedInReturn` takes it.
+ * A session can expire on any screen. Carry its complete address as one query value
+ * so the sign-in owner can validate the return path and restore the same selection.
  */
-export const signInAddress = next => (next ? `/account?${new URLSearchParams({ next }).toString()}` : '/account');
+export const signInAddress = next => (next ? `/sign-in?${new URLSearchParams({ next })}` : '/sign-in');

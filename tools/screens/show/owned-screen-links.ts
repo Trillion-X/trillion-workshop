@@ -21,7 +21,8 @@ const isGuide = (row: Row) => row.package_entry?.entry_name === guide.entry;
 /** The guide page's address for a row, with the words of the request's own input the row does not already hold. */
 function guidePage(row: Row, input: Record<string, unknown> = {}) {
   const held = (row.surface_input ?? {}) as Record<string, unknown>;
-  const own = Object.entries(input).filter((entry): entry is [string, string] => typeof entry[1] === 'string' && held[entry[0]] !== entry[1]);
+  const own = Object.entries(input).filter((entry): entry is [string, string] =>
+    typeof entry[1] === 'string' && entry[0] !== guide.row && !Object.hasOwn(held, entry[0]));
   return `${guide.page}?${new URLSearchParams([[guide.row, row.id], ...own])}`;
 }
 
