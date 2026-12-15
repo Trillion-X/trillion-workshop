@@ -10,7 +10,8 @@ import { tmpdir, userInfo } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { boundedSharedReader, directReader, roadOf, startDirect, startShared, streamServer, streamVersion } from '../do-work/files-stream.mjs';
-import { callerReadBudget, releaseCaller, releaseOf, reserveCallerRead } from '../do-work/caller-read-budget.mjs';
+import { DatabaseSync } from 'node:sqlite';
+import { callerReadBudget, noLimitBytes, releaseCaller, releaseOf, reserveCallerRead } from '../do-work/caller-read-budget.mjs';
 import { book, released } from './released-callers.mjs';
 
 released(['unnamed', 'lane-a', 'lane-b', 'capped', 'other', 'cutter', 'pose', 'describe']);
@@ -747,43 +748,65 @@ let got = 0; for (let i = 0; i < 300; i += 1) { if (reserveCallerRead(process.ar
   assert.ok(shared.direct + shared.copies <= shared.cap, JSON.stringify(shared));
 });
 
-test('a run releases its own label at its start, once, with the run\'s starter as lead; a stream then reads under it to its cap', async () => {
+test('a run releases its own label at its start, once, with the run\'s starter as lead; a stream then reads under it with no byte limit', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'run-release-'));
   const program = fileURLToPath(new URL('../do-work/caller-read-budget.mjs', import.meta.url));
   const start = (fields, verb = 'release-run') => spawnSync(process.execPath, [program, verb, JSON.stringify(fields), folder], { encoding: 'utf8' });
   const refusedWith = (fields) => JSON.parse(start(fields).stderr.split('\n').find(line => line.startsWith('{'))).code;
-  // A long-form-shaped run: the recipe's files_read states the prefix and cap, the engine states the run and who started it.
+  // A long-form-shaped run: the recipe's files_read states the prefix, the engine states the run and who started it. A cap a caller
+  // still states is not kept: a run's release has no byte limit (grade_rule:a-ceiling-once-removed-is-structurally-blocked-from-returning).
   const austin = { prefix: 'long-form', run: '1796335553', cap_bytes: 2 * 1024 * 1024, recipe: 'make-one-piece-of-content-from-audience-to-publish', started_by: 'ai:the-run-starter' };
   const first = start(austin);
   assert.equal(first.status, 0, first.stderr);
   assert.deepEqual({ ...releaseOf(folder, 'long-form-1796335553') },
-    { label: 'long-form-1796335553', cap_bytes: 2 * 1024 * 1024, lane: austin.recipe, lead: 'ai:the-run-starter', released_at: releaseOf(folder, 'long-form-1796335553').released_at, run: '1796335553' });
-  // Edge cases: a restart of the same run, a missing starter, a missing cap, a label that is too long, a second run.
+    { label: 'long-form-1796335553', cap_bytes: noLimitBytes, lane: austin.recipe, lead: 'ai:the-run-starter', released_at: releaseOf(folder, 'long-form-1796335553').released_at, run: '1796335553' });
+  // Edge cases: a restart of the same run, a missing starter, a label that is too long, a run with no cap stated, a second run.
   assert.equal(refusedWith(austin), 'caller_already_released');
   assert.equal(refusedWith({ ...austin, run: '2', started_by: '' }), 'release_missing_field');
-  assert.equal(refusedWith({ ...austin, run: '3', cap_bytes: undefined }), 'release_missing_field');
   assert.equal(refusedWith({ ...austin, run: 'r'.repeat(80) }), 'release_missing_field');
+  assert.equal(start({ ...austin, run: '3', cap_bytes: undefined }).status, 0);
+  assert.equal(releaseOf(folder, 'long-form-3').cap_bytes, noLimitBytes);
+  // A run-bound `release` with a small cap stated, as wf writes a step's files_read label, has no limit either.
+  assert.equal(start({ label: 'checks-4', cap_bytes: 1024, lane: 'workflow:make-one-piece-checks', lead: 'ai:x', run: '4' }, 'release').status, 0);
+  assert.equal(releaseOf(folder, 'checks-4').cap_bytes, noLimitBytes);
   assert.equal(start({ ...austin, run: '1796356275' }).status, 0);
-  for (const label of ['long-form-2', 'long-form-3']) assert.equal(releaseOf(folder, label), null, label);
-  // The stream reads under the run's label up to its cap; the run's neighbour label and a made-up one read nothing.
+  assert.equal(releaseOf(folder, 'long-form-2'), null);
+  // The stream reads under the run's label past any number a caller states; the run's neighbour label and a made-up one read nothing.
   const { read } = reader();
   const { server, route } = streamServer({ identities: [identity], read, waitSeconds: 5, proxy_folder: folder, backfill: () => {} });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const base = 'http://127.0.0.1:' + server.address().port + route + identity;
   try {
-    assert.equal((await get(base + '?caller=long-form-1796335553&run=1796335553', 'bytes=0-99999')).status, 206);
+    assert.equal((await get(base + '?caller=long-form-1796335553&run=1796335553&read_cap_bytes=1024', 'bytes=0-99999')).status, 206);
     // The label is the run's: another run naming it, and a request naming no run, are refused before any byte is read.
     for (const claim of ['&run=1796356275', '']) {
       const refused = await fetch(base + '?caller=long-form-1796335553' + claim, { headers: { range: 'bytes=0-9' } });
       assert.deepEqual([refused.status, refused.headers.get('x-files-refusal'), (await refused.json()).code], [403, 'caller_not_yours', 'caller_not_yours'], claim);
     }
-    const past = await fetch(base + '?caller=long-form-1796335553&run=1796335553', { headers: { range: `bytes=${10 * 1024 * 1024}-${14 * 1024 * 1024}` } })
-      .then(response => response.status === 403 ? 'refused' : response.arrayBuffer().then(() => 'whole', () => 'ended early'), () => 'ended early');
-    assert.notEqual(past, 'whole');
+    const whole = await get(base + '?caller=long-form-1796335553&run=1796335553', `bytes=${10 * 1024 * 1024}-${14 * 1024 * 1024}`);
+    assert.equal(whole.status, 206);
+    assert.deepEqual(whole.bytes, source.subarray(10 * 1024 * 1024, 14 * 1024 * 1024 + 1));
     assert.equal((await fetch(base + '?caller=long-form-1796335554', { headers: { range: 'bytes=0-9' } })).status, 403);
-    const row = callerReadBudget(folder, 'long-form-1796335553');
-    assert.ok(row.direct + row.copies <= row.cap, JSON.stringify(row));
+    assert.equal(callerReadBudget(folder, 'long-form-1796335553').cap, noLimitBytes);
   } finally { server.closeAllConnections(); server.close(); }
+});
+
+test('a run-bound label a book capped before the no-limit rule reads on past its old cap, and a lane label keeps its cap', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'run-old-cap-'));
+  const book = new DatabaseSync(join(folder, 'caller-read-budget.sqlite'));
+  // The shape run 1797338226-78975553431000 left (Dec 15 2026): a run's checks label released at 170 MB with 169,916,542 bytes spent.
+  book.exec(`CREATE TABLE callers (caller TEXT PRIMARY KEY, cap INTEGER, direct INTEGER NOT NULL, copies INTEGER NOT NULL) STRICT;
+    CREATE TABLE releases (label TEXT PRIMARY KEY, cap_bytes INTEGER NOT NULL, lane TEXT NOT NULL, lead TEXT NOT NULL, released_at TEXT NOT NULL, run TEXT) STRICT;
+    INSERT INTO releases VALUES ('checks-run-c4', 170000000, 'workflow:make-one-piece-checks', 'ai:x', 'then', 'the-run');
+    INSERT INTO callers VALUES ('checks-run-c4', 170000000, 169916542, 0);
+    INSERT INTO releases VALUES ('a-lane', 1000, 'lane', 'lead', 'then', NULL);`);
+  book.close();
+  assert.equal(releaseOf(folder, 'checks-run-c4').cap_bytes, noLimitBytes);
+  assert.equal(typeof reserveCallerRead(folder, 'checks-run-c4', 400_000_000, { cap: 1 }), 'function');
+  assert.deepEqual({ ...callerReadBudget(folder, 'checks-run-c4') }, { cap: noLimitBytes, direct: 569916542, copies: 0 });
+  assert.equal(releaseOf(folder, 'a-lane').cap_bytes, 1000);
+  assert.equal(reserveCallerRead(folder, 'a-lane', 1001), null);
+  assert.equal(typeof reserveCallerRead(folder, 'a-lane', 1000), 'function');
 });
 
 test('a release bound to a run is read by that run and refused to every other: its own releasing run, a lane label with no run, and the stream\'s own run', async () => {
