@@ -1,0 +1,24 @@
+{
+  "recipe": "workflow:make-one-piece-checks",
+  "source_key": "checks_hold_the_version_recipe_to_the_piece_format",
+  "why": "A preview is 540p and full resolution is rendered once on accept (Brian, Dec 8 2026), yet checks#gather compared the probed pixels of the version preview with the approved 1080x1920 frame, so a version given as the cut could never pass: on Dec 15 2026 both forehand runs (1797273027, 1797338226) failed at checks#done with \"width: expected 1080, observed 304; height: expected 1920, observed 540\". A version is now held to the approved format by its recipe (the edit encode width, height and fps the preview part edit names), and its preview file only by its aspect, within one pixel of rounding. A cut handed in as a file is still held to every field of the format.",
+  "steps": [
+    {
+      "step": "checks#gather",
+      "original_step_sha256": "0738e554cb6f097ed7b7a43dbaf5a5091c365b143dc396e99a7cc101cfa1c56f",
+      "corrected_step_sha256": "6736bf5c64c98af32b66eaf4be3afc770069a9fba7c0e65c52153bb77965b5f3",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "if piece_picture:\n    mismatches = piece_format_errors(piece_picture, stream)\n",
+          "text_after": "def version_format_errors(profile, preview, stream):\n    \"\"\"A version is held to the approved picture format by what its recipe declares it renders (the edit's encode width, height\n    and fps), and its preview file only by its aspect. A preview is 540p and full resolution is rendered once, on accept (Brian,\n    Dec 8 2026), so a preview's pixels are never the format's: on Dec 15 2026 both forehand runs failed here with 'width: expected\n    1080, observed 304; height: expected 1920, observed 540' for versions whose recipes declare 1080x1920. The aspect holds within\n    one pixel of rounding (540 rows of a 9:16 frame are 303.75 columns, made 304).\"\"\"\n    from fractions import Fraction\n\n    frame = profile['frame']\n    recipe = ((preview or {}).get('parts') or {}).get('edit')\n    try:\n        with open(recipe, encoding='utf-8') as handle:\n            encode = (json.load(handle) or {}).get('encode') or {}\n    except (OSError, TypeError, ValueError) as error:\n        return ['the recipe of version %s could not be read (%s): %s' % ((preview or {}).get('version'), recipe, str(error)[:200])]\n    errors = []\n    for field in ('width', 'height'):\n        if encode.get(field) != frame[field]:\n            errors.append('%s: expected %s, the recipe declares %s' % (field, frame[field], encode.get(field)))\n    target_rate = Fraction(*frame['fps'])\n    try:\n        declared_rate = Fraction(str(encode.get('fps')))\n    except (ValueError, ZeroDivisionError):\n        declared_rate = None\n    if declared_rate != target_rate:\n        errors.append('Frame rate: expected %s, the recipe declares %s' % (target_rate, encode.get('fps')))\n    try:\n        off = abs(int(stream.get('width')) * frame['height'] - int(stream.get('height')) * frame['width']) / frame['height']\n    except (TypeError, ValueError):\n        off = None\n    if off is None or off > 1:\n        errors.append('preview aspect: expected %s:%s within one pixel, observed %sx%s'\n                      % (frame['width'], frame['height'], stream.get('width'), stream.get('height')))\n    return errors\n\n\nif piece_picture:\n    # a version given as the cut is measured from its 540p preview: the recipe carries the format, the preview its aspect\n    mismatches = (version_format_errors(piece_picture, version_preview, stream) if version_preview\n                  else piece_format_errors(piece_picture, stream))\n"
+        }
+      ]
+    }
+  ]
+}
