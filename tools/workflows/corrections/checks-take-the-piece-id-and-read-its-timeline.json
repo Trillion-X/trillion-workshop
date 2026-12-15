@@ -1,0 +1,447 @@
+{
+  "version": 1,
+  "recipe": "workflow:make-one-piece-checks",
+  "source_key": "checks_take_the_piece_id_and_read_its_timeline",
+  "why": "Dec 15 2026: the content workflow starts these checks (checks#done, checks#again) with its own input, which names the piece only as input.piece_id, the piece row. The checks read input.piece, the piece timeline (project_folder:<name>), so a content run reached them with no piece: checks#version-preview answered skipped, checks#gather answered cut null and the run failed (runs 1797273027-25976314088000 and 1797338226-78975553431000, each after a failed review). The checks now take the one name the content workflow, the edit and fix-once use: checks#piece reads facts.timeline of the piece row input.piece_id names, in the piece database, and stops by name at checks#piece#none when there is none. checks#version-preview, checks#gather and checks#verdicts read that timeline; checks#buyer-words reads input.piece_id, the row read-the-buyers-words-by-slot matches by id. No program or SQL of those steps changes, and input.piece is read nowhere.",
+  "steps": [
+    {
+      "step": "checks#piece",
+      "added_step": {
+        "id": "checks#piece",
+        "kind": "ask",
+        "config": {
+          "name": "tool:run-sql-in-my-database",
+          "input": {
+            "sql": "select p.id, p.facts->>'timeline' as timeline from public.things p where p.kind = 'piece' and p.id = nullif($1::text, '') and coalesce(p.facts->>'timeline', '') <> ''",
+            "params": [
+              {
+                "$kind": "binding",
+                "select": {
+                  "from": "literal",
+                  "value": null
+                },
+                "transform": [
+                  {
+                    "op": "op:core.coalesce",
+                    "args": {
+                      "values": [
+                        {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "input",
+                            "path": "piece_id"
+                          },
+                          "omit_if_missing": true
+                        },
+                        ""
+                      ]
+                    }
+                  }
+                ],
+                "resolve_nested_bindings": true
+              }
+            ],
+            "database": {
+              "$kind": "binding",
+              "select": {
+                "from": "literal",
+                "value": 0
+              },
+              "transform": [
+                {
+                  "op": "op:core.coalesce",
+                  "args": {
+                    "values": [
+                      {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "input",
+                          "path": "database"
+                        }
+                      },
+                      {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "input",
+                          "path": "store.credential_name"
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.text_regex_replace",
+                            "args": {
+                              "pattern": "-connection$",
+                              "replacement": ""
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ],
+              "resolve_nested_bindings": true
+            }
+          },
+          "context": {
+            "step_id": "checks#piece",
+            "title": "Read the piece's timeline from its row",
+            "do": "Read the timeline (facts.timeline, the project_folder:<name> the edit versions) of the piece row the run names by input.piece_id, in the piece's own database (input.database, else the run's store), with no AI turn. checks#version-preview, checks#gather and checks#verdicts read the piece by this timeline; checks#buyer-words reads the piece row by input.piece_id. A piece_id that names no piece row with a timeline stops the checks at checks#piece#none."
+          }
+        }
+      },
+      "corrected_step_sha256": "bfccbc346eccac9eb625457bfc1a23412a2f5bc0bf1b0cb7417b08d42f4417da"
+    },
+    {
+      "step": "checks#piece#none",
+      "added_step": {
+        "id": "checks#piece#none",
+        "kind": "fail",
+        "config": {
+          "error": {
+            "$kind": "binding",
+            "select": {
+              "from": "literal",
+              "value": null
+            },
+            "resolve_nested_bindings": true,
+            "transform": [
+              {
+                "op": "op:core.concat",
+                "args": {
+                  "values": [
+                    "The checks need the piece's timeline, and input.piece_id ",
+                    {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "literal",
+                        "value": null
+                      },
+                      "transform": [
+                        {
+                          "op": "op:core.coalesce",
+                          "args": {
+                            "values": [
+                              {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "input",
+                                  "path": "piece_id"
+                                },
+                                "omit_if_missing": true
+                              },
+                              "(none given)"
+                            ]
+                          }
+                        }
+                      ],
+                      "resolve_nested_bindings": true
+                    },
+                    " names no piece row with facts.timeline in ",
+                    {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "literal",
+                        "value": 0
+                      },
+                      "transform": [
+                        {
+                          "op": "op:core.coalesce",
+                          "args": {
+                            "values": [
+                              {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "input",
+                                  "path": "database"
+                                }
+                              },
+                              {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "input",
+                                  "path": "store.credential_name"
+                                },
+                                "transform": [
+                                  {
+                                    "op": "op:core.text_regex_replace",
+                                    "args": {
+                                      "pattern": "-connection$",
+                                      "replacement": ""
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        }
+                      ],
+                      "resolve_nested_bindings": true
+                    },
+                    ". Give the piece_id of a kept piece row, or write its timeline on the row through workflow:keep-a-thing, then reopen the run."
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      "corrected_step_sha256": "31d404455e4cd2b4f68f6e1613c0dc5b48e260199c0777a68aeec18948ab222b"
+    },
+    {
+      "step": "edges",
+      "edges_changed": [
+        {
+          "after": {
+            "from": "checks#piece",
+            "to": "checks#buyer-words",
+            "kind": "on_result",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "literal",
+                "value": null
+              },
+              "resolve_nested_bindings": true,
+              "transform": [
+                {
+                  "op": "op:core.coalesce",
+                  "args": {
+                    "values": [
+                      {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "input",
+                          "path": "output.rows.0.timeline"
+                        },
+                        "omit_if_missing": true
+                      },
+                      ""
+                    ]
+                  }
+                },
+                {
+                  "op": "op:core.eq",
+                  "args": {
+                    "value": ""
+                  }
+                },
+                {
+                  "op": "op:core.not"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "after": {
+            "from": "checks#piece",
+            "to": "checks#piece#none",
+            "kind": "on_result",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "literal",
+                "value": null
+              },
+              "resolve_nested_bindings": true,
+              "transform": [
+                {
+                  "op": "op:core.coalesce",
+                  "args": {
+                    "values": [
+                      {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "input",
+                          "path": "output.rows.0.timeline"
+                        },
+                        "omit_if_missing": true
+                      },
+                      ""
+                    ]
+                  }
+                },
+                {
+                  "op": "op:core.eq",
+                  "args": {
+                    "value": ""
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "step": "checks#buyer-words",
+      "original_step_sha256": "b183ec0302447773d4692aab474b4ffd967ee4983bed8ee071f1cca0dcf88c03",
+      "corrected_step_sha256": "47316c62a5f64e39e0405001faf11991f31366ffdc4f1bbc8f57bc81d2285b8b",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "inputs",
+            "piece"
+          ],
+          "value_before": {
+            "$kind": "binding",
+            "select": {
+              "from": "input",
+              "path": "piece"
+            },
+            "omit_if_missing": true
+          },
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "input",
+              "path": "piece_id"
+            },
+            "omit_if_missing": true
+          }
+        }
+      ]
+    },
+    {
+      "step": "checks#version-preview",
+      "original_step_sha256": "a8678d52687908ad32b4674f4e725551c5c325aa7bc2782b7c4b034c6061d457",
+      "corrected_step_sha256": "9e8d8f9cb44bd22cd08cc954c61d15eb4d10bbd40229fe38b64ff88b876703f7",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "context",
+            "reads",
+            "0",
+            "params",
+            "1",
+            "transform",
+            "0",
+            "args",
+            "values",
+            "0",
+            "select"
+          ],
+          "value_before": {
+            "from": "input",
+            "path": "piece"
+          },
+          "value_after": {
+            "from": "steps",
+            "key": "checks#piece",
+            "path": "output.rows.0.timeline"
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "stdin",
+            "transform",
+            "0",
+            "args",
+            "values",
+            "0",
+            "piece",
+            "select"
+          ],
+          "value_before": {
+            "from": "input",
+            "path": "piece"
+          },
+          "value_after": {
+            "from": "steps",
+            "key": "checks#piece",
+            "path": "output.rows.0.timeline"
+          }
+        }
+      ]
+    },
+    {
+      "step": "checks#gather",
+      "original_step_sha256": "2fe9afe3c4f27d19ffff439cb2b40fa25b8a56b9ea76379408e6984d2d6dcc02",
+      "corrected_step_sha256": "0738e554cb6f097ed7b7a43dbaf5a5091c365b143dc396e99a7cc101cfa1c56f",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "context",
+            "reads",
+            "0",
+            "params",
+            "0",
+            "transform",
+            "0",
+            "args",
+            "values",
+            "0",
+            "select"
+          ],
+          "value_before": {
+            "from": "input",
+            "path": "piece"
+          },
+          "value_after": {
+            "from": "steps",
+            "key": "checks#piece",
+            "path": "output.rows.0.timeline"
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "stdin",
+            "transform",
+            "0",
+            "args",
+            "values",
+            "0",
+            "piece",
+            "select"
+          ],
+          "value_before": {
+            "from": "input",
+            "path": "piece"
+          },
+          "value_after": {
+            "from": "steps",
+            "key": "checks#piece",
+            "path": "output.rows.0.timeline"
+          }
+        }
+      ]
+    },
+    {
+      "step": "checks#verdicts",
+      "original_step_sha256": "262e13174b291ddf221c36e237abee95c030950720178155ffebfc7dee1bcd79",
+      "corrected_step_sha256": "9e1c1c9f41194ce18dc6e0f345eb4486bb879d42aa08d3fc3634b6f3670b900b",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "params",
+            "5",
+            "transform",
+            "0",
+            "args",
+            "values",
+            "0",
+            "select"
+          ],
+          "value_before": {
+            "from": "input",
+            "path": "piece"
+          },
+          "value_after": {
+            "from": "steps",
+            "key": "checks#piece",
+            "path": "output.rows.0.timeline"
+          }
+        }
+      ]
+    }
+  ]
+}
