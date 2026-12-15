@@ -820,18 +820,22 @@ export const ALL_VERSION_RUNS_SQL = `select distinct r from (
   select facts->'made_by_run'->>'run' as r from things where kind = 'render' and exists (select 1 from versions v where v.thing = $1 and jsonb_exists(coalesce(facts->'recipe_of', '[]'::jsonb), v.id))
   union select value #>> '{}' from versions v, jsonb_each(coalesce(v.note, '{}'::jsonb)) where v.thing = $1 and key ~ '_run$' and jsonb_typeof(value) = 'string'
   union select run from piece_check_verdicts where piece = $2) runs where r is not null`;
-/** Everything the runs database holds for the runs of a piece, in one read: the runs the owners' rows name ($1), the ones its
- *  own rows name with the piece ($2, $3), the runs that record the piece they work on (wf_runs.piece, set at start from the
- *  run's input; `pieceColumn` false for a wf_runs made before runs kept it) and the runs whose request names it (runs started
- *  before wf kept their piece); their wf_runs rows, their workflows' steps (each step's id and the workflows of these runs it
- *  names, from the kept definition), the steps they answered (answers_by_closure) and the statuses. */
-export const runsOfPieceSql = ({ pieceColumn = true } = {}) => `with named as (select unnest($1::text[]) as run
+/** Read associated runs, definitions and answers only after admitting their ownership in SQL. In client mode, a run must
+ *  have the exact input database ($4) and piece ($2/$3), or be explicitly named by the configured client's own owner rows
+ *  ($1) without a contradictory complete pair. Shared piece labels and request words confer no client authority.
+ *  Unconfigured deployments retain their existing discovery. JSON projection reads older schemas without caching absent
+ *  columns, so a running reader sees a later normal recorder upgrade without a restart or an inferred historical backfill. */
+export const runsOfPieceSql = ({ pieceColumn = true, clientScoped = false } = {}) => `with named as (select unnest($1::text[]) as run
+    ${clientScoped ? `union select run_id from wf_runs r where to_jsonb(r)->>'piece' in ($2, $3) and to_jsonb(r)->>'input_database' = $4` : `
     union select run from idea_resolutions where piece in ($2, $3) and run is not null
     union select run from piece_gate_decisions where piece in ($2, $3) and run is not null
     union select run from packaging_candidates where piece in ($2, $3) and run is not null
-    ${pieceColumn ? 'union select run_id from wf_runs where piece in ($2, $3)' : ''}
-    union select run_id from wf_runs where strpos(request, $2) > 0 or strpos(request, $3) > 0),
-  runs as (select run_id, workflow, status, waiting, started_at, updated_at, request from wf_runs where run_id in (select run from named)),
+    ${pieceColumn ? "union select run_id from wf_runs r where to_jsonb(r)->>'piece' in ($2, $3)" : ''}
+    union select run_id from wf_runs where strpos(request, $2) > 0 or strpos(request, $3) > 0`}),
+  runs as (select run_id, workflow, status, waiting, started_at, updated_at, request,
+    to_jsonb(r)->>'piece' as piece, to_jsonb(r)->>'input_database' as input_database from wf_runs r where run_id in (select run from named)
+    ${clientScoped ? `and (nullif(btrim(to_jsonb(r)->>'piece'), '') is null or nullif(btrim(to_jsonb(r)->>'input_database'), '') is null
+      or (to_jsonb(r)->>'piece' in ($2, $3) and to_jsonb(r)->>'input_database' = $4))` : ''}),
   definitions as (select recipe, (select jsonb_agg(jsonb_build_object('id', s->>'id', 'names', (select coalesce(jsonb_agg(distinct m[1]), '[]'::jsonb)
       from regexp_matches(s::text, '"(workflow:[A-Za-z0-9._-]+)"', 'g') m where m[1] in (select workflow from runs))) order by n)
       from jsonb_array_elements(definition->'steps') with ordinality as t(s, n)) as steps
@@ -840,15 +844,6 @@ export const runsOfPieceSql = ({ pieceColumn = true } = {}) => `with named as (s
 select json_build_object('runs', (select json_agg(runs order by started_at) from runs), 'definitions', (select json_agg(definitions) from definitions),
   'answered', (select json_agg(answered order by at) from answered),
   'statuses', (select json_agg(s order by place) from (select name, mark, tone, counts_as_done, closed, place from task_statuses) s)) as data`;
-/** Whether each runs database's wf_runs keeps the piece column, learnt once from its first answer. */
-const piecesKept = new Map();
-async function runsOfPiece(ask, runsDatabase, params) {
-  if (piecesKept.get(runsDatabase) !== false) {
-    try { const rows = await ask(runsDatabase, runsOfPieceSql({ pieceColumn: true }), params); piecesKept.set(runsDatabase, true); return rows; }
-    catch (error) { if (!/column "?piece"? does not exist/.test(error.message)) throw error; piecesKept.set(runsDatabase, false); }
-  }
-  return ask(runsDatabase, runsOfPieceSql({ pieceColumn: false }), params);
-}
 export const COMMENTS_OF_PIECE_SQL = "select id, words, at from seeds where came_from->>'piece' = $1" + FEEDBACK_SCOPE_SQL + " order by at";
 const spokenRun = workflow => String(workflow ?? '').replace(/^workflow[:_]/, '').replace(/[-_]+/g, ' ');
 // Postgres emits timestamptz in the connection's time zone; synthetic events previously used UTC.
@@ -883,10 +878,20 @@ export async function stagesOf({ database, runsDatabase = null, feedbackDatabase
   const pieceThing = row.piece_id ?? `thing:${piece}`;
   const checks = (row.piece_id ? await ask(database, CHECKS_SQL, [VIDEO_CHECK_KIND, row.piece_id, version]) : []).map(item => ({ check: item.check_id, state: checkState(item), at: item.at ?? null }));
   const named = (await ask(database, ALL_VERSION_RUNS_SQL, [thing, pieceThing])).map(item => runIdOf(item.r)).filter(Boolean);
-  const [{ data } = {}] = await runsOfPiece(ask, runsDatabase, [[...new Set(named)], pieceThing, thing]);
+  const params = [[...new Set(named)], pieceThing, thing];
+  if (clientAccess) params.push(clientAccess.database);
+  const [{ data } = {}] = await ask(runsDatabase, runsOfPieceSql({ clientScoped: Boolean(clientAccess) }), params);
   // A request that names the piece only inside a longer name (part-3 in part-30) is not the piece's.
   const namesWhole = (text, name) => new RegExp(`(^|[^A-Za-z0-9_-])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^A-Za-z0-9_-])`).test(text ?? '');
-  const runs = (data?.runs ?? []).filter(run => named.includes(run.run_id) || (!clientAccess && (!run.request || namesWhole(run.request, pieceThing) || namesWhole(run.request, thing) || !(String(run.request).includes(pieceThing) || String(run.request).includes(thing)))));
+  const runs = (data?.runs ?? []).filter(run => {
+    if (clientAccess) {
+      const complete = typeof run.piece === 'string' && run.piece.trim() && typeof run.input_database === 'string' && run.input_database.trim();
+      const matches = run.input_database === clientAccess.database && [pieceThing, thing].includes(run.piece);
+      return complete ? matches : named.includes(run.run_id);
+    }
+    return named.includes(run.run_id) || !run.request || namesWhole(run.request, pieceThing) || namesWhole(run.request, thing)
+      || !(String(run.request).includes(pieceThing) || String(run.request).includes(thing));
+  });
   const native = runs.length ? await tasksOfRuns(ask, runsDatabase, runs.map(run => run.run_id)) : null;
   const prefixOfRun = run => `record:calendar-task:step-wf-${run.run_id}:`;
   const nativeById = new Map((native?.tasks ?? []).map(task => [task.id, task]));
