@@ -24,7 +24,7 @@
 //   catalogOf({ rows, asks }) -> catalog                  rows: offered screen rows;
 //                                                         asks: the kept screens (keptAsks)
 //   rank(catalog, text) -> { text, picks: [{ entry, score, matched: [[at, end]] }] }   best first
-//   decide(memory, ranked) -> memory                      memory: { shown, challenger, forced } (NO_PICK to start)
+//   decide(memory, ranked, catalog) -> memory                      memory: { shown, challenger, forced } (NO_PICK to start)
 //   choose(entry, text) -> memory                         the person chose this screen for these words
 //   createAnswers(limit) -> { get(key), set(key, value), clear() }   bounded answers, least recently used let go
 //   keptAsks(value) -> [ask]; keepAsk(asks, ask, now) / renameAsk(asks, id, label) / removeAsk(asks, id) -> asks
@@ -86,7 +86,7 @@ export function catalogOf({ rows = [], asks = [] } = {}) {
     }
     for (const phrase of entry.phrases) phrases.set(phrase, [...(phrases.get(phrase) ?? []), index]);
   });
-  return { entries: bounded, vocabulary: [...vocabulary.values()], phrases };
+  return { entries: bounded, byKey: new Map(bounded.map(entry => [entry.key, entry])), vocabulary: [...vocabulary.values()], phrases };
 }
 
 // Letters apart, stopping once past `most` (a slip of one or two letters is all that counts).
@@ -175,10 +175,18 @@ export const NO_PICK = Object.freeze({ shown: null, challenger: null, forced: nu
 const changedMuch = (from, to) => lettersApart(from, to, Math.max(from.length, to.length)) > settings.decide.forced_change * Math.max(from.length, to.length, 1);
 
 /** The calm answer for the next words (invariant 3): which pick is shown, and who is waiting to replace it. */
-export function decide(memory, ranked) {
+export function decide(memory, ranked, catalog) {
   const { show_at, challenger_wins, challenger_override, drop_below } = settings.decide;
   if (!text(ranked.text)) return NO_PICK;
-  if (memory.forced && !changedMuch(memory.forced, ranked.text)) {
+  if (memory.shown) {
+    const previous = memory.shown.entry;
+    const key = previous?.key;
+    // A choice can fall out of the top alternatives without being withdrawn.
+    const offered = catalog ? catalog.byKey.get(key) : ranked.picks.find(pick => pick.entry.key === key)?.entry;
+    if (!offered || offered.screen !== previous.screen) memory = NO_PICK;
+    else if (offered !== previous) memory = { ...memory, shown: { ...memory.shown, entry: offered } };
+  }
+  if (memory.forced && memory.shown && !changedMuch(memory.forced, ranked.text)) {
     const again = ranked.picks.find(pick => pick.entry.key === memory.shown?.entry.key);
     return again ? { ...memory, shown: again } : memory;
   }

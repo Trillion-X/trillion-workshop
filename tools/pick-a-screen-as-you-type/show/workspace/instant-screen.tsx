@@ -71,7 +71,7 @@ function usePick(words: string, rows: OfferedScreen[], asks: ReturnType<typeof k
     const started = performance.now();
     const ranked: Ranked = answers.get(words) ?? rank(catalog, words);
     answers.set(words, ranked);
-    memory.current = decide(memory.current, ranked) as Memory;
+    memory.current = decide(memory.current, ranked, catalog) as Memory;
     mark('instant:picked', { words, ms: performance.now() - started, screen: memory.current.shown?.entry.key ?? null });
     setShown({ memory: memory.current, ranked });
   }, [words, catalog, answers]);

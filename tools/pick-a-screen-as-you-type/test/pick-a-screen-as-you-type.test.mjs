@@ -37,3 +37,24 @@ test('tool:fill-screen-inputs-from-words runs as the container runner runs it, o
   assert.equal(ran.status, 0, JSON.stringify(ran.error));
   assert.match(JSON.stringify(select(ran, row.result_selector + row.verify[0].output_selector.slice(1))), new RegExp(row.verify[0].contains));
 });
+
+test('a manual choice survives reranking but cannot outlive its offer or reuse stale fields', () => {
+  const words = 'calendar';
+  const first = pickAScreenForWords({ rows: rowsHere, words });
+  const memory = JSON.parse(JSON.stringify({ ...first.memory, forced: words }));
+  const again = rows => pickAScreenForWords({ rows, words, memory }).memory;
+  assert.equal(again([]).shown, null);
+  assert.equal(again([{ ...rowsHere[1], listed: false }]).shown, null);
+  const renamed = { id: rowsHere[1].id, label: 'Schedule' };
+  const current = again([renamed]);
+  assert.equal(current.shown.entry.label, renamed.label);
+  assert.equal(current.forced, words);
+  assert.equal(again([{ ...renamed, id: 'other' }]).shown, null);
+});
+
+test('waiting for a challenger cannot keep a withdrawn entry on screen', () => {
+  const { memory } = pickAScreenForWords({ rows: rowsHere, words: 'calendar' });
+  const next = pickAScreenForWords({ rows: [rowsHere[0]], words: 'focus', memory });
+  assert.ok(next.picks[0].score < 0.92);
+  assert.equal(next.memory.shown.entry.screen, rowsHere[0].id);
+});

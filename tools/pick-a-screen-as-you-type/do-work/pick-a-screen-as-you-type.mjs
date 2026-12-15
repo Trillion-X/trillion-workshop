@@ -15,8 +15,9 @@ import { catalogOf, decide, NO_PICK, rank } from '../src/instant-screens.mjs';
 
 export function pickAScreenForWords(input = {}) {
   const { words = '', rows = [], made = [], asks = [], memory = NO_PICK } = input ?? {};
-  const ranked = rank(catalogOf({ rows, made, asks }), words);
-  return { picks: ranked.picks, memory: decide(memory ?? NO_PICK, ranked) };
+  const catalog = catalogOf({ rows, made, asks });
+  const ranked = rank(catalog, words);
+  return { picks: ranked.picks, memory: decide(memory ?? NO_PICK, ranked, catalog) };
 }
 
 export function fillInputsFromWords(input = {}) {
