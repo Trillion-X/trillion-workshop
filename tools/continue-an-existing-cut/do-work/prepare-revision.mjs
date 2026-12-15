@@ -361,7 +361,14 @@ const absoluteFile = (path, label) => {
   return path;
 };
 /** A media file an operation brings in must be the exact bytes its identity names. */
-function pinnedMedia(path, identity, label) {
+/**
+ * A file an operation names: bytes on this computer that are the identity it gives, or a name the prior edit already plays with that
+ * same identity (`held`, heldByTheEdit), whose bytes the version holds in Files, so laying them again reads and copies nothing.
+ * Why (Dec 15 2026): a music bed that ended with his voice could not be laid again from an earlier second, because its file, kept
+ * only in Files, has no bytes on this computer, and copying a whole original to disk is not allowed.
+ */
+function pinnedMedia(path, identity, label, held = null) {
+  if (IDENTITY.test(identity ?? '') && held?.get(path) === identity) return { path, identity };
   absoluteFile(path, label);
   if (!IDENTITY.test(identity ?? '')) refuse(`${label} needs its Files identity (1f:<64 hex>).`);
   if (!existsSync(path)) refuse(`${label} does not exist: ${path}`);
@@ -370,7 +377,17 @@ function pinnedMedia(path, identity, label) {
   return { path, identity };
 }
 /** A file the operation reads must be the exact bytes its identity names. */
-const pinnedFile = pinnedMedia;
+const pinnedFile = (path, identity, label) => pinnedMedia(path, identity, label);
+/** Each file name the edit plays with the identity it names it by: its narration rows and its spans (heldByTheEdit). */
+function heldByTheEdit(edl) {
+  const held = new Map();
+  for (const row of edl.audio_graph?.narration ?? []) if (typeof row?.artifact === 'string' && IDENTITY.test(row.artifact_identity ?? '')) held.set(row.artifact, row.artifact_identity);
+  for (const span of edl.spine?.segments ?? []) {
+    const identity = span?.source_identity ?? span?.identity;
+    if (typeof span?.source === 'string' && IDENTITY.test(identity ?? '')) held.set(span.source, identity);
+  }
+  return held;
+}
 function spanAt(segments, id, index) {
   if (typeof id !== 'string' || !SPAN_ID.test(id)) refuse(`ops[${index}].span must name a span id.`);
   const found = segments.flatMap((segment, k) => segment.id === id ? [k] : []);
@@ -595,7 +612,7 @@ const EDIT_OPERATIONS = {
       if (!Array.isArray(rows) || !Number.isSafeInteger(op.row) || op.row < 0 || op.row >= rows.length) refuse(`ops[${index}].row must be the index of an existing narration row.`);
       if (typeof op.text !== 'string' || !op.text.trim()) refuse(`ops[${index}].text must be the words the new audio says.`);
       if (op.role !== undefined) placementRole(op.role, index);
-      const media = pinnedMedia(op.artifact, op.artifact_identity, `ops[${index}].artifact`);
+      const media = pinnedMedia(op.artifact, op.artifact_identity, `ops[${index}].artifact`, context?.held);
       seconds(op, ['start', 'in', 'out'], index);
       if (finite(op.in) && finite(op.out) && op.out <= op.in) refuse(`ops[${index}].out must come after in.`);
       if (op.words !== undefined && (op.in !== undefined || op.out !== undefined)) refuse(`ops[${index}] gives words or in/out, not both: words place in and out between words.`);
@@ -652,7 +669,7 @@ const EDIT_OPERATIONS = {
       fields(op.clip, ['source', 'identity', 'out', ...cell], `ops[${index}].clip`);
       if (op.own !== undefined) fields(op.own, cell, `ops[${index}].own`);
       const align = alignOf(op.align, index);
-      const media = pinnedMedia(op.clip.source, op.clip.identity, `ops[${index}].clip.source`);
+      const media = pinnedMedia(op.clip.source, op.clip.identity, `ops[${index}].clip.source`, context?.held);
       const rate = declaredFramesPerSecond(edl.encode), spanIn = finite(span.in) ? span.in : 0;
       const counted = Number.isInteger(span.frames) && rate ? span.frames : null;
       const length = counted ? counted / rate : finite(span.out) ? span.out - spanIn : null;
@@ -732,7 +749,7 @@ const EDIT_OPERATIONS = {
         return { from, to: from + length, length };
       });
       if (op.source === undefined && op.identity !== undefined) refuse(`${label}.identity goes with source.`);
-      const replacement = op.source === undefined ? null : pinnedMedia(op.source, op.identity, `${label}.source`);
+      const replacement = op.source === undefined ? null : pinnedMedia(op.source, op.identity, `${label}.source`, context?.held);
       const resolveSource = source => context.resolveFile ? context.resolveFile(source) : isAbsolute(source) ? source : resolve(workPlace(), source);
       const cell = cells[op.cell], anchor = cells[op.against], window = windows[op.cell], anchorWindow = windows[op.against];
       // At 1x the existing compositor mixes each unmuted source's own audio, independently of audio_graph. Moving even
@@ -797,7 +814,7 @@ const EDIT_OPERATIONS = {
    */
   'cut-away': {
     fields: ['op', 'why', 'span', 'from', 'to', 'clip'],
-    apply(edl, op, index) {
+    apply(edl, op, index, context) {
       const segments = edl.spine.segments, at = spanAt(segments, op.span, index), span = segments[at];
       if (span.kind !== 'clip' || typeof span.source !== 'string') refuse(`ops[${index}]: only a clip span can cut away (${op.span} is ${span.kind}).`);
       const look = ['crop', 'reframe', 'framing', 'grade', 'flip', 'fit'];
@@ -812,7 +829,7 @@ const EDIT_OPERATIONS = {
       const own = op.clip.source === undefined;
       if (own && op.clip.identity !== undefined) refuse(`ops[${index}].clip.identity goes with clip.source.`);
       if (own && !look.some(key => op.clip[key] !== undefined)) refuse(`ops[${index}].clip shows the span's own picture unchanged; give a source or a new crop, reframe, framing or grade.`);
-      const media = own ? null : pinnedMedia(op.clip.source, op.clip.identity, `ops[${index}].clip.source`);
+      const media = own ? null : pinnedMedia(op.clip.source, op.clip.identity, `ops[${index}].clip.source`, context?.held);
       seconds(op, ['from', 'to'], index);
       seconds(op.clip, ['in'], index);
       const rate = declaredFramesPerSecond(edl.encode), spanIn = finite(span.in) ? span.in : 0;
@@ -863,10 +880,10 @@ const EDIT_OPERATIONS = {
   /** Show a different recording in a span: its source file and, when given, its in and out. */
   'replace-source': {
     fields: ['op', 'why', 'span', 'source', 'identity', 'in', 'out'],
-    apply(edl, op, index) {
+    apply(edl, op, index, context) {
       const segments = edl.spine.segments, at = spanAt(segments, op.span, index), before = segments[at];
       if (typeof before.source !== 'string') refuse(`ops[${index}]: span ${op.span} has no source to replace.`);
-      const media = pinnedMedia(op.source, op.identity, `ops[${index}].source`);
+      const media = pinnedMedia(op.source, op.identity, `ops[${index}].source`, context?.held);
       seconds(op, ['in', 'out'], index);
       const after = clone(before);
       Object.assign(after, { source: media.path, source_identity: media.identity });
@@ -1009,7 +1026,7 @@ const EDIT_OPERATIONS = {
       if (own && op.clip.identity !== undefined) refuse(`ops[${index}].clip.identity goes with clip.source.`);
       const neighbour = segments[at] ?? segments[at - 1];
       if (own && (!neighbour || neighbour.kind !== 'clip' || typeof neighbour.source !== 'string')) refuse(`ops[${index}]: the clip names no source, and span ${op.before ?? '(the last)'} is not a clip span whose picture it could play.`);
-      const media = own ? null : pinnedMedia(op.clip.source, op.clip.identity, `ops[${index}].clip.source`);
+      const media = own ? null : pinnedMedia(op.clip.source, op.clip.identity, `ops[${index}].clip.source`, context?.held);
       // The span's own file keeps its own fields (its look, bits, colour facts); another file starts bare.
       const span = own ? clone(neighbour) : { kind: 'clip' };
       for (const key of ['frames', 'duration', 'hidden']) delete span[key];
@@ -1057,7 +1074,7 @@ const EDIT_OPERATIONS = {
     fields: ['op', 'why', 'role', 'artifact', 'artifact_identity', 'text', 'start', 'in', 'out', 'volume'],
     apply(edl, op, index, context) {
       const role = placementRole(op.role, index);
-      const media = pinnedMedia(op.artifact, op.artifact_identity, `ops[${index}].artifact`);
+      const media = pinnedMedia(op.artifact, op.artifact_identity, `ops[${index}].artifact`, context?.held);
       seconds(op, ['start', 'in', 'out'], index);
       if (!finite(op.start)) refuse(`ops[${index}].start must be the cut second the placement starts at.`);
       if (finite(op.in) && finite(op.out) && op.out <= op.in) refuse(`ops[${index}].out must come after in.`);
@@ -1455,7 +1472,7 @@ export function applyEditOperations(base, ops, context = {}) {
   // origin[k] is the prior edit's index of the narration row now at k (a remove takes rows out); shifted rows only moved.
   const origin = (base.audio_graph?.narration ?? []).map((_, k) => k), shifted = new Set();
   let added = 0;
-  const ctx = { ...context, origin };
+  const ctx = { ...context, origin, held: heldByTheEdit(base) };
   ops.forEach((op, index) => {
     if (!object(op) || !EDIT_OPERATIONS[op.op]) refuse(`ops[${index}].op must be one of ${EDIT_OPERATION_KINDS.join(', ')}.`);
     // every operation may carry cites: the person's words that ask for it (refuseWhatThePersonDidNotAsk reads them)
