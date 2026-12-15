@@ -1,0 +1,20 @@
+{
+  "recipe": "workflow:make-one-piece-of-content-from-audience-to-publish",
+  "source_key": "keep_the_chosen_written_hook_on_screen",
+  "why": "The selected on-screen question must remain written when a later beat contains speech. Do not force new narration, substitute a near match, or accept conflicting voice fields. Retain the spoken opening check for spoken selections.",
+  "step": "script#slots",
+  "original_step_sha256": "9b79ca7371932b5d22d0523f5ed612c52bba0f7371d25107a425d9acbf62c055",
+  "corrected_step_sha256": "7fea1fffdf5ab57a749dd3342aa2178cc2973e2ed9779da65a360767b4fe6dc2",
+  "changes": [
+    {
+      "path": [
+        "config",
+        "input",
+        "argv",
+        "2"
+      ],
+      "text_before": "        audible_sources = {'filmed-point', 'to-film', 'voice'}\n        needs_spoken_opening = any(beat.get('source') in audible_sources for beat in beats)\n        if (needs_spoken_opening and opening.get('source') not in audible_sources\n                or not matches_hook(chosen[0].get('words'), opening.get('words'))):\n            problems.append('Beat 1 must use the chosen hook %s in its opening words.' % chosen[0].get(\"id\"))",
+      "text_after": "        hook = chosen[0]\n        words = hook.get('words')\n        if hook.get('said_by') == 'on-screen':\n            contract = answer.get('opening_contract') or {}\n            if (opening.get('source') != 'on-screen' or opening.get('spoken_words') or opening.get('voice_source')\n                    or not isinstance(words, str) or not words.strip() or opening.get('words') != words\n                    or contract.get('modality', 'written') not in ('written', 'on-screen')\n                    or contract.get('hook_text', words) != words):\n                problems.append('Keep the chosen on-screen hook %s in beat 1 exactly as written, without adding narration.' % hook.get('id'))\n        else:\n            audible_sources = {'filmed-point', 'to-film', 'voice'}\n            needs_speech = hook.get('said_by') in ('person-filmed', 'person-to-film', 'asking-voice') or any(\n                beat.get('source') in audible_sources for beat in beats)\n            if (needs_speech and opening.get('source') not in audible_sources\n                    or not matches_hook(words, opening.get('words'))):\n                problems.append('Beat 1 must use the chosen hook %s in its opening words.' % hook.get(\"id\"))"
+    }
+  ]
+}

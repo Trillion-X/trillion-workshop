@@ -1,0 +1,15 @@
+{
+  "task_id": "record:calendar-task:turn-a-correction-into-workflows.continuity-20261214.gauntlet",
+  "taken_at": "2026-12-14T19:28:16.146Z",
+  "by": "ai:codex-c33cccf73b19-on-mac",
+  "claim_key": "continuity-20261214-gauntlet-owner-take:take:record:calendar-task:turn-a-correction-into-workflows.continuity-20261214.gauntlet",
+  "correction_name": "keep-the-chosen-written-hook-on-screen",
+  "rule_sha256": "2bef09d8a69be1128365c8bd5ab1126f63a036a772c36873eba3821dfca44c46",
+  "step_hashes": [
+    {
+      "step": "script#slots",
+      "original": "9b79ca7371932b5d22d0523f5ed612c52bba0f7371d25107a425d9acbf62c055",
+      "corrected": "7fea1fffdf5ab57a749dd3342aa2178cc2973e2ed9779da65a360767b4fe6dc2"
+    }
+  ]
+}
