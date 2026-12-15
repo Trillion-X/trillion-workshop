@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { blake3 } from '@noble/hashes/blake3.js';
 import { applyARow, checkApplyProtocol } from '../do-work/apply-a-computer-row.mjs';
-import { applyAComputerRow, checkScopedEngine, computerRowApplyFailure, computerRowApplyReceipt, prepareScopedEngine, readRequest, ROW_ENGINE_PREBUILT_PROTOCOL } from '../do-work/start-a-computer.mjs';
+import { applyAComputerRow, checkScopedEngine, computerRowApplyFailure, computerRowApplyReceipt, planScopedEngine, prepareScopedEngine, readRequest, ROW_ENGINE_PREBUILT_PROTOCOL } from '../do-work/start-a-computer.mjs';
 import { renderWhatItRuns, withSlots } from '../do-work/render-what-a-computer-runs.mjs';
 
 const hash = bytes => Buffer.from(blake3(bytes)).toString('hex');
@@ -149,6 +149,7 @@ function fixture(t, options = {}) {
     isAncestor: async () => true, commitIsIn: async () => true, programBytes: async () => null, now: Date.now, sleep: async () => {}, runFolder: () => join(folder, 'apply'),
     archive: async (_, tree) => { mkdirSync(tree, { recursive: true }); await event('archive'); },
     checkApplyProtocol: async () => ({ ROW_ENGINE_PREBUILT_PROTOCOL: options.oldRenderer ? undefined : ROW_ENGINE_PREBUILT_PROTOCOL, readRequest,
+      planScopedEngine: request => planScopedEngine(request, { run }),
       prepareScopedEngine: request => prepareScopedEngine(request, { run, store }), checkScopedEngine: async request => { await event('preflight'); return checkScopedEngine(request, { run }); } }),
     startProbe: async () => {
       await event('probe'); if (options.missingProbe) throw failed('probe not admitted');
@@ -362,4 +363,84 @@ test('an unconfirmed row CAS never launches the child or claims that the row was
     await assert.rejects(f.apply(), error => { assert.equal(error.apply_outcome, 'row_write_unconfirmed'); assert.equal(error.apply_not_started, true); return true; });
     assert.equal(f.writes.length, 1); assert.deepEqual(f.row, nextRow()); assert.ok(!f.events.includes('child')); noSwitch(f);
   });
+});
+
+function carriedFixture(t, changes = {}) {
+  const f = fixture(t);
+  const site = f.row.runs.units[1].site;
+  f.row.runs.units[1].site = { site_file: 'each-name-its-own-folder', pools: site.pools, inner_doors: [{ pool: 'engine', listen: '127.0.0.1:7100' }] };
+  const settings = { computer_id: initial.name, local_port: 7100, way: { transport_kind: 'reverse_tunnel' }, relay_host: { hostname: site.door_host }, ...changes };
+  f.row.runs.units.push({ unit: 'carrier.service', template: 'tools/reach-a-computer-with-no-open-incoming-port/on-a-computer/carry-a-computer.service',
+    settings_file: '/etc/carrier.json', files: [{ path: '/etc/carrier.json', text: JSON.stringify(settings) }] });
+  const read = f.deps.store.read;
+  f.deps.store.read = async name => ({ ...await read(name), siteSetting: JSON.stringify({ cli: 'example', app_host: site.door_host }) });
+  f.deps.readPinnedTools = async (origin, pin, cli) => {
+    assert.equal(cli, 'example');
+    assert.equal(origin, 'https://page.example.test');
+    assert.equal(pin, initial.name);
+    f.events.push('pinned');
+    return { tools: [{ id: 'tool:example' }] };
+  };
+  return f;
+}
+
+test('carrier reads bracket the switch and a lost final read cannot report success', async t => {
+  for (const lose of [false, true]) {
+    const f = carriedFixture(t);
+    const read = f.deps.readPinnedTools;
+    f.deps.readPinnedTools = async (...args) => {
+      const answer = await read(...args);
+      if (lose && f.events.includes('child')) throw Error('lost reply');
+      return answer;
+    };
+    const { code, summary } = await f.apply();
+    assert.deepEqual(f.events.filter(e => ['pinned', 'stage', 'cas', 'child', 'release'].includes(e)), ['pinned', 'stage', 'cas', 'child', 'pinned', 'release']);
+    assert.equal(code, lose ? 7 : 0);
+    assert.equal(summary.probe.pinned_before_and_after, lose ? undefined : initial.name);
+    assert.equal(summary.probe_outcome, lose ? 'evidence_unconfirmed' : undefined);
+    assert.equal(f.writes.length, 1);
+  }
+});
+
+test('carrier identity, inner route, pin and reply must all be established before staging', async t => {
+  const cases = [
+    [{ computer_id: 'other' }], [{ local_port: 7101 }], [{ way: {} }], [{ relay_host: { hostname: 'other.test' } }],
+    [{}, f => { delete f.deps.readPinnedTools; }],
+    [{ relay_host: { hostname: 'other.test' } }, (_, units) => units[0].settings.doors[0].accepts_hosts.push('other.test')],
+    [{}, f => { f.deps.readPinnedTools = async () => ({ tools: [] }); }],
+    [{}, (_, units) => units.push(copied(units.at(-1)))],
+    [{}, (_, units) => { units.at(-1).files[0].path = '/other'; }],
+    [{}, (_, units) => { units.at(-1).files[0].text = '{'; }],
+    [{}, (_, units, site) => site.inner_doors.push(copied(site.inner_doors[0]))],
+    [{}, (_, units, site) => { site.pools.engine.listen[0] = '127.0.0.1:7000'; }],
+  ];
+  for (const [changes, alter] of cases) {
+    const f = carriedFixture(t, changes);
+    const units = f.row.runs.units;
+    alter?.(f, units, units[1].site);
+    await assert.rejects(f.apply(), /carrier|engine probe/);
+    assert.equal(f.events.includes('stage'), false);
+    assert.equal(f.writes.length, 0);
+    noSwitch(f);
+  }
+});
+
+test('scoped planning and differences read the standby without staging, probing or switching', async t => {
+  for (const flags of [{ plan: true }, { differences: true }]) {
+    const f = carriedFixture(t);
+    const { summary } = await f.apply(flags);
+    assert.equal(summary.read_only, true);
+    assert.equal(summary.requires_stage_prebuilt, true);
+    assert.equal(summary.target.commit, next.commit);
+    assert.equal(summary.incumbent.commit, old.commit);
+    assert.equal(summary.previous_selection.commit, earlier.commit);
+    assert.deepEqual(summary.booted, [b]);
+    assert.deepEqual(summary.retired, [a]);
+    assert.deepEqual(f.events.filter(e => ['pinned', 'probe', 'hold', 'stage', 'cas', 'child'].includes(e)), []);
+    noSwitch(f);
+    assert.equal(f.writes.length, 0);
+  }
+  const f = fixture(t, { memoryAlways: true });
+  await assert.rejects(f.apply({ plan: true }));
+  noSwitch(f);
 });

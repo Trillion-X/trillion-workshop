@@ -282,19 +282,50 @@ export function engineProbeOf(row, scope) {
   const accepted = (engine.settings?.doors ?? []).flatMap(door => door.accepts_hosts ?? []);
   const path = '/.well-known/oauth-protected-resource';
   const doors = units.filter(unit => unit.prepare === 'tools/keep-a-caddy-front-door-on-a-computer/prepare-a-caddy-site.mjs' &&
-    unit.site?.site_file === 'single-name-front-door' &&
-    unit.site.engine_routes?.includes('tools/keep-an-engine-on-a-computer/caddy-route-engine.caddy') &&
-    unit.site.engine_paths?.includes(path) &&
-    Array.isArray(unit.site.pools?.engine?.listen) &&
-    isDeepStrictEqual([...unit.site.pools.engine.listen].sort(), listen));
+    Array.isArray(unit.site?.pools?.engine?.listen) && isDeepStrictEqual([...unit.site.pools.engine.listen].sort(), listen) &&
+    ((unit.site.site_file === 'single-name-front-door' &&
+      unit.site.engine_routes?.includes('tools/keep-an-engine-on-a-computer/caddy-route-engine.caddy') &&
+      unit.site.engine_paths?.includes(path)) || unit.site.site_file === 'each-name-its-own-folder'));
   if (doors.length !== 1 || listen.length !== 2 || new Set(listen).size !== 2) {
     throw refused('the engine probe needs one declared front door with the exact engine pool and metadata path.');
   }
-  const host = doors[0].site.door_host;
+  const { site } = doors[0];
+  const carried = site.site_file === 'each-name-its-own-folder';
+  const host = carried ? carrierHost(row, site) : site.door_host;
   if (typeof host !== 'string' || !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(host) || !accepted.includes(host)) {
     throw refused('the engine probe host must be a public name the selected engine accepts.');
   }
-  return { url: `https://${host}${path}`, expectedResource: `https://${host}/mcp` };
+  return { url: `https://${host}${path}`, expectedResource: `https://${host}/mcp`, ...(carried && { pin: row.name }) };
+}
+
+function carrierHost(row, site) {
+  const carriers = row.runs.units.filter(u => u.template === 'tools/reach-a-computer-with-no-open-incoming-port/on-a-computer/carry-a-computer.service');
+  const [carrier] = carriers;
+  const files = carrier?.files?.filter(file => carrier.settings_file && file.path === carrier.settings_file);
+  if (carriers.length !== 1 || files?.length !== 1) throw refused('the engine probe needs one carrier and its settings file.');
+  let settings;
+  try { settings = JSON.parse(files[0].text); } catch { throw refused('the carrier settings must be JSON.'); }
+  const doors = site.inner_doors?.filter(door => door.pool === 'engine');
+  const port = settings?.local_port;
+  if (typeof row.name !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(row.name) || settings?.computer_id !== row.name ||
+      settings.way?.transport_kind !== 'reverse_tunnel' || !Number.isInteger(port) || port < 1 || port > 65535 ||
+      doors?.length !== 1 || doors[0].listen !== `127.0.0.1:${port}`) {
+    throw refused('the carrier must name this computer and its one loopback engine door.');
+  }
+  return settings.relay_host?.hostname;
+}
+
+// Gateway metadata alone cannot prove that the computer behind the tunnel answered.
+async function checkCarrier(probe, deps, siteSetting) {
+  if (!probe?.pin) return;
+  try {
+    const { cli, app_host } = JSON.parse(siteSetting);
+    const { origin, hostname } = new URL(probe.url);
+    if (app_host !== hostname || typeof cli !== 'string' || !/^[a-z][a-z0-9-]{0,31}$/.test(cli)) throw refused('invalid site command or origin');
+    const answer = await deps.readPinnedTools(origin, probe.pin, cli);
+    if (Array.isArray(answer?.tools) && answer.tools.length === 1 && typeof answer.tools[0]?.id === 'string' && answer.tools[0].id) return;
+  } catch { /* Keep command output out of the receipt. */ }
+  throw refused('the pinned carrier read did not confirm the engine.');
 }
 
 /** The vault names a row's units and names ask for: sealed secrets, credentials, a source's key and a name provider's key. A
@@ -353,8 +384,6 @@ export async function applyARow(rawRequest, { dryRun = false, plan = false, diff
   const request = checkRequest(rawRequest);
   if ([dryRun, plan, differences].filter(Boolean).length > 1) throw refused('Choose one read-only row operation.');
   if (stagePrebuilt && (dryRun || plan || differences || !request.scope || typeof deps.holdRow !== 'function')) throw refused('--stage-prebuilt requires a real engine-slot apply with its row hold.');
-  if (plan && request.scope) throw refused('--plan is for an ordinary apply: an engine scope has its own preflight.');
-  if (differences && request.scope) throw refused('--differences is for an ordinary computer row.');
   // A plan holds no row and writes none: the edited row is rendered and the computer's apply steps run reading only.
   if (plan || differences) return applyHeld(request, { plan, differences }, deps, null);
   if (dryRun || !deps.holdRow) return applyHeld(request, { dryRun }, deps, null);
@@ -375,6 +404,7 @@ async function applyHeld(request, { dryRun, plan, differences, stagePrebuilt }, 
   await checkPinsAreTheirRepositories(row, deps);
   if (dryRun) return { code: 0, summary: { dry_run: true, computer: row.name, workshop_check: workshopCheck, changes, ...(scope && { scope: scope.unit, renderer: request.workshop_commit }) } };
 
+  if (!plan && !differences) await checkCarrier(engineProbe, deps, siteSetting);
   if (!scope) row.runs.rendered_from_workshop = request.workshop_commit;
   const held = scope ? {} : await deps.heldValues(heldNamesOf(row));
   const changed = !isDeepStrictEqual(row, computer);
@@ -408,6 +438,13 @@ async function applyHeld(request, { dryRun, plan, differences, stagePrebuilt }, 
   const writeRequest = () => writeFileSync(applyRequest, `${JSON.stringify(childRequest, null, 1)}\n`);
   writeRequest();
 
+  if (scope && (plan || differences)) {
+    if (typeof renderer.planScopedEngine !== 'function') throw refused('the selected Workshop commit cannot plan a scoped release.');
+    const report = await renderer.planScopedEngine(renderer.readRequest(applyRequest));
+    if (report?.read_only !== true || !Array.isArray(report.differences)) throw refused('the scoped plan did not return its read-only observations.');
+    return { code: 0, summary: { ...(plan ? { plan } : { operation: 'differences' }), computer: row.name,
+      workshop_check: workshopCheck, changes, ...report, log_folder: log } };
+  }
   if (differences) {
     if (typeof renderer.computerRowDifferences !== 'function') throw refused('the selected Workshop commit cannot read computer-row differences.');
     const report = await deps.runApply({ tree, requestFile: applyRequest, held, out: join(log, 'differences.out'), err: join(log, 'differences.err'), operation: 'differences' });
@@ -511,6 +548,7 @@ async function applyHeld(request, { dryRun, plan, differences, stagePrebuilt }, 
     catch (error) { probeFailure = `The probe's after-apply wait failed: ${error.message}`; }
     try {
       probed = await probe.stop();
+      if (applyStarted) await checkCarrier(engineProbe, deps, siteSetting);
       if (!completeProbeSummary(probed)) throw new Error('the probe did not report complete measurement totals.');
       if (engineProbe && (probed.ok !== probed.sent || probed.failed || probed.retried || probed.resource_checked !== probed.sent)) {
         probeFailure = 'The engine probe window was not clean: every dispatched request must report matching resource metadata, without a failure or retry.';
@@ -546,7 +584,7 @@ async function applyHeld(request, { dryRun, plan, differences, stagePrebuilt }, 
       ...(probeFailure && { probe_outcome: 'evidence_unconfirmed', probe_error: probeFailure }),
       ...(scope && { unit: scope.unit, renderer: request.workshop_commit, last_whole_render: row.runs.rendered_from_workshop, engine_scope: engineProof }),
       ...(preparation && { prebuilt_preparation: preparation }),
-      probe: { urls, ...totals },
+      probe: { urls, ...totals, ...(engineProbe?.pin && applyStarted && !probeFailure && { pinned_before_and_after: engineProbe.pin }) },
       log_folder: log,
     },
   };
@@ -895,6 +933,10 @@ const realDeps = ({ store, targets, workshop, repository, connection }) => ({
   },
   checkApplyProtocol,
   startProbe: startApplyProbe,
+  async readPinnedTools(origin, pin, cli) {
+    const { stdout } = await run(cli, ['run-an-engine-operation', 'tools:list', '{"limit":1}', '--origin', origin, '--pin', pin, '--timeout', '10'], { timeout: 15000 });
+    return JSON.parse(stdout);
+  },
   async runApply({ tree, requestFile, held, out, err, operation = 'apply' }) {
     let outFd, errFd, child;
     try {

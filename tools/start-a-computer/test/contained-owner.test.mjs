@@ -199,9 +199,8 @@ test('an arbitrary command, native context, source revision or wrong row baselin
 
 test('canonical apply and hold bytes remain identical to the current source baseline', () => {
   const blob = file => { const b = readFileSync(new URL(file, import.meta.url)); return createHash('sha1').update(`blob ${b.length}\0`).update(b).digest('hex'); };
-  // This correction preserves these complete source blobs from Workshop 74a0e4054a756c140058b2b663acab679f600234.
-  // The prior apply expectation (90b9f313...) was already stale on that main commit; the actual unchanged blob is 87de106d.
+  // Scoped planning and carrier verification extend the apply owner from blob 74450aef. The hold owner is unchanged.
   // This assertion proves preservation, not independent review or production admission of a renderer.
-  assert.equal(blob('../do-work/apply-a-computer-row.mjs'), '87de106dba4fe15af24689194a17b510a9d14a4c');
+  assert.equal(blob('../do-work/apply-a-computer-row.mjs'), '4b75c268c1ed9de404282b4538701108c3416a8f');
   assert.equal(blob('../do-work/hold-a-computer-row.mjs'), '365a8ed86fb2c9bd492dc052aa50080522ca5464');
 });

@@ -161,6 +161,7 @@ export async function runContainedOwner(input, { store, archives, connect, door,
     if (!scope.incumbent && typeof renderer.readEngineInspectionScope !== 'function') throw refuse('The reviewed renderer does not support read-only incumbent discovery.');
     const inspection = await remote.phase('inspect', renderer.readRequest(file, { inspection: true }));
     const expected = engineProbeOf(current, scope);
+    if (expected.pin) throw refuse('Carrier inspection requires an authenticated pinned read unavailable in this environment.');
     const probe = await remote.startProbe({ urls: [expected.url], expectedResource: expected.expectedResource });
     let measured; try { await wait(500); } finally { measured = await probe.stop(); }
     const after = await store.read(current.name);

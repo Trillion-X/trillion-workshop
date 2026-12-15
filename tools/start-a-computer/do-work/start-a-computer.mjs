@@ -1461,6 +1461,24 @@ async function admitScopedEngine(request, run, { stage = false, resident = true 
   return { ...planned, incumbentProof, candidateProof, previousSelection: standby?.selection };
 }
 
+// Observe the existing slot and standby without transferring bytes or minting a preparation.
+// The candidate pin is the requested target. Only the held apply proves its resident bytes.
+export async function planScopedEngine(request, { run = onMachine } = {}) {
+  if (Object.hasOwn(request, 'prebuilt_preparation')) throw refused('a scoped plan cannot reuse a preparation.');
+  const { machine, incumbent, candidate, incumbentProof, previousSelection } =
+    await admitScopedEngine(request, run, { stage: true, resident: false });
+  await memoryForASlot(machine, { active: [incumbent] }, candidate, run);
+  const source = sourceOf(candidate);
+  const target = { unit: candidate.unit, commit: source.commit, blake3: source.prebuilt };
+  return {
+    read_only: true, written: [], removed: [], restarted: [], booted: [candidate.unit], retired: [incumbent.unit],
+    links: candidate.live_links ?? {}, incumbent: incumbentProof, previous_selection: previousSelection, target,
+    requires_stage_prebuilt: previousSelection?.commit !== target.commit || previousSelection?.blake3 !== target.blake3,
+    differences: [{ unit: candidate.unit, from: previousSelection, to: target }, { active: incumbent.unit, requested: candidate.unit }],
+    not_run: ['stage and verify immutable bytes', 'select and start standby', 'check readiness and switch live links', 'retire incumbent'],
+  };
+}
+
 /** Stage only unselected immutable bytes under the caller's existing row hold. This owner alone captures the preparation;
  * the public row request cannot supply it. Revalidation after transfer rejects any slot or selection change during staging. */
 export async function prepareScopedEngine(request, { run = onMachine, store = prebuiltStore() } = {}) {

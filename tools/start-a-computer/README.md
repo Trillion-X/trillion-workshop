@@ -113,6 +113,10 @@ One apply of a row at a time. A run (not `--dry-run`) holds the row from before 
 
 An engine-slot request names `scope: { kind: "engine-slot", unit, incumbent: { unit, pid, invocation } }` beside `computer`, `workshop_commit` and its compare-and-set `edits`. The incumbent identity must come from a fresh observation of the two declared slots. The edits may change only that engine's source commit and prebuilt BLAKE3 pin; the retained source metadata, every other unit, and `runs.rendered_from_workshop` remain the row's. The selected renderer must produce exactly the files already on the computer. This scope never reconciles a front door, authentication service, settings file or whole computer.
 
+Use `--plan` or `--differences` on the scoped request to check the incumbent, existing rendered files, standby selection and available memory. Both read the machine without staging any bytes. The target pin describes the requested release. Only the held apply verifies the staged bytes and switches the active slot.
+
+For an engine reached through a reverse tunnel, the carrier settings must name the computer, its loopback engine port and an accepted relay host. The inner door must lead to both selected slots. The command uses the signed-in command from the matching site setting to read one tool pinned to that computer through the relay before staging and after applying. A clean probe records `pinned_before_and_after`. Losing the final read after a successful switch returns exit 7. Read the live slots before retrying. A contained caller without a pinned reader cannot confirm this route.
+
 By default both releases must already be resident, and the inactive, disabled standby must already select the candidate. Add `--stage-prebuilt` to a real scoped apply when the candidate is only in the applying computer's BLAKE3-named prebuilt store:
 
 ```sh
