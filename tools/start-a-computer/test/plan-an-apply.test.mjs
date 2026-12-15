@@ -116,3 +116,16 @@ test('a unit that names folder_mode has its state folder and folders at that mod
   assert.ok(!(await planOf('0755')).not_run.some(command => command.startsWith('sh -s -- ')), 'folders at the mode need no set-up');
   assert.match((await planOf('755')).refused, /folder_mode "755": a mode is four octal digits/);
 });
+
+test('a slot plan reads available memory instead of treating a missing measurement as zero', async () => {
+  const read = "awk '/^MemAvailable:/ { print $2 * 1024 }' /proc/meminfo";
+  const sent = [];
+  const plan = readsOnly(async (_, command) => {
+    sent.push(command);
+    return '536870912\n';
+  });
+  assert.equal(await plan.run(null, read), '536870912\n');
+  await plan.run(null, read + ' > /tmp/measurement');
+  assert.deepEqual(sent, [read]);
+  assert.deepEqual(plan.notRun, [read + ' > /tmp/measurement']);
+});
