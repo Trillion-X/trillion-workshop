@@ -182,6 +182,10 @@ A caption recipe names its face files as the computer that made it holds them (o
 - The caption layer is the rendered layer the edit names; when a caption changes, the layer is drawn again by its own renderer and the proxy is made again.
 - Narration plays at the level the edit's renderer gives it; the mastered loudness of the final is the final's own.
 
+## The preview reaches the edit's loudness
+
+A preview made from separate sound stems is mastered by `masterToLoudness`. It applies one gain toward the edit's `master_loudnorm` and a limiter at its `master_true_peak_dbfs`, then encodes the sound once. The limiter takes loudness off a mix whose peaks stand far above its speech. On a tennis lesson short (Dec 15 2026), one gain to -16 came out at -17.1 LUFS, and the cut's loudness check failed. So the encoded sound is measured again, and the gain is raised by what is still missing. Each step is scaled by how much loudness the last change of gain bought. This repeats for up to 4 encodes, until the sound is within 0.2 LU of the target. Sounds kept under the previous master are keyed `sound/2` and are made again under `sound/3`.
+
 ## The sound is read as sound, and never kept from a read that did not arrive
 
 On Dec 11 2026 the preview of Ethos Part 3 broke in two ways:
