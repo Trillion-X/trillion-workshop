@@ -307,3 +307,30 @@ test('package-scope aliases retain source provenance without assuming the reposi
     assert.ok(result.refs.some(ref=>ref.source==='tools/user/do-work/package-scope-address.mjs' && ref.specifier===specifier && ref.deferred==='module-address-not-proven' && Number.isInteger(ref.start) && ref.end>ref.start));
   assert.ok(!result.refs.some(ref=>ref.name==='probe' || ref.name==='hidden-probe'));
 });
+
+
+test('escaped child-process module literals retain decoded executable provenance', () => {
+  const repo=fixture();
+  const file=join(repo,'tools/user/what-this-tool-does-and-how-to-run-it.json');
+  const data=JSON.parse(readFileSync(file,'utf8'));
+  const base=data.records.find(row=>row.payload.id==='tool:user');
+  for (const [id, entry, source] of [
+    ['escaped-esm','escaped-esm.mjs',"import {execFileSync} from 'node:child\\u005fprocess'; execFileSync('probe', []);"],
+    ['escaped-cjs','escaped-cjs.cjs',"const {execFileSync}=require('child\\x5fprocess'); execFileSync('common-probe', []);"],
+  ]) {
+    data.records.push({...base,payload:{...base.payload,id:'tool:'+id,invoke:{...base.payload.invoke,run:['node','do-work/'+entry]}}});
+    writeFileSync(join(repo,'tools/user/do-work',entry),source);
+    assert.ok(!source.includes('child_process'));
+  }
+  writeFileSync(file,JSON.stringify(data));
+  const git=args=>execFileSync('git',['-C',repo,...args],{env:{...process.env,GIT_AUTHOR_NAME:'check',GIT_AUTHOR_EMAIL:'check@example.test',GIT_COMMITTER_NAME:'check',GIT_COMMITTER_EMAIL:'check@example.test'}});
+  git(['add','-A']); git(['commit','-qm','escaped child process module addresses']);
+  assert.equal(execFileSync(process.execPath,['--input-type=module','-e',"import {execFileSync} from 'node:child\\u005fprocess'; console.log(typeof execFileSync);"],{encoding:'utf8'}).trim(),'function');
+  assert.equal(execFileSync(process.execPath,['-e',"console.log(typeof require('child\\x5fprocess').execFileSync);"],{encoding:'utf8'}).trim(),'function');
+  const results=toolRowFindings({repo,discoverPrograms:true}).results;
+  for (const [id, name, entry] of [['escaped-esm','probe','escaped-esm.mjs'],['escaped-cjs','common-probe','escaped-cjs.cjs']]) {
+    const result=results.find(row=>row.id==='tool:'+id).programReferences;
+    assert.deepEqual(result.uses,[name]);
+    assert.ok(result.refs.some(ref=>ref.source==='tools/user/do-work/'+entry && ref.name===name && ref.deferred===null && ref.end>ref.start));
+  }
+});
