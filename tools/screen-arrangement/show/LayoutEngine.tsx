@@ -43,6 +43,7 @@ import {
   OfferedSurfacesContext,
   ArrangementHostDataContext,
   type FrameEdge,
+  ArrangementReady,
 } from './screen-arrangement-context'
 import { tabsToCloseForCatalog } from '../../arrange-screens-in-panes/show/placeable-surface-tab.ts'
 import { ViewerAccessRefsContext, replayPendingPlaceableSurfaceIntents } from '../../ui/show/placeable-surface-intent'
@@ -264,6 +265,7 @@ export function LayoutEngineView({
   const layoutState = React.useContext(LayoutStateContext)
   const hiddenSurfaces = React.useContext(LocalSurfaceVisibilityContext)
   const layoutActions = React.useContext(LayoutActionsContext)
+  const arrangementReady = React.useContext(ArrangementReady)
   if (!layoutState || !layoutActions) throw new Error('Screen-arrangement owner context missing for LayoutEngine')
 
   // The ONE node-context menu for the whole surface (SSOT). Tabs open it
@@ -494,7 +496,9 @@ export function LayoutEngineView({
   }, [useGlobalSurfaceIntents])
 
   useEffect(() => {
-    if (!useGlobalSurfaceIntents) return undefined
+    // An open accepted while the saved layout is being projected would be
+    // overwritten by the late read. Let the sender retry when ready.
+    if (!useGlobalSurfaceIntents || !arrangementReady) return undefined
     const handlePlaceableSurfaceIntent = (event: Event) => {
       if (event.defaultPrevented) return
       const raw = (event as CustomEvent<unknown>).detail
@@ -510,7 +514,7 @@ export function LayoutEngineView({
     window.addEventListener(PLACEABLE_SURFACE_MIME, handlePlaceableSurfaceIntent)
     replayPendingPlaceableSurfaceIntents()
     return () => window.removeEventListener(PLACEABLE_SURFACE_MIME, handlePlaceableSurfaceIntent)
-  }, [openSettled, useGlobalSurfaceIntents])
+  }, [openSettled, useGlobalSurfaceIntents, arrangementReady])
 
   // --- Surface layouts ---
   const tiled = layouts.find((l): l is TiledLayout => l.type === 'tiled')!

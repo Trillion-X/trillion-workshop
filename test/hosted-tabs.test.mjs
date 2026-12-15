@@ -262,7 +262,9 @@ test('a hosted account reads its records and opens the owner module in a pane', 
   };
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text().slice(0,200)); });
-  await page.route('**/*', async route => {
+  const layout = 'screen-arrangement-layout-state';
+  let savedLayout, restore = false, unconditionalLayoutWrite = false;
+  const serve = async route => {
     const request = route.request();
     const { pathname } = new URL(request.url());
     if (pathname.startsWith('/api/auth/')) return route.fulfill({json:pathname.endsWith('get-session')
@@ -287,16 +289,31 @@ test('a hosted account reads its records and opens the owner module in a pane', 
     if (pathname === '/mcp') {
       const {id,params:{arguments:call}} = request.postDataJSON();
       calls.push(call);
-      if (call.input?.input?.sql?.includes('select label, value') && JSON.stringify(call.input.input).includes('screen-arrangement-layout-state')) {
+      if (call.input?.input?.sql?.includes('select label, value') && call.input.input.params[0].includes(layout)) {
         startupReads++;
         await new Promise(resolve => setTimeout(resolve,350));
-        if (await page.locator('[data-screen-arrangement-root]').count()) sawEarlyMount = true;
+        if (await request.frame().page().locator('[data-screen-arrangement-root]').count()) sawEarlyMount = true;
+      }
+      const statement = call.input?.input;
+      let rows = [];
+      if (statement?.sql?.includes('with edits as')) {
+        const [labels, values, , , replace] = statement.params;
+        rows = labels.map((label, i) => {
+          if (label.startsWith(layout) && replace[i]) unconditionalLayoutWrite = true;
+          if (label.startsWith(layout) && values[i].includes(key)) savedLayout = {label,value:values[i]};
+          return {label, applied:true};
+        });
+      } else if (statement?.sql?.includes('select label, value')) {
+        if (statement.params[0].some(label => label.startsWith(layout + '~'))) {
+          await new Promise(resolve => setTimeout(resolve,500));
+        }
+        if (restore && statement.params[0].includes(savedLayout.label)) rows = [savedLayout];
       }
       const structuredContent = call.method === 'tools:list'
         ? granted && call.input.tool === unknown.id ? unknown : call.input.after ? {tools:granted ? [unknown] : []} : {tools:[], next:'another'}
         : call.method === 'secrets:names' ? {names:[]} :
         call.input.tool === unknown.id && granted ? {tool:unknown.id,exit_code:0,result:run(call.input.input)} :
-        {tool:call.input.tool, exit_code:0, result:{rows:[]}};
+        {tool:call.input.tool, exit_code:0, result:{rows}};
       return route.fulfill({json:{jsonrpc:'2.0',id,result:{structuredContent}}});
     }
     if (gateway) return route.continue();
@@ -304,7 +321,8 @@ test('a hosted account reads its records and opens the owner module in a pane', 
     if (existsSync(file)) return route.fulfill({path:file});
     errors.push(pathname);
     return route.fulfill({status:404, body:''});
-  });
+  };
+  await page.route('**/*', serve);
   const origin = gateway ?? 'https://workspace.example';
   await page.goto(origin + '/?screen=account');
   try {
@@ -326,6 +344,8 @@ test('a hosted account reads its records and opens the owner module in a pane', 
     await page.getByText('Saved ice water').waitFor({timeout:3000});
     assert.deepEqual(run(), {choice:'ice water'});
     assert.equal(calls.filter(c => c.method === 'tools:run' && c.input.tool === unknown.id).length, 1);
+    for (let attempt = 0; !savedLayout && attempt < 50; attempt++) await new Promise(resolve => setTimeout(resolve,100));
+    assert.ok(savedLayout, 'the account received the window layout including the newly offered screen');
     await page.goto(origin + '/alone');
     const openIndependent = () => page.evaluate(async tool => {
       const saved = await (await fetch('/choice')).json();
@@ -357,6 +377,14 @@ test('a hosted account reads its records and opens the owner module in a pane', 
     await page.getByText('This screen isn’t available in this workspace.').waitFor({timeout:8000});
     assert.equal(loads, 3);
     assert.equal(await page.getByText('view ice water',{exact:true}).count(), 0);
+    restore = true;
+    granted = true;
+    const fresh = await browser.newPage({viewport:{width:390,height:844}});
+    await fresh.route('**/*', serve);
+    await fresh.goto(origin + '/');
+    await fresh.getByText('view ice water',{exact:true}).first().waitFor({timeout:8000});
+    await fresh.close();
+    assert.equal(unconditionalLayoutWrite, false, 'a stale phone must not overwrite the other window');
     assert.ok(startupReads > 0);
     assert.equal(sawEarlyMount, false, 'restore saved records before mounting a routed screen');
     assert.ok(calls.some(call => call.method === 'secrets:names'));

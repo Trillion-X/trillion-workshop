@@ -82,7 +82,7 @@ export function newWorkspaceRoot(): HTMLDivElement {
 }
 
 /** Draws the whole workspace into `root` for the screens `offered` (offered-screens.ts, already started as records). */
-export function mountWorkspace(root: HTMLElement, offered: Row[], options: { catalogComplete?: boolean; awaitingAddress?: boolean } = {}): Workspace {
+export function mountWorkspace(root: HTMLElement, offered: Row[], options: { catalogComplete?: boolean; awaitingAddress?: boolean; persistenceMode?: 'shared-engine' } = {}): Workspace {
   // The catalog arrives in pages. A saved row never offered here is unknown until all sources answer; a row
   // withdrawn from an accepted offer is known unavailable at once. Top-level and nested panes hear the same state.
   const catalogStateAddressLabel = `${surfaces.address_label}::catalog-state`;
@@ -161,7 +161,8 @@ export function mountWorkspace(root: HTMLElement, offered: Row[], options: { cat
   };
   // A screen arranged in place is this same arrangement, nested, offered the same screens, lists and layouts.
   useWindowArrangement(arrangementProps);
-  mountArrangement({ el: arrangement, props: arrangementProps });
+  // Nested screens keep their own arrangements under their own record labels.
+  mountArrangement({ el: arrangement, props: { ...arrangementProps, persistenceMode: options.persistenceMode } });
   return {
     sidebar,
     reoffer: (updated, next = {}) => {

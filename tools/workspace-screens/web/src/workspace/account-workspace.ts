@@ -99,7 +99,7 @@ void keepShowRules({ rules: [] }).catch(error => console.warn('show rules failed
 const root = newWorkspaceRoot();
 document.body.prepend(root);
 const awaitingAddress = location.pathname !== '/' || !!location.search;
-const workspace = mountWorkspace(root, offered, { catalogComplete: false, awaitingAddress });
+const workspace = mountWorkspace(root, offered, { catalogComplete: false, awaitingAddress, persistenceMode: 'shared-engine' });
 const requests = () => routedRequests(offered, location.pathname, location.search);
 const unavailable = document.createElement('p');
 unavailable.setAttribute('role', 'status');
