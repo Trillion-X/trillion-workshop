@@ -226,6 +226,8 @@ test('a hosted account reads its records and opens the owner module in a pane', 
   const page = await browser.newPage({viewport:{width:390,height:844}});
   const calls = [], errors = [];
   let granted = true, loads = 0;
+  let sawEarlyMount = false;
+  let startupReads = 0;
   let videoAccess = ['video.review'];
   const videoReads = [];
   const key = crypto.randomUUID();
@@ -260,7 +262,7 @@ test('a hosted account reads its records and opens the owner module in a pane', 
   };
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text().slice(0,200)); });
-  await page.route('**/*', route => {
+  await page.route('**/*', async route => {
     const request = route.request();
     const { pathname } = new URL(request.url());
     if (pathname.startsWith('/api/auth/')) return route.fulfill({json:pathname.endsWith('get-session')
@@ -285,6 +287,11 @@ test('a hosted account reads its records and opens the owner module in a pane', 
     if (pathname === '/mcp') {
       const {id,params:{arguments:call}} = request.postDataJSON();
       calls.push(call);
+      if (call.input?.input?.sql?.includes('select label, value') && JSON.stringify(call.input.input).includes('screen-arrangement-layout-state')) {
+        startupReads++;
+        await new Promise(resolve => setTimeout(resolve,350));
+        if (await page.locator('[data-screen-arrangement-root]').count()) sawEarlyMount = true;
+      }
       const structuredContent = call.method === 'tools:list'
         ? granted && call.input.tool === unknown.id ? unknown : call.input.after ? {tools:granted ? [unknown] : []} : {tools:[], next:'another'}
         : call.method === 'secrets:names' ? {names:[]} :
@@ -350,6 +357,8 @@ test('a hosted account reads its records and opens the owner module in a pane', 
     await page.getByText('This screen isn’t available in this workspace.').waitFor({timeout:8000});
     assert.equal(loads, 3);
     assert.equal(await page.getByText('view ice water',{exact:true}).count(), 0);
+    assert.ok(startupReads > 0);
+    assert.equal(sawEarlyMount, false, 'restore saved records before mounting a routed screen');
     assert.ok(calls.some(call => call.method === 'secrets:names'));
     assert.ok(calls.some(call => call.input?.input?.sql?.includes('workspace_records')));
     assert.deepEqual(errors,[]);
