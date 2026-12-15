@@ -60,6 +60,28 @@ test('an address that the first read already answered is not reopened when the t
   assert.deepEqual(opener([home], address, search), []);
 });
 
+test('the account root opens the offered Board on the requested destination after a restart', () => {
+  const board = sidebar.offers.find(tool => tool.id === 'tool:screen-board');
+  const rows = [home, ...catalogueRows([board])];
+  const selected = board.screen.surface.id;
+  for (const field of ['board_id', 'space_id']) {
+    const search = '?' + field + '=a%26b&screen=board';
+    const request = routedRequests(rows, '/', search);
+    assert.equal(request.length, 1);
+    assert.equal(request[0].id, selected);
+    assert.equal(request[0].surfaceInput[field], 'a&b');
+    assert.equal(request[0].surfaceInput.tool_id, board.id);
+    assert.deepEqual(addressOpener()(rows, '/' + search), request);
+    assert.deepEqual(addressOpener()([], '/' + search), []);
+  }
+  for (const extra of ['board_id=', 'space_id=%20', 'board_id=a&%62oard_id=a', 'board_id=a&space_id=b']) {
+    assert.deepEqual(routedRequests(rows, '/', '?screen=board&' + extra), []);
+  }
+  for (const search of ['?screen=account', '?screen=board&screen=board', '?screen=board&screen=account']) {
+    assert.ok(!routedRequests(rows, '/', search).some(request => request.id === selected));
+  }
+});
+
 test('only an unambiguous offered destination opens, including after refusal or restart', () => {
   const board = sidebar.offers.find(tool => tool.id === 'tool:screen-board');
   const rows = catalogueRows([board]);

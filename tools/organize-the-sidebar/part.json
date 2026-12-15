@@ -193,7 +193,8 @@
           "material_target": "component:trillion-board",
           "route_exclusive_inputs": ["board_id", "space_id"],
           "route_paths": [
-            "/draw"
+            "/draw",
+            "/?screen=board"
           ],
           "actions": []
         }
