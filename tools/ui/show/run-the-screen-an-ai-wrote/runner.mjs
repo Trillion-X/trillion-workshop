@@ -48,7 +48,7 @@ import { connectModuleSurface, moduleSurfaceDocument, MOST_PENDING_REQUESTS } fr
 
 /** Starts the page. `connect` opens the AI app's bridge (ai-app-bridge.mjs connectToAiApp), `words` are the page's own
  * words, `drawAnswer(box, value)` draws an answer no screen came for and answers the function that takes it down. */
-export function runScreens(win, { connect, words = {}, drawAnswer }) {
+export function runScreens(win, { connect, words = {}, drawAnswer, checkReply }) {
   const doc = win.document;
   const host = doc.getElementById(words.host ?? 'screen');
   let code = null, ran = null, wanted = null, call = null, answer = null, text = '', madeBy = null, tried = false;
@@ -85,7 +85,10 @@ export function runScreens(win, { connect, words = {}, drawAnswer }) {
   });
   const requestKey = () => bytesToHex(win.crypto.getRandomValues(new Uint8Array(16)));
   // The door's one tool, by the name the owner's words give (`run_tool`).
-  const send = (method, input) => app.callTool(words.run_tool ?? 'do_one_thing_in_my_account', { method, request_key: requestKey(), input: input ?? {} });
+  const send = async (method, input) => {
+    const reply = await app.callTool(words.run_tool ?? 'do_one_thing_in_my_account', { method, request_key: requestKey(), input: input ?? {} });
+    return checkReply(method, reply);
+  };
   // A request the words name, with each "{name}" string in it given its value.
   const asked = (request, values) => JSON.parse(JSON.stringify(request.input ?? {}), (_, value) =>
     typeof value === 'string' && /^\{\w+\}$/.test(value) ? values[value.slice(1, -1)] ?? null : value);
