@@ -46,6 +46,7 @@ import { describeRows, isStale, stampOf, stampRows } from './describe-the-librar
 import { refuseAProgramInTheInput, throughTheReader } from '../../run-sql-in-my-database/do-work/sql-reader.mjs';
 import { keepFile } from './keep-a-file.mjs';
 import { readVocabulary } from './vocabulary-rows.mjs';
+import { localModelSettings } from '../../models-on-this-computer/read-data/models-on-this-computer.mjs';
 import { writer } from './meaning.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -53,6 +54,24 @@ const json = file => JSON.parse(readFileSync(file, 'utf8'));
 export const READING = json(path.join(HERE, 'library-reading.json'));
 const CONVENTIONS = json(path.join(HERE, 'technique-conventions.json'));
 const digest = value => makeHashCodeHexFromBytes(new TextEncoder().encode(JSON.stringify(value)));
+// Only changes to the crossing implementation or its writer should invalidate
+// otherwise identical work. Source and vocabulary content are checked separately.
+const crossingRevision = digest(['cross.mjs', 'meaning.mjs', 'vocabulary.mjs'].map(name =>
+  makeHashCodeHexFromBytes(readFileSync(path.join(HERE, name)))));
+
+function complete(result) {
+  return Array.isArray(result?.unadapted) && !result.unadapted.length && !result.batch_errors?.length;
+}
+
+function cachedCrossing(file, key) {
+  try {
+    const saved = json(file);
+    if (complete(saved?.result) && saved.check === digest([key, saved.result])) return saved.result;
+  } catch (error) {
+    if (!(error instanceof SyntaxError) && error.code !== 'ENOENT') throw error;
+  }
+}
+
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const keep = (file, value) => keepFile(file, JSON.stringify(value));
 
@@ -289,20 +308,26 @@ export async function crossTheLibrary(input, deps = {}) {
   crossed.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const rowsDigest = digest({ rows: crossed, vocabulary: lexicon });
   const rowsFile = path.join(cacheFolder, `rows-${rowsDigest.slice(3, 35)}.json`);
-  if (!existsSync(rowsFile)) keep(rowsFile, { rows: crossed });
+  const shaped = JSON.stringify({ rows: crossed });
+  if (!existsSync(rowsFile) || readFileSync(rowsFile, 'utf8') !== shaped) keepFile(rowsFile, shaped);
   if (listOnly) return { rows_digest: rowsDigest, rows_file: rowsFile, read: readCounts, crossed_rows: crossed.map(row => row.id), not_crossed: notCrossed, crossings: [], rows: listed, ...(described ? { described } : {}) };
   // The writer is the one road (meaning.mjs): the job names the answer's length and time (default cross-the-library-writing), and an answer cut by
   // length or by the time limit says so in those words.
-  const write = deps.write ?? writer({ job: input.model?.job ?? 'cross-the-library-writing' });
+  const job = input.model?.job ?? 'cross-the-library-writing';
+  const write = deps.write ?? writer({ job });
+  const settings = localModelSettings();
+  const owners = sources.map(source => [source.database, pinOf(source), source.schema ?? 'public', source.table, filterOf(source)]);
+  const revision = digest([crossingRevision, owners, job, settings.jobs?.[job] ?? settings.jobs?.default, settings.answerers, settings.chat]);
   const now = deps.now ?? (() => Date.now());
   const crossings = await Promise.all(goals.map(async ({ id, goal, constraints = [] }) => {
-    const key = digest({ rows: rowsDigest, goal, constraints, conventions: CONVENTIONS });
+    const key = digest({ rows: rowsDigest, goal, constraints, revision, conventions: CONVENTIONS });
     const file = path.join(cacheFolder, `cross-${key.slice(3, 35)}.json`);
     const started = now();
-    if (existsSync(file)) return { id, goal, ...json(file), cached: true, seconds: 0 };
+    const saved = cachedCrossing(file, key);
+    if (saved) return { id, goal, ...saved, cached: true, seconds: 0 };
     if (!crossed.length) throw new Error('no library row holds the crossing fields, so nothing can be crossed (describe the rows first).');
     const result = await crossTechniquesWithAGoal({ goal, constraints, rows: crossed, vocabulary: lexicon, models: { write } }, CONVENTIONS);
-    keep(file, result);
+    if (complete(result)) keep(file, { result, check: digest([key, result]) });
     return { id, goal, ...result, cached: false, seconds: Math.round((now() - started) / 100) / 10 };
   }));
   return { rows_digest: rowsDigest, rows_file: rowsFile, read: readCounts, crossed_rows: crossed.map(row => row.id), not_crossed: notCrossed, crossings, rows: listed, ...(described ? { described } : {}) };

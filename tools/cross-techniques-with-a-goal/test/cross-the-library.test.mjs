@@ -5,7 +5,7 @@
 // same rows, goal and constraints is answered from the cache; a changed row gives a new digest. The database and the
 // writer stand in as stubs.
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -322,4 +322,45 @@ test('a write of more than 200 statements goes 200 at a time, each batch committ
   calls.length = 0;
   await writeRows({ database: 'owner_db', statements: [] }, run);
   assert.equal(calls.length, 0, 'no statements is no call (the SQL tool refuses an empty list)');
+});
+
+test('derived rows and results must match current content, writer and goal before reuse', async () => {
+  const cache = path.join(folder, 'derived');
+  const run = (job = 'first') => crossTheLibrary({
+    sources, goals: goals.slice(0, 1), vocabulary_file: vocabularyFile, cache_folder: cache, model: { job },
+  }, { read, write });
+  const first = await run();
+  const expected = readFileSync(first.rows_file, 'utf8');
+  writeFileSync(first.rows_file, '{"rows":[]}');
+  assert.equal((await run()).crossings[0].cached, true);
+  assert.equal(readFileSync(first.rows_file, 'utf8'), expected);
+  const file = path.join(cache, readdirSync(cache).find(name => name.startsWith('cross-')));
+  for (const damaged of ['{', '{}', JSON.stringify({ ...first.crossings[0], lines: ['stale'] })]) {
+    writeFileSync(file, damaged);
+    const rebuilt = await run();
+    assert.equal(rebuilt.crossings[0].cached, false);
+    assert.deepEqual(rebuilt.crossings[0].lines, first.crossings[0].lines);
+  }
+  const moved = await crossTheLibrary({
+    sources: sources.map(source => ({ ...source, computer: 'second' })), goals: goals.slice(0, 1),
+    vocabulary_file: vocabularyFile, cache_folder: cache, model: { job: 'first' },
+  }, { read, write });
+  assert.equal(moved.rows_digest, first.rows_digest);
+  assert.equal(moved.crossings[0].cached, false);
+  assert.equal((await run('second')).crossings[0].cached, false);
+  assert.equal((await run('second')).crossings[0].cached, true);
+  assert.equal((await run()).crossings[0].cached, true);
+});
+
+test('unfinished adaptations never become a reusable answer', async () => {
+  const input = { sources, goals: goals.slice(0, 1), vocabulary_file: vocabularyFile, cache_folder: path.join(folder, 'partial') };
+  const partial = async request => request.name === 'pick_mechanisms'
+    ? { picks: [{ want: 0, mechanisms: ['outcome preview'] }] } : write(request);
+  for (let i = 0; i < 2; i++) {
+    const [answer] = (await crossTheLibrary(input, { read, write: partial })).crossings;
+    assert.ok(answer.unadapted.length);
+    assert.equal(answer.cached, false);
+  }
+  assert.equal((await crossTheLibrary(input, { read, write })).crossings[0].cached, false);
+  assert.equal((await crossTheLibrary(input, { read, write })).crossings[0].cached, true);
 });
