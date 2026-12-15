@@ -203,6 +203,7 @@
     "turn_evidence": "{ai} wrote this reply ({chars} characters) to its standard output in this run; the result holds it as written.",
     "answer_missing": "The run wrote no readable result file, so the task is given back for another run; its words are in {log}.",
     "answer_refused": "The run's result does not match the step's answer shape ({why}), so the task is given back; it is not finished.",
+    "answer_cannot_do": "The AI that took this task said it cannot be done as it stands: {why}. It waits here for review and is not taken again until the task changes.",
     "answer_not_finished": "The result matched the step, but the task could not be finished ({why}), so it is given back.",
     "not_finished": "The AI run for this task ended (exit {code}) without finishing it; its words are in {log} on {computer}.",
     "mcp_unavailable_trouble": "Trillion MCP preflight failed before any task was claimed: {error}",
