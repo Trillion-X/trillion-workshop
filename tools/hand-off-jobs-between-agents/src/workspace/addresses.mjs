@@ -50,8 +50,14 @@ export function screenAt(rows, pathname, search = '') {
     // One more step names an item inside it (`/use/<tool>/<item>`) for a row that says which input carries it.
     const [first, item, ...more] = rest.split('/');
     if (!first || more.length || (item !== undefined && !(row.route_item_input && item))) continue;
-    const input = { [row.route_input]: decodeURIComponent(first) };
-    const itemInput = item === undefined ? null : { [row.route_item_input]: decodeURIComponent(item) };
+    let input, itemInput;
+    try {
+      input = { [row.route_input]: decodeURIComponent(first) };
+      itemInput = item === undefined ? null : { [row.route_item_input]: decodeURIComponent(item) };
+    } catch (error) {
+      if (error instanceof URIError) return null;
+      throw error;
+    }
     // The same screen with the same input may be a row of its own (a tool's screen row under the generic /use/): that
     // row opens, so its tab carries its own name and it is the same tab the sidebar opens, with the item it was asked for.
     const own = rows.find(other => other !== row && (other.route_paths?.includes(`${prefix}${first}`)
@@ -59,6 +65,16 @@ export function screenAt(rows, pathname, search = '') {
     return own ? { row: own, input: itemInput } : { row, input: { ...input, ...itemInput } };
   }
   return null;
+}
+
+// Check the destination name after mapping. Aliases are subject to the same owner inputs as raw fields.
+function mappedInputs(row, fields, query) {
+  return Object.fromEntries(Object.entries(fields ?? {}).flatMap(([field, name]) => {
+    const value = query.get(field);
+    if (!value) return [];
+    const fixed = row.surface_input ?? {};
+    return [[name, Object.hasOwn(fixed, name) ? fixed[name] : value]];
+  }));
 }
 
 /**
@@ -70,7 +86,7 @@ export function screenAt(rows, pathname, search = '') {
 export function screensOfQuery(rows, search) {
   const query = new URLSearchParams(search);
   return rows.flatMap(row => {
-    const input = Object.fromEntries(Object.entries(row.route_query ?? {}).flatMap(([field, name]) => (query.get(field) ? [[name, query.get(field)]] : [])));
+    const input = mappedInputs(row, row.route_query, query);
     return Object.keys(input).length ? [{ row, input }] : [];
   });
 }
@@ -110,7 +126,7 @@ export function screensAtAddress(rows, pathname, search) {
   // A field some screen's `route_query` (or this path's `route_query_on_path`) names is read under its own input name, so it is not carried raw.
   const mapped = new Set([...rows.flatMap(row => Object.keys(row.route_query ?? {})), ...Object.keys(routed.row.route_query_on_path ?? {})]);
   const given = Object.fromEntries([...query].filter(([name]) => !(name in fixed) && !mapped.has(name)));
-  const onOwnPath = Object.fromEntries(Object.entries(routed.row.route_query_on_path ?? {}).flatMap(([field, name]) => (query.get(field) ? [[name, query.get(field)]] : [])));
+  const onOwnPath = mappedInputs(routed.row, routed.row.route_query_on_path, query);
   const own = queried.find(asked => asked.row.id === routed.row.id);
   const input = { ...given, ...(routed.input ?? {}), ...onOwnPath, ...(own?.input ?? {}) };
   if (!validDestination(routed.row, query, input, true)) return [];
