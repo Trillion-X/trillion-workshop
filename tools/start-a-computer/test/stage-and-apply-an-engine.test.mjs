@@ -128,7 +128,9 @@ function fixture(t, options = {}) {
       await event('ready');
       if (options.badReady === 'timeout') throw failed('readiness timeout');
       return JSON.stringify({ release_commit: options.badReady === 'commit' ? old.commit : next.commit, draining: options.badReady === 'draining',
-        ...(options.ownedMetadata && { all_running: options.badReady !== 'all_running' }) });
+        ...(options.ownedMetadata && (options.badReady === 'misplaced'
+          ? { all_running: true }
+          : { kept_running: { all_running: options.badReady !== 'all_running' } })) });
     }
     if (command === `systemctl stop '${b}'`) {
       f.slots[b].pid = 0; await event('stop'); if (options.lostPhase === 'stop') throw failed('lost stop acknowledgement', 255); return '';
@@ -200,8 +202,8 @@ test('owned-file drift prevents staging and all_running failure retains the incu
     await assert.rejects(f.apply(), /existing rendered files differ/);
     assert.equal(f.writes.length, 0); assert.ok(!f.events.includes('stage')); noSwitch(f);
   });
-  await t.test('not all running', async t => {
-    const f = fixture(t, { ownedMetadata: true, badReady: 'all_running' }), before = copied(f.row);
+  for (const badReady of ['all_running', 'misplaced']) await t.test(badReady, async t => {
+    const f = fixture(t, { ownedMetadata: true, badReady }), before = copied(f.row);
     const { code, summary } = await f.apply();
     assert.equal(code, 1); assert.equal(summary.row_put_back, true);
     assert.deepEqual(f.row, before); assert.equal(f.slots[a].pid, 101); assert.equal(f.slots[a].enabled, true);
