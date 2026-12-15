@@ -46,8 +46,7 @@ def write_masks(out_dir, person_frames, face_frames):
     for i, (p, f) in enumerate(zip(person_frames, face_frames)):
         cv2.imwrite(os.path.join(masks, f'person-{i:05d}.png'), np.where(p, 255, 0).astype(np.uint8))
         cv2.imwrite(os.path.join(masks, f'face-{i:05d}.png'), np.where(f, 255, 0).astype(np.uint8))
-        per_frame.append({'frame': i, 't': round(i / FPS, 6), 'person_px': int(p.sum()), 'faces_found': 1 if f.any() else 0,
-                          'face_unresolved': bool(p.any() and not f.any())})
+        per_frame.append({'frame': i, 't': round(i / FPS, 6), 'person_px': int(p.sum()), 'faces_found': 1 if f.any() else 0})
     with open(os.path.join(masks, 'meta.json'), 'w') as fh:
         json.dump({'width': W, 'height': H, 'fps': FPS, 'frames': len(person_frames), 'per_frame': per_frame}, fh)
 
@@ -140,11 +139,27 @@ class MeasureTests(unittest.TestCase):
         inside = self.run_case([box(12, 22, 30, 40)] * N, [np.zeros((H, W), bool)] * N, person, face)
         self.assertEqual(inside['everything-inside-platform-safe-zones']['verdict'], 'pass')
 
-    def test_person_without_face_fails_closed(self):
+    def test_turned_away_person_with_graphics_clear_of_the_person_passes(self):
         person = box(40, 60, 90, 180)
-        verdicts_ = self.run_case([np.zeros((H, W), bool)] * N, [np.zeros((H, W), bool)] * N, person, np.zeros((H, W), bool))
+        verdicts_ = self.run_case([box(10, 5, 100, 30)] * N, [np.zeros((H, W), bool)] * N, person, np.zeros((H, W), bool))
+        self.assertEqual(verdicts_['graphics-never-cover-the-person']['verdict'], 'pass')
+
+    def test_turned_away_person_with_a_graphic_on_the_person_fails(self):
+        person = box(40, 60, 90, 180)
+        verdicts_ = self.run_case([box(50, 100, 70, 120)] * N, [np.zeros((H, W), bool)] * N, person, np.zeros((H, W), bool))
         self.assertEqual(verdicts_['graphics-never-cover-the-person']['verdict'], 'fail')
-        self.assertIn('face not detected', verdicts_['graphics-never-cover-the-person']['reason'])
+        self.assertIn('graphics cover the person', verdicts_['graphics-never-cover-the-person']['reason'])
+
+    def test_no_person_and_no_face_with_graphics_fails_with_its_reason(self):
+        nobody = np.zeros((H, W), bool)
+        verdicts_ = self.run_case([box(10, 5, 100, 30)] * N, [nobody] * N, nobody, nobody)
+        self.assertEqual(verdicts_['graphics-never-cover-the-person']['verdict'], 'fail')
+        self.assertIn('no person and no face detected', verdicts_['graphics-never-cover-the-person']['reason'])
+
+    def test_no_person_and_no_face_without_any_layer_has_nothing_to_cover(self):
+        nobody = np.zeros((H, W), bool)
+        verdicts_ = self.run_case([nobody] * N, [nobody] * N, nobody, nobody)
+        self.assertEqual(verdicts_['graphics-never-cover-the-person']['verdict'], 'pass')
 
 
 class FreeRegionTests(unittest.TestCase):

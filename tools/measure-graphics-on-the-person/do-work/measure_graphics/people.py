@@ -2,8 +2,8 @@
 
 Person: every instance of class 0 (person) from the segmentation model, unioned. Face: the nose, eyes and ears of every
 detected person from the pose model; the face region is the box round those points, padded by face_pad_ratio times
-the larger side of the points' box. A frame where a person is present but no face point is found is counted as
-unresolved; the verdict fails on it, never passes it.
+the larger side of the points' box. A frame with a person and no face point (the person is turned away) keeps its person
+mask and an empty face region; the measure judges it by the person mask.
 """
 import json
 import os
@@ -80,11 +80,10 @@ def analyze(clean, out_dir, width, height, fps, settings, models=None):
                 x0, y0, x1, y1 = (max(box[0], 0), max(box[1], 0), min(box[2], width), min(box[3], height))
                 face[y0:y1, x0:x1] = 255
         person_px = int((person > 0).sum())
-        unresolved = person_px > 0 and found_points == 0
         cv2.imwrite(os.path.join(masks_dir, f'person-{index:05d}.png'), person)
         cv2.imwrite(os.path.join(masks_dir, f'face-{index:05d}.png'), face)
         per_frame.append({'frame': index, 't': round(index / fps, 6), 'person_px': person_px,
-                          'faces_found': found_points, 'face_unresolved': unresolved})
+                          'faces_found': found_points})
     meta = {'width': width, 'height': height, 'fps': fps, 'frames': len(per_frame), 'clean': clean,
             'settings': settings, 'per_frame': per_frame}
     with open(os.path.join(masks_dir, 'meta.json'), 'w') as fh:
