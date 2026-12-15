@@ -4,11 +4,11 @@
 // it names what the wake needs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
-import { FIRST_LOGIN_FD, keepRunSettings, missingLogins, mountedLogins, runSettings, runValues } from '../harness/take-open-work-in-a-run.mjs';
+import { FIRST_LOGIN_FD, keepRunSettings, keepSettingsOnly, missingLogins, mountedLogins, runSettings, runValues } from '../harness/take-open-work-in-a-run.mjs';
 // Headroom always met.
 const OPEN = { most_load_per_core: Infinity, least_free_memory_bytes: 0 };
 
@@ -39,51 +39,22 @@ test('the three values come from the run\'s own flags, and a missing one is name
   assert.throws(() => runValues(['--home', '', '--program', 'x', '--work', 'y']), /--home/);
 });
 
-test('the settings are kept as this computer\'s take-open-work.computer.json in the taker\'s state folder, readable by its owner only', () => {
-  const home = tempFolder(join(tmpdir(), 'taker-run-home-'));
-  const path = keepRunSettings({ computer_name: 'A computer', chosen_ai: 'claude' }, home);
-  const stateFolder = JSON.parse(readFileSync(new URL('../harness/take-open-work.json', import.meta.url), 'utf8')).state_folder.replace(/^~\//, '');
-  assert.equal(path, join(home, stateFolder, 'take-open-work.computer.json'));
-  assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')), { computer_name: 'A computer', chosen_ai: 'claude' });
-  assert.equal(statSync(path).mode & 0o777, 0o600);
+test('the retired direct settings exports refuse without creating the old folder', () => {
+  const home = tempFolder(join(tmpdir(), 'retired-taker-writer-'));
+  const folder = join(home, '.trillion', 'take-open-work');
+  assert.throws(() => keepRunSettings({computer_name:'fixture'},home), {code:'retired_task_taker'});
+  assert.throws(() => keepSettingsOnly({settings:{computer_name:'fixture'},expected_sha256:'0'.repeat(64)},home), {code:'retired_task_taker'});
+  assert.equal(existsSync(folder), false);
 });
 
-test('the taker names its computer as the kept settings say, so its agent id is the one it had when it ran by hand', async () => {
-  const home = tempFolder(join(tmpdir(), 'taker-run-name-'));
-  keepRunSettings({ computer_name: 'Desk Computer (2)', chosen_ai: 'claude' }, home);
-  const saved = process.env.HOME;
-  process.env.HOME = home;
-  try {
-    const { computerName, takerCard, readSettings } = await import('../harness/take-open-work.mjs');
-    assert.equal(computerName(), 'Desk Computer (2)');
-    assert.equal(takerCard(readSettings()).agent_id, 'take-open-work-desk-computer-2');
-  } finally {
-    process.env.HOME = saved;
-  }
-});
-
-test('the row starts the run with its kept folder and grant, keeps it open, reaches only the task tools, and its wake asks for what the run needs', () => {
+test('dedicated task taker and its wake are no longer offered; other harness tools remain', () => {
   const rows = JSON.parse(readFileSync(new URL('../what-this-tool-does-and-how-to-run-it.json', import.meta.url), 'utf8'));
-  const row = rows.records.map(record => record.payload).find(payload => payload.id === 'tool:take-given-tasks-on-this-computer');
-  assert.ok(row, 'the taker has a row');
-  const { invoke } = row;
-  assert.equal(invoke.kind, 'computer');
-  assert.deepEqual(invoke.capabilities, ['start-a-program']);
-  assert.equal(invoke.session.keep_open, true);
-  assert.equal(invoke.kept_folder, true);
-  const entry = invoke.run[2];
-  assert.ok(existsSync(new URL(`..${entry.slice(invoke.files.package_files[0].at.length)}`, import.meta.url)), `${entry} is a file the row lays out`);
-  const flagValue = name => invoke.run[invoke.run.indexOf(name) + 1];
-  assert.deepEqual(flagValue('--home'), { fill: { from: 'task', field: 'kept_folder' } });
-  assert.deepEqual(flagValue('--program'), { fill: { from: 'task', field: 'grants.start-a-program.program' } });
-  assert.deepEqual(flagValue('--work'), { fill: { from: 'task', field: 'grants.start-a-program.work' } });
-  assert.deepEqual(invoke.records.runs.slice().sort(), ['tool:change-a-task', 'tool:finish-a-task', 'tool:run-sql-in-my-database', 'tool:take-a-task']);
-  const taskRules = JSON.parse(readFileSync(new URL('../harness/take-open-work.json', import.meta.url), 'utf8')).tasks;
-  for (const tool of [taskRules.take_tool, taskRules.move_tool, taskRules.finish_tool]) assert.ok(invoke.records.runs.includes(tool), `${tool} is a right of the run`);
-  const [wake] = row.wakes;
-  assert.deepEqual(wake.on, { running: {} });
-  const schemaHas = path => path.split('.').reduce((schema, part) => schema?.properties?.[part] ?? (schema?.required?.includes(part) ? {} : undefined), row.input_schema) !== undefined;
-  for (const path of wake.needs_input) assert.ok(schemaHas(path), `${path} is an input the row takes`);
+  const ids = rows.records.map(r => r.payload.id);
+  assert.ok(!ids.includes('tool:take-given-tasks-on-this-computer'));
+  for (const id of ['tool:manage-harness','tool:find-stopped-ai-chats-on-this-computer','tool:connect-an-ai-app-on-this-computer-to-my-account']) assert.ok(ids.includes(id));
+  const helper = JSON.parse(readFileSync(new URL('../harness/wake-sessions.json', import.meta.url), 'utf8'));
+  assert.ok(!helper.handlers.includes('./wake-handlers/take-open-work.mjs'));
+  assert.ok(helper.handlers.includes('./wake-handlers/keep-every-message.mjs'));
 });
 
 test('each login the run was handed is read once from its own descriptor, and a pooled login it was not handed is named', () => {
@@ -100,9 +71,15 @@ test('each login the run was handed is read once from its own descriptor, and a 
   assert.deepEqual(missingLogins({}, []), []);
 });
 
-test('the row mounts one login per element of logins, from descriptor 5 on', () => {
-  const rows = JSON.parse(readFileSync(new URL('../what-this-tool-does-and-how-to-run-it.json', import.meta.url), 'utf8'));
-  const row = rows.records.map(record => record.payload).find(payload => payload.id === 'tool:take-given-tasks-on-this-computer');
-  assert.deepEqual(row.invoke.key, [{ secret_name_from_input: 'logins[].name', fd: FIRST_LOGIN_FD }]);
-  assert.deepEqual(row.input_schema.properties.logins.items.required, ['name']);
-});
+
+// The legacy pass imports remain only to reject stale callers, including direct imports.
+import takeOpenWork, { recoverOwnedRuns, runPass, takeOpenWorkPass } from '../harness/take-open-work.mjs';
+import { runTriage } from '../harness/triage-open-work.mjs';
+for (const [name, route] of Object.entries({ takeOpenWork, recoverOwnedRuns, runPass, takeOpenWorkPass, runTriage })) {
+  test(`retired ${name} refuses before reading caller data or changing anything`, async () => {
+    let reads = 0;
+    const input = new Proxy({}, { get() { reads++; throw new Error('unexpected read'); } });
+    await assert.rejects(route(input), /Dedicated task taker retired/);
+    assert.equal(reads, 0);
+  });
+}

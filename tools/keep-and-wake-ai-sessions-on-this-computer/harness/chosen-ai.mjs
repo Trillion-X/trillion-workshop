@@ -5,9 +5,8 @@
 //   (wake-sessions.json `folder`/`settings_file`, so ~/.trillion/wake-sessions/settings.json `chosen_ai`). Its headless
 //   command is its row in take-open-work.json `ais`. Both harness/wake-sessions.mjs and harness/take-open-work.mjs read
 //   it here; this module imports neither of them, so the helper can load its handlers while it starts.
-//   A computer made from its row (a server) has no hand-kept settings file: its row renders take-open-work.computer.json
-//   in the taker's state folder, and its values (chosen_ai, then_ai, tasks_store …) are read here under the hand-kept
-//   ones. Without it the server's taker found no chosen AI and never started (10 h, Nov 21 2026), its card unwritten.
+//   Only explicit helper settings are current. Retired dedicated-worker row data and settings files
+//   are historical and never supply a choice or enable a worker.
 //
 // Non-negotiable invariants
 //   1. Nothing is chosen for the person: with no choice kept, chosenAi() is null and the callers say how to choose.
@@ -19,11 +18,9 @@ import { dirname, join } from 'node:path';
 const helperSettings = JSON.parse(readFileSync(new URL('./wake-sessions.json', import.meta.url), 'utf8'));
 const settingsPath = (rules = helperSettings) => join(rules.folder.replace(/^~(?=\/|$)/, homedir()), rules.settings_file);
 const readJson = path => { try { return JSON.parse(readFileSync(path, 'utf8')); } catch { return null; } };
-const takerSettings = JSON.parse(readFileSync(new URL('./take-open-work.json', import.meta.url), 'utf8'));
-const rowPath = (rules = helperSettings) => join((rules.taker_state_folder ?? takerSettings.state_folder).replace(/^~(?=\/|$)/, homedir()), 'take-open-work.computer.json');
 const plain = value => value && typeof value === 'object' && !Array.isArray(value) ? value : {};
-/** This computer's settings: what its row rendered, then what was kept by hand on it (a hand-kept value wins). */
-const keptHere = (rules = helperSettings) => ({ ...plain(readJson(rowPath(rules))), ...plain(readJson(settingsPath(rules))) });
+/** Explicit helper settings only; a historical dedicated worker row never supplies a choice. */
+const keptHere = (rules = helperSettings) => plain(readJson(settingsPath(rules)));
 
 /** The id of the AI the person chose on this computer, or null when none is chosen yet. */
 export const chosenAi = (rules = helperSettings) => keptHere(rules).chosen_ai ?? null;

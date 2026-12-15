@@ -1,57 +1,50 @@
-// Calendar task words are adapted to the existing numeric handoff ordering. Legacy/unrecognized
-// values cannot acquire higher urgency than an explicit urgent task merely because indexOf is -1.
+// The dedicated task taker is retired. Exercise the existing canonical task owner instead.
+// All records are synthetic, and returned proposals are never applied to a live store.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { plan, takerCard, taskCaller } from '../harness/take-open-work.mjs';
-import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
-import base from '../harness/take-open-work.json' with { type: 'json' };
+import { taskRules, giveATask, takeATask } from '../../plan-tasks-and-todo-lists/task-moves.mjs';
+import { taskCaller, takerCard } from '../harness/take-open-work.mjs';
 
 const NOW = '2026-12-04T16:00:00.000Z';
-const settings = { ...base, computer_name: 'Priority Fixture', use_ai: 'claude',
-  state_folder: tempFolder(join(tmpdir(), 'task-priorities-')), working_folder: tmpdir(),
-  tasks_store: null, triage: null, work_mcp: null,
-  headroom: { most_load_per_core: Infinity, least_free_memory_bytes: 0 },
-  tasks: { ...base.tasks, recover_inactive_owners: undefined } };
-const me = `${settings.tasks.ai_kind}:${takerCard(settings, 'Fixture').agent_id}`;
-const rows = new Map();
-const resource = async (_address, method, input) => {
-  assert.equal(method, 'records:read', 'this fixture neither executes work nor changes a task');
-  return structuredClone(rows.get(input.id) ?? null);
-};
-const call = taskCaller(Object.assign(async () => { throw new Error('No account call is allowed.'); }, { resource }),
-  settings, { now: () => new Date(NOW), computer: 'Fixture' });
-async function read(priority, id = 'record:calendar-task:priority', sent_at = NOW) {
-  rows.set(id, { id, title: id, status: 'To do', assignees: [me], priority, sent_at,
-    sent_by: 'ai:synthetic-giver', description: 'Answer the fixture.',
-    asks: { do: 'Answer the fixture.', submit: { type: 'object' }, checks: [] } });
-  return (await call('/handoffs/read', { handoff_id: id })).handoff;
-}
+const context = { now: () => new Date(NOW) };
+const actor = 'ai:synthetic-actual-requester';
+const rules = taskRules();
+const give = priority => giveATask({ input: {
+  as: actor, key: 'priority-fixture', title: 'Synthetic task', priority, records: []
+} }, context);
 
-test('every declared calendar priority keeps its existing order', async () => {
-  const offered = await Promise.all(['urgent', 'high', 'medium', 'low'].map(word => read(word, `record:calendar-task:${word}`)));
-  assert.deepEqual(offered.map(row => row.priority), [4, 3, 2, 1]);
+test('canonical task owner preserves declared priority words and defaults missing priority', async () => {
+  assert.deepEqual(rules.priorities, ['urgent', 'high', 'medium', 'low']);
+  for (const priority of rules.priorities) {
+    const result = await give(priority);
+    assert.equal(result.task.priority, priority);
+    assert.deepEqual(result.effects, { saved: false, started: false });
+  }
+  for (const priority of [undefined, null]) assert.equal((await give(priority)).task.priority, rules.default_priority);
 });
 
-for (const [name, priorities] of [
-  ['unrecognized words', ['other', 'Urgent', '']],
-  ['legacy numeric strings', ['3', '1', '99']],
-  ['legacy numeric values', [3, 1, 99, -1]],
-  ['missing values', [undefined, null]],
-]) test(`${name} use the declared default, without inventing urgency`, async () => {
-  const expected = (await read('medium')).priority;
-  for (const priority of priorities) assert.equal((await read(priority)).priority, expected, String(priority));
+test('canonical task owner rejects undeclared priority on new tasks instead of inventing urgency', async () => {
+  for (const priority of ['other', 'Urgent', '', '3', '1', '99', 3, 1, 99, -1]) {
+    await assert.rejects(give(priority), /priority must be one of/);
+  }
 });
 
-test('an actual plan takes explicit urgent work before an older legacy priority row', async () => {
-  const legacy = await read('3', 'record:calendar-task:older-legacy', '2026-12-01T00:00:00.000Z');
-  const urgent = await read('urgent', 'record:calendar-task:urgent');
-  const high = await read('high', 'record:calendar-task:high');
-  const low = await read('low', 'record:calendar-task:low');
-  const planned = plan({ open: [legacy, low, high, urgent], agents: [], settings,
-    started: new Map(), headroom: { load_per_core: 0, free_memory_bytes: Infinity },
-    chats: new Map(), agent_id: me, computer: 'Fixture', now: NOW });
-  assert.deepEqual(planned.ready.map(row => row.handoff_id), [urgent.handoff_id, high.handoff_id, legacy.handoff_id, low.handoff_id]);
-  assert.deepEqual(planned.start.map(row => row.handoff_id), [urgent.handoff_id]);
+test('canonical take proposes highest declared priority even when an unknown legacy row is older', async () => {
+  const records = ['3', 'low', 'high', 'urgent'].map((priority, i) => ({
+    id: 'record:calendar-task:priority-' + i, type: rules.task_kind,
+    value: { title: 'Synthetic ' + priority, status: rules.start, assignees: [actor],
+      priority, sent_by: 'ai:synthetic-giver', sent_at: i === 0 ? '2026-12-01T00:00:00.000Z' : NOW }
+  }));
+  const before = structuredClone(records);
+  const result = await takeATask({ input: { as: actor, records }, task: { request_key: 'priority-actual-owner' } }, context);
+  assert.equal(result.taken.id, records[3].id);
+  assert.equal(result.taken.priority, 'urgent');
+  assert.deepEqual(records, before, 'canonical proposals do not mutate supplied records');
+});
+
+test('retired priority adapter and identity generator refuse before reading input', () => {
+  const unreadable = new Proxy({}, { get() { assert.fail('retired route read input'); } });
+  for (const fn of [taskCaller, takerCard]) {
+    assert.throws(() => fn(unreadable, unreadable), /Dedicated task taker retired/);
+  }
 });

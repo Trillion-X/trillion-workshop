@@ -1,24 +1,25 @@
-// test/take-open-work-settings-names.test.mjs
-//
-// The tasks settings harness/take-open-work.mjs reads and the ones harness/take-open-work.json declares are the same names,
-// both ways. It imports nothing from the program, so it still runs when a stale copy of the program changes its exports.
-// Nov 22 2026, 5:5x AM CST: a whole-file landing of take-open-work.mjs from an older copy read tasks.take_unassigned while
-// the JSON declared take_unassigned_when; the missing name read as undefined and the taker would have taken every
-// unassigned task.
+// The retired worker's adapter has no settings reader. Preserve the original
+// declaration check for the remaining shared helper reads; the old positive
+// automatic task-taking contract is available in Git history.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { taskCaller, takerCard } from '../harness/take-open-work.mjs';
 import settingsFile from '../harness/take-open-work.json' with { type: 'json' };
 
-test('every tasks setting take-open-work.mjs reads is declared in take-open-work.json, and every declared one is read', () => {
+test('remaining shared helper task-setting reads use declared names', () => {
   const source = readFileSync(new URL('../harness/take-open-work.mjs', import.meta.url), 'utf8');
-  // taskCaller holds settings.tasks as `rules`; that name means settings.tasks only inside its body.
-  const start = source.indexOf('export function taskCaller');
-  const end = source.indexOf('\nexport ', start + 1);
-  assert.ok(start > 0 && end > start, 'taskCaller is found');
-  const names = (text, pattern) => [...text.matchAll(pattern)].map(found => found[1]);
-  const read = new Set([...names(source, /settings\.tasks\??\.(\w+)/g), ...names(source.slice(start, end), /\brules\.(\w+)/g)]);
+  const read = new Set([...source.matchAll(/settings\.tasks\??\.(\w+)/g)].map(found => found[1]));
   const declared = new Set(Object.keys(settingsFile.tasks).filter(name => name !== 'what_this_is'));
-  assert.deepEqual([...read].filter(name => !declared.has(name)).sort(), [], 'read by the program but not declared in take-open-work.json tasks');
-  assert.deepEqual([...declared].filter(name => !read.has(name)).sort(), [], 'declared in take-open-work.json tasks but read nowhere in take-open-work.mjs');
+  assert.ok(read.size > 0, 'shared helper reads still exist');
+  assert.deepEqual([...read].filter(name => !declared.has(name)).sort(), [], 'read by a shared helper but not declared');
+});
+
+test('retired adapter and identity cannot consume historical task settings', () => {
+  let touched = false;
+  const forbidden = new Proxy({}, { get() { touched = true; throw new Error('historical settings accessed'); } });
+  for (const entry of [taskCaller, takerCard]) {
+    assert.throws(() => entry(forbidden, forbidden), /Dedicated task taker retired/);
+  }
+  assert.equal(touched, false);
 });
