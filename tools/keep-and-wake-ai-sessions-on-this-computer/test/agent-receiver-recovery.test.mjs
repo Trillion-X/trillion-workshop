@@ -54,8 +54,8 @@ for (const offline of [false, true]) test(offline ? 'read outages and lost finis
   await close(reserve);
   const event = { event_id: 'ev_recovery', type: 'handoff.created', subject_id: 'h_recovery', to_agent: 'proof-receiver', refs: { handoff_id: 'h_recovery' } };
   const body = JSON.stringify(event);
-  const start = work => {
-    const child = spawn(process.execPath, ['harness/agent-receiver.mjs', '--agent-id', 'proof-receiver', '--name', 'Proof receiver', '--description', 'Runs a bounded job', '--port', String(receiverPort), '--public-url', 'https://example.invalid/receiver', '--origin', `http://127.0.0.1:${apiPort}`, '--source-id', 'codex:proof-chat', '--presence-minutes', '0.001', '--work', work], { cwd: new URL('..', import.meta.url).pathname, env: { ...process.env, HOME: home }, stdio: ['pipe', 'pipe', 'pipe'] });
+  const start = (work, cadence = ['--presence-minutes', '0.001']) => {
+    const child = spawn(process.execPath, ['harness/agent-receiver.mjs', '--agent-id', 'proof-receiver', '--name', 'Proof receiver', '--description', 'Runs a bounded job', '--port', String(receiverPort), '--public-url', 'https://example.invalid/receiver', '--origin', `http://127.0.0.1:${apiPort}`, '--source-id', 'codex:proof-chat', ...cadence, '--work', work], { cwd: new URL('..', import.meta.url).pathname, env: { ...process.env, HOME: home }, stdio: ['pipe', 'pipe', 'pipe'] });
     child.stdin.end('test-key\n');
     const lines = [];
     const waiting = [];
@@ -80,8 +80,9 @@ for (const offline of [false, true]) test(offline ? 'read outages and lost finis
   let first;
   let second;
   try {
-    first = start(offline ? 'echo done' : 'false');
-    await first.until(line => line.did === 'listening');
+    first = offline ? start('echo done') : start('false', []);
+    const listening = await first.until(line => line.did === 'listening');
+    assert.equal(listening.presence_ms, offline ? 60 : 240_000);
     const wrong = { ...event, event_id: 'ev_wrong', to_agent: 'another-agent' };
     const wrongBody = JSON.stringify(wrong);
     const refused = await fetch(`http://127.0.0.1:${receiverPort}`, { method: 'POST', headers: { 'trillion-event-id': wrong.event_id, 'trillion-signature': signDelivery(secret, wrongBody) }, body: wrongBody });

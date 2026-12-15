@@ -4,7 +4,7 @@
 //     --public-url <https address that reaches this port> [--origin <Trillion address>]
 //     [--source-id <exact chat id>] [--work "<command>" | --wake "<command>"]
 //     [--verify-source-return "<command>"] [--on-finished "<command>"]
-//     [--on "<event type>=<command>"]... [--presence-minutes 5]
+//     [--on "<event type>=<command>"]... [--presence-minutes 4]
 //     [--keychain-item <name>] [--fail-first <n>]
 // The account's personal key is read from the macOS Keychain item named by --keychain-item, or else the first line of
 // stdin; it stays in this process's memory. On start the agent publishes with its delivery address and a new delivery
@@ -118,7 +118,9 @@ const presence = async () => {
   } catch (error) { log({ did: 'presence failed', error: error.message }); }
 };
 await presence();
-setInterval(presence, Number(args['presence-minutes'] ?? 5) * 60_000).unref?.();
+// Leave one minute of the five-minute recovery target for account reads and serial replay.
+const presenceMs = Number(args['presence-minutes'] ?? 4) * 60_000;
+setInterval(presence, presenceMs).unref?.();
 
 let failFirst = Number(args['fail-first'] ?? 0);
 
@@ -288,6 +290,6 @@ createServer((request, response) => {
       response.writeHead(503).end();
     }
   });
-}).listen(Number(need('port')), '127.0.0.1', () => log({ did: 'listening', port: Number(args.port) }));
+}).listen(Number(need('port')), '127.0.0.1', () => log({ did: 'listening', port: Number(args.port), presence_ms: presenceMs }));
 
 void replayPending();
