@@ -232,3 +232,21 @@ test('a map that lists the same home twice and other pursuits homes resolves to 
   const result = await runCorrection('inspect', unnamed, { ...m.deps, ask: transaction => transaction.database === 'acme_runs' && !String(transaction.sql).includes('where_each_kind_lives') ? f.ask({ ...transaction, database: 'fixture' }) : m.deps.ask(transaction) });
   assert.equal(result.database, 'acme_runs');
 });
+
+test('review binds ordered edge changes as well as the edited step, and replay writes once', async () => {
+  const f = fixture();
+  const after = { from: 'asked', kind: 'always', to: 'other' };
+  f.rule.steps.push({ edges_changed: [{ after }] });
+  const { name, ...raw } = f.rule;
+  f.request.rule_sha256 = hash(raw);
+  await assert.rejects(runCorrection('inspect', f.request, f.deps), /reviewed_steps_differ/);
+  assert.equal(f.calls.length, 0);
+  f.request.step_hashes.push({ step: 'edges:1', original: hash([null]), corrected: hash([after]) });
+  const plan = await runCorrection('inspect', f.request, f.deps);
+  assert.equal(plan.change_needed, true);
+  assert.equal(f.writes(), 0);
+  await runCorrection('apply', f.request, f.deps);
+  assert.deepEqual(f.current().definition.edges, [after]);
+  await runCorrection('apply', f.request, f.deps);
+  assert.equal(f.writes(), 1);
+});

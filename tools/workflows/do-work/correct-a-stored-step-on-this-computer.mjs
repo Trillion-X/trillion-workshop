@@ -138,7 +138,15 @@ export async function runCorrection(mode, input, { source, ask, loadRule = corre
   const rule = loadRule(request.correction_name);
   const { name, ...rawRule } = rule;
   if (name !== request.correction_name || hash(rawRule) !== request.rule_sha256) throw new Error('reviewed_rule_differs');
-  const steps = (rule.steps ?? [rule]).map(row => ({ step: row.step, original: row.original_step_sha256, corrected: row.corrected_step_sha256 }));
+  const steps = (rule.steps ?? [rule]).map((row, index) => {
+    // Keep additions and removals in order. The full rule hash above also binds the enclosing workflow.
+    if (Array.isArray(row.edges_changed)) return {
+      step: `edges:${index}`,
+      original: hash(row.edges_changed.map(edge => edge.before ?? null)),
+      corrected: hash(row.edges_changed.map(edge => edge.after ?? null)),
+    };
+    return { step: row.step, original: row.original_step_sha256, corrected: row.corrected_step_sha256 };
+  });
   if (hash(steps) !== hash(request.step_hashes)) throw new Error('reviewed_steps_differ');
   const guarded = guardedRows(request, ask, rule.recipe);
   const base = { protocol: 'native-reviewed-workflow-correction/1', mode, database: request.database, actor: request.by,

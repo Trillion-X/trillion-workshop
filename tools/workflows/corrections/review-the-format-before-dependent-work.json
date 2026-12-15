@@ -1,0 +1,185 @@
+{
+  "recipe": "workflow:make-one-piece-of-content-from-audience-to-publish",
+  "source_key": "review_the_format_before_dependent_work",
+  "why": "A complete set of lesson findings can still contain misses. Route both cached and fresh format answers through review before the supplied reference check, cache write, title task, covers and script. Preserve the separate reference refusal and make a failed review visible.",
+  "steps": [
+    {
+      "step": "format#lessons-unread",
+      "original_step_sha256": "5259a71191002b04097558f9a98b307784d118b28563a40bbd8d63200e2d4e52",
+      "corrected_step_sha256": "be3fe015e1c48aba62bd1fcd54aeaa1d718da56e4c05df93d72850a40aff2d72",
+      "changes": [
+        {
+          "path": [
+            "kind"
+          ],
+          "value_before": "return",
+          "value_after": "fail"
+        },
+        {
+          "path": [
+            "config"
+          ],
+          "value_before": {
+            "value": {
+              "lessons_unread": true
+            }
+          },
+          "value_after": {
+            "error": "The format review reported missed lessons. Inspect format#lessons findings. Correct the format answer with wf correct before using it."
+          }
+        }
+      ]
+    },
+    {
+      "edges_changed": [
+        {
+          "before": {
+            "to": "format#lessons",
+            "from": "format#keep",
+            "kind": "on_result",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.kept"
+              },
+              "transform": [
+                {
+                  "op": "op:core.equals",
+                  "args": {
+                    "value": null
+                  }
+                },
+                {
+                  "op": "op:core.not"
+                }
+              ]
+            }
+          },
+          "after": {
+            "from": "format#answer",
+            "to": "format#lessons",
+            "kind": "always"
+          }
+        },
+        {
+          "before": {
+            "to": "reference#format-check",
+            "from": "format#answer",
+            "kind": "always"
+          },
+          "after": {
+            "from": "format#lessons",
+            "to": "reference#format-check",
+            "kind": "on_result",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.misses"
+              },
+              "transform": [
+                {
+                  "op": "op:core.equals",
+                  "args": {
+                    "value": 0
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "before": {
+            "to": "titles-and-hooks",
+            "from": "format#answer",
+            "kind": "always"
+          },
+          "after": {
+            "to": "titles-and-hooks",
+            "from": "reference#format-check",
+            "kind": "on_result",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.held"
+              },
+              "transform": [
+                {
+                  "op": "op:core.array_contains",
+                  "args": {
+                    "value": false
+                  }
+                },
+                {
+                  "op": "op:core.not"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "before": {
+            "to": "format#lessons-unread",
+            "from": "format#lessons",
+            "kind": "on_failure"
+          },
+          "after": {
+            "from": "format#lessons",
+            "to": "format#lessons-unread",
+            "kind": "on_result",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.misses"
+              },
+              "transform": [
+                {
+                  "op": "op:core.equals",
+                  "args": {
+                    "value": 0
+                  }
+                },
+                {
+                  "op": "op:core.not"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "step": "titles-and-hooks",
+      "original_step_sha256": "84ccd8cf86bb4d723826ff53df084ec0702c7284f29465a761f091e97d2bb05c",
+      "corrected_step_sha256": "84ccd8cf86bb4d723826ff53df084ec0702c7284f29465a761f091e97d2bb05c",
+      "changes": []
+    },
+    {
+      "step": "script",
+      "original_step_sha256": "105371b8621918412f610a613a4e71fcb03f5c196a3b4c5983a10c267e4f0bc3",
+      "corrected_step_sha256": "105371b8621918412f610a613a4e71fcb03f5c196a3b4c5983a10c267e4f0bc3",
+      "changes": []
+    },
+    {
+      "step": "titles-and-hooks#covers",
+      "original_step_sha256": "c8f3062dd8dce13a8e398ffff41eba200adb9b585653c9c3845616a54afec509",
+      "corrected_step_sha256": "c8f3062dd8dce13a8e398ffff41eba200adb9b585653c9c3845616a54afec509",
+      "changes": []
+    },
+    {
+      "step": "format#lessons",
+      "original_step_sha256": "abe227fff40eab518c9500a9baa9c81766adaebd3c439412afcf2088fdafbf3d",
+      "corrected_step_sha256": "abe227fff40eab518c9500a9baa9c81766adaebd3c439412afcf2088fdafbf3d",
+      "changes": []
+    },
+    {
+      "step": "reference#format-check",
+      "original_step_sha256": "98c296377df190886bd7b3658131470bd64aa239781e7eda8dd1ef4e4b8290b5",
+      "corrected_step_sha256": "98c296377df190886bd7b3658131470bd64aa239781e7eda8dd1ef4e4b8290b5",
+      "changes": []
+    }
+  ]
+}

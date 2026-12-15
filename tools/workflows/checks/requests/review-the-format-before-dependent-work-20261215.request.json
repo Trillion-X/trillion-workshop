@@ -1,0 +1,45 @@
+{
+  "task_id": "record:calendar-task:turn-a-correction-into-workflows.continuity-20261214.gauntlet",
+  "taken_at": "2026-12-14T19:28:16.146Z",
+  "by": "ai:codex-c33cccf73b19-on-mac",
+  "claim_key": "continuity-20261214-gauntlet-owner-take:take:record:calendar-task:turn-a-correction-into-workflows.continuity-20261214.gauntlet",
+  "correction_name": "review-the-format-before-dependent-work",
+  "rule_sha256": "0202cf7fd2152f1237d827dbd5232ecbc719551067e926d42abb4bac99165eae",
+  "step_hashes": [
+    {
+      "step": "format#lessons-unread",
+      "original": "5259a71191002b04097558f9a98b307784d118b28563a40bbd8d63200e2d4e52",
+      "corrected": "be3fe015e1c48aba62bd1fcd54aeaa1d718da56e4c05df93d72850a40aff2d72"
+    },
+    {
+      "step": "edges:1",
+      "original": "85e8551021b67d1bf1e87627fcc9503a1f7864d968d670ac0a7a97afa181300e",
+      "corrected": "eea82182fc1713fa16182f62eac68263c5f5f7cfb9e07313b70f3980278be420"
+    },
+    {
+      "step": "titles-and-hooks",
+      "original": "84ccd8cf86bb4d723826ff53df084ec0702c7284f29465a761f091e97d2bb05c",
+      "corrected": "84ccd8cf86bb4d723826ff53df084ec0702c7284f29465a761f091e97d2bb05c"
+    },
+    {
+      "step": "script",
+      "original": "105371b8621918412f610a613a4e71fcb03f5c196a3b4c5983a10c267e4f0bc3",
+      "corrected": "105371b8621918412f610a613a4e71fcb03f5c196a3b4c5983a10c267e4f0bc3"
+    },
+    {
+      "step": "titles-and-hooks#covers",
+      "original": "c8f3062dd8dce13a8e398ffff41eba200adb9b585653c9c3845616a54afec509",
+      "corrected": "c8f3062dd8dce13a8e398ffff41eba200adb9b585653c9c3845616a54afec509"
+    },
+    {
+      "step": "format#lessons",
+      "original": "abe227fff40eab518c9500a9baa9c81766adaebd3c439412afcf2088fdafbf3d",
+      "corrected": "abe227fff40eab518c9500a9baa9c81766adaebd3c439412afcf2088fdafbf3d"
+    },
+    {
+      "step": "reference#format-check",
+      "original": "98c296377df190886bd7b3658131470bd64aa239781e7eda8dd1ef4e4b8290b5",
+      "corrected": "98c296377df190886bd7b3658131470bd64aa239781e7eda8dd1ef4e4b8290b5"
+    }
+  ]
+}
