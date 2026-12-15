@@ -5,8 +5,8 @@
 // named as its giver, and its source is the workflow it runs, so `take-a-task --from <workflow>` takes the next of that list
 // and no other. Its sent_at is the batch's time plus the row's place in the list, in milliseconds, so a take of whatever is
 // next follows the list's order within a priority. The batch is kept in one conditional write of the table store
-// (run-a-task-move.mjs recordsInTables): every new task only where none is kept at its id. A task already kept is
-// answered, never written again, so the same rows given twice give each task once. Each task given gets its one `made`
+// (run-a-task-move.mjs recordsInTables): every new task only where none is kept at its id. An existing task with the same obligation is
+// confirmed, never written again, so the same rows given twice give each task once. Each task given gets its one `made`
 // row in the store's history table (task-moves.json rows_in_tables), and the answer is read back from the store.
 //
 //   giveTheTasksAWorkflowMakes({ database, workflow, list?, tasks: [{ key, title?, description?, outcome?, priority?, input? }] })
@@ -45,7 +45,7 @@ export function checkedInput(input) {
 export const taskKeyOf = (workflow, key) => `${workflow.replace(/^workflow:/, '')}.${key}`;
 
 /** Dependencies are the installed produced-task owner, table store and SQL reader, injected only by tests. */
-export async function giveTheTasksAWorkflowMakes(input, { runSql, recordsInTables, prepareProducedTask, rules, now = () => new Date() }) {
+export async function giveTheTasksAWorkflowMakes(input, { runSql, commit, recordsInTables, prepareProducedTask, rules, now = () => new Date() }) {
   const request = checkedInput(input);
   const { workflow } = request;
   const table = rules.rows_in_tables.tables.find(row => row.type === rules.task_kind);
@@ -64,23 +64,63 @@ export async function giveTheTasksAWorkflowMakes(input, { runSql, recordsInTable
     source,
   }, new Date(at + place)));
   const ids = prepared.map(record => record.id);
-  // The ids go to the store as one JSON list, as the table store sends lists (no array parameter reaches the reader).
-  const listed = JSON.stringify(ids);
-  const ofBatch = `t.id in (select jsonb_array_elements_text($1::jsonb))`;
-  const kept = new Set((await runSql(`select t.id from ${table.table} t where ${ofBatch}`, [listed])).map(row => row.id));
+  // Compare the work, not the mutable claim, priority, status or timestamps. JSONB
+  // ignores object key order but preserves array order and missing versus null fields.
+  const listed = JSON.stringify(Object.fromEntries(prepared.map(({ id, value }) => [id, {
+    title: value.title, description: value.description, outcome: value.outcome,
+    source: value.source, producer: value.producer, input: value.input,
+  }])));
+  const batch = `from jsonb_each($1::jsonb) as wanted(id, work) left join ${table.table} t on t.id = wanted.id`;
+  const matches = `jsonb_build_object('title', t.title, 'description', t.description, 'outcome', t.outcome,
+    'source', t.${table.rest}->'source', 'producer', t.${table.rest}->'producer', 'input', t.${table.rest}->'input') = wanted.work`;
+  const inspect = async () => {
+    const rows = await runSql(`select wanted.id, t.id is not null as present, ${matches} as matches,
+      c.task_id is not null as made ${batch}
+      left join (select ${history.task_id} as task_id from ${history.table} where ${history.kind} = 'made') c on c.task_id = t.id`, [listed]);
+    const found = new Map(), pending = new Set(ids);
+    for (const row of rows) {
+      if (!pending.delete(row.id)) throw new Error('Cannot confirm duplicate task receipts.');
+      if (row.present === false) continue;
+      if (row.present !== true || typeof row.made !== 'boolean') throw new Error('Cannot confirm the stored task.');
+      if (row.matches !== true) throw new Error(`Task ${row.id} already names different work.`);
+      found.set(row.id, row.made);
+    }
+    if (pending.size) throw new Error('Cannot confirm incomplete task receipts.');
+    return found;
+  };
+  const kept = await inspect();
   const fresh = prepared.filter(record => !kept.has(record.id));
   const resource = recordsInTables(runSql, { rest: async () => { throw new Error('This batch calls no tool through the door.'); }, rules });
   if (fresh.length) await resource('@own-records', 'records:write', { records: fresh }, `give:${workflow}:${fresh[0].id}`);
   // One made row for each task of the batch that has none, so a batch given again after a lost answer completes it.
   const evidence = JSON.stringify({ by: workflow, kind: 'made', tool: TOOL, source, ...(request.list ? { list: request.list } : {}) });
-  await runSql(`insert into ${history.table} (${history.task_id}, ${history.at}, ${history.kind}, ${history.status}, ${history.title}, ${history.evidence}) `
-    + `select t.id, now(), 'made', t.status, t.title, $2::text from ${table.table} t where ${ofBatch} `
-    + `and not exists (select 1 from ${history.table} c where c.${history.task_id} = t.id and c.${history.kind} = 'made')`, [listed, evidence]);
-  const [read] = await runSql(`select count(*)::int as kept, count(*) filter (where exists (select 1 from ${history.table} c `
-    + `where c.${history.task_id} = t.id and c.${history.kind} = 'made'))::int as with_made_row from ${table.table} t where ${ofBatch}`, [listed]);
+  let confirmed = kept;
+  if (ids.some(id => kept.get(id) !== true)) {
+    // A concurrent repair may have filled the gap. Lock in a consistent order,
+    // then take a fresh READ COMMITTED snapshot for the history check.
+    await commit([
+      { sql: `select id from ${table.table} where id in (select jsonb_array_elements_text($1::jsonb)) order by id for update`, params: [JSON.stringify(ids)] },
+      { sql: `insert into ${history.table} (${history.task_id}, ${history.at}, ${history.kind}, ${history.status}, ${history.title}, ${history.evidence}) `
+        + `select t.id, now(), 'made', t.status, t.title, $2::text ${batch} where ${matches} `
+        + `and not exists (select 1 from ${history.table} c where c.${history.task_id} = t.id and c.${history.kind} = 'made')`, params: [listed, evidence] },
+    ]);
+    confirmed = await inspect();
+  }
+  if (confirmed.size !== ids.length || ids.some(id => confirmed.get(id) !== true)) {
+    throw new Error('Could not confirm every task and its creation history.');
+  }
   return { protocol: 'tasks-a-workflow-makes/1', database: request.database, workflow, asked: ids.length,
-    given: fresh.length, already_there: ids.length - fresh.length, kept: read.kept, with_made_row: read.with_made_row,
+    given: fresh.length, already_there: ids.length - fresh.length, kept: confirmed.size, with_made_row: confirmed.size,
     first: ids[0], last: ids.at(-1) };
+}
+
+// The installed local SQL reader returns one entry per statement under result.statements.
+export function confirmStatements(answer, count) {
+  const results = answer?.result?.statements;
+  if (answer?.exit_code !== 0 || !Array.isArray(results) || results.length !== count ||
+      results.some((row, i) => row?.statement !== i || row.error !== undefined || !Array.isArray(row.rows))) {
+    throw new Error('Could not confirm task history. Read back before retrying.');
+  }
 }
 
 /** The engine supplies source_tree; the caller cannot choose a program, reader or settings path. */
@@ -98,6 +138,10 @@ export async function ownerDependencies(database) {
   if (!reader) throw new Error('The existing SQL owner has no configured local reader on this computer.');
   const ask = sql.keptReader(reader);
   return { recordsInTables: transport.recordsInTables, prepareProducedTask: moves.prepareProducedTask, rules: rules.default,
+    commit: async statements => {
+      const answer = await ask({ database, statements, then: 'commit' });
+      confirmStatements(answer, statements.length);
+    },
     close: () => ask.close(), runSql: async (statement, params) => {
       const answer = await ask({ database, sql: statement, params });
       if (answer.exit_code !== 0 || !Array.isArray(answer.result?.rows)) {
