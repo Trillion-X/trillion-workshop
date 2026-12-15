@@ -592,6 +592,17 @@ function programReferencesOf(desc, covers) {
         continue;
       }
       const specifier = request.specifier.split(/[?#]/, 1)[0];
+      // File-mode ESM resolves a URL, not a literal POSIX spelling. In
+      // particular, an encoded separator is refused by Node and an encoded
+      // filename can name different bytes than its written spelling.
+      // Do not use an ambiguous address to project a companion executable.
+      // A future exact layout resolver may establish its decoded address.
+      if (request.how !== 'require' && (isRelative(specifier) || specifier.startsWith('/'))
+          && /[%\\\\]/u.test(specifier)) {
+        refs.push({ source: source.ws, name: null, how: request.how, start: request.start, end: request.end,
+          specifier: request.specifier, deferred: 'module-address-not-proven' });
+        continue;
+      }
       // The existing layout owner also maps Workshop self-name imports under OWN_ROOT.
       // Follow that exact mapping; a bare external package is not a source-local file.
       const ownPrefix = selfName && `${selfName}/tools/`;
