@@ -1,0 +1,211 @@
+{
+  "records": [
+    {
+      "payload": {
+        "uses_tools": [],
+        "kind": "ai-tool-descriptor",
+        "status": "active",
+        "id": "tool:take-one-given-task-on-this-computer",
+        "label": "Run one given task on this computer",
+        "job": "Run the existing native task worker once for one named original task, preserving its claim, receipts and actual completion rules.",
+        "description": "Runs the existing take-open-work.mjs --once --handoff-id command using this computer's existing settings and chosen native executor. It reconciles existing receipts, reads the named task and uses the normal shared claim before starting it. A task already held elsewhere, stopped, not due or outside this worker's authority remains untouched. The command waits for that one pass and exits; it installs no timer, wake, service or launch job. The run remains cancellable while the original work is in progress. The final pass summary reports what actually started and ended; it is not proof that the task's required outcome was completed. Claude original-task turns keep normal permission rules and do not receive a permission-bypass flag.",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "task_id"
+          ],
+          "properties": {
+            "task_id": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^(?!--)[^\\r\\n\\u0000]+$",
+              "description": "The exact existing original task id. This does not create, resume, reassign or replace a task."
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "description": "The kept command output and final JSON pass summary. Verify the original task's actual consumer acceptance separately."
+        },
+        "invoke": {
+          "kind": "computer",
+          "capabilities": [
+            "use-this-computer-as-you",
+            "read-processes"
+          ],
+          "workdir": "/opt/keep-and-wake-ai-sessions-on-this-computer",
+          "run": [
+            "node",
+            "--no-warnings",
+            "/opt/keep-and-wake-ai-sessions-on-this-computer/harness/take-open-work.mjs",
+            "--once",
+            "--handoff-id",
+            {
+              "fill": {
+                "from": "input",
+                "field": "task_id"
+              }
+            }
+          ],
+          "session": {
+            "keep_open": true
+          },
+          "stdout": "json",
+          "programs": {
+            "node": {
+              "fetch": {
+                "macos-aarch64": {
+                  "url": "https://nodejs.org/dist/v26.13.0/node-v26.13.0-darwin-arm64.tar.gz",
+                  "version": "26.13.0",
+                  "blake3": "83953e43803ef8cc00a350d6bc55d5f466281ea51268c8d06740dde84b8e3333",
+                  "executable": "bin/node",
+                  "checked_against": "https://nodejs.org/dist/v26.13.0/SHASUMS256.txt"
+                },
+                "macos-x86_64": {
+                  "url": "https://nodejs.org/dist/v26.13.0/node-v26.13.0-darwin-x64.tar.gz",
+                  "version": "26.13.0",
+                  "blake3": "be2a02e1ee47044688e916fa5950836e3082cbf935abe0f0d066aefc6f400daf",
+                  "executable": "bin/node",
+                  "checked_against": "https://nodejs.org/dist/v26.13.0/SHASUMS256.txt"
+                },
+                "linux-x86_64": {
+                  "url": "https://nodejs.org/dist/v26.13.0/node-v26.13.0-linux-x64.tar.gz",
+                  "version": "26.13.0",
+                  "blake3": "fe87dbd0d76de1168c42ae26a2a0eee3aabd698b641e126dfae1f497c8dfa102",
+                  "executable": "bin/node",
+                  "checked_against": "https://nodejs.org/dist/v26.13.0/SHASUMS256.txt"
+                },
+                "linux-aarch64": {
+                  "url": "https://nodejs.org/dist/v26.13.0/node-v26.13.0-linux-arm64.tar.gz",
+                  "version": "26.13.0",
+                  "blake3": "33e1c0deeca64f313b18beca4c00a406cb21b5d1aa9bbb3d6e4bd995af2cf424",
+                  "executable": "bin/node",
+                  "checked_against": "https://nodejs.org/dist/v26.13.0/SHASUMS256.txt"
+                }
+              }
+            }
+          },
+          "packages": {
+            "node_modules/@noble/hashes": {
+              "version": "2.4.0",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/@noble/hashes/-/hashes-2.4.0.tgz",
+                  "blake3": "6af7788e29bad9e404a61eb5b6417187ae3b245b379d2875630631fc7617ebc3",
+                  "checked_against": "https://registry.npmjs.org/@noble/hashes/2.4.0"
+                }
+              }
+            }
+          },
+          "files": {
+            "package_files": [
+              {
+                "package": "content-identity",
+                "paths": [
+                  "read-data/blake3.mjs",
+                  "read-data/identity.mjs"
+                ],
+                "at": "/opt/content-identity"
+              },
+              {
+                "package": "formula-engine",
+                "paths": [
+                  "built-stored-bytes/formula-engine/formula_engine.js",
+                  "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
+                ],
+                "at": "/opt/formula-engine"
+              },
+              {
+                "package": "judge-words",
+                "paths": [
+                  "do-work/evidence-checks.mjs",
+                  "do-work/judge-words.mjs"
+                ],
+                "at": "/opt/judge-words"
+              },
+              {
+                "package": "keep-and-wake-ai-sessions-on-this-computer",
+                "paths": [
+                  "harness/account-call.mjs",
+                  "harness/account-key.json",
+                  "harness/account-key.mjs",
+                  "harness/account-mcp-bridge.mjs",
+                  "harness/ai-auth.mjs",
+                  "harness/answer-shape.mjs",
+                  "harness/chosen-ai.mjs",
+                  "harness/take-open-work-in-a-run.mjs",
+                  "harness/take-open-work.json",
+                  "harness/take-open-work.mjs",
+                  "harness/tool-config-switches.mjs",
+                  "harness/triage-open-work.mjs",
+                  "harness/vault-value.mjs",
+                  "harness/wake-handlers/take-open-work.mjs",
+                  "harness/wake-sessions.json",
+                  "harness/wake-sessions.mjs",
+                  "src/inbound-words.json",
+                  "src/own-work.mjs"
+                ],
+                "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
+              },
+              {
+                "package": "move-records-through-declared-states",
+                "paths": [
+                  "do-work/move-records-through-declared-states.mjs"
+                ],
+                "at": "/opt/move-records-through-declared-states"
+              },
+              {
+                "package": "plan-tasks-and-todo-lists",
+                "paths": [
+                  "run-a-task-move.mjs",
+                  "task-moves.json",
+                  "task-moves.mjs"
+                ],
+                "at": "/opt/plan-tasks-and-todo-lists"
+              },
+              {
+                "package": "run-on-a-persons-computer",
+                "paths": [
+                  "end-with-the-app.mjs",
+                  "switch-guard.json",
+                  "switch-guard.mjs"
+                ],
+                "at": "/opt/run-on-a-persons-computer"
+              },
+              {
+                "packages": [
+                  "node_modules/@noble/hashes"
+                ],
+                "paths": [
+                  "LICENSE",
+                  "package.json",
+                  "blake3.js",
+                  "blake2.js",
+                  "_blake.js",
+                  "_md.js",
+                  "_u64.js",
+                  "utils.js"
+                ],
+                "at": "/opt/node_modules/@noble/hashes"
+              }
+            ]
+          }
+        },
+        "placements": [
+          "placement:your-computer"
+        ],
+        "needs": {
+          "network_egress": true
+        },
+        "licence_class": "licence:maker-own",
+        "maker": "maker:keep-and-wake-ai-sessions-on-this-computer",
+        "provenance": {
+          "source": "Existing harness/take-open-work.mjs standalone --once --handoff-id entry; shared task tools remain the claim and completion authority."
+        }
+      }
+    }
+  ]
+}
+
