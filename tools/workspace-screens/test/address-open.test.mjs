@@ -6,6 +6,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { addressOpener } from '../web/src/workspace/address-open.mjs';
 import sidebar from '../../organize-the-sidebar/part.json' with { type: 'json' };
+import tours from '../../tours-screen/part.json' with { type: 'json' };
+import { pickAScreenForWords } from '../../pick-a-screen-as-you-type/do-work/pick-a-screen-as-you-type.mjs';
 import { catalogueRows } from '../web/src/workspace/tool-catalogue-rows.mjs';
 import { routedRequests } from '../web/src/workspace/routed-open.mjs';
 import { screenAt, screenOfAddress, placeOfAddress } from '../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
@@ -150,3 +152,20 @@ test('a named list entry keeps its target on reload and disappears when its scre
   assert.deepEqual(screen.surfaceInput, { tool_id: 'reader' })
   assert.deepEqual(rows(), [])
 })
+
+test('screen search distinguishes a board from editing a screen and respects the offered rows', () => {
+  const board = sidebar.offers.find(row => row.id === 'tool:screen-board');
+  const editor = tours.offers.find(row => row.id === 'tool:screen-canvas-edit');
+  const pick = (rows, words) => pickAScreenForWords({ rows, words }).memory.shown?.entry.screen;
+  const request = 'open my canvas from my sidebar and display the pictures and links on my board';
+  for (const rows of [[editor, board], [board, editor]]) {
+    assert.equal(pick(rows, request), board.id);
+    assert.equal(pick(rows, 'my posts on my canvas'), board.id);
+    assert.equal(pick(rows, 'edit on canvas'), editor.id);
+    assert.equal(pick(rows, 'draw'), board.id);
+  }
+  const offered = catalogueRows([board]);
+  assert.equal(pick(offered, request), board.screen.surface.id);
+  assert.equal(pick([], request), undefined);
+  assert.equal(pick([{ ...board, listed: false }, editor], request), undefined);
+});
