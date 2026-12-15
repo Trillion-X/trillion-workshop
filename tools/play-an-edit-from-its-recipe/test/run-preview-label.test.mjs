@@ -59,18 +59,25 @@ test('a 4K span recipe reads its whole span under the run\'s label, where the ol
 
 test('the version is read under the run\'s label and the stream is told the run, so the label bound to it serves it', async () => {
   const cache = mkdtempSync(join(tmpdir(), 'run-preview-open-'));
-  const started = [];
+  const started = [], asked = [];
+  const editIdentity = makeHashCodeHexFromBytes(Buffer.from(edit4k)), source = `1f:${'e'.repeat(64)}`, unnamed = `1f:${'f'.repeat(64)}`;
+  // The version's file map holds a recording the edit names and one it does not: only what the edit names is read.
+  const map = { 'sources/C0240.MP4': source, 'sources/C0999.MP4': unnamed };
   const reads = {
-    readHead: () => ({ head: `1f:${'b'.repeat(64)}`, editIdentity: makeHashCodeHexFromBytes(Buffer.from(edit4k)), files: {} }),
+    readHead: () => ({ head: `1f:${'b'.repeat(64)}`, editIdentity, files: {},
+      readFiles: async names => { asked.push(...names); return Object.fromEntries(names.filter(name => map[name]).map(name => [name, map[name]])); } }),
     readSmall: () => Buffer.from(edit4k),
-    startStream: async (identities, label, run) => { started.push({ label, run }); return { stop() {} }; },
+    startStream: async (identities, label, run) => { started.push({ identities, label, run }); return { address: identity => identity, stop() {} }; },
   };
   await openVersion({ database: 'd', piece: 'dec04-forehand-start-the-racket-throw-behind-you', ref: 'main', cache, filesCaller: { label: `preview-${RUN}`, run: RUN } }, reads);
-  assert.deepEqual(started, [{ label: `preview-${RUN}`, run: RUN }]);
+  // The allowance is bounded by the recipe: the stream is opened for the edit and the one recording its span names, never another.
+  assert.ok(asked.includes('sources/C0240.MP4') && !asked.includes('sources/C0999.MP4'), JSON.stringify(asked));
+  assert.deepEqual(started.map(one => one.identities.slice().sort()), [[editIdentity, source].sort()]);
+  assert.deepEqual(started.map(({ label, run }) => ({ label, run })), [{ label: `preview-${RUN}`, run: RUN }]);
   // A piece's own label is bound to no run, as before.
   started.length = 0;
   await openVersion({ database: 'd', piece: 'dec04-forehand-start-the-racket-throw-behind-you', ref: 'main', cache: mkdtempSync(join(tmpdir(), 'run-preview-open-')) }, reads);
-  assert.deepEqual(started, [{ label: 'play-an-edit-from-its-recipe:dec04-forehand-start-the-racket-throw-behind-you', run: null }]);
+  assert.deepEqual(started.map(({ label, run }) => ({ label, run })), [{ label: 'play-an-edit-from-its-recipe:dec04-forehand-start-the-racket-throw-behind-you', run: null }]);
 });
 
 test('edge cases: another run\'s label, a folder that is not a run, a run with no starter, and --files-run outside a step\'s preview are refused', () => {
