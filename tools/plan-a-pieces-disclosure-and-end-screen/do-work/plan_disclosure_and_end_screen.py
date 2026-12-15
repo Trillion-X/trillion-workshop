@@ -46,6 +46,24 @@ def loaded(value):
         return json.load(f)
 
 
+class MissingTeachingMap(ValueError):
+    """An EDL needs actual beat links before its teaching overlap can be checked."""
+
+
+def segment_rows(value, field):
+    """Accept the legacy list/segments shape and the canonical timeline/EDL containers."""
+    value = loaded(value)
+    if value is None or value == {}:
+        return []
+    if field == 'plan' and isinstance(value, dict) and 'spine' in value:
+        value = value['spine']
+    if isinstance(value, dict):
+        value = value.get('segments')
+    if not isinstance(value, list) or any(not isinstance(row, dict) for row in value):
+        raise ValueError(f'{field} must contain a segment list')
+    return value
+
+
 def place_rows(given):
     rows = given.get('places')
     if rows is None:
@@ -56,12 +74,22 @@ def place_rows(given):
 def teaching_spans(given):
     if given.get('teaching_spans') is not None:
         return given['teaching_spans']
-    timeline, plan, beats = loaded(given.get('timeline')), loaded(given.get('plan')), given.get('beats')
+    raw_plan = loaded(given.get('plan'))
+    timeline, plan, beats = segment_rows(given.get('timeline'), 'timeline'), segment_rows(raw_plan, 'plan'), given.get('beats')
+    teach = {str(b.get('id')) for b in (beats or []) if isinstance(b, dict) and b.get('teach') is True}
+    if isinstance(raw_plan, dict) and 'spine' in raw_plan and not beats:
+        raise MissingTeachingMap('The EDL needs the script beats or explicit teaching_spans before an end-screen overlap can be checked')
+    if isinstance(raw_plan, dict) and 'spine' in raw_plan and teach:
+        known = {str(b.get('id')) for b in beats if isinstance(b, dict)}
+        if (not timeline or not plan or len(timeline) != len(plan)
+                or any(str(row.get('beat')) not in known for row in plan)
+                or any(seg.get('render_segment_id') is not None and seg['render_segment_id'] != row.get('id')
+                       for seg, row in zip(timeline, plan))):
+            raise MissingTeachingMap('The EDL needs complete matching beat links or explicit teaching_spans before an end-screen overlap can be checked')
     if not (timeline and plan and beats):
         return []
-    teach = {str(b.get('id')) for b in beats if isinstance(b, dict) and b.get('teach') is True}
     spans = []
-    for seg, step in zip(timeline, plan.get('segments') or plan):
+    for seg, step in zip(timeline, plan):
         if str(step.get('beat')) in teach:
             start = float(seg['start'])
             spans.append({'id': str(step['beat']), 'from_s': start, 'to_s': round(start + float(seg['dur']), 4)})
@@ -73,7 +101,7 @@ def voiced_spans(given):
     segment that starts with it"""
     if given.get('voiced_spans') is not None:
         return given['voiced_spans']
-    edit, timeline = loaded(given.get('edit')), loaded(given.get('timeline'))
+    edit, timeline = loaded(given.get('edit')), segment_rows(given.get('timeline'), 'timeline')
     if not edit:
         return []
     lines = [n for n in (edit.get('audio_graph') or {}).get('narration') or [] if str(n.get('name', '')).startswith(GENERATED)]
@@ -90,7 +118,7 @@ def plan(given):
     rows = place_rows(given)
     destinations = [str(d) for d in given.get('destinations') or []]
     refusals = []
-    timeline = loaded(given.get('timeline')) or []
+    timeline = segment_rows(given.get('timeline'), 'timeline')
     duration = float(given['duration_s']) if given.get('duration_s') is not None else (
         round(max((float(s['start']) + float(s['dur']) for s in timeline), default=0), 4))
     if not destinations:
@@ -101,7 +129,6 @@ def plan(given):
         if d not in rows:
             refusals.append({'rule': 'place', 'where': d, 'says': f'{d} has no place row in post-places.json'})
     voices = voiced_spans(given)
-    teaching = teaching_spans(given)
 
     # disclosure
     disclosure = {'needed': bool(voices), 'voiced': voices, 'by_place': {}}
@@ -142,6 +169,14 @@ def plan(given):
     block = given.get('cta_block') or {}
     end_ctas = [(c, p) for c in ctas for p in c.get('placements') or [] if p.get('surface') == 'end_screen']
 
+    teaching, teaching_problem = [], None
+    if end_ctas and any(isinstance((rows.get(d) or {}).get('end_screen'), dict) for d in destinations):
+        try:
+            teaching = teaching_spans(given)
+        except MissingTeachingMap as error:
+            teaching_problem = str(error)
+            refusals.append({'rule': 'teaching-spans', 'where': 'the cut', 'says': teaching_problem})
+
     end_screen, cards = {}, []
     for c in ctas:
         for p in c.get('placements') or []:
@@ -158,7 +193,7 @@ def plan(given):
         top = min(float(block['to_s']), duration) if isinstance(block.get('to_s'), (int, float)) else duration
         start = max(float(block['from_s']), top - float(es['max_seconds']))
         window = round(top - start, 4)
-        problems_here = 0
+        problems_here = int(teaching_problem is not None)
         if window < float(es['min_seconds']):
             problems_here += 1
             refusals.append({'rule': 'end-screen-window', 'where': d, 'says': f"the {d} end screen window is {window} s ({start} to {top} s); it must be at least {es['min_seconds']} s, {round(float(es['min_seconds']) - window, 4)} s short"})
