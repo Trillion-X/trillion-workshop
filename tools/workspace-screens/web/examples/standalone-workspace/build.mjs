@@ -3,13 +3,13 @@
 // Builds a single example entry with esbuild. The arrangement's math is a separately built module.
 //   node tools/workspace-screens/web/examples/standalone-workspace/build.mjs [outDir]
 // buildPage({ entry, out }) builds any page entry the same way (the records test builds its own entry this way).
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { compile } from '@tailwindcss/node';
 import { createRequire } from 'node:module';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, transform } from 'esbuild';
-import { workshopShellImportsPlugin } from '../../../../workspace-pieces/scripts/workshop-shell-imports.mjs';
+import { screenDiscovery, workshopShellImportsPlugin } from '../../../../workspace-pieces/scripts/workshop-shell-imports.mjs';
 import { partSideEffectsPlugin } from '../../../../check-bundle-package-boundaries/scripts/part-side-effects.mjs';
 import { barrelImportsPlugin } from '../../../../check-bundle-package-boundaries/scripts/barrel-imports.mjs';
 import { partsAreToolsPlugin } from '../../scripts/parts-are-tools.mjs';
@@ -26,15 +26,7 @@ const modules = join(root, 'tools/build-engine-modules-for-web-hosts/built-store
 
 
 async function accountOffers() {
-  const owners = [];
-  for (const folder of readdirSync(tools)) {
-    const path = join(tools, folder, 'part.json');
-    if (!existsSync(path)) continue;
-    const { roles, exports } = JSON.parse(readFileSync(path, 'utf8'));
-    if (roles?.['native-screens']) owners.push(join(tools, folder, exports[roles['native-screens']]));
-  }
-  if (owners.length !== 1) throw Error('Expected one native screen discovery owner');
-  const { offeredScreenModules } = await import(owners[0]);
+  const { offeredScreenModules } = await screenDiscovery(root);
   const { noOwnerAddressesIn } = await import(join(web, 'scripts/no-owner-gate.mjs'));
   const { rows, modules, surfaces } = offeredScreenModules(root, address => {
     if (!noOwnerAddressesIn(address).length) return true;

@@ -14,6 +14,8 @@ import { fileURLToPath } from 'node:url';
 import { buildOwnedPage } from '../../screens/do-work/build-owned-page.mjs';
 import { buildOwnedWorkspacePages, checkCompiledEdges, compiledEdgesPastPublicFiles, TOOL_CARD } from '../scripts/build-owned-workspace-pages.mjs';
 
+import { workshopShellImportsPlugin } from '../scripts/workshop-shell-imports.mjs';
+
 const workshop = fileURLToPath(new URL('../../../', import.meta.url));
 const { build } = createRequire(join(workshop, 'package.json'))('esbuild');
 
@@ -111,4 +113,24 @@ test('the judge is a function of the edges, the owners\' public files and the li
   const publicOf = owner => ({ 'b-tool': inside => inside === 'show/open.ts' })[owner];
   const edges = [edge('tools/a-tool/p.ts', 'tools/b-tool/show/open.ts'), edge('tools/a-tool/p.ts', 'tools/b-tool/part.json'), edge('tools/a-tool/p.ts', 'tools/b-tool/x.ts')];
   assert.deepEqual(compiledEdgesPastPublicFiles(edges, { publicOf, listed: [] }).map(item => item.to), ['tools/b-tool/x.ts']);
+});
+
+test('an independent page discovers a new screen without using the old snapshot', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'offered-pages-'));
+  const owner = join(dir, 'tools', 'discovery');
+  await mkdir(owner, {recursive: true});
+  await writeFile(join(owner, 'part.json'), JSON.stringify({
+    roles: { 'native-screens': 'offers' }, exports: { offers: 'offers.mjs' },
+  }));
+  await writeFile(join(owner, 'offers.mjs'), 'export const offeredScreens = () => ({ surfaces: [{id:"new-page",page_address:"/pages/tool:sample/index.html"}] });');
+  await writeFile(join(owner, 'native-screen-program.json'), '{"surfaces":[{"id":"stale-page"}]}');
+  const result = await build({
+    stdin: {contents: 'import rows from "./native-screen-program.json"; console.log(rows);', resolveDir: owner},
+    bundle: true, write: false,
+    plugins: [workshopShellImportsPlugin(join(workshop, 'tools/workspace-screens/web'), {workshop: dir})],
+  });
+  const text = result.outputFiles[0].text;
+  assert.match(text, /new-page/);
+  assert.match(text, /pages\/tool:sample\/index\.html/);
+  assert.doesNotMatch(text, /stale-page/);
 });
