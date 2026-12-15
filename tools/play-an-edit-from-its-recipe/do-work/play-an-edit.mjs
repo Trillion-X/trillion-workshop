@@ -571,10 +571,12 @@ export async function previewOfVersion({ database, piece, ref, cache, filesCalle
     // Where each file the edit names is read from, the recipe's own resolution, so a check that reads a source itself (comparison-sync reads
     // each cell in its source window) reads the bytes this preview was made from: its path on this computer, or for a file Files holds its
     // identity ({identity}). Never the stream address: that stream belongs to this process and closes with it (Dec 11 2026, the forehand
-    // short's crop-opening was named http://127.0.0.1:56006/... and the checks that ran after could not read it).
+    // short's crop-opening was named http://127.0.0.1:56006/... and the checks that ran after could not read it). It is a part like the others,
+    // named in parts, so checks#gather hands it as the measure's `files` (grade_files_not_held_by_identity reads it).
     try {
       const where = ([name, path]) => [name, /^https?:\/\//.test(path) ? { identity: state.recipe.resolveFile.identityOf?.(name) ?? null } : path];
       writeFileSync(`${state.preview}.files.json`, `${JSON.stringify(Object.fromEntries(namedFiles(state.recipe.edit, state.recipe.resolveFile).map(where)))}\n`);
+      parts.files = `${state.preview}.files.json`;
     } catch (error) { partsNotMade.files = String(error.message ?? error).slice(0, 400); }
     // The plan the version was cut from, as the version holds it: a check reads each segment's composition as the reason for its framing.
     if (state.recipe.versionPlan) {

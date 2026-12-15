@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "recipe": "workflow:make-one-piece-checks",
+  "source_key": "checks_gather_measures_the_versions_own_parts_and_files",
+  "why": "A version's own parts filled only the slots its caller left empty, so the caller's files were measured in their place. Run 1797273027-25976314088000 (Ethos racket-throw forehand short, version 1f:28ccd04b, Dec 15 2026): the edit step handed its working edit.json (version-third-review-fix/third-review-fix/edit.json, 2:07 PM CST), the words of another preview and a timeline whose segments carry no words. The measure read that edit, found no file map beside it, and grade-files-held-by-identity failed 16 against 0 although the version's own file map (the player's <preview>.files.json, the same as ethos versions.content.files) holds all 8 cube names by Files identity. final-words-match-the-outline was not run because the script beats were dropped whenever a timeline was handed. When the cut is a version, its parts are now the ones measured, whatever the caller handed. A part the version could not make is left out and the not_run reason gives the player's words. The version's file map is a part (the player names it in parts.files) and is handed as the measure's files. The script beats are handed with any timeline; the measure still holds the cut to the timeline's own texts when its segments carry words.",
+  "steps": [
+    {
+      "step": "checks#gather",
+      "original_step_sha256": "6736bf5c64c98af32b66eaf4be3afc770069a9fba7c0e65c52153bb77965b5f3",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "- The script is the timeline's texts when the edit handed a timeline, else every spoken beat of the script step.\n",
+          "text_after": "- The script is the piece's script row, else every spoken beat of the script step, handed with any timeline: the measure holds the cut to\n  the timeline's own texts instead when its segments carry words.\n- When the cut is a version, the version's own parts (edit, timeline, geometry, words, overlay spec, plan, file map) are measured, never the\n  caller's; a part the version could not make is left out and its not_run reason is the player's.\n"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "for part, made_as in (('edit', 'edit'), ('timeline', 'timeline'), ('geometry', 'geometry'), ('words', 'words'), ('spec', 'overlay_spec'), ('version_plan', 'plan')):\n    if version_preview and (version_preview.get('parts') or {}).get(made_as) and not given.get(part):\n        given[part] = version_preview['parts'][made_as]\n",
+          "text_after": "# When the cut is a version these are the parts measured, whatever the caller handed: each is made from the version's recipe, and a part\n# the caller handed (the edit step's working edit.json, the words of another preview) describes another state. A part the version could\n# not make is left out with the player's reason, never filled from the caller (Dec 15 2026, run 1797273027: the edit step's working\n# edit.json was measured in place of version 1f:28ccd04b's, so the version's file map was not read and grade-files-held-by-identity\n# failed 16 against 0). The version's file map is a part: the measure's files.\nversion_not_made = {}\nif version_preview:\n    shown = version_preview.get('parts') or {}\n    for part, made_as, reason_as in (('edit', 'edit', 'edit'), ('timeline', 'timeline', 'timeline'), ('geometry', 'geometry', 'geometry'),\n                                     ('words', 'words', 'words'), ('spec', 'overlay_spec', 'overlay'), ('version_plan', 'plan', 'plan'),\n                                     ('files', 'files', 'files')):\n        given.pop(part, None)\n        if shown.get(made_as):\n            given[part] = shown[made_as]\n        else:\n            reason = (version_preview.get('parts_not_made') or {}).get(reason_as) or shown.get(reason_as + '_not_made')\n            if reason:\n                version_not_made[part] = 'version ' + str(version_preview.get('version')) + ' has no ' + made_as + ': ' + str(reason)\n"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "        not_run.append({'id': c['id'], 'why': 'the edit handed no timeline, so no join between segments is known'})\n",
+          "text_after": "        not_run.append({'id': c['id'], 'why': version_not_made.get('timeline') or 'the edit handed no timeline, so no join between segments is known'})\n"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "        not_run.append({'id': c['id'], 'why': 'the edit handed no overlay spec'})\n",
+          "text_after": "        not_run.append({'id': c['id'], 'why': version_not_made.get('spec') or 'the edit handed no overlay spec'})\n"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "the one final-words-match-the-outline reads; else the timeline's texts, else every spoken beat\n",
+          "text_after": "the one final-words-match-the-outline reads; else every spoken beat.\n# It is handed with any timeline: the measure uses the timeline's own texts when its segments carry words, and a version's timeline carries\n# none (Dec 15 2026, run 1797273027: final-words-match-the-outline was not run because the beats were dropped beside a wordless timeline)\n"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "script = script_lines or (None if timeline else [b['words'] for b in given.get('beats') or [] if b.get('source') != 'on-screen' and b.get('words')])\n",
+          "text_after": "script = script_lines or [b['words'] for b in given.get('beats') or [] if b.get('source') != 'on-screen' and b.get('words')] or None\n"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "           **({'version_plan': given['version_plan']} if isinstance(given.get('version_plan'), str) and os.path.isfile(given['version_plan']) else {}),\n",
+          "text_after": "           **({'version_plan': given['version_plan']} if isinstance(given.get('version_plan'), str) and os.path.isfile(given['version_plan']) else {}),\n           # the version's file map (each file its recipe names, by path or Files identity): read by grade_files_not_held_by_identity\n           **({'files': given['files']} if isinstance(given.get('files'), str) and os.path.isfile(given['files']) else {}),\n"
+        }
+      ],
+      "corrected_step_sha256": "6b8b3343ec3d5666cc55b4648a12b7ccaf8c0072a95d74333dd8986b291e7d51"
+    }
+  ]
+}
