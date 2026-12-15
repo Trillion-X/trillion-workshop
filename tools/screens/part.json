@@ -38,6 +38,8 @@
       },
       {
         "file": "screens-together.mjs",
+        "screen_entry": "screens-together",
+        "mount_export": "mountScreensTogether",
         "source": "web/src/workspace/screen-own-arrangement.ts"
       },
       {
@@ -68,6 +70,75 @@
     ]
   },
   "offers": [
+    {
+      "kind": "ai-tool-descriptor",
+      "id": "tool:screen-screens-together",
+      "listed_on": "2026-10-05T10:00:00Z",
+      "label": "Screens together",
+      "job": "Several screens arranged as one: placed with its own arrangement, it shows those screens side by side or stacked, each kept as you arrange it.",
+      "description": "Several screens arranged as one: placed with its own arrangement, it shows those screens side by side or stacked, each kept as you arrange it.",
+      "status": "active",
+      "maker": "maker:trillion",
+      "licence_class": "licence:maker-own",
+      "screen": {
+        "kind": "app-entry",
+        "entry": "screens-together",
+        "icon": "LayoutDashboard",
+        "surface": {
+          "id": "trillion.screens",
+          "surface_id": "trillion.screens",
+          "kind": "placeable-surface",
+          "surface_input": {
+            "arrangement": {
+              "kind": "split",
+              "dir": "column",
+              "unit": "px",
+              "keep": true,
+              "sizes": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "children": [
+                {
+                  "kind": "pane",
+                  "surfaces": [
+                    "trillion.home.greeting"
+                  ]
+                },
+                {
+                  "kind": "pane",
+                  "surfaces": [
+                    "trillion.home.needle-mover"
+                  ]
+                },
+                {
+                  "kind": "pane",
+                  "surfaces": [
+                    "trillion.home.workstreams"
+                  ]
+                },
+                {
+                  "kind": "pane",
+                  "surfaces": [
+                    "trillion.home.waiting"
+                  ]
+                }
+              ]
+            }
+          },
+          "listed": false,
+          "placement_labels": [
+            "trillion"
+          ],
+          "placement_order_key": "000000000:trillion.screens",
+          "wrap_material": false,
+          "material_target": "component:trillion-screens-together",
+          "actions": []
+        }
+      }
+    },
     {
       "kind": "ai-tool-descriptor",
       "id": "tool:screen-use-tool",

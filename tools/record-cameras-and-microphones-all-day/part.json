@@ -1,4 +1,13 @@
 {
+  "workspace_pages": {
+    "outputs": [
+      {
+        "file": "always-recording.mjs",
+        "source": "show/always-recording-screen-mount.tsx",
+        "screen_entry": "always-recording"
+      }
+    ]
+  },
   "offers": [
     {
       "kind": "ai-tool-descriptor",

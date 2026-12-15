@@ -116,8 +116,11 @@ export function workshopShellImportsPlugin(root, { fs = disk, modules = join(roo
     name: 'workshop-shell-imports',
     setup(build) {
       build.onLoad({ filter: /[/\\]native-screen-program\.json$/ }, async () => {
-        const { offeredScreens } = await screenDiscovery(workshop);
-        return { loader: 'json', contents: JSON.stringify(offeredScreens(workshop)) };
+        const { offeredScreens, offeredRows } = await screenDiscovery(workshop);
+        const { readPageDeclarations } = await import('./build-owned-workspace-pages.mjs');
+        const rows = offeredRows(workshop);
+        const mounts = pageMounts(await readPageDeclarations(tools), rows);
+        return { loader: 'json', contents: JSON.stringify({ ...offeredScreens(workshop, rows), mounts }) };
       });
       // `trillion-workshop/...` names the Workshop's own folder (esbuild's documented `alias`, https://esbuild.github.io/api/#alias):
       // nothing in node_modules links the Workshop to itself, because the Mac's engine refuses a lock file with a link entry.
@@ -167,4 +170,28 @@ export async function screenDiscovery(workshop) {
   }
   if (owners.length !== 1) throw Error('Expected one native screen discovery owner');
   return import(owners[0]);
+}
+
+// A native page may mount only a published output. Module offers match the
+// declaring package's own source. App entries name their shared implementation.
+export function pageMounts(declarations, rows) {
+  const bindings = new Map();
+  for (const [owner, declaration] of declarations) {
+    for (const output of declaration.outputs ?? []) {
+      if (output.page || !output.file.endsWith('.mjs')) continue;
+      const key = output.screen_entry ? 'entry:' + output.screen_entry : owner + '/' + output.source;
+      if (bindings.has(key)) throw Error('Ambiguous page mount ' + key);
+      bindings.set(key, { tool: 'tool:' + owner, address: '/pages/tool:' + owner + '/built/' + output.file,
+        name: output.mount_export ?? 'mount' });
+    }
+  }
+  const mounts = [];
+  for (const { id, screen, offeredBy } of rows) {
+    if (!screen?.surface) continue;
+    const spec = screen.module;
+    const key = screen.kind === 'app-entry' ? 'entry:' + screen.entry :
+      screen.kind === 'module' && spec?.package === offeredBy ? offeredBy + '/' + spec.entry : null;
+    if (bindings.has(key)) mounts.push([screen.surface.id ?? id, bindings.get(key)]);
+  }
+  return Object.fromEntries(mounts);
 }

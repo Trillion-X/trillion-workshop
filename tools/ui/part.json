@@ -3,6 +3,8 @@
     "outputs": [
       {
         "file": "notification-panel.mjs",
+        "screen_entry": "notifications",
+        "mount_export": "mountNotificationPanel",
         "source": "show/coss/notification-panel.tsx"
       },
       {

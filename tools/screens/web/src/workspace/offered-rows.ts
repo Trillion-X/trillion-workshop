@@ -15,9 +15,12 @@ type ModuleLoader = () => Promise<any>;
 // Only installed owner declarations may name a grant source. A source can
 // report its own rows, never a different owner's access or an audience.
 export async function readOfferedAccess(rows: OfferedRow[], read: typeof fetch = fetch) {
+  return readSurfaceAccess(rows.map(row => row.screen?.surface as Record<string, unknown> | undefined), read);
+}
+
+export async function readSurfaceAccess(surfaces: (Record<string, unknown> | undefined)[], read: typeof fetch = fetch) {
   const sources = new Map<string, Set<string>>();
-  for (const row of rows) {
-    const surface = row.screen?.surface as Record<string, unknown> | undefined;
+  for (const surface of surfaces) {
     const path = surface?.access_source;
     const ref = surface?.required_access_ref;
     if (typeof path !== 'string' || !/^\/[a-zA-Z0-9_.-]+(?:\/[a-zA-Z0-9_.-]+)*$/.test(path)
