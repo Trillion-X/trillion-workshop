@@ -14,7 +14,9 @@
 	@workspace_assets path {workspace_assets}
 	handle @workspace_assets {
 		root * {workspace_root}
-		header Cache-Control no-cache
+		@versioned_module path_regexp versioned_module ^/modules/[A-Za-z0-9_.-]+-[A-Z0-9]{8}[.](js|css)$
+		header @versioned_module Cache-Control "private, max-age=31536000, immutable"
+		header ?Cache-Control no-cache
 		encode gzip zstd
 		file_server
 	}

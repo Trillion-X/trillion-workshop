@@ -210,6 +210,10 @@ test('a hosted account reads its records and opens the owner module in a pane', 
           const path = file.path.slice(build.length);
           const response = await fetch(gateway + (path === '/index.html' ? '/' : path));
           assert.equal(response.status,200,path);
+          const cache = response.headers.get('cache-control');
+          if (path === '/index.html') assert.match(cache,/no-store/);
+          else if (path.startsWith('/modules/')) assert.match(cache,/private, max-age=31536000, immutable/,path);
+          else assert.equal(cache,'no-cache',path);
           const expected = Buffer.from(file.text, file.binary ? 'base64' : 'utf8');
           assert.ok(Buffer.from(await response.arrayBuffer()).equals(expected),path);
         }));
