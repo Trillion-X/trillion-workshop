@@ -16,3 +16,13 @@ export const screenModuleSpecifier = spec => `@trillion-screen/${spec.package}/$
 
 /** Where one file of a kept screen bundle is served. */
 export const moduleAddress = (bundle, file) => `/workshop/modules/${encodeURIComponent(bundle)}/${file}`;
+
+/** Only an installed tool with a declared page folder may load its own module
+ * by file. Bundles and isolated runtimes stay on their own loader. */
+export function declaredModuleAddress(tool, screen) {
+  const spec = screen?.module;
+  if (!tool.pages?.package || !tool.pages.folder || !/^tool:[a-z0-9][a-z0-9-]*$/.test(tool.id) ||
+      screen?.runtime || !spec || spec.bundle || spec.package || spec.entry || typeof spec.file !== 'string' ||
+      !/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)*\.m?js$/.test(spec.file)) return '';
+  return `/pages/${tool.id}/${spec.file}`;
+}

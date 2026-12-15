@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { declaredModuleAddress } from '../web/src/workspace/screen-module-address.mjs';
 import { linkSharedStyles, loadScreen } from '../show/load-screen.mjs';
 
 test('one grant controls discovery, direct descriptors and the exact compiled offer', async () => {
@@ -125,4 +126,16 @@ test('a direct address is checked against its declared screen owner before impor
   for (const address of ['/pages/tool:ledger/open.mjs', 'https://example.invalid/pages/tool:invoices/open.mjs']) {
     await assert.rejects(loadScreen({ tool: 'tool:invoices', origin, address }), /own tool/);
   }
+});
+
+test('installed modules belong to the declared tool and isolated bundles stay isolated', () => {
+  const owner = {id:'tool:sample',pages:{package:'sample',folder:'show'}};
+  const screen = {kind:'module',module:{file:'built/read.mjs'}};
+  assert.equal(declaredModuleAddress(owner,screen),'/pages/tool:sample/built/read.mjs');
+  for (const file of ['../other.js','/other.js','//other.js','a%2fb.js','a.js?other','bad.html']) {
+    assert.equal(declaredModuleAddress(owner,{module:{file}}),'');
+  }
+  assert.equal(declaredModuleAddress({id:owner.id},screen),'');
+  assert.equal(declaredModuleAddress(owner,{...screen,runtime:'isolated'}),'');
+  assert.equal(declaredModuleAddress(owner,{module:{file:'read.js',bundle:'saved'}}),'');
 });

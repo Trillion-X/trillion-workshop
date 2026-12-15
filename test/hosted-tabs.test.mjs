@@ -225,8 +225,8 @@ test('a hosted account reads its records and opens the owner module in a pane', 
   let videoAccess = ['video.review'];
   const videoReads = [];
   const key = crypto.randomUUID();
-  const unknown = { id: 'tool:' + key, label: 'Specimens', screen: {
-    kind: 'module', icon: 'Box', module: {bundle:key, file:'read.mjs'},
+  const unknown = { id: 'tool:' + key, label: 'Specimens', pages:{package:key,folder:'show'}, screen: {
+    kind: 'module', icon: 'Box', module: {file:'read.mjs'},
     requests:{save:{run:{input_schema:{properties:{choice:{}},required:['choice']}}}},
     surface:{ id:key, surface_id:key, route_paths:['/?tray=' + key],
       route_query_on_path:{specimen:'choice'}, surface_input:{mode:'view'} }
@@ -271,14 +271,13 @@ test('a hosted account reads its records and opens the owner module in a pane', 
       errors.push(pathname);
       return route.fulfill({status:404,body:''});
     }
-    if (pathname === '/workshop/modules/' + key + '/read.mjs') {
+    if (pathname === '/pages/' + unknown.id + '/read.mjs') {
       loads++;
       return route.fulfill({contentType:'text/javascript', body:code});
     }
     if (pathname === '/choice') return route.fulfill({json:run(request.method() === 'POST' ? request.postDataJSON() : undefined)});
     if (pathname === '/alone') return route.fulfill({contentType:'text/html',body:'<!doctype html><title>Standalone</title>'});
     if (pathname === '/load-screen.mjs') return route.fulfill({path:join(import.meta.dirname,'../tools/screens/show/load-screen.mjs')});
-    if (pathname === '/pages/' + unknown.id + '/read.mjs') return route.fulfill({contentType:'text/javascript',body:code});
     if (pathname === '/mcp') {
       const {id,params:{arguments:call}} = request.postDataJSON();
       calls.push(call);
@@ -333,19 +332,19 @@ test('a hosted account reads its records and opens the owner module in a pane', 
     await openIndependent();
     await page.getByRole('button',{name:'view ice water'}).waitFor({timeout:3000});
     assert.ok(calls.some(call => call.method === 'tools:list' && call.input.after === 'another'));
-    assert.equal(loads, 1);
+    assert.equal(loads, 3);
     await page.goto(origin + '/?tray=' + key + '&tray=other');
     await page.getByText('This screen isn’t available in this workspace.').waitFor({timeout:8000});
-    assert.equal(loads, 1);
+    assert.equal(loads, 3);
     unknown.screen.surface.required_access_refs = ['private:' + key];
     await page.goto(origin + '/?tray=' + key + '&specimen=ice%20water&access_refs=private:' + key);
     await page.getByText('This screen isn’t available in this workspace.').waitFor({timeout:8000});
-    assert.equal(loads, 1);
+    assert.equal(loads, 3);
     delete unknown.screen.surface.required_access_refs;
     granted = false;
     await page.goto(origin + '/?tray=' + key + '&specimen=ice%20water');
     await page.getByText('This screen isn’t available in this workspace.').waitFor({timeout:8000});
-    assert.equal(loads, 1);
+    assert.equal(loads, 3);
     assert.equal(await page.getByText('view ice water',{exact:true}).count(), 0);
     assert.ok(calls.some(call => call.method === 'secrets:names'));
     assert.ok(calls.some(call => call.input?.input?.sql?.includes('workspace_records')));

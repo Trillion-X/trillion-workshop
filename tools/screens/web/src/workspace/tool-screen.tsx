@@ -39,7 +39,7 @@ import { mountReactSurface } from '../../../../ui/show/react-surface-mount';
 import { IsolatedModuleSurface } from '../../../../ui';
 import { moduleSurfaceScopeKey } from '../../../../ui/show/isolated-module-surface/module-surface-requests.mjs';
 import { onKeptAnswerReplaced, readWithKeptAnswers } from '../../../../ui/show/request/kept-answers';
-import { moduleAddress, screenModuleSpecifier } from './screen-module-address.mjs';
+import { declaredModuleAddress, moduleAddress, screenModuleSpecifier } from './screen-module-address.mjs';
 import { SCREEN_TOOL_ROWS } from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
 import { allowsDescriptor, offeredModule, offeredRow } from './offered-rows';
 
@@ -61,7 +61,7 @@ import failureWords from '../../../../say-why-a-call-failed/show/workspace/failu
 
 type ModuleSpec = { bundle?: string; file?: string; package?: string; entry?: string };
 export type Screen = { kind: string; spec?: PartsSpec; runtime?: string; label?: string; about?: string; icon?: string; url?: string; entry?: string; input?: Record<string, unknown>; module?: ModuleSpec; requests?: Record<string, unknown>; resource_binding?: ResourcePresentationBinding };
-export type Descriptor = { id: string; label?: string; job?: string; description?: string; input_schema?: ToolInputSchema; output_schema?: JsonSchema; screen?: Screen };
+export type Descriptor = { id: string; pages?: { package: string; folder: string }; label?: string; job?: string; description?: string; input_schema?: ToolInputSchema; output_schema?: JsonSchema; screen?: Screen };
 type Mount = (element: HTMLElement, props: { surfaceInput?: Record<string, unknown> }) => Unmount;
 type Props = ScreenProps;
 export type Show = (element: HTMLElement, tool: Descriptor, screen: Screen, props: Props, screens: Record<string, Mount>) => Unmount;
@@ -228,8 +228,9 @@ const moduleScreen: Show = (element, tool, screen, props) => {
     };
     return dispose;
   }
-  const address = spec.bundle && spec.file ? moduleAddress(spec.bundle, spec.file)
-    : spec.package && spec.entry ? screenModuleSpecifier({ package: spec.package, entry: spec.entry }) : '';
+  const page = declaredModuleAddress(tool, screen);
+  const address = page || (spec.bundle && spec.file ? moduleAddress(spec.bundle, spec.file)
+    : spec.package && spec.entry ? screenModuleSpecifier({ package: spec.package, entry: spec.entry }) : '');
   if (!address) return unavailable(element);
   const compiled = offeredModule(tool);
   const loadModule = compiled ?? (() => import(address));
@@ -269,7 +270,7 @@ const moduleScreen: Show = (element, tool, screen, props) => {
   });
   // A module named by its spec that the page's import map does not hold was left out of this page's build (its code
   // did not build, scripts/screen-modules.mjs): it is said as not in this version, never as the browser's own words.
-  if (!compiled && !spec.bundle && !inImportMap(address)) {
+  if (!compiled && !page && !spec.bundle && !inImportMap(address)) {
     mountScreenState(element, failedState(Object.assign(new Error(failureWords.absent), { status: 404, absent: true }), () => location.reload(), `${nameOf(tool, screen)} could not open`));
     return () => { gone = true; unmount(); };
   }
