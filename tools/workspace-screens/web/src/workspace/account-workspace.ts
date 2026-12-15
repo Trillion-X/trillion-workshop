@@ -87,8 +87,13 @@ const viewer = { access_refs: [] as string[] };
 setOfferedRows(rowsToolsOffer, modules, viewer.access_refs);
 const tools: ScreenRow[] = [...(screensToolsOffer as ScreenRow[])];
 const offered = offeredScreens(viewer, tools);
-// The seed the screens read from the first draw (looks, the offered rows); the person's saved values fill in below.
-await startScreenRecords(offered, {});
+// Restore the account before mounting or dispatching the requested address.
+// A late layout read would replace the tab the person just asked to open.
+const saved = await readStartupRecords().catch(error => {
+  console.warn('First records read failed. Drawing without them.', error);
+  return {};
+});
+await startScreenRecords(offered, saved);
 // No rules are assigned to this page by an operator: the person's own rules are their records, applied as on every page.
 void keepShowRules({ rules: [] }).catch(error => console.warn('show rules failed to start', error));
 const root = newWorkspaceRoot();
@@ -100,7 +105,7 @@ const unavailable = document.createElement('p');
 unavailable.setAttribute('role', 'status');
 unavailable.textContent = 'This screen isn’t available in this workspace.';
 keepPersonNotifications();
-void signedIn.then(() => readStartupRecords()).catch(error => console.warn('first records read failed; drawing without them', error));
+
 
 // Use the same traversal as an embedded view. A failed page or a repeated
 // cursor must never mean that a saved tab has been withdrawn.
