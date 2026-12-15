@@ -1089,6 +1089,37 @@ export function answerThroughItsRun(through, { read, answer, actor, words }) {
   });
 }
 
+/**
+ * Whether the run a step task came from still waits on that exact step, asked through its road's waits_with command
+ * (tasks.checks_judged_by_their_run.roads[].waits_with: command words with {run} and {step}, answering the run as JSON with
+ * `status` and `waiting[].step`). → the words to park the task with when the run has ended or waits on other steps; null when
+ * it waits on this step, when the road names no waits_with, or when the answer cannot be read (the AI's own checks then hold).
+ * Dec 14 2026: about 69 open step tasks on the Mac named steps their run no longer waited on (idea#again of run 1796177021);
+ * each cost three AI starts and was refused by the run's own guard.
+ */
+export function stepNoLongerWaited(read, settings) {
+  const through = roadOf(read, settings)?.waits_with;
+  const { run, step } = read?.told_as?.payload ?? {};
+  if (!through || typeof run !== 'string' || typeof step !== 'string') return Promise.resolve(null);
+  const [name, ...args] = through.command.map(part => fill(part, { run, step }));
+  const program = isAbsolute(name) ? name : resolveProgram(name);
+  if (!program) return Promise.resolve(null);
+  return new Promise(resolve => {
+    let said = '';
+    const child = spawn(program, args, { env: childEnv(), stdio: ['ignore', 'pipe', 'ignore'], timeout: through.most_seconds * 1000 });
+    child.stdout.on('data', chunk => { said += chunk; });
+    child.on('error', () => resolve(null));
+    child.on('close', code => {
+      let kept = null;
+      try { kept = code === 0 ? JSON.parse(said) : null; } catch { kept = null; }
+      if (!kept || !Array.isArray(kept.waiting)) return resolve(null);
+      const waits = kept.waiting.map(item => item?.step);
+      resolve(waits.includes(step) ? null : fill(settings.words.step_not_waited, {
+        run, step, status: String(kept.status ?? 'unknown'), waits: waits.length ? waits.join(', ') : 'nothing' }));
+    });
+  });
+}
+
 /** Finishes only an explicitly shaped answer task, after checking that exact schema and all existing refusal rules.
  *  The same check protects result-file delivery, chat replies and recovery before any answer/plan/finish mutation.
  *  Evidence is {ref, observation}. → refusal words, or null when finished. */
@@ -1563,6 +1594,19 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
           if (released) records.update(job.handoff_id, { released_at: now().toISOString(), release_pending: false, finalization_pending: false });
           endLogin(auth, job, log, records);
           log({ did: 'original changed before execution', handoff_id: job.handoff_id, released });
+          runs.push(Promise.resolve({ handoff_id: job.handoff_id, code: null, finished: false, started: false, released }));
+          continue;
+        }
+        // A step its run no longer waits on cannot be answered: no AI starts, and it is parked with the run's own words.
+        const unwaited = job.mode === 'claim' ? await stepNoLongerWaited(taken.handoff, settings) : null;
+        if (unwaited) {
+          cannotBeDone(job, records, settings);
+          records.update(job.handoff_id, { claim_pending: false, taken_at: job.taken_at, ended_at: now().toISOString(),
+            refused: unwaited, release_pending: true });
+          const released = await releaseHeld(call, settings, job, unwaited);
+          if (released) records.update(job.handoff_id, { released_at: now().toISOString(), release_pending: false });
+          endLogin(auth, job, log, records);
+          log({ did: 'its run no longer waits on this step', handoff_id: job.handoff_id, released });
           runs.push(Promise.resolve({ handoff_id: job.handoff_id, code: null, finished: false, started: false, released }));
           continue;
         }

@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { finishWithAnswer, plan } from '../harness/take-open-work.mjs';
+import { finishWithAnswer, plan, stepNoLongerWaited } from '../harness/take-open-work.mjs';
 import settingsFile from '../harness/take-open-work.json' with { type: 'json' };
 
 const OPEN = { most_load_per_core: Infinity, least_free_memory_bytes: 0 };
@@ -97,6 +97,32 @@ test('an engine run\'s step is finished Done for its run to hear; a step from an
   const other = await finishUnder('some-other-road');
   assert.match(other.refusal, /does not evaluate/);
   assert.deepEqual(other.sent, []);
+});
+
+// Whether a step's run still waits on it, its road's waits_with command replaced by a stand-in that prints RUN_JSON.
+const waitedUnder = (runJson, step = 'decide') => {
+  const command = ['/bin/sh', '-c', 'printf "%s" "$1"', 'wf', JSON.stringify(runJson)];
+  const roads = settings.tasks.checks_judged_by_their_run.roads.map(road => (road.waits_with ? { ...road, waits_with: { ...road.waits_with, command } } : road));
+  const configured = { ...settings, tasks: { ...settings.tasks, checks_judged_by_their_run: { ...settings.tasks.checks_judged_by_their_run, roads } } };
+  return stepNoLongerWaited({ told_as: { source: 'wf-step-answered', payload: { run: '/runs/one', workflow: CONTENT, step } } }, configured);
+};
+
+test('the wf road asks the run whether it still waits on the step, with wf runs', () => {
+  assert.deepEqual(settingsFile.tasks.checks_judged_by_their_run.roads[0].waits_with.command, ['wf', 'runs', '{run}']);
+});
+
+test('a step its run still waits on is taken; one it no longer waits on, or a run that ended, is parked with the run\'s own words', async () => {
+  assert.equal(await waitedUnder({ status: 'paused', waiting: [{ step: 'decide' }, { step: 'edit' }] }), null);
+  // Dec 14 2026: run 1796177021 waited on edit while its task idea#again stayed open and cost three AI starts.
+  const stale = await waitedUnder({ status: 'paused', waiting: [{ step: 'edit' }] }, 'idea#again');
+  assert.match(stale, /no longer waits on step idea#again \(the run is paused and waits on edit\), so no AI was started/);
+  assert.match(await waitedUnder({ status: 'completed', waiting: [] }), /the run is completed and waits on nothing/);
+});
+
+test('an answer the taker cannot read, or a road with no waits_with, never parks a step', async () => {
+  assert.equal(await waitedUnder({ status: 'paused' }), null, 'no waiting list: the AI\'s own checks still hold');
+  const engine = await stepNoLongerWaited({ told_as: { source: 'workflow-step-answered', payload: { run: 'r', step: 's' } } }, settings);
+  assert.equal(engine, null);
 });
 
 test('open work is taken in the workflow order the settings name, after the person\'s own words', () => {

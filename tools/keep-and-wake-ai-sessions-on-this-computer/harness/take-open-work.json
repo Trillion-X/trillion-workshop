@@ -20,7 +20,7 @@
     "checks_judged_by_their_run": {
       "what_this_is": "The roads by which a workflow step's own run is handed its answer and judges the step's checks on it, one row per told_as source. A row with answer_with hands the answer to the run through that command: its words {run} and {step} are the told_as payload's run and step, the answer is its standard input, and actor_env names this worker's agent id (the actor holding the task's claim); the command walks the run, the run's compiled #checks steps judge the answer, and the run closes the step's task itself, so this computer sends no finish of its own; a command that ends in failure (or runs past most_seconds) refuses the answer with the last said_chars of its words, and the task goes back. wf answer takes a claimed step's answer only from the actor holding the claim (the workflow host's task_sync offer, prepare_told_answer and finish_told_task). A row without answer_with is a run that hears its step from the Done task (an engine run, told by workflow:answer-a-finished-step-back), so the task is finished here and the run judges the checks then. A step that carries checks from a source no row names is left, since nothing would judge them. Each AI is given the checks' words so it meets them on its one attempt. Dec 14 2026: leaving every checked step kept 91 content runs paused with no chat open, and a finished wf step's task was taken by its run only when a chat walked that run again.",
       "roads": [
-        { "source": "wf-step-answered", "answer_with": { "command": ["wf", "answer", "{run}", "{step}", "-"], "actor_env": "WF_ACTOR", "most_seconds": 900, "said_chars": 600 } },
+        { "source": "wf-step-answered", "answer_with": { "command": ["wf", "answer", "{run}", "{step}", "-"], "actor_env": "WF_ACTOR", "most_seconds": 900, "said_chars": 600 }, "waits_with": { "command": ["wf", "runs", "{run}"], "most_seconds": 60 } },
         { "source": "workflow-step-answered" }
       ]
     },
@@ -203,7 +203,8 @@
     "turn_evidence": "{ai} wrote this reply ({chars} characters) to its standard output in this run; the result holds it as written.",
     "answer_missing": "The run wrote no readable result file, so the task is given back for another run; its words are in {log}.",
     "answer_refused": "The run's result does not match the step's answer shape ({why}), so the task is given back; it is not finished.",
-    "answer_cannot_do": "The AI that took this task said it cannot be done as it stands: {why}. It waits here for review and is not taken again until the task changes.",
+    "step_not_waited": "Run {run} no longer waits on step {step} (the run is {status} and waits on {waits}), so no AI was started; this task waits for review and is not taken again until it changes.",
+    "answer_cannot_do":"The AI that took this task said it cannot be done as it stands: {why}. It waits here for review and is not taken again until the task changes.",
     "answer_not_finished": "The result matched the step, but the task could not be finished ({why}), so it is given back.",
     "not_finished": "The AI run for this task ended (exit {code}) without finishing it; its words are in {log} on {computer}.",
     "mcp_unavailable_trouble": "Trillion MCP preflight failed before any task was claimed: {error}",
