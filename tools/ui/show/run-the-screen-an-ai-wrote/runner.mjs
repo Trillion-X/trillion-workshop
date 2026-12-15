@@ -52,6 +52,7 @@ export function runScreens(win, { connect, words = {}, drawAnswer }) {
   const doc = win.document;
   const host = doc.getElementById(words.host ?? 'screen');
   let code = null, ran = null, wanted = null, call = null, answer = null, text = '', madeBy = null, tried = false;
+  let received = false, failed = false;
   let shared = null, looked = null, toolScreen = null, undraw = null;
   const css = Array.from(doc.head.querySelectorAll('style'), style => style.textContent).join('\n');
   const hearers = new Set();
@@ -244,11 +245,20 @@ export function runScreens(win, { connect, words = {}, drawAnswer }) {
   }
 
   function onToolInput(args, { partial }) {
+    if (partial && call?.whole) return;
+    // The final arguments replace the streamed preview, even when the host
+    // omits a field it sent in a prefix. A prefix must never become executable.
+    if (!partial && !call?.whole && code !== null && typeof args.screen !== 'string') {
+      closeShared();
+      host.replaceChildren();
+      code = madeBy = ran = null;
+    }
     call = { ...args, whole: !partial };
     // A call that carries the answer it shows (a show tool's `answer`) hands it over with its arguments.
     if (!partial && 'answer' in args) setAnswer(args.answer);
     if (typeof args.screen === 'string') show(args.screen, words.chat_maker ?? 'ai:chat');
     else if (!partial) { soon(); toolScreen = lookForScreenOfCalledTool() ?? toolScreen; }
+    if (!partial && received) return resolveScreen();
   }
 
   // A request of the order that reads the screen a called tool declares (it has `list` and `page`).
@@ -293,8 +303,20 @@ export function runScreens(win, { connect, words = {}, drawAnswer }) {
     // make one of its words (ChatGPT hands {text} as the output of a result with no structured answer).
     if (!(call && 'answer' in call)) setAnswer(result.structuredContent);
     text = (result.content ?? []).filter(block => typeof block?.text === 'string').map(block => block.text).join('\n');
-    if (code !== null && madeBy === (words.chat_maker ?? 'ai:chat') && !result.isError) keep(code);
-    if (code === null && !tried) { tried = true; await tryInOrder(); }
+    received = true;
+    failed = result.isError === true;
+    if (!call?.whole) {
+      // Some hosts supply only an answer. Show it without guessing a lookup
+      // key, and allow a later complete input to select the actual screen.
+      if (code === null && !tried) drawn();
+      return;
+    }
+    return resolveScreen();
+  }
+
+  function resolveScreen() {
+    if (typeof call.screen === 'string' && !failed && forOperation()) return keep(call.screen);
+    if (code === null && !tried) { tried = true; return tryInOrder(); }
   }
 
   async function keep(kept) {
