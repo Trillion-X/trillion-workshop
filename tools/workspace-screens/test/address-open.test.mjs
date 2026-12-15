@@ -169,3 +169,28 @@ test('screen search distinguishes a board from editing a screen and respects the
   assert.equal(pick([], request), undefined);
   assert.equal(pick([{ ...board, listed: false }, editor], request), undefined);
 });
+
+test('aliases cannot replace the inputs fixed by a screen owner in either host', () => {
+  const offered = {
+    id: 'fresh', route_paths: ['/?panel=fresh'], surface_input: { mode: 'read' },
+    route_query_on_path: { as: 'mode', item: 'object' },
+    route_query: { other: 'mode', extra: 'detail' },
+  };
+  const address = '/?panel=fresh&as=edit&other=changed&item=a%2Fb&extra=one';
+  const expected = { panel: 'fresh', mode: 'read', object: 'a/b', detail: 'one' };
+  assert.deepEqual(routedRequests([offered], address)[0].surfaceInput, expected);
+  assert.deepEqual(placeOfAddress([offered], address, 'https://example.invalid').input, expected);
+  assert.deepEqual(routedRequests([offered], '/elsewhere?other=edit&extra=two')[0].surfaceInput,
+    { mode: 'read', detail: 'two' });
+  assert.deepEqual(routedRequests([offered], '/elsewhere?other=edit')[0].surfaceInput, { mode: 'read' });
+  assert.deepEqual(routedRequests([], address), []);
+});
+
+test('a malformed item cannot prevent subsequent valid addresses from opening', () => {
+  const rows = [{ id: 'fresh', route_prefix: '/read/', route_input: 'collection', route_item_input: 'item' }];
+  for (const invalid of ['/read/%ZZ', '/read/a/%E0%A4']) {
+    assert.deepEqual(routedRequests(rows, invalid), []);
+    assert.equal(placeOfAddress(rows, invalid, 'https://example.invalid'), null);
+  }
+  assert.deepEqual(routedRequests(rows, '/read/a/b%2Fc')[0].surfaceInput, { collection: 'a', item: 'b/c' });
+});
