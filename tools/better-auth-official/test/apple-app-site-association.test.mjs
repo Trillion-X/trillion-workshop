@@ -22,6 +22,17 @@ test('no applinks block without a listed path', () => {
   });
 });
 
+test('a link handler must be registered and ready for the paths without changing passkey availability', () => {
+  const selected = apps.webcredentials[1];
+  assert.deepEqual(appleAppSiteAssociation({ ...apps, applink_apps: [selected, 'unregistered'] }), {
+    webcredentials: { apps: apps.webcredentials },
+    applinks: { details: [{ appIDs: [selected], paths: apps.applink_paths }] },
+  });
+  for (const applink_apps of [[], null, selected, ['unregistered']]) {
+    assert.deepEqual(appleAppSiteAssociation({ ...apps, applink_apps }), { webcredentials: { apps: apps.webcredentials } });
+  }
+});
+
 test('nothing is served when the settings name no app', () => {
   assert.equal(appleAppSiteAssociation(undefined), null);
   assert.equal(appleAppSiteAssociation({ webcredentials: [], applink_paths: ['/file/*'] }), null);
