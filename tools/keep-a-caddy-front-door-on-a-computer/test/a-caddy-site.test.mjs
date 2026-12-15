@@ -316,6 +316,14 @@ test('a made page is made at the apply by the module the site names, from this W
   const install = files.find(file => file.path === '/var/lib/front-door-pages/cli/install');
   assert.match(Buffer.from(install.text, 'base64').toString('utf8'), /https:\/\/example\.test\/cli\/install/, 'the install page is filled for the site');
   assert.ok(files.some(file => file.path === '/var/lib/front-door-pages/cli/program/command.mjs'), 'the program the command line runs is served');
+  const staged = { ...single, keep_existing_pages: true, made_pages: [{ ...made, folder: 'release-1' }] };
+  const kept = await filesOf(staged, PAGES);
+  assert.deepEqual(kept.filter(file => file.path.startsWith(single.pages_root + '/release-1/cli/')),
+    files.map(file => ({ ...file, path: file.path.replace('/cli/', '/release-1/cli/') })));
+  assert.ok(!kept.some(file => file.path === install.path));
+  for (const folder of ['..', '', '/absolute', 'a/b', null]) {
+    await assert.rejects(filesOf({ ...single, made_pages: [{ ...made, folder }] }), /single folder/);
+  }
   const twice = [...PAGES, { name: 'cli/install', bytes: Buffer.from('a kept copy') }];
   await assert.rejects(filesOf({ ...single, made_pages: [made] }, twice), /cli\/install is given twice/);
 });
