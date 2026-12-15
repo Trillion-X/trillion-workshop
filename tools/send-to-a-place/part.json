@@ -1,4 +1,12 @@
 {
+  "workspace_pages": {
+    "outputs": [
+      {
+        "file": "tray.mjs",
+        "source": "show/tray-mount.tsx"
+      }
+    ]
+  },
   "public": [
     "web/src/workspace/share-outbox.ts",
     "web/src/workspace/tray.ts"

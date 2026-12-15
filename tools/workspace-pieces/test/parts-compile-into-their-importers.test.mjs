@@ -12,9 +12,10 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { buildOwnedPage } from '../../screens/do-work/build-owned-page.mjs';
-import { buildOwnedWorkspacePages, checkCompiledEdges, compiledEdgesPastPublicFiles, TOOL_CARD } from '../scripts/build-owned-workspace-pages.mjs';
+import { readPageDeclarations, buildOwnedWorkspacePages, checkCompiledEdges, compiledEdgesPastPublicFiles, TOOL_CARD } from '../scripts/build-owned-workspace-pages.mjs';
 
-import { workshopShellImportsPlugin } from '../scripts/workshop-shell-imports.mjs';
+import { arrangedPage } from '../../screens/show/load-screen.mjs';
+import { pageMounts, screenDiscovery, workshopShellImportsPlugin } from '../scripts/workshop-shell-imports.mjs';
 
 const workshop = fileURLToPath(new URL('../../../', import.meta.url));
 const { build } = createRequire(join(workshop, 'package.json'))('esbuild');
@@ -62,6 +63,18 @@ test('the Workshop page build makes no part a page owner and every owner a tool 
   const { owners } = await buildOwnedWorkspacePages(workshop, stage);
   assert.ok(!owners.includes('choose-and-publish-screen-looks'), `a part became a page owner: ${owners.join(', ')}`);
   assert.ok(owners.includes('keep-goals-and-focus') && owners.includes('screen-look'), `owners: ${owners.join(', ')}`);
+  const boot = await readFile(join(stage, 'screens/show/menu-bar-boot.mjs'), 'utf8');
+  const { offeredRows, offeredScreens } = await screenDiscovery(workshop);
+  const rows = offeredRows(workshop);
+  const mounts = pageMounts(await readPageDeclarations(join(workshop, 'tools')), rows);
+  await arrangedPage({ ...offeredScreens(workshop, rows), mounts }, '/pages/tool:screens/menu-bar.html',
+    () => () => true, async ({ tool, address, name }) => {
+      assert.ok(boot.includes(address), 'Missing owner binding ' + address);
+      const file = join(stage, tool.slice(5), 'show', address.split('/built/')[1]);
+      const info = await build({ entryPoints: [file], format: 'esm', write: false, metafile: true });
+      assert.ok(Object.values(info.metafile.outputs).some(output => output.exports.includes(name)), address + ' must export ' + name);
+      return () => {};
+    });
   const undeclared = [];
   for (const owner of owners) if (!await servesItsPages(owner)) undeclared.push(owner);
   assert.deepEqual(undeclared, [], `these owners have no card, or a card that declares no invoke.pages {package: <owner>, folder: "show"}, so the engine answers 404 for their built files`);
@@ -122,7 +135,7 @@ test('an independent page discovers a new screen without using the old snapshot'
   await writeFile(join(owner, 'part.json'), JSON.stringify({
     roles: { 'native-screens': 'offers' }, exports: { offers: 'offers.mjs' },
   }));
-  await writeFile(join(owner, 'offers.mjs'), 'export const offeredScreens = () => ({ surfaces: [{id:"new-page",page_address:"/pages/tool:sample/index.html"}] });');
+  await writeFile(join(owner, 'offers.mjs'), 'export const offeredRows = () => []; export const offeredScreens = () => ({ surfaces: [{id:"new-page",page_address:"/pages/tool:sample/index.html"}] });');
   await writeFile(join(owner, 'native-screen-program.json'), '{"surfaces":[{"id":"stale-page"}]}');
   const result = await build({
     stdin: {contents: 'import rows from "./native-screen-program.json"; console.log(rows);', resolveDir: owner},
@@ -133,4 +146,33 @@ test('an independent page discovers a new screen without using the old snapshot'
   assert.match(text, /new-page/);
   assert.match(text, /pages\/tool:sample\/index\.html/);
   assert.doesNotMatch(text, /stale-page/);
+});
+
+test('a page follows nested owner offers before loading any module', async () => {
+  const { offeredScreens, offeredRows } = await screenDiscovery(workshop);
+  const rows = offeredRows(workshop);
+  const declarations = await readPageDeclarations(join(workshop, 'tools'));
+  const address = '/pages/tool:screens/menu-bar.html';
+  const program = () => ({ ...offeredScreens(workshop, rows), mounts: pageMounts(declarations, rows) });
+  const allow = () => () => true;
+  const loaded = new Set();
+  const load = ({ address }) => { loaded.add(address); return () => address; };
+  const original = await arrangedPage(program(), address, allow, load);
+  assert.ok(original.offered.some(row => row.id === 'trillion.home.greeting'));
+  assert.ok(!original.offered.some(row => row.id === 'trillion.home'));
+  const id = 'sample-' + crypto.randomUUID();
+  const folder = 'sample';
+  declarations.set(folder, { outputs: [{ source: 'show/sample.ts', file: 'sample.mjs' }] });
+  rows.push({ id, offeredBy: folder, screen: { kind: 'module', module: { package: folder, entry: 'show/sample.ts' },
+    surface: { id, required_access_ref: id } } });
+  const group = rows.find(row => row.screen?.surface?.id === 'trillion.screens');
+  group.screen.surface.surface_input.arrangement.children.push({ kind: 'pane', surfaces: [id, id] });
+  loaded.clear();
+  await assert.rejects(arrangedPage(program(), address, () => row => !row.required_access_ref, load), /needs access/);
+  assert.equal(loaded.size, 0);
+  const { mounts, offered } = await arrangedPage(program(), address, allow, load);
+  assert.equal(offered.length, original.offered.length + 1);
+  assert.equal(mounts[id](), '/pages/tool:sample/built/sample.mjs');
+  declarations.delete(folder);
+  await assert.rejects(arrangedPage(program(), address, allow, load), /Missing page output/);
 });

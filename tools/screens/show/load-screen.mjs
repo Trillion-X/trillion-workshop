@@ -53,3 +53,47 @@ export async function loadScreen({ element, tool, address, answer, action, share
   if (typeof mount !== 'function') throw new Error('The screen does not export mount.');
   return mount(element, { answer, action });
 }
+
+// Follow the opened page's composition. Repeated screens can carry different
+// inputs at each placement, but their defaults need only one visit.
+export async function arrangedPage(program, pathname, authorize, load = loadMount) {
+  const roots = program.surfaces.filter(row => row.page_address === pathname);
+  if (roots.length !== 1) throw Error('Expected one screen for ' + pathname);
+  const byId = new Map(program.surfaces.map(row => [row.id, row]));
+  const selected = new Map();
+  function arrangement(node) {
+    for (const child of node?.children ?? []) arrangement(child);
+    for (const item of node?.surfaces ?? []) {
+      visit(typeof item === 'string' ? item : item.id);
+      arrangement(item.input?.arrangement);
+    }
+  }
+  function visit(id) {
+    if (selected.has(id)) return;
+    const row = byId.get(id);
+    if (!row || !Object.hasOwn(program.mounts, id)) throw Error('Missing page output for ' + id);
+    const entry = row.package_entry;
+    selected.set(id, entry.entry_name === 'tool-screen'
+      ? { ...row, package_entry: { ...entry, entry_name: id } } : row);
+    arrangement(row.surface_input?.arrangement);
+    for (const lead of row.surface_input?.leads ?? []) visit(lead);
+  }
+  visit(roots[0].id);
+  const offered = [...selected.values()];
+  const allows = await authorize(offered);
+  if (!offered.every(allows)) throw Error("This arrangement needs access to a screen.");
+  const mounts = Object.create(null);
+  await Promise.all(offered.map(async row => {
+    const mount = await load(program.mounts[row.id]);
+    const key = row.package_entry.entry_name;
+    if (typeof mount !== 'function' || (mounts[key] && mounts[key] !== mount)) throw Error('Invalid page mount for ' + key);
+    mounts[key] = mount;
+  }));
+  return { first: offered[0], offered, mounts };
+}
+
+async function loadMount({ tool, address, name = 'mount', origin = globalThis.location.origin }) {
+  const exports = await import(ownedFile(tool, address, origin, moduleExtension));
+  if (typeof exports[name] !== 'function') throw new Error('The screen does not export ' + name + '.');
+  return exports[name];
+}
