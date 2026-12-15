@@ -175,6 +175,9 @@ function conditionalEdge(node, key) {
     // Eager admission would prevent the source from ever entering that handler.
     (node.type === 'TryStatement' && key === 'block' && node.handler != null) ||
     (node.type === 'CatchClause' && key === 'body') ||
+    // A for-in/of assignment target (including its computed key) runs only
+    // for an actual iteration. An empty iterable must not need its executable.
+    (['ForInStatement', 'ForOfStatement'].includes(node.type) && key === 'left') ||
     (['ForStatement', 'ForInStatement', 'ForOfStatement', 'WhileStatement', 'DoWhileStatement'].includes(node.type) &&
       (key === 'body' || key === 'update')) ||
     (['OptionalCallExpression', 'OptionalMemberExpression'].includes(node.type) && key !== 'object' && key !== 'callee');
