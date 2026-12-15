@@ -1,0 +1,22 @@
+{
+  "steps": [
+    {
+      "id": "install",
+      "run": [
+        "npm",
+        "ci"
+      ],
+      "seconds": 1800
+    },
+    {
+      "id": "test-shard-2-of-4",
+      "run": [
+        "npm",
+        "test",
+        "--",
+        "--shard=2/4"
+      ],
+      "seconds": 1800
+    }
+  ]
+}

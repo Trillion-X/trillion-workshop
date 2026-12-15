@@ -67,13 +67,14 @@ def segments_of(words):
     for w in words:
         if w.get("type", "word") not in ("word", "filler"):
             continue
-        tok = {"word": w["text"], "start": w["start"], "end": w["end"], "probability": w.get("confidence"), "type": w.get("type", "word"),
+        tok = {"word": w["text"], "start": w["start"], "end": w["end"], "probability": w.get("conf", w.get("confidence")), "type": w.get("type", "word"),
                "bounded": True}
         if not out or w["start"] - out[-1]["end"] >= PAUSE_S:
             out.append({"id": len(out), "start": w["start"], "end": w["end"], "text": "", "words": []})
         seg = out[-1]
         seg["words"].append(tok)
-        seg["end"] = w["end"]
+        seg["start"] = min(seg["start"], w["start"])
+        seg["end"] = max(seg["end"], w["end"])
         seg["text"] = (seg["text"] + " " + w["text"]).strip()
     return out
 
@@ -94,7 +95,8 @@ def hear(audio, model="auto", language=None, work_dir=None, *, allow_silence=Fal
                 raise
             return {"text": "", "language": language, "model": model, "engine": "hearing:silence", "segments": []}
     return {"text": heard.get("text", ""), "language": heard.get("language"), "model": heard.get("model"),
-            "engine": "hearing:" + str(heard.get("engine") or heard.get("model")), "segments": segments_of(heard.get("words") or [])}
+            "engine": "hearing:" + str(heard.get("engine") or heard.get("model")), "segments": segments_of(heard.get("words") or []),
+            **{k: heard[k] for k in ("duration", "range", "heard_whole") if k in heard}}
 
 
 def hearing_model(repo):

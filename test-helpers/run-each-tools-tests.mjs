@@ -93,7 +93,7 @@ await inTheBudget(pinning.map(folder => async () => {
 }));
 const notInstalled = new Set(failed.map(part => part.slice(0, -': npm ci'.length)));
 
-const nodeFiles = [...new Set(['test/**/*.test.mjs', 'test/**/*.test.ts', ...nodeTest.flatMap(globs)].flatMap(pattern => globSync(pattern, { cwd: root })))].sort()
+const nodeFiles = [...new Set(['test/**/*.test.mjs', 'test/**/*.test.ts', ...nodeTest.flatMap(globs)].flatMap(pattern => globSync(pattern, { cwd: root, exclude: path => path.split(/[\\/]/).includes('node_modules') })))].sort()
   .filter((_, index) => index % shards === shard - 1);
 
 const nodeTestPart = file => async () => {

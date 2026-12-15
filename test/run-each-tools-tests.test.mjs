@@ -17,7 +17,12 @@ function workshop(failing = []) {
   const top = tempFolder(join(tmpdir(), 'run-each-tools-tests-'));
   const ran = join(top, 'ran.txt');
   mkdirSync(join(top, 'test-helpers'));
-  for (const name of ['run-each-tools-tests.mjs', 'own-tmpdir.mjs']) copyFileSync(join(helpers, name), join(top, 'test-helpers', name));
+  for (const name of ['run-each-tools-tests.mjs', 'own-tmpdir.mjs', 'load-budget.mjs', 'load-budget.json']) copyFileSync(join(helpers, name), join(top, 'test-helpers', name));
+  // This independent synthetic Workshop must not contend for the parent suite's lock.
+  const budgetPath = join(top, 'test-helpers', 'load-budget.json');
+  const budget = JSON.parse(readFileSync(budgetPath, 'utf8'));
+  budget.one_run_at_a_time.folder_name_in_the_system_temp_folder = join(top.split(/[\\/]/).at(-1), 'suite-turn');
+  writeFileSync(budgetPath, JSON.stringify(budget));
   const nodeTest = (folder, name) => {
     mkdirSync(folder, { recursive: true });
     writeFileSync(join(folder, `${name}.test.mjs`), `import test from 'node:test';
@@ -36,6 +41,8 @@ test(${JSON.stringify(name)}, () => {
   mkdirSync(greet);
   writeFileSync(join(greet, 'package.json'), JSON.stringify({ name: 'greet', version: '1.0.0', type: 'module', main: 'index.js' }));
   writeFileSync(join(greet, 'index.js'), 'export const greeting = "pinned";\n');
+  // A dependency ships its own test; it must not be discovered as a Workshop test.
+  nodeTest(join(greet, 'test'), 'dependency-test');
   const packed = join(top, execFileSync('npm', ['pack', '--silent', '--pack-destination', top], { cwd: greet, encoding: 'utf8' }).trim());
   const pinned = join(top, 'tools', 'plain-pinned');
   nodeTest(join(pinned, 'test'), 'plain-pinned');
@@ -81,7 +88,7 @@ test('a failing part fails the run and is named on its last line', () => {
   const last = ran.stderr.trim().split('\n').at(-1);
   assert.match(last, /^Failed: /);
   assert.match(last, /tools\/own-two: npm test/);
-  assert.match(last, /node --test over test\/ and the node:test tools/);
+  assert.match(last, /tools\/plain-one\/test\/plain-one\.test\.mjs/);
   assert.deepEqual(made.parts(), every, 'a failing part stops no other part');
 });
 
