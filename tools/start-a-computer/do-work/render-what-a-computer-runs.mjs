@@ -33,7 +33,7 @@ const SYSTEMD = '/etc/systemd/system';
 export const dropInName = path => path.split('/').pop().replace(/\.[^.]*$/, '');
 /** A unit's settings as the file it reads at its `settings_file`: its `settings_lines`, one line each, or its `settings` object as JSON
  * (an engine's computer config is one: trillion-rust src/native_entry/computer.rs). */
-const unitSettings = (unit, where) => {
+export const unitSettings = (unit, where) => {
   if (typeof unit.settings_file !== 'string') throw new Error(`${where} gives settings and needs settings_file`);
   return { path: unit.settings_file, text: unit.settings_lines ? `${unit.settings_lines.join('\n')}\n` : `${JSON.stringify(unit.settings, null, 2)}\n` };
 };

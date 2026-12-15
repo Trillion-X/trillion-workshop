@@ -74,6 +74,13 @@ function fixture(t, options = {}) {
       await event('render-read');
       return input.trim().split('\n').filter(path => f.rendered[path] !== undefined).map(path => `${sha(f.rendered[path])}  ${path}\n`).join('');
     }
+    if (command.startsWith('if [ -f ')) {
+      const path = command.split("'")[1];
+      await event('settings-read');
+      assert.ok(['/etc/example/settings-a.json', '/etc/example/settings-b.json'].includes(path));
+      if (!Object.hasOwn(f.rendered, path)) throw failed('absent', 3);
+      return f.rendered[path];
+    }
     if (command.startsWith('if [ -L ')) { await event('selection-read'); return f.slots[b].selection ?? ''; }
     const selected = /^readlink -- '.*\/current-([ab])'$/.exec(command)?.[1];
     if (selected) return f.slots[selected === 'a' ? a : b].selection ?? '';
@@ -443,4 +450,34 @@ test('scoped planning and differences read the standby without staging, probing 
   const f = fixture(t, { memoryAlways: true });
   await assert.rejects(f.apply({ plan: true }));
   noSwitch(f);
+});
+
+test('scoped settings accept only a lossless key reorder and read only mismatches', async t => {
+  for (const changed of [[], ['a'], ['a', 'b']]) {
+    const f = fixture(t);
+    for (const slot of changed) {
+      const path = `/etc/example/settings-${slot}.json`;
+      const current = JSON.parse(f.rendered[path]);
+      f.rendered[path] = JSON.stringify({ doors: current.doors, listen: current.listen }, null, 2) + '\n';
+    }
+    assert.equal((await f.apply({ plan: true })).code, 0);
+    assert.equal(f.events.filter(e => e === 'settings-read').length, changed.length);
+    assert.equal((await f.apply()).code, 0);
+  }
+});
+
+test('a changed, missing, malformed or ambiguous setting and unrelated JSON drift all refuse before staging', async t => {
+  for (const kind of ['value', 'missing', 'malformed', 'duplicate', 'other']) {
+    const f = fixture(t, { ownedMetadata: true });
+    const path = '/etc/example/settings-b.json';
+    if (kind === 'value') f.rendered[path] = f.rendered[path].replace('7198', '7190');
+    if (kind === 'missing') delete f.rendered[path];
+    if (kind === 'malformed') f.rendered[path] = '{';
+    if (kind === 'duplicate') f.rendered[path] = f.rendered[path].replace('{', '{"listen":"other",');
+    if (kind === 'other') f.rendered['/etc/example/product-settings.json'] += ' ';
+    await assert.rejects(f.apply(), /existing rendered files differ/);
+    assert.equal(f.events.includes('stage'), false);
+    assert.equal(f.writes.length, 0);
+    noSwitch(f);
+  }
 });

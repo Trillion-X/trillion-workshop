@@ -15,7 +15,7 @@
 // environment or the answer.
 //
 // usage: start-a-computer.mjs price REQUEST_FILE | rent REQUEST_FILE | start REQUEST_FILE | apply REQUEST_FILE | differences REQUEST_FILE | plan REQUEST_FILE | status LEASE_FILE | unit LEASE_FILE REQUEST_FILE | remove LEASE_FILE
-import { differences, engineBuildFile, isAsRendered, renderWhatItRuns, dropInName, withPrepared, withSlots, publishedFile } from './render-what-a-computer-runs.mjs';
+import { differences, engineBuildFile, isAsRendered, renderWhatItRuns, unitSettings, dropInName, withPrepared, withSlots, publishedFile } from './render-what-a-computer-runs.mjs';
 import { addressesOfName, declaredSetsOf, dnsClient, keepHealthyRecords, keepRecordSets, recordSetsOf } from '../../move-the-public-door/do-work/portable-dns-cutover.mjs';
 import { fill } from './fill-fields.mjs';
 import { keyState, keyDifferences, sealTheKeys, removeThePlainKeys } from './keep-the-key-sealed.mjs';
@@ -1451,7 +1451,18 @@ async function admitScopedEngine(request, run, { stage = false, resident = true 
   const planned = checkedEngineRequest(request);
   const { scope, machine, incumbent, candidate, rendered, preparation } = planned;
   const observed = await readAll(machine, run, rendered);
-  if (rendered.some(({ path, text }) => observed[path] !== text)) throw refused('the selected engine’s existing rendered files differ; the scoped apply does not write files.');
+  // The batch read reports only hash mismatches. A slot can hold the same settings written
+  // with a different key order. Require lossless renderer output as well as equal values so
+  // parsing cannot hide duplicate keys. Every other file still requires exact bytes.
+  for (const file of rendered) {
+    if (observed[file.path] === file.text) continue;
+    const slot = planned.units.find(unit => unit.settings_file === file.path && unit.settings && !unit.settings_lines);
+    if (slot && observed[file.path] !== undefined && file.path.endsWith('.json')) {
+      const live = await readIfPresent(machine, run, file.path);
+      if (isAsRendered(file, live) && unitSettings({ ...slot, settings: JSON.parse(live) }, slot.unit).text === live) continue;
+    }
+    throw refused('the selected engine’s existing rendered files differ; the scoped apply does not write files.');
+  }
   const incumbentProof = await scopedSlotProof(machine, incumbent, run, { running: true, enabled: true, expected: scope.incumbent });
   const standby = stage || preparation ? await stagedStandby(machine, candidate, run, { resident }) : undefined;
   const candidateProof = standby?.proof ?? await scopedSlotProof(machine, candidate, run, { running: false, enabled: false });
