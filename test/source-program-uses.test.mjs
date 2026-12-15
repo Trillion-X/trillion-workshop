@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { tempFolder } from '../test-helpers/temp-folder.mjs';
@@ -274,7 +274,7 @@ test('ESM URL resolution projects only the actual decoded mounted file and rejec
   git(['add','-A']); git(['commit','-qm','encoded ESM addresses']);
   assert.throws(()=>execFileSync(process.execPath,[join(repo,'tools/user/do-work/encoded-esm-address.mjs')],{stdio:'pipe'}),error=>String(error.stderr).includes('ERR_INVALID_MODULE_SPECIFIER'));
   const resolved=execFileSync(process.execPath,['--input-type=module','-e',"import {fileURLToPath} from 'node:url'; console.log(fileURLToPath(import.meta.resolve('./space%20name.mjs')));"],{cwd:join(repo,'tools/user/do-work'),encoding:'utf8'}).trim();
-  assert.equal(resolved,join(repo,'tools/user/do-work/space name.mjs'));
+  assert.equal(resolved,realpathSync(join(repo,'tools/user/do-work/space name.mjs')));
   const result=toolRowFindings({repo,discoverPrograms:true}).results.find(row=>row.id==='tool:encoded-esm-address').programReferences;
   assert.deepEqual(result.uses,['absolute-probe','common-probe','own-probe']);
   assert.ok(result.refs.some(ref=>ref.specifier==='./encoded%2Fseparator.mjs' && ref.deferred==='module-address-not-proven' && Number.isInteger(ref.start)));
