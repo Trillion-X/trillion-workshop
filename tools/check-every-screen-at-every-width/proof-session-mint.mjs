@@ -14,23 +14,26 @@
 // NON-NEGOTIABLE INVARIANTS
 //   1. A code and a cookie are never in an input, an answer, a log or a file: they go from the mailbox to the vault and from the
 //      vault to the site. Answers carry origins, statuses, cookie names and times only.
-//   2. A code is asked only for the addresses proof-accounts.json names, so no run sends a code to anyone else.
+//   2. A code is asked only for the addresses of the accounts the run is given (input accounts, checked by proofAccounts in
+//      held-session.mjs); the tool keeps no list of its own. The owner's workflow reads them from its proof_account rows.
 //   3. A put names only a value that already exists, with exactly the hosts the accounts' origins name; the engine refuses a
-//      run's put to any other name or to wider hosts (trillion-rust src/secrets/secret-routes.json).
+//      run's put to any other name or to wider hosts than the value is bound to (trillion-rust src/secrets/secret-routes.json).
 //   4. A session is kept only when the site's own get-session answers the proof account's address for it. An account signs in
 //      once, at its origin; each of its same_sign_in_at origins (served by the same sign-in) gets that session's cookies for its
 //      own host, kept only when that origin's get-session also answers the proof account's address. No second code is asked.
 //
 // SHAPE
-//   askForSignInCodes({ origins? }, host) -> { asked_at, origins: [{ origin, sent, status }] }
-//   keepSignInCodes({ asked_at, origins? }, host) -> { kept: [origin], missing: [{ origin, reason }] }
-//   signInWithKeptCodes({}, host) -> { origins: [{ origin, signed_in, reason?, cookies?: [{ name, expires_at }], expires_at? }] }
-import { readFileSync } from 'node:fs';
+//   (accounts: [{ origin, email, same_sign_in_at?, renew_when_days_left? }], the proof accounts the run works on)
+//   askForSignInCodes({ accounts, origins? }, host) -> { asked_at, origins: [{ origin, sent, status }] }
+//   keepSignInCodes({ accounts, asked_at, origins? }, host) -> { kept: [origin], missing: [{ origin, reason }] }
+//   signInWithKeptCodes({ accounts }, host) -> { origins: [{ origin, signed_in, reason?, cookies?: [{ name, expires_at }], expires_at? }] }
 import { latestSignInCode, readAgentMailKey, signInWithEmailCode } from './email-code.mjs';
-import { originsOf, readHeldSessions, readMounted } from './held-session.mjs';
+import { originsOf, proofAccounts, readHeldSessions, readMounted } from './held-session.mjs';
 import { openRecordsDoor } from '../records-door/read-data/records-door.mjs';
 
-export const PROOF = JSON.parse(readFileSync(new URL('./proof-accounts.json', import.meta.url), 'utf8'));
+// The vault names the mint writes (both must already exist and be bound to the hosts of every given origin: a run never creates
+// a name or widens its hosts). The rows that run the three steps mount these same names.
+export const PROOF = Object.freeze({ code_value: 'proof-sign-in-code', session_value: 'proof-sessions' });
 
 const CODE_DESCRIPTOR = 4;
 const SESSION_DESCRIPTOR = 5;
@@ -41,20 +44,20 @@ function refuse(code, message) {
   return Object.assign(new Error(message), { code });
 }
 
-// The accounts a run works on: all of them, or the accounts of the origins asked for, each of which must be an origin
-// proof-accounts.json names (an account's sign-in origin or one of its same_sign_in_at); an account is worked on once.
-export function accountsOf(origins, accounts = PROOF.accounts) {
+// The accounts a run works on: all the given ones, or the accounts of the origins asked for, each of which must be an origin a
+// given account names (its sign-in origin or one of its same_sign_in_at); an account is worked on once.
+export function accountsOf(origins, accounts) {
   if (origins === undefined) return accounts;
   if (!Array.isArray(origins) || origins.length === 0) throw refuse('refused', 'origins is a list of the proof accounts\' origins.');
   return [...new Set(origins.map(origin => {
     const account = accounts.find(one => originsOf(one).includes(origin));
-    if (!account) throw refuse('refused', `${origin} has no proof account in proof-accounts.json.`);
+    if (!account) throw refuse('refused', `${origin} is not an origin of a given proof account.`);
     return account;
   }))];
 }
 
-// The hosts every put names: those of every origin of all the accounts, the same hosts the values are bound to.
-export const hostsOf = (accounts = PROOF.accounts) => [...new Set(accounts.flatMap(originsOf).map(origin => new URL(origin).hostname))].sort();
+// The hosts every put names: those of every origin of all the given accounts, the same hosts the values are bound to.
+export const hostsOf = accounts => [...new Set(accounts.flatMap(originsOf).map(origin => new URL(origin).hostname))].sort();
 
 // The proof account's own session at one origin: its cookies, sent to that origin's get-session, must name the proof account.
 async function sessionOwnerIs(origin, cookies, email, fetchImpl) {
@@ -71,8 +74,8 @@ const answerOf = (origin, cookies) => {
 const endOf = cookie => (Number.isFinite(cookie.expires) && cookie.expires > 0 ? new Date(cookie.expires * 1000).toISOString() : null);
 
 /** Step 1: each site sends its proof account a sign-in code. Holds no key. */
-export async function askForSignInCodes(input = {}, host, { fetchImpl = fetch, now = Date.now, accounts = PROOF.accounts } = {}) {
-  const chosen = accountsOf(input.origins, accounts);
+export async function askForSignInCodes(input = {}, host, { fetchImpl = fetch, now = Date.now } = {}) {
+  const chosen = accountsOf(input.origins, proofAccounts(input.accounts));
   const askedAt = now();
   const origins = [];
   for (const { origin, email } of chosen) {
@@ -89,7 +92,8 @@ export async function askForSignInCodes(input = {}, host, { fetchImpl = fetch, n
 
 /** Step 2: the codes, read from the proof inboxes, put in the vault as the code value. Holds the AgentMail key on fd 4. */
 export async function keepSignInCodes(input = {}, host, deps = {}) {
-  const { readKey = readAgentMailKey, door = openRecordsDoor(), accounts = PROOF.accounts, latest = latestSignInCode } = deps;
+  const { readKey = readAgentMailKey, door = openRecordsDoor(), latest = latestSignInCode } = deps;
+  const accounts = proofAccounts(input.accounts);
   if (!Number.isFinite(input.asked_at)) throw refuse('refused', 'asked_at is the epoch milliseconds step 1 answered.');
   const chosen = accountsOf(input.origins, accounts);
   const apiKey = await readKey();
@@ -115,7 +119,8 @@ export async function keepSignInCodes(input = {}, host, deps = {}) {
 /** Step 3: each kept code exchanged for its session, checked, and the sessions put in the vault. Holds the code value on fd 4
  *  and the sessions on fd 5. */
 export async function signInWithKeptCodes(input = {}, host, deps = {}) {
-  const { fetchImpl = fetch, door = openRecordsDoor(), accounts = PROOF.accounts, now = Date.now } = deps;
+  const { fetchImpl = fetch, door = openRecordsDoor(), now = Date.now } = deps;
+  const accounts = proofAccounts(input.accounts);
   const { readCodes = () => readMounted(CODE_DESCRIPTOR), readSessions = () => readHeldSessions({ fd: SESSION_DESCRIPTOR }) } = deps;
   let codes;
   try { codes = JSON.parse((await readCodes()) ?? ''); } catch { throw refuse('no_codes', `No sign-in codes are mounted on descriptor ${CODE_DESCRIPTOR} (${PROOF.code_value}).`); }

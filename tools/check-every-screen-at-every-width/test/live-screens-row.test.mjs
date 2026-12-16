@@ -71,10 +71,14 @@ test('the expiry row mounts the proof session, reaches nothing, and runs heldSes
   assert.equal(expiry.invoke.run[3], 'heldSessionExpiries');
 });
 
-test('every row that packs held-session.mjs packs the proof-accounts.json it reads', () => {
+test('no row packs a list of proof accounts, and every proof-account row takes the accounts in its input', () => {
+  const ids = ['tool:read-when-the-proof-session-ends', 'tool:ask-the-proof-accounts-for-sign-in-codes', 'tool:keep-the-proof-accounts-sign-in-codes', 'tool:sign-the-proof-accounts-in-with-their-kept-codes'];
   for (const payload of rows.records.map(record => record.payload)) {
-    const paths = payload.invoke.files.package_files.find(files => files.package === 'check-every-screen-at-every-width')?.paths ?? [];
-    if (paths.includes('held-session.mjs')) assert.ok(paths.includes('proof-accounts.json'), payload.id);
+    const paths = payload.invoke.files.package_files.flatMap(files => files.paths ?? []);
+    assert.ok(!paths.some(path => /proof-accounts/.test(path)), payload.id);
+    if (!ids.includes(payload.id)) continue;
+    assert.ok(payload.input_schema.required.includes('accounts'), payload.id);
+    assert.deepEqual(payload.input_schema.properties.accounts.items.required, ['origin', 'email'], payload.id);
   }
 });
 

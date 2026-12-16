@@ -891,7 +891,6 @@
                   "check-given-pages.mjs",
                   "check-live-screens.mjs",
                   "held-session.mjs",
-                  "proof-accounts.json",
                   "check-screens.mjs",
                   "in-page.mjs",
                   "views.json",
@@ -1437,7 +1436,6 @@
                   "check-given-pages.mjs",
                   "check-live-screens.mjs",
                   "held-session.mjs",
-                  "proof-accounts.json",
                   "check-screens.mjs",
                   "in-page.mjs",
                   "views.json",
@@ -1616,12 +1614,35 @@
         },
         "label": "Read when the proof account's sign-in ends",
         "job": "Say, for each site the proof account is signed in to, when its sign-in ends and how many days are left, so it is minted again before the signed-in live check stops working",
-        "description": "Reads the vault's proof-sessions (JSON keyed by origin, mounted on descriptor 4) and answers, for each origin, when its sign-in ends: expires_at (ISO, UTC), the latest end of its cookies (the session cookie outlives the short cache cookies the server issues again), and days_left (one decimal), with each cookie's name and its own expires_at; a cookie with no end counts as none (null). It also answers renew: true when an account of proof-accounts.json has no session, or one that ends within its renew_when_days_left (the refresh workflow mints again only then). It answers names and times only: no cookie value is ever in the answer. The refresh workflow reads it daily and mints the session again before it ends.",
+        "description": "Reads the vault's proof-sessions (JSON keyed by origin, mounted on descriptor 4) and answers, for each origin, when its sign-in ends: expires_at (ISO, UTC), the latest end of its cookies (the session cookie outlives the short cache cookies the server issues again), and days_left (one decimal), with each cookie's name and its own expires_at; a cookie with no end counts as none (null). It also answers renew: true when any origin of an account given in accounts (its origin and same_sign_in_at) has no session, or one that ends within the account's renew_when_days_left (2 when it names none; the refresh workflow mints again only then). With no accounts it refuses (no_accounts). It answers names and times only: no cookie value is ever in the answer. The refresh workflow reads it daily and mints the session again before it ends.",
         "read_only": true,
         "input_schema": {
           "type": "object",
           "additionalProperties": false,
-          "properties": {}
+          "required": [
+            "accounts"
+          ],
+          "properties": {
+            "accounts": {
+              "type": "array",
+              "minItems": 1,
+              "description": "The proof accounts: each its sign-in origin, its test address, the other origins served by the same sign-in, and how many days before its end a session is minted again. The owner's workflow reads them from its proof_account rows; a person with no database names them here.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "origin",
+                  "email"
+                ],
+                "properties": {
+                  "origin": { "type": "string", "pattern": "^https://" },
+                  "email": { "type": "string" },
+                  "same_sign_in_at": { "type": "array", "items": { "type": "string", "pattern": "^https://" } },
+                  "renew_when_days_left": { "type": "number", "minimum": 0 }
+                }
+              }
+            }
+          }
         },
         "output_schema": {
           "type": "object",
@@ -1685,8 +1706,7 @@
               {
                 "package": "check-every-screen-at-every-width",
                 "paths": [
-                  "held-session.mjs",
-                  "proof-accounts.json"
+                  "held-session.mjs"
                 ],
                 "at": "/opt/check-every-screen-at-every-width"
               },
@@ -1742,10 +1762,13 @@
         },
         "label": "Ask each site to send its proof account a sign-in code",
         "job": "Ask each site the signed-in live check uses to email its proof account a one-time sign-in code, so the proof session can be minted again",
-        "description": "Step 1 of workflow:keep-the-proof-sessions-signed-in. For each proof account of proof-accounts.json (DATA: an origin and a test address whose mail reaches an AgentMail proof inbox), posts the site's better-auth send-verification-otp for that address. It holds no key and asks only for the addresses proof-accounts.json names. Answers asked_at (epoch ms, for step 2) and each origin's sent and status; refuses when no site sent a code.",
+        "description": "Step 1 of workflow:keep-the-proof-sessions-signed-in. For each proof account given in accounts (an origin and a test address whose mail reaches an AgentMail proof inbox; the owner's workflow reads them from its proof_account rows, a person with no database names them), posts the site's better-auth send-verification-otp for that address. It holds no key and asks only for the addresses the given accounts name; with no accounts it refuses (no_accounts). Answers asked_at (epoch ms, for step 2) and each origin's sent and status; refuses when no site sent a code.",
         "input_schema": {
           "type": "object",
           "additionalProperties": false,
+          "required": [
+            "accounts"
+          ],
           "properties": {
             "origins": {
               "type": "array",
@@ -1754,7 +1777,26 @@
                 "pattern": "^https://"
               },
               "minItems": 1,
-              "description": "The proof accounts' origins to work on; all of proof-accounts.json when left out"
+              "description": "The proof accounts' origins to work on; all the given accounts when left out"
+            },
+            "accounts": {
+              "type": "array",
+              "minItems": 1,
+              "description": "The proof accounts: each its sign-in origin, its test address, the other origins served by the same sign-in, and how many days before its end a session is minted again. The owner's workflow reads them from its proof_account rows; a person with no database names them here.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "origin",
+                  "email"
+                ],
+                "properties": {
+                  "origin": { "type": "string", "pattern": "^https://" },
+                  "email": { "type": "string" },
+                  "same_sign_in_at": { "type": "array", "items": { "type": "string", "pattern": "^https://" } },
+                  "renew_when_days_left": { "type": "number", "minimum": 0 }
+                }
+              }
             }
           }
         },
@@ -1812,7 +1854,6 @@
                 "package": "check-every-screen-at-every-width",
                 "paths": [
                   "proof-session-mint.mjs",
-                  "proof-accounts.json",
                   "email-code.mjs",
                   "held-session.mjs"
                 ],
@@ -1882,6 +1923,7 @@
           "type": "object",
           "additionalProperties": false,
           "required": [
+            "accounts",
             "asked_at"
           ],
           "properties": {
@@ -1895,7 +1937,26 @@
                 "pattern": "^https://"
               },
               "minItems": 1,
-              "description": "The proof accounts' origins to work on; all of proof-accounts.json when left out"
+              "description": "The proof accounts' origins to work on; all the given accounts when left out"
+            },
+            "accounts": {
+              "type": "array",
+              "minItems": 1,
+              "description": "The proof accounts: each its sign-in origin, its test address, the other origins served by the same sign-in, and how many days before its end a session is minted again. The owner's workflow reads them from its proof_account rows; a person with no database names them here.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "origin",
+                  "email"
+                ],
+                "properties": {
+                  "origin": { "type": "string", "pattern": "^https://" },
+                  "email": { "type": "string" },
+                  "same_sign_in_at": { "type": "array", "items": { "type": "string", "pattern": "^https://" } },
+                  "renew_when_days_left": { "type": "number", "minimum": 0 }
+                }
+              }
             }
           }
         },
@@ -1950,7 +2011,6 @@
                 "package": "check-every-screen-at-every-width",
                 "paths": [
                   "proof-session-mint.mjs",
-                  "proof-accounts.json",
                   "email-code.mjs",
                   "held-session.mjs"
                 ],
@@ -2036,7 +2096,30 @@
         "input_schema": {
           "type": "object",
           "additionalProperties": false,
-          "properties": {}
+          "required": [
+            "accounts"
+          ],
+          "properties": {
+            "accounts": {
+              "type": "array",
+              "minItems": 1,
+              "description": "The proof accounts: each its sign-in origin, its test address, the other origins served by the same sign-in, and how many days before its end a session is minted again. The owner's workflow reads them from its proof_account rows; a person with no database names them here.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "origin",
+                  "email"
+                ],
+                "properties": {
+                  "origin": { "type": "string", "pattern": "^https://" },
+                  "email": { "type": "string" },
+                  "same_sign_in_at": { "type": "array", "items": { "type": "string", "pattern": "^https://" } },
+                  "renew_when_days_left": { "type": "number", "minimum": 0 }
+                }
+              }
+            }
+          }
         },
         "output_schema": {
           "type": "object",
@@ -2094,7 +2177,6 @@
                 "package": "check-every-screen-at-every-width",
                 "paths": [
                   "proof-session-mint.mjs",
-                  "proof-accounts.json",
                   "email-code.mjs",
                   "held-session.mjs"
                 ],
