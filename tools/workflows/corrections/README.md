@@ -632,3 +632,11 @@ page in Arc with it), so no source held it. The record is that change as reviewe
 the field and its corrected hash is the stored step, so applying it to the row as it is now changes nothing (read back:
 `changed: false`) and applying it to a row rendered without the field adds it. Test:
 `test/a-screen-job-may-name-the-address-to-open.test.mjs`.
+
+`question-grant-id-is-never-null.json` (Dec 16 2026): `covered-check` of `workflow:answer-a-question-before-it-reaches-the-person` wrote
+the grant that covered a question with the id `'grant:auto-setting:' || md5(run_key || purpose)`. A caller that gave no `run_key`
+(every caller so far) made that id NULL, so the insert failed on the not-null id after the person's own approval setting had already
+covered the question (run 1797411594-97766170765000). The grant is now keyed by the run when one is given (the key it always had) and
+otherwise by the person, the scope and the purpose, so one covered question is one grant however many times it is asked, and
+`recorded_by` names the run or `no-run-key` instead of NULL. A question that reaches the person writes no grant, as before. Proved by
+`test/question-grant-id-is-never-null.test.mjs` (on PGlite); apply with `checks/requests/question-grant-id-is-never-null-20261216.request.json`.

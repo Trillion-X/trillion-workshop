@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "recipe": "workflow:answer-a-question-before-it-reaches-the-person",
+  "source_key": "question-grant-id-is-never-null",
+  "why": "covered-check wrote its use_grants row with the id 'grant:auto-setting:' || md5(run_key || purpose), and a caller that gave no run_key (every caller so far) made that id NULL, so the insert failed on the id's not-null constraint and the whole question run failed after the owner's own approval setting had already covered it (run 1797411594-97766170765000, Dec 16 2026, ask who may add a proof account to the review player access list). The grant is now keyed by the run when the caller gives one (the key it always had) and otherwise by the person, the scope and the purpose, so one covered question is one grant however many times it is asked, and recorded_by names the run or 'no-run-key' instead of NULL. A question whose verdict is not covered writes no grant, as before.",
+  "steps": [
+    {
+      "step": "covered-check",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "sql"
+          ],
+          "text_before": "'grant:auto-setting:' || md5(run_key || purpose)",
+          "text_after": "'grant:auto-setting:' || md5(coalesce(run_key || purpose, concat_ws('|', subject, scope, purpose)))"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "sql"
+          ],
+          "text_before": "'run:' || run_key",
+          "text_after": "'run:' || coalesce(run_key, 'no-run-key')"
+        }
+      ],
+      "original_step_sha256": "ec7faa38b9b69e15b30160502d66b56d3bd3a1808c3fd71c1bb7a505578c67ed",
+      "corrected_step_sha256": "006eb9902c965d41c1c0a6cb5e625bdaf3944c6c063c7f61b1e859f5a23dacfa"
+    }
+  ]
+}

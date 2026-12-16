@@ -1,0 +1,15 @@
+{
+  "task_id": "record:calendar-task:step-wf-1797431647-68515755591000-workflow_do-a-job-no-workflow-fits-yet:do-it",
+  "taken_at": "2026-12-16T14:45:07.043Z",
+  "by": "ai:claude-code-c6704b72dca9-on-mac",
+  "claim_key": "question-grant-id-20261216-take:take:record:calendar-task:step-wf-1797431647-68515755591000-workflow_do-a-job-no-workflow-fits-yet:do-it",
+  "correction_name": "question-grant-id-is-never-null",
+  "rule_sha256": "5e8b3860a74f74cb8d91f609f1837103ab1b1e2fd447671ca6cf99dd63812f69",
+  "step_hashes": [
+    {
+      "step": "covered-check",
+      "original": "ec7faa38b9b69e15b30160502d66b56d3bd3a1808c3fd71c1bb7a505578c67ed",
+      "corrected": "006eb9902c965d41c1c0a6cb5e625bdaf3944c6c063c7f61b1e859f5a23dacfa"
+    }
+  ]
+}
