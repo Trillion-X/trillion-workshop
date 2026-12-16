@@ -35,6 +35,7 @@
     "tool:walk-through-an-app-like-its-users": "Entry walk-through-an-app.mjs:20 passes `context` (or a homonym) through, reads no records kind: checked by hand on origin/main.",
     "tool:rehearse-a-billing-page-in-stripe-test-mode": "Entry rehearseABillingPageInTestMode take-payments.mjs:257 passes `context` (or a homonym) through, reads no records kind: checked by hand.",
     "tool:read-stripe-promotion-codes": "Entry readStripePromotionCodes take-payments.mjs:269 passes `context` (or a homonym) through, reads no records kind: checked by hand.",
-    "tool:read-stripe-promotion-codes-in-test-mode": "Entry readStripePromotionCodesInTestMode take-payments.mjs:271 passes `context` (or a homonym) through, reads no records kind: checked by hand."
+    "tool:read-stripe-promotion-codes-in-test-mode": "Entry readStripePromotionCodesInTestMode take-payments.mjs:271 passes `context` (or a homonym) through, reads no records kind: checked by hand.",
+    "tool:read-a-button-press": "Entry run-a-function.mjs's top level names `door` only in its comment (line 5, 'no records door'); readAButtonPress (turn-a-button-press-like-ask-my-ai/src/read-a-press.mjs) reads its press against src/queued-work.json and calls no door: checked by hand."
   }
 }

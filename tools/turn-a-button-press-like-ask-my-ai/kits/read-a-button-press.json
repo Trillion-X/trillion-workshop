@@ -1,0 +1,42 @@
+{
+  "drafted_from": "tool:read-a-button-press's own row (its words, input schema, sample run and steps) and what its sample run answered here; read it before relying on it",
+  "start_here": "Read the press of Ask my AI to fix this post on my post post_42. It runs tool:read-a-button-press and answers {\"asked_id\":\"asked:fc0a47c502762141eb889929\",\"job\":\"The person pressed \\\"Ask my AI to fix this post\\\" on post post_42 in their Posts screen, which is not ready for every place it is going. Read what is missing with check_post, then fix each place with draft_post (caption_by_platform for words too long, settings_by_platform for a setting such as a title, media for a file a place does not take, media_facts for a video's length or size you know). Check again until every place is ready, show the person the changes, and finish_work with what you changed. Approve and publish nothing yourself.\",\"said\":\"Fix a post so it is ready everywhere it is going\",\"job_id\":\"fix-post\",\"label\":\"Ask my AI to fix this post\",\"context\":{\"post_id\":\"post_42\"}}",
+  "lists": [],
+  "no_lists_because": "It names no list of yours: it reads the press it is given against the job rows that come with it and answers the job in words; it keeps nothing.",
+  "workflows": [
+    "workflow:hand-a-button-press-to-my-ai"
+  ],
+  "tools": [
+    "tool:read-a-button-press"
+  ],
+  "instructions": [
+    "Say to your AI: \"Read this button press into the job it asks\", and give it job_id, context and press_key.",
+    "2. The AI calls do_one_thing_in_my_account at @tools with method tools:run, tool tool:read-a-button-press and its input (the worked example shows one).",
+    "3. Read what comes back: the job in words for the AI, the same work in the person's words (said), and the press's identity (asked_id)."
+  ],
+  "worked_examples": [
+    {
+      "title": "Read a button press: Ask my AI to fix this post",
+      "ask": "Read one button press from a page and give back the job its row asks the person's AI to do, in words, with the press's identity",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:read-a-button-press",
+            "input": {
+              "job_id": "fix-post",
+              "context": {
+                "post_id": "post_42"
+              },
+              "press_key": "sample-press-1"
+            }
+          }
+        }
+      },
+      "given": "The input {\"job_id\":\"fix-post\",\"context\":{\"post_id\":\"post_42\"},\"press_key\":\"sample-press-1\"}.",
+      "hands_back": "It answered {\"asked_id\":\"asked:fc0a47c502762141eb889929\",\"job\":\"The person pressed \\\"Ask my AI to fix this post\\\" on post post_42 in their Posts screen, which is not ready for every place it is going. Read what is missing with check_post, then fix each place with draft_post (caption_by_platform for words too long, settings_by_platform for a setting such as a title, media for a file a place does not take, media_facts for a video's length or size you know). Check again until every place is ready, show the person the changes, and finish_work with what you changed. Approve and publish nothing yourself.\",\"said\":\"Fix a post so it is ready everywhere it is going\",\"job_id\":\"fix-post\",\"label\":\"Ask my AI to fix this post\",\"context\":{\"post_id\":\"post_42\"}}"
+    }
+  ]
+}

@@ -3036,6 +3036,32 @@
                 "why": "that makes still pictures from words; this makes a video whose body follows a source video's measured pose"
             }
         ]
+    },
+    {
+        "capability": "turn a button press on a page into the job its row asks the person's own AI to do, start the run that hands it to their AI, and read the AI's answer back into the page",
+        "owner": [
+            "tools/turn-a-button-press-like-ask-my-ai/"
+        ],
+        "entry": "tools/turn-a-button-press-like-ask-my-ai/what-this-tool-does-and-how-to-run-it.json",
+        "evidence": "tools/turn-a-button-press-like-ask-my-ai/src/queued-work.mjs readPress reads a press against its job row of src/queued-work.json; show/workspace/queue-job.ts sends every press, show/workspace/ask-my-ai.ts reads the answer back",
+        "distinct_from": [
+            {
+                "job": "keep the tasks people, AIs and workflows hand each other as records in my account, so exactly one of a task's takers takes it, and record who finished, failed, gave back or withdrew it",
+                "why": "tools/plan-tasks-and-todo-lists keeps and moves the task; this turns a page press into the job words and starts the run whose step becomes that task"
+            },
+            {
+                "job": "take in whatever a person writes elsewhere, a note, voice memo, email or notes page, keep the words and let every connected AI read them",
+                "why": "tools/bring-in-what-i-write-elsewhere takes words written outside the page; this takes a press of a button the page draws, with its job named by a row"
+            },
+            {
+                "job": "choose where shares from the phone, browser and Android go, which AI action each site starts, and look back at what was shared before",
+                "why": "that routes things shared from outside apps; this handles a button pressed inside a page, named by a job row"
+            },
+            {
+                "job": "gather words from people into an ordinary list: ask each person once for a case after their own positive word, keep what they say with the consent they gave, approve it exactly as reviewed, and read back only the words that may be shown on a page",
+                "why": "that gathers other people's words with consent; this asks the person's own AI to do a job and reads its answer back"
+            }
+        ]
     }
   ]
 }
