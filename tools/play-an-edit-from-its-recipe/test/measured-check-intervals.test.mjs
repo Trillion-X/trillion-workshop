@@ -8,6 +8,7 @@ import vm from 'node:vm';
 import { PGlite } from '@electric-sql/pglite';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { passChecker, progressOf, startPlayer } from '../do-work/play-an-edit.mjs';
+import { prepared } from './prepared.mjs';
 
 const identity = letter => '1f:' + letter.repeat(64);
 const first = identity('a'), second = identity('b'), foreign = identity('c');
@@ -93,8 +94,8 @@ async function fixture({ strict = true } = {}) {
     readHead: ({ piece, ref }) => ({ thing: 'project_folder:' + piece, ref, head: first, generation: 1,
       parent: null, parentEditIdentity: null, files: {}, editIdentity: makeHashCodeHexFromBytes(Buffer.from(edit)) }),
     readSmall: () => Buffer.from(edit), startStream: async () => ({ address: value => value, stop() {} }),
-    previewSegments: async () => { f.previews++; const out = join(cache, 'preview.mp4'); writeFileSync(out, 'fixture');
-      return { out, segments: 1, segments_reused: 1, rendered: [], flat_reused: true, bytes: 7, mbps: 0.1 }; },
+    preparePreview: prepared(async () => { f.previews++; const out = join(cache, 'preview.mp4'); writeFileSync(out, 'fixture');
+      return { out, segments: 1, segments_reused: 1, rendered: [], flat_reused: true, bytes: 7, mbps: 0.1 }; }),
     listen: () => ({ stop() {} }), ask,
   });
   f.headers = strict ? { Authorization: f.token('fixture-team') } : {};

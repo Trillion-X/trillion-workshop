@@ -9,6 +9,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { ALL_VERSION_RUNS_SQL, COMMENTS_OF_PIECE_SQL, FEEDBACK_OF_PIECE_SQL, FEEDBACK_SQL, PIECES_SQL, VERSION_SQL,
   clientAccessFor, feedbackRow, notePreviewOf, passChecker, sendFile, stagesOf, startPlayer } from '../do-work/play-an-edit.mjs';
+import { prepared } from './prepared.mjs';
 
 const identity = c => `1f:${c.repeat(64)}`;
 const binding = { client: 'client-a', database: 'client_a', team: 'team-a' };
@@ -41,10 +42,10 @@ async function fixture(clientAccess = binding, budgetBytes = null, overrides = {
     },
     readSmall: () => Buffer.from(edit),
     startStream: async () => ({ address: value => value, stop() {} }),
-    previewSegments: async () => {
+    preparePreview: prepared(async () => {
       const out = join(cache, 'preview.mp4'); writeFileSync(out, '0123456789');
       return { out, segments: 1, segments_reused: 1, rendered: [], flat_reused: true, bytes: 10, mbps: 0.1 };
-    },
+    }),
     ask: async (database, sql, params) => {
       calls.push({ database, sql, params });
       if (sql === VERSION_SQL && database === 'client_a' && params[0] === 'project_folder:p' && params[1] === identity('a')) {

@@ -7,6 +7,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import vm from 'node:vm';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { PIECES_SQL, VERSION_CHOICES_SQL, VERSION_SQL, startPlayer } from '../do-work/play-an-edit.mjs';
+import { prepared } from './prepared.mjs';
 
 const html = readFileSync(new URL('../do-work/player.html', import.meta.url), 'utf8');
 const script = html.split('<script type="module">')[1].split('</script>')[0]
@@ -62,6 +63,22 @@ class Media extends Control {
   async metadata() { this.readyState = 1; this.error = null; await this.fire('loadedmetadata'); }
 }
 
+// A preview plays through a MediaSource. The page's own versionPlayer runs; the browser's source, its buffers and the fragment
+// bytes (an avcC box naming H.264 High at level 3.0) are the synthetic parts. Events come on the microtask queue, because the
+// page's timers are the fixture's explicit ones.
+class SourceBuffer extends Control {
+  mode = 'sequence'; timestampOffset = 0;
+  appendBuffer() { queueMicrotask(() => this.fire('updateend')); }
+}
+class Source extends Control {
+  readyState = 'open';
+  constructor() { super(); queueMicrotask(() => this.fire('sourceopen')); }
+  addSourceBuffer() { return new SourceBuffer(); }
+  endOfStream() { this.readyState = 'ended'; }
+}
+const fragment = { ok: true, headers: new Map([['X-Starts-At', '0']]),
+  arrayBuffer: async () => new Uint8Array([0, 0, 0, 0, 0x61, 0x76, 0x63, 0x43, 1, 0x64, 0x00, 0x1e, 0, 0, 0, 0]).buffer };
+
 async function page({ final = false, readyState = 1, feedback = true, post = acknowledgment,
   screen = 'full', search = '?piece=forehand', homeRead = null, planRead = null, origin = null } = {}) {
   const controls = Object.fromEntries([...html.matchAll(/id="([^"]+)"/g)].map(([, id]) => [id, new Control()]));
@@ -82,14 +99,16 @@ async function page({ final = false, readyState = 1, feedback = true, post = ack
   const h = { ...controls, homeScreen: controls.home, home, root, form, send, media, reads, posts, timers, events };
   const pieces = [{ piece: 'forehand', name: 'Forehand', head: identity('a'), stage: final ? 'done' : 'working',
     ...(final ? { final: identity('f') } : {}) }];
-  const plan = { piece: 'project_folder:forehand', head: identity('a'), width: 1920, height: 1080, overlays: [], images: [] };
+  const plan = { piece: 'project_folder:forehand', head: identity('a'), width: 1920, height: 1080, overlays: [], images: [],
+    sound: true, pieces: [{ id: 'one', key: 'one-key', start: 0, seconds: 60 }] };
   const context = {
     document: { getElementById: id => controls[id], createElement: tag => {
       const element = tag === 'video' ? new Media(readyState) : new Control();
       element.tagName = tag.toUpperCase(); if (tag === 'video') media.push(element); return element;
     } },
     location: { search: screen === 'home' ? '' : search, href: screen === 'home' ? './' : search }, URLSearchParams,
-    window: {}, innerHeight: 900, crypto: { randomUUID: () => 'comment-' + (++uuid) },
+    window: { MediaSource: Source }, URL: { createObjectURL: () => 'blob:version' }, AbortController,
+    innerHeight: 900, crypto: { randomUUID: () => 'comment-' + (++uuid) },
     addEventListener: root.addEventListener.bind(root),
     EventSource: class extends Control { constructor() { super(); events.push(this); } },
     IntersectionObserver: class { observe() {} unobserve() {} },
@@ -98,6 +117,7 @@ async function page({ final = false, readyState = 1, feedback = true, post = ack
     clearTimeout: id => timers.delete(id),
     fetch: async (url, options) => {
       reads.push(url);
+      if (/^(piece|sound)\.mp4\?/.test(url)) return fragment;
       if (origin) return fetch(new URL(url, origin), options);
       if (url === 'home.json') return homeRead ? homeRead(++homeCount, pieces) : { ok: true, json: async () => ({ pieces }) };
       if (url.startsWith('plan.json?')) return planRead ? planRead(++planCount, plan) : { ok: true, json: async () => plan };
@@ -142,11 +162,11 @@ async function withVersionServer({ ref = 'main', final = false }, work) {
       },
       readSmall: () => Buffer.from(edit),
       startStream: async () => ({ address: id => id, stop() {} }),
-      previewSegments: async ({ cache }) => {
+      preparePreview: async args => ({ ...await prepared(async ({ cache }) => {
         const out = join(cache, 'fixture.mp4');
         writeFileSync(out, 'fixture');
         return { out, segments: 1, segments_reused: 1, rendered: [], flat_reused: true, bytes: 7, mbps: 0.1 };
-      },
+      })(args), seconds: 1, pieces: [{ id: 'one', key: 'one-key', start: 0, seconds: 1 }] }),
       ask: async (database, sql, params) => {
         assert.equal(database, 'fixture');
         if (sql === PIECES_SQL) return [{ piece: 'forehand', title: 'Forehand', head: identity('a'),
@@ -325,7 +345,9 @@ test('metadata arriving after the deadline can finish on retry without another m
 
 test('preview metadata uses the same explicit retry and never requests a newer head', async () => {
   const h = await page({ readyState: 0 }), main = h.media[0], source = main.src;
-  assert.match(source, new RegExp(encodeURIComponent(identity('a'))));
+  assert.equal(source, 'blob:version');
+  assert.deepEqual(h.reads.filter(url => /^(piece|sound)\.mp4\?/.test(url)).map(url => new URLSearchParams(url.split('?')[1]).get('head')),
+    [identity('a'), identity('a')], 'the picture and the sound are of the head the plan named');
   main.error = { message: 'preview temporarily unavailable' }; await main.fire('error'); await settle();
   assert.equal(h['retry-player'].hidden, false);
   await h['retry-player'].fire('click'); await settle();

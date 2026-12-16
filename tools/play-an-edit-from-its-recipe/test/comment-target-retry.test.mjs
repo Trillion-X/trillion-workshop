@@ -50,7 +50,7 @@ async function page(post = null, on = true) {
   h.beforeNavigate = comments?.beforeNavigate;
   h.follow = read => {
     h.commits = [];
-    const following = context.followHeads({ main: h.main, head: h.version, read, preview: head => 'preview:' + head,
+    const following = context.followHeads({ main: h.main, head: h.version, read, play: async (plan, now, swapping) => { swapping(); h.main.src = 'preview:' + plan.head; },
       commit: plan => { h.commits.push(plan.head); h.version = plan.head; }, availability: () => comments?.refresh(), landed() {} });
     h.versionRead = following.version;
     return following;

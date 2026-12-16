@@ -10,6 +10,7 @@ import { readMadeFrom } from '../../content-identity/read-data/made-from.mjs';
 import { CHECKS_SQL, cacheOfPiece, checkState, stagesOf, STATUS_OF, newestPreviewOf, stillFilterOf, stillOfVersion, keptPreviewOf, progressOf, runIdOf, sourceMessagesOf, timeOfUuid7, labelOfPiece, nameOfPiece, notePreviewOf, openVersion, piecesOfRows, previewOfVersion, startPlayer, readLabel } from '../do-work/play-an-edit.mjs';
 import { EDIT_PATH, readHead } from '../do-work/head.mjs';
 import { startStream } from '../do-work/files-road.mjs';
+import { prepared } from './prepared.mjs';
 
 const identityOf = text => makeHashCodeHexFromBytes(Buffer.from(text));
 const editA = JSON.stringify({ encode: { width: 1080, height: 1920, fps: '30/1' }, spine: { segments: [{ id: 'one', kind: 'clip', source: 'a.mp4', in: 0, out: 1, frames: 30 }, { id: 'two', kind: 'clip', source: 'b.mp4', in: 0, out: 1, frames: 30 }] } });
@@ -54,7 +55,7 @@ test('a version handed in as a cut has its preview made from the cache and answe
     readHead: ({ ref }) => { asked.push(ref); return { thing: 'project_folder:p', ref, head: hex('b'), generation: 2, parent: hex('a'), parentEditIdentity: identityOf(editA), files: {}, editIdentity: identityOf(editB) }; },
     readSmall: identity => Buffer.from(identity === identityOf(editA) ? editA : editB),
     startStream: async () => ({ address: identity => identity, stop() { stopped.push(true); } }),
-    previewSegments: async () => { const file = join(cache, 'joined.mp4'); writeFileSync(file, 'the preview'); return { out: file, segments: 2, segments_reused: 1, rendered: [{ id: 'two' }], flat_reused: false, bytes: 11, mbps: 0.1, files_used: [file] }; },
+    preparePreview: prepared(async () => { const file = join(cache, 'joined.mp4'); writeFileSync(file, 'the preview'); return { out: file, segments: 2, segments_reused: 1, rendered: [{ id: 'two' }], flat_reused: false, bytes: 11, mbps: 0.1, files_used: [file] }; }),
   };
   const made = await previewOfVersion({ database: 'd', piece: 'p', ref: hex('b'), cache }, reads);
   assert.deepEqual(asked, [hex('b')]);
@@ -123,7 +124,7 @@ test('a saved caption recipe serves its layer, drawn with the version\'s clip ge
     readSmall: identity => Buffer.from(saved.get(identity)),
     readSmallFromStream: identity => Buffer.from(saved.get(identity)),
     startStream: async () => ({ address: identity => identity, stop() {} }),
-    previewSegments: async () => ({ segments: 2, segments_reused: 2, rendered: [], flat_reused: true }),
+    preparePreview: prepared(async () => ({ segments: 2, segments_reused: 2, rendered: [], flat_reused: true })),
     // head e is the same caption recipe as head c over a cut framed another way
     geometryOfEdit: (_edit, _resolve, out) => (out.includes(hex('e').replace(':', '-')) ? filled : bars),
     drawCaption: async ({ spec, out }) => {
@@ -162,12 +163,12 @@ test('the player follows a moved head: POST /head swaps it, the page is told ove
     readHead: ({ ref }) => ({ thing: 'project_folder:p', ref, files: {}, ...(versions.get(ref.startsWith('1f:') ? ref : current.head)) }),
     readSmall: identity => Buffer.from(texts.get(identity)),
     startStream: async () => ({ address: identity => `http://127.0.0.1:1/x/${identity}`, stop() {} }),
-    previewSegments: async ({ editFile }) => {
+    preparePreview: prepared(async ({ editFile }) => {
       const file = join(cache, `${made.length}.mp4`);
       writeFileSync(file, 'preview');
       made.push(readFileSync(editFile, 'utf8').length);
       return { out: file, segments: 2, segments_reused: 1, rendered: [{ id: 'two' }], flat_reused: false, bytes: 7, mbps: 0.1 };
-    },
+    }),
   };
   const { server, url, state, follow } = await startPlayer({ database: 'd', piece: 'p', ref: 'main', cache }, reads);
   try {
@@ -210,7 +211,7 @@ test('a page names the ref it watches: each ref has its own head, and moving one
     },
     readSmall: identity => Buffer.from(identity === identityOf(editA) ? editA : editB),
     startStream: async () => ({ address: identity => identity, stop() {} }),
-    previewSegments: async () => { const file = join(cache, `${Math.random()}.mp4`); writeFileSync(file, 'x'); return { out: file, segments: 2, segments_reused: 2, rendered: [], flat_reused: true, bytes: 1, mbps: 0.1 }; },
+    preparePreview: prepared(async () => { const file = join(cache, `${Math.random()}.mp4`); writeFileSync(file, 'x'); return { out: file, segments: 2, segments_reused: 2, rendered: [], flat_reused: true, bytes: 1, mbps: 0.1 }; }),
   };
   const { server, url } = await startPlayer({ database: 'd', piece: 'p', ref: 'main', cache }, reads);
   try {
@@ -222,6 +223,40 @@ test('a page names the ref it watches: each ref has its own head, and moving one
     assert.deepEqual(moved, { moved: true, ref: 'try/x', head: hex('b') });
     assert.equal((await plan('try/x')).head, hex('b'));
     assert.equal((await plan()).head, hex('a'));
+  } finally { server.closeAllConnections(); server.close(); }
+});
+
+test('a page is told a head\'s pieces before any renders, and is served each piece of the line\'s own head with the time it starts at', { timeout: 60000 }, async () => {
+  const cache = mkdtempSync(join(tmpdir(), 'player-pieces-'));
+  const picture = join(cache, 'one.mp4');
+  execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=size=270x480:rate=30:duration=1', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', picture]);
+  const asked = [];
+  let finishes = 0;
+  const reads = {
+    readHead: ({ ref }) => ({ thing: 'project_folder:p', ref, head: hex('a'), generation: 1, parent: null, parentEditIdentity: null, files: {}, editIdentity: identityOf(editA) }),
+    readSmall: () => Buffer.from(editA),
+    startStream: async () => ({ address: identity => identity, stop() {} }),
+    preparePreview: async () => ({
+      seconds: 2, pieces: [{ id: 'one', key: 'k1', start: 0, seconds: 1 }, { id: 'two', key: 'k2', start: 1, seconds: 1 }], sound: null, used: [],
+      segment: async index => { asked.push(index); return picture; },
+      soundFile: async () => { throw new Error('no sound'); },
+      finish: async () => { finishes++; return { out: picture, segments: 2, segments_reused: 2, rendered: [], flat_reused: true, bytes: 1, mbps: 0.1 }; },
+    }),
+  };
+  const { server, url } = await startPlayer({ database: 'd', piece: 'p', ref: 'main', cache }, reads);
+  try {
+    const plan = await (await fetch(`${url}plan.json`)).json();
+    assert.deepEqual(plan.pieces, [{ key: 'k1', start: 0, seconds: 1 }, { key: 'k2', start: 1, seconds: 1 }]);
+    assert.equal(plan.sound, false);
+    const piece = await fetch(`${url}piece.mp4?head=${hex('a')}&key=k2`);
+    assert.equal(piece.status, 200);
+    assert.ok(Number(piece.headers.get('x-starts-at')) > 0, 'a B-frame picture is first shown after zero, and the page is told when');
+    assert.ok(Buffer.from(await piece.arrayBuffer()).includes(Buffer.from('moof')));
+    assert.deepEqual(asked, [1], 'only the piece asked for');
+    assert.equal((await fetch(`${url}piece.mp4?head=${hex('b')}&key=k2`)).status, 409, 'a head the line is not at');
+    assert.equal((await fetch(`${url}piece.mp4?head=${hex('a')}&key=nope`)).status, 404, 'a key that is not a piece of the head');
+    assert.equal((await fetch(`${url}sound.mp4?head=${hex('a')}`)).status, 404, 'a head with no sound');
+    assert.equal(finishes, 1, 'the flat file is made once');
   } finally { server.closeAllConnections(); server.close(); }
 });
 
@@ -239,7 +274,7 @@ test('the player hears a ref move from the database, swaps only that ref, and re
     },
     readSmall: identity => Buffer.from(identity === identityOf(editA) ? editA : editB),
     startStream: async () => ({ address: identity => identity, stop() {} }),
-    previewSegments: async () => { const file = join(cache, `${Math.random()}.mp4`); writeFileSync(file, 'x'); return { out: file, segments: 2, segments_reused: 2, rendered: [], flat_reused: true, bytes: 1, mbps: 0.1 }; },
+    preparePreview: prepared(async () => { const file = join(cache, `${Math.random()}.mp4`); writeFileSync(file, 'x'); return { out: file, segments: 2, segments_reused: 2, rendered: [], flat_reused: true, bytes: 1, mbps: 0.1 }; }),
     ask: async (database, sql, params) => { asked.push({ sql, params }); return /max\(position\)/.test(sql) ? [{ top: 10 }] : rows; },
     listen: handlers => { heard = handlers; return { stop() { heard.stopped = true; } }; },
   };
@@ -309,7 +344,7 @@ test('the page lists every line of the piece and the versions of the line it is 
     readHead: ({ ref }) => ({ thing: 'project_folder:p', ref, head: ref.startsWith('1f:') ? ref : hex('a'), generation: 1, parent: null, parentEditIdentity: null, files: {}, editIdentity: identityOf(editA) }),
     readSmall: () => Buffer.from(editA),
     startStream: async () => ({ address: identity => identity, stop() {} }),
-    previewSegments: async () => { const file = join(cache, `${Math.random()}.mp4`); writeFileSync(file, 'x'); return { out: file, segments: 2, segments_reused: 2, rendered: [], flat_reused: true, bytes: 1, mbps: 0.1 }; },
+    preparePreview: prepared(async () => { const file = join(cache, `${Math.random()}.mp4`); writeFileSync(file, 'x'); return { out: file, segments: 2, segments_reused: 2, rendered: [], flat_reused: true, bytes: 1, mbps: 0.1 }; }),
     listen: ({ onNotify }) => { notify = onNotify; return { stop() {} }; },
     ask: async (database, sql, params) => {
       if (/max\(position\)/.test(sql)) return [{ top: 5 }];
@@ -424,7 +459,7 @@ test('a new head is refused, and the reason read back, when the files pages play
     readHead: ({ ref }) => ({ thing: 'project_folder:p', ref, head: hex('a'), generation: 1, parent: null, parentEditIdentity: null, files: {}, editIdentity: identityOf(editA) }),
     readSmall: () => Buffer.from(editA),
     startStream: async () => ({ address: identity => identity, stop() {} }),
-    previewSegments: async () => { const file = join(cache, `${Math.random()}.mp4`); writeFileSync(file, Buffer.alloc(50, 1)); return { out: file, files_used: [file], segments: 2, segments_reused: 2, rendered: [], flat_reused: true, bytes: 50, mbps: 0.1 }; },
+    preparePreview: prepared(async () => { const file = join(cache, `${Math.random()}.mp4`); writeFileSync(file, Buffer.alloc(50, 1)); return { out: file, files_used: [file], segments: 2, segments_reused: 2, rendered: [], flat_reused: true, bytes: 50, mbps: 0.1 }; }),
   };
   // 20 bytes of budget, and the one open page plays a 50-byte file: nothing can be evicted to make room.
   const { server, url } = await startPlayer({ database: 'd', piece: 'p', ref: 'main', cache, budgetBytes: 20 }, reads);
@@ -458,7 +493,7 @@ test('the player opens one Files stream and names the recordings of each later h
     },
     readSmall: identity => Buffer.from(identity === identityOf(editA) ? editA : editB),
     startStream: async identities => { started.push(identities); return { address: identity => identity, admit: more => admitted.push(more), alive: () => true, stop() { stopped += 1; } }; },
-    previewSegments: async () => { const file = join(cache, `${Math.random()}.mp4`); writeFileSync(file, 'x'); return { out: file, segments: 2, segments_reused: 2, rendered: [], flat_reused: true, bytes: 1, mbps: 0.1 }; },
+    preparePreview: prepared(async () => { const file = join(cache, `${Math.random()}.mp4`); writeFileSync(file, 'x'); return { out: file, segments: 2, segments_reused: 2, rendered: [], flat_reused: true, bytes: 1, mbps: 0.1 }; }),
   };
   const { server, url } = await startPlayer({ database: 'd', piece: 'p', ref: 'main', cache }, reads);
   try {
@@ -482,7 +517,7 @@ test('the Export route starts the accept workflow for the piece and the version 
     readHead: ({ ref }) => ({ thing: 'project_folder:p', ref, head: hex('a'), generation: 1, parent: null, parentEditIdentity: null, files: {}, editIdentity: identityOf(editA) }),
     readSmall: () => Buffer.from(editA),
     startStream: async () => ({ address: identity => identity, stop() {} }),
-    previewSegments: async () => { const file = join(cache, `${Math.random()}.mp4`); writeFileSync(file, 'x'); return { out: file, segments: 2, segments_reused: 2, rendered: [], flat_reused: true, bytes: 1, mbps: 0.1 }; },
+    preparePreview: prepared(async () => { const file = join(cache, `${Math.random()}.mp4`); writeFileSync(file, 'x'); return { out: file, segments: 2, segments_reused: 2, rendered: [], flat_reused: true, bytes: 1, mbps: 0.1 }; }),
     ask: async (database, sql) => (/max\(position\)/.test(sql) ? [{ top: 0 }] : /from row_changes/.test(sql) ? [{ position: 1, ref: 'release/accepted/aaaaaaaa', source: 'ref:project_folder:p#release/accepted/aaaaaaaa' }] : /release\/accepted/.test(sql) ? stages : []),
     listen: handlers => { heard = handlers; return { stop() {} }; },
     exporter: {
@@ -577,7 +612,7 @@ test('one server shows every piece: the bare address is home, a named piece play
     },
     readSmall: () => Buffer.from(editA),
     startStream: async (identities, label) => ({ address: identity => identity, stop() {}, label }),
-    previewSegments: async ({ cache: folder }) => { loads.push(folder); const file = join(folder, `${loads.length}.mp4`); writeFileSync(file, 'x'); return { out: file, segments: 2, segments_reused: 2, rendered: [], flat_reused: true, bytes: 1, mbps: 0.1 }; },
+    preparePreview: prepared(async ({ cache: folder }) => { loads.push(folder); const file = join(folder, `${loads.length}.mp4`); writeFileSync(file, 'x'); return { out: file, segments: 2, segments_reused: 2, rendered: [], flat_reused: true, bytes: 1, mbps: 0.1 }; }),
     listen: ({ onNotify }) => { notify = onNotify; return { stop() {} }; },
     ask: async (database, sql) => {
       if (/max\(position\)/.test(sql)) return [{ top: 0 }];
@@ -622,7 +657,7 @@ test('a home tile plays only a preview already made for its head: it never rende
     readHead: ({ piece, ref }) => ({ thing: `project_folder:${piece}`, ref, head: hex(piece === 'p' ? 'a' : 'b'), generation: 1, parent: null, parentEditIdentity: null, files: {}, editIdentity: identityOf(editA) }),
     readSmall: () => Buffer.from(editA),
     startStream: async () => ({ address: identity => identity, stop() {} }),
-    previewSegments: async ({ cache: folder }) => { loads.push(folder); const file = join(folder, `flat-1f-${String(loads.length).repeat(64).slice(0, 64)}.mp4`); writeFileSync(file, 'picture'); return { out: file, segments: 1, segments_reused: 1, rendered: [], flat_reused: true, bytes: 7, mbps: 0.1 }; },
+    preparePreview: prepared(async ({ cache: folder }) => { loads.push(folder); const file = join(folder, `flat-1f-${String(loads.length).repeat(64).slice(0, 64)}.mp4`); writeFileSync(file, 'picture'); return { out: file, segments: 1, segments_reused: 1, rendered: [], flat_reused: true, bytes: 7, mbps: 0.1 }; }),
   };
   const { server, url } = await startPlayer({ database: 'd', piece: 'p', ref: 'main', cache }, reads);
   try {
@@ -667,7 +702,7 @@ test('a piece whose final is kept is done, and its final is relayed from the Fil
     readHead: ({ piece, ref }) => ({ thing: `project_folder:${piece}`, ref, head: hex('a'), generation: 1, parent: null, parentEditIdentity: null, files: {}, editIdentity: identityOf(editA) }),
     readSmall: () => Buffer.from(editA),
     startStream: async (identities, label) => { labels.push(label); return { address: identity => `http://127.0.0.1:${files.address().port}/${identity}`, stop() {} }; },
-    previewSegments: async ({ cache: folder }) => { loads.push(folder); const file = join(folder, `flat-1f-${'e'.repeat(64)}.mp4`); writeFileSync(file, 'x'); return { out: file, segments: 1, segments_reused: 1, rendered: [], flat_reused: true, bytes: 1, mbps: 0.1 }; },
+    preparePreview: prepared(async ({ cache: folder }) => { loads.push(folder); const file = join(folder, `flat-1f-${'e'.repeat(64)}.mp4`); writeFileSync(file, 'x'); return { out: file, segments: 1, segments_reused: 1, rendered: [], flat_reused: true, bytes: 1, mbps: 0.1 }; }),
     ask: async () => [{ piece: 'four', title: 'Part 4', head: hex('b'), generation: 4, made_at: '1', done: false, checking: false, final: hex('f') }],
   };
   const { server, url } = await startPlayer({ database: 'd', piece: 'p', ref: 'main', cache: join(root, 'p', 'preview-cache') }, reads);
@@ -691,7 +726,7 @@ test('a comment is kept as one seed naming the front door\'s person, the piece, 
     readHead: ({ ref }) => ({ thing: 'project_folder:p', ref, head: hex('a'), generation: 1, parent: null, parentEditIdentity: null, files: {}, editIdentity: identityOf(editA) }),
     readSmall: () => Buffer.from(editA),
     startStream: async () => ({ address: identity => identity, stop() {} }),
-    previewSegments: async () => { const file = join(cache, `${Math.random()}.mp4`); writeFileSync(file, 'x'); return { out: file, segments: 2, segments_reused: 2, rendered: [], flat_reused: true, bytes: 1, mbps: 0.1 }; },
+    preparePreview: prepared(async () => { const file = join(cache, `${Math.random()}.mp4`); writeFileSync(file, 'x'); return { out: file, segments: 2, segments_reused: 2, rendered: [], flat_reused: true, bytes: 1, mbps: 0.1 }; }),
     ask: async () => [],
     listen: () => ({ stop() {} }),
     write: async (database, sql, params) => { written.push({ database, sql, params }); return [{ id: params[0], kept_at: '2026-12-11 17:00:00+00', matches: true }]; },
@@ -778,7 +813,7 @@ test('behind a door on another computer every request needs a session pass the s
     readHead: ({ ref }) => ({ thing: 'project_folder:p', ref, head: hex('a'), generation: 1, parent: null, parentEditIdentity: null, files: {}, editIdentity: identityOf(editA) }),
     readSmall: () => Buffer.from(editA),
     startStream: async () => ({ address: identity => identity, stop() {} }),
-    previewSegments: async () => { const file = join(cache, `${Math.random()}.mp4`); writeFileSync(file, 'x'); return { out: file, segments: 2, segments_reused: 2, rendered: [], flat_reused: true, bytes: 1, mbps: 0.1 }; },
+    preparePreview: prepared(async () => { const file = join(cache, `${Math.random()}.mp4`); writeFileSync(file, 'x'); return { out: file, segments: 2, segments_reused: 2, rendered: [], flat_reused: true, bytes: 1, mbps: 0.1 }; }),
     ask: async () => [], listen: () => ({ stop() {} }),
     write: async (database, sql, params) => { written.push(params); return [{ id: params[0], kept_at: 'now', matches: true }]; },
   };
@@ -871,7 +906,7 @@ test('on a computer with no engine command the edit is read through the Files st
     readSmall: () => { throw new Error('Files did not answer: '); },
     readSmallFromStream: async identity => Buffer.from(identity === identityOf(editA) ? editA : ''),
     startStream: async identities => { opened.push(identities); return { address: identity => identity, stop() {} }; },
-    previewSegments: async () => { const file = join(cache, `${Math.random()}.mp4`); writeFileSync(file, 'x'); return { out: file, segments: 2, segments_reused: 2, rendered: [], flat_reused: true, bytes: 1, mbps: 0.1 }; },
+    preparePreview: prepared(async () => { const file = join(cache, `${Math.random()}.mp4`); writeFileSync(file, 'x'); return { out: file, segments: 2, segments_reused: 2, rendered: [], flat_reused: true, bytes: 1, mbps: 0.1 }; }),
     ask: async () => [], listen: () => ({ stop() {} }),
   };
   const { server, url } = await startPlayer({ database: 'd', piece: 'p', ref: 'main', cache }, reads);
@@ -969,7 +1004,7 @@ test('the prompt view shows what to say next from the scripts and ideas, and onl
     readHead: ({ ref }) => ({ thing: 'project_folder:p', ref, head: hex('a'), generation: 1, parent: null, parentEditIdentity: null, files: {}, editIdentity: identityOf(editA) }),
     readSmall: () => Buffer.from(editA),
     startStream: async () => ({ address: identity => identity, stop() {} }),
-    previewSegments: async () => { const file = join(cache, `${Math.random()}.mp4`); writeFileSync(file, 'x'); return { out: file, segments: 2, segments_reused: 2, rendered: [], flat_reused: true, bytes: 1, mbps: 0.1 }; },
+    preparePreview: prepared(async () => { const file = join(cache, `${Math.random()}.mp4`); writeFileSync(file, 'x'); return { out: file, segments: 2, segments_reused: 2, rendered: [], flat_reused: true, bytes: 1, mbps: 0.1 }; }),
     ask: async (database, sql) => (sql === PROMPTS_SQL ? [{ id: 'thing:a:script:one', kind: 'script', title: 'One', lines: ['Say this.'] }] : []),
     listen: () => ({ stop() {} }),
     write: async (database, sql, params) => { written.push({ database, sql, params }); return written.length === 1 ? [{ id: params[0], recorded_at: 'now' }] : []; },

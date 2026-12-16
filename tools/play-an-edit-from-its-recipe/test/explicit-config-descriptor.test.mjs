@@ -9,6 +9,7 @@ import Ajv from 'ajv';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { VERSION_SQL, answerOfError, clientAccessFor, passChecker, startPlayer } from '../do-work/play-an-edit.mjs';
 import { runFolderOfThisStep } from '../do-work/files-road.mjs';
+import { prepared } from './prepared.mjs';
 
 const descriptor = JSON.parse(readFileSync(new URL('../what-this-tool-does-and-how-to-run-it.json', import.meta.url)))
   .records.find(row => row.payload.id === 'tool:play-an-edit-from-its-recipe').payload;
@@ -54,8 +55,8 @@ async function launch(input, serve = false) {
             },
             readSmall: () => Buffer.from(edit),
             startStream: async () => ({ address: value => value, stop() {} }),
-            previewSegments: async () => { const out = join(options.cache, 'preview.mp4'); writeFileSync(out, '0123456789');
-              return { out, segments: 1, segments_reused: 1, rendered: [], flat_reused: true, bytes: 10, mbps: 0.1 }; },
+            preparePreview: prepared(async () => { const out = join(options.cache, 'preview.mp4'); writeFileSync(out, '0123456789');
+              return { out, segments: 1, segments_reused: 1, rendered: [], flat_reused: true, bytes: 10, mbps: 0.1 }; }),
             ask: async (database, sql, params) => {
               reads.push({ database, sql, params });
               if (sql === VERSION_SQL) return [{ id: version, note: {}, made_at: '2026-12-12T00:00:00Z' }];

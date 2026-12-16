@@ -58,7 +58,7 @@ import { EDIT_PATH, askDatabase, readHead, writeDatabase } from './head.mjs';
 import { evictToBudget, touchPlayed } from './cache-budget.mjs';
 import { listenForRows } from './row-listener.mjs';
 import { workflowExporter } from './exporter.mjs';
-import { previewSegments } from './preview-segments.mjs';
+import { playableFragment, preparePreview } from './preview-segments.mjs';
 import { cacheFileOf, captionLayerOf, captionSpecForLayer, dryRunDiff, mediaOf, namedFiles, pathResolver, playPlan, previewEdit, segmentKeys } from './recipe.mjs';
 import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 import { tasksOfRuns } from '../read-data/tasks-of-runs.mjs';
@@ -303,9 +303,9 @@ async function savedCaptionPreview({ cache, caption, recipe, encode, overlay, dr
 }
 
 /** Answer one request for a file with HTTP Range, so a seek reads only the bytes it needs. */
-export function sendFile(request, response, path) {
+export function sendFile(request, response, path, more = {}) {
   const size = statSync(path).size;
-  const headers = { 'Content-Type': TYPES[extname(path).toLowerCase()] ?? 'application/octet-stream', 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store' };
+  const headers = { 'Content-Type': TYPES[extname(path).toLowerCase()] ?? 'application/octet-stream', 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store', ...more };
   const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.range ?? '');
   if (!range) {
     response.writeHead(200, { ...headers, 'Content-Length': size });
@@ -378,7 +378,7 @@ async function keepOnce(file, identity, readBytes) {
  * tables written under the version's own folder, and the stream addresses of the recordings it names. The player's preview and
  * the export's full-size render both start from this, so a version is read one way.
  */
-export async function openVersion({ database, piece, ref, cache, filesCaller }, reads = { readHead, readSmall, readSmallFromStream, startStream, previewSegments }) {
+export async function openVersion({ database, piece, ref, cache, filesCaller }, reads = { readHead, readSmall, readSmallFromStream, startStream }) {
   const { label, run } = readLabelFor(piece, filesCaller);
   const started = Date.now();
   const head = await reads.readHead({ database, piece, ref });
@@ -459,16 +459,17 @@ export async function openVersion({ database, piece, ref, cache, filesCaller }, 
 }
 
 /**
- * Everything the page needs for one version of the piece: the version opened (openVersion), the preview made from the segment
- * cache, the dry-run diff against the parent, and the plan. `reads` are the readers (the defaults are the real ones; a test hands
- * in its own).
+ * Everything the page needs for one version of the piece: the version opened (openVersion), its preview prepared (its pieces keyed
+ * and the cached ones found, nothing rendered), the dry-run diff against the parent, and the plan. The pieces are made as a page
+ * asks for them (`piece`, `sound`), and `finish()` makes the rest and the flat file. `reads` are the readers (the defaults are the
+ * real ones; a test hands in its own).
  */
-export async function loadHead(request, reads = { readHead, readSmall, readSmallFromStream, startStream, previewSegments }) {
+export async function loadHead(request, reads = { readHead, readSmall, readSmallFromStream, startStream, preparePreview }) {
   const { cache } = request;
   const { started, head, headRead, streamOpened, read, stream, editFile, edit, parentFile, root, remote, caption, versionPlan } = await openVersion(request, reads);
 
   const preparing = Date.now();
-  const prepared = await reads.previewSegments({ editFile, cache, out: null, root, parentFile, versionOut: null, remote });
+  const preview = await reads.preparePreview({ editFile, cache, out: null, root, remote });
   const resolveFile = pathResolver(editFile, root, remote);
   const preparedAt = Date.now();
   let operations = [];
@@ -513,7 +514,8 @@ export async function loadHead(request, reads = { readHead, readSmall, readSmall
     }
   }
   const finished = Date.now();
-  return {
+  let finishing = null;
+  const state = {
     head: head.head,
     plan: {
       ...plan,
@@ -526,18 +528,42 @@ export async function loadHead(request, reads = { readHead, readSmall, readSmall
       operations,
       dry_run: dry ? { empty: dry.empty, rerender: dry.preview.rerender, reused: dry.preview.reused } : null,
       local_only: localOnly,
-      prepared: { segments: prepared.segments, rendered: prepared.rendered.map(item => item.id), reused: prepared.segments_reused, flat_reused: prepared.flat_reused, bytes: prepared.bytes, mbps: prepared.mbps, rendered_seconds: prepared.rendered.map(item => [item.id, item.seconds]), steps_ms: prepared.timing_ms ?? null },
-      timing_ms: { read_version_and_files: read - started, prepare_preview: finished - read, total: finished - started, steps: { read_head_row: headRead - started, open_stream: streamOpened - headRead, read_edit_and_tables: read - streamOpened, preview_segments: preparedAt - preparing, dry_run_diff: diffed - preparedAt, layers: finished - diffed } },
+      // What the page plays: each segment's picture by its key, start and length on the version's timeline, and whether it has sound.
+      pieces: preview.pieces.map(({ key, start: at, seconds }) => ({ key, start: at, seconds })),
+      sound: preview.sound !== null,
+      // The flat file's making, filled in when finish() has made it.
+      prepared: null,
+      timing_ms: { read_version_and_files: read - started, prepare_plan: finished - read, total: finished - started, steps: { read_head_row: headRead - started, open_stream: streamOpened - headRead, read_edit_and_tables: read - streamOpened, key_pieces: preparedAt - preparing, dry_run_diff: diffed - preparedAt, layers: finished - diffed } },
     },
     files,
     recipe: { edit, root, resolveFile, caption, versionPlan },
-    preview: prepared.out,
-    // The cache files this head plays from (its segments, sound, joined preview) and draws over the picture (caption proxies):
-    // they are touched as played, and kept while a page holds the head.
-    used: [...(prepared.files_used ?? []), ...[...files.values()].filter(path => path.startsWith(cache))],
+    // The flat file, once finish() has made it.
+    preview: null,
+    // The cache files this head plays from (its segments and their fragments, its sound, its flat file once made) and draws over the
+    // picture (caption proxies): they are touched as played, and kept while a page holds the head.
+    used: [...preview.used, ...[...files.values()].filter(path => path.startsWith(cache))],
     captionProxiesMade,
+    /** One segment's picture as the fragment a page appends ({file, starts}), made now if the cache does not hold it. */
+    piece: async key => {
+      const index = preview.pieces.findIndex(item => item.key === key);
+      if (index < 0) throw Object.assign(new Error(`${key} is not a piece of version ${head.head}.`), { status: 404 });
+      return playableFragment(await preview.segment(index));
+    },
+    /** The version's sound as the fragment a page appends, cut to the version's length. */
+    sound: async () => {
+      if (preview.sound === null) throw Object.assign(new Error(`Version ${head.head} has no sound.`), { status: 404 });
+      return playableFragment(await preview.soundFile(), preview.seconds);
+    },
+    /** Every segment, the sound and the flat file, once; the flat file is the one tiles, checks and phones read. */
+    finish: () => (finishing ??= preview.finish().then(made => {
+      state.preview = made.out;
+      state.used = [...new Set([...state.used, ...(made.files_used ?? [])])];
+      state.plan.prepared = { segments: made.segments, rendered: made.rendered.map(item => item.id), reused: made.segments_reused, flat_reused: made.flat_reused, bytes: made.bytes, mbps: made.mbps, rendered_seconds: made.rendered.map(item => [item.id, item.seconds]), steps_ms: made.timing_ms ?? null, finished_ms: Date.now() - started };
+      return state;
+    })),
     stop: () => { if (!stream?.shared) stream?.stop(); },
   };
+  return state;
 }
 
 /**
@@ -549,7 +575,7 @@ export async function loadHead(request, reads = { readHead, readSmall, readSmall
  */
 export async function previewOfVersion({ database, piece, ref, cache, filesCaller, checksOut = null }, reads) {
   mkdirSync(cache, { recursive: true });
-  const state = await loadHead({ database, piece, ref, cache, filesCaller }, reads);
+  const state = await (await loadHead({ database, piece, ref, cache, filesCaller }, reads)).finish();
   try {
     touchPlayed(state.used);
     const bytes = readFileSync(state.preview);
@@ -1018,7 +1044,7 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
     streams.set(label, opened);
     return opened.then(open => ({ address: open.address, stop() {}, shared: true }));
   };
-  const readers = { readHead, readSmall, readSmallFromStream, previewSegments, ...(reads ?? {}), faces, startStream: streamOf };
+  const readers = { readHead, readSmall, readSmallFromStream, preparePreview, ...(reads ?? {}), faces, startStream: streamOf };
   // Heads load one at a time: a home view asks for every piece at once, and each load may render segments.
   let turn = Promise.resolve();
   const inTurn = work => { const run = turn.then(work); turn = run.catch(() => {}); return run; };
@@ -1049,7 +1075,6 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
     let loaded = [];
     try {
       const state = await loadHead(request, readers);
-      notePreviewOf(folder, state.head, state.preview);
       loaded = state.used;
       touchPlayed(state.used);
       return state;
@@ -1080,6 +1105,18 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
     return named;
   };
   const refOf = url => url.searchParams.get('ref') || (pieceOf(url) === piece ? ref : 'main');
+  // A version's other segments, its sound and its flat file are made once the page has had a moment to ask for the segment it is
+  // showing, which is then made first and alone; a version no page watches is finished at once. Its flat file is noted for the
+  // home tiles, and its times are written to the error stream (one JSON line) for whoever measures the player.
+  const FIRST_ASK_MS = 1000;
+  const finishLater = (of, state, waitMs) => {
+    const go = () => state.finish().then(done => {
+      notePreviewOf(cacheOfPiece({ piece, cache }, of), done.head, done.preview);
+      touchPlayed(done.used);
+      process.stderr.write(`${JSON.stringify({ finished: { piece: of, head: done.head, at: new Date().toISOString(), prepared: done.plan.prepared } })}\n`);
+    }, error => process.stderr.write(`${of} ${state.head} was not finished: ${error.message}\n`));
+    if (waitMs > 0) setTimeout(go, waitMs).unref(); else go();
+  };
   const landed = line => ({ piece: line.piece, ref: line.state.plan.ref, head: line.state.head, generation: line.state.plan.generation, parent: line.state.plan.parent, operations: line.state.plan.operations, prepared: line.state.plan.prepared, timing_ms: line.state.plan.timing_ms, at: new Date().toISOString() });
   const tellAll = (watchers, event, data) => { for (const response of watchers) response.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); };
   const tell = (line, event, data) => tellAll(line.watchers, event, data);
@@ -1089,7 +1126,7 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
     const line = lineOf(of, name);
     if (line.failed && Date.now() < line.failed.until) throw line.failed.error;
     if (!line.state) {
-      line.loading ??= loadOne(of, name).then(next => { line.state = next; return next; }, error => { line.failed = { error, until: Date.now() + RETRY_FAILED_MS }; throw error; }).finally(() => { line.loading = null; });
+      line.loading ??= loadOne(of, name).then(next => { line.state = next; finishLater(of, next, line.watchers.size ? FIRST_ASK_MS : 0); return next; }, error => { line.failed = { error, until: Date.now() + RETRY_FAILED_MS }; throw error; }).finally(() => { line.loading = null; });
       await line.loading;
     }
     return line.state;
@@ -1108,6 +1145,7 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
         const old = line.state;
         line.state = next;
         tell(line, 'head', landed(line));
+        finishLater(of, next, line.watchers.size ? FIRST_ASK_MS : 0);
         old.stop();
         return { moved: true, ref: name, head: next.head };
       } finally {
@@ -1418,9 +1456,20 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
         if (!stills.has(key)) stills.set(key, inTurn(() => stillOfVersion({ database, piece: of, ref: head, cache: cacheOfPiece({ piece, cache }, of), filesCaller: callerOf(of) }, readers)).catch(error => { stills.delete(key); throw error; }));
         sendFile(request, response, await stills.get(key));
       } else if (url.pathname === '/preview.mp4') {
-        const shown = await stateOf(pieceOf(url), refOf(url));
+        const shown = await (await stateOf(pieceOf(url), refOf(url))).finish();
         touchPlayed([shown.preview]);
         sendFile(request, response, shown.preview);
+      } else if (url.pathname === '/piece.mp4' || url.pathname === '/sound.mp4') {
+        // What the page plays: one segment's picture (by its key) or the sound of the head it names, as a fragment for its
+        // MediaSource, made now when the cache does not hold it. Only the line's own head is served: a page asking for a head the
+        // line has moved past is answered 409 and follows the newer head its events bring.
+        const of = pieceOf(url);
+        const shown = await stateOf(of, refOf(url));
+        if (url.searchParams.get('head') !== shown.head) { json(response, 409, { error: `${url.searchParams.get('head')} is not the head of this line; it is ${shown.head}.` }); return; }
+        const fragment = url.pathname === '/sound.mp4' ? await shown.sound() : await shown.piece(url.searchParams.get('key') ?? '');
+        finishLater(of, shown, 0);
+        touchPlayed([fragment.file]);
+        sendFile(request, response, fragment.file, { 'X-Starts-At': String(fragment.starts) });
       } else if (/^\/m\/[0-9a-f]{8}-\d+$/.test(url.pathname) && fileFor(url.pathname.slice(3))) {
         sendFile(request, response, fileFor(url.pathname.slice(3)));
       } else {
@@ -1432,7 +1481,7 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
         response.destroy();
         return;
       }
-      json(response, 500, { error: error.message });
+      json(response, error.status ?? 500, { error: error.message });
     }
   });
   server.on('close', () => { listener?.stop(); for (const opened of streams.values()) opened.then(open => open?.stop(), () => {}); });

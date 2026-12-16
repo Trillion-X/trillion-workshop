@@ -25,7 +25,7 @@
  */
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { availableParallelism, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { visualOverlayBatches } from './visual-overlay-order.mjs';
@@ -179,6 +179,14 @@ const CRF = enc.crf ?? 18;
 // offer, and it is the structural fix (L063) for filter slice-thread nondeterminism that
 // otherwise flakes frame/pixel checks. Boolean = zero injection surface.
 const DETERMINISTIC = enc.deterministic === true;
+// The decoder threads of every recording a clip reads (DATA `encode.decode_threads`, default four a core, at most 64). ffmpeg's own
+// default stops at 16 frame threads, and a camera's long-GOP 4K 10-bit 4:2:2 H.264 has no hardware decoder, so decoding was the render:
+// measured Dec 15 2026 on a Sony S-Log3 recording, one 24.4 s clip at 540p took 5.1 s, 4.6 s of it decoding at the default and 2.5 to
+// 2.9 s with 64 threads. A standard decoder's frames do not depend on its thread count, so every render keeps its pictures.
+const DECODE_THREADS = enc.decode_threads ?? Math.min(64, 4 * availableParallelism());
+if (!Number.isInteger(DECODE_THREADS) || DECODE_THREADS < 1 || DECODE_THREADS > 128)
+  throw new Error(`[video.compose] encode.decode_threads ${DECODE_THREADS} is not a whole number in 1..128`);
+const DECODE = ['-threads', String(DECODE_THREADS)];
 // The video encoder (DATA `encode.video_encoder`, default libx264). A hardware encoder (h264_videotoolbox or hevc_videotoolbox on
 // a Mac) selects a bitrate target when requested or uses `encode.quality` (1-100, default 65) instead of crf and preset.
 // A deterministic render always uses libx264.
@@ -1916,7 +1924,7 @@ function buildClip(segment) {
   if (sourceFrameRate !== undefined && (!Number.isFinite(sourceFrameRate) || sourceFrameRate <= 0))
     throw new Error('[video.compose] source_frame_rate must be finite and positive.');
   const inputRate = sourceFrameRate === undefined ? [] : ['-framerate', String(sourceFrameRate)];
-  const ffArgs = [...inputRate, ...seek, '-i', segment.source];
+  const ffArgs = [...inputRate, ...DECODE, ...seek, '-i', segment.source];
   if (silent) {
     // #102 fix (D3): the silent track must span the FULL final video length: the ramped
     // output length PLUS any freeze extension (tpad grows the video by freezeDur), or
@@ -2188,7 +2196,7 @@ function buildSplit(segment) {
     if (still) seek.push('-t', String(+(2 / fpsNum).toFixed(3)));
     else if (Number.isFinite(s.out)) seek.push('-t', String(+(s.out - (s.in ?? 0)).toFixed(3)));
     else if (segment.duration) seek.push('-t', String(segment.duration));
-    inputs.push(...seek, '-i', s.source);
+    inputs.push(...DECODE, ...seek, '-i', s.source);
   });
 
   // Audio: a sped split is silent by design (setpts only retimes video; the music bed

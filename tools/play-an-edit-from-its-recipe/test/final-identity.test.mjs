@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { passChecker, startPlayer } from '../do-work/play-an-edit.mjs';
+import { prepared } from './prepared.mjs';
 
 const identity = letter => '1f:' + letter.repeat(64);
 const edit = JSON.stringify({ encode: { width: 1080, height: 1920, fps: '30/1' },
@@ -65,8 +66,8 @@ for (const strict of [false, true]) test(`final byte ranges keep identity across
         parent: null, parentEditIdentity: null, files: {}, editIdentity: makeHashCodeHexFromBytes(Buffer.from(edit)) }),
       readSmall: () => Buffer.from(edit),
       startStream: async () => ({ address: id => `http://127.0.0.1:${files.address().port}/${id}`, admit() {}, stop() {} }),
-      previewSegments: async ({ cache }) => { loads.push(cache); const out = join(cache, 'flat-1f-' + 'd'.repeat(64) + '.mp4');
-        writeFileSync(out, 'fixture'); return { out, segments: 1, segments_reused: 1, rendered: [], flat_reused: true, bytes: 7, mbps: 0.1 }; },
+      preparePreview: prepared(async ({ cache }) => { loads.push(cache); const out = join(cache, 'flat-1f-' + 'd'.repeat(64) + '.mp4');
+        writeFileSync(out, 'fixture'); return { out, segments: 1, segments_reused: 1, rendered: [], flat_reused: true, bytes: 7, mbps: 0.1 }; }),
       ask: async (database, sql, params) => (await db.query(sql, params)).rows,
       listen: ({ onNotify }) => { notify = onNotify; return { stop() {} }; },
     };
