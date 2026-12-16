@@ -1,0 +1,227 @@
+{
+  "version": 1,
+  "recipe": "workflow:make-one-piece-checks",
+  "source_key": "checks_wait_on_the_persons_answer",
+  "why": "After checks#ask delivered a question to the person, the checks had no step after it: the workflow ended, its caller's checks#gate found no ready cut and failed at checks#refused before he could answer (runs 1797273027-25976314088000 and 1797338226-78975553431000, notices 494 and 495, Dec 15 2026; Workshop PR 1151 asked a held question again but did not wait for a delivered one). When a pass of checks#ask was sent, the checks now wait at checks#his-answer, a step addressed to the person that the question workflow precedes (the person_steps_go_through_the_door rule), and take his answer only from the notice row at checks#his-words, then end at checks#done for the caller to check again.",
+  "steps": [
+    {
+      "step": "checks#his-answer",
+      "added_step": {
+        "id": "checks#his-answer",
+        "kind": "ask",
+        "config": {
+          "name": "person",
+          "context": {
+            "step_id": "checks#his-answer",
+            "title": "Wait for the person's own answer to the question that reached him"
+          },
+          "input": {
+            "do": "checks#ask sent the person a question (a notice whose details.reply_key is one of delivered[*].reply_key, in the notices store delivered[*].notices_credential names). The checks wait here for his own answer, with no failure and no ready cut asked for. This step is answered only once that notice holds his answer (answered_at set), by naming the notice: {notice_id, reply_key}. checks#his-words then reads his words from the notice row itself; an answer that names a notice he has not answered fails there. Nobody answers his question for him or types his words.",
+            "scope": "choice-between-his-rules",
+            "delivered": {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "checks#ask",
+                "path": "output"
+              },
+              "transform": [
+                {
+                  "op": "op:core.filter_where",
+                  "args": {
+                    "predicate": [
+                      {
+                        "op": "op:core.get_path",
+                        "args": {
+                          "path": "sent"
+                        }
+                      },
+                      {
+                        "op": "op:core.equals",
+                        "args": {
+                          "value": true
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            "submit": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "notice_id",
+                "reply_key"
+              ],
+              "properties": {
+                "notice_id": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "reply_key": {
+                  "type": "string",
+                  "pattern": "^question:[0-9a-f]{32}$"
+                }
+              }
+            }
+          }
+        }
+      },
+      "corrected_step_sha256": "f033f4aa814dddba61587b922d5388b2cfa9e1008a1d62bd0603ac2fb86309b0"
+    },
+    {
+      "step": "checks#his-words",
+      "added_step": {
+        "id": "checks#his-words",
+        "kind": "ask",
+        "config": {
+          "name": "python3",
+          "computer": "f596fa0076f6c620",
+          "context": {
+            "step_id": "checks#his-words",
+            "title": "His own words, read from the notice he answered"
+          },
+          "input": {
+            "argv": [
+              "-I",
+              "-c",
+              "\"\"\"checks#his-words of workflow:make-one-piece-checks, run directly on this computer: the person's own answer to the question\nchecks#ask sent him, read from the notice row itself (its answer_text and answered_at), never from words anyone typed.\nstdin = {delivered (each pass of checks#ask that was sent: reply_key, notices_credential), named (the answer of\nchecks#his-answer: notice_id, reply_key)}. Prints {his_answer: {notice_id, reply_key, words, answered_at}}. Exits 1 and says\nwhy when the named reply key is not one this run sent, or the notice is not that question's, or it holds no answer yet; a\nstep that names a notice he has not answered never stands in for his words (Brian, Dec 15 2026: never answer his questions\nfor him).\"\"\"\nimport json\nimport re\nimport sys\n\nLIB_DIR = '/Users/brianakhtar/dev/ai-command-center/.claude/hooks/lib'\n\ngiven = json.load(sys.stdin)\nnamed = given.get('named') if isinstance(given.get('named'), dict) else {}\nsent = {p['reply_key']: p for p in (given.get('delivered') or []) if isinstance(p, dict) and isinstance(p.get('reply_key'), str)}\nkey = named.get('reply_key')\nif key not in sent:\n    sys.exit(f\"checks#his-words: {key!r} is not the reply key of a question this run sent ({', '.join(sorted(sent)) or 'none sent'})\")\nnumber = named.get('notice_id')\nif not isinstance(number, int) or number < 1:\n    sys.exit(f\"checks#his-words: the answer names no notice id ({number!r})\")\ncredential = sent[key].get('notices_credential')\nif not isinstance(credential, str) or not credential.endswith('-connection'):\n    sys.exit(f\"checks#his-words: the sent question names no notices store ({credential!r})\")\n\nif LIB_DIR not in sys.path:\n    sys.path.insert(0, LIB_DIR)\nimport agency_database  # noqa: E402\n\nsql_here = agency_database.sql_here()\nconn = sql_here.connect(credential)\ntry:\n    rows = list(sql_here.rows(conn,\n        \"SELECT id::text AS id, answer_text, answered_at::text AS answered_at FROM notices \"\n        \"WHERE id = $1::bigint AND details->>'reply_key' = $2::text\", [str(number), key]))\nfinally:\n    conn.close()\nif len(rows) != 1:\n    sys.exit(f\"checks#his-words: notice {number} in {credential} is not the question {key}\")\nrow = rows[0]\nwords = row.get('answer_text')\nif not row.get('answered_at') or not isinstance(words, str) or not re.search(r'\\S', words):\n    sys.exit(f\"checks#his-words: notice {number} holds no answer from him yet\")\nprint(json.dumps({'his_answer': {'notice_id': number, 'reply_key': key, 'words': words, 'answered_at': row['answered_at'],\n                                 'notices_credential': credential}}))\n"
+            ],
+            "do": "Read the person's answer to the question checks#ask sent from the notice row checks#his-answer names: its answer_text and answered_at, never words anyone typed; no AI turn.",
+            "stdin": {
+              "$kind": "binding",
+              "resolve_nested_bindings": true,
+              "select": {
+                "from": "literal",
+                "value": {
+                  "delivered": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "steps",
+                      "key": "checks#ask",
+                      "path": "output"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.filter_where",
+                        "args": {
+                          "predicate": [
+                            {
+                              "op": "op:core.get_path",
+                              "args": {
+                                "path": "sent"
+                              }
+                            },
+                            {
+                              "op": "op:core.equals",
+                              "args": {
+                                "value": true
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  "named": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "steps",
+                      "key": "checks#his-answer",
+                      "path": "output"
+                    }
+                  }
+                }
+              }
+            },
+            "submit": {
+              "type": "object",
+              "required": [
+                "his_answer"
+              ],
+              "properties": {
+                "his_answer": {
+                  "type": "object",
+                  "required": [
+                    "notice_id",
+                    "reply_key",
+                    "words",
+                    "answered_at"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "corrected_step_sha256": "d05a216caf42b9ca7733156c52ca9b1f90df797362bfb795997376d0ea8149cd"
+    },
+    {
+      "step": "checks#his-answer",
+      "edges_changed": [
+        {
+          "after": {
+            "from": "checks#ask",
+            "to": "checks#his-answer",
+            "kind": "on_result",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output"
+              },
+              "transform": [
+                {
+                  "op": "op:core.filter_where",
+                  "args": {
+                    "predicate": [
+                      {
+                        "op": "op:core.get_path",
+                        "args": {
+                          "path": "sent"
+                        }
+                      },
+                      {
+                        "op": "op:core.equals",
+                        "args": {
+                          "value": true
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "op": "op:core.array_length"
+                },
+                {
+                  "op": "op:core.eq",
+                  "args": {
+                    "value": 0
+                  }
+                },
+                {
+                  "op": "op:core.not"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "after": {
+            "from": "checks#his-answer",
+            "to": "checks#his-words",
+            "kind": "always"
+          }
+        },
+        {
+          "after": {
+            "from": "checks#his-words",
+            "to": "checks#done",
+            "kind": "always"
+          }
+        }
+      ]
+    }
+  ]
+}
