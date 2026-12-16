@@ -20,7 +20,11 @@ test('both checks rounds of make-one-piece-checks ask for cut-placement, with th
   assert.deepEqual(first, again);
   assert.equal(first.length, 1);
   assert.deepEqual(first[0].path, ['config', 'input', 'do']);
-  for (const s of record.steps) assert.match(s.original_step_sha256, /^[0-9a-f]{64}$/);
+  for (const s of record.steps) {
+    assert.match(s.original_step_sha256, /^[0-9a-f]{64}$/);
+    assert.match(s.corrected_step_sha256, /^[0-9a-f]{64}$/, 'the corrector reads the step back against its corrected hash');
+    assert.notEqual(s.corrected_step_sha256, s.original_step_sha256);
+  }
 });
 
 test('applied to the list as it stood, cut-placement is one more required result, measured by the render check', () => {
