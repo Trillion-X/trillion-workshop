@@ -171,7 +171,7 @@
             "pass_grants": {
               "type": "string",
               "minLength": 1,
-              "description": "Optional --pass-grants FILE. The owner's JSON contains database and grants. Each grant names issuer, audience, keys and exact subjects. Use alone for individual access across verified issuers. A client team policy always uses client_access."
+              "description": "Optional --pass-grants FILE. The owner's JSON contains database and grants. Each grant names issuer, audience, keys and exact subjects; a subject is a pass subject, which opens every piece, or {subject, pieces_whose_subject}, which opens only the pieces whose row names that subject (things.facts.subject) and none of the owner's prompts, script lines, export or head moves. Use alone for individual access across verified issuers. A client team policy always uses client_access."
             },
             "pass_keys": {
               "type": "string",
