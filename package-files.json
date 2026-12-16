@@ -4878,7 +4878,6 @@
    "package": "check-every-screen-at-every-width",
    "paths": [
     "proof-session-mint.mjs",
-    "proof-accounts.json",
     "email-code.mjs",
     "held-session.mjs"
    ],
@@ -11008,7 +11007,6 @@
     "check-given-pages.mjs",
     "check-live-screens.mjs",
     "held-session.mjs",
-    "proof-accounts.json",
     "check-screens.mjs",
     "in-page.mjs",
     "views.json",
@@ -11164,7 +11162,6 @@
     "check-given-pages.mjs",
     "check-live-screens.mjs",
     "held-session.mjs",
-    "proof-accounts.json",
     "check-screens.mjs",
     "in-page.mjs",
     "views.json",
@@ -29523,7 +29520,6 @@
    "package": "check-every-screen-at-every-width",
    "paths": [
     "proof-session-mint.mjs",
-    "proof-accounts.json",
     "email-code.mjs",
     "held-session.mjs"
    ],
@@ -57085,8 +57081,7 @@
   {
    "package": "check-every-screen-at-every-width",
    "paths": [
-    "held-session.mjs",
-    "proof-accounts.json"
+    "held-session.mjs"
    ],
    "at": "/opt/check-every-screen-at-every-width"
   },
@@ -70417,7 +70412,6 @@
    "package": "check-every-screen-at-every-width",
    "paths": [
     "proof-session-mint.mjs",
-    "proof-accounts.json",
     "email-code.mjs",
     "held-session.mjs"
    ],

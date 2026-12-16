@@ -14,20 +14,40 @@
 // SHAPE
 //   readHeldSessions({ fd? }) -> Map(origin -> [cookie])   (cookie: { name, value, domain?, path?, secure?, httpOnly?, expires? })
 //   sessionFor(sessions, url) -> [cookie]
-//   heldSessionExpiries({}, host) -> { renew, origins: [{ origin, expires_at, days_left, cookies: [{ name, expires_at }] }] }   (times only; the refresh workflow reads it)
+//   heldSessionExpiries({ accounts }, host) -> { renew, origins: [{ origin, expires_at, days_left, cookies: [{ name, expires_at }] }] }   (times only; the refresh workflow reads it)
+//   proofAccounts(accounts) -> [account]   (the accounts a run is given, checked)
 //   originsOf(account) -> [origin]   (the account's sign-in origin, then each origin that answers its sessions from the same sign-in)
-import { createReadStream, readFileSync } from 'node:fs';
+import { createReadStream } from 'node:fs';
 
-export const HELD = Object.freeze({ descriptor: 4, limit: 65536 });
-const ACCOUNTS = JSON.parse(readFileSync(new URL('./proof-accounts.json', import.meta.url), 'utf8'));
+export const HELD = Object.freeze({ descriptor: 4, limit: 65536, renew_when_days_left: 2 });
 
 function refuse(code, message) {
   return Object.assign(new Error(message), { code });
 }
 
-// Every origin a proof account holds a session for: the one it signs in at, then each origin proof-accounts.json says answers
+const isOrigin = text => { try { return typeof text === 'string' && new URL(text).origin === text && text.startsWith('https://'); } catch { return false; } };
+
+// The proof accounts a run works on, given in its input: { origin, email, same_sign_in_at?, renew_when_days_left? } each. The
+// tool keeps no list of its own. Whoever runs it names them: a person with no database names them in the input, and an owner who
+// keeps them as rows hands them in (workflow:keep-the-proof-sessions-signed-in reads its owner's proof_account rows through the
+// owner's where_each_kind_lives map). A code is asked only for the addresses given, and every vault put names exactly the
+// given origins' hosts, which the vault refuses when they are wider than the value's own.
+export function proofAccounts(accounts) {
+  if (!Array.isArray(accounts) || accounts.length === 0) {
+    throw refuse('no_accounts', 'accounts is the list of proof accounts ({ origin, email, same_sign_in_at?, renew_when_days_left? }): name them in the input, or have the owner\'s workflow read its proof_account rows and hand them in.');
+  }
+  for (const account of accounts) {
+    const fine = account && isOrigin(account.origin) && typeof account.email === 'string' && /^[^@\s]+@[^@\s]+$/.test(account.email)
+      && (account.same_sign_in_at === undefined || (Array.isArray(account.same_sign_in_at) && account.same_sign_in_at.every(isOrigin)))
+      && (account.renew_when_days_left === undefined || (Number.isFinite(account.renew_when_days_left) && account.renew_when_days_left >= 0));
+    if (!fine) throw refuse('no_accounts', `A proof account is not { origin: an https origin, email, same_sign_in_at?: [https origin], renew_when_days_left?: days }: ${JSON.stringify(account?.origin ?? null)}.`);
+  }
+  return accounts;
+}
+
+// Every origin a proof account holds a session for: the one it signs in at, then each origin its same_sign_in_at says answers
 // its sessions from that same sign-in (a site served through the same sign-in authority, such as a workspace address in front of
-// the gateway). One account, one code, one session; the session is checked at each origin before it is kept for it.
+// a gateway). One account, one code, one session; the session is checked at each origin before it is kept for it.
 export const originsOf = account => [account.origin, ...(account.same_sign_in_at ?? [])];
 
 // A held value a row mounts on a descriptor, read whole (the engine writes the mount once and closes it); null when nothing is
@@ -75,9 +95,10 @@ export function sessionFor(sessions, url) {
 // short cache cookies the server issues again on every visit (better-auth.session_data lasts 5 minutes), so the latest end is the
 // session's. A cookie with no expires, or -1, ends with the browser and counts as no end. Answers each cookie's name and end, and
 // never a value, so the refresh workflow can mint the session again in time.
-// renew is true when any origin of a proof account of proof-accounts.json has no session or one that ends within
-// renew_when_days_left: the refresh workflow mints again only then.
-export async function heldSessionExpiries(input = {}, host, { readHeld = readHeldSessions, now = Date.now(), accounts = ACCOUNTS } = {}) {
+// renew is true when any origin of a given proof account has no session or one that ends within that account's
+// renew_when_days_left (HELD.renew_when_days_left when it names none): the refresh workflow mints again only then.
+export async function heldSessionExpiries(input = {}, host, { readHeld = readHeldSessions, now = Date.now() } = {}) {
+  const accounts = proofAccounts(input.accounts);
   const sessions = await readHeld();
   const origins = [...sessions].map(([origin, cookies]) => {
     const endOf = cookie => (Number.isFinite(cookie.expires) && cookie.expires > 0 ? cookie.expires * 1000 : null);
@@ -87,9 +108,10 @@ export async function heldSessionExpiries(input = {}, host, { readHeld = readHel
     const at = Math.max(...ends);
     return { origin, expires_at: new Date(at).toISOString(), days_left: Math.floor(((at - now) / 86400000) * 10) / 10, cookies: named };
   });
-  const soon = origin => {
+  const soon = (origin, days) => {
     const held = origins.find(one => one.origin === origin);
-    return !held || (held.days_left !== null && held.days_left < accounts.renew_when_days_left);
+    return !held || (held.days_left !== null && held.days_left < days);
   };
-  return { renew: accounts.accounts.some(account => originsOf(account).some(soon)), origins };
+  const renew = accounts.some(account => originsOf(account).some(origin => soon(origin, account.renew_when_days_left ?? HELD.renew_when_days_left)));
+  return { renew, origins };
 }

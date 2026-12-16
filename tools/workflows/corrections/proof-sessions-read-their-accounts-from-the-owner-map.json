@@ -1,0 +1,183 @@
+{
+  "recipe": "workflow:keep-the-proof-sessions-signed-in",
+  "source_key": "proof_sessions_read_their_accounts_from_the_owner_map",
+  "version": "1",
+  "why": "The proof accounts are facts of whoever runs the signed-in live check, so they are rows of their owner, not a file in the Workshop tool (the package-set identity guard refuses product identity in generic source; lead decision Dec 16 2026 2:55 AM CST). The managed deployment keeps them as proof_account things, written by workflow:keep-a-thing, whose where_each_kind_lives row names table things. The first step, when (the wake starts there: fires_when input.start_at), now reads the active proof_account rows through that map row in the run's own store, and the step that reads when each session ends moves to a new step, ends. Every tool step of the run is handed the same accounts, so the tools keep no list of their own and the Workshop file proof-accounts.json is deleted in the same change. With no map row, or no rows, accounts is empty and the first tool refuses (no_accounts).",
+  "steps": [
+    {
+      "step": "when",
+      "original_step_sha256": "2f730066ce1bab8f68a4cafa9ca86415dbcb5decc75adb2fbbf900c6722e8ee3",
+      "corrected_step_sha256": "57e372d05787b9c42f323ee239a18b85692eeca12af8041f000111b5cfd6dba8",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "name"
+          ],
+          "value_before": "tool:read-when-the-proof-session-ends",
+          "value_after": "tool:run-sql-in-my-database"
+        },
+        {
+          "path": [
+            "config",
+            "input"
+          ],
+          "value_before": {},
+          "value_after": {
+            "sql": "WITH place AS (SELECT 1 FROM public.where_each_kind_lives w CROSS JOIN LATERAL jsonb_array_elements(w.sources) s WHERE w.kind = 'proof_account' AND s->>'table' = 'things' AND coalesce(s->>'database', current_database()) = current_database())\nSELECT coalesce((SELECT jsonb_agg(jsonb_strip_nulls(jsonb_build_object('origin', t.facts->>'origin', 'email', t.facts->>'email', 'same_sign_in_at', t.facts->'same_sign_in_at', 'renew_when_days_left', (t.facts->>'renew_when_days_left')::numeric)) ORDER BY t.id) FROM public.things t WHERE t.kind = 'proof_account' AND t.state = 'active' AND EXISTS (SELECT 1 FROM place)), '[]'::jsonb) AS accounts, EXISTS (SELECT 1 FROM place) AS mapped",
+            "credential_name": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "store.credential_name"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "step": "ends",
+      "corrected_step_sha256": "1bb4c065477ba7a8dcd39c94fff83f3f7563aa380bd154f7447ba6077dd3b7a2",
+      "added_step": {
+        "id": "ends",
+        "kind": "ask",
+        "config": {
+          "name": "tool:read-when-the-proof-session-ends",
+          "input": {
+            "accounts": {
+              "$kind": "binding",
+              "select": {
+                "key": "when",
+                "from": "steps",
+                "path": "output.rows.0.accounts"
+              }
+            }
+          },
+          "context": {
+            "step_id": "ends"
+          }
+        }
+      }
+    },
+    {
+      "step": "ask",
+      "original_step_sha256": "a4f3c06e3076ceae12f06dbd5f9a22224285305470fbe35eeca733b97263282e",
+      "corrected_step_sha256": "bce5c4746bf9d9a7e5c6c0b45c260ed3e2e7878756feffde7764cef0af1183f9",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "accounts"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "key": "when",
+              "from": "steps",
+              "path": "output.rows.0.accounts"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "step": "keep",
+      "original_step_sha256": "ccaec3294cfa912f1b72105d63c6119b7ef49ba9382a85b55c087468b3295fab",
+      "corrected_step_sha256": "28be544a01e4d806e2771944fec38d2e43123a56f67b666fbf2f1496f48eab14",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "accounts"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "key": "when",
+              "from": "steps",
+              "path": "output.rows.0.accounts"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "step": "sign",
+      "original_step_sha256": "ca2a9fa7a11b58037f2cf2baf1241c764c516d4826e56e1e6e86970dc930bff6",
+      "corrected_step_sha256": "a2775bd98708b9a531046322b6f631dcbb604c688efd70f4bd9fc508c6c63b94",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "accounts"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "key": "when",
+              "from": "steps",
+              "path": "output.rows.0.accounts"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "edges_changed": [
+        {
+          "before": {
+            "to": "ask",
+            "from": "when",
+            "kind": "on_result",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.result.renew"
+              },
+              "transform": [
+                {
+                  "op": "op:core.equals",
+                  "args": {
+                    "value": true
+                  }
+                }
+              ]
+            }
+          },
+          "after": {
+            "to": "ask",
+            "from": "ends",
+            "kind": "on_result",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.result.renew"
+              },
+              "transform": [
+                {
+                  "op": "op:core.equals",
+                  "args": {
+                    "value": true
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "after": {
+            "from": "when",
+            "to": "ends",
+            "kind": "always"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 // test/proof-session-mint.test.mjs
 // proof-session-mint.mjs mints the proof sessions again in three runs. These tests use a fake site (send, sign-in and
-// get-session answers), a fake mailbox reader and a fake vault door, and check: a code is asked only for proof-accounts.json's
-// addresses; the codes and the sessions go to the vault, never into an answer; a session is kept only when the site says it is
+// get-session answers), a fake mailbox reader and a fake vault door, and check: a code is asked only for the given accounts'
+// addresses (none at all when no accounts are given); the codes and the sessions go to the vault, never into an answer; a session is kept only when the site says it is
 // the proof account's; the code value is marked spent; and a put names only the existing values with the accounts' hosts.
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -48,34 +48,37 @@ function site({ owner = email => email, sendStatus = 200 } = {}) {
   return { fetchImpl, calls };
 }
 
-test('the accounts are proof-accounts.json\'s, every put names their hosts, and an origin it does not name is refused', () => {
-  assert.ok(PROOF.accounts.length >= 1 && PROOF.accounts.every(account => account.email.endsWith('@agentmail.to')));
+test('the accounts are the given ones, every put names their hosts, and an origin they do not name is refused', async () => {
+  assert.deepEqual(PROOF, { code_value: 'proof-sign-in-code', session_value: 'proof-sessions' });
+  for (const accounts of [undefined, [], [{ origin: 'http://a.example', email: 'x@y.z' }], [{ origin: 'https://a.example/path', email: 'x@y.z' }], [{ origin: 'https://a.example' }], [{ ...ACCOUNTS[0], same_sign_in_at: ['nope'] }]]) {
+    await assert.rejects(askForSignInCodes({ accounts }, undefined, { fetchImpl: async () => { throw new Error('no site is asked'); } }), error => error.code === 'no_accounts');
+  }
   assert.deepEqual(hostsOf(ACCOUNTS), ['a.example', 'b.example']);
-  assert.throws(() => accountsOf(['https://elsewhere.example'], ACCOUNTS), /no proof account/);
+  assert.throws(() => accountsOf(['https://elsewhere.example'], ACCOUNTS), /not an origin of a given proof account/);
   assert.deepEqual(accountsOf(['https://b.example'], ACCOUNTS), [ACCOUNTS[1]]);
 });
 
 test('step 1 asks each site for its proof account\'s code and answers statuses only', async () => {
   const { fetchImpl, calls } = site();
-  const asked = await askForSignInCodes({}, undefined, { fetchImpl, now: () => 1000, accounts: ACCOUNTS });
+  const asked = await askForSignInCodes({ accounts: ACCOUNTS }, undefined, { fetchImpl, now: () => 1000 });
   assert.equal(asked.asked_at, 1000);
   assert.deepEqual(asked.origins, [{ origin: 'https://a.example', sent: true, status: 200 }, { origin: 'https://b.example', sent: true, status: 200 }]);
   assert.deepEqual(calls, ['https://a.example/api/auth/email-otp/send-verification-otp', 'https://b.example/api/auth/email-otp/send-verification-otp']);
-  await assert.rejects(askForSignInCodes({}, undefined, { fetchImpl: site({ sendStatus: 429 }).fetchImpl, accounts: ACCOUNTS }), error => error.code === 'code_not_sent');
+  await assert.rejects(askForSignInCodes({ accounts: ACCOUNTS }, undefined, { fetchImpl: site({ sendStatus: 429 }).fetchImpl }), error => error.code === 'code_not_sent');
 });
 
 test('the ask time precedes both send requests and reaches the code reader unchanged', async () => {
   let clock = 1000;
   const { door } = vault();
   const sends = [];
-  const asked = await askForSignInCodes({}, undefined, {
-    accounts: ACCOUNTS, now: () => clock, fetchImpl: async () => { sends.push(clock); clock += 10000; return answer(200); },
+  const asked = await askForSignInCodes({ accounts: ACCOUNTS }, undefined, {
+    now: () => clock, fetchImpl: async () => { sends.push(clock); clock += 10000; return answer(200); },
   });
   assert.equal(asked.asked_at, 1000);
   assert.deepEqual(sends, [1000, 11000]);
   const reads = [];
-  await keepSignInCodes({ asked_at: asked.asked_at }, undefined, {
-    accounts: ACCOUNTS, door, readKey: async () => 'synthetic-key', latest: async ({ sentAt }) => { reads.push(sentAt); return CODE; },
+  await keepSignInCodes({ accounts: ACCOUNTS, asked_at: asked.asked_at }, undefined, {
+    door, readKey: async () => 'synthetic-key', latest: async ({ sentAt }) => { reads.push(sentAt); return CODE; },
   });
   assert.deepEqual(reads, [1000, 1000]);
 });
@@ -83,30 +86,30 @@ test('the ask time precedes both send requests and reaches the code reader uncha
 test('step 2 puts the codes in the vault under the code value and answers origins only', async () => {
   const { puts, door } = vault();
   const latest = async ({ email }) => { if (email.includes('+b')) throw Object.assign(new Error('none'), { code: 'code_not_found' }); return CODE; };
-  const kept = await keepSignInCodes({ asked_at: 1000 }, undefined, { readKey: async () => 'key', door, accounts: ACCOUNTS, latest });
+  const kept = await keepSignInCodes({ accounts: ACCOUNTS, asked_at: 1000 }, undefined, { readKey: async () => "key", door, latest });
   assert.deepEqual(kept, { kept: ['https://a.example'], missing: [{ origin: 'https://b.example', reason: 'code_not_found' }] });
   assert.equal(puts.length, 1);
   assert.equal(puts[0].name, PROOF.code_value);
   assert.deepEqual(puts[0].hosts, ['a.example', 'b.example']);
   assert.deepEqual(JSON.parse(puts[0].value), { 'https://a.example': { email: 'proofs+a@agentmail.to', code: CODE } });
   assert.ok(!JSON.stringify(kept).includes(CODE));
-  await assert.rejects(keepSignInCodes({}, undefined, { door, accounts: ACCOUNTS }), /asked_at/);
+  await assert.rejects(keepSignInCodes({ accounts: ACCOUNTS }, undefined, { door }), /asked_at/);
 });
 
 test('step 2 distinguishes an empty completed scan from a refusal and keeps no value when all lookups fail', async () => {
   const { puts, door } = vault();
-  const deps = { readKey: async () => 'key', door, accounts: ACCOUNTS };
+  const deps = { readKey: async () => "key", door };
   const issue = (code) => Object.assign(new Error('synthetic private reply 123456'), { code });
   const latest = async ({ email }) => { throw issue(email === ACCOUNTS[0].email ? 'agentmail_refused' : 'code_not_found'); };
   for (const [origins, expected] of [[[ACCOUNTS[0].origin], 'agentmail_refused'], [[ACCOUNTS[1].origin], 'code_not_found'], [undefined, 'agentmail_lookup_failed']]) {
-    await assert.rejects(keepSignInCodes({ asked_at: 1000, origins }, undefined, { ...deps, latest }), error => {
+    await assert.rejects(keepSignInCodes({ accounts: ACCOUNTS, asked_at: 1000, origins }, undefined, { ...deps, latest }), error => {
       assert.equal(error.code, expected);
       assert.ok(!error.message.includes(CODE) && !error.message.includes('private reply'));
       assert.match(error.message, /agentmail_refused|code_not_found/);
       return true;
     });
   }
-  await assert.rejects(keepSignInCodes({ asked_at: 1000 }, undefined, {
+  await assert.rejects(keepSignInCodes({ accounts: ACCOUNTS, asked_at: 1000 }, undefined, {
     ...deps, latest: async () => { throw issue('untrusted-private-code'); },
   }), error => error.code === 'agentmail_lookup_failed' && !error.message.includes('untrusted-private-code'));
   assert.deepEqual(puts, []);
@@ -137,8 +140,8 @@ test('step 2 keeps no value when every real-reader lookup fails', async () => {
       }
       return answer(200, reply);
     };
-    await assert.rejects(keepSignInCodes({ asked_at: askedAt }, undefined, {
-      accounts: ACCOUNTS, door, readKey: async () => 'synthetic-key', fetchImpl, now: () => clock, wait: async ms => { clock += ms; },
+    await assert.rejects(keepSignInCodes({ accounts: ACCOUNTS, asked_at: askedAt }, undefined, {
+      door, readKey: async () => 'synthetic-key', fetchImpl, now: () => clock, wait: async ms => { clock += ms; },
     }), error => error.code === expected && !error.message.includes(CODE));
     assert.deepEqual(puts, []);
   }
@@ -149,7 +152,7 @@ test('step 3 keeps a session the site says is the proof account\'s, merges it wi
   const { fetchImpl } = site();
   const others = new Map([['https://b.example', [{ name: 'old', value: 'kept' }]], ['https://a.example', [{ name: 'old', value: 'replaced' }]]]);
   const codes = JSON.stringify({ 'https://a.example': { email: 'proofs+a@agentmail.to', code: CODE } });
-  const done = await signInWithKeptCodes({}, undefined, { fetchImpl, door, accounts: ACCOUNTS, now: () => Date.UTC(2026, 10, 21), readCodes: async () => codes, readSessions: async () => others });
+  const done = await signInWithKeptCodes({ accounts: ACCOUNTS }, undefined, { fetchImpl, door, now: () => Date.UTC(2026, 10, 21), readCodes: async () => codes, readSessions: async () => others });
   assert.deepEqual(done.origins, [{ origin: 'https://a.example', signed_in: true, expires_at: '2026-11-28T00:00:00.000Z',
     cookies: [{ name: '__Host-s', expires_at: '2026-11-28T00:00:00.000Z' }, { name: 'cache', expires_at: '2026-11-21T00:05:00.000Z' }] }]);
   assert.ok(!JSON.stringify(done).includes(SESSION) && !JSON.stringify(done).includes(CODE));
@@ -167,7 +170,7 @@ test('step 3 signs an account in once and keeps that session at each same_sign_i
   const shared = [{ ...ACCOUNTS[0], same_sign_in_at: ['https://front.example', 'https://refuses.example'] }, ACCOUNTS[1]];
   const refusing = async (url, init) => (new URL(url).origin === 'https://refuses.example' ? answer(200, null) : fetchImpl(url, init));
   const codes = JSON.stringify({ 'https://a.example': { email: 'proofs+a@agentmail.to', code: CODE } });
-  const done = await signInWithKeptCodes({}, undefined, { fetchImpl: refusing, door, accounts: shared, now: () => Date.UTC(2026, 10, 21), readCodes: async () => codes, readSessions: async () => new Map() });
+  const done = await signInWithKeptCodes({ accounts: shared }, undefined, { fetchImpl: refusing, door, now: () => Date.UTC(2026, 10, 21), readCodes: async () => codes, readSessions: async () => new Map() });
   assert.deepEqual(done.origins.map(one => [one.origin, one.signed_in, one.reason]), [
     ['https://a.example', true, undefined], ['https://front.example', true, undefined], ['https://refuses.example', false, 'not_the_proof_account']]);
   assert.equal(calls.filter(call => call.endsWith('/sign-in/email-otp')).length, 1, 'one code, one sign-in');
@@ -185,17 +188,17 @@ test('step 3 keeps no session the site gives another person, still marks the cod
   const { puts, door } = vault();
   const { fetchImpl } = site({ owner: () => 'someone@else.example' });
   const codes = JSON.stringify({ 'https://a.example': { email: 'proofs+a@agentmail.to', code: CODE } });
-  await assert.rejects(signInWithKeptCodes({}, undefined, { fetchImpl, door, accounts: ACCOUNTS, readCodes: async () => codes, readSessions: async () => new Map() }),
+  await assert.rejects(signInWithKeptCodes({ accounts: ACCOUNTS }, undefined, { fetchImpl, door, readCodes: async () => codes, readSessions: async () => new Map() }),
     error => error.code === 'sign_in_failed' && /not_the_proof_account/.test(error.message));
   assert.deepEqual(puts.map(put => [put.name, put.value]), [[PROOF.code_value, '{}']]);
 });
 
 test('step 3 refuses spent or missing codes and a code for an address that is not a proof account', async () => {
   const { door, puts } = vault();
-  const deps = { fetchImpl: site().fetchImpl, door, accounts: ACCOUNTS, readSessions: async () => new Map() };
-  await assert.rejects(signInWithKeptCodes({}, undefined, { ...deps, readCodes: async () => '{}' }), error => error.code === 'no_codes');
-  await assert.rejects(signInWithKeptCodes({}, undefined, { ...deps, readCodes: async () => null }), error => error.code === 'no_codes');
+  const deps = { fetchImpl: site().fetchImpl, door, readSessions: async () => new Map() };
+  await assert.rejects(signInWithKeptCodes({ accounts: ACCOUNTS }, undefined, { ...deps, readCodes: async () => '{}' }), error => error.code === 'no_codes');
+  await assert.rejects(signInWithKeptCodes({ accounts: ACCOUNTS }, undefined, { ...deps, readCodes: async () => null }), error => error.code === 'no_codes');
   const stranger = JSON.stringify({ 'https://a.example': { email: 'stranger@example.com', code: CODE } });
-  await assert.rejects(signInWithKeptCodes({}, undefined, { ...deps, readCodes: async () => stranger }), /not_a_proof_account/);
+  await assert.rejects(signInWithKeptCodes({ accounts: ACCOUNTS }, undefined, { ...deps, readCodes: async () => stranger }), /not_a_proof_account/);
   assert.ok(puts.every(put => put.name === PROOF.code_value));
 });

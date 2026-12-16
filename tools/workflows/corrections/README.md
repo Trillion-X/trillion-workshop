@@ -27,6 +27,14 @@ one-history-for-everything-that-changes held facts.identity of its Dec 9 file be
 `test/keep-a-thing-keeps-each-fact-once.test.mjs` runs the three corrected expressions on a throwaway PostgreSQL. Applied by
 `do-work/correct-checks-read-bindings.mjs --correction keep-a-thing-keeps-each-fact-once --database D --by ACTOR`.
 
+`proof-sessions-read-their-accounts-from-the-owner-map.json` (Dec 16 2026, lead decision 2:55 AM CST): the proof accounts of
+`workflow:keep-the-proof-sessions-signed-in` are the owner's `proof_account` things (its `where_each_kind_lives` row names table
+things and writer `workflow:keep-a-thing`), no longer the Workshop file proof-accounts.json, which the check-every-screen tool
+deleted in the same change. The first step, `when` (the wake starts there), reads the active rows through that map row in the
+run's store; the session-end read moves to the new step `ends`; `ends`, `ask`, `keep` and `sign` are each handed the same
+`accounts`. Test: `test/proof-sessions-read-their-accounts-from-the-owner-map.test.mjs`. Applied by
+`do-work/correct-checks-read-bindings.mjs --correction proof-sessions-read-their-accounts-from-the-owner-map --database D --by ACTOR`.
+
 `keep-a-thing-skip-empty-send.json` moves the optional send decision before its
 native Python process. A missing, null, empty or literal `"null"` path follows
 the existing keep steps directly. A real path still reaches the original sender.
