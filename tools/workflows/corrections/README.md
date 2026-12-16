@@ -27,6 +27,14 @@ one-history-for-everything-that-changes held facts.identity of its Dec 9 file be
 `test/keep-a-thing-keeps-each-fact-once.test.mjs` runs the three corrected expressions on a throwaway PostgreSQL. Applied by
 `do-work/correct-checks-read-bindings.mjs --correction keep-a-thing-keeps-each-fact-once --database D --by ACTOR`.
 
+`hook-can-be-said-in-his-voice-clone.json` (Dec 16 2026, the person at 10:55 AM CST: "this is not isnerting the voice clones to correct
+nad create a hook"): the hook step of `workflow:make-one-piece-of-content-from-audience-to-publish` already named a line said in
+the person's voice clone as a kind of hook, and the edit already says every script beat of source `voice` with
+`workflow:say-a-script-in-his-own-voice`, but the hook answer's `said_by` had no value for it, so no run could choose it. `voice`
+is now one optional `said_by` value, and `script#slots` refuses a chosen `voice` hook that the script does not open as a
+`voice` beat. Test: `test/hook-can-be-said-in-his-voice-clone.test.mjs`. Applied by
+`do-work/correct-checks-read-bindings.mjs --correction hook-can-be-said-in-his-voice-clone --database D --by ACTOR`.
+
 `proof-sessions-read-their-accounts-from-the-owner-map.json` (Dec 16 2026, lead decision 2:55 AM CST): the proof accounts of
 `workflow:keep-the-proof-sessions-signed-in` are the owner's `proof_account` things (its `where_each_kind_lives` row names table
 things and writer `workflow:keep-a-thing`), no longer the Workshop file proof-accounts.json, which the check-every-screen tool
