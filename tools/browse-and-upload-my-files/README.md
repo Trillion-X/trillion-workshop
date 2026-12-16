@@ -13,6 +13,7 @@ the person browses, searches and uploads them.
 | `send-settings.json` | The settings the sending side reads |
 | `ports/` | The port contracts of the sending side's files |
 | `web/src/workspace/files-screen.tsx` | The Files screen (`tool:screen-files`): the person's folders and files drawn by the shared record views from the listing of one folder at a time, the one search with where each file matched, and upload by choosing or dropping files. Moved byte for byte from the web client (`moved-from.json`); it imports the web shell's files as it was written, and the client build answers those imports with the shell's files. |
+| `web/src/workspace/file-fields.json`, `web/src/workspace/file-fields.mjs` | The one declaration of a file's fields (name, kind, type, size, folder, stored, who made it, words said, used, and the rest), shared by Files and Media: each screen picks the fields it shows and gives each its reader; label, icon and how it filters, sorts and groups are the declaration's. The facts kept about a file are declared beside it (`file-facts.json`). Test: `test/file-fields.test.mjs`. |
 | `show/files-mount.tsx` | The screen's module entry, the file its row names: `mount` is the screen's own mount function. |
 | `moved-from.json` | Where each moved file came from, with the identity of its bytes there and here |
 | `README.md` | This file |

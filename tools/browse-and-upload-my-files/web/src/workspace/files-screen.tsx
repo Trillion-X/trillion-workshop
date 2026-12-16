@@ -13,7 +13,8 @@
 // NON-NEGOTIABLE INVARIANTS
 //   1. Only real rows: every row is a name the Worker listed for this person. Nothing is invented while loading; an
 //      empty space shows the shared file drop area, which is also the upload action.
-//   2. Fields are DATA (FIELDS below): a new column is one row there and no drawing code. What each kind of file
+//   2. Fields are DATA (file-fields.json, the one declaration shared with Media; FIELDS below picks them and gives each its
+//      reader): a new column is one row there and no drawing code. What each kind of file
 //      shows as its picture is DATA too (file-previews.json), drawn by the shared MediaPreview. A video, sound or
 //      picture shows small pictures the browser makes once from the file (a still, a strip of frames to scrub, a
 //      waveform) and keeps with it as a namespace result of kind `preview`, so every later view reads them.
@@ -61,6 +62,7 @@ import tidySettings from '../file-tidy.json';
 import words from './files-words.json';
 import ownerRoutes from './files-routes.json';
 import { editedFact, factFields, findFactField, personFieldKinds } from './file-facts.mjs';
+import { fileFields } from './file-fields.mjs';
 import { addPersonField, personFields, readFacts, readFactsFromFiles, setFacts, type Facts } from './file-facts-store';
 
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
@@ -80,10 +82,12 @@ const RECENTLY_DELETED_SCREEN = 'tool:recently-deleted';
 const LATEST = words.states.latest;
 const OLDER = words.states.older_version;
 
-const FIELDS: FieldDescriptor[] = [
+// The fields Files shows, from the one declaration of a file's fields it shares with Media (file-fields.json), each
+// with its reader for Files' rows.
+const FIELDS = fileFields(['preview', 'name', 'kind', { id: 'extension', hidden: true }, 'size', 'modified', { id: 'stored', hidden: true }, 'version', { id: 'versions', hidden: true }, 'also_named'], {
   // The picture: a video's still (with frames to scrub), a sound's waveform, a picture made small, anything else its
   // type's icon and name (shared MediaPreview).
-  { id: 'preview', label: words.columns.preview, icon: 'Image', kind: 'thumbnail', width: 72, read: () => '',
+  preview: { read: () => '',
     pictureUrl: (row: Row) => (row.bytes && row.contentType.startsWith('image/') ? row.bytes : null),
     render: (row: Row) => {
       const tile = { renderer: row.preview.renderer, title: row.name, icon: row.preview.icon, typeLabel: row.preview.type_label };
@@ -91,21 +95,19 @@ const FIELDS: FieldDescriptor[] = [
         ? madeMediaPreviewContent({ ...tile, identity: row.identity, url: row.bytes, contentType: row.contentType, store: previewStore })
         : mediaPreviewContent(tile);
     } },
-  { id: 'name', label: words.columns.name, icon: 'FileText', ruleKind: 'text', filterable: true, sortable: true, width: 320 },
-  { id: 'kind', label: words.columns.kind, icon: 'Shapes', kind: 'tag', ruleKind: 'choice', filterable: true, groupable: true, sortable: true, width: 120 },
-  { id: 'extension', label: words.columns.extension, icon: 'FileType', ruleKind: 'choice', filterable: true, groupable: true, sortable: true, width: 100, hiddenByDefault: true, read: (row: Row) => row.extension.toUpperCase() },
-  { id: 'size', label: words.columns.size, icon: 'HardDrive', ruleKind: 'bytes', filterable: true, sortable: true, width: 110, read: (row: Row) => (row.size === null ? '' : formatBytes(row.size)), factValue: (row: Row) => row.size, sortValue: (row: Row) => row.size ?? -1 },
-  { id: 'modified', label: words.columns.modified, icon: 'CalendarClock', kind: 'date', ruleKind: 'date', filterable: true, groupable: true, sortable: true, width: 170, read: (row: Row) => (row.modified ? new Date(row.modified).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : ''), factValue: (row: Row) => row.modified, sortValue: (row: Row) => row.modified ?? 0 },
-  { id: 'stored', label: words.columns.stored, icon: 'CloudCheck', kind: 'tag', ruleKind: 'choice', filterable: true, groupable: true, width: 130, hiddenByDefault: true, values: { Stored: { tone: 'success' }, [words.states.still_uploading]: { tone: 'warning' } } },
+  extension: { read: (row: Row) => row.extension.toUpperCase() },
+  size: { read: (row: Row) => (row.size === null ? '' : formatBytes(row.size)), factValue: (row: Row) => row.size, sortValue: (row: Row) => row.size ?? -1 },
+  modified: { read: (row: Row) => (row.modified ? new Date(row.modified).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : ''), factValue: (row: Row) => row.modified, sortValue: (row: Row) => row.modified ?? 0 },
+  stored: { values: { [words.states.stored]: { tone: 'success' }, [words.states.still_uploading]: { tone: 'warning' } } },
   // Several versions of the same file (a copy number, a version number, an export time or a backup on the name): the
   // latest is marked, and the older ones are hidden by the starting filter below and one tap away (the Worker decides
   // which is which, src/file-versions.mjs).
-  { id: 'version', label: words.columns.version, icon: 'History', kind: 'tag', ruleKind: 'choice', filterable: true, groupable: true, width: 130, values: { [LATEST]: { tone: 'success' }, [OLDER]: { tone: 'grey' } } },
-  { id: 'versions', label: words.columns.versions, icon: 'Layers', ruleKind: 'number', filterable: true, sortable: true, width: 100, hiddenByDefault: true, read: (row: Row) => (row.versions === null ? '' : String(row.versions)), factValue: (row: Row) => row.versions },
+  version: { values: { [LATEST]: { tone: 'success' }, [OLDER]: { tone: 'grey' } } },
+  versions: { read: (row: Row) => (row.versions === null ? '' : String(row.versions)), factValue: (row: Row) => row.versions },
   // The same bytes kept under other names too (in another folder, or twice): one stored file, several names.
   // It names where: the other folder (or name) first, then how many more.
-  { id: 'also_named', label: words.columns.also_kept_in, icon: 'Copy', ruleKind: 'number', filterable: true, sortable: true, width: 220, read: (row: Row) => alsoKeptIn(row), factValue: (row: Row) => row.alsoNamed },
-];
+  also_named: { read: (row: Row) => alsoKeptIn(row), factValue: (row: Row) => row.alsoNamed },
+}) as FieldDescriptor[];
 
 // Where else a file's bytes are kept: its other name's folder (its own name when that differs), then how many more.
 const alsoKeptIn = (row: Row) => {
@@ -138,7 +140,7 @@ function rowsOf(listing: Listing): Row[] {
       bytes: item.identity && item.stored ? bytesAddress(item.identity) : undefined,
       contentType: contentTypeOf(name, item.media_type),
       size: item.byte_length, modified: item.modified_at_ms,
-      stored: item.stored === false ? words.states.still_uploading : item.stored ? words.columns.stored : '',
+      stored: item.stored === false ? words.states.still_uploading : item.stored ? words.states.stored : '',
       version: item.version ? (item.version.latest ? LATEST : OLDER) : '',
       versions: item.version?.versions ?? null,
       alsoNamed: item.also_named ?? null,
