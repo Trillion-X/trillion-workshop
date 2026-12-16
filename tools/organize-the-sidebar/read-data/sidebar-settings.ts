@@ -79,6 +79,15 @@ export function sidebarSettingsAtWidth(rows: readonly SidebarWidthRow[], width: 
     .map((row) => row.settings));
 }
 
+/**
+ * The switches the window's sidebar has at `width` for this person. A person whose show rule sets `same_on_every_device`
+ * (a rule of the sidebar's own subject, effect `change`; off for everyone until a rule turns it on) gets no width row at
+ * any width, so a phone draws the sidebar their web workspace draws. Everyone else gets the width rows' answer.
+ */
+export function sidebarSettingsForPerson(rows: readonly SidebarWidthRow[], width: number, sameOnEveryDevice: unknown): SidebarSettings {
+  return sameOnEveryDevice === true ? {} : sidebarSettingsAtWidth(rows, width);
+}
+
 /** The true/false entries of a settings value, or undefined when it has none. */
 export function readSidebarSettings(value: unknown): SidebarSettings | undefined {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
