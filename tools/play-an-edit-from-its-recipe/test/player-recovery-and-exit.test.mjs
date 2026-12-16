@@ -76,7 +76,7 @@ class Source extends Control {
   addSourceBuffer() { return new SourceBuffer(); }
   endOfStream() { this.readyState = 'ended'; }
 }
-const fragment = { ok: true, headers: new Map([['X-Starts-At', '0']]),
+const fragment = { ok: true,
   arrayBuffer: async () => new Uint8Array([0, 0, 0, 0, 0x61, 0x76, 0x63, 0x43, 1, 0x64, 0x00, 0x1e, 0, 0, 0, 0]).buffer };
 
 async function page({ final = false, readyState = 1, feedback = true, post = acknowledgment,

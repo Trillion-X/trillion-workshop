@@ -303,9 +303,9 @@ async function savedCaptionPreview({ cache, caption, recipe, encode, overlay, dr
 }
 
 /** Answer one request for a file with HTTP Range, so a seek reads only the bytes it needs. */
-export function sendFile(request, response, path, more = {}) {
+export function sendFile(request, response, path) {
   const size = statSync(path).size;
-  const headers = { 'Content-Type': TYPES[extname(path).toLowerCase()] ?? 'application/octet-stream', 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store', ...more };
+  const headers = { 'Content-Type': TYPES[extname(path).toLowerCase()] ?? 'application/octet-stream', 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store' };
   const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.range ?? '');
   if (!range) {
     response.writeHead(200, { ...headers, 'Content-Length': size });
@@ -543,7 +543,7 @@ export async function loadHead(request, reads = { readHead, readSmall, readSmall
     // picture (caption proxies): they are touched as played, and kept while a page holds the head.
     used: [...preview.used, ...[...files.values()].filter(path => path.startsWith(cache))],
     captionProxiesMade,
-    /** One segment's picture as the fragment a page appends ({file, starts}), made now if the cache does not hold it. */
+    /** One segment's picture as the fragment a page appends (its file), made now if the cache does not hold it. */
     piece: async key => {
       const index = preview.pieces.findIndex(item => item.key === key);
       if (index < 0) throw Object.assign(new Error(`${key} is not a piece of version ${head.head}.`), { status: 404 });
@@ -1109,8 +1109,10 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
   // showing, which is then made first and alone; a version no page watches is finished at once. Its flat file is noted for the
   // home tiles, and its times are written to the error stream (one JSON line) for whoever measures the player.
   const FIRST_ASK_MS = 1000;
+  // A version is finished, noted and written once, by whichever ask comes first (the first piece, or the moment after its load).
+  const finishing = new WeakSet();
   const finishLater = (of, state, waitMs) => {
-    const go = () => state.finish().then(done => {
+    const go = () => !finishing.has(state) && finishing.add(state) && state.finish().then(done => {
       notePreviewOf(cacheOfPiece({ piece, cache }, of), done.head, done.preview);
       touchPlayed(done.used);
       process.stderr.write(`${JSON.stringify({ finished: { piece: of, head: done.head, at: new Date().toISOString(), prepared: done.plan.prepared } })}\n`);
@@ -1468,8 +1470,8 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
         if (url.searchParams.get('head') !== shown.head) { json(response, 409, { error: `${url.searchParams.get('head')} is not the head of this line; it is ${shown.head}.` }); return; }
         const fragment = url.pathname === '/sound.mp4' ? await shown.sound() : await shown.piece(url.searchParams.get('key') ?? '');
         finishLater(of, shown, 0);
-        touchPlayed([fragment.file]);
-        sendFile(request, response, fragment.file, { 'X-Starts-At': String(fragment.starts) });
+        touchPlayed([fragment]);
+        sendFile(request, response, fragment);
       } else if (/^\/m\/[0-9a-f]{8}-\d+$/.test(url.pathname) && fileFor(url.pathname.slice(3))) {
         sendFile(request, response, fileFor(url.pathname.slice(3)));
       } else {

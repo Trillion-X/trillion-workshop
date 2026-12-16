@@ -415,11 +415,11 @@ function followHeads({ main, head, read, play, commit, availability, landed }) {
 // position, then from the start. Why (Dec 15 2026): a recorded edit reached the open page 19.19 s later, because the page could
 // play only the whole joined file, made after every changed segment.
 const PLAYABLE = window.ManagedMediaSource ?? window.MediaSource;
-// A fragment and the time its first sample is shown at (the server's X-Starts-At: an encoder's delay a fragment keeps).
+// A fragment's bytes. Its first sample is shown at zero (the server makes it so), so it is placed at its start on the timeline.
 async function fetchBytes(url, signal) {
   const response = await fetch(url, { signal });
   if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error ?? `The piece could not be read (${response.status}).`);
-  return { bytes: await response.arrayBuffer(), starts: Number(response.headers.get('X-Starts-At')) || 0 };
+  return response.arrayBuffer();
 }
 // The H.264 configuration a fragment carries (its avcC box: profile, compatibility, level), named the way a MediaSource asks.
 function codecOf(bytes) {
@@ -431,15 +431,14 @@ function codecOf(bytes) {
   }
   throw new Error('The piece names no H.264 configuration.');
 }
-// A fragment placed so its first shown sample lands at `at` on the version's timeline.
-function appendTo(buffer, { bytes, starts }, at) {
-  const offset = at - starts;
+// A fragment placed so its first sample lands at `at` on the version's timeline.
+function appendTo(buffer, bytes, at) {
   return new Promise((done, fail) => {
     const stop = () => { buffer.removeEventListener('updateend', ended); buffer.removeEventListener('error', failed); };
     const ended = () => { stop(); done(); };
     const failed = () => { stop(); fail(new Error('The browser refused a piece of the video.')); };
     buffer.addEventListener('updateend', ended); buffer.addEventListener('error', failed);
-    buffer.timestampOffset = offset;
+    buffer.timestampOffset = at;
     buffer.appendBuffer(bytes);
   });
 }
@@ -477,7 +476,7 @@ function versionPlayer({ main, pieceUrl, soundUrl }) {
     main.src = URL.createObjectURL(source);
     await opened;
     source.duration = end;
-    const picture = source.addSourceBuffer(`video/mp4; codecs="${codecOf((await get(index)).bytes)}"`);
+    const picture = source.addSourceBuffer(`video/mp4; codecs="${codecOf(await get(index))}"`);
     picture.mode = 'segments';
     const heard = sound ? source.addSourceBuffer('audio/mp4; codecs="mp4a.40.2"') : null;
     let queue = Promise.resolve();

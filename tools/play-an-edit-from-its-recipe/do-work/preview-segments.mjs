@@ -414,24 +414,25 @@ function soundOf(edit, edl, pictureSeconds, resolveFile, cache, root) {
 
 /**
  * A kept picture or sound file as a fragmented mp4, the form a page's MediaSource appends (stream copy, nothing is encoded again),
- * made once beside the file, and `starts`: the time its first sample is shown at. A fragment keeps no edit list, so an encoder's
- * delay stays in its times (libx264 with B-frames shows its first frame at 2 frames, measured Dec 15 2026, and ffmpeg can not move a
- * frame shown before it is decoded to zero); the page places the fragment at its start on the timeline less `starts`. `seconds`
- * cuts a sound to the picture's length, so the page's timeline ends where the version ends.
+ * made once beside the file. Its first sample is shown and decoded at zero: the fragment's sample times may run before their
+ * decode times (negative_cts_offsets, a version 1 trun), so a picture with B-frames needs no shift on the page. Why (Dec 15 2026,
+ * measured in Chrome): without it libx264's first frame was shown at 2 frames, and placing the fragment 2 frames earlier gave the
+ * first picture a decode time below zero, so the browser dropped the whole first group of pictures (0 to 8.33 s of the version).
+ * `seconds` cuts a sound to the picture's length, so the page's timeline ends where the version ends.
  */
+const FRAGMENT_ENDING = '.play.mp4';
+const fragmentOf = (file, seconds = null) => (seconds === null ? `${file}${FRAGMENT_ENDING}` : `${file}.${seconds}s${FRAGMENT_ENDING}`);
 export function playableFragment(file, seconds = null) {
-  const target = seconds === null ? `${file}.frag.mp4` : `${file}.${seconds}s.frag.mp4`;
+  const target = fragmentOf(file, seconds);
   return once(target, async () => {
     if (!existsSync(target)) {
       const part = `${target}.part.mp4`;
       await runFfmpeg(['-hide_banner', '-loglevel', 'error', '-y', '-i', file, ...(seconds === null ? [] : ['-t', String(seconds)]),
-        '-c', 'copy', '-movflags', '+frag_keyframe+empty_moov+default_base_moof', '-f', 'mp4', part]);
+        '-c', 'copy', '-movflags', '+frag_keyframe+empty_moov+default_base_moof+negative_cts_offsets', '-f', 'mp4', part]);
       renameSync(part, target);
+      if (existsSync(madeFromOf(part))) renameSync(madeFromOf(part), madeFromOf(target));
     }
-    const times = await new Promise((done, fail) => execFile('ffprobe', ['-v', 'error', '-select_streams', '0', '-show_entries', 'packet=pts_time',
-      '-read_intervals', '%+#16', '-of', 'csv=p=0', target], { encoding: 'utf8' }, (error, text) => (error ? fail(error) : done(text))));
-    const starts = Math.min(...times.split('\n').filter(line => line.trim() !== '').map(Number).filter(Number.isFinite));
-    return { file: target, starts: Number.isFinite(starts) ? starts : 0 };
+    return target;
   });
 }
 const runFfmpeg = args => new Promise((done, fail) => execFile(FFMPEG, args, error => (error ? fail(error) : done())));
@@ -513,7 +514,7 @@ export async function preparePreview({ editFile, cache, out = null, root, remote
     pieces: state.map(({ id, key, start: at, seconds: length }) => ({ id, key, start: at, seconds: length })),
     sound: sound ? { key: sound.key, file: sound.file } : null,
     // The files a page plays this version from, made or not yet: kept by the cache budget while a page holds the version.
-    used: [...state.flatMap(item => [item.file, `${item.file}.frag.mp4`]), ...(sound ? [sound.file, `${sound.file}.${seconds}s.frag.mp4`] : [])],
+    used: [...state.flatMap(item => [item.file, fragmentOf(item.file)]), ...(sound ? [sound.file, fragmentOf(sound.file, seconds)] : [])],
     segment,
     soundFile: async () => { await sound.make(); return sound.file; },
     finish,
@@ -562,7 +563,7 @@ function joinPreview({ edit, state, sound, soundMade, seconds, out, cache, rende
     segments_reused: state.length - rendered.length,
     rendered: rendered.sort((a, b) => a.id.localeCompare(b.id)),
     reused: state.filter(item => item.reused).map(item => ({ id: item.id, key: item.key })),
-    segment_files_in_cache: readdirSync(cache).filter(name => name.endsWith('.mp4') && !name.startsWith('flat-') && !name.endsWith('.frag.mp4')).length,
+    segment_files_in_cache: readdirSync(cache).filter(name => name.endsWith('.mp4') && !name.startsWith('flat-') && !name.endsWith(FRAGMENT_ENDING)).length,
     layers_not_in_flat_file: ['video_overlays', 'image_overlays'].filter(layer => (edit[layer] ?? []).length),
     render_seconds: Math.round((Date.now() - started)) / 1000,
     timing_ms: { ...timing, join: Date.now() - began },
