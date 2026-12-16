@@ -14,6 +14,16 @@ recording itself). A made voice, music, room or ambience row carries none: a cut
 what was said here (its script holds it)."""
 
 PAD_S = 1.0  # each played stretch is heard this much wider on both sides, so a word the edit clips at an edge is heard whole
+# A stretch played as recorded holds the recording's own samples: the edit can change a word of his only where it cuts, at a stretch's
+# start or end. A difference within EDGE_S of one is the edit's; one further inside is the word timer hearing the cut's mix and the
+# recording alone differently (Dec 15 2026: one uncut take, "yeah" heard at 4.1 s in the recording and not in the cut, "schluggy"
+# heard as "sluggy" at 7.1 s), never a change.
+EDGE_S = 1.0
+
+
+def at_an_edge(at, edges):
+    """whether a difference heard at the cut seconds at ([start, end], or None when it has no heard word) lies within EDGE_S of an edge"""
+    return at is None or any(edge - EDGE_S <= t <= edge + EDGE_S for edge in edges for t in at)
 
 
 def _number(value):
@@ -71,4 +81,5 @@ def said_in_rows(cut_words, edit, heard_of_file, resolve, heard_in_recording=Non
         else:
             return None, {'why': f'the file narration row {r["index"]} plays ({r["artifact"]}) is not found and its recording cannot be heard here'}
         said.extend(words)
-    return said, {'rows': len(rows), 'heard_from': heard_from}
+    return said, {'rows': len(rows), 'heard_from': heard_from,
+                  'edges': sorted({round(x, 3) for r in rows for x in (r['start'], r['end'])})}

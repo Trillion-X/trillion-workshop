@@ -103,7 +103,9 @@ Measures (the field each reads):
                        source recordings are timed with), named in detail.model. When every word heard in the cut is the
                        person's recorded voice (the edit's narration rows that name their recording, or play it with role
                        voice: said_words.py), the cut is held to what he said in the stretches it plays, heard by the same
-                       timer, not to the outline: only a word the edit clipped, dropped or added differs, and the outline's
+                       timer, not to the outline: only a word the edit clipped, dropped or added differs (within
+                       said_words.EDGE_S of a stretch's start or end, where it cuts; a word heard differently further
+                       inside is the timer, in detail.heard_differently_inside_a_stretch), and the outline's
                        differences are listed in detail.outline, never counted (grade_rule:speech-the-person-said-stays-
                        unless-they-name-it; Dec 15 2026, an uncut take failed 8 for words he said); detail.against says which
   overlay_seconds      the shortest time an overlay is up: an event's out - at, or for an event with times and group
@@ -208,7 +210,7 @@ from tool_python import tool_python  # noqa: E402  (the hearing road's own Pytho
 import room_and_quiet  # noqa: E402  (what counts as quiet: one definition, the cutter's joins call it too)
 from drawn_spec import NotASpec, drawn_spec, follows_speech  # noqa: E402  (the spec a cut's overlay was drawn with: one reader, the render check's too)
 import cut_timeline  # noqa: E402  (the cutter's timeline and its joins: one reader, the render check's too)
-from words_against_script import norm_words, word_diff  # noqa: E402  (what was said against what was meant: one comparison, the render check's too)
+from words_against_script import align, norm_words, word_diff  # noqa: E402  (what was said against what was meant: one comparison, the render check's too)
 IDENTITY = re.compile(r'^1f:[0-9a-f]{64}$')
 DEFAULT_MODEL = 'auto'
 RELATIONS = ('at_least', 'at_most', 'equals', 'one_of', 'within')
@@ -1045,17 +1047,36 @@ def measure(c, cut, ctx):
         else:
             want = outline
             against = {'against': 'the script', 'script_from': ctx['script_from'], 'why': said_detail['why']}
-        spots = []
-        dist, missing, extra = word_diff(want, heard, spots)
-        value = round(dist / max(1, len(want)), 4) if c.get('per_word') else dist
         # each heard token's word, by the tokens each word gives alone (a spoken form that joins words shifts it a little: then the
         # token's share of the words)
         owner = [k for k, w in enumerate(words) for _ in norm_words(w['text'], {})]
         if len(owner) != len(heard):
             owner = [min(len(words) - 1, j * len(words) // max(1, len(heard))) for j in range(len(heard))]
-        at = sorted({(round(words[owner[j]]['start'], 3), round(words[owner[j]]['end'], 3)) for j in spots if 0 <= j < len(owner)})
+        differences = []
+        for kind_, i, j in align(want, heard):
+            if kind_ == 'same':
+                continue
+            spot = min(j, len(heard) - 1) if kind_ == 'missing' else j
+            word = words[owner[spot]] if 0 <= spot < len(owner) else None
+            differences.append({'kind': kind_, 'script_word': want[i] if i is not None else None,
+                                'heard_word': heard[j] if kind_ != 'missing' else None,
+                                'at': [round(word['start'], 3), round(word['end'], 3)] if word else None})
+        unchanged = []
+        if said is not None:
+            import said_words
+            # inside a stretch the cut plays as recorded, its samples are the recording's own: a word there that the timer hears
+            # differently (the cut's mix against the recording alone) was not changed by the edit. Only a difference within
+            # said_words.EDGE_S of a stretch's start or end, where the edit cuts, is the edit's (a clipped, dropped or added word).
+            unchanged = [d for d in differences if not said_words.at_an_edge(d['at'], said_detail['edges'])]
+            differences = [d for d in differences if said_words.at_an_edge(d['at'], said_detail['edges'])]
+        dist = len(differences)
+        value = round(dist / max(1, len(want)), 4) if c.get('per_word') else dist
+        at = sorted({tuple(d['at']) for d in differences if d['at']})
         return value, {**against, 'words_from': 'heard in the cut', 'script_words': len(want), 'heard_words': len(heard),
-                       'distance': dist, 'missing': missing[:40], 'extra': extra[:40], 'tics': line_end_tics(words, c.get('tics'))[:40],
+                       'distance': dist, 'missing': [d['script_word'] for d in differences if d['kind'] != 'added'][:40],
+                       'extra': [d['heard_word'] for d in differences if d['kind'] != 'missing'][:40],
+                       **({'heard_differently_inside_a_stretch': unchanged[:40]} if said is not None else {}),
+                       'tics': line_end_tics(words, c.get('tics'))[:40],
                        'at': [list(x) for x in at[:40]], 'model': (cut.timer or {}).get('model'), 'spoken_forms': len(spoken)}
     if kind == 'overlay_seconds':
         follows = c.get('follows_speech')
