@@ -100,7 +100,12 @@ Measures (the field each reads):
                        by spoken_forms first (gonna = going to), then every number as digits on both sides (one = 1, first
                        = 1st = 1, twenty twenty six = two thousand twenty six = 2026, three point five = 3.5); detail.at holds each difference's time; per_word: true compares the distance divided by the script's word
                        count. The words are heard by the word timer's model (default auto, the model the
-                       source recordings are timed with), named in detail.model
+                       source recordings are timed with), named in detail.model. When every word heard in the cut is the
+                       person's recorded voice (the edit's narration rows that name their recording, or play it with role
+                       voice: said_words.py), the cut is held to what he said in the stretches it plays, heard by the same
+                       timer, not to the outline: only a word the edit clipped, dropped or added differs, and the outline's
+                       differences are listed in detail.outline, never counted (grade_rule:speech-the-person-said-stays-
+                       unless-they-name-it; Dec 15 2026, an uncut take failed 8 for words he said); detail.against says which
   overlay_seconds      the shortest time an overlay is up: an event's out - at, or for an event with times and group
                        {max_words, break_after} each group's first word to the next group's first word (the last to out);
                        types limits which event types count; follows_speech (true or false) keeps only the events whose own
@@ -865,12 +870,12 @@ def bar_fill(c, url, geometry, timeline, read=None):
                                                         'why': 'the bars, when there are bars, are the format row\'s fill and nothing else (no colour chosen in code, none tinted by the grade)'}
 
 
-def air_shortened(c, cut, ctx):
-    """(value, detail) of air_shortened_s: the edit's narration rows against the words heard in the cut and in each file they play"""
-    import air_kept
+def narration_files(ctx):
+    """(edit, resolve, hear_recording) of the request's edit: resolve(artifact) answers a narration file's path beside the edit or None;
+    hear_recording is the cut's Files reader when the request names a files_stream caller, else None. (None, None, None) with no edit."""
     given = cutter_files(ctx)['edit']
     if given is None:
-        raise Refused('air_shortened_s reads the edit (its narration rows: which file plays where); the request gives none')
+        return None, None, None
     edit = loaded(given, 'edit')
     base = Path(given).parent if isinstance(given, str) else None
 
@@ -882,10 +887,31 @@ def air_shortened(c, cut, ctx):
             path = base / path
         return str(path) if path.is_file() else None
 
+    return edit, resolve, (ctx.get('files_stream') or {}).get('options', {}).get('caller')
+
+
+def words_said(cut, ctx, words):
+    """(words, detail) of what the person said in the recordings the cut plays (said_words.said_in_rows), or (None, {why})"""
+    import said_words
+    edit, resolve, caller = narration_files(ctx)
+    if edit is None:
+        return None, {'why': 'the request gives no edit, so which recordings the cut plays is not known'}
+    try:
+        return said_words.said_in_rows(words, edit, cut.heard_in_file, resolve, cut.heard_in_recording if caller else None)
+    except Refused as err:
+        return None, {'why': f'what the person said could not be heard: {err}'}
+
+
+def air_shortened(c, cut, ctx):
+    """(value, detail) of air_shortened_s: the edit's narration rows against the words heard in the cut and in each file they play"""
+    import air_kept
+    edit, resolve, caller = narration_files(ctx)
+    if edit is None:
+        raise Refused('air_shortened_s reads the edit (its narration rows: which file plays where); the request gives none')
     words = cut.words()
     if not words:
         raise Refused('no words were heard in the cut')
-    hear_recording = cut.heard_in_recording if (ctx.get('files_stream') or {}).get('options', {}).get('caller') else None
+    hear_recording = cut.heard_in_recording if caller else None
     value, detail = air_kept.shortened_pauses(words, edit, cut.heard_in_file, resolve, c.get('edge_s', 0.15), c.get('named') or (), hear_recording)
     detail['edges'] = cut.bounds
     if value is None:
@@ -1002,10 +1028,23 @@ def measure(c, cut, ctx):
     if kind == 'words_vs_script':
         spoken = ctx['spoken_forms']
         script = ctx['script']
-        if not script:
-            raise Refused('words_vs_script needs the timeline (its spoken beats) or a script')
-        want = norm_words(' '.join(script) if isinstance(script, list) else script, spoken)
         heard = norm_words(' '.join(w['text'] for w in words), spoken)
+        outline = norm_words(' '.join(script) if isinstance(script, list) else script, spoken) if script else None
+        said, said_detail = words_said(cut, ctx, words)
+        if said is None and outline is None:
+            raise Refused('words_vs_script needs the timeline (its spoken beats) or a script: ' + said_detail['why'])
+        if said is not None:
+            # every word heard is the person's recorded voice: the cut is held to what he said there, so only what the edit changed
+            # (a word clipped, dropped or added over his voice) differs; the outline's differences are listed, never counted
+            want = norm_words(' '.join(str(w.get('text', '')) for w in said), spoken)
+            against = {'against': 'what the person said in the recordings the cut plays', 'script_from': 'the recordings the cut plays', **said_detail}
+            if outline is not None:
+                _, o_missing, o_extra = word_diff(outline, heard)
+                against['outline'] = {'script_from': ctx['script_from'], 'missing': o_missing[:40], 'extra': o_extra[:40],
+                                      'why_not_counted': 'grade_rule:speech-the-person-said-stays-unless-they-name-it: his words stay'}
+        else:
+            want = outline
+            against = {'against': 'the script', 'script_from': ctx['script_from'], 'why': said_detail['why']}
         spots = []
         dist, missing, extra = word_diff(want, heard, spots)
         value = round(dist / max(1, len(want)), 4) if c.get('per_word') else dist
@@ -1015,7 +1054,7 @@ def measure(c, cut, ctx):
         if len(owner) != len(heard):
             owner = [min(len(words) - 1, j * len(words) // max(1, len(heard))) for j in range(len(heard))]
         at = sorted({(round(words[owner[j]]['start'], 3), round(words[owner[j]]['end'], 3)) for j in spots if 0 <= j < len(owner)})
-        return value, {'script_from': ctx['script_from'], 'words_from': 'heard in the cut', 'script_words': len(want), 'heard_words': len(heard),
+        return value, {**against, 'words_from': 'heard in the cut', 'script_words': len(want), 'heard_words': len(heard),
                        'distance': dist, 'missing': missing[:40], 'extra': extra[:40], 'tics': line_end_tics(words, c.get('tics'))[:40],
                        'at': [list(x) for x in at[:40]], 'model': (cut.timer or {}).get('model'), 'spoken_forms': len(spoken)}
     if kind == 'overlay_seconds':
@@ -1463,7 +1502,7 @@ def check_pins(req):
     if not isinstance(checks, list) or not checks:
         raise Refused('the request needs checks: [{id, measure, <relation>: limit}]')
     rows = req.get('rows') or {}
-    code, timer_code = Path(__file__).read_bytes() + QUIET.read_bytes() + (HERE / 'air_kept.py').read_bytes() + (HERE / 'render_and_grade.py').read_bytes() + (HERE / 'edit_tracks.py').read_bytes(), WORDTIME.read_bytes() if WORDTIME.is_file() else b''
+    code, timer_code = Path(__file__).read_bytes() + QUIET.read_bytes() + (HERE / 'air_kept.py').read_bytes() + (HERE / 'said_words.py').read_bytes() + (HERE / 'render_and_grade.py').read_bytes() + (HERE / 'edit_tracks.py').read_bytes(), WORDTIME.read_bytes() if WORDTIME.is_file() else b''
     pins = {}
     for raw in checks:
         if not isinstance(raw, dict) or not raw.get('id'):

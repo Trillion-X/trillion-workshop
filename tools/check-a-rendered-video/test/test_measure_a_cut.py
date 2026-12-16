@@ -302,6 +302,22 @@ class MeasureACut(unittest.TestCase):
         code, r = run(self.request(checks, cut_words=saved, timeline=None, script=['alpha bravo gonna charlie']), self.folder / 'w15')
         self.assertEqual((r['checks'][0]['value'], r['checks'][0]['passed'], r['checks'][0]['detail']['tics']), (0, True, []))
 
+    def test_a_cut_of_his_recorded_voice_is_held_to_what_he_said_not_to_the_outline(self):
+        # Dec 15 2026: an uncut take failed final-words 8 for words he said that the outline left out (his words stay)
+        checks = [{'id': 'words', 'measure': 'words_vs_script', 'at_most': 0}]
+        voice = {'artifact': str(self.cut), 'artifact_identity': '1f:' + 'e' * 64, 'role': 'voice', 'start': 0, 'in': 0, 'out': 3.5}
+        outline = ['alpha gonna charlie and more']
+        code, r = run(self.request(checks, timeline=None, script=outline, edit={'audio_graph': {'narration': [voice]}}), self.folder / 'w30')
+        c = r['checks'][0]
+        self.assertEqual((code, c['value'], c['passed']), (0, 0, True), c['detail'])
+        self.assertEqual(c['detail']['against'], 'what the person said in the recordings the cut plays')
+        self.assertEqual((c['detail']['outline']['missing'], c['detail']['outline']['extra']), (['and', 'more'], ['bravo']))
+        # a made voice says the script: the same cut is held to the outline
+        made = dict(voice, role=None)
+        code, r = run(self.request(checks, timeline=None, script=outline, edit={'audio_graph': {'narration': [made]}}), self.folder / 'w31')
+        c = r['checks'][0]
+        self.assertEqual((c['value'], c['passed'], c['detail']['against']), (3, False, 'the script'))
+
     def test_the_overlay_renderers_request_is_read_for_the_spec_it_drew(self):
         request = {'settings': {'recipe': {}}, 'spec': {'id': 'cut', 'duration_s': 3.5, **SPEC}, 'assets': '/a', 'out': '/o'}
         path = self.folder / 'overlay-request.json'
