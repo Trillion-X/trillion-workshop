@@ -1,0 +1,120 @@
+{
+  "version": 1,
+  "recipe": "workflow:make-one-piece-checks",
+  "source_key": "checks_ask_links_the_review_and_rewrites_a_held_question",
+  "why": "Two faults of checks#ask, both seen on Dec 15 2026. (1) It named no deep link, so workflow:answer-a-question-before-it-reaches-the-person built none and could not send a question with a verified link (run 1797273027-25976314088000 failed at check-link after its copy review passed). It now names the deep_link_patterns row trillion-x-pursuits:review-a-version with the piece and the version checks#version-preview rendered, so the question carries the signed-in review screen of that exact version. (2) It asked once: when the voice judge or the copy review held the question (ended-held), the checks ended with every failure still routed to the person, and the content workflow's checks#gate then refused for want of a ready cut (run 1797338226-78975553431000 failed at checks#refused, 'the checks named no ready cut'). It is now a do-while loop over the question workflow: again while the last pass was held, so a held question is rewritten at read-the-rulings, at most 3 passes.",
+  "steps": [
+    {
+      "step": "checks#ask",
+      "changes": [
+        {
+          "path": [
+            "kind"
+          ],
+          "value_before": "action",
+          "value_after": "loop"
+        },
+        {
+          "path": [
+            "config",
+            "called_from"
+          ],
+          "value_before": "workflow:make-one-piece-of-content-from-audience-to-publish step checks: a failure edit cannot fix, or a second failure"
+        },
+        {
+          "path": [
+            "config",
+            "_why"
+          ],
+          "value_after": "Do-while over question passes (Dec 15 2026): the question workflow is asked again while its last pass ended held by the voice judge or the copy review (its ended-held reason), so a held question is rewritten at read-the-rulings rather than leaving the checks with every failure routed to the person and no question asked; at most 3 passes. Asked from workflow:make-one-piece-of-content-from-audience-to-publish step checks: a failure edit cannot fix, or a second failure."
+        },
+        {
+          "path": [
+            "config",
+            "item_var"
+          ],
+          "value_after": "pass"
+        },
+        {
+          "path": [
+            "config",
+            "max_iterations"
+          ],
+          "value_after": 3
+        },
+        {
+          "path": [
+            "config",
+            "condition"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "loop",
+              "path": "last_output.reason"
+            },
+            "transform": [
+              {
+                "op": "op:core.equals",
+                "args": {
+                  "value": "the voice judge held the question; it was not delivered"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "path": [
+            "config",
+            "inputs",
+            "link_pattern"
+          ],
+          "value_after": "trillion-x-pursuits:review-a-version"
+        },
+        {
+          "path": [
+            "config",
+            "inputs",
+            "link_values"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "resolve_nested_bindings": true,
+            "select": {
+              "from": "literal",
+              "value": {
+                "piece": {
+                  "$kind": "binding",
+                  "select": {
+                    "key": "checks#version-preview",
+                    "from": "steps",
+                    "path": "output.version_preview.piece"
+                  },
+                  "transform": [
+                    {
+                      "op": "op:core.text_regex_replace",
+                      "args": {
+                        "pattern": "^project_folder:",
+                        "replacement": ""
+                      }
+                    }
+                  ]
+                },
+                "ref": {
+                  "$kind": "binding",
+                  "select": {
+                    "key": "checks#version-preview",
+                    "from": "steps",
+                    "path": "output.version_preview.ref"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "original_step_sha256": "4fed16e58c992bba51338d6476f9ff1089872a05852f37be517ed1ac0db2df84",
+      "corrected_step_sha256": "345eee6a642f061950831271d54359e9ac5d3f9025eb5da0bde0d8e4f38b6723"
+    }
+  ]
+}

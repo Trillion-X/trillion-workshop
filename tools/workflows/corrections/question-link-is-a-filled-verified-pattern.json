@@ -1,0 +1,145 @@
+{
+  "version": 1,
+  "recipe": "workflow:answer-a-question-before-it-reaches-the-person",
+  "source_key": "question_link_is_a_filled_verified_pattern",
+  "why": "check-link read steps.build-action output.rows.0.link_verified, so a caller that named no deep_link_patterns row (or one with no row) failed the whole run with binding-missing instead of ending at ended-no-verified-link: run 1797273027-25976314088000 (Ethos racket-throw short, Dec 15 2026 7:53 PM CST) passed its copy review and then failed at check-link. build-action also filled only {domain}, so a pattern naming a piece and a version could not be built. Now build-action fills every {name} of the pattern from input.link_values (and {domain} from link_domain; a placeholder with no value leaves the link null), and check-link reads the rows build-action returned: the link is verified only when its pattern row says link_verified, the built link is https and no {name} is left unfilled. A missing row is not verified, so the run ends at ended-no-verified-link and nothing is sent.",
+  "steps": [
+    {
+      "step": "build-action",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "sql"
+          ],
+          "value_before": "SELECT id, target_label, replace(url_template, '{domain}', coalesce($2::text, '')) AS url, link_verified, button_verified FROM deep_link_patterns WHERE id = $1::text",
+          "value_after": "WITH RECURSIVE p AS (SELECT * FROM deep_link_patterns WHERE id = $1::text), v AS (SELECT row_number() OVER (ORDER BY key) AS n, key, value FROM jsonb_each_text(CASE WHEN jsonb_typeof($3::jsonb) = 'object' THEN $3::jsonb ELSE '{}'::jsonb END)), u(n, url) AS (SELECT 0, CASE WHEN p.url_template LIKE '%{domain}%' THEN replace(p.url_template, '{domain}', $2::text) ELSE p.url_template END FROM p UNION ALL SELECT u.n + 1, replace(u.url, '{' || v.key || '}', v.value) FROM u JOIN v ON v.n = u.n + 1) SELECT p.id, p.target_label, (SELECT u.url FROM u ORDER BY u.n DESC LIMIT 1) AS url, p.link_verified, p.button_verified FROM p"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "params"
+          ],
+          "value_before": [
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "link_pattern"
+              }
+            },
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "link_domain"
+              }
+            }
+          ],
+          "value_after": [
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "link_pattern"
+              }
+            },
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "link_domain"
+              }
+            },
+            {
+              "$kind": "binding",
+              "resolve_nested_bindings": true,
+              "select": {
+                "from": "literal",
+                "value": null
+              },
+              "transform": [
+                {
+                  "op": "op:core.coalesce",
+                  "args": {
+                    "values": [
+                      {
+                        "$kind": "binding",
+                        "omit_if_missing": true,
+                        "select": {
+                          "from": "input",
+                          "path": "link_values"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "op": "op:core.stringify",
+                  "args": {
+                    "format": "json"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "original_step_sha256": "9b31421eb76ce61001eb4cae885ec4f277006e828a4d8ff1ce80581696250609",
+      "corrected_step_sha256": "494fae126a09f8a9913a96f3de8e3000717c3deff6f20613f45100f87657edfc"
+    },
+    {
+      "step": "check-link",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "sql"
+          ],
+          "value_before": "SELECT coalesce($1::boolean, false) AS verified",
+          "value_after": "SELECT coalesce((r->0->>'link_verified')::boolean, false) AND coalesce(r->0->>'url', '') ~ '^https://[^\\s{}]+$' AS verified FROM (SELECT CASE WHEN jsonb_typeof($1::jsonb) = 'array' THEN $1::jsonb ELSE '[]'::jsonb END AS r) x"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "params"
+          ],
+          "value_before": [
+            {
+              "$kind": "binding",
+              "select": {
+                "key": "build-action",
+                "from": "steps",
+                "path": "output.rows.0.link_verified"
+              }
+            }
+          ],
+          "value_after": [
+            {
+              "$kind": "binding",
+              "select": {
+                "key": "build-action",
+                "from": "steps",
+                "path": "output.rows"
+              },
+              "transform": [
+                {
+                  "op": "op:core.stringify",
+                  "args": {
+                    "format": "json"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "original_step_sha256": "338b4af0d89784a74b0aeb491be080dfd644cb2a1769b544c582059dbcb55224",
+      "corrected_step_sha256": "2711b0d4fe1fc57bdbff1f64ac59b103674c09159d51a31db3f8209fe1079cd1"
+    }
+  ]
+}
