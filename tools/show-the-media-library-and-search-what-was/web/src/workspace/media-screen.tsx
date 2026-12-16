@@ -39,7 +39,7 @@ import { recencyGroup, recencyValues } from './recency-group.mjs';
 import { contentTypeOf, familyOf, filePicture, previewFor } from '../../../../show-any-file-as-itself/web/src/workspace/file-picture';
 import { fileResults } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { readMediaLibrary } from './media-library-read';
-import { searchPictures } from './media-search';
+import { searchMedia } from './media-search';
 import { pictureOf } from './media-pictures';
 import { canPlay, playableUrl } from './media-playback';
 import { MediaPlayer } from './media-player';
@@ -412,7 +412,7 @@ export function mountMediaScreen(element: HTMLElement, _props: { surfaceInput?: 
     const asked = question;
     let stopped = false;
     stopAsking = () => { stopped = true; };
-    searchPictures(asked).then(answer => {
+    searchMedia(asked).then(answer => {
       if (disposed || stopped || asked !== question) return;
       found = answer;
       void drawList();
