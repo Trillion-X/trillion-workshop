@@ -65,7 +65,7 @@ import {
   type SidebarPlacementController,
 } from './useSidebarPlacement';
 import byWidth from '../read-data/sidebar-settings-by-width.json';
-import { readSidebarWidthRows, sidebarAllows, sidebarSettingsAtWidth, SIDEBAR_SWITCHES } from '../read-data/sidebar-settings';
+import { readSidebarWidthRows, sidebarAllows, sidebarSettingsForPerson, SIDEBAR_SWITCHES } from '../read-data/sidebar-settings';
 import { dockedListFit } from '../read-data/docked-list-fit';
 import { clampSidebarWidth, DEFAULT_SIDEBAR_PLACEMENT_STATE, SIDEBAR_DEFAULT_W, SIDEBAR_MAX_W as MAX_W, SIDEBAR_MIN_W as MIN_W } from '../../organize-the-sidebar/read-data/read-sidebar-placement.ts';
 import sidebarWords from '../read-data/sidebar-words.json';
@@ -323,9 +323,14 @@ export function SidebarFrame({
     return () => observer.disconnect();
   }, [containerRef]);
   const windowWidth = windowSize?.width;
-  const widthSettings = React.useMemo(() => (windowWidth === undefined ? {} : sidebarSettingsAtWidth(WIDTH_ROWS, windowWidth)), [windowWidth]);
   // A capability is offered when the host gives it, the width allows it and no show rule hides its control.
   useShowChange();
+  // A person's rule `same_on_every_device` (off until a rule sets it) leaves every width the widest window's switches.
+  const sameOnEveryDevice = showChanged(controls, { same_on_every_device: false }).same_on_every_device;
+  const widthSettings = React.useMemo(
+    () => (windowWidth === undefined ? {} : sidebarSettingsForPerson(WIDTH_ROWS, windowWidth, sameOnEveryDevice)),
+    [windowWidth, sameOnEveryDevice],
+  );
   // Where the frame may sit: a rule of the frame's own subject (`controls`) that changes `position_choices` limits it
   // (../read-data/position-choices.ts); with one place left, or its position control hidden, it sits there and the
   // control is not drawn.
