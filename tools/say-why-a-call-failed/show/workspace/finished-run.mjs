@@ -17,7 +17,9 @@ export function finishedRun(ran) {
     if (detail?.outcome === 'unknown') {
       throw Object.assign(new Error(failureWords.outcome_unknown), { ran, code: detail.code, outcome: detail.outcome });
     }
-    throw Object.assign(new Error(message || failureWords.refused), { ran });
+    // The refusal's code stays on the error as `refused.code`, as api.ts readJson keeps it for a door refusal, so the
+    // failed state reads one field whichever road the run came by.
+    throw Object.assign(new Error(message || failureWords.refused), { ran, ...(typeof detail?.code === 'string' ? { refused: { code: detail.code } } : {}) });
   }
   return ran;
 }
