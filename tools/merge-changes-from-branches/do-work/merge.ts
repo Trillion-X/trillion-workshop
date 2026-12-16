@@ -18,7 +18,8 @@
 //      stale or refused operation writes no statement and no projection (law L4); its versions are written only while the told
 //      number is still free. An op whose move was lost to someone else reads afresh and tries again under
 //      pg_advisory_xact_lock of the source (up to names.json lost_race_attempts); with `expected` given it answers `stale`
-//      with what was expected and what was found.
+//      with what was expected and what was found, and writes nothing. That holds for every op that writes a ref (record,
+//      move, merge, resolve, undo, hold, release, fetch, offer): each asks staleRead before it writes.
 //   3. Every write names what it read: the statement's detail holds `expected` (the told number read), the actor, the run, the
 //      why and the checks that guarded it; a version's note holds the rule rows that merged it. A recorded version's note also
 //      holds its lineage, made by this tool and never left to the caller: piece_id (the row that names the thing as its timeline,
@@ -480,13 +481,23 @@ type MoveAsk = {
   lock?: boolean; state?: RefState;
 };
 
+/**
+ * The stale answer when the caller named the told number it read (`expected`) and the ref has been told past it; null when
+ * it named none or read the number the ref holds. Every write of a ref asks this first, whichever op makes it (One History
+ * V9, Dec 16 2026: undo, resolve and fetch ignored `expected`, so 216 of the 1440 one-history gauntlet cases landed a save
+ * made from a stale read; the card promises "a move answers stale when it changed").
+ */
+function staleRead(expected: number | undefined, state: RefState): Answer | null {
+  if (expected === undefined || expected === state.sequence) return null;
+  return { status: 'stale', stale: { expected, found: state.sequence, found_head: state.head }, wrote: { versions: 0, statements: 0, rows: 0 } };
+}
+
 async function moveRef(ask: MoveAsk): Promise<Answer> {
   const { io, database, thing, ref, to, by } = ask;
   const state = ask.state ?? (await readRefs(io, database, thing, [ref])).get(ref)!;
   const base: Answer = { status: 'done', thing, ref, version: to, parents: ask.versions.find(version => version.id === to)?.parents };
-  if (ask.expected !== undefined && ask.expected !== state.sequence) {
-    return { ...base, status: 'stale', stale: { expected: ask.expected, found: state.sequence, found_head: state.head }, wrote: { versions: 0, statements: 0, rows: 0 } };
-  }
+  const stale = staleRead(ask.expected, state);
+  if (stale) return { ...base, ...stale };
   if (state.held_now && state.holder !== by) return { ...base, status: 'refused', refused: { why: `${ref} is held by ${state.holder} until ${state.holds_until}.` } };
   if (state.head === to) return { ...base, status: 'same', sequence: state.sequence, read_back: await readBack(io, database, thing, ref, to) };
   const refRules = ask.rules.ref(ask.kind, ref);
@@ -518,7 +529,9 @@ async function moveRef(ask: MoveAsk): Promise<Answer> {
 }
 
 /** Tells a ref that is not moved by a version (held, released, closed): compare-and-set like every tell. */
-async function tellOnly(io: Io, database: string, thing: string, ref: string, change: string, by: string, detail: Row, state: RefState, holdsUntilSeconds?: number): Promise<Answer> {
+async function tellOnly(io: Io, database: string, thing: string, ref: string, change: string, by: string, detail: Row, state: RefState, holdsUntilSeconds?: number, expected?: number): Promise<Answer> {
+  const stale = staleRead(expected, state);
+  if (stale) return { ...stale, thing, ref };
   const wrote = await writeTell(io, {
     database, thing, ref, change, read: state.sequence, before: state.head, after: state.head, by, holdsUntilSeconds,
     detail: { by, expected: state.sequence, ...detail },
@@ -745,14 +758,14 @@ async function opMove(ask: Ask, io: Io): Promise<Answer> {
 async function opHold(ask: Ask, io: Io): Promise<Answer> {
   const state = (await readRefs(io, ask.database, ask.thing, [ask.ref])).get(ask.ref)!;
   if (state.held_now && state.holder !== ask.by) return { status: 'refused', thing: ask.thing, ref: ask.ref, refused: { why: `${ask.ref} is held by ${state.holder} until ${state.holds_until}.` } };
-  return tellOnly(io, ask.database, ask.thing, ask.ref, 'held', ask.by, { why: ask.why ?? null }, state, Number(ask.for_seconds ?? NAMES.hold_seconds));
+  return tellOnly(io, ask.database, ask.thing, ask.ref, 'held', ask.by, { why: ask.why ?? null }, state, Number(ask.for_seconds ?? NAMES.hold_seconds), ask.expected);
 }
 
 async function opRelease(ask: Ask, io: Io): Promise<Answer> {
   const state = (await readRefs(io, ask.database, ask.thing, [ask.ref])).get(ask.ref)!;
   if (!state.held_now) return { status: 'same', thing: ask.thing, ref: ask.ref, sequence: state.sequence };
   if (state.holder !== ask.by) return { status: 'refused', thing: ask.thing, ref: ask.ref, refused: { why: `${ask.ref} is held by ${state.holder}; only the holder releases it.` } };
-  return tellOnly(io, ask.database, ask.thing, ask.ref, 'released', ask.by, { why: ask.why ?? null }, state);
+  return tellOnly(io, ask.database, ask.thing, ask.ref, 'released', ask.by, { why: ask.why ?? null }, state, undefined, ask.expected);
 }
 
 /** The merge hooks: bytes from the caller, tools from the caller, and members opened by merging their own versions. */
@@ -920,7 +933,7 @@ async function opResolve(ask: Ask, io: Io): Promise<Answer> {
     const moved = await moveRef({ io, database, thing, ref, to: version.id, kind: held.kind, content, versions: [version], by, run: ask.run ?? null, why: 'resolved; into moved meanwhile', rules, state: parked });
     return { ...moved, status: 'stale', stale: { expected: intoState.sequence, found: intoState.sequence, found_head: intoHead }, conflict_ref: ref };
   }
-  const landed = await moveRef({ io, database, thing, ref: into, to: version.id, kind: held.kind, content, versions: [version], by, run: ask.run ?? null, why: `resolved ${ref}`, rules, state: intoState, froms: [ref] });
+  const landed = await moveRef({ io, database, thing, ref: into, to: version.id, kind: held.kind, content, versions: [version], by, run: ask.run ?? null, why: `resolved ${ref}`, rules, state: intoState, froms: [ref], expected: ask.expected });
   if (landed.status !== 'done') return landed;
   const closed = await tellOnly(io, database, thing, ref, 'closed', by, { resolved_into: into, version: version.id }, (await readRefs(io, database, thing, [ref])).get(ref)!);
   return { ...landed, closed: closed.status === 'done' ? ref : null };
@@ -947,7 +960,7 @@ async function opUndo(ask: Ask, io: Io): Promise<Answer> {
   const current = versions.get(last.head)!;
   const earlier = versions.get(last.before)!;
   const version: Version = { id: versionId(thing, current.kind, earlier.content, [current.id]), thing, kind: current.kind, content: earlier.content, parents: [current.id], note: { reverts: current.id } };
-  return moveRef({ io, database, thing, ref, to: version.id, kind: current.kind, content: earlier.content, versions: [version], by, run: ask.run ?? null, why: ask.why, rules, state });
+  return moveRef({ io, database, thing, ref, to: version.id, kind: current.kind, content: earlier.content, versions: [version], by, run: ask.run ?? null, why: ask.why, rules, state, expected: ask.expected });
 }
 
 async function opDiff(ask: Ask, io: Io): Promise<Answer> {
@@ -999,6 +1012,8 @@ async function copyAcross(ask: Ask, io: Io, asRef: string, why: string | null): 
   const held = new Set((await read(io, intoDb, 'select id from public.versions where id = any($1::text[])', [closure.map(version => version.id)])).map(row => row.id));
   const copies = closure.filter(version => !held.has(version.id)).map(version => ({ ...version, note: { ...(version.note ?? {}), fetched_from: ownerOf(fromDb) } }));
   const state = (await readRefs(io, intoDb, thing, [asRef])).get(asRef)!;
+  const stale = staleRead(ask.expected, state);
+  if (stale) return { ...stale, thing, ref: asRef };
   if (state.head === head) return { status: 'same', thing, ref: asRef, version: head, sequence: state.sequence };
   const wrote = await writeTell(io, {
     database: intoDb, thing, ref: asRef, change: state.head ? 'moved' : 'made', read: state.sequence, before: state.head, after: head, by, version: head,

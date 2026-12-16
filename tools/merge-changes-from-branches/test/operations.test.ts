@@ -535,3 +535,31 @@ test('rehearse: a whole scenario on its own throwaway server, a binding naming a
   assert.equal((refs[0] as { sequence: string }).sequence, '3', 'base, moved and one raced copy moved main');
   assert.equal(Number((await plain(OWNER, "select count(*) as n from public.versions where thing = 'row:rehearsed'"))[0].n), 0, 'nothing reached the test owner database');
 });
+
+test('every op that writes a ref answers stale on a stale expected and writes nothing (One History V9: undo, resolve, fetch, hold)', async () => {
+  const thing = 'row:stale-reads';
+  const base = await op({ op: 'record', thing, kind: 'kind-a', content: row });
+  await op({ op: 'branch', thing, from: 'main', names: ['side'] });
+  await op({ op: 'record', thing, ref: 'side', content: { ...row, facts: { ...row.facts, a: 1 } }, parent: base.version });
+  const moved = await op({ op: 'record', thing, content: { ...row, facts: { ...row.facts, a: 2 } }, parent: base.version });
+  const read = Number(moved.sequence) - 1;
+  const before = await statementsOf(thing);
+  const merged = await op({ op: 'merge', thing, into: 'main', from: ['side'] });
+  assert.equal(merged.status, 'conflicted');
+  const afterMerge = await statementsOf(thing);
+  for (const ask of [
+    { op: 'undo', thing, ref: 'main', expected: read },
+    { op: 'resolve', thing, ref: merged.conflict_ref, resolutions: [{ path: 'facts.a', verb: 'take', side: 'side' }], expected: read },
+    { op: 'hold', thing, ref: 'main', expected: read },
+    { op: 'release', thing, ref: 'main', expected: read },
+  ]) {
+    const answer = await op(ask);
+    assert.equal(answer.status, ask.op === 'release' ? 'same' : 'stale', `${ask.op}: ${JSON.stringify(answer)}`);
+  }
+  const fetched = await runOp({ op: 'fetch', database: OTHER, from_database: OWNER, to_database: OTHER, thing, ref: 'main', as_ref: 'main', expected: -1, by: 'actor:tester' } as never, io);
+  assert.equal(fetched.status, 'stale', JSON.stringify(fetched));
+  assert.equal(await statementsOf(thing), afterMerge, 'no stale op told the ref anything');
+  assert.ok(afterMerge > before, 'the merge itself parked its conflict');
+  const undone = await op({ op: 'undo', thing, ref: 'main', expected: Number(moved.sequence) });
+  assert.equal(undone.status, 'done', 'the same undo made from the head lands');
+});
