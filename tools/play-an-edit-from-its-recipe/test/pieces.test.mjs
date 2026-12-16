@@ -35,18 +35,31 @@ test('a version is keyed into pieces with their places on its timeline before an
   assert.equal((await again.finish()).segments_rendered, 0);
 });
 
-test('a piece is served as a fragment a MediaSource appends: the same frames, stream copied, with the time its first frame is shown', { timeout: 120000 }, async () => {
+// The first fragment's decode time (tfdt) and its first sample's composition offset (trun), read from the boxes a MediaSource reads.
+function firstSampleTimes(bytes) {
+  const box = name => { const at = bytes.indexOf(Buffer.from(name)); assert.ok(at > 0, `a ${name} box`); return at + 4; };
+  const tfdt = box('tfdt');
+  const decoded = bytes[tfdt] === 1 ? Number(bytes.readBigUInt64BE(tfdt + 4)) : bytes.readUInt32BE(tfdt + 4);
+  const trun = box('trun');
+  const version = bytes[trun], flags = bytes.readUIntBE(trun + 1, 3);
+  let at = trun + 8 + (flags & 0x1 ? 4 : 0) + (flags & 0x4 ? 4 : 0);
+  at += (flags & 0x100 ? 4 : 0) + (flags & 0x200 ? 4 : 0) + (flags & 0x400 ? 4 : 0);
+  const offset = flags & 0x800 ? (version === 1 ? bytes.readInt32BE(at) : bytes.readUInt32BE(at)) : 0;
+  return { version, decoded, shown: decoded + offset };
+}
+
+test('a piece is served as a fragment a MediaSource appends: the same frames, stream copied, its first picture shown and decoded at zero', { timeout: 120000 }, async () => {
   const { folder, editFile, cache } = work();
   const prepared = await preparePreview({ editFile, cache, root: folder });
   const file = await prepared.segment(1);
   const fragment = await playableFragment(file);
-  assert.deepEqual(await playableFragment(file), fragment, 'made once, the same answer');
-  const bytes = readFileSync(fragment.file);
+  assert.equal(await playableFragment(file), fragment, 'made once, the same answer');
+  const bytes = readFileSync(fragment);
   assert.ok(bytes.includes(Buffer.from('moof')) && bytes.includes(Buffer.from('mvex')), 'fragmented, with its movie extends');
   const frames = path => probe(path, ['-count_packets', '-select_streams', 'v:0', '-show_entries', 'stream=nb_read_packets,codec_name']).streams[0];
-  assert.deepEqual(frames(fragment.file), frames(file));
-  const shown = probe(fragment.file, ['-select_streams', 'v:0', '-show_entries', 'packet=pts_time', '-read_intervals', '%+#16']).packets.map(packet => Number(packet.pts_time));
-  assert.equal(fragment.starts, Math.min(...shown), 'starts is the first shown time, so the page places that frame at the piece start');
+  assert.deepEqual(frames(fragment), frames(file));
+  // Placed at its start with no shift, no picture is decoded before zero; a browser drops a group of pictures that is (Dec 15 2026).
+  assert.deepEqual(firstSampleTimes(bytes), { version: 1, decoded: 0, shown: 0 });
 });
 
 test('the page plays the piece under its position first, then the rest forward from it and then from the start', async () => {
@@ -67,7 +80,7 @@ test('the page plays the piece under its position first, then the rest forward f
   const avcc = new Uint8Array([0, 0, 0, 0, 0x61, 0x76, 0x63, 0x43, 1, 0x64, 0x00, 0x1e, 0, 0, 0, 0]);
   const context = {
     window: { MediaSource: Source }, EventTarget, Event, URL: { createObjectURL: () => 'blob:version' }, AbortController, TextDecoder, Uint8Array, queueMicrotask,
-    fetch: async url => { asked.push(url); const name = new TextEncoder().encode(`${' '.repeat(8)}${url}`); const body = new Uint8Array(avcc.length + name.length); body.set(avcc); body.set(name, avcc.length); return { ok: true, headers: new Map([['X-Starts-At', url === 'sound' ? '0' : '0.5']]), arrayBuffer: async () => body.buffer }; },
+    fetch: async url => { asked.push(url); const name = new TextEncoder().encode(`${' '.repeat(8)}${url}`); const body = new Uint8Array(avcc.length + name.length); body.set(avcc); body.set(name, avcc.length); return { ok: true, arrayBuffer: async () => body.buffer }; },
   };
   vm.runInNewContext(`${script}\nthis.versionPlayer = versionPlayer;`, context);
   const main = { src: '' };
@@ -81,7 +94,7 @@ test('the page plays the piece under its position first, then the rest forward f
   assert.equal(main.src, 'blob:version');
   assert.equal(source.duration, 25);
   await new Promise(done => setTimeout(done, 20));
-  assert.deepEqual(appended.map(([kind, offset]) => [kind, offset]).sort(), [['audio', 0], ['video', -0.5], ['video', 19.5], ['video', 9.5]], 'each placed at its start less the time its first frame is shown');
+  assert.deepEqual(appended.map(([kind, offset]) => [kind, offset]).sort(), [['audio', 0], ['video', 0], ['video', 10], ['video', 20]], 'each placed at its start');
   assert.deepEqual(appended.filter(([kind]) => kind === 'video').map(([, , name]) => name.slice(name.indexOf('piece:'))), ['piece:b', 'piece:c', 'piece:a'], 'the position first, then forward, then from the start');
   assert.equal(source.ended, true, 'the stream ends once every piece is in');
 });

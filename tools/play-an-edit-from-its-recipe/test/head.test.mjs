@@ -226,7 +226,7 @@ test('a page names the ref it watches: each ref has its own head, and moving one
   } finally { server.closeAllConnections(); server.close(); }
 });
 
-test('a page is told a head\'s pieces before any renders, and is served each piece of the line\'s own head with the time it starts at', { timeout: 60000 }, async () => {
+test('a page is told a head\'s pieces before any renders, and is served each piece of the line\'s own head', { timeout: 60000 }, async () => {
   const cache = mkdtempSync(join(tmpdir(), 'player-pieces-'));
   const picture = join(cache, 'one.mp4');
   execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=size=270x480:rate=30:duration=1', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', picture]);
@@ -250,7 +250,6 @@ test('a page is told a head\'s pieces before any renders, and is served each pie
     assert.equal(plan.sound, false);
     const piece = await fetch(`${url}piece.mp4?head=${hex('a')}&key=k2`);
     assert.equal(piece.status, 200);
-    assert.ok(Number(piece.headers.get('x-starts-at')) > 0, 'a B-frame picture is first shown after zero, and the page is told when');
     assert.ok(Buffer.from(await piece.arrayBuffer()).includes(Buffer.from('moof')));
     assert.deepEqual(asked, [1], 'only the piece asked for');
     assert.equal((await fetch(`${url}piece.mp4?head=${hex('b')}&key=k2`)).status, 409, 'a head the line is not at');
