@@ -831,9 +831,13 @@ export function clickUrl(settings, input) {
   return parsed.href;
 }
 
-/** Opens one web address in one app as the Mac's own `open -a` does: { ok } or { ok: false, error }. Never throws. */
+/** The arguments the Mac's `open` takes to open one address in one app. `open -a` finds an app by its name only ("Unable to find
+ *  application named 'company.thebrowser.Browser'", Dec 16 2026), so an app named by its bundle id (dotted, no spaces) goes through `-b`. */
+export const openArguments = (app, url) => [/^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(app) ? '-b' : '-a', app, url];
+
+/** Opens one web address in one app as the Mac's own `open` does: { ok } or { ok: false, error }. Never throws. */
 const openUrlInApp = (app, url) => new Promise(done => {
-  execFile('/usr/bin/open', ['-a', app, url], { timeout: 10_000 }, error => done(error ? { ok: false, error: error.message } : { ok: true }));
+  execFile('/usr/bin/open', openArguments(app, url), { timeout: 10_000 }, error => done(error ? { ok: false, error: error.message } : { ok: true }));
 });
 
 /** tool:click-on-this-macs-screen on `tools`. An `open` with a `url` opens that address in the app first (the person's own deny
