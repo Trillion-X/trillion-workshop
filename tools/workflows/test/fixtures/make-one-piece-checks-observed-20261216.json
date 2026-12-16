@@ -1,0 +1,929 @@
+{
+  "about": "Immutable observed personal recipe definitions for disposable regression only; not a writable recipe or a shipped default. Only the steps this correction reads or guards, plus one unrelated step; observed from the full row.",
+  "observed_at": "2026-12-16 20:59:09.622727+00",
+  "recipe": "workflow:make-one-piece-checks",
+  "read_kept_at": "2026-12-16 20:57:32.154926+00",
+  "full_definition_md5": "3ab1240c09240707301bcc57cb734d04",
+  "definition": {
+    "id": "workflow:make-one-piece-checks",
+    "kind": "workflow",
+    "name": "Check each cut, fix what fails once, and say which cuts are ready",
+    "edges": [
+      {
+        "to": "checks#failed",
+        "from": "checks#verdicts",
+        "kind": "always"
+      }
+    ],
+    "steps": [
+      {
+        "id": "checks#measure",
+        "kind": "ask",
+        "config": {
+          "name": "tool:measure-a-cut-against-its-limits",
+          "input": {
+            "$kind": "binding",
+            "select": {
+              "key": "checks#gather",
+              "from": "steps",
+              "path": "output.request"
+            }
+          },
+          "context": {
+            "step_id": "checks#measure"
+          }
+        }
+      },
+      {
+        "id": "checks#failed",
+        "kind": "return",
+        "config": {
+          "value": {
+            "fix": {
+              "$kind": "binding",
+              "select": {
+                "from": "literal",
+                "value": 0
+              },
+              "transform": [
+                {
+                  "op": "op:core.or",
+                  "args": {
+                    "values": [
+                      {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "literal",
+                          "value": 0
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.or",
+                            "args": {
+                              "values": [
+                                {
+                                  "take": "all",
+                                  "$kind": "binding",
+                                  "values": [
+                                    "steps",
+                                    "checks#answer",
+                                    "results",
+                                    "*",
+                                    "status"
+                                  ],
+                                  "transform": [
+                                    {
+                                      "op": "op:core.array_contains",
+                                      "args": {
+                                        "value": "failed"
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "take": "all",
+                                  "$kind": "binding",
+                                  "values": [
+                                    "steps",
+                                    "checks#measure",
+                                    "checks",
+                                    "*",
+                                    "passed"
+                                  ],
+                                  "transform": [
+                                    {
+                                      "op": "op:core.array_contains",
+                                      "args": {
+                                        "value": false
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "take": "all",
+                                  "$kind": "binding",
+                                  "values": [
+                                    "steps",
+                                    "checks#lip-sync",
+                                    "verdict"
+                                  ],
+                                  "transform": [
+                                    {
+                                      "op": "op:core.array_contains",
+                                      "args": {
+                                        "value": "fail"
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "take": "all",
+                                  "$kind": "binding",
+                                  "values": [
+                                    "steps",
+                                    "checks#clip-quality",
+                                    "verdict"
+                                  ],
+                                  "transform": [
+                                    {
+                                      "op": "op:core.array_contains",
+                                      "args": {
+                                        "value": "fail"
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "take": "all",
+                                  "$kind": "binding",
+                                  "values": [
+                                    "steps",
+                                    "checks#answer",
+                                    "results",
+                                    "*",
+                                    "status"
+                                  ],
+                                  "transform": [
+                                    {
+                                      "op": "op:core.array_contains",
+                                      "args": {
+                                        "value": "not-run"
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "take": "all",
+                                  "$kind": "binding",
+                                  "values": [
+                                    "steps",
+                                    "checks#measure",
+                                    "checks",
+                                    "*",
+                                    "passed"
+                                  ],
+                                  "transform": [
+                                    {
+                                      "op": "op:core.array_contains",
+                                      "args": {
+                                        "value": null
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "take": "all",
+                                  "$kind": "binding",
+                                  "values": [
+                                    "steps",
+                                    "checks#measure",
+                                    "passed"
+                                  ],
+                                  "transform": [
+                                    {
+                                      "op": "op:core.array_contains",
+                                      "args": {
+                                        "value": false
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "take": "all",
+                                  "$kind": "binding",
+                                  "values": [
+                                    "steps",
+                                    "checks#gather",
+                                    "request",
+                                    "checks",
+                                    "*",
+                                    "id"
+                                  ],
+                                  "transform": [
+                                    {
+                                      "op": "op:core.concat_arrays",
+                                      "args": {
+                                        "value": {
+                                          "take": "all",
+                                          "$kind": "binding",
+                                          "values": [
+                                            "steps",
+                                            "checks#answer",
+                                            "results",
+                                            "*"
+                                          ],
+                                          "transform": [
+                                            {
+                                              "op": "op:core.filter_where",
+                                              "args": {
+                                                "predicate": [
+                                                  {
+                                                    "op": "op:core.get_path",
+                                                    "args": {
+                                                      "path": "cut"
+                                                    }
+                                                  },
+                                                  {
+                                                    "op": "op:core.equals",
+                                                    "args": {
+                                                      "value": {
+                                                        "$kind": "binding",
+                                                        "select": {
+                                                          "key": "checks#gather",
+                                                          "from": "steps",
+                                                          "path": "output.cut"
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                ]
+                                              }
+                                            },
+                                            {
+                                              "op": "op:core.map_to_nodes",
+                                              "args": {
+                                                "item_var": "$result",
+                                                "template": {
+                                                  "$kind": "binding",
+                                                  "select": {
+                                                    "key": "$result",
+                                                    "from": "vars",
+                                                    "path": "check"
+                                                  }
+                                                }
+                                              }
+                                            },
+                                            {
+                                              "op": "op:core.array_unique"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "op": "op:core.array_unique"
+                                    },
+                                    {
+                                      "op": "op:core.array_length"
+                                    },
+                                    {
+                                      "op": "op:core.eq",
+                                      "args": {
+                                        "value": {
+                                          "take": "all",
+                                          "$kind": "binding",
+                                          "values": [
+                                            "steps",
+                                            "checks#answer",
+                                            "results",
+                                            "*"
+                                          ],
+                                          "transform": [
+                                            {
+                                              "op": "op:core.filter_where",
+                                              "args": {
+                                                "predicate": [
+                                                  {
+                                                    "op": "op:core.get_path",
+                                                    "args": {
+                                                      "path": "cut"
+                                                    }
+                                                  },
+                                                  {
+                                                    "op": "op:core.equals",
+                                                    "args": {
+                                                      "value": {
+                                                        "$kind": "binding",
+                                                        "select": {
+                                                          "key": "checks#gather",
+                                                          "from": "steps",
+                                                          "path": "output.cut"
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                ]
+                                              }
+                                            },
+                                            {
+                                              "op": "op:core.map_to_nodes",
+                                              "args": {
+                                                "item_var": "$result",
+                                                "template": {
+                                                  "$kind": "binding",
+                                                  "select": {
+                                                    "key": "$result",
+                                                    "from": "vars",
+                                                    "path": "check"
+                                                  }
+                                                }
+                                              }
+                                            },
+                                            {
+                                              "op": "op:core.array_unique"
+                                            },
+                                            {
+                                              "op": "op:core.array_length"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "op": "op:core.not"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "take": "all",
+                                  "$kind": "binding",
+                                  "values": [
+                                    "steps",
+                                    "checks#gather",
+                                    "not_run",
+                                    "*"
+                                  ],
+                                  "transform": [
+                                    {
+                                      "op": "op:core.array_length"
+                                    },
+                                    {
+                                      "op": "op:core.eq",
+                                      "args": {
+                                        "value": 0
+                                      }
+                                    },
+                                    {
+                                      "op": "op:core.not"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "$kind": "binding",
+                                  "select": {
+                                    "key": "checks#copy-consistency",
+                                    "from": "steps",
+                                    "path": "output.consistent"
+                                  },
+                                  "transform": [
+                                    {
+                                      "op": "op:core.equals",
+                                      "args": {
+                                        "value": true
+                                      }
+                                    },
+                                    {
+                                      "op": "op:core.not"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "op": "op:core.not"
+                          }
+                        ]
+                      },
+                      {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "input",
+                          "path": "cut"
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.is_not_null"
+                          }
+                        ],
+                        "omit_if_missing": true
+                      }
+                    ]
+                  }
+                },
+                {
+                  "op": "op:core.not"
+                }
+              ],
+              "resolve_nested_bindings": true
+            },
+            "failed": {
+              "$kind": "binding",
+              "select": {
+                "from": "literal",
+                "value": 0
+              },
+              "transform": [
+                {
+                  "op": "op:core.or",
+                  "args": {
+                    "values": [
+                      {
+                        "take": "all",
+                        "$kind": "binding",
+                        "values": [
+                          "steps",
+                          "checks#answer",
+                          "results",
+                          "*",
+                          "status"
+                        ],
+                        "transform": [
+                          {
+                            "op": "op:core.array_contains",
+                            "args": {
+                              "value": "failed"
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "take": "all",
+                        "$kind": "binding",
+                        "values": [
+                          "steps",
+                          "checks#measure",
+                          "checks",
+                          "*",
+                          "passed"
+                        ],
+                        "transform": [
+                          {
+                            "op": "op:core.array_contains",
+                            "args": {
+                              "value": false
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "take": "all",
+                        "$kind": "binding",
+                        "values": [
+                          "steps",
+                          "checks#lip-sync",
+                          "verdict"
+                        ],
+                        "transform": [
+                          {
+                            "op": "op:core.array_contains",
+                            "args": {
+                              "value": "fail"
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "take": "all",
+                        "$kind": "binding",
+                        "values": [
+                          "steps",
+                          "checks#clip-quality",
+                          "verdict"
+                        ],
+                        "transform": [
+                          {
+                            "op": "op:core.array_contains",
+                            "args": {
+                              "value": "fail"
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "take": "all",
+                        "$kind": "binding",
+                        "values": [
+                          "steps",
+                          "checks#answer",
+                          "results",
+                          "*",
+                          "status"
+                        ],
+                        "transform": [
+                          {
+                            "op": "op:core.array_contains",
+                            "args": {
+                              "value": "not-run"
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "take": "all",
+                        "$kind": "binding",
+                        "values": [
+                          "steps",
+                          "checks#measure",
+                          "checks",
+                          "*",
+                          "passed"
+                        ],
+                        "transform": [
+                          {
+                            "op": "op:core.array_contains",
+                            "args": {
+                              "value": null
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "take": "all",
+                        "$kind": "binding",
+                        "values": [
+                          "steps",
+                          "checks#measure",
+                          "passed"
+                        ],
+                        "transform": [
+                          {
+                            "op": "op:core.array_contains",
+                            "args": {
+                              "value": false
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "take": "all",
+                        "$kind": "binding",
+                        "values": [
+                          "steps",
+                          "checks#gather",
+                          "request",
+                          "checks",
+                          "*",
+                          "id"
+                        ],
+                        "transform": [
+                          {
+                            "op": "op:core.concat_arrays",
+                            "args": {
+                              "value": {
+                                "take": "all",
+                                "$kind": "binding",
+                                "values": [
+                                  "steps",
+                                  "checks#answer",
+                                  "results",
+                                  "*"
+                                ],
+                                "transform": [
+                                  {
+                                    "op": "op:core.filter_where",
+                                    "args": {
+                                      "predicate": [
+                                        {
+                                          "op": "op:core.get_path",
+                                          "args": {
+                                            "path": "cut"
+                                          }
+                                        },
+                                        {
+                                          "op": "op:core.equals",
+                                          "args": {
+                                            "value": {
+                                              "$kind": "binding",
+                                              "select": {
+                                                "key": "checks#gather",
+                                                "from": "steps",
+                                                "path": "output.cut"
+                                              }
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  {
+                                    "op": "op:core.map_to_nodes",
+                                    "args": {
+                                      "item_var": "$result",
+                                      "template": {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "key": "$result",
+                                          "from": "vars",
+                                          "path": "check"
+                                        }
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "op": "op:core.array_unique"
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          {
+                            "op": "op:core.array_unique"
+                          },
+                          {
+                            "op": "op:core.array_length"
+                          },
+                          {
+                            "op": "op:core.eq",
+                            "args": {
+                              "value": {
+                                "take": "all",
+                                "$kind": "binding",
+                                "values": [
+                                  "steps",
+                                  "checks#answer",
+                                  "results",
+                                  "*"
+                                ],
+                                "transform": [
+                                  {
+                                    "op": "op:core.filter_where",
+                                    "args": {
+                                      "predicate": [
+                                        {
+                                          "op": "op:core.get_path",
+                                          "args": {
+                                            "path": "cut"
+                                          }
+                                        },
+                                        {
+                                          "op": "op:core.equals",
+                                          "args": {
+                                            "value": {
+                                              "$kind": "binding",
+                                              "select": {
+                                                "key": "checks#gather",
+                                                "from": "steps",
+                                                "path": "output.cut"
+                                              }
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  {
+                                    "op": "op:core.map_to_nodes",
+                                    "args": {
+                                      "item_var": "$result",
+                                      "template": {
+                                        "$kind": "binding",
+                                        "select": {
+                                          "key": "$result",
+                                          "from": "vars",
+                                          "path": "check"
+                                        }
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "op": "op:core.array_unique"
+                                  },
+                                  {
+                                    "op": "op:core.array_length"
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          {
+                            "op": "op:core.not"
+                          }
+                        ]
+                      },
+                      {
+                        "take": "all",
+                        "$kind": "binding",
+                        "values": [
+                          "steps",
+                          "checks#gather",
+                          "not_run",
+                          "*"
+                        ],
+                        "transform": [
+                          {
+                            "op": "op:core.array_length"
+                          },
+                          {
+                            "op": "op:core.eq",
+                            "args": {
+                              "value": 0
+                            }
+                          },
+                          {
+                            "op": "op:core.not"
+                          }
+                        ]
+                      },
+                      {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "checks#copy-consistency",
+                          "from": "steps",
+                          "path": "output.consistent"
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.equals",
+                            "args": {
+                              "value": true
+                            }
+                          },
+                          {
+                            "op": "op:core.not"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "checks#verdicts",
+        "kind": "ask",
+        "config": {
+          "name": "tool:run-sql-in-my-database",
+          "input": {
+            "sql": "WITH p AS (SELECT $1::jsonb res, $2::jsonb made_in, $3::text run, $4::text step, nullif($5::text,'') version, nullif($6::text,'') timeline),\nd AS (SELECT p.*, (SELECT t.id FROM public.things t WHERE t.kind='piece' AND t.facts->>'timeline' = p.timeline LIMIT 1) stable FROM p),\nm AS (SELECT CASE WHEN jsonb_typeof(d.made_in)='array' AND jsonb_array_length(d.made_in)>0 THEN d.made_in\n    WHEN d.version IS NOT NULL AND d.stable IS NOT NULL THEN jsonb_build_array(jsonb_build_object('piece', d.stable,\n      'kind', coalesce((SELECT g.kind FROM public.piece_gate_decisions g WHERE g.piece = d.stable ORDER BY g.at DESC LIMIT 1), 'Video'),\n      'version', d.version, 'ref', 'main'))\n    ELSE '[]'::jsonb END made, d.res, d.run, d.step FROM d),\nk AS (SELECT DISTINCT x->>'kind' kind, x->>'piece' piece, x->>'version' version FROM m, jsonb_array_elements(m.made) x WHERE coalesce(x->>'kind','')<>''),\nr AS (SELECT x FROM m, jsonb_array_elements(CASE WHEN jsonb_typeof(m.res->'results')='array' THEN m.res->'results' ELSE '[]'::jsonb END) x),\ncuts AS (SELECT DISTINCT x->>'cut' fid FROM r WHERE x->>'cut' ~ '^1f:[0-9a-f]{64}$'),\nkreq AS (WITH RECURSIVE up(kind, name) AS (SELECT k.kind, k.kind FROM k UNION SELECT up.kind, pk.is_a FROM up JOIN public.piece_kinds pk ON pk.kind = up.name WHERE pk.is_a IS NOT NULL)\n  SELECT DISTINCT ON (up.kind, q.check_id) up.kind, q.check_id, q.threshold->'bar'->>'superseded_by' via FROM up\n  JOIN public.piece_required_checks q ON q.kind = up.name AND q.required AND (q.since IS NULL OR q.since<=now()) ORDER BY up.kind, q.check_id),\nreq AS (SELECT cuts.fid, k.kind, k.piece, q.check_id, q.via FROM cuts CROSS JOIN k JOIN kreq q ON q.kind=k.kind WHERE k.version IS NULL\n  UNION ALL\n  SELECT k.version, k.kind, k.piece, q.check_id, q.via FROM k JOIN kreq q ON q.kind=k.kind WHERE k.version IS NOT NULL),\npick AS (SELECT DISTINCT ON (req.fid, req.check_id) req.fid, req.kind, req.piece, req.check_id, r.x FROM req JOIN r ON (r.x->>'cut'=req.fid OR req.fid IN (SELECT version FROM k WHERE version IS NOT NULL)) AND r.x->>'check' IN (req.check_id, coalesce(req.via, req.check_id)) ORDER BY req.fid, req.check_id, (r.x->>'check'=req.check_id) DESC),\nins AS (INSERT INTO public.piece_check_verdicts (file_identity, check_id, passed, reviewer, maker, reason, evidence, run, piece)\n  SELECT pick.fid, pick.check_id, pick.x->>'status'='passed', nullif(btrim(pick.x->>'by'),''), 'run:'||m.run||'#edit',\n         left(coalesce(pick.x->>'status','')||': '||coalesce(pick.x->>'evidence',''),1000),\n         jsonb_build_object('result', pick.x, 'step', m.step, 'given_by_check', pick.x->>'check'), m.run, pick.piece\n  FROM pick, m RETURNING file_identity, check_id, passed, reviewer)\nSELECT (SELECT count(*) FROM ins)::int AS written,\n  coalesce((SELECT jsonb_agg(jsonb_build_object('cut',file_identity,'check',check_id,'passed',passed,'reviewer',reviewer)) FROM ins),'[]'::jsonb) AS verdicts,\n  coalesce((SELECT jsonb_agg(jsonb_build_object('cut',req.fid,'check',req.check_id)) FROM req WHERE NOT EXISTS (SELECT 1 FROM pick WHERE pick.fid=req.fid AND pick.check_id=req.check_id)),'[]'::jsonb) AS no_result,\n  (SELECT CASE WHEN u.missing IS NULL THEN u.n\n      ELSE ('REFUSED: no verdict can be written: ' || u.missing || '. piece_required_checks keeps required checks for: '\n        || coalesce((SELECT string_agg(DISTINCT q.kind, ', ' ORDER BY q.kind) FROM public.piece_required_checks q WHERE q.required), 'no kind'))::int END\n    FROM (SELECT (SELECT count(*) FROM k)::int n,\n      CASE WHEN NOT EXISTS (SELECT 1 FROM k) THEN 'the made version names no piece kind'\n        ELSE (SELECT 'the piece kind ' || k.kind || ' has no required checks, itself or through piece_kinds' FROM k\n          WHERE NOT EXISTS (SELECT 1 FROM kreq q WHERE q.kind = k.kind) ORDER BY k.kind LIMIT 1) END missing) u) AS kinds",
+            "params": [
+              {
+                "$kind": "binding",
+                "select": {
+                  "key": "checks#answer",
+                  "from": "steps",
+                  "path": "output"
+                },
+                "transform": [
+                  {
+                    "op": "op:core.stringify",
+                    "args": {
+                      "format": "json"
+                    }
+                  }
+                ]
+              },
+              {
+                "$kind": "binding",
+                "select": {
+                  "from": "literal",
+                  "value": null
+                },
+                "transform": [
+                  {
+                    "op": "op:core.coalesce",
+                    "args": {
+                      "values": [
+                        {
+                          "$kind": "binding",
+                          "select": {
+                            "key": "edit#answer",
+                            "from": "steps",
+                            "path": "output.made"
+                          },
+                          "omit_if_missing": true
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "op": "op:core.stringify",
+                    "args": {
+                      "format": "json"
+                    }
+                  }
+                ],
+                "resolve_nested_bindings": true
+              },
+              {
+                "$kind": "binding",
+                "select": {
+                  "from": "start",
+                  "path": "start_id"
+                }
+              },
+              "checks",
+              {
+                "$kind": "binding",
+                "select": {
+                  "from": "literal",
+                  "value": null
+                },
+                "transform": [
+                  {
+                    "op": "op:core.coalesce",
+                    "args": {
+                      "values": [
+                        {
+                          "$kind": "binding",
+                          "select": {
+                            "key": "edit#answer",
+                            "from": "steps",
+                            "path": "output.cuts.0.version"
+                          },
+                          "omit_if_missing": true
+                        },
+                        {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "input",
+                            "path": "cut"
+                          },
+                          "omit_if_missing": true
+                        }
+                      ]
+                    }
+                  }
+                ],
+                "resolve_nested_bindings": true
+              },
+              {
+                "$kind": "binding",
+                "select": {
+                  "from": "literal",
+                  "value": null
+                },
+                "transform": [
+                  {
+                    "op": "op:core.coalesce",
+                    "args": {
+                      "values": [
+                        {
+                          "$kind": "binding",
+                          "select": {
+                            "key": "checks#piece",
+                            "from": "steps",
+                            "path": "output.rows.0.timeline"
+                          },
+                          "omit_if_missing": true
+                        }
+                      ]
+                    }
+                  }
+                ],
+                "resolve_nested_bindings": true
+              }
+            ],
+            "database": {
+              "$kind": "binding",
+              "select": {
+                "from": "literal",
+                "value": 0
+              },
+              "transform": [
+                {
+                  "op": "op:core.coalesce",
+                  "args": {
+                    "values": [
+                      {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "input",
+                          "path": "database"
+                        }
+                      },
+                      {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "input",
+                          "path": "store.credential_name"
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.text_regex_replace",
+                            "args": {
+                              "pattern": "-connection$",
+                              "replacement": ""
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ],
+              "resolve_nested_bindings": true
+            }
+          },
+          "context": {
+            "do": "Write each required piece check's result for the exact cut as a piece_check_verdicts row (no AI turn), so piece_gate reads a verdict per required check.",
+            "title": "Record each required check's verdict on the exact cut",
+            "step_id": "checks#verdicts"
+          }
+        }
+      }
+    ],
+    "version": 1,
+    "is_active": true,
+    "starts_only_inside": [
+      "workflow:make-one-piece-of-content-from-audience-to-publish",
+      "workflow:proof-a-borrowed-cut-is-refused",
+      "workflow:proof-a-cut-is-measured-only-when-this-run-made-it",
+      "workflow:proof-checks-measure-by-id",
+      "workflow:proof-nested-edit-and-checks"
+    ]
+  }
+}

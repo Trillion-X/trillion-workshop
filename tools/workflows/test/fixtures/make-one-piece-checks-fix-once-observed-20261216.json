@@ -1,0 +1,236 @@
+{
+  "about": "Immutable observed personal recipe definitions for disposable regression only; not a writable recipe or a shipped default. Only the steps this correction reads or guards, plus one unrelated step; observed from the full row.",
+  "observed_at": "2026-12-16 20:59:11.608747+00",
+  "recipe": "workflow:make-one-piece-checks-fix-once",
+  "read_kept_at": "2026-12-16 20:57:38.562005+00",
+  "full_definition_md5": "6cf1ad9bd13ce444f09f0e5ddb7f55f8",
+  "definition": {
+    "id": "workflow:make-one-piece-checks-fix-once",
+    "job": "Fix what failed in a cut, check it again, and say from the checks alone whether the run is done, goes again, asks a person a choice only they hold, or waits on the owner of a tool gap.",
+    "kind": "workflow",
+    "name": "One fix pass of a failing cut: fix, check again, and say what the run does next",
+    "edges": [],
+    "steps": [
+      {
+        "id": "fix#failures",
+        "kind": "ask",
+        "config": {
+          "name": "python3",
+          "input": {
+            "do": "What this fix pass works on: the failing checks the last pass left (or the first checks), and how many passes ran before it; no AI turn.",
+            "argv": [
+              "-I",
+              "-c",
+              "\"\"\"fix#failures of workflow:make-one-piece-checks:fix-once, run directly on this computer. stdin = {last, results, measure, lips, clips}:\nlast is the previous pass's route answer (loop.last_output), absent on the first pass; results, measure and lips are the first\nchecks' answers (checks#answer results, checks#measure checks, checks#lip-sync answer, checks#clip-quality answer). Prints {round, failed, failed_ids}: the failing\ncheck results this pass's fix works on (each {cut?, check, status: failed, evidence}) and how many passes ran before it.\"\"\"\nimport json\nimport sys\n\ngiven = json.load(sys.stdin)\nlast = given.get('last') if isinstance(given.get('last'), dict) else None\n\n\ndef failing(results, measure, lips, clips=None):\n    # An explicit unmeasured/unknown result remains unresolved through a fix pass.\n    # This classifies received results only; absence of every result is not coverage proof.\n    out = []\n    for r in results or []:\n        if not isinstance(r, dict) or r.get('status') == 'passed':\n            continue\n        if r.get('status') in ('failed', 'not-run'):\n            out.append(r)\n        else:\n            out.append(dict(r, status='not-run', received_status=r.get('status'),\n                            evidence=r.get('evidence') or 'the result gives no recognized status'))\n    seen = {r.get('check') for r in out}\n    for c in measure or []:\n        if not isinstance(c, dict) or c.get('id') in seen:\n            continue\n        if c.get('passed') is False and 'not_run' not in c:\n            out.append({'check': c.get('id'), 'status': 'failed', 'evidence': f\"{c.get('value')} against {c.get('limit')}\"})\n            seen.add(c.get('id'))\n        elif c.get('passed') is not True or 'not_run' in c:\n            out.append({'check': c.get('id'), 'status': 'not-run', 'received_passed': c.get('passed'),\n                        'evidence': str(c.get('not_run') or 'the measurement gives no explicit boolean pass/fail result')})\n            seen.add(c.get('id'))\n    if isinstance(lips, dict) and lips.get('verdict') == 'fail' and 'voice-and-mouth-in-sync' not in seen:\n        spans = [s for s in lips.get('spans') or [] if s.get('verdict') != 'pass']\n        out.append({'check': 'voice-and-mouth-in-sync', 'status': 'failed',\n                    'evidence': '; '.join(f\"{s.get('start')}-{s.get('end')} s {s.get('verdict')}: {', '.join(s.get('reasons') or [])}\"[:300] for s in spans) or 'lip sync failed'})\n    if isinstance(lips, dict) and lips.get('verdict') not in ('pass', 'fail') and 'voice-and-mouth-in-sync' not in seen:\n        out.append({'check': 'voice-and-mouth-in-sync', 'status': 'not-run', 'received_verdict': lips.get('verdict'),\n                    'evidence': str(lips.get('error') or lips.get('not_run') or 'lip sync gives no pass/fail verdict')})\n        seen.add('voice-and-mouth-in-sync')\n    if isinstance(clips, dict) and clips.get('verdict') == 'fail' and 'no-upscaled-low-quality-sources' not in seen:\n        out.append({'check': 'no-upscaled-low-quality-sources', 'status': 'failed',\n                    'evidence': '; '.join(f\"clip {c.get('clip')}: {', '.join(c.get('reasons') or [])}\" for c in clips.get('failed') or [])[:600] or 'clip quality failed'})\n    if isinstance(clips, dict) and clips.get('verdict') not in ('pass', 'fail') and 'no-upscaled-low-quality-sources' not in seen:\n        out.append({'check': 'no-upscaled-low-quality-sources', 'status': 'not-run', 'received_verdict': clips.get('verdict'),\n                    'evidence': str(clips.get('error') or clips.get('not_run') or 'clip quality gives no pass/fail verdict')})\n        seen.add('no-upscaled-low-quality-sources')\n    return out\n\n\nif last:\n    failed, rounds = last.get('failed_results') or [], int(last.get('round') or 0)\nelse:\n    failed, rounds = failing(given.get('results'), given.get('measure'), given.get('lips'), given.get('clips')), 0\nprint(json.dumps({'round': rounds, 'failed': failed, 'failed_ids': sorted({str(r.get('check')) for r in failed})}))\n"
+            ],
+            "stdin": {
+              "$kind": "binding",
+              "select": {
+                "from": "literal",
+                "value": 0
+              },
+              "transform": [
+                {
+                  "op": "op:core.coalesce",
+                  "args": {
+                    "values": [
+                      {
+                        "last": {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "loop",
+                            "path": "last_output"
+                          },
+                          "omit_if_missing": true
+                        },
+                        "lips": {
+                          "$kind": "binding",
+                          "select": {
+                            "key": "checks#lip-sync",
+                            "from": "steps",
+                            "path": "output"
+                          },
+                          "omit_if_missing": true
+                        },
+                        "clips": {
+                          "$kind": "binding",
+                          "select": {
+                            "key": "checks#clip-quality",
+                            "from": "steps",
+                            "path": "output"
+                          },
+                          "omit_if_missing": true
+                        },
+                        "measure": {
+                          "$kind": "binding",
+                          "select": {
+                            "key": "checks#measure",
+                            "from": "steps",
+                            "path": "output.checks"
+                          },
+                          "omit_if_missing": true
+                        },
+                        "results": {
+                          "$kind": "binding",
+                          "select": {
+                            "key": "checks#answer",
+                            "from": "steps",
+                            "path": "output.results"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ],
+              "resolve_nested_bindings": true
+            },
+            "submit": {
+              "type": "object",
+              "required": [
+                "round",
+                "failed",
+                "failed_ids"
+              ],
+              "properties": {
+                "round": {
+                  "type": "integer"
+                },
+                "failed": {
+                  "type": "array"
+                },
+                "failed_ids": {
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "context": {
+            "title": "What this fix pass works on: the failing checks the last pass left (or the first checks), and how many passes ran before it; no AI turn.",
+            "step_id": "fix#failures"
+          }
+        }
+      },
+      {
+        "id": "checks#remeasure",
+        "kind": "ask",
+        "config": {
+          "name": "tool:measure-a-cut-against-its-limits",
+          "input": {
+            "$kind": "binding",
+            "select": {
+              "key": "checks#regather",
+              "from": "steps",
+              "path": "output.request"
+            }
+          },
+          "context": {
+            "step_id": "checks#remeasure"
+          }
+        }
+      },
+      {
+        "id": "checks#reverdicts",
+        "kind": "ask",
+        "config": {
+          "name": "tool:run-sql-in-my-database",
+          "input": {
+            "sql": "WITH p AS (SELECT $1::jsonb res, $2::jsonb made, $3::text run, $4::text step),\nk AS (SELECT DISTINCT x->>'kind' kind, x->>'piece' piece FROM p, jsonb_array_elements(CASE WHEN jsonb_typeof(p.made)='array' THEN p.made ELSE '[]'::jsonb END) x WHERE coalesce(x->>'kind','')<>''),\nr AS (SELECT x FROM p, jsonb_array_elements(CASE WHEN jsonb_typeof(p.res->'results')='array' THEN p.res->'results' ELSE '[]'::jsonb END) x WHERE x->>'cut' ~ '^1f:[0-9a-f]{64}$'),\ncuts AS (SELECT DISTINCT x->>'cut' fid FROM r),\nkreq AS (WITH RECURSIVE up(kind, name) AS (SELECT k.kind, k.kind FROM k UNION SELECT up.kind, pk.is_a FROM up JOIN public.piece_kinds pk ON pk.kind = up.name WHERE pk.is_a IS NOT NULL)\n  SELECT DISTINCT ON (up.kind, q.check_id) up.kind, q.check_id, q.threshold->'bar'->>'superseded_by' via FROM up\n  JOIN public.piece_required_checks q ON q.kind = up.name AND q.required AND (q.since IS NULL OR q.since<=now()) ORDER BY up.kind, q.check_id),\nreq AS (SELECT cuts.fid, k.kind, k.piece, q.check_id, q.via FROM cuts CROSS JOIN k JOIN kreq q ON q.kind=k.kind),\npick AS (SELECT DISTINCT ON (req.fid, req.check_id) req.fid, req.kind, req.piece, req.check_id, r.x FROM req JOIN r ON r.x->>'cut'=req.fid AND r.x->>'check' IN (req.check_id, coalesce(req.via, req.check_id)) ORDER BY req.fid, req.check_id, (r.x->>'check'=req.check_id) DESC),\nins AS (INSERT INTO public.piece_check_verdicts (file_identity, check_id, passed, reviewer, maker, reason, evidence, run, piece)\n  SELECT pick.fid, pick.check_id, pick.x->>'status'='passed', nullif(btrim(pick.x->>'by'),''), 'run:'||p.run||'#edit',\n         left(coalesce(pick.x->>'status','')||': '||coalesce(pick.x->>'evidence',''),1000),\n         jsonb_build_object('result', pick.x, 'step', p.step, 'given_by_check', pick.x->>'check'), p.run, pick.piece\n  FROM pick, p RETURNING file_identity, check_id, passed, reviewer)\nSELECT (SELECT count(*) FROM ins)::int AS written,\n  coalesce((SELECT jsonb_agg(jsonb_build_object('cut',file_identity,'check',check_id,'passed',passed,'reviewer',reviewer)) FROM ins),'[]'::jsonb) AS verdicts,\n  coalesce((SELECT jsonb_agg(jsonb_build_object('cut',req.fid,'check',req.check_id)) FROM req WHERE NOT EXISTS (SELECT 1 FROM pick WHERE pick.fid=req.fid AND pick.check_id=req.check_id)),'[]'::jsonb) AS no_result,\n  (SELECT CASE WHEN u.missing IS NULL THEN u.n\n      ELSE ('REFUSED: no verdict can be written: ' || u.missing || '. piece_required_checks keeps required checks for: '\n        || coalesce((SELECT string_agg(DISTINCT q.kind, ', ' ORDER BY q.kind) FROM public.piece_required_checks q WHERE q.required), 'no kind'))::int END\n    FROM (SELECT (SELECT count(*) FROM k)::int n,\n      CASE WHEN NOT EXISTS (SELECT 1 FROM k) THEN 'the made version names no piece kind'\n        ELSE (SELECT 'the piece kind ' || k.kind || ' has no required checks, itself or through piece_kinds' FROM k\n          WHERE NOT EXISTS (SELECT 1 FROM kreq q WHERE q.kind = k.kind) ORDER BY k.kind LIMIT 1) END missing) u) AS kinds",
+            "params": [
+              {
+                "$kind": "binding",
+                "select": {
+                  "key": "checks#recheck",
+                  "from": "steps",
+                  "path": "output"
+                },
+                "transform": [
+                  {
+                    "op": "op:core.stringify",
+                    "args": {
+                      "format": "json"
+                    }
+                  }
+                ]
+              },
+              {
+                "$kind": "binding",
+                "select": {
+                  "key": "edit#answer",
+                  "from": "steps",
+                  "path": "output.made"
+                },
+                "transform": [
+                  {
+                    "op": "op:core.stringify",
+                    "args": {
+                      "format": "json"
+                    }
+                  }
+                ]
+              },
+              {
+                "$kind": "binding",
+                "select": {
+                  "from": "start",
+                  "path": "start_id"
+                }
+              },
+              "checks#recheck"
+            ],
+            "database": {
+              "$kind": "binding",
+              "select": {
+                "from": "literal",
+                "value": 0
+              },
+              "transform": [
+                {
+                  "op": "op:core.coalesce",
+                  "args": {
+                    "values": [
+                      {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "input",
+                          "path": "database"
+                        }
+                      },
+                      {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "input",
+                          "path": "store.credential_name"
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.text_regex_replace",
+                            "args": {
+                              "pattern": "-connection$",
+                              "replacement": ""
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ],
+              "resolve_nested_bindings": true
+            }
+          },
+          "context": {
+            "do": "Write each required piece check's result for the exact cut as a piece_check_verdicts row (no AI turn), so piece_gate reads a verdict per required check.",
+            "title": "Record each required check's verdict on the exact cut",
+            "step_id": "checks#reverdicts"
+          }
+        }
+      }
+    ],
+    "version": 1,
+    "is_active": true,
+    "starts_only_inside": [
+      "workflow:make-one-piece-checks"
+    ]
+  }
+}

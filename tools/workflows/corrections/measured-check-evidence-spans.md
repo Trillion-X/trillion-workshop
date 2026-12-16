@@ -66,3 +66,12 @@ before/after verdict-row comparisons. The initial evidence is local, not an
 installed or production-consumer verdict. The projection relies on the existing
 workflow host's tool-output provenance and does not independently authenticate
 an arbitrary submitted object or remeasure the video.
+
+Rebased Dec 16 2026 (task `check-verdicts-write-evidence-spans`). Neither record had been applied: their writer, gather and
+params hashes were taken on Dec 12, and the steps changed since (the gather corrections, the refusal of a kind with no required
+checks, and `kreq`, which reads required checks through `piece_kinds`). Each record now names the rows as they stand, with the
+same spans block and the same evidence addition; the test runs on `test/fixtures/<recipe>-observed-20261216.json`, the rows
+observed that day (the Dec 12 fixtures stay for the tests that read them).
+The gather step is no longer hash-guarded: its program carries this computer's own paths, so it cannot sit in a public
+fixture, and the projection reads only the exact verified gather fields, so a changed gather attaches no span rather than a
+wrong one. The observed fixtures hold only the steps a record reads or guards, plus one unrelated step.
