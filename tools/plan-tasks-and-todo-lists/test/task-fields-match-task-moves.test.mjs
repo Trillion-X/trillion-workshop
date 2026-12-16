@@ -19,7 +19,7 @@ test('Status offers the rows\' states, starts waiting, and settles the closed st
   const status = fields.get('status');
   assert.deepEqual(status.choices, rules.states.map(state => state.key));
   assert.equal(status.starts, rules.start);
-  assert.deepEqual(status.settles, rules.states.filter(state => state.terminal).map(state => state.key));
+  assert.deepEqual(status.settles, rules.states.filter(state => state.settled).map(state => state.key));
 });
 
 test('no job gate is left in the list: the lane-job mark and the job link are gone', () => {

@@ -74,11 +74,13 @@ async function account(records = AIS) {
 const task = (fake, id) => fake.kept.get(id)?.value ?? null;
 const count = fake => [...fake.kept.keys()].filter(id => id.startsWith(TASK)).length;
 
-test('the shipped rules hold together: states once, no way out of a finished task, every action a row offers', () => {
+test('the shipped rules hold together: states once, no way out of a terminal state, every action a row offers', () => {
   const rules = taskRules(RULES);
-  assert.deepEqual(new Set(rules.actions), new Set(['take', 'release', 'hand-on', 'finish', 'fail', 'stuck', 'unstuck', 'withdraw', 'wait', 'resume', 'edit', 'plan', 'remove']));
+  assert.deepEqual(new Set(rules.actions), new Set(['take', 'release', 'hand-on', 'finish', 'fail', 'stuck', 'unstuck', 'withdraw', 'wait', 'resume', 'edit', 'plan', 'reopen', 'remove']));
   assert.deepEqual(new Set(rowOf('tool:change-a-task').input_schema.properties.action.enum), new Set(rules.actions));
-  assert.throws(() => taskRules({ ...RULES, transitions: [...RULES.transitions, { action: 'reopen', from: 'Done', to: 'To do' }] }), /terminal/);
+  assert.deepEqual(RULES.states.filter(state => state.settled).map(state => state.key), ['Done', 'Broken', 'Not needed']);
+  assert.deepEqual(RULES.transitions.filter(edge => ['Done', 'Broken', 'Not needed'].includes(edge.from)).map(edge => `${edge.action} ${edge.from}`), ['reopen Done'], 'only Done reopens');
+  assert.throws(() => taskRules({ ...RULES, transitions: [...RULES.transitions, { action: 'reopen', from: 'Broken', to: 'To do' }] }), /terminal/);
   assert.throws(() => taskRules({ ...RULES, transitions: [{ ...RULES.transitions[0], set: { taken_by: { from: 'clock' } } }] }), /not as, now, input or note/);
   assert.throws(() => taskRules({ ...RULES, read_as: { running: 'busy' } }), /not a declared state/);
   assert.throws(() => taskRules({ ...RULES, read_as: { Done: 'To do' } }), /already a declared state/);
@@ -209,6 +211,50 @@ test('only the taker finishes or fails a task, with a result and a check; anyone
   } finally { await fake.close(); }
 });
 
+test('a Done task whose check turns out false reopens to In progress with a reason and a check, keeps its finish, and is finished again', async () => {
+  const { fake, store } = await account();
+  const id = `${TASK}fast`;
+  const outcome = 'The new version shows within two seconds';
+  const checkAt = (minutes, observation) => ({ target: acceptance(outcome).target, outcome, checked_at: at(minutes)().toISOString(), evidence: [{ ref: 'fixture:timing', observation }] });
+  try {
+    await give({ input: { as: 'ai:east', description: outcome, key: 'fast', acceptance: acceptance(outcome) } }, { store: store(), now: at(0) });
+    await take({ input: { as: 'ai:north', id } }, { store: store(), now: at(1) });
+    await move({ input: { as: 'ai:north', id, action: 'finish', result: 'Shown in 19 s', check: checkAt(2, 'Shown in 19 s.') } }, { store: store(), now: at(2) });
+    const finished = task(fake, id);
+    // Nothing reopens without both a reason and a check of the saved outcome; a wrong outcome is refused like a finish's.
+    await assert.rejects(move({ input: { as: 'ai:south', id, action: 'reopen', check: checkAt(3, 'Shown in 22.94 s.') } }, { store: store(), now: at(3) }), /needs because/);
+    await assert.rejects(move({ input: { as: 'ai:south', id, action: 'reopen', because: 'Too slow' } }, { store: store(), now: at(3) }), /needs check/);
+    await assert.rejects(move({ input: { as: 'ai:south', id, action: 'reopen', because: 'Too slow', check: { ...checkAt(3, 'x'), outcome: 'Another outcome' } } }, { store: store(), now: at(3) }), /check.outcome/);
+    assert.deepEqual(task(fake, id), finished, 'a refused reopen writes nothing');
+
+    // Anyone who names the task may reopen it; it is then theirs, in progress, and the finish it had stays on it.
+    const reopened = await move({ input: { as: 'ai:south', id, action: 'reopen', because: 'Measured again: 14.73 s and 22.94 s against two seconds', check: checkAt(4, 'Shown in 22.94 s.') } }, { store: store(), now: at(4) });
+    assert.deepEqual({ moved: reopened.moved, from: reopened.from, to: reopened.to }, { moved: true, from: 'Done', to: 'In progress' });
+    const open = task(fake, id);
+    assert.deepEqual(pick(open, ['status', 'taken_by', 'taken_at', 'result', 'finished_at', 'finished_by', 'check']), {
+      status: 'In progress', taken_by: 'ai:south', taken_at: at(4)().toISOString(), result: 'Shown in 19 s', finished_at: at(2)().toISOString(), finished_by: 'ai:north', check: finished.check,
+    });
+    assert.deepEqual(open.reopened, { by: 'ai:south', at: at(4)().toISOString(), words: 'Measured again: 14.73 s and 22.94 s against two seconds' });
+    assert.equal(open.reopen_check.evidence[0].observation, 'Shown in 22.94 s.');
+    await assert.rejects(move({ input: { as: 'ai:south', id, action: 'reopen', because: 'Again', check: checkAt(5, 'x') } }, { store: store(), now: at(5) }), /cannot be given "reopen"/);
+    // Reopened, it is open work again: a stranger may not remove it, and only its new taker finishes it.
+    await assert.rejects(move({ input: { as: 'ai:north', id, action: 'remove' } }, { store: store(), now: at(5) }), /may not remove/);
+    await assert.rejects(move({ input: { as: 'ai:north', id, action: 'finish', result: 'x', check: checkAt(6, 'x') } }, { store: store(), now: at(6) }), /does not hold for ai:north/);
+    await move({ input: { as: 'ai:south', id, action: 'finish', result: 'Shown in 1.8 s', check: checkAt(7, 'Shown in 1.8 s.') } }, { store: store(), now: at(7) });
+    assert.deepEqual(pick(task(fake, id), ['status', 'result', 'finished_by']), { status: 'Done', result: 'Shown in 1.8 s', finished_by: 'ai:south' });
+  } finally { await fake.close(); }
+});
+
+test('a Broken or Not needed task stays where it is: neither reopens', async () => {
+  const { fake, store } = await account();
+  try {
+    await give({ input: { as: 'ai:east', description: 'Try it', key: 'try' } }, { store: store(), now: at(0) });
+    await take({ input: { as: 'ai:north', id: `${TASK}try` } }, { store: store(), now: at(1) });
+    await move({ input: { as: 'ai:north', id: `${TASK}try`, action: 'fail', result: 'No file' } }, { store: store(), now: at(2) });
+    await assert.rejects(move({ input: { as: 'ai:north', id: `${TASK}try`, action: 'reopen', because: 'x', check: {} } }, { store: store(), now: at(3) }), /A task that is Broken cannot be given "reopen"/);
+  } finally { await fake.close(); }
+});
+
 // The stale-take time a take of whatever is next uses: the taken_minutes value of the In progress take row.
 const staleMinutes = () => {
   const find = node => node.field === 'taken_minutes' ? node.params.value : (node.rules ?? []).map(find).find(value => value !== undefined);
@@ -285,7 +331,8 @@ test('only the sender withdraws a waiting task; a move on a task that changed si
     const withdrawn = await change({ input: { as: 'ai:east', id: `${TASK}paper`, action: 'withdraw', because: 'Found some' } }, { store: store(), now: at(4) });
     assert.equal(withdrawn.to, 'Not needed');
     await assert.rejects(change({ input: { as: 'ai:east', id: `${TASK}paper`, action: 'take' } }, { store: store(), now: at(5) }), /cannot be given "take"/);
-    await assert.rejects(change({ input: { as: 'ai:east', id: `${TASK}paper`, action: 'reopen' } }, { store: store(), now: at(5) }), /action must be one of/);
+    await assert.rejects(change({ input: { as: 'ai:east', id: `${TASK}paper`, action: 'reopen' } }, { store: store(), now: at(5) }), /A task that is Not needed cannot be given "reopen"/);
+    await assert.rejects(change({ input: { as: 'ai:east', id: `${TASK}paper`, action: 'restart' } }, { store: store(), now: at(5) }), /action must be one of/);
   } finally { await fake.close(); }
 });
 

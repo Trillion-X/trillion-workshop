@@ -1892,7 +1892,7 @@ export function taskCaller(call, settings, { now = () => new Date(), computer = 
   if (!rules) return call;
   if (typeof call.resource !== 'function') throw new Error('The task worker needs the addressed resource transport.');
   const workerId = `${rules.ai_kind}:${takerCard(settings, computer).agent_id}`;
-  const openStates = wordsOfStates(taskRules.states.filter(state => !state.terminal).map(state => state.key));
+  const openStates = wordsOfStates(taskRules.states.filter(state => !state.settled).map(state => state.key));
   // Where the tasks are kept: this computer's settings name the held connection of the database whose tables keep them
   // (`tasks_store`), else the account's records door keeps them. In tables, this worker's own record is a `user` row.
   const store = settings.tasks_store ? { credential_name: settings.tasks_store } : null;

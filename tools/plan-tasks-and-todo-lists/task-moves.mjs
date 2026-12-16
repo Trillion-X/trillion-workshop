@@ -205,7 +205,7 @@ export function signalsOf(task, as, now, rules = RULED, actingFor = null, named 
     is_sender: task.sent_by === as,
     is_assignee: assigned(task).includes(as),
     addressed_to_me: assigned(task).length === 0 || assigned(task).includes(as) || (typeof actingFor === 'string' && assigned(task).includes(actingFor)),
-    terminal: rules.states.get(stateOf(task.status, rules))?.terminal === true,
+    settled: rules.states.get(stateOf(task.status, rules))?.settled === true,
     is_continuation_owner: task.continuation?.owner === as,
     is_releaser: task.released?.by === as,
     resume_due: !task.continuation || Date.parse(task.continuation.after) <= now.getTime(),
