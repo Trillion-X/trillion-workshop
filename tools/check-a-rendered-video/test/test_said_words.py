@@ -90,6 +90,20 @@ class SaidWords(unittest.TestCase):
                 said, detail = said_words.said_in_rows(cut_of([(0, 59.9, 74.1)]), edit(row), lambda p: [], lambda a: None, hear_recording)
                 self.assertIsNone(said)
 
+    def test_a_word_heard_differently_inside_a_stretch_is_the_timer_and_one_at_a_cut_is_the_edit(self):
+        # Dec 15 2026, after PR 1148: the uncut throw take measured 2, "yeah" at 4.1 s and "schluggy" heard "sluggy" at 7.1 s, both
+        # inside the one stretch it plays (0 to 14.2 s), where the cut's samples are the recording's own
+        said, detail = said_words.said_in_rows(cut_of([(0, 59.9, 61.5), (1.6, 71.8, 72.2)]),
+                                               edit(take(0, 59.9, 61.5), take(1.6, 71.8, 72.2)), lambda p: [], lambda a: None, hear_recording)
+        self.assertEqual(detail['edges'], [0.0, 1.6, 2.0])
+        whole = said_words.said_in_rows(cut_of([(0, 59.9, 74.1)]), edit(take(0, 59.9, 74.1)), lambda p: [], lambda a: None, hear_recording)[1]
+        self.assertEqual(whole['edges'], [0.0, 14.2])
+        self.assertFalse(said_words.at_an_edge([4.085, 4.12], whole['edges']))
+        self.assertFalse(said_words.at_an_edge([7.125, 7.675], whole['edges']))
+        self.assertTrue(said_words.at_an_edge([13.6, 14.2], whole['edges']), 'a word the edit clips at its out')
+        self.assertTrue(said_words.at_an_edge([1.4, 1.62], detail['edges']), 'a word at a join of two stretches')
+        self.assertTrue(said_words.at_an_edge(None, whole['edges']), 'a difference with no heard word is never waved through')
+
     def test_a_file_not_found_with_no_recording_to_hear_is_named(self):
         said, detail = said_words.said_in_rows(cut_of([(0, 59.9, 74.1)]), edit(take(0, 59.9, 74.1)), lambda p: [], lambda a: None, None)
         self.assertIsNone(said)
