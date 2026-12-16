@@ -9,6 +9,7 @@ import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/ident
 import { callerReadBudget, noLimitBytes, releaseCaller, releaseOf, reserveCallerRead } from '../../live-namespace/do-work/caller-read-budget.mjs';
 import { PREVIEW_PREFIX, runFolderOfThisStep, runReadLabel } from '../do-work/files-road.mjs';
 import { openVersion, startPlayer } from '../do-work/play-an-edit.mjs';
+import { prepared } from './prepared.mjs';
 
 // A run folder as wf keeps it: <seconds>-<number>-<workflow>, with who started it and the recipe it runs.
 function runFolder(root, name, starter = 'ai:the-run-starter') {
@@ -89,7 +90,7 @@ test('a run\'s review player reads its started piece under the run\'s label, and
       parentEditIdentity: null, files: {}, editIdentity: makeHashCodeHexFromBytes(Buffer.from(edit4k)) }),
     readSmall: () => Buffer.from(edit4k),
     startStream: async (identities, label, run) => { started.push({ label, run }); return { address: value => value, stop() {} }; },
-    previewSegments: async () => { const out = join(cache, 'preview.mp4'); writeFileSync(out, 'fixture'); return { out, segments: 1, segments_reused: 1, rendered: [], flat_reused: true, bytes: 7, mbps: 0.1 }; },
+    preparePreview: prepared(async () => { const out = join(cache, 'preview.mp4'); writeFileSync(out, 'fixture'); return { out, segments: 1, segments_reused: 1, rendered: [], flat_reused: true, bytes: 7, mbps: 0.1 }; }),
     listen: () => ({ stop() {} }),
     ask: async () => [],
   };

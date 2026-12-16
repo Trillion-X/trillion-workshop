@@ -355,7 +355,7 @@ function exportAction({ piece, head }) {
 // Following a head is a media handoff, not a plan assignment. No new comment can name a pending picture. A newer event
 // supersedes an older fetch/load, and every overlapping handoff keeps the last displayed playback position. Only after
 // metadata and seek restoration does commit publish the new plan/head. An already composed comment keeps its own target.
-function followHeads({ main, head, read, preview, commit, availability, landed }) {
+function followHeads({ main, head, read, play, commit, availability, landed }) {
   let displayed = head, changing = false, sourceChanged = false, generation = 0, position = 0, playing = false;
   const waitFor = kind => {
     let stop;
@@ -377,8 +377,16 @@ function followHeads({ main, head, read, preview, commit, availability, landed }
       try {
         const next = await read();
         if (mine !== generation) return;
+        // The old version keeps playing until the new one's piece under the play position is here; the position and play or
+        // pause carried over are the ones at the moment the picture changes.
         const loaded = waitFor('loadedmetadata');
-        try { sourceChanged = true; main.src = preview(next.head); await loaded.promise; } finally { loaded.stop(); }
+        try {
+          await play(next, () => main.currentTime, () => {
+            if (!sourceChanged) { position = main.currentTime; playing = !main.paused; }
+            sourceChanged = true;
+          });
+          await loaded.promise;
+        } finally { loaded.stop(); }
         if (mine !== generation) return;
         const moved = waitFor('seeked');
         try {
@@ -397,6 +405,87 @@ function followHeads({ main, head, read, preview, commit, availability, landed }
         if (mine === generation) { changing = sourceChanged; availability(); }
       }
     },
+  };
+}
+
+// A version plays as its pieces arrive. Each spine segment's picture (by its key) and the version's sound come from the server as
+// fragments for one MediaSource (ManagedMediaSource on Safari). The piece under the play position is fetched first, while what is
+// on the screen keeps playing, and fetched again for the new position if the person has moved into another piece meanwhile; the
+// element changes to the new source only once that piece and the sound are here, and the other pieces follow, forward from the
+// position, then from the start. Why (Dec 15 2026): a recorded edit reached the open page 19.19 s later, because the page could
+// play only the whole joined file, made after every changed segment.
+const PLAYABLE = window.ManagedMediaSource ?? window.MediaSource;
+// A fragment and the time its first sample is shown at (the server's X-Starts-At: an encoder's delay a fragment keeps).
+async function fetchBytes(url, signal) {
+  const response = await fetch(url, { signal });
+  if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error ?? `The piece could not be read (${response.status}).`);
+  return { bytes: await response.arrayBuffer(), starts: Number(response.headers.get('X-Starts-At')) || 0 };
+}
+// The H.264 configuration a fragment carries (its avcC box: profile, compatibility, level), named the way a MediaSource asks.
+function codecOf(bytes) {
+  const view = new Uint8Array(bytes);
+  for (let at = 4; at + 8 < view.length; at++) {
+    if (view[at] === 0x61 && view[at + 1] === 0x76 && view[at + 2] === 0x63 && view[at + 3] === 0x43) {
+      return `avc1.${[view[at + 5], view[at + 6], view[at + 7]].map(byte => byte.toString(16).padStart(2, '0')).join('')}`;
+    }
+  }
+  throw new Error('The piece names no H.264 configuration.');
+}
+// A fragment placed so its first shown sample lands at `at` on the version's timeline.
+function appendTo(buffer, { bytes, starts }, at) {
+  const offset = at - starts;
+  return new Promise((done, fail) => {
+    const stop = () => { buffer.removeEventListener('updateend', ended); buffer.removeEventListener('error', failed); };
+    const ended = () => { stop(); done(); };
+    const failed = () => { stop(); fail(new Error('The browser refused a piece of the video.')); };
+    buffer.addEventListener('updateend', ended); buffer.addEventListener('error', failed);
+    buffer.timestampOffset = offset;
+    buffer.appendBuffer(bytes);
+  });
+}
+function versionPlayer({ main, pieceUrl, soundUrl }) {
+  let current = null;
+  return async function play(plan, now, swapping) {
+    current?.abort();
+    const control = new AbortController();
+    current = control;
+    const pieces = plan.pieces ?? [];
+    if (!PLAYABLE) throw new Error('This browser cannot play a video as it arrives.');
+    if (!pieces.length) throw new Error('This version has no pieces to play.');
+    const end = pieces.at(-1).start + pieces.at(-1).seconds;
+    const indexAt = time => { const found = pieces.findIndex(piece => time < piece.start + piece.seconds); return found < 0 ? pieces.length - 1 : found; };
+    const fetched = new Map();
+    const get = index => {
+      if (!fetched.has(index)) {
+        const bytes = fetchBytes(pieceUrl(plan.head, pieces[index].key), control.signal);
+        bytes.catch(() => {});
+        fetched.set(index, bytes);
+      }
+      return fetched.get(index);
+    };
+    const sound = plan.sound ? fetchBytes(soundUrl(plan.head), control.signal) : null;
+    let index = indexAt(now());
+    for (;;) {
+      await Promise.all([get(index), sound]);
+      if (indexAt(now()) === index) break;
+      index = indexAt(now());
+    }
+    swapping();
+    const source = new PLAYABLE();
+    const opened = new Promise(done => source.addEventListener('sourceopen', done, { once: true }));
+    if (window.ManagedMediaSource) main.disableRemotePlayback = true;
+    main.src = URL.createObjectURL(source);
+    await opened;
+    source.duration = end;
+    const picture = source.addSourceBuffer(`video/mp4; codecs="${codecOf((await get(index)).bytes)}"`);
+    picture.mode = 'segments';
+    const heard = sound ? source.addSourceBuffer('audio/mp4; codecs="mp4a.40.2"') : null;
+    let queue = Promise.resolve();
+    const appendPiece = at => (queue = queue.then(async () => appendTo(picture, await get(at), pieces[at].start)));
+    await Promise.all([heard ? appendTo(heard, await sound, 0) : null, appendPiece(index)]);
+    const rest = [...pieces.keys()].filter(at => at > index).concat([...pieces.keys()].filter(at => at < index));
+    rest.forEach(get);
+    Promise.all(rest.map(appendPiece)).then(() => { if (source.readyState === 'open') source.endOfStream(); }, () => {});
   };
 }
 
@@ -666,8 +755,15 @@ async function full() {
   addEventListener('resize', fit); fit();
 
   // One video holds the picture and the narration, so one clock drives both and a seek moves both.
-  const main = finalVideo ?? make('video', { id: 'main', src: at('preview.mp4', `head=${encodeURIComponent(plan.head)}`), preload: 'auto', playsInline: true });
+  // A preview plays its version's pieces as they arrive (versionPlayer); a final is one kept file.
+  const main = finalVideo ?? make('video', { id: 'main', preload: 'auto', playsInline: true });
   stage.append(main);
+  const play = versionPlayer({
+    main,
+    pieceUrl: (head, key) => mediaUrl(at('piece.mp4', `head=${encodeURIComponent(head)}&key=${encodeURIComponent(key)}`)),
+    soundUrl: head => mediaUrl(at('sound.mp4', `head=${encodeURIComponent(head)}`)),
+  });
+  if (!finalVideo) await readForView(() => play(plan, () => 0, () => {}));
   let overlays = [], images = [];
   function drawLayers() {
     overlays.forEach(row => row.video.remove());
@@ -727,7 +823,7 @@ async function full() {
   const following = followHeads({
     main, head: plan.head,
     read: async () => { const response = await fetch(at('plan.json')); if (!response.ok) throw new Error(String(response.status)); return response.json(); },
-    preview: head => mediaUrl(at('preview.mp4', `head=${encodeURIComponent(head)}`)),
+    play,
     commit: next => { plan = next; total = main.duration; scrub.max = String(Math.round(total * 1000)); drawLayers(); showExport(); showMaking(); },
     availability: () => comments?.refresh(),
     landed: detail => { window.__landed = { ...detail, at: performance.timeOrigin + performance.now() }; },

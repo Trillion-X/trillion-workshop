@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import vm from 'node:vm';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { startPlayer } from '../do-work/play-an-edit.mjs';
+import { prepared } from './prepared.mjs';
 const html = readFileSync(new URL('../do-work/player.html', import.meta.url), 'utf8');
 const script = html.split('<script type="module">')[1].split('</script>')[0].replace(/^if \(named\.piece[^\n]*$/m, '');
 const identity = letter => '1f:' + letter.repeat(64);
@@ -67,11 +68,11 @@ test('Current version reaches main when the actual server starts the same piece 
       },
       readSmall: () => Buffer.from(edit),
       startStream: async () => ({ address: id => id, stop() {} }),
-      previewSegments: async ({ cache }) => {
+      preparePreview: prepared(async ({ cache }) => {
         const out = join(cache, 'fixture.mp4');
         writeFileSync(out, 'fixture');
         return { out, segments: 1, segments_reused: 1, rendered: [], flat_reused: true, bytes: 7, mbps: 0.1 };
-      },
+      }),
       ask: async () => [],
       listen: () => ({ stop() {} }),
     };

@@ -1,11 +1,12 @@
 /**
  * file: tools/play-an-edit-from-its-recipe/do-work/preview-segments.mjs
  *
- * PURPOSE: The flat preview file of an edit, for the moments a file is needed (a phone, a message). Each spine segment
- * is rendered once at the preview size, kept in the cache under the BLAKE3 key of its own recipe, and reused by every
- * later version whose segment recipe is the same. The segments are joined with ffmpeg concat and stream copy (no picture
- * is encoded twice), then the edit's own sound (made by the final's renderer) is laid on with the picture stream copied. An edit that changed four segments
- * renders four segments.
+ * PURPOSE: The preview of an edit: the pieces a page plays as they are made (preparePreview: each spine segment and the sound,
+ * served to a MediaSource as fragmented mp4 by playableFragment), and the flat file, for the moments a file is needed (a phone,
+ * a message, a check). Each spine segment is rendered once at the preview size, kept in the cache under the BLAKE3 key of its
+ * own recipe, and reused by every later version whose segment recipe is the same; the segment a page asks for is made first.
+ * The flat file joins the segments with ffmpeg concat and stream copy (no picture is encoded twice), then lays on the edit's own
+ * sound (made by the final's renderer) with the picture stream copied. An edit that changed four segments renders four segments.
  *
  * NON-NEGOTIABLE INVARIANTS:
  * 1. A segment is rendered by video-compose.mjs as its own process, the same renderer the final uses; this file adds no filter.
@@ -32,6 +33,7 @@ import { framesPerSecond, secondsOf } from '../../media-composition/do-work/edit
 import { cacheFileOf, diffEdits, dryRunDiff, namedFileFingerprints, pathResolver, previewEdit, segmentKeys, withStreamAddresses } from './recipe.mjs';
 import { soundAddress, streamState } from './files-road.mjs';
 import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
+import { madeFromOf } from '../../content-identity/read-data/made-from.mjs';
 
 const COMPOSE = join(dirname(fileURLToPath(import.meta.url)), '../../media-composition/do-work/video-compose.mjs');
 const SEGMENTS_AT_ONCE = 4;
@@ -105,7 +107,10 @@ export async function renderSpine(edl, segments, file, root, resolveFile) {
   if (!holdsPicture(part)) { dropPart(); refuse(`${label} was not kept: its render holds no picture`); }
   // The picture alone: a segment's audio is a little longer than its frames (AAC padding), and the join would carry
   // that surplus into every later segment's time. The narration is laid on after the join.
-  execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-i', part, '-map', '0:v', '-c:v', 'copy', '-an', file]);
+  // Moved into place whole: a page may be served this segment the moment its file exists.
+  execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-i', part, '-map', '0:v', '-c:v', 'copy', '-an', `${file}.picture.mp4`]);
+  renameSync(madeFromOf(`${file}.picture.mp4`), madeFromOf(file));
+  renameSync(`${file}.picture.mp4`, file);
   dropPart();
   return (Date.now() - started) / 1000;
 }
@@ -374,22 +379,62 @@ async function soundFromStems({ edl, graph, master, seconds, resolveFile, root, 
   return made;
 }
 
-async function soundOf(edit, edl, pictureSeconds, resolveFile, cache, root) {
+// One making of each cache file at a time in this process, whichever version asks for it (a page's piece, the flat file's
+// join, another line's head): a second ask of a file being made waits for that making instead of writing the same file again.
+const making = new Map();
+function once(file, make) {
+  if (!making.has(file)) making.set(file, make().finally(() => making.delete(file)));
+  return making.get(file);
+}
+
+/**
+ * The edit's sound: its key and file are known at once (the audio graph, its master settings, the cut's length rounded up to
+ * SOUND_STEP_SECONDS and the size and time of the files it names); `make()` makes it when the cache does not hold it yet.
+ * Null for an edit with no narration.
+ */
+function soundOf(edit, edl, pictureSeconds, resolveFile, cache, root) {
   const graph = edit.audio_graph;
-  if (!graph || !(graph.narration ?? []).length) return { file: null, key: null, made: false };
+  if (!graph || !(graph.narration ?? []).length) return null;
   const seconds = Math.ceil(pictureSeconds / SOUND_STEP_SECONDS) * SOUND_STEP_SECONDS;
   const master = Object.fromEntries(Object.entries(edit).filter(([name]) => name.startsWith('master_')));
   const key = makeHashCodeHexFromJson({ protocol: 'sound/3', audio_graph: graph, master, seconds, files: namedFileFingerprints(graph, resolveFile) });
   const file = join(cache, `sound-${key.replace(':', '-')}.m4a`);
-  try { if (existsSync(file) && probe(file) > 0) return { file, key, made: false }; } catch { /* made again below */ }
-  const work = `${file}.work`;
-  mkdirSync(work, { recursive: true });
-  const stemsMade = independentPlacements(graph)
-    ? await soundFromStems({ edl, graph, master, seconds, resolveFile, root, cache, work, out: file })
-    : (await composeSound({ edl, graph, master, seconds, resolveFile, root, cache, work, out: file, audioArguments: ['-c:a', 'aac', '-b:a', '96k'] }), null);
-  rmSync(work, { recursive: true, force: true });
-  return { file, key, made: true, stems_made: stemsMade };
+  const make = () => once(file, async () => {
+    try { if (existsSync(file) && probe(file) > 0) return { made: false, stems_made: null }; } catch { /* made again below */ }
+    const work = `${file}.work`;
+    mkdirSync(work, { recursive: true });
+    const stemsMade = independentPlacements(graph)
+      ? await soundFromStems({ edl, graph, master, seconds, resolveFile, root, cache, work, out: file })
+      : (await composeSound({ edl, graph, master, seconds, resolveFile, root, cache, work, out: file, audioArguments: ['-c:a', 'aac', '-b:a', '96k'] }), null);
+    rmSync(work, { recursive: true, force: true });
+    return { made: true, stems_made: stemsMade };
+  });
+  return { file, key, make };
 }
+
+/**
+ * A kept picture or sound file as a fragmented mp4, the form a page's MediaSource appends (stream copy, nothing is encoded again),
+ * made once beside the file, and `starts`: the time its first sample is shown at. A fragment keeps no edit list, so an encoder's
+ * delay stays in its times (libx264 with B-frames shows its first frame at 2 frames, measured Dec 15 2026, and ffmpeg can not move a
+ * frame shown before it is decoded to zero); the page places the fragment at its start on the timeline less `starts`. `seconds`
+ * cuts a sound to the picture's length, so the page's timeline ends where the version ends.
+ */
+export function playableFragment(file, seconds = null) {
+  const target = seconds === null ? `${file}.frag.mp4` : `${file}.${seconds}s.frag.mp4`;
+  return once(target, async () => {
+    if (!existsSync(target)) {
+      const part = `${target}.part.mp4`;
+      await runFfmpeg(['-hide_banner', '-loglevel', 'error', '-y', '-i', file, ...(seconds === null ? [] : ['-t', String(seconds)]),
+        '-c', 'copy', '-movflags', '+frag_keyframe+empty_moov+default_base_moof', '-f', 'mp4', part]);
+      renameSync(part, target);
+    }
+    const times = await new Promise((done, fail) => execFile('ffprobe', ['-v', 'error', '-select_streams', '0', '-show_entries', 'packet=pts_time',
+      '-read_intervals', '%+#16', '-of', 'csv=p=0', target], { encoding: 'utf8' }, (error, text) => (error ? fail(error) : done(text))));
+    const starts = Math.min(...times.split('\n').filter(line => line.trim() !== '').map(Number).filter(Number.isFinite));
+    return { file: target, starts: Number.isFinite(starts) ? starts : 0 };
+  });
+}
+const runFfmpeg = args => new Promise((done, fail) => execFile(FFMPEG, args, error => (error ? fail(error) : done())));
 
 /**
  * The dry-run diff of an edit against the head it continues, read from files. A segment is "rendered again" when its key has
@@ -408,7 +453,15 @@ export function dryRunOfFiles({ editFile, parentFile, cache = null, root }) {
   return dryRunDiff(parent, child, pathResolver(editFile, root), previewEncode, cached);
 }
 
-export async function previewSegments({ editFile, cache, out, root, parentFile, versionOut, remote = null }) {
+/**
+ * A version's preview, made in the order its viewers ask. Keying the segments and finding the ones the cache holds renders
+ * nothing, so a page is told the version and its pieces (each segment's key, start and length) before any picture is made.
+ * `segment(index)` makes one segment now (or hands back the kept one), `sound()` the sound, and `finish()` the rest: the first
+ * segment asked for (else the first) alone, so the piece a viewer waits on has the whole computer, then the others
+ * SEGMENTS_AT_ONCE at a time, then the sound and the flat file. Why (Dec 15 2026): a head whose three segments changed reached the
+ * open page after 16.78 s, because the page could play only the whole joined file.
+ */
+export async function preparePreview({ editFile, cache, out = null, root, remote = null }) {
   const edit = JSON.parse(readFileSync(editFile, 'utf8'));
   const resolveFile = pathResolver(editFile, root, remote);
   const edl = previewEdit(edit, previewEncode);
@@ -421,21 +474,55 @@ export async function previewSegments({ editFile, cache, out, root, parentFile, 
   const files = keyed.map(item => join(cache, cacheFileOf(item.key)));
   const present = files.map(file => existsSync(file));
   const valid = await probeAll(files.filter((file, at) => present[at]));
-  let next = 0;
-  const state = keyed.map((item, at) => ({ ...item, file: files[at], reused: present[at] ? valid[next++] : false }));
-  const probedAt = Date.now();
-  const rendered = [];
-  await inParallel(state.filter(item => !item.reused).map(item => async () => {
-    const seconds = await renderSpine(edl, [segments[item.index]], item.file, root, resolveFile);
-    rendered.push({ id: item.id, key: item.key, bytes: statSync(item.file).size, seconds });
-  }), SEGMENTS_AT_ONCE);
-
   const fps = framesPerSecond(edl.encode);
-  const seconds = Math.round(segments.reduce((sum, segment) => sum + secondsOf(segment, fps), 0) * 1000) / 1000;
-  const segmentsDone = Date.now();
-  const sound = await soundOf(edit, edl, seconds, resolveFile, cache, root);
-  const soundDone = Date.now();
-  const flat = makeHashCodeHexFromJson({ segments: state.map(item => item.key), sound: sound.key });
+  let next = 0, start = 0;
+  const state = keyed.map((item, at) => {
+    const length = secondsOf(segments[at], fps);
+    const piece = { ...item, file: files[at], reused: present[at] ? valid[next++] : false, start: Math.round(start * 1000) / 1000, seconds: length };
+    start += length;
+    return piece;
+  });
+  const probedAt = Date.now();
+  const seconds = Math.round(start * 1000) / 1000;
+  const sound = soundOf(edit, edl, seconds, resolveFile, cache, root);
+  const rendered = [];
+  const asked = [];
+  const segment = index => {
+    if (!asked.includes(index)) asked.push(index);
+    const item = state[index];
+    return once(item.file, async () => {
+      if (item.reused || existsSync(item.file)) return item.file;
+      const took = await renderSpine(edl, [segments[index]], item.file, root, resolveFile);
+      rendered.push({ id: item.id, key: item.key, bytes: statSync(item.file).size, seconds: took });
+      return item.file;
+    });
+  };
+  let finished = null;
+  const finish = () => (finished ??= (async () => {
+    const began = Date.now();
+    const order = [...new Set([...asked, ...state.map(item => item.index)])];
+    await segment(order[0]);
+    await inParallel(order.slice(1).map(index => () => segment(index)), SEGMENTS_AT_ONCE);
+    const segmentsDone = Date.now();
+    const soundMade = sound ? await sound.make() : { made: false };
+    const soundDone = Date.now();
+    return joinPreview({ edit, state, sound, soundMade, seconds, out, cache, rendered, timing: { keys: keyedAt - started, probe_cached_segments: probedAt - keyedAt, render_segments: segmentsDone - began, sound: soundDone - segmentsDone }, began: soundDone, started });
+  })());
+  return {
+    seconds,
+    pieces: state.map(({ id, key, start: at, seconds: length }) => ({ id, key, start: at, seconds: length })),
+    sound: sound ? { key: sound.key, file: sound.file } : null,
+    // The files a page plays this version from, made or not yet: kept by the cache budget while a page holds the version.
+    used: [...state.flatMap(item => [item.file, `${item.file}.frag.mp4`]), ...(sound ? [sound.file, `${sound.file}.${seconds}s.frag.mp4`] : [])],
+    segment,
+    soundFile: async () => { await sound.make(); return sound.file; },
+    finish,
+  };
+}
+
+/** The flat file of a prepared version: its segments joined by stream copy, its sound laid on, kept under its recipe key. */
+function joinPreview({ edit, state, sound, soundMade, seconds, out, cache, rendered, timing, began, started }) {
+  const flat = makeHashCodeHexFromJson({ segments: state.map(item => item.key), sound: sound?.key ?? null });
   const target = out ?? join(cache, `flat-${flat.replace(':', '-')}.mp4`);
   // A flat preview named by its recipe key is made once and never written over: a check that verified it (checks#gather reads it by
   // its identity) must find the same bytes later (Dec 11 2026: the player rewrote Part 3's flat at 15:53:28, after its checks had kept
@@ -450,7 +537,7 @@ export async function previewSegments({ editFile, cache, out, root, parentFile, 
     writeFileSync(list, `${state.map(item => `file '${item.file}'`).join('\n')}\n`);
     const joined = `${target}.joined.mp4`, part = `${target}.part.mp4`;
     execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', joined]);
-    execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-i', joined, ...(sound.file ? ['-i', sound.file, '-map', '1:a', '-c:a', 'copy'] : ['-an']), '-map', '0:v', '-c:v', 'copy', '-t', String(seconds), part]);
+    execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-i', joined, ...(sound ? ['-i', sound.file, '-map', '1:a', '-c:a', 'copy'] : ['-an']), '-map', '0:v', '-c:v', 'copy', '-t', String(seconds), part]);
     renameSync(part, target);
     rmSync(joined, { force: true });
     rmSync(list, { force: true });
@@ -461,22 +548,11 @@ export async function previewSegments({ editFile, cache, out, root, parentFile, 
   const mbps = (bytes * 8) / duration / 1e6;
   if (mbps > PREVIEW_MAX_MBPS) refuse(`The preview is ${mbps.toFixed(2)} Mbps, over the ${PREVIEW_MAX_MBPS} Mbps a preview may be; it was not handed on.`);
 
-  let version = null;
-  if (parentFile) {
-    const parent = JSON.parse(readFileSync(parentFile, 'utf8'));
-    version = {
-      protocol: 'edit-version/1',
-      edit: { file: resolve(editFile), identity: makeHashCodeHexFromBytes(readFileSync(editFile)) },
-      parent: { file: resolve(parentFile), identity: makeHashCodeHexFromBytes(readFileSync(parentFile)) },
-      operations: diffEdits(previewEdit(parent, previewEncode), edl, resolveFile),
-    };
-    if (versionOut) writeFileSync(versionOut, `${JSON.stringify(version, null, 2)}\n`);
-  }
   return {
     out: target,
-    files_used: [...state.map(item => item.file), ...(sound.file ? [sound.file] : []), target],
+    files_used: [...state.map(item => item.file), ...(sound ? [sound.file] : []), target],
     flat_key: flat,
-    sound_made: sound.made,
+    sound_made: soundMade.made,
     flat_reused: flatReused,
     seconds: Math.round(duration * 1000) / 1000,
     bytes,
@@ -486,12 +562,29 @@ export async function previewSegments({ editFile, cache, out, root, parentFile, 
     segments_reused: state.length - rendered.length,
     rendered: rendered.sort((a, b) => a.id.localeCompare(b.id)),
     reused: state.filter(item => item.reused).map(item => ({ id: item.id, key: item.key })),
-    segment_files_in_cache: readdirSync(cache).filter(name => name.endsWith('.mp4') && !name.startsWith('flat-')).length,
+    segment_files_in_cache: readdirSync(cache).filter(name => name.endsWith('.mp4') && !name.startsWith('flat-') && !name.endsWith('.frag.mp4')).length,
     layers_not_in_flat_file: ['video_overlays', 'image_overlays'].filter(layer => (edit[layer] ?? []).length),
     render_seconds: Math.round((Date.now() - started)) / 1000,
-    timing_ms: { keys: keyedAt - started, probe_cached_segments: probedAt - keyedAt, render_segments: segmentsDone - probedAt, keys_and_segments: segmentsDone - started, sound: soundDone - segmentsDone, join: Date.now() - soundDone },
-    version,
+    timing_ms: { ...timing, join: Date.now() - began },
   };
+}
+
+/** The whole flat preview of an edit at once (a check, a phone, the command line): its version prepared and finished. */
+export async function previewSegments({ editFile, cache, out, root, parentFile, versionOut, remote = null }) {
+  const made = await (await preparePreview({ editFile, cache, out, root, remote })).finish();
+  let version = null;
+  if (parentFile) {
+    const resolveFile = pathResolver(editFile, root, remote);
+    const parent = JSON.parse(readFileSync(parentFile, 'utf8'));
+    version = {
+      protocol: 'edit-version/1',
+      edit: { file: resolve(editFile), identity: makeHashCodeHexFromBytes(readFileSync(editFile)) },
+      parent: { file: resolve(parentFile), identity: makeHashCodeHexFromBytes(readFileSync(parentFile)) },
+      operations: diffEdits(previewEdit(parent, previewEncode), previewEdit(JSON.parse(readFileSync(editFile, 'utf8')), previewEncode), resolveFile),
+    };
+    if (versionOut) writeFileSync(versionOut, `${JSON.stringify(version, null, 2)}\n`);
+  }
+  return { ...made, version };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -8,6 +8,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { ALL_VERSION_RUNS_SQL, COMMENTS_OF_PIECE_SQL, EDIT_RUNS_SQL, FEEDBACK_OF_PIECE_SQL,
   FEEDBACK_SQL, VERSION_SQL, VERSIONS_SQL, passChecker, startPlayer } from '../do-work/play-an-edit.mjs';
+import { prepared } from './prepared.mjs';
 
 const identity = letter => '1f:' + letter.repeat(64);
 const edit = JSON.stringify({ encode: { width: 1080, height: 1920, fps: '30/1' },
@@ -29,11 +30,11 @@ async function fixture(strict = false) {
   const reads = {
     readHead, readSmall: () => Buffer.from(edit),
     startStream: async () => ({ address: value => value, stop() {} }),
-    previewSegments: async () => {
+    preparePreview: prepared(async () => {
       f.loads++;
       const out = join(cache, 'preview.mp4'); writeFileSync(out, 'fixture');
       return { out, segments: 1, segments_reused: 1, rendered: [], flat_reused: true, bytes: 7, mbps: 0.1 };
-    },
+    }),
     listen: () => ({ stop() {} }),
     ask: async (database, sql, params) => {
       if (sql === VERSION_SQL) return versions.includes(params[1]) && ['project_folder:p', 'project_folder:p-other'].includes(params[0])
