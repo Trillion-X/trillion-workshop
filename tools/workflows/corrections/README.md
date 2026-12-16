@@ -613,3 +613,14 @@ a test fixture, not a competing workflow definition.
 `question-delivered-names-its-reply-key.json` (2026-12-15) makes workflow:answer-a-question-before-it-reaches-the-person's `ended-delivered` also return the `reply_key` its `contact` step made (the notice's `details.reply_key`) and the notices store `deliver` wrote to (`notices_credential`, the same binding `deliver` uses). It only adds; every field a caller read before is unchanged.
 
 `checks-wait-on-the-persons-answer.json` (2026-12-15) makes `workflow:make-one-piece-checks` wait for the person's own answer once `checks#ask` delivered a question: an edge from `checks#ask` (only when a pass says `sent: true`) to `checks#his-answer`, an ask addressed to `person` that the question workflow precedes (the `person_steps_go_through_the_door` rule), then `checks#his-words`, a program that reads his words from the notice row itself (`answer_text`, `answered_at`, matched by id and `details.reply_key`) and fails when the notice holds no answer, then `checks#done`. Before it, a delivered question ended the checks with nothing waiting, and the content workflow's `checks#gate` failed at `checks#refused` for want of a ready cut (runs 1797273027-25976314088000 and 1797338226-78975553431000, notices 494 and 495). Proved by `test/checks-wait-on-the-persons-answer.test.mjs`.
+
+`check-the-sort-reads-its-inputs-from-stdin.json` (Dec 16 2026, 8:15 AM CST): `check-the-sort` of
+`workflow:bring-a-shared-checkout-back-to-main` handed its whole facts list and whole sort to its program as two argv strings,
+so a checkout with 7,622 changed paths failed with Argument list too long (os error 7) before the program ran (run
+1797428118). Both values now reach the program as one JSON object on `input.stdin`, a nested binding the engine resolves and
+writes to the program's standard input; the checks and the answer are unchanged. Test:
+`test/check-the-sort-reads-its-inputs-from-stdin.test.mjs` runs the corrected program on 12,000 paths (more than twice the
+1 MiB argument limit; its size check is 2 MiB of input, the corrected program has no limit) and holds its four refusals.
+Applied by `do-work/correct-checks-read-bindings.mjs --correction check-the-sort-reads-its-inputs-from-stdin --database D --by ACTOR`.
+Other steps that pass a stringified step output on argv (`check-the-landing` of the same recipe among 26 steps of 12 recipes,
+found by reading `definition` for `op:core.stringify` in an `argv` binding) carry the same limit and are each corrected by their own record.

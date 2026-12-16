@@ -1,0 +1,106 @@
+{
+  "recipe": "workflow:bring-a-shared-checkout-back-to-main",
+  "source_key": "check_the_sort_reads_its_inputs_from_stdin",
+  "version": "1",
+  "why": "check-the-sort handed the whole facts list and the whole sort to its program as two argv strings, so a checkout with thousands of changed paths (run 1797428118, 7,622 of them, Dec 16 2026 8:00 AM CST) failed with Argument list too long (os error 7) before the program ran. The same two values now reach the program as one JSON object on stdin, which the engine writes to the program (input.stdin), so no number of paths can exceed an argument limit. The checks and the answer are unchanged.",
+  "steps": [
+    {
+      "step": "check-the-sort",
+      "original_step_sha256": "580be952651ee8f132cd31dce4e281243a162b7a245a869eb51fd5c0efc0b7e6",
+      "corrected_step_sha256": "5850b06581d5b5391d4caf580272f56df31274a2f245100f4522d9077048850e",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "argv"
+          ],
+          "value_before": [
+            "-I",
+            "-c",
+            "\nimport json, sys\nfacts, sorted_ = json.loads(sys.argv[1]), json.loads(sys.argv[2])\nwanted = {f[\"path\"] for f in facts}\nproblems, seen = [], {}\nkinds = {\"on-main-already\", \"unlanded-work\", \"junk\", \"unsure\"}\nfor item in sorted_:\n    path = item.get(\"path\", \"\")\n    if path in seen:\n        problems.append(f\"{path} is sorted twice\")\n    seen[path] = item\n    if path not in wanted:\n        problems.append(f\"{path} is not one of the paths left\")\n    if item.get(\"sort\") not in kinds:\n        problems.append(f\"{path} has sort {item.get('sort')!r}, not one of {sorted(kinds)}\")\n    if len((item.get(\"evidence\") or \"\").strip()) < 10:\n        problems.append(f\"{path} has no evidence\")\n    if item.get(\"sort\") == \"unlanded-work\" and not (item.get(\"piece\") or \"\").strip():\n        problems.append(f\"{path} is unlanded work with no piece\")\nproblems += [f\"{path} is not sorted\" for path in sorted(wanted - set(seen))]\nif problems:\n    sys.exit(\"The sort does not hold: \" + \"; \".join(problems[:40]))\npieces = {}\nfor item in sorted_:\n    if item[\"sort\"] == \"unlanded-work\":\n        pieces.setdefault(item[\"piece\"], []).append(item[\"path\"])\nprint(json.dumps({\"pieces\": [{\"piece\": name, \"paths\": paths} for name, paths in sorted(pieces.items())],\n                  \"junk\": [i[\"path\"] for i in sorted_ if i[\"sort\"] == \"junk\"],\n                  \"unsure\": [{\"path\": i[\"path\"], \"evidence\": i[\"evidence\"]} for i in sorted_ if i[\"sort\"] == \"unsure\"],\n                  \"on_main_already\": [i[\"path\"] for i in sorted_ if i[\"sort\"] == \"on-main-already\"]}))\n",
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "read-what-is-left",
+                "path": "output.facts"
+              },
+              "transform": [
+                {
+                  "args": {
+                    "format": "json"
+                  },
+                  "op": "op:core.stringify"
+                }
+              ]
+            },
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "sort-what-is-left",
+                "path": "output.paths"
+              },
+              "transform": [
+                {
+                  "args": {
+                    "format": "json"
+                  },
+                  "op": "op:core.stringify"
+                }
+              ]
+            }
+          ],
+          "value_after": [
+            "-I",
+            "-c",
+            "\nimport json, sys\ngiven = json.load(sys.stdin)\nfacts, sorted_ = given[\"facts\"], given[\"sorted\"]\nwanted = {f[\"path\"] for f in facts}\nproblems, seen = [], {}\nkinds = {\"on-main-already\", \"unlanded-work\", \"junk\", \"unsure\"}\nfor item in sorted_:\n    path = item.get(\"path\", \"\")\n    if path in seen:\n        problems.append(f\"{path} is sorted twice\")\n    seen[path] = item\n    if path not in wanted:\n        problems.append(f\"{path} is not one of the paths left\")\n    if item.get(\"sort\") not in kinds:\n        problems.append(f\"{path} has sort {item.get('sort')!r}, not one of {sorted(kinds)}\")\n    if len((item.get(\"evidence\") or \"\").strip()) < 10:\n        problems.append(f\"{path} has no evidence\")\n    if item.get(\"sort\") == \"unlanded-work\" and not (item.get(\"piece\") or \"\").strip():\n        problems.append(f\"{path} is unlanded work with no piece\")\nproblems += [f\"{path} is not sorted\" for path in sorted(wanted - set(seen))]\nif problems:\n    sys.exit(\"The sort does not hold: \" + \"; \".join(problems[:40]))\npieces = {}\nfor item in sorted_:\n    if item[\"sort\"] == \"unlanded-work\":\n        pieces.setdefault(item[\"piece\"], []).append(item[\"path\"])\nprint(json.dumps({\"pieces\": [{\"piece\": name, \"paths\": paths} for name, paths in sorted(pieces.items())],\n                  \"junk\": [i[\"path\"] for i in sorted_ if i[\"sort\"] == \"junk\"],\n                  \"unsure\": [{\"path\": i[\"path\"], \"evidence\": i[\"evidence\"]} for i in sorted_ if i[\"sort\"] == \"unsure\"],\n                  \"on_main_already\": [i[\"path\"] for i in sorted_ if i[\"sort\"] == \"on-main-already\"]}))\n"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "stdin"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "literal",
+              "value": 0
+            },
+            "transform": [
+              {
+                "op": "op:core.coalesce",
+                "args": {
+                  "values": [
+                    {
+                      "facts": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "read-what-is-left",
+                          "path": "output.facts"
+                        }
+                      },
+                      "sorted": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "sort-what-is-left",
+                          "path": "output.paths"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ],
+            "resolve_nested_bindings": true
+          }
+        }
+      ]
+    }
+  ]
+}
