@@ -3,8 +3,8 @@
 // PURPOSE
 //   A recording's transcript on its note: the shared transcript reader (tools/transcript-reader) over the recording's
 //   kept words, following the player, with the note's tools: click a speaker to rename them or take the name back,
-//   copy a link that opens the recording at a passage, hear the recording again in another language, Copy transcript,
-//   Export PDF, split a passage before a chosen word, and edit a passage's words (double-click it). A recording whose words are not kept as timed passages shows
+//   copy a link that opens the recording at a passage, Copy transcript, Export PDF, split a passage before a chosen word,
+//   and edit a passage's words (double-click it). A recording whose words are not kept as timed passages shows
 //   what the caller gives it instead (the saved transcript file).
 //
 // NON-NEGOTIABLE INVARIANTS
@@ -15,8 +15,9 @@
 //      of a passage's words changes that passage only and keeps its start and end (edit-transcript.ts rewordPassage).
 //   3. Every outcome is said in words (tools/transcript-reader/show/transcript-tools.json); a copy says "copied" only
 //      when the clipboard write happened (note-actions.ts).
-//   4. Hearing it again in a language is the account's transcription tool asked with that language; the old words stay
-//      until the new ones are kept.
+//   4. No control asks to hear it again in a chosen language: the person's one transcriber
+//      (workflow:transcribe-an-owners-recordings) works out the language by itself and takes none, and a control with no
+//      working road is not drawn (Dec 16 2026).
 
 import React from 'react';
 import { TranscriptReaderSurface } from '../../../../transcript-reader/show/TranscriptReaderSurface';
@@ -28,7 +29,6 @@ import { copyTextToClipboard } from '../../../../ui/show/clipboard/copy-text.ts'
 import { notify } from '../../../../ui/show/coss/notifications';
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 import { fileResults } from '../../../../send-requests-to-an-engine/show/workspace/api';
-import { transcribeFile } from '../../../../show-the-media-library-and-search-what-was/web/src/workspace/media-transcribe';
 import { copyNoteText, saveNotePdf } from '../../../../show-the-media-library-and-search-what-was/web/src/workspace/note-actions';
 import type { PlayClock } from './say-about-this';
 
@@ -106,11 +106,6 @@ export function NoteTranscript({ identity, title, clock, onSeek, children }: {
       () => keep(current => rewordPassage(current, segments.findIndex(row => row.id === segment.id), text)), words.edit.done, words.edit.failed),
     onCopy: () => { void copyNoteText(transcriptAsText(everyone), words.copy); },
     onExportPdf: () => { saveNotePdf(title, [{ text: transcriptAsText(everyone) }], words.pdf); },
-    onReprocess: (language: { code: string; label: string }) => attempt(async () => {
-      notify(say(words.reprocess.started, { language: language.label }));
-      await transcribeFile(identity, { language: language.code });
-      setKept(await readKept(identity));
-    }, say(words.reprocess.done, { language: language.label }), words.reprocess.failed),
   };
   return <TranscriptReaderSurface title={title} segments={segments} currentTimeSeconds={now} tools={tools}
     onSelectTime={seconds => onSeek(seconds)} />;

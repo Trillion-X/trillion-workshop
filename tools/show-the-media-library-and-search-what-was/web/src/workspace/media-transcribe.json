@@ -1,0 +1,17 @@
+{
+  "_what": "Words and names for media-transcribe.ts. `roles` are the owner-places roles read: `recordings` names where the person's transcriber keeps timed words (credential_name, table, media column, source_kind) and the workflow that transcribes one recording now (transcribe); `tasks` names the database their runs' tasks are in and the starter a page's run is recorded as (database, caller). The tools are the SQL reader, the run starter and the run reader. `look_again_ms` is how often a started run's words are looked for; `stopped_states` are the step task states that mean the run stopped for good.",
+  "roles": { "recordings": "recordings", "tasks": "tasks" },
+  "sql_tool": "tool:run-sql-in-my-database",
+  "start_tool": "tool:workflow-run-start",
+  "show_tool": "tool:workflow-run-show",
+  "statement_timeout_ms": 5000,
+  "look_again_ms": 3000,
+  "stopped_states": ["Broken", "Not needed", "Withdrawn"],
+  "transcribe_step": "transcribe",
+  "finished_state": "Done",
+  "no_speech": "No words are said in this recording.",
+  "no_place": "Your account does not say where your recordings' words are kept yet, so this recording cannot be transcribed from here.",
+  "not_started": "Your computer could not start transcribing this recording. Try again.",
+  "stopped": "Your computer stopped transcribing this recording before its words were kept.",
+  "no_language": "Your transcriber works out the language by itself, so it cannot hear this recording again in a chosen language."
+}
