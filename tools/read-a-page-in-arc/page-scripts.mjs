@@ -79,8 +79,21 @@ export function videoStateScript() {
   return `${asciiJson.toString()};
 (function () {
   var video = document.querySelector('video');
-  if (!video) return asciiJson({ found: false });
-  return asciiJson({ found: true, currentTime: video.currentTime, duration: Number.isFinite(video.duration) ? video.duration : null, readyState: video.readyState, paused: video.paused, ended: video.ended });
+  var frames = Array.prototype.slice.call(document.querySelectorAll('iframe'));
+  if (!video) {
+    // A video inside a same-origin frame is read too; a frame that is not same-origin is counted and not entered.
+    for (var i = 0; i < frames.length && !video; i++) {
+      try { video = frames[i].contentDocument && frames[i].contentDocument.querySelector('video'); } catch (error) { video = null; }
+    }
+  }
+  var shape = {
+    iframes: frames.length,
+    iframeAddresses: frames.slice(0, 5).map(function (frame) { return String(frame.src || '').slice(0, 160); }),
+    canvases: document.querySelectorAll('canvas').length,
+    bodyChildren: Array.prototype.slice.call(document.body ? document.body.children : [], 0, 8).map(function (node) { return node.tagName.toLowerCase() + (node.id ? '#' + node.id : ''); })
+  };
+  if (!video) return asciiJson({ found: false, shape: shape });
+  return asciiJson({ found: true, currentTime: video.currentTime, duration: Number.isFinite(video.duration) ? video.duration : null, readyState: video.readyState, paused: video.paused, ended: video.ended, shape: shape });
 })();`;
 }
 
