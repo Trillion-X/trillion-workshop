@@ -154,6 +154,63 @@ export function onCopies(edl, copies) {
   return segments.every((segment, at) => segment === saved[at]) ? edl : { ...edl, spine: { ...edl.spine, segments } };
 }
 
+/**
+ * The grade a clip's picture carries, as a graded copy is known by it (live-namespace make-proxies.mjs gradeOf): its filter text and
+ * each table it reads, by name, with that table's identity. Null for a segment with no grade, or one whose grade reads a table with no
+ * identity, fills a ${...} in at render time, or sits on split cells (those keep rendering their grade).
+ */
+export function clipGradeOf(segment, resolveFile) {
+  if (!segment || typeof segment.grade !== 'string' || !segment.grade.trim() || segment.grade.includes('${') || segment.grade_lut_ref || segment.grade_layers !== undefined) return null;
+  if (typeof segment.source !== 'string' || Array.isArray(segment.sources)) return null;
+  const tables = {};
+  for (const name of gradeFiles(segment.grade)) {
+    const identity = resolveFile.identityOf?.(name);
+    if (!identity) return null;
+    tables[name] = identity;
+  }
+  return { filter: segment.grade.trim(), tables };
+}
+
+/**
+ * A preview's spine with each clip whose recording has a graded copy of the clip's own grade (`graded`: `${name}\n${grade identity}` ->
+ * the name the copy is read under) reading that copy and rendering no grade of its own. `gradeIdOf(segment)` names a segment's grade
+ * identity (or null). A clip with no such copy is handed back as it is, and renders its grade from the plain copy.
+ */
+export function onGraded(edl, graded, gradeIdOf) {
+  const saved = edl.spine?.segments;
+  if (!graded?.size || !Array.isArray(saved)) return edl;
+  const segments = saved.map(segment => {
+    const gradeId = gradeIdOf(segment);
+    const name = gradeId && graded.get(`${segment.source}\n${gradeId}`);
+    if (!name) return segment;
+    const { grade: _grade, ...rest } = segment;
+    return { ...rest, source: name };
+  });
+  return segments.every((segment, at) => segment === saved[at]) ? edl : { ...edl, spine: { ...edl.spine, segments } };
+}
+
+// The fields a clip may hold and still be shown by a slice of it: none of them depends on where in the clip a frame is. A clip with
+// any other field (a speed, a moving reframe track, a fade, a colour match measured at its in-point, ...) is played whole.
+const SLICEABLE = new Set(['kind', 'id', 'source', 'identity', 'muted', 'in', 'out', 'frames', 'duration', 'crop', 'reframe', 'grade', 'bits', 'grade_lut_ref', 'grade_layers', 'duotone']);
+/**
+ * The part of a clip from frame `at` for `count` frames (the clip's own frames at `fps`), as a clip of its own; null when the clip can
+ * not be shown in parts (SLICEABLE). The slice shows the same frames the whole clip shows from `at`, so a page plays it first and lays
+ * the whole clip over it when that arrives. Why (Dec 16 2026): a new version's first picture waited for the whole 24.4 s segment under
+ * the play position, 6.3 s, when the 3 s from the play position take about a tenth of that.
+ */
+export function sliceOf(segment, at, count, fps) {
+  if (segment?.kind !== 'clip' || !Number.isFinite(segment.in) || !Number.isFinite(segment.out)) return null;
+  if (Object.keys(segment).some(field => !SLICEABLE.has(field))) return null;
+  if (segment.reframe && (segment.reframe.track !== undefined || segment.reframe.blur !== undefined)) return null;
+  const total = Math.round(secondsOf(segment, fps) * fps);
+  const first = Math.min(Math.max(0, Math.floor(at)), total - 1);
+  const frames = Math.min(count, total - first);
+  if (!(frames > 0)) return null;
+  const start = segment.in + first / fps;
+  const { duration: _duration, ...rest } = segment;
+  return { ...rest, id: `${segment.id ?? 'clip'}@${first}`, in: Math.round(start * 1e6) / 1e6, out: Math.round((start + frames / fps) * 1e6) / 1e6, frames };
+}
+
 /** The recipe of one segment: what a render of that segment alone depends on. */
 export function segmentRecipe(edl, segment, resolveFile) {
   return {

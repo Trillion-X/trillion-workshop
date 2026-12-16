@@ -444,6 +444,8 @@ function appendTo(buffer, bytes, at) {
 }
 function versionPlayer({ main, pieceUrl, soundUrl }) {
   let current = null;
+  // The seconds the last first piece took to arrive, so the next one is asked for where the position will be (firstOf).
+  let lead = 1;
   return async function play(plan, now, swapping) {
     current?.abort();
     const control = new AbortController();
@@ -462,13 +464,49 @@ function versionPlayer({ main, pieceUrl, soundUrl }) {
       }
       return fetched.get(index);
     };
-    const sound = plan.sound ? fetchBytes(soundUrl(plan.head), control.signal) : null;
-    let index = indexAt(now());
+    // The sound, or silence of its length while it is still being made (X-Sound-Quiet): the picture never waits for the sound,
+    // and the sound is laid over the silence when it arrives.
+    const sound = plan.sound ? fetch(`${soundUrl(plan.head)}&quiet=1`, { signal: control.signal }).then(async response => {
+      if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error ?? `The sound could not be read (${response.status}).`);
+      return { bytes: await response.arrayBuffer(), quiet: response.headers.get('X-Sound-Quiet') === '1' };
+    }) : null;
+    sound?.catch(() => {});
+    // A piece that slices is asked for from the frame the play position will be at when the answer arrives (the position now plus
+    // the time the last first piece took): the server answers the few seconds from there (or the whole piece, when it is made
+    // already), the frame its answer starts at (X-Piece-Frame) and its frames (X-Piece-Frames), so the first picture waits for
+    // those seconds only; the whole piece is laid over them when it arrives. An answer the position has already passed is asked
+    // for again from the new position. Why (Dec 16 2026): asked from the position at the ask, a 3 s slice arriving 2.2 s later
+    // was passed before it was shown, and the picture waited for the whole piece.
+    const fps = plan.fps ?? 30;
+    const firstOf = index => {
+      if (!pieces[index].slices) return get(index).then(bytes => ({ bytes, from: pieces[index].start, to: pieces[index].start + pieces[index].seconds, whole: true }));
+      const asked = performance.now();
+      const frame = Math.max(0, Math.floor((now() + (main.paused ? 0 : lead) - pieces[index].start) * fps));
+      return fetch(`${pieceUrl(plan.head, pieces[index].key)}&at=${frame}`, { signal: control.signal }).then(async response => {
+        if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error ?? `The piece could not be read (${response.status}).`);
+        const bytes = await response.arrayBuffer(), whole = response.headers.get('X-Piece-Slice') !== '1';
+        if (whole) {
+          if (!fetched.has(index)) fetched.set(index, Promise.resolve(bytes));
+          return { bytes, from: pieces[index].start, to: pieces[index].start + pieces[index].seconds, whole };
+        }
+        lead = (performance.now() - asked) / 1000;
+        const from = pieces[index].start + Number(response.headers.get('X-Piece-Frame') ?? 0) / fps;
+        return { bytes, from, to: from + Number(response.headers.get('X-Piece-Frames') ?? 0) / fps, whole };
+      });
+    };
+    let index = indexAt(now()), first = null;
     for (;;) {
-      await Promise.all([get(index), sound]);
-      if (indexAt(now()) === index) break;
-      index = indexAt(now());
+      first = firstOf(index);
+      first.catch(() => {});
+      await Promise.all([first, sound]);
+      const answer = await first;
+      // An answer that starts ahead of the position is shown when the position reaches it; the old version plays until then.
+      if (now() < answer.from) await new Promise(done => setTimeout(done, (answer.from - now()) * 1000));
+      const time = now();
+      if (answer.whole ? indexAt(time) === index : time >= answer.from && (time < answer.to - 0.25 || main.paused)) break;
+      index = indexAt(time);
     }
+    first = await first;
     swapping();
     const source = new PLAYABLE();
     const opened = new Promise(done => source.addEventListener('sourceopen', done, { once: true }));
@@ -476,15 +514,25 @@ function versionPlayer({ main, pieceUrl, soundUrl }) {
     main.src = URL.createObjectURL(source);
     await opened;
     source.duration = end;
-    const picture = source.addSourceBuffer(`video/mp4; codecs="${codecOf(await get(index))}"`);
+    const picture = source.addSourceBuffer(`video/mp4; codecs="${codecOf(first.bytes)}"`);
     picture.mode = 'segments';
     const heard = sound ? source.addSourceBuffer('audio/mp4; codecs="mp4a.40.2"') : null;
     let queue = Promise.resolve();
     const appendPiece = at => (queue = queue.then(async () => appendTo(picture, await get(at), pieces[at].start)));
-    await Promise.all([heard ? appendTo(heard, await sound, 0) : null, appendPiece(index)]);
+    queue = appendTo(picture, first.bytes, first.from);
+    const heardFirst = heard ? await sound : null;
+    await Promise.all([heard ? appendTo(heard, heardFirst.bytes, 0) : null, queue]);
+    // The source ends once every picture is in and the sound is the version's own (an append after the end opens it again).
+    const ending = [];
+    if (heardFirst?.quiet) {
+      ending.push(fetchBytes(soundUrl(plan.head), control.signal).then(bytes => (source.readyState === 'closed' ? null : appendTo(heard, bytes, 0))));
+    }
+    // The whole piece under the position, over its first seconds when those came alone, then the others.
+    if (!first.whole) appendPiece(index);
     const rest = [...pieces.keys()].filter(at => at > index).concat([...pieces.keys()].filter(at => at < index));
     rest.forEach(get);
-    Promise.all(rest.map(appendPiece)).then(() => { if (source.readyState === 'open') source.endOfStream(); }, () => {});
+    ending.push(...rest.map(appendPiece), queue);
+    Promise.all(ending).then(() => { if (source.readyState === 'open') source.endOfStream(); }, () => {});
   };
 }
 

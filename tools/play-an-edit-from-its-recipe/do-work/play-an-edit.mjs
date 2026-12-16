@@ -59,7 +59,7 @@ import { evictToBudget, touchPlayed } from './cache-budget.mjs';
 import { listenForRows } from './row-listener.mjs';
 import { workflowExporter } from './exporter.mjs';
 import { pageModule } from './player-document.mjs';
-import { playableFragment, preparePreview } from './preview-segments.mjs';
+import { playableFragment, preparePreview, quietSound } from './preview-segments.mjs';
 import { cacheFileOf, captionLayerOf, captionSpecForLayer, dryRunDiff, mediaOf, namedFiles, pathResolver, playPlan, previewEdit, segmentKeys } from './recipe.mjs';
 import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 import { tasksOfRuns } from '../read-data/tasks-of-runs.mjs';
@@ -71,6 +71,9 @@ const TYPES = { '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; char
 const refuse = message => { throw new Error(message); };
 /** How much of a failed program's own words the answer carries, from their end, and of the command that ran it. */
 const REASON_CHARS = 1200;
+// How long a page asking for a version's sound `quiet` waits for it before it is answered silence (quietSound): a kept sound is
+// answered at once, a sound still being made from its stems takes seconds.
+const SOUND_WAIT_MS = 300;
 const COMMAND_CHARS = 300;
 /**
  * The answer of a failure. A program the player ran that failed (node's child_process error: `Command failed: COMMAND\nSTDERR`)
@@ -530,7 +533,9 @@ export async function loadHead(request, reads = { readHead, readSmall, readSmall
       dry_run: dry ? { empty: dry.empty, rerender: dry.preview.rerender, reused: dry.preview.reused } : null,
       local_only: localOnly,
       // What the page plays: each segment's picture by its key, start and length on the version's timeline, and whether it has sound.
-      pieces: preview.pieces.map(({ key, start: at, seconds }) => ({ key, start: at, seconds })),
+      // `slices`: the page may ask for the piece from a frame first (`at`), the SLICE_SECONDS from there, then the whole piece.
+      pieces: preview.pieces.map(({ key, start: at, seconds, slices }) => ({ key, start: at, seconds, slices })),
+      fps: preview.fps,
       sound: preview.sound !== null,
       copies: preview.copies,
       // The flat file's making, filled in when finish() has made it.
@@ -545,16 +550,25 @@ export async function loadHead(request, reads = { readHead, readSmall, readSmall
     // picture (caption proxies): they are touched as played, and kept while a page holds the head.
     used: [...preview.used, ...[...files.values()].filter(path => path.startsWith(cache))],
     captionProxiesMade,
-    /** One segment's picture as the fragment a page appends (its file), made now if the cache does not hold it. */
-    piece: async key => {
+    /**
+     * One segment's picture as the fragment a page appends (its file), made now if the cache does not hold it. With `at` (a frame of
+     * the segment), the SLICE_SECONDS from that frame when the segment is not made yet and can be shown in parts, else the whole one.
+     * Answers the fragment and the segment frame it starts at.
+     */
+    piece: async (key, at = null) => {
       const index = preview.pieces.findIndex(item => item.key === key);
       if (index < 0) throw Object.assign(new Error(`${key} is not a piece of version ${head.head}.`), { status: 404 });
-      return playableFragment(await preview.segment(index));
+      const part = at === null ? null : preview.slice(index, at);
+      return part ? { file: await playableFragment(await part.file), frame: part.frame, frames: part.frames, slice: true } : { file: await playableFragment(await preview.segment(index)), frame: 0, slice: false };
     },
     /** The version's sound as the fragment a page appends, cut to the version's length. */
-    sound: async () => {
+    // With `quiet`, silence of the version's length when its sound is not made within SOUND_WAIT_MS (quietSound): the page shows
+    // the picture with it and asks for the sound again. Answers the fragment and whether it is that silence.
+    sound: async (quiet = false) => {
       if (preview.sound === null) throw Object.assign(new Error(`Version ${head.head} has no sound.`), { status: 404 });
-      return playableFragment(await preview.soundFile(), preview.seconds);
+      const made = preview.soundFile();
+      const file = quiet ? await Promise.race([made, new Promise(done => setTimeout(done, SOUND_WAIT_MS, null))]) : await made;
+      return file === null ? { file: await quietSound(preview.seconds, cache), quiet: true } : { file: await playableFragment(file, preview.seconds), quiet: false };
     },
     /** Every segment, the sound and the flat file, once; the flat file is the one tiles, checks and phones read. */
     finish: () => (finishing ??= preview.finish().then(made => {
@@ -1475,10 +1489,16 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
         const of = pieceOf(url);
         const shown = await stateOf(of, refOf(url));
         if (url.searchParams.get('head') !== shown.head) { json(response, 409, { error: `${url.searchParams.get('head')} is not the head of this line; it is ${shown.head}.` }); return; }
-        const fragment = url.pathname === '/sound.mp4' ? await shown.sound() : await shown.piece(url.searchParams.get('key') ?? '');
+        const at = /^\d+$/.test(url.searchParams.get('at') ?? '') ? Number(url.searchParams.get('at')) : null;
+        // A piece answers the segment frame its fragment starts at (X-Piece-Frame: 0 for the whole segment, the slice's first frame
+        // else); a sound asked `quiet=1` says when it is the silence standing in for a sound still being made (X-Sound-Quiet).
+        const answer = url.pathname === '/sound.mp4' ? { ...(await shown.sound(url.searchParams.get('quiet') === '1')), frame: 0 } : await shown.piece(url.searchParams.get('key') ?? '', at);
         finishLater(of, shown, 0);
-        touchPlayed([fragment]);
-        sendFile(request, response, fragment);
+        touchPlayed([answer.file]);
+        response.setHeader('X-Piece-Frame', String(answer.frame));
+        if (answer.slice) { response.setHeader('X-Piece-Slice', '1'); response.setHeader('X-Piece-Frames', String(answer.frames)); }
+        if (answer.quiet) response.setHeader('X-Sound-Quiet', '1');
+        sendFile(request, response, answer.file);
       } else if (/^\/m\/[0-9a-f]{8}-\d+$/.test(url.pathname) && fileFor(url.pathname.slice(3))) {
         sendFile(request, response, fileFor(url.pathname.slice(3)));
       } else {

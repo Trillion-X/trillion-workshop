@@ -595,7 +595,9 @@ export const drainSpentBy = (folder, who) => callerReadBudget(folder, who).copie
  * `&colour=1`; null: the original. */
 export function needOf(words, list = proxies) {
   const reader = words.get('for');
-  if (reader && list.readers[reader]) return list.readers[reader];
+  // `&grade=1f:...` asks for the reader's copy with that grade on it (make-proxies.mjs makeGradedCopy), when one is kept.
+  const grade = words.get('grade');
+  if (reader && list.readers[reader]) return identityPattern.test(grade ?? '') ? { ...list.readers[reader], grade } : list.readers[reader];
   if (words.has('kind')) return { kind: words.get('kind') };
   if (words.has('min_height')) return { min_height: Math.max(0, Number(words.get('min_height')) || 0), colour: words.get('colour') === '1' };
   return null;
@@ -604,6 +606,9 @@ export function needOf(words, list = proxies) {
 /** Whether a kept copy was made with `kind`'s settings now (make-proxies.mjs makes one with other settings again). */
 export const sameSettings = (value, kind) => value.height === kind.height && value.group_seconds === kind.group_seconds && value.crf === kind.crf
   && value.preset === kind.preset && (value.pix_fmt ?? PIX_FMT) === pixelFormatOf(kind);
+/** The Files result kind that records a recording's copy with the grade `gradeId` on it: the grade's first 128 bits (a result kind is at
+ * most 64 characters); the result's value names the whole grade identity, and only a value naming it is served. */
+export const gradedResultKind = gradeId => 'graded-' + String(gradeId).replace(/^1f:/, '').slice(0, 32);
 /** A copy's pixels: the kind's `pix_fmt` (a kind a grade reads keeps 10 bits, yuv420p10le), else 8-bit 4:2:0. */
 const PIX_FMT = 'yuv420p';
 export const pixelFormatOf = kind => kind.pix_fmt ?? PIX_FMT;
@@ -746,6 +751,10 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
     const kind = kindFor(need);
     if (!kind || !read.call) return null;
     record.proxies ??= new Map();
+    if (need.grade) {
+      const graded = await gradedOf(record, kind, need.grade);
+      if (graded) return graded;
+    }
     // A recording found with no copy is looked up again after proxyLookAgainMs: its copy may be kept while this stream runs
     // (Dec 3 2026: a stream started before the backfill kept a clip's copy went on serving the original).
     const known = record.proxies.get(kind.name);
@@ -774,6 +783,25 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
     if (!identity) return null;
     if (!records.has(identity)) records.set(identity, { identity, total: null, error: null, requested: 0, read: 0, pieces: [] });
     return { kind: kind.name, identity, record: records.get(identity) };
+  }
+  // A recording's copy with a grade on it (make-proxies.mjs makeGradedCopy), found as its graded-{grade} result once, and looked up
+  // again after proxyLookAgainMs when there was none. Nothing is queued: the reader that knows the grade's tables asks for it made.
+  async function gradedOf(record, kind, gradeId) {
+    const resultKind = gradedResultKind(gradeId);
+    const known = record.proxies.get(resultKind);
+    if (!known || (known.none && Date.now() - known.at > lookAgainMs)) {
+      const entry = { at: Date.now(), none: false };
+      record.proxies.set(resultKind, entry);
+      entry.found = read.call('read_file_results', { identity: record.identity, kind: resultKind }).then(answer => {
+        const found = answer?.results ?? answer;
+        const value = Array.isArray(found) ? found[0]?.value : found?.value;
+        return value?.identity && value.grade === gradeId && sameSettings(value, kind) && identityPattern.test(value.identity) ? value.identity : null;
+      }, () => null).then(identity => { entry.none = !identity; return identity; });
+    }
+    const identity = await record.proxies.get(resultKind).found;
+    if (!identity) return null;
+    if (!records.has(identity)) records.set(identity, { identity, total: null, error: null, requested: 0, read: 0, pieces: [] });
+    return { kind: resultKind, identity, record: records.get(identity) };
   }
   const cache = new Map(), inFlight = new Map();
   // Exact pieces kept (oldest first) and those on their way, by identity and first byte.
