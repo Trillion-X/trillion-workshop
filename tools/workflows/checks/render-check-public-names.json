@@ -1,0 +1,43 @@
+{
+  "_what": "Test existing workflow corrections and exact render CLI selection, plus pure unmeasured-result classifiers, using synthetic fixtures. No media, workflow, database, approval, review verdict or publication is changed.",
+  "steps": [
+    {
+      "id": "node-version",
+      "run": [
+        "node",
+        "--version"
+      ],
+      "seconds": 30
+    },
+    {
+      "id": "python-version",
+      "run": [
+        "python3",
+        "--version"
+      ],
+      "seconds": 30
+    },
+    {
+      "id": "render-public-check-names",
+      "run": [
+        "node",
+        "--test",
+        "--test-reporter-destination={out}/render-check-public-names.tap",
+        "--test-reporter=tap",
+        "tools/workflows/test/render-check-public-names.test.mjs"
+      ],
+      "seconds": 120
+    },
+    {
+      "id": "unmeasured-results-remain-unresolved",
+      "run": [
+        "node",
+        "--test",
+        "--test-reporter-destination={out}/fix-checks-unmeasured-results.tap",
+        "--test-reporter=tap",
+        "tools/workflows/test/fix-checks-keep-unmeasured-results.test.mjs"
+      ],
+      "seconds": 120
+    }
+  ]
+}
