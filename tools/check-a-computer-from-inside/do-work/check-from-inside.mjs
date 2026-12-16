@@ -16,7 +16,7 @@ import { realpathSync } from 'node:fs';
 // container's own network: its unit names `ready_in_container` (the container's name, or {compose_project, service} to
 // find it by its compose labels, which outlive a recreated or renamed container), and its ready check is asked inside that container's
 // network namespace (nsenter -n with the container's process), with the computer's own curl. The persons its
-// settings.local_agents name are the persons it must hold. An engine that answers 0 persons while its row names one is
+// settings.local_agents name, and those its unit's holds_persons names (start-a-computer holds them), are the persons it must hold. An engine that answers 0 persons while its row names one is
 // held again (unless hold_again is false): engine.add_person_path with {"person": ...} on the engine's own agent socket,
 // as the engine's own user, the one road the engine takes a person on; then it is read again. Each person folder in the
 // engine's settings.persons folder is measured (du) with its settings.json persons.largest_files largest files, so a
@@ -97,7 +97,7 @@ export function enginesOf(runs) {
       persons_folder: typeof unit.settings?.persons === 'string' && SOCKET.test(unit.settings.persons) ? unit.settings.persons.replace(/\/+$/, '') : null,
       container: containerOf(unit.ready_in_container),
       socket: typeof unit.settings?.agent_socket === 'string' && SOCKET.test(unit.settings.agent_socket) ? unit.settings.agent_socket : null,
-      owners: unique(agents.map(agent => agent?.person).filter(person => typeof person === 'string' && PERSON.test(person))),
+      owners: unique([...agents.map(agent => agent?.person), ...(Array.isArray(unit.holds_persons) ? unit.holds_persons : [])].filter(person => typeof person === 'string' && PERSON.test(person))),
     };
   }).filter(engine => typeof engine.unit === 'string' && UNIT.test(engine.unit) && engine.persons_folder && engine.listens.length);
 }
