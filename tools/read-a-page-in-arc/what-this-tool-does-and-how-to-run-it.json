@@ -28,7 +28,7 @@
             "video": {
               "type": "object",
               "additionalProperties": false,
-              "description": "Also read the page's first video in the same tab: waits up to 30 seconds for it to have data, then reads it `looks` times (2 to 5, default 2) `gap_seconds` apart (1 to 10, default 3). Answers video { looks: [{ at, found, currentTime, duration, readyState, paused, ended, shape: { iframes, iframeAddresses, canvases, bodyChildren } }], advanced }; a video inside a same-origin frame is found too. Nothing is started, sought or changed.",
+              "description": "Also read the page's first video in the same tab: waits up to 12 seconds for it to have data, then reads it `looks` times (2 to 5, default 2) `gap_seconds` apart (1 to 10, default 3). Answers video { looks: [{ at, found, currentTime, duration, readyState, paused, ended, shape: { iframes, iframeAddresses, canvases, bodyChildren } }], advanced }; a video inside a same-origin frame is found too. Nothing is started, sought or changed.",
               "properties": {
                 "looks": { "type": "integer", "minimum": 2, "maximum": 5 },
                 "gap_seconds": { "type": "integer", "minimum": 1, "maximum": 10 }
