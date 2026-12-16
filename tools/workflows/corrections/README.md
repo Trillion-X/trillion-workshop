@@ -55,6 +55,12 @@ kind or a kind with no required checks (the step fails to `checks#verdicts-unkep
 edit's kind is named as the required checks name it (a short video is `Video`). Test:
 `test/checks-verdicts-refuse-a-kind-with-no-required-checks.test.mjs`. Applied by
 `do-work/correct-checks-read-bindings.mjs --correction NAME --database D --by ACTOR`, one record at a time.
+Their root, the same day: `piece_kinds` already declares `short-video` (the kind the content and edit workflows hand in) a
+`Video`, and the gate reads required checks through `is_a`; only the writers did not.
+`checks-verdicts-read-required-checks-through-piece-kinds.json` and `checks-reverdicts-read-required-checks-through-piece-kinds.json`
+make both writers read the required checks of the kind and of every kind it `is_a` (`kreq`, one row per check), keeping the
+refusal of a kind with none, and `edit-hands-in-short-video-as-its-kinds-row-says.json` puts the edit's kind schema back to its
+exact earlier steps. Test: `test/checks-verdicts-read-required-checks-through-piece-kinds.test.mjs`.
 
 `keep-a-thing-skip-empty-send.json` moves the optional send decision before its
 native Python process. A missing, null, empty or literal `"null"` path follows
