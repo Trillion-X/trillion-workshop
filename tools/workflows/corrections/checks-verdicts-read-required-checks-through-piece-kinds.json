@@ -1,0 +1,41 @@
+{
+  "recipe": "workflow:make-one-piece-checks",
+  "source_key": "checks_verdicts_read_required_checks_through_piece_kinds",
+  "why": "Correcting checks-verdicts-refuse-a-kind-with-no-required-checks (PR 1210) at its root: the owner already declares in piece_kinds that short-video is_a Video (a short vertical video, the kind the content and edit workflows hand in; a Video, so Video required checks are its checks), and the gate (piece_gate_misses) follows is_a, but the verdict writer joined piece_required_checks on the given kind only, so it wrote no verdict for short-video. The writer now reads the required checks of the kind and of every kind it is_a (one row per check), exactly as the gate does, and still refuses a made version whose kind has none. Task record:calendar-task:plan-one-piece-one-history:finding-required-checks-with-no-measurer.",
+  "steps": [
+    {
+      "step": "checks#verdicts",
+      "original_step_sha256": "faa8de83ba1507f7158c68eb869a7c49bcfd40073febed236d294cd5da3d448f",
+      "corrected_step_sha256": "78cd03ecdac767934650246a4b583802553b88dd6b2b1bb053681c7b8ab43949",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "sql"
+          ],
+          "text_before": "req AS (SELECT cuts.fid, k.kind, k.piece, q.check_id, q.threshold->'bar'->>'superseded_by' via FROM cuts CROSS JOIN k JOIN public.piece_required_checks q ON q.kind=k.kind AND q.required AND (q.since IS NULL OR q.since<=now())",
+          "text_after": "kreq AS (WITH RECURSIVE up(kind, name) AS (SELECT k.kind, k.kind FROM k UNION SELECT up.kind, pk.is_a FROM up JOIN public.piece_kinds pk ON pk.kind = up.name WHERE pk.is_a IS NOT NULL)\n  SELECT DISTINCT ON (up.kind, q.check_id) up.kind, q.check_id, q.threshold->'bar'->>'superseded_by' via FROM up\n  JOIN public.piece_required_checks q ON q.kind = up.name AND q.required AND (q.since IS NULL OR q.since<=now()) ORDER BY up.kind, q.check_id),\nreq AS (SELECT cuts.fid, k.kind, k.piece, q.check_id, q.via FROM cuts CROSS JOIN k JOIN kreq q ON q.kind=k.kind"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "sql"
+          ],
+          "text_before": "SELECT k.version, k.kind, k.piece, q.check_id, q.threshold->'bar'->>'superseded_by' FROM k JOIN public.piece_required_checks q ON q.kind=k.kind AND q.required AND (q.since IS NULL OR q.since<=now()) WHERE k.version IS NOT NULL)",
+          "text_after": "SELECT k.version, k.kind, k.piece, q.check_id, q.via FROM k JOIN kreq q ON q.kind=k.kind WHERE k.version IS NOT NULL)"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "sql"
+          ],
+          "text_before": "' has no required checks' FROM k\n          WHERE NOT EXISTS (SELECT 1 FROM public.piece_required_checks q WHERE q.kind = k.kind AND q.required)",
+          "text_after": "' has no required checks, itself or through piece_kinds' FROM k\n          WHERE NOT EXISTS (SELECT 1 FROM kreq q WHERE q.kind = k.kind)"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,65 @@
+{
+  "recipe": "workflow:make-one-piece-edit",
+  "source_key": "edit_hands_in_short_video_as_its_kinds_row_says",
+  "why": "Puts back the edit kind schema that edit-names-the-piece-kind-its-required-checks-use (PR 1210) changed: piece_kinds declares short-video, the kind the content and edit workflows hand in, as a Video, and the verdict writer now reads required checks through piece_kinds, so the edit hands in short-video as before. Each step returns to its exact original hash. Task record:calendar-task:plan-one-piece-one-history:finding-required-checks-with-no-measurer.",
+  "steps": [
+    {
+      "step": "edit",
+      "original_step_sha256": "c918b903d752122bcad8959c1e178108eb10498ee9c67d0176035c9d37021215",
+      "corrected_step_sha256": "11e2cfdc46eb72ff663fd4e1aeef2a34f6c6fc51155b2efd3c97acb27d4272cc",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "made",
+            "items",
+            "properties",
+            "kind"
+          ],
+          "value_before": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9:_./-]*$",
+            "description": "The kind of piece exactly as piece_required_checks names it, whose required checks the gate reads (a short video is Video); checks#verdicts refuses a kind that has no required checks"
+          },
+          "value_after": {
+            "type": "string",
+            "pattern": "^[a-z0-9:_./-]+$",
+            "description": "The kind of piece, whose required checks the gate reads (e.g. short-video)"
+          }
+        }
+      ]
+    },
+    {
+      "step": "edit#again",
+      "original_step_sha256": "7e624d27b1fe0f4369a0d940f4719625b0542ad71c4455d3240c496911e217c4",
+      "corrected_step_sha256": "4ef8c059ed0a296b6d7f2090ce3ad344973c1fdde4eb2adb101c8de01805c70d",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "made",
+            "items",
+            "properties",
+            "kind"
+          ],
+          "value_before": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9:_./-]*$",
+            "description": "The kind of piece exactly as piece_required_checks names it, whose required checks the gate reads (a short video is Video); checks#verdicts refuses a kind that has no required checks"
+          },
+          "value_after": {
+            "type": "string",
+            "pattern": "^[a-z0-9:_./-]+$",
+            "description": "The kind of piece, whose required checks the gate reads (e.g. short-video)"
+          }
+        }
+      ]
+    }
+  ]
+}
