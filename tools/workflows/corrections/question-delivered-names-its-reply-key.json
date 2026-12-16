@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "recipe": "workflow:answer-a-question-before-it-reaches-the-person",
+  "source_key": "question_delivered_names_its_reply_key",
+  "why": "A delivered question said only that it was sent (may_reach, reason, said, sent), so the workflow that asked it could not wait for the answer to that question: nothing named which notice holds it. ended-delivered now also returns the reply key the contact step made (the notice's details.reply_key) and the notices store the deliver step wrote to (the same binding deliver uses). Seen Dec 15 2026: runs 1797273027-25976314088000 and 1797338226-78975553431000 sent notices 494 and 495 and then failed at checks#refused for want of a ready cut, with no step waiting for his answer.",
+  "steps": [
+    {
+      "step": "ended-delivered",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "reply_key"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "steps",
+              "key": "contact",
+              "path": "output.rows.0.reply_key"
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "value",
+            "notices_credential"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "input",
+              "path": "notices_store.credential_name"
+            },
+            "transform": [
+              {
+                "args": {
+                  "values": [
+                    {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "input",
+                        "path": "notices_store.credential_name"
+                      }
+                    },
+                    "own-rows-postgres-mac-ai-connection"
+                  ]
+                },
+                "op": "op:core.coalesce"
+              }
+            ]
+          }
+        }
+      ],
+      "original_step_sha256": "9c4925e8914172d1eb8a7a72d50f3953c06be3a0ae5189b8519d42ce1eb10b2a",
+      "corrected_step_sha256": "a3286a57c06ae0a1427733865e6dfbd51367c367f05df29a3d9948f923b9ee2e"
+    }
+  ]
+}
