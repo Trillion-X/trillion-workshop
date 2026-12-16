@@ -59,6 +59,8 @@ import { copyPublicLink, openShareVia, shareAction } from '../../../../open-the-
 import { clipOf, editable, editTab, previewOf } from './media-clips.mjs';
 import { addSelectedToTrayAction } from '../../../../send-to-a-place/web/src/workspace/tray';
 import { observedMediaKind, observedMediaType } from '../../../../recently-deleted-and-storage/file-type.mjs';
+import { mountNextStepCard, type NextStepMedia } from '../../../../ui/show/next-step-card/index.ts';
+import { mediaNextEdit, type NextEdit, type NextEditAction, type NextEditPick } from './media-next-edit-owner';
 
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 type Row = { identity: string; file: string | null; origin: string; name: string; title: string | null; path: string | null; media_kind: string | null; media_type: string | null; stored: boolean; captured_ms: number | null; duration: number | null; facts: Record<string, unknown> | null; edits: number | null; words: number | null };
@@ -126,7 +128,11 @@ export function mountMediaScreen(element: HTMLElement, _props: { surfaceInput?: 
   // The Ask bar docked under the list (DockedComposer in global-composer.tsx).
   const askBar = document.createElement('div');
   askBar.className = 'trillion-media-ask sticky bottom-0 z-10';
-  element.replaceChildren(player, list, askBar);
+  // The one thing to make next, above the list (drawNext).
+  const next = document.createElement('section');
+  next.className = 'media-next';
+  next.hidden = true;
+  element.replaceChildren(player, next, list, askBar);
   mountSharedContent(askBar, <DockedComposer />);
 
   const readMore = async () => {
@@ -154,6 +160,49 @@ export function mountMediaScreen(element: HTMLElement, _props: { surfaceInput?: 
     }
   };
 
+  // ----- the suggestion -----
+  // Three recordings no edit used yet, their posters and one line why (media-next-edit-owner.ts). Edit these opens the
+  // editor with them and records them as started; Another moves to the next set; Not now holds until tomorrow.
+  const owner = mediaNextEdit();
+  let nextEdit: NextEdit | null = null;
+  let releaseNext: (() => void) | null = null;
+  const drawNext = () => {
+    const pick = nextEdit?.state === 'ready' ? nextEdit.pick : undefined;
+    next.hidden = !pick;
+    if (!pick || nextEdit?.state !== 'ready') { releaseNext?.(); releaseNext = null; return; }
+    const reply = nextEdit;
+    const media: NextStepMedia[] = pick.clips.map(clip => {
+      const poster = pictures.get(clip.identity) || undefined;
+      const url = playing.get(clip.identity);
+      return {
+        id: clip.identity, alt: clip.title, src: poster ?? '',
+        preview: poster || url ? { id: clip.identity, title: clip.title, type: typeOf(clip), ...(poster ? { poster } : {}), ...(url ? { url } : {}), ...(stripOf(clip.identity) ? { frames: stripOf(clip.identity)! } : {}) } : undefined,
+      };
+    });
+    releaseNext = mountNextStepCard(next, {
+      title: pick.title, reason: pick.reason, media,
+      actions: [{ id: 'edit', label: 'Edit these', primary: true }, ...(reply.count > 1 ? [{ id: 'another', label: 'Another' }] : []), { id: 'not-now', label: 'Not now' }],
+      destination: reply.destination, destinations: reply.destinations,
+      onAction: id => { if (id === 'edit') void startEdit(pick); else void act({ action: id as 'another' | 'not-now' }); },
+      onDestination: id => void act({ action: 'destination', id }),
+      onMedia: id => { const clip = pick.clips.find(item => item.identity === id); if (clip) open(fileTab(clip)); },
+    });
+    // Each clip's still, read once from where it is kept, then drawn in place.
+    for (const clip of pick.clips) requestPicture(clip.identity);
+  };
+  const showNext = (reply: NextEdit) => { nextEdit = reply; if (!disposed) drawNext(); };
+  const readNext = () => owner.read().then(showNext, () => showNext({ state: 'failed' }));
+  const act = (input: NextEditAction) => owner.act(input).then(showNext, error => notify('The suggestion could not change', { kind: 'error', detail: errorWords(error) }));
+  // Edit these: each clip from its own bytes, in one editor tab named for the suggestion; then they count as started.
+  const startEdit = async (pick: NextEditPick) => {
+    try {
+      const clips = (await Promise.all(pick.clips.map(async clip => clipOf(clip, await bytesOf(clip))))).filter(Boolean);
+      const tab = editTab(pick.clips, clips);
+      if (clips.length === pick.clips.length && open({ ...tab, title: pick.title, surfaceInput: { ...tab.surfaceInput, title: pick.title } })) void act({ action: 'started', identities: pick.clips.map(clip => clip.identity) });
+      else notify('The editor could not open', { kind: 'error' });
+    } catch (error) { notify('The editor could not open', { kind: 'error', detail: errorWords(error) }); }
+  };
+
   // ----- the rows and the moments -----
   // A file's picture: the owner's thumbnail once it is in hand (requestPicture), else the picture its kind shows
   // (file-previews.json). A moment shows the frame at its second once the recording's bytes are in hand.
@@ -164,6 +213,7 @@ export function mountMediaScreen(element: HTMLElement, _props: { surfaceInput?: 
     pictureAsked.add(identity);
     void pictureOf(identity).then(picture => {
       pictures.set(identity, picture);
+      if (!disposed && nextEdit?.state === 'ready' && nextEdit.pick.clips.some(clip => clip.identity === identity)) drawNext();
       if (disposed || pictureRedraw) return;
       pictureRedraw = requestAnimationFrame(() => { pictureRedraw = 0; if (!disposed) void drawList(); });
     });
@@ -247,7 +297,7 @@ export function mountMediaScreen(element: HTMLElement, _props: { surfaceInput?: 
     return previewOf(item, { picture: pictures.get(item.identity) ?? null, frames: stripOf(item.identity), url: url ?? null, type: typeOf(item), open: fileTab(item, 'start' in item ? item.start : 0) });
   };
   // A recording's bytes, read once and kept for the page's life (media-playback.ts), for the editor.
-  const bytesOf = (item: Row | Moment) => {
+  const bytesOf = (item: { identity: string; name: string; media_type: string | null; media_kind: string | null }) => {
     const url = playing.get(item.identity);
     if (url) return Promise.resolve(url);
     playAsked.add(item.identity);
@@ -462,11 +512,16 @@ export function mountMediaScreen(element: HTMLElement, _props: { surfaceInput?: 
     failed: refusal('Your media could not load'),
     clear: () => { stopReading(); views?.destroy(); views = null; },
     // Kept only while a mounted view shows it: a refused read clears the views, so a same-revision answer draws again.
-    draw: answer => { if (views && library?.revision === answer.revision && shownMediaView === selectedMediaView) return; stopReading(); library = answer; shownMediaView = selectedMediaView; void drawList(); },
+    draw: answer => {
+      // The suggestion is asked once the first page is on screen, so it never slows the first paint.
+      if (!nextAsked) { nextAsked = true; void readNext(); }
+      if (views && library?.revision === answer.revision && shownMediaView === selectedMediaView) return; stopReading(); library = answer; shownMediaView = selectedMediaView; void drawList();
+    },
   });
+  let nextAsked = false;
   const load = () => screen.reload();
   // Coming back asks for the small first page and redraws only when its revision changed.
-  const onVisible = () => { if (document.visibilityState === 'visible') void load(); };
+  const onVisible = () => { if (document.visibilityState === 'visible') { void load(); void readNext(); } };
   document.addEventListener('visibilitychange', onVisible);
 
   return () => {
@@ -477,6 +532,7 @@ export function mountMediaScreen(element: HTMLElement, _props: { surfaceInput?: 
     if (redrawSoon) clearTimeout(redrawSoon);
     if (pictureRedraw) cancelAnimationFrame(pictureRedraw);
     document.removeEventListener('visibilitychange', onVisible);
+    releaseNext?.();
     releaseNode(askBar);
     screen.dispose();
     element.replaceChildren();

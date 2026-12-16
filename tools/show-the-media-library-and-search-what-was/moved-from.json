@@ -18,14 +18,14 @@
     {
       "from": "src/media-next-edit.json",
       "commit": "5dc302be373027de2185edcf1d6137fd4cca3552",
-      "to": "tools/show-the-media-library-and-search-what-was/from-an-older-version/src/media-next-edit.json",
+      "to": "tools/show-the-media-library-and-search-what-was/read-data/media-next-edit.json",
       "source_identity": "1f:42feac73793a24e4e57e5fce47c50e02dfc3e0e92aba795b5bd40731dc9ff4d3",
       "identity": "1f:42feac73793a24e4e57e5fce47c50e02dfc3e0e92aba795b5bd40731dc9ff4d3"
     },
     {
       "from": "src/media-next-edit.mjs",
       "commit": "5dc302be373027de2185edcf1d6137fd4cca3552",
-      "to": "tools/show-the-media-library-and-search-what-was/from-an-older-version/src/media-next-edit.mjs",
+      "to": "tools/show-the-media-library-and-search-what-was/read-data/media-next-edit.mjs",
       "source_identity": "1f:234e701bce0d85762cb4dec3d66a6567d0648116aa91a4284a094f7a09a5cf5e",
       "identity": "1f:234e701bce0d85762cb4dec3d66a6567d0648116aa91a4284a094f7a09a5cf5e"
     },

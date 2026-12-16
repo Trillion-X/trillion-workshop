@@ -4,22 +4,17 @@
 //
 // PURPOSE
 //   The signed-in Media screen's reads and suggestion actions, using the same person's store the AI-facing tools use.
-//   The screen asks for the library, searches its recordings, and changes the next-edit suggestion; the store owns the
-//   rows, search and choice state.
+//   The screen asks for the library and searches its recordings; the store owns the rows and search. The next-edit
+//   suggestion is the screen's own (web/src/workspace/media-next-edit-owner.ts), not a route.
 //
 //   GET  /work/api/media/library?revision=<known>  the rows, or only that nothing changed
 //   GET  /work/api/search?q=<words>&places=&sources=  the one search (src/search.mjs): things with where they matched
-//   GET  /work/api/media/next-edit                 the next suggestion
-//   POST /work/api/media/next-edit                 another, not now, choose a destination, or start the edit
 //   GET  /work/api/recent-files?limit=&before=     the files the person used, newest first (src/recent-files.mjs)
 //   POST /work/api/recent-files                    keep that a file was used: { file, kind }
-//   POST /work/api/media/transcribe {identity, language?}  start tool:transcribe-file on one recording; GET ?task=<id> reads that run
-//   GET /work/api/media/transcribe?identity=<1f:>  whether the transcription started by itself for that recording is
-//                                                   still working or failed for good ({ run: { state, attempt, max_attempts } | null })
 //   /work/api/media/send-to-editor, /work/api/media/finished   a saved edit to Premiere or Resolve and back (src/work-media-editor.mjs)
 //
 // NON-NEGOTIABLE INVARIANTS
-//   1. The route reads no store. What it needs from the person's store (the library, Recent, the next edit, a shared project,
+//   1. The route reads no store. What it needs from the person's store (the library, Recent, a shared project,
 //      a transcription run) answers 503 with words that name it, and the caller hands in what it reads.
 //   2. A write is accepted only from the service's own origin.
 //   3. Library rows and search results are read-only; a saved edit is answered, not stored.
@@ -34,15 +29,13 @@ import { handleMediaSession, isMediaSessionPath } from '../../keep-the-media-edi
 import { layerSourcesAreFiles } from '../../media-composition/read-data/layers-to-edit.mjs';
 const LIBRARY = '/work/api/media/library';
 const SEARCH = '/work/api/search';
-const NEXT_EDIT = '/work/api/media/next-edit';
 const EDIT = '/work/api/media/edit';
 const RENDER = '/work/api/media/render';
 const RECENT = '/work/api/recent-files';
-const TRANSCRIBE = '/work/api/media/transcribe';
 const LIVE_WORDS = '/work/api/media/live-words';
 const FRAME_SIZES = { '16:9': [1920, 1080], '9:16': [1080, 1920], '4:5': [1080, 1350], '1:1': [1080, 1080] };
 
-export const isWorkMediaPath = path => [LIBRARY, SEARCH, NEXT_EDIT, EDIT, RENDER, TRANSCRIBE, LIVE_WORDS, RECENT].includes(path) || isMediaEditorPath(path) || isMediaSessionPath(path);
+export const isWorkMediaPath = path => [LIBRARY, SEARCH, EDIT, RENDER, LIVE_WORDS, RECENT].includes(path) || isMediaEditorPath(path) || isMediaSessionPath(path);
 
 // Every clip of an edit, once each, kept as edited on the person's Recent screen: the use is answered for the caller to record.
 const markEdited = (fileUses, clips) => { for (const file of new Set(clips.map(clip => clip.identity))) fileUses.push({ file, kind: 'edited' }); };
@@ -88,15 +81,6 @@ export async function handleWorkMedia(request, { fileUses, userId, origin, url, 
     return json({ file: used.file, answered_for_the_caller: true });
   }
 
-  if (url.pathname === NEXT_EDIT) {
-    if (request.method === 'GET') throw new Unreachable('The next-edit suggestion');
-    if (request.method !== 'POST') return json({ error: 'Not found' }, 404);
-    if (request.headers.get('origin') !== origin) return json({ error: 'Not allowed.' }, 403);
-    const input = await request.json().catch(() => null);
-    if (!input || typeof input !== 'object' || Array.isArray(input)) return json({ error: 'Send the Media action as an object.' }, 400);
-    throw new Unreachable('The next-edit suggestion');
-  }
-
   if (url.pathname === EDIT) {
     const id = url.searchParams.get('id');
     if (request.method === 'GET') {
@@ -139,30 +123,6 @@ export async function handleWorkMedia(request, { fileUses, userId, origin, url, 
     markEdited(fileUses, input.clips);
     const edl = { ...(input.edl ?? {}), ...(size ? { encode: { width: size[0], height: size[1] } } : {}), spine: { segments: input.clips.map((clip, index) => ({ ...segmentExtras(input.edl?.spine?.segments?.[index], clip), kind: 'clip', id: `clip-${index}`, source: clip.identity, in: clip.start, out: clip.end, ...(clip.look_stack ? { look_stack: clip.look_stack } : {}) })) } };
     return startedRunAnswer(runTool({ tool_id: 'tool:render-an-edit', input: { edl }, request_key: `media-render:${input.id}:${crypto.randomUUID()}`, wait_seconds: 0 }, { app: PERSON_APP, owner: userId }));
-  }
-
-  // The words said in one recording: the account's own transcription tool, run as the person's page, then read by task.
-  if (url.pathname === TRANSCRIBE) {
-    if (typeof userId !== 'string' || !userId) return json({ error: 'Sign in to transcribe recordings.' }, 401);
-    if (request.method === 'GET') {
-      // Whether the transcription a rule started by itself for this recording is still working or failed for good is kept
-      // by the person's automations, which this route does not read.
-      const recording = url.searchParams.get('identity');
-      if (recording !== null) {
-        if (!/^1f:[0-9a-f]{64}$/.test(recording)) return json({ error: 'Choose a recording that is uploaded.' }, 400);
-        throw new Unreachable('The transcription a rule started for this recording');
-      }
-      const task = url.searchParams.get('task') ?? '';
-      if (!/^task_[0-9a-f]{1,64}$/.test(task)) return json({ error: 'Choose a transcription.' }, 400);
-      throw new Unreachable(`The transcription run ${task}`);
-    }
-    if (request.method !== 'POST') return json({ error: 'Not found' }, 404);
-    if (request.headers.get('origin') !== origin) return json({ error: 'Not allowed.' }, 403);
-    const input = await request.json().catch(() => null);
-    if (typeof input?.identity !== 'string' || !/^1f:[0-9a-f]{64}$/.test(input.identity)) return json({ error: 'Choose a recording that is uploaded.' }, 400);
-    // A language (ISO 639-1 or 639-2 code) asks for the recording to be heard again in it.
-    if (input.language !== undefined && !(typeof input.language === 'string' && /^[a-z]{2,3}$/.test(input.language))) return json({ error: 'Choose a language the recording can be heard in.' }, 400);
-    return startedRunAnswer(runTool({ tool_id: 'tool:transcribe-file', input: { identity: input.identity, ...(input.language ? { language: input.language } : {}) }, request_key: `media-transcribe:${input.identity}:${crypto.randomUUID()}`, wait_seconds: 0 }, { app: PERSON_APP, owner: userId }));
   }
 
   return json({ error: 'Not found' }, 404);
