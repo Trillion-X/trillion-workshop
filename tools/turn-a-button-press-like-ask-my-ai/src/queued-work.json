@@ -404,6 +404,8 @@
     "waiting": "Waiting for your AI to connect.",
     "waiting_held": "Waiting for your AI to connect. On the free plan this job and its result expire an hour after you sent it.",
     "connect_first": "Connect Trillion to your AI first, so there is an AI to hand this to.",
-    "unknown_job": "That button is not offered any more. Reload the page and try again."
+    "unknown_job": "That button is not offered any more. Reload the page and try again.",
+    "too_long": "This request is too long to hand to your AI from this button. Shorten what you wrote and press it again.",
+    "not_started": "Your AI could not be given this job just now. Press it again in a moment."
   }
 }

@@ -4,6 +4,7 @@
   ],
   "public": [
     "src/queued-work.json",
+    "src/read-a-press.mjs",
     "show/workspace/owner-routes.json",
     "show/workspace/queue-job.ts",
     "show/workspace/ask-my-ai.ts"

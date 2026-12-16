@@ -1,0 +1,203 @@
+{
+  "records": [
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "status": "active",
+        "licence_class": "licence:maker-own",
+        "maker": "maker:turn-a-button-press-like-ask-my-ai",
+        "listed_on": "2026-12-16T11:40:00Z",
+        "placements": [
+          "placement:small-container"
+        ],
+        "needs": {
+          "expected_seconds": 5,
+          "network_egress": false,
+          "memory_mb": 128
+        },
+        "id": "tool:read-a-button-press",
+        "read_only": true,
+        "label": "Read a button press into the job it asks my AI to do",
+        "job": "Read one button press from a page and give back the job its row asks the person's AI to do, in words, with the press's identity",
+        "description": "Give job_id (a job row of src/queued-work.json, such as look-into-goal), context (every value that row names, each a short line of text) and press_key (any text up to 100 characters, new for each press); steps (what the person did on the page just before, each {at, kind, label, where}) is optional. Answers asked_id (the press's identity: the same job, context and key give the same id), job (the words the AI is asked, with the steps added when any were kept), said (the same work in the person's own words, for a page to show), job_id, label, context, and steps when any were kept. A job with no row, or a context value that is missing, too long or not one line, is refused in the row's own words. Nothing is written and nothing is read but the rows.",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "job_id",
+            "context",
+            "press_key"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "job_id": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The job row's id in src/queued-work.json"
+            },
+            "context": {
+              "type": "object",
+              "description": "Every value the job row names under context, each a short line of text",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "press_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "A key new for each press; the same key again is the same press"
+            },
+            "steps": {
+              "type": "array",
+              "description": "What the person did on the page just before pressing, oldest first",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "at": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "where": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "asked_id",
+            "job",
+            "said",
+            "job_id",
+            "label",
+            "context"
+          ],
+          "properties": {
+            "asked_id": {
+              "type": "string"
+            },
+            "job": {
+              "type": "string"
+            },
+            "said": {
+              "type": "string"
+            },
+            "job_id": {
+              "type": "string"
+            },
+            "label": {
+              "type": "string"
+            },
+            "context": {
+              "type": "object"
+            },
+            "steps": {
+              "type": "array"
+            }
+          }
+        },
+        "invoke": {
+          "kind": "container",
+          "workdir": "/opt/turn-a-button-press-like-ask-my-ai",
+          "stdout": "json",
+          "run": [
+            "node",
+            "/opt/workflows/do-work/run-a-function.mjs",
+            "/opt/turn-a-button-press-like-ask-my-ai/src/read-a-press.mjs",
+            "readAButtonPress"
+          ],
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "files": {
+            "package_files": [
+              {
+                "package": "turn-a-button-press-like-ask-my-ai",
+                "paths": [
+                  "src/read-a-press.mjs",
+                  "src/queued-work.json"
+                ],
+                "at": "/opt/turn-a-button-press-like-ask-my-ai"
+              },
+              {
+                "package": "workflows",
+                "paths": [
+                  "do-work/run-a-function.mjs",
+                  "read-data/host-actions.mjs",
+                  "read-data/whole-file.mjs",
+                  "read-data/large-file.json"
+                ],
+                "at": "/opt/workflows"
+              },
+              {
+                "package": "content-identity",
+                "paths": [
+                  "read-data/identity.mjs",
+                  "read-data/blake3.mjs"
+                ],
+                "at": "/opt/content-identity"
+              },
+              {
+                "package": "records-door",
+                "paths": [
+                  "read-data/raw-pieces.mjs",
+                  "read-data/large-file.json"
+                ],
+                "at": "/opt/records-door"
+              },
+              {
+                "package": "browse-and-upload-my-files",
+                "paths": [
+                  "do-work/send-a-file-to-a-namespace.mjs",
+                  "do-work/send-window.mjs",
+                  "do-work/send-retry.mjs",
+                  "send-settings.json"
+                ],
+                "at": "/opt/browse-and-upload-my-files"
+              },
+              {
+                "packages": [
+                  "node_modules/@noble/hashes"
+                ],
+                "paths": [
+                  "LICENSE",
+                  "package.json",
+                  "blake3.js",
+                  "blake2.js",
+                  "_blake.js",
+                  "_md.js",
+                  "_u64.js",
+                  "utils.js"
+                ],
+                "at": "/opt/node_modules/@noble/hashes"
+              }
+            ]
+          }
+        },
+        "verify": [
+          {
+            "kind": "sample-run",
+            "input": {
+              "job_id": "fix-post",
+              "context": {
+                "post_id": "post_42"
+              },
+              "press_key": "sample-press-1"
+            }
+          }
+        ],
+        "result_selector": "$.result"
+      }
+    }
+  ]
+}
