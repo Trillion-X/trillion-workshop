@@ -51,6 +51,8 @@ test('the expiries answer each origin\'s session end, the latest of its cookies,
   assert.equal(answer.renew, false);
   assert.equal((await heldSessionExpiries({}, undefined, { readHeld, now: now + 2 * 86400000, accounts })).renew, true, 'within 2 days of its end');
   assert.equal((await heldSessionExpiries({}, undefined, { readHeld, now, accounts: { ...accounts, accounts: [...accounts.accounts, { origin: 'https://new.example' }] } })).renew, true, 'an account with no session');
+  const shared = { ...accounts, accounts: [{ origin: 'https://app.gettrillion.ai', same_sign_in_at: ['https://front.example'] }] };
+  assert.equal((await heldSessionExpiries({}, undefined, { readHeld, now, accounts: shared })).renew, true, 'a same-sign-in origin with no session');
   assert.deepEqual(answer.origins, [
     { origin: 'https://app.gettrillion.ai', expires_at: '2026-11-24T00:00:00.000Z', days_left: 3, cookies: [
       { name: 'a', expires_at: '2026-11-24T00:00:00.000Z' }, { name: 'b', expires_at: '2026-11-22T00:00:00.000Z' }] },

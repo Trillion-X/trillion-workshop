@@ -17,7 +17,9 @@
 //   2. A code is asked only for the addresses proof-accounts.json names, so no run sends a code to anyone else.
 //   3. A put names only a value that already exists, with exactly the hosts the accounts' origins name; the engine refuses a
 //      run's put to any other name or to wider hosts (trillion-rust src/secrets/secret-routes.json).
-//   4. A session is kept only when the site's own get-session answers the proof account's address for it.
+//   4. A session is kept only when the site's own get-session answers the proof account's address for it. An account signs in
+//      once, at its origin; each of its same_sign_in_at origins (served by the same sign-in) gets that session's cookies for its
+//      own host, kept only when that origin's get-session also answers the proof account's address. No second code is asked.
 //
 // SHAPE
 //   askForSignInCodes({ origins? }, host) -> { asked_at, origins: [{ origin, sent, status }] }
@@ -25,7 +27,7 @@
 //   signInWithKeptCodes({}, host) -> { origins: [{ origin, signed_in, reason?, cookies?: [{ name, expires_at }], expires_at? }] }
 import { readFileSync } from 'node:fs';
 import { latestSignInCode, readAgentMailKey, signInWithEmailCode } from './email-code.mjs';
-import { readHeldSessions, readMounted } from './held-session.mjs';
+import { originsOf, readHeldSessions, readMounted } from './held-session.mjs';
 import { openRecordsDoor } from '../records-door/read-data/records-door.mjs';
 
 export const PROOF = JSON.parse(readFileSync(new URL('./proof-accounts.json', import.meta.url), 'utf8'));
@@ -39,19 +41,32 @@ function refuse(code, message) {
   return Object.assign(new Error(message), { code });
 }
 
-// The accounts a run works on: all of them, or the origins asked for, each of which must be one proof-accounts.json names.
+// The accounts a run works on: all of them, or the accounts of the origins asked for, each of which must be an origin
+// proof-accounts.json names (an account's sign-in origin or one of its same_sign_in_at); an account is worked on once.
 export function accountsOf(origins, accounts = PROOF.accounts) {
   if (origins === undefined) return accounts;
   if (!Array.isArray(origins) || origins.length === 0) throw refuse('refused', 'origins is a list of the proof accounts\' origins.');
-  return origins.map(origin => {
-    const account = accounts.find(one => one.origin === origin);
+  return [...new Set(origins.map(origin => {
+    const account = accounts.find(one => originsOf(one).includes(origin));
     if (!account) throw refuse('refused', `${origin} has no proof account in proof-accounts.json.`);
     return account;
-  });
+  }))];
 }
 
-// The hosts every put names: those of all the accounts' origins, the same hosts the values were made with.
-export const hostsOf = (accounts = PROOF.accounts) => [...new Set(accounts.map(account => new URL(account.origin).hostname))].sort();
+// The hosts every put names: those of every origin of all the accounts, the same hosts the values are bound to.
+export const hostsOf = (accounts = PROOF.accounts) => [...new Set(accounts.flatMap(originsOf).map(origin => new URL(origin).hostname))].sort();
+
+// The proof account's own session at one origin: its cookies, sent to that origin's get-session, must name the proof account.
+async function sessionOwnerIs(origin, cookies, email, fetchImpl) {
+  const header = cookies.map(cookie => `${cookie.name}=${cookie.value}`).join('; ');
+  const session = await (await fetchImpl(`${origin}/api/auth/get-session`, { headers: { cookie: header, origin } })).json().catch(() => null);
+  if (String(session?.user?.email ?? '').toLowerCase() !== email.toLowerCase()) throw refuse('not_the_proof_account', 'The session is not the proof account\'s.');
+}
+
+const answerOf = (origin, cookies) => {
+  const ends = cookies.map(endOf).filter(Boolean).sort();
+  return { origin, signed_in: true, cookies: cookies.map(cookie => ({ name: cookie.name, expires_at: endOf(cookie) })), expires_at: ends.at(-1) ?? null };
+};
 
 const endOf = cookie => (Number.isFinite(cookie.expires) && cookie.expires > 0 ? new Date(cookie.expires * 1000).toISOString() : null);
 
@@ -110,16 +125,28 @@ export async function signInWithKeptCodes(input = {}, host, deps = {}) {
   for (const [origin, { email, code } = {}] of Object.entries(codes)) {
     const account = accounts.find(one => one.origin === origin && one.email === email);
     if (!account || typeof code !== 'string') { origins.push({ origin, signed_in: false, reason: 'not_a_proof_account' }); continue; }
+    let cookies;
     try {
-      const cookies = await signInWithEmailCode({ origin, email, code }, { fetchImpl, at: now() });
-      const header = cookies.map(cookie => `${cookie.name}=${cookie.value}`).join('; ');
-      const session = await (await fetchImpl(`${origin}/api/auth/get-session`, { headers: { cookie: header, origin } })).json().catch(() => null);
-      if (String(session?.user?.email ?? '').toLowerCase() !== email.toLowerCase()) throw refuse('not_the_proof_account', 'The session is not the proof account\'s.');
+      cookies = await signInWithEmailCode({ origin, email, code }, { fetchImpl, at: now() });
+      await sessionOwnerIs(origin, cookies, email, fetchImpl);
       sessions.set(origin, cookies);
-      const ends = cookies.map(endOf).filter(Boolean).sort();
-      origins.push({ origin, signed_in: true, cookies: cookies.map(cookie => ({ name: cookie.name, expires_at: endOf(cookie) })), expires_at: ends.at(-1) ?? null });
+      origins.push(answerOf(origin, cookies));
     } catch (error) {
       origins.push({ origin, signed_in: false, reason: error?.code ?? 'sign_in_failed' });
+      continue;
+    }
+    // The same session at each origin served by the same sign-in: its cookies set for that origin's host, kept only when that
+    // origin's own get-session names the proof account.
+    for (const other of originsOf(account).slice(1)) {
+      const hostname = new URL(other).hostname;
+      const there = cookies.map(cookie => ({ ...cookie, domain: hostname }));
+      try {
+        await sessionOwnerIs(other, there, email, fetchImpl);
+        sessions.set(other, there);
+        origins.push(answerOf(other, there));
+      } catch (error) {
+        origins.push({ origin: other, signed_in: false, reason: error?.code ?? 'sign_in_failed' });
+      }
     }
   }
   if (origins.some(one => one.signed_in)) {

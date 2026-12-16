@@ -161,6 +161,26 @@ test('step 3 keeps a session the site says is the proof account\'s, merges it wi
   assert.equal(puts[1].value, '{}');
 });
 
+test('step 3 signs an account in once and keeps that session at each same_sign_in_at origin whose own get-session names it', async () => {
+  const { puts, door } = vault();
+  const { fetchImpl, calls } = site();
+  const shared = [{ ...ACCOUNTS[0], same_sign_in_at: ['https://front.example', 'https://refuses.example'] }, ACCOUNTS[1]];
+  const refusing = async (url, init) => (new URL(url).origin === 'https://refuses.example' ? answer(200, null) : fetchImpl(url, init));
+  const codes = JSON.stringify({ 'https://a.example': { email: 'proofs+a@agentmail.to', code: CODE } });
+  const done = await signInWithKeptCodes({}, undefined, { fetchImpl: refusing, door, accounts: shared, now: () => Date.UTC(2026, 10, 21), readCodes: async () => codes, readSessions: async () => new Map() });
+  assert.deepEqual(done.origins.map(one => [one.origin, one.signed_in, one.reason]), [
+    ['https://a.example', true, undefined], ['https://front.example', true, undefined], ['https://refuses.example', false, 'not_the_proof_account']]);
+  assert.equal(calls.filter(call => call.endsWith('/sign-in/email-otp')).length, 1, 'one code, one sign-in');
+  assert.ok(calls.includes('https://front.example/api/auth/get-session'));
+  const sessions = JSON.parse(puts[0].value);
+  assert.deepEqual(Object.keys(sessions).sort(), ['https://a.example', 'https://front.example']);
+  assert.ok(sessions['https://front.example'].every(cookie => cookie.domain === 'front.example'));
+  assert.deepEqual(sessions['https://front.example'].map(cookie => cookie.value), sessions['https://a.example'].map(cookie => cookie.value));
+  assert.deepEqual(puts[0].hosts, ['a.example', 'b.example', 'front.example', 'refuses.example']);
+  assert.deepEqual(accountsOf(['https://front.example', 'https://a.example'], shared), [shared[0]], 'an origin of an account names that account once');
+  assert.ok(!JSON.stringify(done).includes(SESSION));
+});
+
 test('step 3 keeps no session the site gives another person, still marks the code spent, and refuses', async () => {
   const { puts, door } = vault();
   const { fetchImpl } = site({ owner: () => 'someone@else.example' });
