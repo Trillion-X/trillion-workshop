@@ -17,6 +17,16 @@ this order by `do-work/correct-checks-read-bindings.mjs --correction RECORD`:
 
 All three are explained in `checks-read-bindings.md`.
 
+`keep-a-thing-keeps-each-fact-once.json` (Dec 15 2026, standing_rule:one-writable-store-per-fact, measured by
+grade_rule:one-writable-store-per-fact): the `keep` step no longer stores the caller's `identity` and `version_parent`,
+`version_ref`, `version_expected`, `version_set`, `version_note` and `version_run` in the thing's facts or the version's
+content facts, and a row kept again drops the copies an earlier keep left. The keep still reads all of them from its input
+(route, fast-forward refusal, record ref, parent, note, set and expected); the identity lives in `things.identity` and the
+version's identity, the version facts in `versions` and `ref_heads`. Known bad: the plan thing
+one-history-for-everything-that-changes held facts.identity of its Dec 9 file beside its current identity. Test:
+`test/keep-a-thing-keeps-each-fact-once.test.mjs` runs the three corrected expressions on a throwaway PostgreSQL. Applied by
+`do-work/correct-checks-read-bindings.mjs --correction keep-a-thing-keeps-each-fact-once --database D --by ACTOR`.
+
 `keep-a-thing-skip-empty-send.json` moves the optional send decision before its
 native Python process. A missing, null, empty or literal `"null"` path follows
 the existing keep steps directly. A real path still reaches the original sender.
