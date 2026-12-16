@@ -38,7 +38,9 @@ import { downloadTranscriptPdf } from './note-list';
 import { recencyGroup, recencyValues } from './recency-group.mjs';
 import { contentTypeOf, familyOf, filePicture, previewFor } from '../../../../show-any-file-as-itself/web/src/workspace/file-picture';
 import { fileResults } from '../../../../send-requests-to-an-engine/show/workspace/api';
-import { readMediaLibrary } from './media-library-read';
+import { readMediaLibrary, readMediaTypes, type Narrowing } from './media-library-read';
+import { narrowingKey, narrowingOf, typeLabel } from './media-read-narrowing.mjs';
+import filePreviews from '../../../../recently-deleted-and-storage/workspace/file-previews.json';
 import { searchMedia } from './media-search';
 import { pictureOf } from './media-pictures';
 import { canPlay, playableUrl } from './media-playback';
@@ -66,6 +68,9 @@ const typeOf = (row: { name: string; media_type: string | null; media_kind: stri
 const folderOf = (row: Row) => { const path = row.path ?? ''; const cut = path.lastIndexOf('/'); return cut > 0 ? path.slice(0, cut) : ''; };
 const availabilityRule = (value: string) => ({ kind: 'group', combinator: 'and', negate: false, rules: [{ kind: 'rule', field: 'stored', operator: 'is_any_of', params: { values: [value] } }] });
 const allMediaRule = { kind: 'group', combinator: 'and', negate: false, rules: [] };
+// The field whose rules the library read answers over every media file (media-read-narrowing.mjs).
+const TYPE_FIELD = 'media_type';
+const TYPE_ENDINGS = filePreviews.content_types_by_extension as Record<string, string>;
 
 // Every folder a row sits in, and each of its parents, as a tree the record views group by (`parent`).
 function folderTree(rows: Row[]) {
@@ -96,6 +101,10 @@ export function mountMediaScreen(element: HTMLElement, _props: { surfaceInput?: 
   let chosenView: string | undefined;
   let selectedMediaView = 'all-media';
   let shownMediaView = 'all-media';
+  // Which files the read keeps from the person's type rules, and every stored type a view holds with its count.
+  let narrowing: Narrowing = { only: null, never: [] };
+  const typesByView = new Map<string, { media_type: string; files: number }[]>();
+  const typesAsked = new Set<string>();
   // Pictures and playable addresses by file, and which ones were asked for once.
   const pictures = new Map<string, string | null>();
   const pictureAsked = new Set<string>();
@@ -125,7 +134,7 @@ export function mountMediaScreen(element: HTMLElement, _props: { surfaceInput?: 
     loadingMore = true;
     void drawList();
     try {
-      const page: Library = await readMediaLibrary(view, before.next_after);
+      const page: Library = await readMediaLibrary(view, before.next_after, narrowing);
       if (disposed || view !== selectedMediaView || library !== before) return;
       if (page.reset) {
         stopReading();
@@ -201,6 +210,10 @@ export function mountMediaScreen(element: HTMLElement, _props: { surfaceInput?: 
     { id: 'recency', label: noteList.recency.field_label, icon: 'CalendarClock', kind: 'tag', ruleKind: 'choice', filterable: true, groupable: true, width: 140, hiddenByDefault: true, read: (row: Row) => recencyGroup(row.captured_ms, Date.now()), values: recencyValues() },
     { id: 'name', label: 'File name', icon: 'FileText', ruleKind: 'text', filterable: true, sortable: true, width: 200, hiddenByDefault: true },
     { id: 'origin', label: 'Made by', icon: 'Sparkles', kind: 'tag', ruleKind: 'choice', filterable: true, groupable: true, sortable: true, width: 120, read: originLabel },
+    // Its stored type, named by its file endings (MOV, MP4), each with how many files have it: a rule on it is answered
+    // over every media file (media-library-read.ts), so the header counts what matches across the whole library.
+    { id: TYPE_FIELD, label: 'Type', icon: 'FileType', kind: 'tag', ruleKind: 'choice', filterable: true, groupable: true, sortable: true, width: 110, hiddenByDefault: true,
+      read: (row: Row) => row.media_type ?? '', values: Object.fromEntries((typesByView.get(selectedMediaView) ?? []).map(type => [type.media_type, { label: `${typeLabel(type.media_type, TYPE_ENDINGS)} (${type.files.toLocaleString()})` }])) },
     { id: 'folder', label: 'Folder', icon: 'Folder', kind: 'tag', ruleKind: 'choice', filterable: true, groupable: true, sortable: true, width: 220, read: folderOf, values: folderTree(rows) },
     // Length, when and where it was captured, its camera, and the person's own fields: the facts kept about the file.
     ...(factFields(rows, personFields()) as FieldDescriptor[]),
@@ -313,6 +326,14 @@ export function mountMediaScreen(element: HTMLElement, _props: { surfaceInput?: 
       customFieldKinds: searching ? undefined : personFieldKinds(),
       onAddField: searching ? undefined : (field: { id: string; label: string; kind?: string }) => { void addPersonField(field).then(drawList, error => notify('The field could not be added', { kind: 'error', detail: errorWords(error) })); },
       onEditFieldValue: searching ? undefined : (id: string, fieldId: string, typed: string) => void editFact(id, fieldId, typed),
+      // A type rule every row must pass reads only those files, from the whole library; the formula engine still decides
+      // every rule on the rows read.
+      onQueryChange: searching ? undefined : (query: { rules: unknown }) => {
+        const next = narrowingOf(query.rules as never, TYPE_FIELD) as Narrowing;
+        if (narrowingKey(next) === narrowingKey(narrowing)) return;
+        narrowing = next;
+        void screen.reload();
+      },
       ...recordFilter,
       // The search box asks the one search for moments; the rows are narrowed by the answer, never by matching here.
       search: { value: question, placeholder: 'Search meetings, or what is said, seen or named', onCommit: (value: string) => { if (value !== question) { question = value; ask(); } } },
@@ -419,10 +440,17 @@ export function mountMediaScreen(element: HTMLElement, _props: { surfaceInput?: 
     }, () => { if (disposed || stopped || asked !== question) return; searchFailed = true; void drawList(); });
   };
 
+  // Every stored type a view holds, read once per view, so the Type field offers each with its count.
+  const readTypes = (view: string) => {
+    if (typesAsked.has(view)) return;
+    typesAsked.add(view);
+    readMediaTypes(view).then(types => { if (disposed) return; typesByView.set(view, types); void drawList(); },
+      error => { typesAsked.delete(view); notify('The file types could not be counted', { kind: 'error', detail: errorWords(error) }); });
+  };
   // The server answers the first recent page in the opening document; Show more reads only another page on demand.
   const screen = loadScreen(list, {
     loading: { label: 'Loading your media', layout: 'gallery' },
-    read: () => readMediaLibrary(selectedMediaView),
+    read: () => { readTypes(selectedMediaView); return readMediaLibrary(selectedMediaView, null, narrowing); },
     failed: refusal('Your media could not load'),
     clear: () => { stopReading(); views?.destroy(); views = null; },
     // Kept only while a mounted view shows it: a refused read clears the views, so a same-revision answer draws again.
