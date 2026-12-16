@@ -395,6 +395,16 @@
         "audio_identity",
         "transcript_file"
       ]
+    },
+    {
+      "id": "edit-next-suggestion",
+      "label": "Ask my AI to edit these",
+      "said": "Edit {title}",
+      "job": "The person pressed \"{label}\" on their Media screen's next edit suggestion, \"{title}\". Its recordings, by name and Files identity: {clips}. Plan this edit for them from what is said and shown in those recordings: the order of the parts, what to cut, and the opening line. Change nothing in their files and post nothing. Hand back the plan in plain words, and the one thing they need to decide, if any.",
+      "context": [
+        "title",
+        "clips"
+      ]
     }
   ],
   "words": {
