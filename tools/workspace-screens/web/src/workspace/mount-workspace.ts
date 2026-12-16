@@ -38,6 +38,7 @@ import surfaces from '../../../../keep-and-wake-ai-sessions-on-this-computer/src
 import { startingScreenIds } from './starting-screens.mjs';
 import { showRecords } from '../../../../records-door/show/records';
 import { createScreenCatalogPresence } from './screen-catalog.mjs';
+import { mountScreenState, type ScreenStateValue } from '../../../../ui/show/screen-state';
 
 type Row = Record<string, unknown>;
 
@@ -71,6 +72,9 @@ export type Workspace = {
   sidebar: HTMLElement;
   /** Draws the sidebar's lists again from the screens now offered (a pursuit or a tool's screen came or went). */
   reoffer(offered: Row[], options?: { catalogComplete?: boolean }): void;
+  /** Draws `state` (the shared screen state) where the screens go, in place of an arrangement the address left empty (a screen
+   *  the address names is refused or not here); null puts the arrangement back. */
+  say(state: ScreenStateValue | null): void;
 };
 
 /** The element a whole workspace is drawn into, with the class workspace.css lays it out by: one owner for every host
@@ -102,7 +106,10 @@ export function mountWorkspace(root: HTMLElement, offered: Row[], options: { cat
   sidebar.className = 'trillion-workspace-sidebar';
   const arrangement = document.createElement('div');
   arrangement.className = 'trillion-workspace-arrangement';
-  root.append(look, sidebar, arrangement);
+  const said = document.createElement('div');
+  said.className = 'trillion-workspace-said';
+  said.hidden = true;
+  root.append(look, sidebar, said, arrangement);
   // The chosen look paints the whole page, and the record views and controls read it too (screen-look look-bridges.css).
   document.body.classList.add('screen-look-page');
   mountScreenLook({ el: look, props: {} });
@@ -168,6 +175,11 @@ export function mountWorkspace(root: HTMLElement, offered: Row[], options: { cat
     reoffer: (updated, next = {}) => {
       showCatalogState(presence.reoffer(updated, next.catalogComplete));
       sidebarRules.reoffer(updated);
+    },
+    say: state => {
+      if (state) mountScreenState(said, state);
+      said.hidden = !state;
+      arrangement.hidden = !!state;
     },
   };
 }

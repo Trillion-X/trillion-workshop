@@ -83,8 +83,6 @@ document.body.prepend(root);
 const awaitingAddress = location.pathname !== '/' || !!location.search;
 const workspace = mountWorkspace(root, offered, { catalogComplete: false, awaitingAddress, persistenceMode: 'shared-engine' });
 const requests = () => routedRequests(offered, location.pathname, location.search);
-const unavailable = document.createElement('p');
-unavailable.setAttribute('role', 'status');
 const NOT_AVAILABLE = 'This screen isn’t available in this workspace.';
 const NOT_SHARED = 'This isn’t shared with you.';
 // What the address's screen says when the owner of its access refused this signed-in person (offered-rows.ts `refused`):
@@ -121,9 +119,9 @@ const catalog = createScreenCatalog({
     offered.splice(0, offered.length, ...rows);
     showRecords({ [surfaces.address_label]: [...offered] });
     workspace.reoffer(offered, { catalogComplete: catalogueComplete });
+    // The address's screen refused or not here is said where the screens go, never above the page or as a blank pane.
     const said = awaitingAddress && !requests().length ? refusedHere ?? (state.complete ? NOT_AVAILABLE : null) : null;
-    if (said) { unavailable.textContent = said; root.prepend(unavailable); }
-    else unavailable.remove();
+    workspace.say(said ? { status: 'empty', icon: refusedHere ? 'Lock' : 'CircleSlash', title: said } : null);
     if (state.complete || rows.length) liftCover();
   },
   onError: (error: unknown) => console.warn('The screen list is incomplete.', error),
