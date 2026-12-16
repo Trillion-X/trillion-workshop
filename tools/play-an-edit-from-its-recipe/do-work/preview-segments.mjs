@@ -765,9 +765,9 @@ export async function preparePreview({ editFile, cache, out = null, root, remote
       rendered.push({ id: item.id, key: item.key, bytes: statSync(item.file).size, seconds: took });
       return item.file;
     });
-    // Another making of the same recipe kept this key's picture first: a page plays that one (its key binds the same inputs),
-    // whichever caller started the making; the flat file's own making (finish) is refused, so a final never rests on bytes this
-    // run did not see made.
+    // An entry already kept under the key when a making starts is the cache's ordinary reuse, for every caller. When another
+    // making of the same recipe keeps the entry while this one renders, a page plays that entry (its key binds the same inputs),
+    // whichever caller started the making; finish() is refused in that race, as keepNewPicture never replaces an entry.
     return page ? awaitedBy(made.catch(error => (keptByAnother(error) ? item.file : Promise.reject(error)))) : made;
   };
   // The SLICE_SECONDS of segment `index` from its frame `at`, made now and kept under its own key (a clip that can not be shown in
