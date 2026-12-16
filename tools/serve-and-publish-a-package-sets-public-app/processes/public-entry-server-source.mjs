@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 import { dirname, join } from 'node:path';
 import { describedFilesResolvedIn } from '../read-data/described-file-at.mjs';
 import { canonicalUrlFor, pageShellHtml } from '../../ui/show/server-rendered-page/page-sections-html.mjs';
-import { pendingDestinationHtml } from '../../ui/show/server-rendered-page/pending-destination-html.mjs';
+import { threadCoverWaitingPage } from '../../ui/show/thread-cover/thread-cover.mjs';
 import { keepTheLastGoodAnswer } from '@bitfield-package-entry-scope/keep-the-last-good-answer/do-work/keep-the-last-good-answer.mjs';
 import { namedPriceOption } from '../read-data/named-price-option.mjs';
 import { shouldRetirePublicRoute, replyRetiredPublicRoute } from './public-route-retirement.mjs';
@@ -4234,12 +4234,10 @@ async function handle(req, res) {
     }
     if (instance?.kind === 'opening') {
       // Nothing is wrong and nothing is lost: this person's workspace is
-      // booting. Say that in their language and come back for them, rather
-      // than holding the connection open for however long a cold boot takes.
-      const page = pendingDestinationHtml({
-        title: 'Opening your workspace',
-        message: 'This page will continue on its own.',
-      });
+      // booting. It opens under its own cover (the needle and thread), which
+      // asks for this address again and loads the workspace once it answers,
+      // rather than holding the connection open for however long a cold boot takes.
+      const page = threadCoverWaitingPage();
       res.writeHead(503, {
         'Content-Type': 'text/html; charset=utf-8',
         'Cache-Control': 'no-store, max-age=0',

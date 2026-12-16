@@ -351,13 +351,6 @@
       "identity": "1f:dd513f352d0975f65873d84661e18693254eccb7412ace3d0213713cac3a1c65"
     },
     {
-      "from": "packages/ui/show/server-rendered-page/pending-destination-html.mjs",
-      "commit": "d926b7adb8ca24159ee64f47e7d9cae254f5b641",
-      "to": "tools/ui/show/server-rendered-page/pending-destination-html.mjs",
-      "source_identity": "1f:69a22adc0203dcb8b721a2f70dc2f17cdc2e3ee4ecf8553f8cefa40d7b279ea0",
-      "identity": "1f:69a22adc0203dcb8b721a2f70dc2f17cdc2e3ee4ecf8553f8cefa40d7b279ea0"
-    },
-    {
       "from": "packages/ui/show/split-dividers/mount-resizable-columns.tsx",
       "commit": "d926b7adb8ca24159ee64f47e7d9cae254f5b641",
       "to": "tools/ui/show/split-dividers/mount-resizable-columns.tsx",

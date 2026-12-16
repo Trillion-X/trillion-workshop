@@ -137,7 +137,7 @@ openRouted(requests, openSurface, () => catalogueComplete);
 // at the latest COVER_MOST_MS after the page started, whatever the reads are doing.
 const COVER_MOST_MS = 8000;
 let lifted = false;
-const liftCover = () => { if (!lifted) { lifted = true; document.getElementById('loading')?.remove(); void liftOpeningCover(); } };
+const liftCover = () => { if (!lifted) { lifted = true; void liftOpeningCover(); } };
 setTimeout(liftCover, COVER_MOST_MS);
 
 void catalog.readViewer();

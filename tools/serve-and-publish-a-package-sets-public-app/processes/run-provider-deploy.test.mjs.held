@@ -240,7 +240,7 @@ test('the candidate browser refuses a signed-in account page that loops on HTTP 
     response.setHeader('content-type', 'text/html');
     if (request.url === '/account') {
       response.writeHead(503);
-      response.end('<meta http-equiv="refresh" content="3"><main>Opening your workspace. This page will continue on its own.</main>');
+      response.end('<meta http-equiv="refresh" content="3"><main>opening</main>');
       return;
     }
     response.end('<main id="root" style="background:#111;color:white;min-height:400px"><svg width="300" height="200"><circle cx="100" cy="100" r="80" fill="red"/></svg><div data-member-auth>Member home</div><a href="/account" id="account-link">Account</a></main>');
