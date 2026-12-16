@@ -19,12 +19,12 @@ import type { QueueJobButtonProps, QueueJobPress } from '../../../ui/show/queue-
 import { notify } from '../../../ui/show/coss/notifications';
 import { recentSteps } from '../../../ui/show/recent-steps';
 import { errorWords } from '../../../ui/show/safe-error-card/sanitize-error-text.ts';
-import queued from '#tools/turn-a-button-press-like-ask-my-ai/src/queued-work.json' with { type: 'json' };
+import queued from '../../src/queued-work.json' with { type: 'json' };
 import { answerOfHanded, canHand, handPress, type Handed } from './queued-run.ts';
 
 /** Hands one press to the person's AI; resolves once its run has started. */
 export function sendQueuedJob(press: QueueJobPress): Promise<Handed> {
-  return handPress({ ...press, steps: recentSteps() });
+  return handPress({ ...press, steps: recentSteps() }, queued);
 }
 
 /** The label a job row gives its button, or null when no row offers that job. */
@@ -35,7 +35,7 @@ export const queuedJobDone = queued.words.done;
 
 /** The button's props for one job about one thing, or null when its road does not work (invariant 5). */
 export function queueJobProps(jobId: string, context: Record<string, string>): QueueJobButtonProps | null {
-  if (!canHand(jobId)) return null;
+  if (!canHand(jobId, queued)) return null;
   const label = queuedJobLabel(jobId);
   if (!label) return null;
   return {

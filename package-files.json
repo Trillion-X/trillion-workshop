@@ -49176,6 +49176,13 @@
     "utils.js"
    ],
    "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "package": "turn-a-button-press-like-ask-my-ai",
+   "paths": [
+    "show/workspace/press-reading.mjs"
+   ],
+   "at": "/opt/turn-a-button-press-like-ask-my-ai"
   }
  ],
  "tool:read-a-camera-card-index": [

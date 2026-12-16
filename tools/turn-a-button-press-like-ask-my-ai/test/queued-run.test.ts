@@ -27,7 +27,7 @@ function door(answer: (tool: string, input: Record<string, unknown>, count: numb
 
 test('a press starts one run of the queue road workflow with the press as its input, and answers the run and the person words', async () => {
   const { run, runs } = door(() => ({ event_id: 'workflow-run-start:one' }));
-  const handed = await handPress(PRESS, run);
+  const handed = await handPress(PRESS, queued, run);
   assert.deepEqual(handed, { asked_id: 'workflow-run-start:one', said: 'Edit Three clips about serves' });
   assert.equal(runs.length, 1);
   assert.equal(runs[0].tool, road.start_tool);
@@ -36,8 +36,8 @@ test('a press starts one run of the queue road workflow with the press as its in
 
 test('a press its row refuses, or one too long for the run start, starts nothing', async () => {
   const { run, runs } = door(() => ({ event_id: 'never' }));
-  await assert.rejects(handPress({ ...PRESS, job_id: 'no-such-job' }, run), new RegExp(queued.words.unknown_job.slice(0, 20)));
-  await assert.rejects(handPress({ job_id: 'ask-my-ai', context: { title: 'x'.repeat(900), request: 'y'.repeat(900), page: 'Media' }, press_key: 'k' }, run),
+  await assert.rejects(handPress({ ...PRESS, job_id: 'no-such-job' }, queued, run), new RegExp(queued.words.unknown_job.slice(0, 20)));
+  await assert.rejects(handPress({ job_id: 'ask-my-ai', context: { title: 'x'.repeat(900), request: 'y'.repeat(900), page: 'Media' }, press_key: 'k' }, queued, run),
     new RegExp(queued.words.too_long.slice(0, 20)));
   assert.equal(runs.length, 0);
 });
@@ -67,7 +67,7 @@ test('a run the engine stopped before it made the AI step (a press it refused) e
 });
 
 test('a button is offered only when the road is on and its largest press fits one run start', () => {
-  assert.equal(canHand('edit-next-suggestion'), ownerRoutes.queue.shown);
-  assert.equal(canHand('ask-my-ai'), false, 'a row of three 2000-character values cannot fit 1024 bytes');
-  assert.equal(canHand('no-such-job'), false);
+  assert.equal(canHand('edit-next-suggestion', queued), ownerRoutes.queue.shown);
+  assert.equal(canHand('ask-my-ai', queued), false, 'a row of three 2000-character values cannot fit 1024 bytes');
+  assert.equal(canHand('no-such-job', queued), false);
 });
