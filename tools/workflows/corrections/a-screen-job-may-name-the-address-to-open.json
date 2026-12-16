@@ -1,0 +1,28 @@
+{
+  "recipe": "workflow:do-a-thing-on-the-macs-screen",
+  "source_key": "a_screen_job_may_name_the_address_to_open",
+  "version": "1",
+  "why": "A job that opens a page in an app (action open) must be able to hand the address in: say-the-thing takes an optional url, which tool:click-on-this-macs-screen already accepts with action open (Workshop 19910184e4, Dec 10 2026). Run 1797422705 (Dec 16 2026, 6:05 AM CST) opened the review page in Arc with it. The field was first added to the stored row by a direct UPDATE, so no source held it and the next render would have lost it; this record is that change as reviewed source. original_step_sha256 is the step without the field and corrected_step_sha256 is the stored step, so applying it to the row as it is now changes nothing.",
+  "steps": [
+    {
+      "step": "say-the-thing",
+      "original_step_sha256": "ab74d70f79f09964022c737f9a290a02dc536905beb9088c686c73216dcc2bfd",
+      "corrected_step_sha256": "6ea789be6c3e9a9e1388d03eed3f00e352c8503165ab1340a77236e33efd3d27",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "url"
+          ],
+          "value_after": {
+            "description": "With action open: the http or https address to open in the app first, as tool:click-on-this-macs-screen takes it.",
+            "type": "string"
+          }
+        }
+      ]
+    }
+  ]
+}

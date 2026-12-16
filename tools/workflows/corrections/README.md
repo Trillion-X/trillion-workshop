@@ -624,3 +624,11 @@ writes to the program's standard input; the checks and the answer are unchanged.
 Applied by `do-work/correct-checks-read-bindings.mjs --correction check-the-sort-reads-its-inputs-from-stdin --database D --by ACTOR`.
 Other steps that pass a stringified step output on argv (`check-the-landing` of the same recipe among 26 steps of 12 recipes,
 found by reading `definition` for `op:core.stringify` in an `argv` binding) carry the same limit and are each corrected by their own record.
+
+`a-screen-job-may-name-the-address-to-open.json` (Dec 16 2026, 8:40 AM CST): the `say-the-thing` step of
+`workflow:do-a-thing-on-the-macs-screen` takes an optional `url`, the http or https address `tool:click-on-this-macs-screen` opens in the
+named app with action `open`. The field was first added to the stored row by a direct UPDATE (run 1797422705 opened the review
+page in Arc with it), so no source held it. The record is that change as reviewed source: its original hash is the step without
+the field and its corrected hash is the stored step, so applying it to the row as it is now changes nothing (read back:
+`changed: false`) and applying it to a row rendered without the field adds it. Test:
+`test/a-screen-job-may-name-the-address-to-open.test.mjs`.
