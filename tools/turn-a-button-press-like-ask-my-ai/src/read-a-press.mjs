@@ -1,0 +1,78 @@
+// src/read-a-press.mjs
+//
+// Purpose
+//   Read one button press against its job row of src/queued-work.json and give back the job its row asks the person's AI
+//   to do, in words, with the press's identity. It is the pure half of src/queued-work.mjs, kept apart so a page that only
+//   checks a press (show/workspace/queue-job.ts) and the tool row tool:read-a-button-press load nothing else: no record
+//   store, no moment step. src/queued-work.mjs exports the same functions.
+//
+// Non-negotiable invariants
+//   1. The job words come from src/queued-work.json, one row per job; a job with no row is refused in its own words.
+//   2. The identity (asked_id) is the BLAKE3 identity of the job id, its context and the press key; the steps are never
+//      part of it.
+//   3. Nothing is written and nothing is read but the rows.
+//
+import { blake3 } from '@noble/hashes/blake3.js';
+import { bytesToHex } from '@noble/hashes/utils.js';
+import settings from './queued-work.json' with { type: 'json' };
+
+const nonempty = value => typeof value === 'string' && value.trim().length > 0;
+const object = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+// A context value is one line of text: no control characters, so it cannot break the job's words apart.
+const oneLine = value => nonempty(value) && !/[\u0000-\u001f\u007f]/.test(value);
+const paragraphs = value => nonempty(value) && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value);
+const fill = (template, values) => template.replace(/\{(\w+)\}/g, (_, name) => values[name] ?? '');
+
+export class QueuedWorkError extends Error {
+  constructor(message, status = 400) { super(message); this.status = status; }
+}
+
+/** The jobs a button can name, as a screen needs them: { id, label, context }. */
+export const queuedJobs = (rules = settings) => rules.jobs.map(({ id, label, context }) => ({ id, label, context }));
+
+// One press read against its job row: { asked_id, job, job_id, label, context }, or a QueuedWorkError naming what is
+// wrong. The asked_id is the press's identity (invariant 2); nothing is written.
+export function readPress(press = {}, rules = settings) {
+  const row = rules.jobs.find(item => item.id === press.job_id);
+  if (!row) throw new QueuedWorkError(rules.words.unknown_job, 404);
+  const problems = [];
+  if (!nonempty(press.press_key) || press.press_key.length > rules.press_key_max) problems.push(`press_key is required: any text up to ${rules.press_key_max} characters, new for each press`);
+  const given = object(press.context) ? press.context : {};
+  const context = {};
+  for (const name of row.context) {
+    const value = given[name];
+    const max = row.context_max ?? rules.context_max;
+    const multiline = row.multiline_context?.includes(name);
+    // A name the row lists as optional may be sent empty: it is kept as nothing (the job's words read it so).
+    if (row.optional_context?.includes(name) && (value === undefined || value === null || (typeof value === 'string' && !value.trim()))) { context[name] = ''; continue; }
+    const valid = multiline ? paragraphs(value) : oneLine(value);
+    if (!valid || value.length > max) problems.push(`context.${name} is required: ${multiline ? 'text' : 'one line of text'} up to ${max} characters`);
+    else context[name] = value.trim();
+  }
+  if (problems.length) throw new QueuedWorkError(problems.join('; '));
+  const identity = bytesToHex(blake3(new TextEncoder().encode(JSON.stringify([row.id, row.context.map(name => context[name]), press.press_key])))).slice(0, 24);
+  const steps = stepsOf(press.steps, rules.steps);
+  const job = fill(row.job, { ...context, label: row.label });
+  return {
+    asked_id: `${rules.record_kind}:${identity}`,
+    job: steps.length ? `${job}\n\n${rules.steps.heading}\n${steps.map(step => fill(rules.steps.line, step)).join('\n')}` : job,
+    said: fill(row.said, context).trim(), job_id: row.id, label: row.label, context,
+    ...(steps.length ? { steps } : {}),
+  };
+}
+
+// The steps a press sent (tools/ui/show/recent-steps): each { at, kind, label, where } of one line within its max,
+// oldest first, at most `max`. A step that is not is left out; the steps never decide whether the press is kept, and
+// they are not part of the press's identity, so the same press resent is the same job.
+function stepsOf(given, limits) {
+  if (!Array.isArray(given)) return [];
+  const fits = (value, max) => oneLine(value) && value.length <= max;
+  return given
+    .filter(step => object(step) && fits(step.at, 40) && !Number.isNaN(Date.parse(step.at)) && fits(step.kind, limits.kind_max) && fits(step.label, limits.label_max) && fits(step.where, limits.where_max))
+    .slice(-limits.max)
+    .map(({ at, kind, label, where }) => ({ at, kind, label: label.trim(), where }));
+}
+
+// The tool row's entry (tool:read-a-button-press). run-a-function calls fn(input, host), so readPress, whose second
+// parameter is the rows, must never receive host: this passes the press alone and the rows stay the shipped ones.
+export const readAButtonPress = input => readPress(input);
