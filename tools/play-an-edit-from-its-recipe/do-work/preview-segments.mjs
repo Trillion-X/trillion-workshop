@@ -30,13 +30,52 @@ import { fileURLToPath } from 'node:url';
 import { makeHashCodeHexFromBytes, makeHashCodeHexFromJson } from '../../content-identity/read-data/identity.mjs';
 import { PREVIEW_MAX_MBPS, previewEncode } from '../../media-composition/do-work/render-an-edit.mjs';
 import { framesPerSecond, secondsOf } from '../../media-composition/do-work/edit-cuts.mjs';
-import { cacheFileOf, diffEdits, dryRunDiff, namedFileFingerprints, onCopies, pathResolver, previewEdit, segmentKeys, withStreamAddresses } from './recipe.mjs';
+import { cacheFileOf, clipGradeOf, diffEdits, dryRunDiff, namedFileFingerprints, onCopies, onGraded, pathResolver, previewEdit, segmentKeys, sliceOf, withStreamAddresses } from './recipe.mjs';
 import { soundAddress, streamState } from './files-road.mjs';
 import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 import { madeFromOf } from '../../content-identity/read-data/made-from.mjs';
+import { gradeIdentity, gradeOf } from '../../live-namespace/do-work/make-proxies.mjs';
 
 const COMPOSE = join(dirname(fileURLToPath(import.meta.url)), '../../media-composition/do-work/video-compose.mjs');
+const MAKE_COPIES = join(dirname(fileURLToPath(import.meta.url)), '../../live-namespace/do-work/make-proxies.mjs');
 const SEGMENTS_AT_ONCE = 4;
+// The seconds of a clip a page is shown first from its play position, before the whole clip arrives (sliceOf).
+export const SLICE_SECONDS = 3;
+
+/** A clip's grade identity (graded copies), or null when its grade can not be put on a copy (clipGradeOf, gradeOf). */
+function gradeIdOf(segment, resolveFile) {
+  const grade = clipGradeOf(segment, resolveFile);
+  if (!grade) return null;
+  try { return gradeIdentity(gradeOf(grade.filter, grade.tables)); } catch { return null; }
+}
+
+// The graded copies this program has asked to be made, by recording and grade, so each is asked once while it runs; the copy maker
+// answers a kept one at once, so a later program asking again makes nothing.
+const gradedAsked = new Set();
+/**
+ * Ask for each recording's copy with a clip's grade on it (live-namespace make-proxies.mjs --grade), once, off the request path: until
+ * it is kept, the clip renders its grade from the plain copy. The ask is written in `cache` and the maker's answer appended to its log.
+ */
+function askGradedCopies(asks, edl, remote, resolveFile, cache) {
+  for (const { name, grade: gradeId } of asks) {
+    const identity = remote?.get(name)?.identity;
+    if (!identity || gradedAsked.has(`${identity} ${gradeId}`)) continue;
+    const segment = edl.spine.segments.find(item => item.source === name && gradeIdOf(item, resolveFile) === gradeId);
+    if (!segment) continue;
+    gradedAsked.add(`${identity} ${gradeId}`);
+    const grade = clipGradeOf(segment, resolveFile);
+    const asked = join(cache, 'graded-copies', `${gradeId.replace(':', '-')}.json`);
+    mkdirSync(dirname(asked), { recursive: true });
+    writeFileSync(asked, `${JSON.stringify(gradeOf(grade.filter, grade.tables))}\n`);
+    const log = join(cache, 'graded-copies', 'made.log');
+    const maker = spawn(process.execPath, [MAKE_COPIES, '--identity', identity, '--grade', asked], { detached: true, stdio: ['ignore', 'ignore', 'pipe'] });
+    let said = '';
+    maker.stderr.on('data', chunk => { said = (said + chunk).slice(-600); });
+    maker.on('close', code => { try { writeFileSync(log, `${JSON.stringify({ identity, grade: gradeId, code, said: said.trim(), at: new Date().toISOString() })}\n`, { flag: 'a' }); } catch {} if (code !== 0) gradedAsked.delete(`${identity} ${gradeId}`); });
+    maker.on('error', () => gradedAsked.delete(`${identity} ${gradeId}`));
+    maker.unref();
+  }
+}
 
 const refuse = message => { throw new Error(message); };
 
@@ -177,21 +216,40 @@ const heightOf = address => {
   }
   return heights.get(address);
 };
-export async function previewCopies(remote, names, ask = fetch) {
-  const copied = new Map(remote ?? []), scales = new Map();
-  await Promise.all([...new Set(names)].map(async name => {
-    const entry = remote?.get(name);
-    if (!entry?.url || !STREAMED.test(entry.url)) return;
-    const address = `${entry.url}?for=${PREVIEW_READER}`;
+export async function previewCopies(remote, names, ask = fetch, grades = []) {
+  const copied = new Map(remote ?? []), scales = new Map(), graded = new Map(), ungraded = [];
+  const servedAt = async (name, address) => {
     const served = (await ask(address, { method: 'HEAD' }).catch(() => null))?.headers?.get('x-files-served') ?? 'original';
     const [kind, identity] = served.split(' ');
-    if (!kind.startsWith('proxy-') || !/^1f:[0-9a-f]{64}$/.test(identity ?? '')) return;
-    const [copyHeight, originalHeight] = await Promise.all([heightOf(address), heightOf(entry.url)]);
-    if (!(copyHeight > 0 && originalHeight > 0)) return;
-    copied.set(name, { ...entry, url: address, identity });
-    scales.set(name, { scale: copyHeight / originalHeight, kind: kind.slice('proxy-'.length), identity });
-  }));
-  return { remote: copied, scales };
+    if (!kind.startsWith('proxy-') || !/^1f:[0-9a-f]{64}$/.test(identity ?? '')) return null;
+    const [copyHeight, originalHeight] = await Promise.all([heightOf(address), heightOf(remote.get(name).url)]);
+    return copyHeight > 0 && originalHeight > 0 ? { kind: kind.slice('proxy-'.length), identity, scale: copyHeight / originalHeight } : null;
+  };
+  const streamed = name => { const entry = remote?.get(name); return entry?.url && STREAMED.test(entry.url) ? entry : null; };
+  await Promise.all([
+    ...[...new Set(names)].map(async name => {
+      const entry = streamed(name);
+      if (!entry) return;
+      const address = `${entry.url}?for=${PREVIEW_READER}`;
+      const copy = await servedAt(name, address);
+      if (!copy) return;
+      copied.set(name, { ...entry, url: address, identity: copy.identity });
+      scales.set(name, copy);
+    }),
+    // A clip's grade, put on its recording's copy once (graded copies): read under its own name `name@grade`, which no edit names.
+    ...[...new Map(grades.map(asked => [`${asked.name}\n${asked.grade}`, asked])).values()].map(async ({ name, grade }) => {
+      const entry = streamed(name);
+      if (!entry) return;
+      const address = `${entry.url}?for=${PREVIEW_READER}&grade=${grade}`;
+      const copy = await servedAt(name, address);
+      if (!copy?.kind.startsWith('graded-')) { ungraded.push({ name, grade }); return; }
+      const named = `${name}@${grade}`;
+      copied.set(named, { ...entry, url: address, identity: copy.identity });
+      scales.set(named, copy);
+      graded.set(`${name}\n${grade}`, named);
+    }),
+  ]);
+  return { remote: copied, scales, graded, ungraded };
 }
 /** The recordings a spine's pictures read: each clip's and each split cell's `source`. */
 export const pictureNames = edl => (edl.spine?.segments ?? []).flatMap(segment => [segment.source, ...(Array.isArray(segment.sources) ? segment.sources.map(cell => (typeof cell === 'string' ? cell : cell?.source)) : [])])
@@ -477,6 +535,25 @@ export function playableFragment(file, seconds = null) {
 const runFfmpeg = args => new Promise((done, fail) => execFile(FFMPEG, args, error => (error ? fail(error) : done())));
 
 /**
+ * Silence `seconds` long in the sound's own form (AAC, 48 kHz, two channels) as a playable fragment, made once per length in
+ * `cache`: a page shows a version's picture with it while the version's sound is still being made, and lays the sound over it
+ * when it arrives. Why (Dec 16 2026): opening a version nobody had played waited 24.1 s for its first picture, of which about 19 s
+ * was making its sound from four stems.
+ */
+export function quietSound(seconds, cache) {
+  const file = join(cache, `quiet-${seconds}s.m4a`);
+  return once(file, async () => {
+    if (!existsSync(file)) {
+      const part = `${file}.part.m4a`;
+      await runFfmpeg(['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-t', String(seconds),
+        '-c:a', 'aac', '-b:a', '96k', part]);
+      renameSync(part, file);
+    }
+    return playableFragment(file, seconds);
+  });
+}
+
+/**
  * The dry-run diff of an edit against the head it continues, read from files. A segment is "rendered again" when its key has
  * no file in `cache` (the parent's segments count as made too); without a cache the parent's segments are taken as made.
  */
@@ -508,10 +585,14 @@ export async function preparePreview({ editFile, cache, out = null, root, remote
   if (!(edl.spine?.segments ?? []).length) refuse('The edit has no spine segments to preview.');
   mkdirSync(cache, { recursive: true });
   const started = Date.now();
-  // The pictures read the recordings' smaller copies where the stream keeps them; the sound always reads the recordings.
-  const copies = await previewCopies(remote, pictureNames(edl));
+  // The pictures read the recordings' smaller copies where the stream keeps them, and a clip whose recording has a copy with the
+  // clip's own grade on it reads that one and renders no grade (graded copies, asked for once when missing); the sound always
+  // reads the recordings.
+  const grades = edl.spine.segments.map(segment => ({ name: segment.source, grade: gradeIdOf(segment, resolveFile) })).filter(asked => asked.grade);
+  const copies = await previewCopies(remote, pictureNames(edl), fetch, grades);
+  askGradedCopies(copies.ungraded.filter(asked => copies.scales.has(asked.name)), edl, remote, resolveFile, cache);
   const pictures = pathResolver(editFile, root, copies.remote);
-  const pictured = onCopies(edl, copies.scales);
+  const pictured = onCopies(onGraded(edl, copies.graded, segment => gradeIdOf(segment, resolveFile)), copies.scales);
   const segments = pictured.spine.segments;
   const copiedAt = Date.now();
   const keyed = segmentKeys(pictured, pictures);
@@ -542,6 +623,27 @@ export async function preparePreview({ editFile, cache, out = null, root, remote
       return item.file;
     });
   };
+  // The SLICE_SECONDS of segment `index` from its frame `at`, made now and kept under its own key (a clip that can not be shown in
+  // parts has none: sliceOf): {file (a promise), frame (the segment frame it starts at), frames}. Null when there is none, or when the whole
+  // segment is kept already and is the faster answer.
+  const sliceFrames = Math.round(SLICE_SECONDS * fps);
+  const slices = segments.map(item => sliceOf(item, 0, sliceFrames, fps) !== null);
+  const slice = (index, at) => {
+    const item = state[index];
+    if (item.reused || existsSync(item.file)) return null;
+    const part = sliceOf(segments[index], at, sliceFrames, fps);
+    if (!part) return null;
+    const [{ key }] = segmentKeys({ ...pictured, spine: { ...pictured.spine, segments: [part] } }, pictures);
+    const file = join(cache, cacheFileOf(key));
+    return {
+      frame: Math.round((part.in - segments[index].in) * fps),
+      frames: part.frames,
+      file: once(file, async () => {
+        if (!existsSync(file)) await renderSpine(pictured, [part], file, root, pictures);
+        return file;
+      }),
+    };
+  };
   let finished = null;
   const finish = () => (finished ??= (async () => {
     const began = Date.now();
@@ -555,13 +657,16 @@ export async function preparePreview({ editFile, cache, out = null, root, remote
   })());
   return {
     seconds,
-    pieces: state.map(({ id, key, start: at, seconds: length }) => ({ id, key, start: at, seconds: length })),
+    // Each piece's key, start and length; `slices` when the page may ask for it from a frame first (slice).
+    pieces: state.map(({ id, key, start: at, seconds: length }, index) => ({ id, key, start: at, seconds: length, slices: slices[index] })),
+    fps,
     sound: sound ? { key: sound.key, file: sound.file } : null,
-    // Which recordings the pictures read as copies: name -> {kind, identity, scale}.
+    // Which recordings the pictures read as copies: name (or name@grade for a graded copy) -> {kind, identity, scale}.
     copies: Object.fromEntries(copies.scales),
     // The files a page plays this version from, made or not yet: kept by the cache budget while a page holds the version.
     used: [...state.flatMap(item => [item.file, fragmentOf(item.file)]), ...(sound ? [sound.file, fragmentOf(sound.file, seconds)] : [])],
     segment,
+    slice,
     soundFile: async () => { await sound.make(); return sound.file; },
     finish,
   };
