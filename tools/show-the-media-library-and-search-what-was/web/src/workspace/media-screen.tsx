@@ -51,7 +51,8 @@ import type { SearchAnswer } from '../../../../find-anything-from-one-box/show/w
 import { setAsideActions } from '../../../../recently-deleted-and-storage/set-aside';
 import { editedFact, factFields, findFactField, personFieldKinds } from '../../../../browse-and-upload-my-files/web/src/workspace/file-facts.mjs';
 import { addPersonField, personFields, readFactsFromFiles, setFacts } from '../../../../browse-and-upload-my-files/web/src/workspace/file-facts-store';
-import { copyPublicLink } from '../../../../open-the-sharing-sheet-for-a-record-preview-the-copy/web/src/workspace/sharing-sheet';
+import { copyPublicLink, openShareVia, shareAction } from '../../../../open-the-sharing-sheet-for-a-record-preview-the-copy/web/src/workspace/sharing-sheet';
+import { clipOf, editable, editTab, previewOf } from './media-clips.mjs';
 import { addSelectedToTrayAction } from '../../../../send-to-a-place/web/src/workspace/tray';
 import { observedMediaKind, observedMediaType } from '../../../../recently-deleted-and-storage/file-type.mjs';
 
@@ -145,10 +146,16 @@ export function mountMediaScreen(element: HTMLElement, _props: { surfaceInput?: 
   // ----- the rows and the moments -----
   // A file's picture: the owner's thumbnail once it is in hand (requestPicture), else the picture its kind shows
   // (file-previews.json). A moment shows the frame at its second once the recording's bytes are in hand.
+  // The pictures of one read arrive together, so the list is drawn once for them, never once per picture.
+  let pictureRedraw = 0;
   const requestPicture = (identity: string) => {
     if (pictureAsked.has(identity)) return;
     pictureAsked.add(identity);
-    void pictureOf(identity).then(picture => { pictures.set(identity, picture); if (!disposed) void drawList(); });
+    void pictureOf(identity).then(picture => {
+      pictures.set(identity, picture);
+      if (disposed || pictureRedraw) return;
+      pictureRedraw = requestAnimationFrame(() => { pictureRedraw = 0; if (!disposed) void drawList(); });
+    });
   };
   const pictureFor = (item: Row | Moment) => {
     const tile = previewFor(item.media_kind ?? familyOf(item.name, item.media_type));
@@ -210,11 +217,20 @@ export function mountMediaScreen(element: HTMLElement, _props: { surfaceInput?: 
     { id: 'why', label: 'Found by', icon: 'Search', kind: 'tag', groupable: true, width: 160, read: (moment: Moment) => moment.lanes.map(place => found?.places.find(item => item.id === place)?.label ?? place) },
   ];
 
+  // Hovering shows the kept picture at once (a video's frame, a sound's waveform, a page) and plays the recording once its
+  // bytes are in hand; dragging the preview out opens the recording's own tab at its second.
   const recordPreview = (item: Row | Moment) => {
-    if (!canPlay(item.identity)) return null;
+    const playable = canPlay(item.identity);
+    const url = playable ? playing.get(item.identity) : undefined;
+    if (playable && !url) requestPlayable(item);
+    return previewOf(item, { picture: pictures.get(item.identity) ?? null, url: url ?? null, type: typeOf(item), open: fileTab(item, 'start' in item ? item.start : 0) });
+  };
+  // A recording's bytes, read once and kept for the page's life (media-playback.ts), for the editor.
+  const bytesOf = (item: Row | Moment) => {
     const url = playing.get(item.identity);
-    if (!url) { requestPlayable(item); return null; }
-    return { url, type: typeOf(item), label: item.title ?? item.name };
+    if (url) return Promise.resolve(url);
+    playAsked.add(item.identity);
+    return playableUrl(item.identity, typeOf(item)).then(made => { playing.set(item.identity, made); return made; });
   };
   const drawList = () => {
     if (!library?.rows) return;
@@ -232,8 +248,19 @@ export function mountMediaScreen(element: HTMLElement, _props: { surfaceInput?: 
     const byId = new Map<string, Row | Moment>([...rows.map(row => [row.identity, row] as const), ...moments.map(moment => [moment.id, moment] as const)]);
     for (const item of [...rows, ...moments]) requestPicture(item.identity);
     const shareRecord = (item: Row | Moment) => item.file ? `file:${item.file}` : null;
+    const share = shareAction((id: string) => byId.get(id), shareRecord, (item: Row | Moment) => item.title ?? item.name);
     const addToTray = addSelectedToTrayAction(list, (id: string) => byId.get(id), shareRecord, (item: Row | Moment) => item.title ?? item.name);
     const openItem = (id: string) => { const item = byId.get(id); if (!item) return; playInPlace(item, 'start' in item ? item.start : 0); };
+    // Into a new edit: only what plays here and whose end is known, each clip from its own bytes (media-clips.mjs).
+    const canEdit = (item: Row | Moment) => canPlay(item.identity) && editable(item);
+    const editItems = async (ids: string[]) => {
+      const items = ids.map(id => byId.get(id)).filter((item): item is Row | Moment => Boolean(item && canEdit(item)));
+      if (!items.length) return;
+      try {
+        const clips = (await Promise.all(items.map(async item => clipOf(item, await bytesOf(item))))).filter(Boolean);
+        if (!clips.length || !open(editTab(items, clips))) notify('The editor could not open', { kind: 'error' });
+      } catch (error) { notify('The editor could not open', { kind: 'error', detail: errorWords(error) }); }
+    };
     const copyTranscripts = async (ids: string[]) => {
       try {
         const items = ids.map(id => byId.get(id)).filter((item): item is Row | Moment => Boolean(item));
@@ -311,14 +338,19 @@ export function mountMediaScreen(element: HTMLElement, _props: { surfaceInput?: 
       previewFields: [{ id: 'content', label: 'Content', kind: 'media', read: recordPreview }],
       rowActions: [
         { id: 'play', label: 'Play', icon: 'Play', lead: true, appliesTo: (item: Row | Moment) => canPlay(item.identity), run: (ids: string[]) => ids.forEach(openItem) },
+        { id: 'edit', label: 'Put in a new edit', icon: 'Scissors', appliesTo: canEdit, run: (ids: string[]) => void editItems(ids) },
         { id: 'copy-transcripts', label: 'Copy transcript', icon: 'Copy', appliesTo: (item: Row | Moment) => 'words' in item && Number(item.words) > 0, run: (ids: string[]) => void copyTranscripts(ids) },
         { id: 'copy-public-link', label: noteList.public_link.label, icon: 'Link', appliesTo: (item: Row | Moment) => !('start' in item) && Boolean(item.file), run: (ids: string[]) => ids.forEach(id => { const item = byId.get(id); if (item?.file) void copyPublicLink(`file:${item.file}`, noteList.public_link); }) },
+        { id: 'send-webhook', label: noteList.webhook.label, icon: 'Webhook', appliesTo: (item: Row | Moment) => !('start' in item) && Boolean(item.file), run: (ids: string[]) => { const item = byId.get(ids[0]); if (item?.file) openShareVia(`file:${item.file}`, item.title ?? item.name, { first: noteList.webhook.destination }); } },
         { id: 'download-pdf', label: noteList.pdf.label, icon: 'FileDown', appliesTo: (item: Row | Moment) => 'words' in item && Number(item.words) > 0, run: (ids: string[]) => ids.forEach(id => { const item = byId.get(id); if (item) void downloadTranscriptPdf(item.identity, item.title ?? item.name); }) },
         { id: 'show-files', label: 'Show in Files', icon: 'FolderSearch', appliesTo: (item: Row | Moment) => 'path' in item && Boolean(item.path), run: showFiles },
         ...takeAway,
       ],
       bulkActions: [
+        share,
         addToTray,
+        { id: 'edit', label: 'Edit these', icon: 'Scissors', appliesTo: canEdit, run: (ids: string[]) => void editItems(ids) },
+        { id: 'edit-each', label: 'One edit per recording', icon: 'CopyPlus', appliesTo: canEdit, run: (ids: string[]) => ids.forEach(id => void editItems([id])) },
         { id: 'play', label: 'Open selected', icon: 'Play', appliesTo: (item: Row | Moment) => canPlay(item.identity), run: (ids: string[]) => ids.forEach(openItem) },
         { id: 'copy-transcripts', label: 'Copy transcripts', icon: 'Copy', appliesTo: (item: Row | Moment) => 'words' in item && Number(item.words) > 0, run: (ids: string[]) => void copyTranscripts(ids) },
         { id: 'show-files', label: 'Show in Files', icon: 'FolderSearch', appliesTo: (item: Row | Moment) => 'path' in item && Boolean(item.path), run: showFiles },
@@ -407,6 +439,7 @@ export function mountMediaScreen(element: HTMLElement, _props: { surfaceInput?: 
     stopReading();
     hidePlayer();
     if (redrawSoon) clearTimeout(redrawSoon);
+    if (pictureRedraw) cancelAnimationFrame(pictureRedraw);
     document.removeEventListener('visibilitychange', onVisible);
     releaseNode(askBar);
     screen.dispose();
