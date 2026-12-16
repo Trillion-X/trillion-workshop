@@ -32,6 +32,7 @@ import { readFileSync } from 'node:fs';
 import { conditionHolds, statesByKey, transitionsFrom } from '../move-records-through-declared-states/do-work/move-records-through-declared-states.mjs';
 import { makeHashCodeHexFromJson } from '../content-identity/read-data/identity.mjs';
 import { makeJudge, ruleApplies, TEST_NAMES, valuesAt } from '../judge-words/do-work/judge-words.mjs';
+import { schemaProblems } from '../workflows/read-data/answer-schema.mjs';
 
 
 const RULES = JSON.parse(readFileSync(new URL('./task-moves.json', import.meta.url), 'utf8'));
@@ -85,6 +86,33 @@ function recordId(value, name, rules) {
   return value;
 }
 
+// A task a workflow's waiting step became (workflow:give-a-waiting-step-to-its-answerer) carries its step's own `asks`,
+// whose `submit` is the JSON schema a right answer fits. Its finish is checked against that shape: the answer is the
+// task's result, read as JSON, and no saved acceptance is asked of it, since the step already says what a right answer
+// is and workflow:answer-a-finished-step-back hands that result to the run. Why (Dec 14 2026): the 6:00 AM step of
+// workflow:start-the-row-change-capture-on-elestio that holds the watcher's login could not be finished on
+// Dec 12, 13 or 14 ("finish needs check", then "no saved acceptance"), so each day's run stayed paused at it. Dec 16
+// 2026: 1,256 step tasks for anyone waited in To do, and an AI that took a button press handed to it
+// (workflow:hand-to-an-agent) could not finish it either.
+const STEP_SOURCES = ['workflow-step-answered', 'wf-step-answered'];
+
+/** The submit schema a step task's answer must fit, or null for any other task. */
+export function stepSubmit(task) {
+  const told = task?.told_as ?? task?.details?.told_as;
+  const submit = (task?.asks ?? task?.details?.asks)?.submit;
+  return STEP_SOURCES.includes(told?.source) && submit && typeof submit === 'object' && !Array.isArray(submit) ? submit : null;
+}
+
+/** A step task's check: its result read as JSON and judged against its step's submit shape; a misfit is refused. */
+export function stepAnswerCheck(task, submit, input, now) {
+  let answer;
+  try { answer = JSON.parse(input.result); } catch { throw new Error('A step task finishes with its answer as JSON in result.'); }
+  const problems = schemaProblems(submit, answer);
+  if (problems.length) throw new Error(`The answer does not fit its step's submit shape: ${problems.map(one => `${one.path} ${one.why}`).join('; ')}`);
+  return { kind: 'step-submit', step: task.step ?? task.details?.step ?? null, checked_at: now.toISOString(),
+    answer_identity: makeHashCodeHexFromJson(answer), submit_identity: makeHashCodeHexFromJson(submit), taken_at: task.taken_at };
+}
+
 function taskId(value, rules, store) {
   // A native waiting-step id embeds the complete engine event identity, not a user-created task key.
   // Keep the ordinary bound; accept the longer id only when the handed-in task's own envelope names it exactly.
@@ -93,7 +121,7 @@ function taskId(value, rules, store) {
     words(value, 'id', rules.limits.workflow_step_id_chars);
     const task = store.find(rules.task_kind, value);
     const told = task?.told_as ?? task?.details?.told_as;
-    if (['workflow-step-answered', 'wf-step-answered'].includes(told?.source) &&
+    if (STEP_SOURCES.includes(told?.source) &&
         typeof told.event_id === 'string' && told.event_id === value.slice(prefix.length) &&
         !/[\x00-\x1f\x7f]/.test(told.event_id)) return value;
   }
@@ -238,8 +266,14 @@ export function moveFor(task, action, as, now, rules = RULED, actingFor = null, 
 export function movedTask(task, edge, as, input, now, rules = RULED) {
   if (edge.needs_any && !edge.needs_any.some(field => Object.hasOwn(input, field))) throw new Error(`"${edge.action}" needs one of ${edge.needs_any.join(', ')}.`);
   const next = { ...task };
+  const submit = edge.action === 'finish' ? stepSubmit(task) : null;
   for (const field of edge.clear ?? []) delete next[field];
   for (const [field, source] of Object.entries(edge.set ?? {})) {
+    if (submit && source.format === 'check') {
+      words(input.result, 'result', rules.limits.result_chars);
+      next[field] = stepAnswerCheck(task, submit, input, now);
+      continue;
+    }
     const given = source.field === undefined ? undefined : input[source.field];
     if (given === undefined || (given === null && !source.nullable)) {
       if (source.required) throw new Error(`"${edge.action}" needs ${source.field}.`);
@@ -430,7 +464,7 @@ async function moveRead(store, id, before, action, as, input, now, run, rules) {
   const after = edge ? movedTask(before, edge, as, input, now, rules) : null;
   if (action === 'edit' && after.acceptance) acceptanceOf(after.acceptance, after, rules);
   if (after && edge?.set?.acceptance && input.acceptance != null) await acceptancePathsResolve(store, after.acceptance);
-  const checked = action === 'finish' ? await checkedConsumer(store, before, input, now, rules) : null;
+  const checked = action === 'finish' && !stepSubmit(before) ? await checkedConsumer(store, before, input, now, rules) : null;
   if (checked) after.check = checked;
   if (input.continuation) named(store, [input.continuation.owner], 'continuation.owner');
   if (edge?.set?.assignees && Array.isArray(input.assignees)) named(store, input.assignees, 'assignees');
