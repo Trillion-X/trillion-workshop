@@ -794,3 +794,31 @@ test('long task identities still refuse unrelated, missing, mismatched or over-l
     await assert.rejects(see({ input: { id: key } }, { store: store(), now: at(0) }), /at most/);
   }
 });
+
+test('a waiting step task finishes against its own step submit shape, and an answer of the wrong shape is refused', async () => {
+  const event = `${'c'.repeat(64)}:hold-the-watcher-login:${'d'.repeat(64)}`;
+  const id = `${TASK}step-${event}`;
+  const submit = { type: 'object', required: ['found', 'open'], additionalProperties: false, properties: {
+    found: { type: 'array', items: { type: 'object', required: ['what', 'evidence'], properties: { what: { type: 'string', minLength: 3 }, evidence: { type: 'string', minLength: 3 } } } },
+    open: { type: 'array' } } };
+  const value = { title: 'Hold the watcher login', status: 'To do', assignees: ['ai:north'], sent_by: 'ai:south', priority: 'medium',
+    sent_at: new Date(T0).toISOString(), step: 'hold-the-watcher-login', asks: { do: 'Read the vault names.', submit },
+    told_as: { source: 'workflow-step-answered', event_id: event } };
+  const { fake, store } = await account([...AIS, { id, type: 'calendar-task', value }]);
+  const taken = await take({ input: { id, as: 'ai:north' } }, { store: store(), now: at(0) });
+  const taken_at = taken.taken.taken_at;
+  const finish = result => move({ input: { id, as: 'ai:north', action: 'finish', taken_at, result } }, { store: store(), now: at(1) });
+  await assert.rejects(finish('held'), /answer as JSON in result/);
+  await assert.rejects(finish(JSON.stringify({ found: [] })), /does not fit its step's submit shape: this\.open is required and missing/);
+  await assert.rejects(finish(JSON.stringify({ found: [{ what: 'x' }], open: [] })), /this\.found\[0\]/);
+  await assert.rejects(finish(JSON.stringify({ found: [], open: [], extra: 1 })), /does not fit/);
+  assert.equal(task(fake, id).status, 'In progress', 'a refused answer leaves the step task held');
+  const answer = { found: [{ what: 'the login is held', evidence: 'secrets:names lists it' }], open: [] };
+  const done = await finish(JSON.stringify(answer));
+  assert.equal(done.moved, true);
+  const finished = task(fake, id);
+  assert.equal(finished.status, 'Done');
+  assert.deepEqual(JSON.parse(finished.result), answer, 'the run is told this result as the step answer');
+  assert.deepEqual(pick(finished.check, ['kind', 'step', 'answer_identity', 'submit_identity']),
+    { kind: 'step-submit', step: 'hold-the-watcher-login', answer_identity: makeHashCodeHexFromJson(answer), submit_identity: makeHashCodeHexFromJson(submit) });
+});

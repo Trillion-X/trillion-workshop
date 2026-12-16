@@ -2490,6 +2490,7 @@
   {
    "package": "workflows",
    "paths": [
+    "read-data/answer-schema.mjs",
     "read-data/host-actions.mjs",
     "read-data/large-file.json",
     "read-data/whole-file.mjs"
@@ -2681,6 +2682,13 @@
     "web/src/card-sections.mjs"
    ],
    "at": "/opt/what-is-waiting-on-me"
+  },
+  {
+   "package": "workflows",
+   "paths": [
+    "read-data/answer-schema.mjs"
+   ],
+   "at": "/opt/workflows"
   }
  ],
  "tool:answer-the-pursuits-page": [
@@ -7573,6 +7581,7 @@
   {
    "package": "workflows",
    "paths": [
+    "read-data/answer-schema.mjs",
     "read-data/large-file.json"
    ],
    "at": "/opt/workflows"
@@ -8051,6 +8060,13 @@
     "web/src/card-sections.mjs"
    ],
    "at": "/opt/what-is-waiting-on-me"
+  },
+  {
+   "package": "workflows",
+   "paths": [
+    "read-data/answer-schema.mjs"
+   ],
+   "at": "/opt/workflows"
   }
  ],
  "tool:check-a-booking-is-ready": [
@@ -22189,6 +22205,7 @@
   {
    "package": "workflows",
    "paths": [
+    "read-data/answer-schema.mjs",
     "read-data/large-file.json"
    ],
    "at": "/opt/workflows"
@@ -23765,6 +23782,7 @@
   {
    "package": "workflows",
    "paths": [
+    "read-data/answer-schema.mjs",
     "read-data/large-file.json"
    ],
    "at": "/opt/workflows"
@@ -65682,6 +65700,7 @@
   {
    "package": "workflows",
    "paths": [
+    "read-data/answer-schema.mjs",
     "read-data/large-file.json"
    ],
    "at": "/opt/workflows"
@@ -65880,6 +65899,13 @@
     "web/src/card-sections.mjs"
    ],
    "at": "/opt/what-is-waiting-on-me"
+  },
+  {
+   "package": "workflows",
+   "paths": [
+    "read-data/answer-schema.mjs"
+   ],
+   "at": "/opt/workflows"
   }
  ],
  "tool:see-what-is-left-to-set-up": [
@@ -66494,6 +66520,7 @@
   {
    "package": "workflows",
    "paths": [
+    "read-data/answer-schema.mjs",
     "read-data/large-file.json"
    ],
    "at": "/opt/workflows"
@@ -73719,6 +73746,7 @@
   {
    "package": "workflows",
    "paths": [
+    "read-data/answer-schema.mjs",
     "read-data/large-file.json"
    ],
    "at": "/opt/workflows"
@@ -73889,6 +73917,13 @@
     "task-moves.mjs"
    ],
    "at": "/opt/plan-tasks-and-todo-lists"
+  },
+  {
+   "package": "workflows",
+   "paths": [
+    "read-data/answer-schema.mjs"
+   ],
+   "at": "/opt/workflows"
   },
   {
    "packages": [
