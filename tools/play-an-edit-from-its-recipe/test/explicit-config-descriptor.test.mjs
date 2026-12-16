@@ -101,8 +101,11 @@ test('an issuer change preserves the exact subjects, rejects unrelated identitie
     const both = await check([a,b]);
     assert.equal((await both(token(first))).subject, 'one');
     assert.equal((await both(token(second))).subject, 'two');
-    for (const wrong of [{ ...first, sub: 'other' }, { ...first, sub: 'two' }, { ...second, sub: 'one' },
-      { ...first, aud: b.audience }, { ...first, exp: 1 }, { ...second, iss: 'https://other.example' }]) {
+    // A pass an issuer verifies for a subject it does not grant is signed in and refused (403); one no issuer verifies is not signed in.
+    for (const ungranted of [{ ...first, sub: 'other' }, { ...first, sub: 'two' }, { ...second, sub: 'one' }]) {
+      assert.equal((await both(token(ungranted))).granted, false);
+    }
+    for (const wrong of [{ ...first, aud: b.audience }, { ...first, exp: 1 }, { ...second, iss: 'https://other.example' }]) {
       assert.equal(await both(token(wrong)), null);
     }
     assert.equal(await (await check([b]))(token(first)), null);

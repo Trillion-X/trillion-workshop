@@ -29,16 +29,28 @@ export async function readSurfaceAccess(surfaces: (Record<string, unknown> | und
     if (!sources.has(path)) sources.set(path, new Set());
     sources.get(path)!.add(ref);
   }
+  // A source that answers 403 is signed in and refuses this person: its refs are kept in `refused` with the source's own
+  // plain words, so an address naming one of its screens says so instead of drawing nothing.
+  const refused: Refused[] = [];
   const access = await Promise.all([...sources].map(async ([path, allowed]) => {
     const response = await read(path, {mode:'same-origin', cache:'no-store', redirect:'error', signal:AbortSignal.timeout(8000)});
-    if ([401,403,404].includes(response.status)) return [];
+    if (response.status === 403) {
+      const said = await response.json().then((body: { error?: unknown }) => body?.error, () => null);
+      refused.push({refs:[...allowed], words: typeof said === 'string' && said.trim() && said.length <= REFUSAL_MOST ? said.trim() : null});
+      return [];
+    }
+    if ([401,404].includes(response.status)) return [];
     if (!response.ok) throw Error('Screen access could not load.');
     const answer = await response.json();
     if (!Array.isArray(answer?.access_refs)) throw Error('Invalid screen access response.');
     return answer.access_refs.filter((ref: unknown) => typeof ref === 'string' && allowed.has(ref)) as string[];
   }));
-  return {access_refs:[...new Set(access.flat())]};
+  return {access_refs:[...new Set(access.flat())], refused};
 }
+
+/** A source's refusal of this person: the refs it declares and its own words (null when it gave none a person can read). */
+export type Refused = { refs: string[]; words: string | null };
+const REFUSAL_MOST = 200;
 
 let access: readonly string[] | undefined;
 let excluded = new Set<string>();

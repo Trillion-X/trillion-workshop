@@ -168,6 +168,9 @@ export function feedbackRow(asked, { person, at = new Date(), host = '', clientA
 // again when a pass names a key not yet read (at most once a minute). With `admit` (email addresses), a sign-in anyone may join
 // admits only those people: the pass must name one of them as its email and say that address is proven (Better Auth's
 // `emailVerified`, or OIDC's `email_verified`), so an account made with someone's address but never proven is refused.
+// A pass that is not valid answers null (not signed in: 401). A valid pass of a person the player does not admit answers that
+// person with `granted: false` (signed in, not shared with them: 403), so a signed-in account is never told to sign in.
+export const NOT_SHARED = 'This piece is not shared with you.';
 const fromBase64Url = text => Buffer.from(text.replace(/-/g, '+').replace(/_/g, '/'), 'base64');
 export function passChecker({ keys, issuer = null, audience = null, admit = null, teamClaim = null }, readKeys = async url => (await fetch(url)).json(), now = () => Date.now()) {
   const admitted = admit === null ? null : new Set(admit.map(address => address.toLowerCase()));
@@ -195,10 +198,10 @@ export function passChecker({ keys, issuer = null, audience = null, admit = null
     if (payload.nbf !== undefined && (typeof payload.nbf !== 'number' || !Number.isFinite(payload.nbf) || payload.nbf * 1000 > now())) return null;
     if (issuer !== null && payload.iss !== issuer) return null;
     if (audience !== null && ![payload.aud].flat().includes(audience)) return null;
-    if (admitted !== null && !(typeof payload.email === 'string' && admitted.has(payload.email.toLowerCase())
-      && (payload.emailVerified === true || payload.email_verified === true))) return null;
     const person = typeof payload.email === 'string' && payload.email ? payload.email : payload.sub;
     if (typeof person !== 'string' || !person) return null;
+    if (admitted !== null && !(typeof payload.email === 'string' && admitted.has(payload.email.toLowerCase())
+      && (payload.emailVerified === true || payload.email_verified === true))) return { person, subject: payload.sub, granted: false };
     if (teamClaim === null) return { person, subject: payload.sub };
     // Only the verified pass supplies membership. An absent claim is a signed-in nonmember, never an implicit grant.
     const teams = payload[teamClaim] ?? [];
@@ -1272,6 +1275,8 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
     try {
       const signedIn = passCheck ? await passCheck(request.headers.authorization) : null;
       if (passCheck && !signedIn) { json(response, 401, { error: 'Sign in to see these videos.' }); return; }
+      // Signed in, but nothing here is shared with this person: a refusal, never a request to sign in again.
+      if (signedIn?.granted === false) { json(response, 403, { error: NOT_SHARED }); return; }
       if (clientAccess && (!Array.isArray(signedIn.teams) || !signedIn.teams.includes(clientAccess.team))) {
         json(response, 403, { error: 'This account cannot review this client\'s work.' }); return;
       }
@@ -1566,15 +1571,18 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         const verify = passChecker({ keys, issuer, audience });
         return async authorization => {
           const user = await verify(authorization);
-          return user && allowed.has(user.subject) ? user : null;
+          return user && (allowed.has(user.subject) ? user : { ...user, granted: false });
         };
       });
+      // The first issuer that grants the subject admits it; a pass some issuer verified but none grants is signed in and refused.
       checkGrants = async authorization => {
+        let refused = null;
         for (const check of checks) {
           const user = await check(authorization);
-          if (user) return user;
+          if (user && user.granted !== false) return user;
+          refused ??= user;
         }
-        return null;
+        return refused;
       };
     }
     const passKeys = args.get('pass-keys') ?? null;

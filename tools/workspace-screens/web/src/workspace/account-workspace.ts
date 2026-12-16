@@ -36,7 +36,7 @@ import { installScreenRunner } from '../../../../screens/web/src/workspace/scree
 import { screens } from './screen-mounts';
 import { offeredScreens, startScreenRecords, type ScreenRow } from '../../../../screens/web/src/workspace/offered-screens';
 import { mountWorkspace, newWorkspaceRoot, openSurface } from './mount-workspace';
-import { openRouted, routedRequests } from './routed-open.mjs';
+import { openRouted, refusalAtAddress, routedRequests } from './routed-open.mjs';
 import { readStartupRecords, showRecords } from '../../../../records-door/show/records';
 import { keepShowRules } from '../../../../decide-when-things-show/web/src/workspace/show-rules-live';
 import surfaces from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
@@ -45,7 +45,7 @@ import { onKeptAnswerReplaced } from '../../../../ui/show/request/kept-answers.t
 import { liftOpeningCover } from '../../../../ui/show/thread-cover/thread-cover.mjs';
 // The screens every tool offers, read when the page was built (scripts/build-workspace.mjs).
 import screensToolsOffer, { rows as rowsToolsOffer, modules } from 'offered-screen-rows';
-import { readOfferedAccess, setOfferedRows } from '../../../../screens/web/src/workspace/offered-rows';
+import { readOfferedAccess, setOfferedRows, type Refused } from '../../../../screens/web/src/workspace/offered-rows';
 
 type Listed = { tools: { id: string; label?: string; job?: string; screen?: Record<string, unknown> }[]; next?: string | null };
 const listPath = (after: string | null) => `/work/api/door/tools:list?input=${encodeURIComponent(JSON.stringify(after ? { after } : {}))}`;
@@ -85,7 +85,14 @@ const workspace = mountWorkspace(root, offered, { catalogComplete: false, awaiti
 const requests = () => routedRequests(offered, location.pathname, location.search);
 const unavailable = document.createElement('p');
 unavailable.setAttribute('role', 'status');
-unavailable.textContent = 'This screen isn’t available in this workspace.';
+const NOT_AVAILABLE = 'This screen isn’t available in this workspace.';
+const NOT_SHARED = 'This isn’t shared with you.';
+// What the address's screen says when the owner of its access refused this signed-in person (offered-rows.ts `refused`):
+// the owner's own words, at once, instead of a page that draws nothing (routed-open.mjs refusalAtAddress).
+let refusedHere: string | null = null;
+const refusalHere = (refused: Refused[] = []): string | null => refused.length
+  ? refusalAtAddress(refused, offeredScreens({ access_refs: refused.flatMap(one => one.refs) }, tools), location.pathname, location.search, NOT_SHARED)
+  : null;
 keepPersonNotifications();
 
 
@@ -101,7 +108,8 @@ const catalog = createScreenCatalog({
   initial: {},
   read: (path: string) => path === SCREEN_CATALOG_READS.viewer ? readOfferedAccess(rowsToolsOffer)
     : path === SCREEN_CATALOG_READS.pursuits ? readJson(path) : readPage(new URL(path, location.origin).searchParams.get('after')),
-  offer: ({ viewer: current, tools: rows, pursuits }: { viewer: typeof viewer; tools: ScreenRow[]; pursuits: Record<string, unknown>[] }) => {
+  offer: ({ viewer: current, tools: rows, pursuits }: { viewer: typeof viewer & { refused?: Refused[] }; tools: ScreenRow[]; pursuits: Record<string, unknown>[] }) => {
+    refusedHere = refusalHere(current.refused);
     if (viewer.access_refs !== current.access_refs) {
       viewer.access_refs = current.access_refs;
       setOfferedRows(rowsToolsOffer, modules, current.access_refs);
@@ -113,7 +121,8 @@ const catalog = createScreenCatalog({
     offered.splice(0, offered.length, ...rows);
     showRecords({ [surfaces.address_label]: [...offered] });
     workspace.reoffer(offered, { catalogComplete: catalogueComplete });
-    if (state.complete && awaitingAddress && !requests().length) root.prepend(unavailable);
+    const said = awaitingAddress && !requests().length ? refusedHere ?? (state.complete ? NOT_AVAILABLE : null) : null;
+    if (said) { unavailable.textContent = said; root.prepend(unavailable); }
     else unavailable.remove();
     if (state.complete || rows.length) liftCover();
   },

@@ -2,7 +2,22 @@
 // later still opens, and an address that names no screen opens nothing.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { openRouted, routedRequests } from '../web/src/workspace/routed-open.mjs';
+import { readFileSync } from 'node:fs';
+import { openRouted, refusalAtAddress, routedRequests } from '../web/src/workspace/routed-open.mjs';
+
+// Dec 16 2026: the proof account, signed in, opened Brian's review link and the page drew only the sidebar. The review
+// screen's access source refused it; the address now says that source's own words. Rows are the player's real offers.
+test('an address naming a screen its access source refused says the source words, and no other address does', () => {
+  const part = JSON.parse(readFileSync(new URL('../../play-an-edit-from-its-recipe/part.json', import.meta.url), 'utf8'));
+  const rows = part.offers.map(offer => ({ ...offer.screen.surface, id: offer.screen.surface.id }));
+  const refused = [{ refs: ['video.review', 'video.prompt'], words: 'This piece is not shared with you.' }];
+  const review = ['/', '?screen=review&piece=effortless-forehands-dec04-filmed-part-3'];
+  assert.equal(refusalAtAddress(refused, rows, ...review, 'fallback'), 'This piece is not shared with you.');
+  assert.equal(refusalAtAddress([{ ...refused[0], words: null }], rows, ...review, 'fallback'), 'fallback');
+  assert.equal(refusalAtAddress(refused, rows, '/', '?screen=media', 'fallback'), null);
+  assert.equal(refusalAtAddress([], rows, ...review, 'fallback'), null);
+  assert.equal(refusalAtAddress([{ refs: ['video.prompt'], words: 'x' }], rows, ...review, 'fallback'), null, 'another screen refused');
+});
 
 const offered = [
   { id: 'screen.record', route_paths: ['/record'] },

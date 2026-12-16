@@ -776,7 +776,7 @@ test('a comment is kept as one seed naming the front door\'s person, the piece, 
 
 test('behind a door on another computer every request needs a session pass the sign-in signed, and a comment names the pass\'s person', async () => {
   const { generateKeyPairSync, sign } = await import('node:crypto');
-  const { passChecker } = await import('../do-work/play-an-edit.mjs');
+  const { passChecker, NOT_SHARED } = await import('../do-work/play-an-edit.mjs');
   const pair = generateKeyPairSync('ed25519');
   const other = generateKeyPairSync('ed25519');
   const jwk = { ...pair.publicKey.export({ format: 'jwk' }), kid: 'k1' };
@@ -802,9 +802,12 @@ test('behind a door on another computer every request needs a session pass the s
   const owner = { ...good, email: 'owner@example.test' };
   assert.deepEqual(await only(pass({ ...owner, emailVerified: true })), { person: 'owner@example.test', subject: 'u1' });
   assert.deepEqual(await only(pass({ ...owner, email_verified: true })), { person: 'owner@example.test', subject: 'u1' });
-  assert.equal(await only(pass({ ...owner, emailVerified: false })), null, 'an address typed but never proven');
-  assert.equal(await only(pass(owner)), null);
-  assert.equal(await only(pass({ ...good, email: 'stranger@example.test', emailVerified: true })), null, 'a proven address not admitted');
+  // A valid pass of a person not admitted is signed in and refused (403), never told to sign in (401).
+  const refusedOwner = { person: 'owner@example.test', subject: 'u1', granted: false };
+  assert.deepEqual(await only(pass({ ...owner, emailVerified: false })), refusedOwner, 'an address typed but never proven');
+  assert.deepEqual(await only(pass(owner)), refusedOwner);
+  assert.deepEqual(await only(pass({ ...good, email: 'stranger@example.test', emailVerified: true })), { person: 'stranger@example.test', subject: 'u1', granted: false }, 'a proven address not admitted');
+  assert.equal(await only(pass({ ...owner, emailVerified: true, iss: 'https://elsewhere.test' })), null, 'a pass the keys do not admit is not signed in');
 
   const cache = mkdtempSync(join(tmpdir(), 'player-pass-'));
   const written = [];
@@ -830,6 +833,22 @@ test('behind a door on another computer every request needs a session pass the s
     assert.equal(JSON.parse(written[0][2]).sender, 'reviewer-one');
     assert.equal((await fetch(`${url}head`, { method: 'POST', headers: { ...signed, 'X-Forwarded-For': '203.0.113.9' }, body: '{}' })).status, 403);
   } finally { server.closeAllConnections(); server.close(); }
+
+  // A signed-in person the player does not admit (Dec 16 2026: the proof account on Brian's review link) is refused with
+  // 403 and the plain words, on the screen access read and every other address, and reads nothing; the admitted owner plays.
+  const admitting = await startPlayer({ database: 'd', piece: 'p', ref: 'main', cache, passCheck: only }, stand);
+  try {
+    const stranger = { Authorization: pass({ ...good, email: 'stranger@example.test', emailVerified: true }) };
+    for (const path of ['', 'access.json', 'home.json', 'versions.json']) {
+      const refused = await fetch(`${admitting.url}${path}`, { headers: stranger });
+      assert.equal(refused.status, 403, path);
+      assert.deepEqual(await refused.json(), { error: NOT_SHARED }, path);
+    }
+    assert.equal((await fetch(`${admitting.url}access.json`)).status, 401, 'no pass is still not signed in');
+    const ownerAccess = await fetch(`${admitting.url}access.json`, { headers: { Authorization: pass({ ...owner, emailVerified: true }) } });
+    assert.equal(ownerAccess.status, 200);
+    assert.ok((await ownerAccess.json()).access_refs.includes('video.review'));
+  } finally { admitting.server.closeAllConnections(); admitting.server.close(); }
 });
 
 test('where a version is in its making: each required check by its newest verdict, the runs that made and checked it, every version and every comment', async () => {
