@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -60,6 +60,25 @@ test('a piece is served as a fragment a MediaSource appends: the same frames, st
   assert.deepEqual(frames(fragment), frames(file));
   // Placed at its start with no shift, no picture is decoded before zero; a browser drops a group of pictures that is (Dec 15 2026).
   assert.deepEqual(firstSampleTimes(bytes), { version: 1, decoded: 0, shown: 0 });
+});
+
+test('a slice is kept as the fragment a page appends, made in one copy, and the rest of the version waits until it is made', { timeout: 120000 }, async () => {
+  const { folder, editFile, cache } = work();
+  const prepared = await preparePreview({ editFile, cache, root: folder });
+  const part = prepared.slice(1, 6);
+  // finish() is asked at once (a sound answered first, Dec 16 2026): it renders nothing until the slice the page waits on is made.
+  const finishing = prepared.finish();
+  const file = await part.file;
+  assert.ok(file.endsWith('.play.mp4'), 'the slice is its fragment');
+  const segments = readdirSync(cache).filter(name => name.endsWith('.mp4') && !name.endsWith('.play.mp4') && !name.startsWith('flat-'));
+  assert.deepEqual(segments, [], 'no segment was rendered beside the slice');
+  const bytes = readFileSync(file);
+  assert.ok(bytes.includes(Buffer.from('moof')), 'fragmented');
+  assert.deepEqual(firstSampleTimes(bytes), { version: 1, decoded: 0, shown: 0 });
+  assert.equal(probe(file, ['-count_packets', '-select_streams', 'v:0', '-show_entries', 'stream=nb_read_packets']).streams[0].nb_read_packets, '24', 'frames 6 to 29 of the clip');
+  const made = await finishing;
+  assert.deepEqual(made.rendered.map(item => item.id).sort(), ['p', 'q', 'r'], 'then every whole segment, the sliced one too');
+  assert.equal(prepared.slice(1, 6), null, 'once the whole piece is kept, it is the answer');
 });
 
 test('the page plays the piece under its position first, then the rest forward from it and then from the start', async () => {

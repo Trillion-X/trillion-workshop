@@ -375,7 +375,7 @@ function followHeads({ main, head, read, play, commit, availability, landed }) {
       const mine = ++generation;
       changing = true; availability();
       try {
-        const next = await read();
+        const next = event.plan?.head === event.head ? event.plan : await read();
         if (mine !== generation) return;
         // The old version keeps playing until the new one's piece under the play position is here; the position and play or
         // pause carried over are the ones at the moment the picture changes.
@@ -444,8 +444,13 @@ function appendTo(buffer, bytes, at) {
 }
 function versionPlayer({ main, pieceUrl, soundUrl }) {
   let current = null;
-  // The seconds the last first piece took to arrive, so the next one is asked for where the position will be (firstOf).
-  let lead = 1;
+  // How far ahead of the position the next first piece is asked for (firstOf): a slice is shown at once when it arrives anywhere
+  // in its first 2.75 s, so it is asked to start LEAD_MARGIN before the time the last one took: an answer up to that much sooner,
+  // or half a second later, still shows the moment it arrives. One that comes early waits for the position, one that comes late is
+  // shown from inside it. Why (Dec 16 2026): asked as far ahead as the last answer took (4.5 s, the first after a restart), a slice
+  // that came in 2.28 s waited 1.0 s more for the position, and at 1.25 s before it, still 0.87 s.
+  const LEAD_MARGIN = 2.25;
+  let lead = 0;
   return async function play(plan, now, swapping) {
     current?.abort();
     const control = new AbortController();
@@ -476,12 +481,17 @@ function versionPlayer({ main, pieceUrl, soundUrl }) {
     // already), the frame its answer starts at (X-Piece-Frame) and its frames (X-Piece-Frames), so the first picture waits for
     // those seconds only; the whole piece is laid over them when it arrives. An answer the position has already passed is asked
     // for again from the new position. Why (Dec 16 2026): asked from the position at the ask, a 3 s slice arriving 2.2 s later
-    // was passed before it was shown, and the picture waited for the whole piece.
+    // was passed before it was shown, and the picture waited for the whole piece. The piece asked for is the one the position will
+    // be in, and the frame leaves at least a second of it, so an ask never lands past a piece's end. Why (Dec 16 2026): after a 5 s
+    // answer the next ask fell past its piece's end, the server answered that piece's last frame, the page refused it as passed and
+    // asked again, and it asked about a thousand times a second without ever changing the picture.
     const fps = plan.fps ?? 30;
+    const ahead = () => now() + (main.paused ? 0 : lead);
     const firstOf = index => {
       if (!pieces[index].slices) return get(index).then(bytes => ({ bytes, from: pieces[index].start, to: pieces[index].start + pieces[index].seconds, whole: true }));
       const asked = performance.now();
-      const frame = Math.max(0, Math.floor((now() + (main.paused ? 0 : lead) - pieces[index].start) * fps));
+      const last = Math.max(0, Math.floor((pieces[index].seconds - 1) * fps));
+      const frame = Math.min(last, Math.max(0, Math.floor((ahead() - pieces[index].start) * fps)));
       return fetch(`${pieceUrl(plan.head, pieces[index].key)}&at=${frame}`, { signal: control.signal }).then(async response => {
         if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error ?? `The piece could not be read (${response.status}).`);
         const bytes = await response.arrayBuffer(), whole = response.headers.get('X-Piece-Slice') !== '1';
@@ -489,12 +499,12 @@ function versionPlayer({ main, pieceUrl, soundUrl }) {
           if (!fetched.has(index)) fetched.set(index, Promise.resolve(bytes));
           return { bytes, from: pieces[index].start, to: pieces[index].start + pieces[index].seconds, whole };
         }
-        lead = (performance.now() - asked) / 1000;
+        lead = Math.max(0, (performance.now() - asked) / 1000 - LEAD_MARGIN);
         const from = pieces[index].start + Number(response.headers.get('X-Piece-Frame') ?? 0) / fps;
         return { bytes, from, to: from + Number(response.headers.get('X-Piece-Frames') ?? 0) / fps, whole };
       });
     };
-    let index = indexAt(now()), first = null;
+    let index = indexAt(ahead()), first = null;
     for (;;) {
       first = firstOf(index);
       first.catch(() => {});
@@ -503,8 +513,10 @@ function versionPlayer({ main, pieceUrl, soundUrl }) {
       // An answer that starts ahead of the position is shown when the position reaches it; the old version plays until then.
       if (now() < answer.from) await new Promise(done => setTimeout(done, (answer.from - now()) * 1000));
       const time = now();
-      if (answer.whole ? indexAt(time) === index : time >= answer.from && (time < answer.to - 0.25 || main.paused)) break;
-      index = indexAt(time);
+      // The wait ends on a timer, and the position moves a frame at a time, so a position a little short of the answer's first frame
+      // has reached it (Dec 16 2026: a slice that came early was refused after waiting for it, 0.03 s short, and asked for again).
+      if (answer.whole ? indexAt(time) === index : time >= answer.from - 0.1 && (time < answer.to - 0.25 || main.paused)) break;
+      index = indexAt(ahead());
     }
     first = await first;
     swapping();
