@@ -1,0 +1,14 @@
+{
+  "steps": [
+    {
+      "id": "mac-release-command-failure-and-timeout-diagnostics",
+      "run": [
+        "node",
+        "--test",
+        "--test-reporter=tap",
+        "tools/build-xcode-artifacts/test/published-mac-release.test.mjs"
+      ],
+      "seconds": 120
+    }
+  ]
+}

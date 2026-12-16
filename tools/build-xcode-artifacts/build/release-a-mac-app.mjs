@@ -81,9 +81,26 @@ export function keepNativeInput(work, value) {
   keep(file, value);
   return '@' + physical(file);
 }
-async function command(program, args, options = {}) {
-  const done = await execute(program, args, { encoding: 'utf8', maxBuffer: MAX_OUTPUT, timeout: 60_000, ...options });
-  return done.stdout.trim();
+export async function command(program, args, options = {}) {
+  const effective = { encoding: 'utf8', maxBuffer: MAX_OUTPUT, timeout: 60_000, ...options };
+  const started = performance.now();
+  const pending = execute(program, args, effective);
+  try {
+    return (await pending).stdout.trim();
+  } catch (error) {
+    const output = value => {
+      const bytes = Buffer.from(value ?? '', effective.encoding);
+      return { bytes: bytes.length, tail: bytes.subarray(-DIAGNOSTIC_TAIL).toString('utf8'),
+        truncated: bytes.length > DIAGNOSTIC_TAIL };
+    };
+    const failure = {
+      program, args, pid: pending.child?.pid ?? null,
+      code: error.code ?? null, signal: error.signal ?? null, killed: error.killed ?? false,
+      timeout_ms: effective.timeout, elapsed_ms: Math.round(performance.now() - started),
+      stdout: output(error.stdout), stderr: output(error.stderr),
+    };
+    throw new Error('The release command failed: ' + JSON.stringify(failure), { cause: error });
+  }
 }
 async function git(at, ...args) { return command('/usr/bin/git', ['-C', at, ...args]); }
 
