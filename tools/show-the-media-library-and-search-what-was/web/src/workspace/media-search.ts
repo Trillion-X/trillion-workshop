@@ -43,14 +43,20 @@ select t.file, t.at_seconds, t.score, nm.name, f.media_type, (f.stored_at is not
 from top t join ns_file f on f.id = t.file left join names nm on nm.file = t.file
 order by t.score desc`;
 
-// The files whose kept transcript says the words, with the words around the first place they are said.
+// The files whose kept transcript says the words, with the words around the first place they are said. The words are
+// matched with ilike ($3: the words with \ % and _ escaped). Measured Dec 16 2026 3:12 AM CST over the 119 kept
+// transcripts: ilike answered "forehand" in 237 ms where strpos(lower(value)) took 2,208 ms, and on the signed-in page
+// the strpos read was cancelled by its statement timeout ("Some places could not be searched"). Each file's newest name
+// is one join over ns_name for all hits (ns_name has no index on `file`, so a lookup per hit read the table once per
+// hit: 4,447 ms for 7 hits).
 const SAID_SQL = `with hits as (
   select substring(r.scope from length('@account-files/results/') + 1) as file, r.value::jsonb->'value'->>'text' as text
-  from ns_record r where r.scope like '@account-files/results/%' and r.id = 'transcript' and strpos(lower(r.value), lower($1)) > 0 limit $2)
+  from ns_record r where r.scope like '@account-files/results/%' and r.id = 'transcript' and r.value ilike '%' || $3 || '%' limit $2),
+names as (select distinct on (n.file) n.file, n.name from ns_name n join hits h on h.file = n.file order by n.file, coalesce(n.modified_at_ms, 0) desc)
 select h.file, substring(h.text from greatest(strpos(lower(h.text), lower($1)) - 80, 1) for 200) as said, nm.name, f.media_type,
   (f.stored_at is not null) as stored, f.byte_length, (select max(v.at_seconds) from media_index_vectors v where v.identity = h.file) as duration
 from hits h join ns_file f on f.id = h.file
-left join lateral (select n.name from ns_name n where n.file = h.file order by coalesce(n.modified_at_ms, 0) desc limit 1) nm on true`;
+left join names nm on nm.file = h.file`;
 
 // The media files whose name holds the words (the kinds and exact types the library lists).
 const NAMED_SQL = `select distinct on (n.file) n.file, n.name, f.media_type, (f.stored_at is not null) as stored, f.byte_length,
@@ -97,7 +103,7 @@ async function pictureLane(question: string): Promise<SearchResult[]> {
 
 /** What is said: the files whose kept transcript holds the words. */
 async function saidLane(question: string): Promise<SearchResult[]> {
-  const hits = await sqlRows<Hit & { said: string | null }>(SAID_SQL, [question, owner.search.results]);
+  const hits = await sqlRows<Hit & { said: string | null }>(SAID_SQL, [question, owner.search.results, question.replace(/[\\%_]/g, held => `\\${held}`)]);
   return hits.map(hit => resultOf(hit, SAID, { at: 0, timed: false, said: hit.said?.trim() ?? null, score: 1 }));
 }
 
