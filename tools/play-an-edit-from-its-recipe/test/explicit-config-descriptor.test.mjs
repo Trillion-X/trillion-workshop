@@ -30,7 +30,7 @@ const token = payload => {
 };
 
 async function launch(input, serve = false) {
-  const output = [], started = [], checked = [], reads = [];
+  const output = [], started = [], checked = [], reads = [], handedReaders = [];
   let live = null;
   let exit = 0;
   class Exit extends Error {}
@@ -39,8 +39,9 @@ async function launch(input, serve = false) {
   try {
     await execute(process, resolve, fileURLToPath, readFileSync, existsSync, clientAccessFor,
       options => { checked.push(options); return passChecker(options, async () => ({ keys: [jwk] })); },
-      async options => {
+      async (options, ...rest) => {
         started.push(options);
+        handedReaders.push(rest.length);
         if (serve) {
           const version = `1f:${'a'.repeat(64)}`;
           const edit = JSON.stringify({ encode: { width: 1080, height: 1920, fps: '30/1' },
@@ -74,7 +75,7 @@ async function launch(input, serve = false) {
       // These launches are no workflow run's step: wf hands them no WF_RUN.
       () => runFolderOfThisStep({}));
   } catch (error) { if (!(error instanceof Exit)) throw error; }
-  return { output: output.map(JSON.parse), started, checked, reads, live, exit, async close() {
+  return { output: output.map(JSON.parse), started, checked, reads, handedReaders, live, exit, async close() {
     if (!live) return;
     live.server.closeAllConnections();
     await new Promise(resolve => live.server.close(resolve));
@@ -142,6 +143,19 @@ test('the published descriptor admits explicit progress and signed client option
     assert.ok(result.reads.some(read => read.database === 'workflow_owner'), 'the actual HTTP progress handler reads the explicit workflow owner');
     assert.ok(result.reads.some(read => read.database === 'comments_owner'), 'comments keep their separately declared owner');
   } finally { await result?.close(); rmSync(folder, { recursive: true, force: true }); }
+});
+
+test('a computer\'s face map is a start option, never the test readers, so a player started with --faces still listens for ref moves', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'player-faces-'));
+  try {
+    const map = join(folder, 'faces.json');
+    writeFileSync(map, JSON.stringify({ '/Library/Fonts/Fixture.ttf': map }));
+    const result = await launch({ piece: 'fixture-piece', database: 'client_a', cache: join(folder, 'cache'), faces: map });
+    assert.equal(result.exit, 0);
+    assert.deepEqual(result.started[0].faces, { '/Library/Fonts/Fixture.ttf': map });
+    // Any second argument means "a test's readers" to startPlayer and turns its row listener off (Dec 15 2026, review-player.service).
+    assert.deepEqual(result.handedReaders, [0]);
+  } finally { rmSync(folder, { recursive: true, force: true }); }
 });
 
 test('legacy inputs remain valid and neither progress ownership nor client membership is inferred from the comment database', async () => {

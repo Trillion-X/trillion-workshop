@@ -8,9 +8,9 @@
  * made are rendered, the join is stream copy, the sound is the final renderer's own. The picture and the sound are one file,
  * so one clock drives both and a seek moves both; captions and labels are drawn over it at the picture's time.
  *
- * Following the head: when a ref moves, the notice engine's row-changes waiter tells the engine, and a workflow whose
- * `fires_when` matches the piece's ref move calls this server's POST /head. The server prepares the new head and pushes it to
- * every open page over server-sent events; the page swaps to it, keeps its play position and names what landed. Nothing polls.
+ * Following the head: the owner's trigger records each ref move in row_changes and tells NOTIFY row_changes; this server keeps
+ * one LISTEN of its own (row-listener.mjs), reads which refs moved, prepares each new head an open page watches and pushes it to
+ * every such page over server-sent events; the page swaps to it, keeps its play position and names what landed. Nothing polls.
  *
  * NON-NEGOTIABLE INVARIANTS:
  * 1. No full video is exported: the only video bytes written are the changed segments (540p, kept by recipe key), the joined
@@ -999,7 +999,7 @@ export async function lookOfOwner(database, ask) {
   return `${lookVariablesCss(chosen.palette)}\n:root{color-scheme:${chosen.scheme}}\n${lookFontFacesCss(chosen.palette)}`;
 }
 
-export async function startPlayer({ database, piece, ref = 'main', cache, port = 0, budgetBytes = null, filesCaller, filesRun = null, feedbackDatabase = null, personHeader = null, passCheck = null, runsDatabase = null, clientAccess = null }, reads) {
+export async function startPlayer({ database, piece, ref = 'main', cache, port = 0, budgetBytes = null, filesCaller, filesRun = null, feedbackDatabase = null, personHeader = null, passCheck = null, runsDatabase = null, clientAccess = null, faces = null }, reads) {
   clientAccess = clientAccessFor(clientAccess, database);
   if (clientAccess && (typeof passCheck !== 'function' || personHeader !== null)) refuse('Client access requires the signed pass checker, without a person header.');
   if (clientAccess) await (reads?.readHead ?? readHead)({ database, piece, ref });
@@ -1018,7 +1018,7 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
     streams.set(label, opened);
     return opened.then(open => ({ address: open.address, stop() {}, shared: true }));
   };
-  const readers = { readHead, readSmall, readSmallFromStream, previewSegments, ...(reads ?? {}), startStream: streamOf };
+  const readers = { readHead, readSmall, readSmallFromStream, previewSegments, ...(reads ?? {}), faces, startStream: streamOf };
   // Heads load one at a time: a home view asks for every piece at once, and each load may render segments.
   let turn = Promise.resolve();
   const inTurn = work => { const run = turn.then(work); turn = run.catch(() => {}); return run; };
@@ -1122,7 +1122,9 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
   const first = await stateOf(piece, ref);
 
   // Hear each ref move as the owner's trigger records it (NOTIFY row_changes, payload the row's position), so an open page swaps
-  // within moments with no workflow hop and no polling. A real run listens by default; a test hands in `listen` and `ask`.
+  // within moments with no workflow hop and no polling. A real run listens by default; a test hands in `listen` and `ask`. The
+  // second argument holds only a test's readers: a computer's own settings (its face map) are options, because any value there
+  // means "a test" and turns the listener off (Dec 15 2026: the review service, started with --faces, never heard a ref move).
   const hearing = reads === undefined ? { listen: listenForRows, ask: askDatabase } : { listen: reads.listen, ask: reads.ask };
   const ask = hearing.ask ?? askDatabase;
   const exporters = new Map();
@@ -1523,7 +1525,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     if (faces !== null && (typeof faces !== 'object' || Array.isArray(faces) || Object.values(faces).some(file => typeof file !== 'string' || !existsSync(file)))) {
       refuse('--faces is a JSON file of {"<face a recipe names>": "<face file on this computer>"}, each drawn-instead file present.');
     }
-    const { url, state, server } = await startPlayer({ database, piece, ref, cache, port: Number(args.get('port') ?? 0), budgetBytes: budget === undefined ? null : Number(budget) * 1e6, filesCaller, filesRun: filesRun === undefined ? null : runReadLabel(resolve(filesRun)), feedbackDatabase, personHeader, passCheck, runsDatabase, clientAccess }, faces ? { faces } : undefined);
+    const { url, state, server } = await startPlayer({ database, piece, ref, cache, port: Number(args.get('port') ?? 0), budgetBytes: budget === undefined ? null : Number(budget) * 1e6, filesCaller, filesRun: filesRun === undefined ? null : runReadLabel(resolve(filesRun)), feedbackDatabase, personHeader, passCheck, runsDatabase, clientAccess, faces });
     if (ref === 'main' && cache.endsWith(`/${piece}/preview-cache`)) {
       const registration = join(cache, 'player.json');
       const pending = `${registration}.${process.pid}`;

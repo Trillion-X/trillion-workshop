@@ -100,11 +100,18 @@ if scenario == "reconnect":
     note(started=True, pid=os.getpid(), argv=sys.argv[4:])
 
 
-def readable(readers, writes, errors):
+def readable(readers, writes, errors, timeout=None):
+    note(wait_seconds=timeout)
     if scenario == "reconnect" and attempt > 0:
         time.sleep(60)  # The parent stops this actual child after its second LISTEN opens.
     return readers, writes, errors
 
+
+if scenario == "parent-gone":
+    asked = []
+    real_parent = os.getppid()
+    # The first read is the parent at start; every later read is the system, as after the parent was killed.
+    os.getppid = lambda: asked.append(1) or (real_parent if len(asked) == 1 else 1)
 
 select.select = readable
 database, channel = ("bad name", "row_changes") if scenario == "bad-database" else ("fixture_client", "row_changes")
