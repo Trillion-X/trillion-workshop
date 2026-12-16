@@ -2,7 +2,8 @@
 //
 // PURPOSE
 //   The road one button press takes to the person's AI and back, with no screen part in it, so a test runs it under plain
-//   node. A press is read against its job row here first (src/read-a-press.mjs), then handed as one run of the workflow
+//   node. A press is read against its job row here first (press-reading.mjs, with the rows of src/queued-work.json the
+//   caller hands in, since a page imports its rows once, in queue-job.ts), then handed as one run of the workflow
 //   owner-routes.json queue names (workflow:hand-a-button-press-to-my-ai, started through tool:workflow-run-start, kept in
 //   the database of the person's `tasks` place). That workflow reads the press again on the engine
 //   (tool:read-a-button-press) and hands its job to whichever of the person's AIs takes it first (workflow:hand-to-an-agent).
@@ -10,7 +11,7 @@
 //
 // NON-NEGOTIABLE INVARIANTS
 //   1. A press that its job row refuses, or that does not fit the one fact field a run start carries, never starts a run:
-//      it is refused in the rows' own words (read-a-press.mjs readPress, runInputOf).
+//      it is refused in the rows' own words (press-reading.mjs readPress, runInputOf).
 //   2. Every store, table and workflow is DATA: the person's owner-places record (role in queued-run.json) and
 //      owner-routes.json queue.workflow. Nothing here names an account or an AI.
 //   3. The answer is only what the person's AI handed back: its step task's result (its `show` cards' text, else its
@@ -22,8 +23,7 @@
 
 import { runWorkshopTool, type Ran } from '../../../send-requests-to-an-engine/show/workspace/workshop-tool-api.ts';
 import { ownerPlaceOf } from '../../../settings/web/src/workspace/owner-place.ts';
-import { readPress, runInputOf, largestPress } from '#tools/turn-a-button-press-like-ask-my-ai/src/read-a-press.mjs';
-import queued from '#tools/turn-a-button-press-like-ask-my-ai/src/queued-work.json' with { type: 'json' };
+import { readPress, runInputOf, largestPress } from './press-reading.mjs';
 import ownerRoutes from './owner-routes.json' with { type: 'json' };
 import askWords from './ask-my-ai.json' with { type: 'json' };
 import road from './queued-run.json' with { type: 'json' };
@@ -34,6 +34,8 @@ export type Runner = <T>(tool: string, input: Record<string, unknown>, requestKe
 export type Press = { job_id: string; context: Record<string, string>; press_key: string; steps?: unknown[] };
 /** A handed press: `asked_id` is its run's start event, `said` the work in the person's own words. */
 export type Handed = { asked_id: string; said: string };
+/** The job rows a press is read against (src/queued-work.json), handed in by the page that imports them (queue-job.ts). */
+export type Rows = { jobs: { id: string; context: string[]; context_max?: number }[]; context_max: number; press_key_max: number; words: Record<string, string> };
 
 type TasksPlace = { database: string; credential_name: string; table: string; caller: string };
 type TaskRow = { status: string; result: unknown; summary: string | null };
@@ -45,10 +47,10 @@ const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 const isObject = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 
 /** Whether a job row's button has a working road: the queue road is on and its largest press fits one run start. */
-export function canHand(jobId: string): boolean {
+export function canHand(jobId: string, rows: Rows): boolean {
   if (!ownerRoutes.queue.shown) return false;
-  const row = queued.jobs.find(item => item.id === jobId);
-  return Boolean(row) && largestPress(row) <= FIELD_BYTES;
+  const row = rows.jobs.find(item => item.id === jobId);
+  return Boolean(row) && largestPress(row, rows) <= FIELD_BYTES;
 }
 
 async function tasksPlace(run: Runner): Promise<TasksPlace> {
@@ -58,15 +60,15 @@ async function tasksPlace(run: Runner): Promise<TasksPlace> {
 }
 
 /** Hands one press to the person's AI: one run of the queue road's workflow. Resolves once the run has started. */
-export async function handPress(press: Press, run: Runner = runWorkshopTool as Runner): Promise<Handed> {
-  const read = readPress(press);
-  const input = runInputOf(read, press.press_key, FIELD_BYTES);
+export async function handPress(press: Press, rows: Rows, run: Runner = runWorkshopTool as Runner): Promise<Handed> {
+  const read = readPress(press, rows);
+  const input = runInputOf(read, press.press_key, FIELD_BYTES, rows);
   const place = await tasksPlace(run);
   const ran = await run<{ event_id?: string }>(road.start_tool, {
     workflow: ownerRoutes.queue.workflow, caller: place.caller, database: place.database, input: { [road.press_field]: input },
   });
   const eventId = ran.result?.event_id;
-  if (!eventId) throw new Error(ran.error || queued.words.not_started);
+  if (!eventId) throw new Error(ran.error || rows.words.not_started);
   return { asked_id: eventId, said: read.said };
 }
 
