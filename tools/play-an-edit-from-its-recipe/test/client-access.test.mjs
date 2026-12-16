@@ -109,6 +109,20 @@ test('every HTTP, media, feedback and event route refuses unsigned and other-cli
   } finally { await f.close(); }
 });
 
+// A screen whose access the player admits is still drawn in the sidebar only from a sidebar list its offer names
+// (reported 2:08 PM CST Dec 16 2026: "i dont see a review or teleprompter ... in the sidebar for my account").
+test('Review and Teleprompter each name a sidebar list that exists', () => {
+  const part = JSON.parse(readFileSync(new URL('../part.json', import.meta.url), 'utf8'));
+  const sidebar = JSON.parse(readFileSync(new URL('../../organize-the-sidebar/show/workspace/surfaces.json', import.meta.url), 'utf8'));
+  const lists = new Set(sidebar.sidebar_collections.map(list => list.id));
+  const surfaces = part.offers.map(offer => offer.screen?.surface).filter(Boolean);
+  for (const id of ['video.review', 'video.prompt']) {
+    const surface = surfaces.find(one => one.surface_id === id);
+    assert.ok(surface, `${id} is offered`);
+    assert.ok(lists.has(surface.sidebar_collection), `${id} sits in a sidebar list (${surface.sidebar_collection})`);
+  }
+});
+
 test('screen access reports the admitted program scope without reading content', async () => {
   for (const [scope, expected] of [[binding, ['video.review']], [null, ['video.review','video.prompt']]]) {
     const f = await fixture(scope);
