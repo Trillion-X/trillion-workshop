@@ -7,7 +7,7 @@ import {runWorkflow} from '../../write-a-job-done-in-several-steps-have/read-dat
 
 const read=p=>JSON.parse(fs.readFileSync(new URL(p,import.meta.url),'utf8'));
 const variants=['make-one-piece-checks','make-one-piece-checks-fix-once'].map(name=>{
-  const fixture=read(`./fixtures/${name}-before-measured-spans.json`),rule=read(`../corrections/${name}-preserves-measured-evidence-spans.json`);
+  const fixture=read(`./fixtures/${name}-observed-20261216.json`),rule=read(`../corrections/${name}-preserves-measured-evidence-spans.json`);
   const fix=name.endsWith('-fix-once'),before=fixture.definition,after=correctedDefinition(before,rule).definition;
   const writer=fix?'checks#reverdicts':'checks#verdicts',measure=fix?'checks#remeasure':'checks#measure',gather=fix?'checks#regather':'checks#gather',answer=fix?'checks#recheck':'checks#answer';
   return {name,fix,fixture,rule,before,after,writer,measure,gather,answer,original:before.steps.find(s=>s.id===writer),corrected:after.steps.find(s=>s.id===writer)};
@@ -44,11 +44,11 @@ for(const v of variants){
     assert.ok(from>0&&to>from);
     const evidenceAddition=" || coalesce((SELECT measured_spans.evidence FROM measured_spans WHERE measured_spans.fid=pick.fid AND measured_spans.check_id=pick.check_id),'{}'::jsonb)";
     assert.equal((sql.slice(0,from)+sql.slice(to)).replace(evidenceAddition,''),v.original.config.input.sql,'every original required-check, reviewer, maker, verdict and output expression is retained');
-    for(const id of [v.writer,v.measure,v.gather]){
+    for(const id of [v.writer,v.measure]){
       const changed=clone(v.before);changed.steps.find(s=>s.id===id).concurrent_fixture=true;const held=clone(changed);
       assert.throws(()=>correctedDefinition(changed,v.rule),/step_changed/);assert.deepEqual(changed,held);
     }
-    const concurrent=clone(v.before);concurrent.steps.find(s=>![v.writer,v.measure,v.gather].includes(s.id)).unrelated_fixture=true;
+    const concurrent=clone(v.before);concurrent.steps.find(s=>![v.writer,v.measure].includes(s.id)).unrelated_fixture=true;
     assert.ok(correctedDefinition(concurrent,v.rule).definition.steps.some(s=>s.unrelated_fixture===true));
   });
   test(`${v.name}: real engine binds direct tool and gather outputs in fixed trailing positions`,async()=>{
@@ -68,6 +68,7 @@ test.before(async()=>{
   await db.exec(`CREATE TABLE public.things(id text,kind text,facts jsonb);
     CREATE TABLE public.piece_gate_decisions(piece text,kind text,at timestamptz);
     CREATE TABLE public.piece_required_checks(kind text,check_id text,threshold jsonb,required boolean,since timestamptz);
+    CREATE TABLE public.piece_kinds(kind text,description text,is_a text);
     CREATE TABLE public.piece_check_verdicts(file_identity text,check_id text,passed boolean,reviewer text,maker text,reason text,evidence jsonb,run text,piece text);`);
 });
 test.after(async()=>{await db?.close();});
