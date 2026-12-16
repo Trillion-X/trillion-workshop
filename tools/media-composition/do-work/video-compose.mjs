@@ -226,7 +226,7 @@ const SCALE_FLAGS = enc.scaler ? `:flags=${enc.scaler}` : '';
 // cut was scaled four times over: 18 clip pieces of a 47.8 s short took 593 s of render, Dec 3 2026)
 const normOf = format => `fps=${FPS},scale=${W}:${H}${SCALE_FLAGS},setsar=1,format=${format}`;
 const VF_NORM = normOf(PICTURE_FMT);
-const SEGMENT_COLOUR = `scale=out_range=tv:out_color_matrix=bt709,format=${PICTURE_FMT},setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709`;
+const SEGMENT_COLOUR = `scale=out_range=tv:out_color_matrix=bt709:flags=accurate_rnd+full_chroma_int,format=${PICTURE_FMT},setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709`;
 
 // `-filter_threads 1` (a global option, valid right after -y) forces single-threaded
 // filtergraph evaluation so geq/eq/blend slice threads cannot introduce per-run pixel
@@ -537,6 +537,7 @@ function probeDuration(file) {
 }
 
 const round3 = (n) => Math.round(n * 1000) / 1000;
+const floor3 = (n) => Math.floor(n * 1000 + 1e-6) / 1000;
 
 /**
  * The `volume=<dB>dB,` that brings a narration placement's stretch to its `level`, or '' when it names none. The level is
@@ -1910,7 +1911,9 @@ function buildClip(segment) {
   // stops at exactly that many frames; the sound is padded and cut to the same seconds.
   const exactLen = frameCount ? frameCount / fpsNum : null;
   if (frameCount) {
-    vParts.push(`tpad=stop_mode=clone:stop=${frameCount}`);
+    // Bound the finite picture in its filter graph. An output -frames:v sink can stop the whole job
+    // before the audio encoder has read the final samples, especially for reordered H.264 pictures.
+    vParts.push(`tpad=stop_mode=clone:stop=${frameCount}`, `trim=end_frame=${frameCount}`);
     if (!silent) aParts.push(`apad=whole_dur=${exactLen}`, `atrim=end=${exactLen}`);
   }
 
@@ -1930,7 +1933,7 @@ function buildClip(segment) {
     // output length PLUS any freeze extension (tpad grows the video by freezeDur), or
     // `-shortest` truncates the freeze/ramp tail against a too-short anullsrc.
     ffArgs.push('-f', 'lavfi', '-t', String(exactLen ?? outLen + freezeDur), '-i', 'anullsrc=r=48000:cl=stereo',
-      // With `frames` the picture stops at -frames:v and the silence at -t; -shortest would end at the AAC-rounded
+      // With `frames` the picture ends at its filter trim and the silence at -t; -shortest would end at the AAC-rounded
       // silence and drop the last frame, which a concat then shows as a skip of one frame.
       '-vf', vParts.join(','), '-map', '0:v', '-map', '1:a', ...(exactLen ? [] : ['-shortest']));
   } else if (cleanedAudio) {
@@ -1944,10 +1947,10 @@ function buildClip(segment) {
   }
   // #89 Loop / boomerang: repeat the built clip N times (odd copies reversed when boomerang).
   const loopCount = Number.isInteger(segment.loop_count) && segment.loop_count > 1 ? segment.loop_count : 1;
-  // A multi-branch fit can lose the output-rate metadata of a one-frame hold.
-  // The encoder then writes a zero-duration packet (or no packet) despite exit 0.
-  // State the already declared cut rate; the held source time and pixels stay unchanged.
-  (loopCount > 1 ? ff : ffLater)([...ffArgs, ...(still ? ['-r', FPS] : []), ...(frameCount ? ['-frames:v', String(frameCount)] : []), ...V, ...A, out], `clip ${segment.id}`);
+  // The filter chain can lose output-rate metadata for ordinary clips as well as held pictures. Without the already
+  // declared cut rate, an exact six-frame clip wrote a zero-duration final sample and cut its sound short. Every clip
+  // was normalized to FPS above; declaring that same rate preserves its pictures, complete frame durations and sound.
+  (loopCount > 1 ? ff : ffLater)([...ffArgs, '-r', FPS, ...V, ...A, out], `clip ${segment.id}`);
   push(loopCount > 1 ? buildClipLoop(out, loopCount, segment.loop_boomerang === true) : out);
 }
 
@@ -2375,7 +2378,9 @@ function narrationGraph(nar, narFiles, spineSeconds = null) {
     const compressed = ducked.map((k, j) => {
       const d = typeof nar[k].duck === 'object' ? nar[k].duck : {};
       const sc = `threshold=${d.threshold ?? 0.015}:ratio=${d.ratio ?? 20}:attack=${d.attack ?? 5}:release=${d.release ?? 250}`;
-      return `[n${k}][key${j}]sidechaincompress=${sc}[d${k}]`;
+      // sidechaincompress can forward either input's EOF while the other still has buffered samples.
+      // Feed silence after both streams end; the outer mix still ends with its finite first input (the spine).
+      return `[n${k}]apad[duck${k}];[key${j}]apad[duckkey${j}];[duck${k}][duckkey${j}]sidechaincompress=${sc}[d${k}]`;
     });
     const mixLabels = [...heard.map((i) => `[h${i}mix]`), ...ducked.map((k) => `[d${k}]`)].join('');
     filter = [spineChain, ...chains, ...splits, key, keys, ...compressed, `${mixLabels}amix=inputs=${nar.length + 1}:duration=first:normalize=0[a]`].join(';');
@@ -2470,6 +2475,19 @@ function probeFrames(file) {
   const n = Number(out);
   return Number.isInteger(n) && n > 0 ? n : Math.round(probeDuration(file) * fpsNum);
 }
+// Concat otherwise advances by each container's duration, whose movie clock can round a fractional
+// picture length to milliseconds. Carry the actual frame boundaries instead. Its duration syntax is
+// in microseconds; rounding cumulative boundaries avoids accumulating that rounding across clips.
+function pictureConcatList(files) {
+  let frames = 0, previousMicros = 0;
+  return files.map((file) => {
+    frames += probeFrames(file);
+    const nextMicros = Math.round(frames / fpsNum * 1e6);
+    const duration = (nextMicros - previousMicros) / 1e6;
+    previousMicros = nextMicros;
+    return `file '${file}'\nduration ${duration}`;
+  }).join('\n') + '\n';
+}
 // #plugin-arch Stage 2: the transition renderers now live in the effect-registry as OUT-OF-PROCESS
 // capabilities (xfade/expr/process), dispatched blindly by `spec.renderer` in renderTransition below.
 // The compositor injects its I/O leaf; adding a renderer (gl-transition, RIFE morph) is a DATA row.
@@ -2504,11 +2522,13 @@ if (Array.isArray(transitions) && transitions.length > 0 && segments.length > 1)
     }
   }
   const list = join(T, 'trans-list.txt');
-  writeFileSync(list, pieces.map((p) => `file '${p}'`).join('\n') + '\n');
-  ff(['-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', spine], 'transition concat');
+  writeFileSync(list, pictureConcatList(pieces));
+  ff(['-copyts', '-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', spine], 'transition concat');
 } else {
-  writeFileSync(spineList, segments.map((p) => `file '${p}'`).join('\n') + '\n');
-  ff(['-f', 'concat', '-safe', '0', '-i', spineList, '-c', 'copy', spine], 'spine concat');
+  writeFileSync(spineList, pictureConcatList(segments));
+  // The normalized pieces start their picture at zero. Keep that clock: shifting the AAC priming packet to zero
+  // instead moved the picture about 21 ms, and each later MP4 read shortened its final sample by that offset.
+  ff(['-copyts', '-f', 'concat', '-safe', '0', '-i', spineList, '-c', 'copy', spine], 'spine concat');
 }
 
 // ---- audio graph: optional music bed over the spine + optional replace_audio ----
@@ -2603,8 +2623,10 @@ if (Array.isArray(audio.narration) && audio.narration.length > 0) {
     // same mix over the spine's sound is the same sound, so it is laid under the picture as it is (padded with silence to the
     // picture's end) instead of every placement being read and mixed again (Dec 2 2026: the second mix of a 90 s long-form
     // cut took 96 s and read 167 MB, the same as the preflight's).
+    const pictureLength = pictureSeconds(mixed);
+    if (pictureLength === null) throw new Error('[video.compose] the narration mix needs the measured picture duration.');
     ff(['-i', mixed, '-i', preflight.sound, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-af', 'apad',
-      ...(edl.master_loudnorm !== undefined && edl.master_loudnorm !== false ? ['-c:a', 'alac', '-ar', '48000', '-ac', '2'] : A), '-shortest', narrated],
+      ...(edl.master_loudnorm !== undefined && edl.master_loudnorm !== false ? ['-c:a', 'alac', '-ar', '48000', '-ac', '2'] : A), '-t', String(pictureLength), narrated],
     'narration mix (the preflight\'s)');
     mixed = narrated;
   }
@@ -2614,14 +2636,16 @@ if (!preflight?.sound && Array.isArray(audio.narration) && audio.narration.lengt
   const narrated = join(T, 'narrated.mp4');
   const narFiles = narrationFiles(nar);
   await measureStretchesAtOnce(nar, narFiles);
-  const { narInputs, filter } = narrationGraph(nar, narFiles, pictureSeconds(mixed));
+  const pictureLength = pictureSeconds(mixed);
+  if (pictureLength === null) throw new Error('[video.compose] the narration mix needs the measured picture duration.');
+  const { narInputs, filter } = narrationGraph(nar, narFiles, pictureLength);
   ff(['-i', mixed, ...narInputs, '-filter_complex', filter,
-    // -shortest: the spine's stream-copied AAC segments each carry encoder padding, so its audio runs past the picture by a
-    // few hundredths of a second per segment; the narrated cut ends with its picture
+    // Bound the sound to the measured complete picture. -shortest ended a 0.5 s placement at 0.49 s, removing its tail.
+    // The picture already has its complete frame clock; this bound also stops padded preflight sound at that same end.
     // With a master loudness to follow, the mix is kept lossless (ALAC): the master's gain and limiter then work on the mix itself,
     // and the true peak is measured on the one lossy encode that ships, not on a second one under it (an intermediate AAC lifted
     // limited racket-hit transients 2.2 dB over their ceiling).
-    '-map', '0:v', '-map', '[a]', '-c:v', 'copy', ...(edl.master_loudnorm !== undefined && edl.master_loudnorm !== false ? ['-c:a', 'alac', '-ar', '48000', '-ac', '2'] : A), '-shortest', narrated], 'narration mix');
+    '-map', '0:v', '-map', '[a]', '-c:v', 'copy', ...(edl.master_loudnorm !== undefined && edl.master_loudnorm !== false ? ['-c:a', 'alac', '-ar', '48000', '-ac', '2'] : A), '-t', String(pictureLength), narrated], 'narration mix');
   mixed = narrated;
 }
 if (audio.replace_audio) {
@@ -2758,7 +2782,10 @@ if (videoOverlays.length > 0) {
   // (Dec 8 2026: an overlay read from the slice's own start began just after the picture's first frame, and the first frame of
   // every slice after the first came out with no overlay: a caption blank for one frame at 24.27 s of a 1092-frame cut).
   const overlayGraph = (shift, lead = 0) => {
-  const seekArgs = shift > 0 ? ['-ss', String(round3(shift))] : [];
+  // The picture is sought to the millisecond at or BEFORE the slice's first frame: rounded to the nearest, 728 / 30 = 24.26667 s became
+  // 24.267 s, after that frame, and the seek dropped it (a 1092-frame cut came out with 1091). The spine's frames sit exactly on
+  // the frame grid, so a seek past a frame's time loses that frame.
+  const seekArgs = shift > 0 ? ['-ss', String(floor3(shift))] : [];
   const overlaySeek = shift > 0 ? ['-ss', String(round3(Math.max(0, shift - lead)))] : [];
   const leadBack = shift > 0 ? round3(shift) - round3(Math.max(0, shift - lead)) : 0;
   const inputs = [...seekArgs, '-i', mixed];

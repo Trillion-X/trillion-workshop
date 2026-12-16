@@ -46,7 +46,8 @@ def probe_frame_grid(path, tolerance_s):
     """Read actual decoded presentation timestamps for a complete, constant-rate clip.
 
     Distinct from probe(), which deliberately reads only container metadata.
-    Normalizes the timestamp origin to zero, never retimes or fills frames.
+    Normalizes the returned frame grid to zero, never retimes or fills frames. Also retains the original video and
+    container origins so a writer can preserve the video/audio relationship when replacing decoded video frames.
     """
     if (isinstance(tolerance_s, bool) or not isinstance(tolerance_s, (int, float))
             or not math.isfinite(tolerance_s) or tolerance_s < 0):
@@ -56,8 +57,8 @@ def probe_frame_grid(path, tolerance_s):
     try:
         result = subprocess.run(
             ['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_frames',
-             '-show_streams', '-show_entries',
-             'stream=width,height,avg_frame_rate:frame=best_effort_timestamp_time',
+             '-show_streams', '-show_format', '-show_entries',
+             'stream=width,height,avg_frame_rate:frame=best_effort_timestamp_time:format=start_time',
              '-of', 'json', path], check=True, capture_output=True, text=True,
             timeout=120)
     except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
@@ -84,8 +85,16 @@ def probe_frame_grid(path, tolerance_s):
         raise Refusal('decoded presentation timestamps are not strictly increasing')
     if any(abs(t - i / fps) > tolerance_s for i, t in enumerate(relative)):
         raise Refusal('video is not on the required constant-rate frame grid; do not silently retime it')
+    try:
+        container_start = float(data['format']['start_time'])
+        if not math.isfinite(container_start):
+            container_start = None
+    except (KeyError, TypeError, ValueError):
+        container_start = None
     return {'width': width, 'height': height, 'fps': fps,
-            'frames': len(relative), 'timestamps_s': relative}
+            'frames': len(relative), 'timestamps_s': relative,
+            'fps_numerator': num, 'fps_denominator': den,
+            'first_timestamp_s': stamps[0], 'container_start_s': container_start}
 
 
 def main(argv):

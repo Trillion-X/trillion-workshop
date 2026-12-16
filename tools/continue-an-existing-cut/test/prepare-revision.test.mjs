@@ -1403,7 +1403,7 @@ function versionReads(result, { held = true, asked = [], things = [{ role: 'fina
     reads: {
       readHead: async () => ({ thing: 'project_folder:fixture-piece', ref: 'main', head: version, generation: 7, parent: null, parentEditIdentity: null, editIdentity: makeHashCodeHexFromBytes(bytes), readFiles: async names => Object.fromEntries(names.filter(name => held && typeof name === 'string' && isAbsolute(name) && existsSync(name) && lstatSync(name).isFile()).map(name => { const identity = makeHashCodeHexFromBytes(Buffer.from(name)); served.set(identity, name); return [name, identity]; })) }),
       readSmall: async () => bytes,
-      startStream: async () => ({ address: identity => served.get(identity), stop() {} }),
+      startStream: async () => ({ address: identity => served.get(identity), admit() {}, stop() {} }),
       ask: async (database, sql, params) => { asked.push({ sql, params }); return things.map(facts => ({ facts })); },
     },
   };

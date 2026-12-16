@@ -9,8 +9,9 @@ implement's box crosses the picture edge is 0. The layouts are the request's row
                      is near the subject box.
   gate     (request command) reads framing.json; exits 1 unless the gate passes, so the workflow goes back to the choice.
   choose   (request command) for each shot, every layout's window and the frames whose boxes cross that window's edge. The layout
-                     picked is the first in the request's order with 0 such frames. Writes out/framing.json, whose
-                     out_of_view_frames is the gate's count (0 passes; a shot with no passing layout is named and fails).
+                     picked is the first in the request's order with 0 such frames and no missing subject measurements.
+                     Writes out/framing.json with separate out_of_view_frames and undetected_frames counts; both must be 0.
+                     A shot with no passing layout is named and fails, without changing another shot's passing layout.
 
 A layout is {name, aspect, sizing}: sizing 'full-height' is the whole source height at that aspect (its zoom is
 out_h / window_h and must not exceed max_zoom); sizing 'at-zoom' is the part of the source the output shows at the layout's
@@ -235,7 +236,7 @@ def _follow_windows(layout, boxes, src_w, src_h, margin, reach):
 
 
 def _out_of_view(boxes, windows, edge=0.0):
-    """Frames whose box crosses a window's edge; a frame with no box or no window is counted as out of view."""
+    """Measured boxes outside their windows (including no window). Unknown boxes are counted separately, not as clipping."""
     count = 0
     for box, window in zip(boxes, windows):
         if box is None:
@@ -300,11 +301,12 @@ def _candidate(layout, shot, src_w, src_h, out_w, out_h, margin, reach, max_zoom
                band_top=None, zone=None, edge=0.0):
     boxes = [f['box'] for f in shot['frames']]
     known = [b for b in boxes if b is not None]
+    measurement = {'undetected_frames': len(boxes) - len(known)}
     if not known:
-        return {'layout': layout['name'], 'fits': False, 'out_of_view_frames': len(boxes), 'why': 'no subject found'}
+        return {'layout': layout['name'], 'fits': False, 'out_of_view_frames': 0, 'why': 'no subject found', **measurement}
     extent = [min(b[0] for b in known), min(b[1] for b in known), max(b[2] for b in known), max(b[3] for b in known)]
     if layout.get('needs_reference') and not reference:
-        return {'layout': layout['name'], 'fits': False, 'out_of_view_frames': len(boxes), 'window': None,
+        return {'layout': layout['name'], 'fits': False, 'out_of_view_frames': len(known), 'window': None, **measurement,
                 'why': 'this layout compares with a reference clip, and the request names none'}
     if layout['sizing'] == 'follow':
         windows = _follow_windows(layout, boxes, src_w, src_h, margin, reach)
@@ -320,7 +322,7 @@ def _candidate(layout, shot, src_w, src_h, out_w, out_h, margin, reach, max_zoom
         else:
             zoom = [out_w / window[2]] if window else []
     if window is None and layout['sizing'] != 'follow':
-        return {'layout': layout['name'], 'fits': False, 'out_of_view_frames': len(boxes), 'window': None,
+        return {'layout': layout['name'], 'fits': False, 'out_of_view_frames': len(known), 'window': None, **measurement,
                 'why': 'the window at this aspect does not fit the source'}
     pan = None
     if window is not None and layout.get('pan_max_per_s') and _out_of_view(boxes, windows, edge):
@@ -330,14 +332,17 @@ def _candidate(layout, shot, src_w, src_h, out_w, out_h, margin, reach, max_zoom
             pan = [[f['t'], round(x, 1)] for f, x in zip(shot['frames'], xs)]
     if zoom and max(zoom) > max_zoom + 1e-9:
         return {'layout': layout['name'], 'fits': False, 'out_of_view_frames': _out_of_view(boxes, windows, edge),
-                'window': window, 'zoom': round(max(zoom), 3), 'why': f'zoom above {max_zoom}', **({'pan': pan} if pan else {})}
+                'window': window, 'zoom': round(max(zoom), 3), 'why': f'zoom above {max_zoom}', **measurement,
+                **({'pan': pan} if pan else {})}
     count = _out_of_view(boxes, windows, edge)
     if not _text_room_fits(layout, window, out_w, out_h, safe, text_room, band_top, zone):
-        return {'layout': layout['name'], 'fits': False, 'out_of_view_frames': count, 'window': window,
+        return {'layout': layout['name'], 'fits': False, 'out_of_view_frames': count, 'window': window, **measurement,
                 'why': f'no graphic area holds the text room {text_room[0]} by {text_room[1]} px'}
-    return {'layout': layout['name'], 'fits': count == 0, 'out_of_view_frames': count, 'window': window,
+    return {'layout': layout['name'], 'fits': count == 0 and measurement['undetected_frames'] == 0,
+            'out_of_view_frames': count, 'window': window,
             'zoom': round(max(zoom), 3) if zoom else None, 'extent': [int(v) for v in extent],
-            'undetected_frames': len(boxes) - len(known), **({'pan': pan} if pan else {})}
+            **measurement, **({'pan': pan} if pan else {}),
+            **({'why': 'subject measurement is missing on some sampled frames'} if measurement['undetected_frames'] else {})}
 
 
 def graphic_areas(layout, window, out_w, out_h, safe, band_top=None):
@@ -366,7 +371,7 @@ def graphic_areas(layout, window, out_w, out_h, safe, band_top=None):
 
 def pick(shot, source, request):
     """(picked candidate or None, every candidate) of one measured shot: each layout of the request in order, the first with 0
-    frames out of view picked"""
+    frames out of view and no missing subject measurements picked"""
     src_w, src_h = source
     out_w, out_h = request['output']
     room = request.get('text_room', {}).get(shot['id'])
@@ -386,21 +391,33 @@ def choose(request):
         picked, candidates = pick(shot, (src_w, src_h), request)
         results.append({'id': shot['id'], 'picked': picked and picked['layout'], 'window': picked and picked['window'],
                         'out_of_view_frames': picked['out_of_view_frames'] if picked else None,
+                        'undetected_frames': sum(f['box'] is None for f in shot['frames']),
                         'graphic_areas': picked and graphic_areas(picked['layout'], picked['window'], out_w, out_h, request['safe_margin_px'], request.get('band_top')),
                         'candidates': candidates, 'frames': len(shot['frames'])})
     gate = {'out_of_view_frames': sum(r['out_of_view_frames'] or 0 for r in results),
+            'undetected_frames': sum(r['undetected_frames'] for r in results),
             'unpicked_shots': [r['id'] for r in results if r['picked'] is None]}
-    gate['passes'] = gate['out_of_view_frames'] == 0 and not gate['unpicked_shots']
+    gate['passes'] = bool(results) and gate['out_of_view_frames'] == 0 and gate['undetected_frames'] == 0 and not gate['unpicked_shots']
     out = {'source': [src_w, src_h], 'output': [out_w, out_h], 'shots': results, 'gate': gate}
     _write(os.path.join(request['out'], 'framing.json'), out)
     return out
 
 
 def gate(request):
-    """Reads out/framing.json from choose. Exits 1 unless every shot is picked with 0 frames out of view."""
+    """Reads out/framing.json from choose. Missing measurements refuse independently of measured clipping."""
     framing = _read(os.path.join(request['out'], 'framing.json'))
+    # Older choose outputs recorded missing detections only on candidates while still claiming a pass. Do not let that
+    # explicit evidence disappear when reading a retained framing.json, even if its summary or shot count is absent/stale.
+    recorded_unknown = 0
+    for shot in framing.get('shots', []):
+        recorded_unknown += max([shot.get('undetected_frames', 0)] +
+                                [c.get('undetected_frames', 0) for c in shot.get('candidates', [])])
+    undetected = max(framing['gate'].get('undetected_frames', 0), recorded_unknown)
+    has_shots = 'shots' not in framing or bool(framing['shots'])
     result = {'out_of_view_frames': framing['gate']['out_of_view_frames'], 'unpicked_shots': framing['gate']['unpicked_shots'],
-              'passes': framing['gate']['passes']}
+              'undetected_frames': undetected,
+              'passes': framing['gate']['passes'] and has_shots and framing['gate']['out_of_view_frames'] == 0
+                        and not framing['gate']['unpicked_shots'] and undetected == 0}
     print(json.dumps(result))
     if not result['passes']:
         raise SystemExit(1)

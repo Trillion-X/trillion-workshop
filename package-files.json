@@ -346,6 +346,14 @@
    "at": "/opt/process-session"
   },
   {
+   "package": "read-a-videos-shape",
+   "paths": [
+    "do-work/read-frame-grid.mjs",
+    "do-work/read_videos_shape.py"
+   ],
+   "at": "/opt/read-a-videos-shape"
+  },
+  {
    "package": "record-voice-and-meetings",
    "paths": [
     "read-data/content-media-evidence.ts"
@@ -4338,6 +4346,14 @@
    "at": "/opt/process-session"
   },
   {
+   "package": "read-a-videos-shape",
+   "paths": [
+    "do-work/read-frame-grid.mjs",
+    "do-work/read_videos_shape.py"
+   ],
+   "at": "/opt/read-a-videos-shape"
+  },
+  {
    "package": "record-voice-and-meetings",
    "paths": [
     "read-data/content-media-evidence.ts"
@@ -5373,6 +5389,20 @@
    "at": "/opt/models/campplus-voice"
   },
   {
+   "package": "read-a-videos-shape",
+   "paths": [
+    "do-work"
+   ],
+   "at": "/opt/read-a-videos-shape"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
    "package": "calibrate-a-camera-frame",
    "paths": [
     "src/frame-calibration.mjs"
@@ -5398,17 +5428,6 @@
     "read-data/program-here.mjs"
    ],
    "at": "/opt/computer-programs"
-  },
-  {
-   "package": "content-identity",
-   "paths": [
-    "read-data/blake3.mjs",
-    "read-data/ffmpeg",
-    "read-data/ffmpeg.mjs",
-    "read-data/identity.mjs",
-    "read-data/made-from.mjs"
-   ],
-   "at": "/opt/content-identity"
   },
   {
    "package": "content-media-evidence",
@@ -5641,6 +5660,14 @@
     "do-work/run-owned-process.mjs"
    ],
    "at": "/opt/process-session"
+  },
+  {
+   "package": "read-a-videos-shape",
+   "paths": [
+    "do-work/read-frame-grid.mjs",
+    "do-work/read_videos_shape.py"
+   ],
+   "at": "/opt/read-a-videos-shape"
   },
   {
    "package": "running-programs",
@@ -7789,6 +7816,14 @@
     "do-work/run-owned-process.mjs"
    ],
    "at": "/opt/process-session"
+  },
+  {
+   "package": "read-a-videos-shape",
+   "paths": [
+    "do-work/read-frame-grid.mjs",
+    "do-work/read_videos_shape.py"
+   ],
+   "at": "/opt/read-a-videos-shape"
   },
   {
    "package": "record-voice-and-meetings",
@@ -15438,6 +15473,14 @@
    "at": "/opt/process-session"
   },
   {
+   "package": "read-a-videos-shape",
+   "paths": [
+    "do-work/read-frame-grid.mjs",
+    "do-work/read_videos_shape.py"
+   ],
+   "at": "/opt/read-a-videos-shape"
+  },
+  {
    "package": "record-voice-and-meetings",
    "paths": [
     "read-data/content-media-evidence.ts"
@@ -18152,6 +18195,14 @@
    "at": "/opt/know-who-is-in-this"
   },
   {
+   "package": "read-a-videos-shape",
+   "paths": [
+    "do-work/read-frame-grid.mjs",
+    "do-work/read_videos_shape.py"
+   ],
+   "at": "/opt/read-a-videos-shape"
+  },
+  {
    "package": "running-programs",
    "paths": [
     "read-data/mac-process-inspection.py"
@@ -18410,6 +18461,14 @@
    "at": "/opt/process-session"
   },
   {
+   "package": "read-a-videos-shape",
+   "paths": [
+    "do-work/read-frame-grid.mjs",
+    "do-work/read_videos_shape.py"
+   ],
+   "at": "/opt/read-a-videos-shape"
+  },
+  {
    "package": "record-voice-and-meetings",
    "paths": [
     "read-data/content-media-evidence.ts"
@@ -18619,6 +18678,14 @@
     "do-work/run-owned-process.mjs"
    ],
    "at": "/opt/process-session"
+  },
+  {
+   "package": "read-a-videos-shape",
+   "paths": [
+    "do-work/read-frame-grid.mjs",
+    "do-work/read_videos_shape.py"
+   ],
+   "at": "/opt/read-a-videos-shape"
   },
   {
    "package": "record-voice-and-meetings",
@@ -18886,6 +18953,14 @@
     "do-work/run-owned-process.mjs"
    ],
    "at": "/opt/process-session"
+  },
+  {
+   "package": "read-a-videos-shape",
+   "paths": [
+    "do-work/read-frame-grid.mjs",
+    "do-work/read_videos_shape.py"
+   ],
+   "at": "/opt/read-a-videos-shape"
   },
   {
    "package": "record-voice-and-meetings",
@@ -19474,6 +19549,14 @@
    "at": "/opt/process-session"
   },
   {
+   "package": "read-a-videos-shape",
+   "paths": [
+    "do-work/read-frame-grid.mjs",
+    "do-work/read_videos_shape.py"
+   ],
+   "at": "/opt/read-a-videos-shape"
+  },
+  {
    "package": "record-voice-and-meetings",
    "paths": [
     "read-data/content-media-evidence.ts"
@@ -19682,6 +19765,14 @@
     "do-work/run-owned-process.mjs"
    ],
    "at": "/opt/process-session"
+  },
+  {
+   "package": "read-a-videos-shape",
+   "paths": [
+    "do-work/read-frame-grid.mjs",
+    "do-work/read_videos_shape.py"
+   ],
+   "at": "/opt/read-a-videos-shape"
   },
   {
    "package": "record-voice-and-meetings",
@@ -19980,6 +20071,14 @@
    "at": "/opt/process-session"
   },
   {
+   "package": "read-a-videos-shape",
+   "paths": [
+    "do-work/read-frame-grid.mjs",
+    "do-work/read_videos_shape.py"
+   ],
+   "at": "/opt/read-a-videos-shape"
+  },
+  {
    "package": "record-voice-and-meetings",
    "paths": [
     "read-data/content-media-evidence.ts"
@@ -20258,6 +20357,14 @@
     "do-work/arcface.py"
    ],
    "at": "/opt/know-who-is-in-this"
+  },
+  {
+   "package": "read-a-videos-shape",
+   "paths": [
+    "do-work/read-frame-grid.mjs",
+    "do-work/read_videos_shape.py"
+   ],
+   "at": "/opt/read-a-videos-shape"
   },
   {
    "package": "running-programs",
@@ -21364,6 +21471,14 @@
    "at": "/opt/process-session"
   },
   {
+   "package": "read-a-videos-shape",
+   "paths": [
+    "do-work/read-frame-grid.mjs",
+    "do-work/read_videos_shape.py"
+   ],
+   "at": "/opt/read-a-videos-shape"
+  },
+  {
    "package": "record-voice-and-meetings",
    "paths": [
     "read-data/content-media-evidence.ts"
@@ -21672,6 +21787,14 @@
    "at": "/opt/process-session"
   },
   {
+   "package": "read-a-videos-shape",
+   "paths": [
+    "do-work/read-frame-grid.mjs",
+    "do-work/read_videos_shape.py"
+   ],
+   "at": "/opt/read-a-videos-shape"
+  },
+  {
    "package": "record-voice-and-meetings",
    "paths": [
     "read-data/content-media-evidence.ts"
@@ -21880,6 +22003,14 @@
     "do-work/run-owned-process.mjs"
    ],
    "at": "/opt/process-session"
+  },
+  {
+   "package": "read-a-videos-shape",
+   "paths": [
+    "do-work/read-frame-grid.mjs",
+    "do-work/read_videos_shape.py"
+   ],
+   "at": "/opt/read-a-videos-shape"
   },
   {
    "package": "record-voice-and-meetings",
@@ -24016,6 +24147,14 @@
    "at": "/opt/process-session"
   },
   {
+   "package": "read-a-videos-shape",
+   "paths": [
+    "do-work/read-frame-grid.mjs",
+    "do-work/read_videos_shape.py"
+   ],
+   "at": "/opt/read-a-videos-shape"
+  },
+  {
    "package": "record-voice-and-meetings",
    "paths": [
     "read-data/content-media-evidence.ts"
@@ -24811,6 +24950,14 @@
    "at": "/opt/generate-speech"
   },
   {
+   "package": "read-a-videos-shape",
+   "paths": [
+    "do-work/read-frame-grid.mjs",
+    "do-work/read_videos_shape.py"
+   ],
+   "at": "/opt/read-a-videos-shape"
+  },
+  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
@@ -25089,6 +25236,14 @@
     "read-data/speak.mjs"
    ],
    "at": "/opt/generate-speech"
+  },
+  {
+   "package": "read-a-videos-shape",
+   "paths": [
+    "do-work/read-frame-grid.mjs",
+    "do-work/read_videos_shape.py"
+   ],
+   "at": "/opt/read-a-videos-shape"
   },
   {
    "package": "records-door",
@@ -30491,6 +30646,13 @@
    "at": "/opt/node_modules/@noble/hashes"
   },
   {
+   "package": "read-a-videos-shape",
+   "paths": [
+    "do-work"
+   ],
+   "at": "/opt/read-a-videos-shape"
+  },
+  {
    "package": "arrange-screens-in-panes",
    "paths": [
     "do-work/save-layout-state.ts",
@@ -34600,6 +34762,14 @@
    "at": "/opt/generate-speech"
   },
   {
+   "package": "read-a-videos-shape",
+   "paths": [
+    "do-work/read-frame-grid.mjs",
+    "do-work/read_videos_shape.py"
+   ],
+   "at": "/opt/read-a-videos-shape"
+  },
+  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
@@ -36050,6 +36220,14 @@
    "at": "/opt/process-session"
   },
   {
+   "package": "read-a-videos-shape",
+   "paths": [
+    "do-work/read-frame-grid.mjs",
+    "do-work/read_videos_shape.py"
+   ],
+   "at": "/opt/read-a-videos-shape"
+  },
+  {
    "package": "record-voice-and-meetings",
    "paths": [
     "read-data/content-media-evidence.ts"
@@ -36559,6 +36737,14 @@
    "at": "/opt/process-session"
   },
   {
+   "package": "read-a-videos-shape",
+   "paths": [
+    "do-work/read-frame-grid.mjs",
+    "do-work/read_videos_shape.py"
+   ],
+   "at": "/opt/read-a-videos-shape"
+  },
+  {
    "package": "record-voice-and-meetings",
    "paths": [
     "read-data/content-media-evidence.ts"
@@ -36761,6 +36947,14 @@
     "do-work/run-owned-process.mjs"
    ],
    "at": "/opt/process-session"
+  },
+  {
+   "package": "read-a-videos-shape",
+   "paths": [
+    "do-work/read-frame-grid.mjs",
+    "do-work/read_videos_shape.py"
+   ],
+   "at": "/opt/read-a-videos-shape"
   },
   {
    "package": "record-voice-and-meetings",
@@ -36967,6 +37161,14 @@
    "at": "/opt/process-session"
   },
   {
+   "package": "read-a-videos-shape",
+   "paths": [
+    "do-work/read-frame-grid.mjs",
+    "do-work/read_videos_shape.py"
+   ],
+   "at": "/opt/read-a-videos-shape"
+  },
+  {
    "package": "record-voice-and-meetings",
    "paths": [
     "read-data/content-media-evidence.ts"
@@ -37169,6 +37371,14 @@
     "do-work/run-owned-process.mjs"
    ],
    "at": "/opt/process-session"
+  },
+  {
+   "package": "read-a-videos-shape",
+   "paths": [
+    "do-work/read-frame-grid.mjs",
+    "do-work/read_videos_shape.py"
+   ],
+   "at": "/opt/read-a-videos-shape"
   },
   {
    "package": "record-voice-and-meetings",
@@ -38159,6 +38369,14 @@
     "do-work/run-owned-process.mjs"
    ],
    "at": "/opt/process-session"
+  },
+  {
+   "package": "read-a-videos-shape",
+   "paths": [
+    "do-work/read-frame-grid.mjs",
+    "do-work/read_videos_shape.py"
+   ],
+   "at": "/opt/read-a-videos-shape"
   },
   {
    "package": "record-voice-and-meetings",
@@ -40011,6 +40229,13 @@
    "at": "/opt/node_modules/@noble/hashes"
   },
   {
+   "package": "read-a-videos-shape",
+   "paths": [
+    "do-work"
+   ],
+   "at": "/opt/read-a-videos-shape"
+  },
+  {
    "package": "arrange-screens-in-panes",
    "paths": [
     "do-work/save-layout-state.ts",
@@ -41118,6 +41343,14 @@
     "do-work/run-owned-process.mjs"
    ],
    "at": "/opt/process-session"
+  },
+  {
+   "package": "read-a-videos-shape",
+   "paths": [
+    "do-work/read-frame-grid.mjs",
+    "do-work/read_videos_shape.py"
+   ],
+   "at": "/opt/read-a-videos-shape"
   },
   {
    "package": "record-voice-and-meetings",
@@ -44331,6 +44564,14 @@
     "do-work/run-owned-process.mjs"
    ],
    "at": "/opt/process-session"
+  },
+  {
+   "package": "read-a-videos-shape",
+   "paths": [
+    "do-work/read-frame-grid.mjs",
+    "do-work/read_videos_shape.py"
+   ],
+   "at": "/opt/read-a-videos-shape"
   },
   {
    "package": "record-voice-and-meetings",
@@ -59245,6 +59486,14 @@
    "at": "/opt/process-session"
   },
   {
+   "package": "read-a-videos-shape",
+   "paths": [
+    "do-work/read-frame-grid.mjs",
+    "do-work/read_videos_shape.py"
+   ],
+   "at": "/opt/read-a-videos-shape"
+  },
+  {
    "package": "record-voice-and-meetings",
    "paths": [
     "read-data/content-media-evidence.ts"
@@ -60835,6 +61084,14 @@
     "do-work/run-owned-process.mjs"
    ],
    "at": "/opt/process-session"
+  },
+  {
+   "package": "read-a-videos-shape",
+   "paths": [
+    "do-work/read-frame-grid.mjs",
+    "do-work/read_videos_shape.py"
+   ],
+   "at": "/opt/read-a-videos-shape"
   },
   {
    "package": "record-voice-and-meetings",
@@ -77118,6 +77375,14 @@
     "do-work/arcface.py"
    ],
    "at": "/opt/know-who-is-in-this"
+  },
+  {
+   "package": "read-a-videos-shape",
+   "paths": [
+    "do-work/read-frame-grid.mjs",
+    "do-work/read_videos_shape.py"
+   ],
+   "at": "/opt/read-a-videos-shape"
   },
   {
    "package": "running-programs",

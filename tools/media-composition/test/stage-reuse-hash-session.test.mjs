@@ -148,3 +148,26 @@ test('independent worker renders can hash the same source concurrently without s
   assert.equal(left, right);
   assert.equal(left, stageIdentity(args));
 });
+
+test('a digest kept in a file is reused by a later process and by an edit naming more files than the memory bound', () => {
+  const dir = tempFolder(join(tmpdir(), 'stage-hash-kept-'));
+  const kept = join(dir, 'digests.json');
+  const inputs = ['a', 'b', 'c'].map(name => join(dir, `${name}.bin`));
+  inputs.forEach((input, index) => writeFileSync(input, `bytes ${index}`));
+  const first = createStageHashSession({ maxEntries: 2, keptIn: kept });
+  const made = inputs.map(input => first.identity(input));
+  assert.deepEqual(made.map(item => item.reused), [false, false, false]);
+
+  // A new session is a new process: the same unchanged files are known without reading their bytes again.
+  const later = createStageHashSession({ maxEntries: 2, keptIn: kept });
+  const again = inputs.map(input => later.identity(input));
+  assert.deepEqual(again.map(item => item.reused), [true, true, true], 'every file of an edit larger than the memory bound is reused');
+  assert.deepEqual(again.map(item => item.bytes), made.map(item => item.bytes));
+  assert.equal(again[0].bytes, makeHashCodeHexFromBytes(Buffer.from('bytes 0')));
+
+  // A changed file is never taken from the kept digests, and a damaged kept file only costs a new reading.
+  writeFileSync(inputs[1], 'changed');
+  assert.equal(createStageHashSession({ keptIn: kept }).identity(inputs[1]).bytes, makeHashCodeHexFromBytes(Buffer.from('changed')));
+  writeFileSync(kept, '{not json');
+  assert.equal(createStageHashSession({ keptIn: kept }).identity(inputs[0]).reused, false);
+});

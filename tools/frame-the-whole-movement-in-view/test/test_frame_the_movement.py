@@ -1,6 +1,7 @@
 """Unit tests on synthetic boxes (no detection model): python3 test/test_frame_the_movement.py"""
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -182,6 +183,148 @@ class TestGate(unittest.TestCase):
         with tempfile.TemporaryDirectory() as out:
             ftm._write(os.path.join(out, 'framing.json'), {'gate': {'out_of_view_frames': 0, 'unpicked_shots': [], 'passes': True}})
             self.assertTrue(ftm.gate({'out': out})['passes'])
+
+
+class TestIncompleteMeasurements(unittest.TestCase):
+    """Unknown sampled boxes are evidence gaps, not successful geometry or invented clipped pixels."""
+
+    def request(self, out):
+        return {'out': out, 'output': [OUT_W, OUT_H], 'layouts': LAYOUTS, 'margin': 0.08,
+                'follow_window_frames': 3, 'max_zoom': 1.25, 'safe_margin_px': 60}
+
+    def test_missing_first_middle_or_last_measurement_refuses_static_and_follow(self):
+        for layout in ('full-bleed-9x16', 'follow-and-widen'):
+            for missing in (0, 2, 4):
+                with self.subTest(layout=layout, missing=missing):
+                    frames = [[1500, 200, 2100, 1900]] * 5
+                    frames[missing] = None
+                    c = candidate(layout, frames)
+                    self.assertFalse(c['fits'])
+                    self.assertEqual(c['undetected_frames'], 1)
+                    self.assertEqual(c['out_of_view_frames'], 0)
+                    self.assertIn('missing', c['why'])
+
+    def test_all_unknown_and_empty_shots_are_not_reported_as_clipped(self):
+        for frames in ([None] * 5, []):
+            with self.subTest(frames=len(frames)):
+                c = candidate('full-bleed-9x16', frames)
+                self.assertFalse(c['fits'])
+                self.assertEqual(c['undetected_frames'], len(frames))
+                self.assertEqual(c['out_of_view_frames'], 0)
+
+    def test_unknown_and_observed_clipping_are_separate_counts(self):
+        c = candidate('full-bleed-9x16', [[1500, 200, 2100, 1900], None, [300, 200, 3500, 1900]])
+        self.assertFalse(c['fits'])
+        self.assertEqual(c['undetected_frames'], 1)
+        self.assertEqual(c['out_of_view_frames'], 1)
+
+    def test_pan_does_not_fill_in_a_missing_subject_measurement(self):
+        frames = [[300 + 50 * i, 300, 600 + 50 * i, 900] for i in range(19)]
+        frames[9] = None
+        c = hd(dict(CAPPED, pan_max_per_s=0.2), frames)
+        self.assertFalse(c['fits'])
+        self.assertEqual(c['undetected_frames'], 1)
+        self.assertEqual(c['out_of_view_frames'], 0)
+        self.assertEqual(len(c['pan']), len(frames))  # retained diagnostic path is not invented detection evidence
+
+    def test_other_refusals_keep_the_missing_measurement_count(self):
+        frames = [[1500, 200, 2100, 1900], None]
+        checks = [
+            ftm._candidate(dict(LAYOUTS[2], needs_reference=True), shot(frames), SRC_W, SRC_H,
+                           OUT_W, OUT_H, 0.08, 3, 1.25),
+            candidate('wide-with-blurred-bars', [[100, 0, 1500, 2160], None]),
+            hd(FILL, [[800, 300, 1000, 900], None]),
+            ftm._candidate(LAYOUTS[0], shot(frames), SRC_W, SRC_H, OUT_W, OUT_H, 0.08, 3, 1.25,
+                           text_room=[532, 191]),
+        ]
+        for c in checks:
+            with self.subTest(why=c.get('why')):
+                self.assertFalse(c['fits'])
+                self.assertEqual(c['undetected_frames'], 1)
+                self.assertLessEqual(c['out_of_view_frames'], 1)
+
+    def test_one_incomplete_shot_keeps_other_passing_shots_and_their_crop_choices(self):
+        with tempfile.TemporaryDirectory() as out:
+            complete = [shot([[1500, 200, 2100, 1900]] * 6, 'near'),
+                        shot([[1000, 200, 2800, 1900]] * 6, 'wide')]
+            ftm._write(os.path.join(out, 'boxes.json'), {'source': [SRC_W, SRC_H], 'shots': complete})
+            before = ftm.choose(self.request(out))
+            self.assertTrue(before['gate']['passes'])
+            incomplete = shot([[1500, 200, 2100, 1900], None, [1500, 200, 2100, 1900]], 'missing')
+            ftm._write(os.path.join(out, 'boxes.json'), {'source': [SRC_W, SRC_H],
+                                                      'shots': [complete[0], incomplete, complete[1]]})
+            after = ftm.choose(self.request(out))
+            self.assertEqual(after['shots'][0], before['shots'][0])
+            self.assertEqual(after['shots'][2], before['shots'][1])
+            self.assertEqual([s['picked'] for s in after['shots']], ['full-bleed-9x16', None, 'wide-with-blurred-bars'])
+            self.assertEqual(after['gate']['unpicked_shots'], ['missing'])
+            self.assertEqual(after['gate']['undetected_frames'], 1)
+            self.assertEqual(after['gate']['out_of_view_frames'], 0)
+            self.assertFalse(after['gate']['passes'])
+            with self.assertRaises(SystemExit) as raised:
+                ftm.gate({'out': out})
+            self.assertEqual(raised.exception.code, 1)
+
+    def test_empty_shot_and_no_shots_cannot_pass(self):
+        with tempfile.TemporaryDirectory() as out:
+            for shots in ([shot([], 'empty')], []):
+                with self.subTest(shots=len(shots)):
+                    ftm._write(os.path.join(out, 'boxes.json'), {'source': [SRC_W, SRC_H], 'shots': shots})
+                    result = ftm.choose(self.request(out))
+                    self.assertFalse(result['gate']['passes'])
+                    self.assertEqual(result['gate']['undetected_frames'], 0)
+                    self.assertEqual(result['gate']['out_of_view_frames'], 0)
+                    with self.assertRaises(SystemExit):
+                        ftm.gate({'out': out})
+            # Original choose produced this false pass when no shots were supplied at all.
+            ftm._write(os.path.join(out, 'framing.json'), {'shots': [], 'gate': {
+                'out_of_view_frames': 0, 'unpicked_shots': [], 'passes': True}})
+            with self.assertRaises(SystemExit):
+                ftm.gate({'out': out})
+
+    def test_retained_legacy_pass_with_explicit_unknown_candidate_is_refused(self):
+        with tempfile.TemporaryDirectory() as out:
+            for stale_zero_summary in (False, True):
+                with self.subTest(stale_zero_summary=stale_zero_summary):
+                    framing = {'gate': {'out_of_view_frames': 0, 'unpicked_shots': [], 'passes': True},
+                               'shots': [{'id': 'legacy', 'picked': 'full-bleed-9x16', 'frames': 5,
+                                          'candidates': [{'layout': 'full-bleed-9x16', 'fits': True,
+                                                          'out_of_view_frames': 0, 'undetected_frames': 1}]}]}
+                    if stale_zero_summary:
+                        framing['gate']['undetected_frames'] = 0
+                        framing['shots'][0]['undetected_frames'] = 0
+                    ftm._write(os.path.join(out, 'framing.json'), framing)
+                    with self.assertRaises(SystemExit) as raised:
+                        ftm.gate({'out': out})
+                    self.assertEqual(raised.exception.code, 1)
+
+    def test_gate_does_not_trust_a_pass_boolean_over_explicit_counts(self):
+        with tempfile.TemporaryDirectory() as out:
+            for counts in ({'undetected_frames': 1}, {'out_of_view_frames': 1}, {'unpicked_shots': ['s']}):
+                with self.subTest(counts=counts):
+                    summary = {'out_of_view_frames': 0, 'unpicked_shots': [], 'passes': True, **counts}
+                    ftm._write(os.path.join(out, 'framing.json'), {'gate': summary})
+                    with self.assertRaises(SystemExit):
+                        ftm.gate({'out': out})
+
+    def test_actual_choose_and_gate_cli_refuse_missing_measurement(self):
+        with tempfile.TemporaryDirectory() as out:
+            frames = [[1500, 200, 2100, 1900], None, [1500, 200, 2100, 1900]]
+            ftm._write(os.path.join(out, 'boxes.json'), {'source': [SRC_W, SRC_H], 'shots': [shot(frames)]})
+            request = dict(self.request(out), command='choose')
+            request_path = os.path.join(out, 'request.json')
+            ftm._write(request_path, request)
+            argv = [sys.executable, ftm.__file__, '--request', request_path]
+            chosen = subprocess.run(argv, capture_output=True, text=True)
+            self.assertEqual(chosen.returncode, 0, chosen.stderr)  # choose writes diagnostic evidence even when no layout fits
+            self.assertFalse(json.loads(chosen.stdout)['gate']['passes'])
+            request['command'] = 'gate'
+            ftm._write(request_path, request)
+            checked = subprocess.run(argv, capture_output=True, text=True)
+            self.assertEqual(checked.returncode, 1, checked.stderr)
+            self.assertEqual(json.loads(checked.stdout), {'out_of_view_frames': 0, 'unpicked_shots': ['s'],
+                                                         'undetected_frames': 1, 'passes': False})
+
 
 class LoadGate(unittest.TestCase):
     def test_a_load_spike_is_waited_out_not_refused(self):

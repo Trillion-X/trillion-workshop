@@ -22,8 +22,25 @@ from urllib.parse import urlsplit
 
 import numpy as np
 import sys
-sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[4] / 'content-identity' / 'read-data'))
-from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
+
+
+@lru_cache(maxsize=1)
+def _default_ffmpeg():
+    """Resolve the canonical wrapper only for a reader that did not receive its decoder.
+
+    The standalone perception archive imports the metadata helpers and supplies its mounted decoder explicitly.
+    It does not carry the repository's provenance owner. Default readers still require that same owner; there is
+    no fallback to an unrecorded executable when it is missing.
+    """
+    sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[4] / 'content-identity' / 'read-data'))
+    from made_from import FFMPEG
+    return FFMPEG
+
+
+def __getattr__(name):
+    if name == "FFMPEG":
+        return _default_ffmpeg()
+    raise AttributeError(name)
 
 
 @lru_cache(maxsize=8)
@@ -130,8 +147,10 @@ def _shape(video: str) -> tuple[int, int]:
     return width, height
 
 
-def read_frames(video, frame_numbers, *, fps=None, ffmpeg=FFMPEG, strict=False) -> list:
+def read_frames(video, frame_numbers, *, fps=None, ffmpeg=None, strict=False) -> list:
     """The BGR frame (H, W, 3 uint8) for each frame number, in the order asked; None where the clip has no such frame."""
+    if ffmpeg is None:
+        ffmpeg = _default_ffmpeg()
     video = str(video)
     if fps is None:
         fps, _ = clip_props(video)
@@ -190,13 +209,13 @@ class WindowsAhead:
     keyframe decoding starts from, so the pictures are the ones a reader of its own gets. A read failure is raised in
     the reader that asks for that window, as before. Used as a context manager; one at a time per process."""
 
-    def __init__(self, video, windows, sample_counts, clip_properties, ffmpeg=FFMPEG, depth=2):
+    def __init__(self, video, windows, sample_counts, clip_properties, ffmpeg=None, depth=2):
         import threading
         self.video, self.fps = str(video), clip_properties[0]
         self.plan = [sorted({n for count in sample_counts for n in window_numbers(t0, t1, count, clip_properties)})
                      for t0, t1 in windows]
         self.readers = len(sample_counts)
-        self.ffmpeg, self.depth = ffmpeg, depth
+        self.ffmpeg, self.depth = _default_ffmpeg() if ffmpeg is None else ffmpeg, depth
         self.held, self.taken, self.next = {}, {}, 0
         self.lock = threading.Condition()
         self.stopped = False

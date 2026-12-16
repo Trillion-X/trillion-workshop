@@ -31,7 +31,7 @@ Each tool is one folder: its code, the rows that tell Trillion what it does and 
 ## The tools
 
 <!-- tool-catalogue:start -->
-Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `node test-helpers/write-tool-catalogue.mjs`; do not edit it by hand. 1243 tools in 427 folders. A tool's job, inputs, outputs and sample run are in its row. `test/tool-catalogue-is-current.test.mjs` fails when this table is stale.
+Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `node test-helpers/write-tool-catalogue.mjs`; do not edit it by hand. 1244 tools in 428 folders. A tool's job, inputs, outputs and sample run are in its row. `test/tool-catalogue-is-current.test.mjs` fails when this table is stale.
 
 | Folder | Tools |
 |---|---|
@@ -428,6 +428,7 @@ Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `no
 | `transcript-reader` | `tool:edit-a-transcript` |
 | `treg` | `tool:call-a-treg-endpoint`, `tool:read-a-treg-call`, `tool:read-a-treg-endpoint-and-its-price`, `tool:read-my-treg-balance`, `tool:read-my-treg-team`, `tool:search-the-treg-catalog` |
 | `triage-against-priorities` | `tool:brief-a-triage`, `tool:settle-a-triage` |
+| `turn-a-button-press-like-ask-my-ai` | `tool:read-a-button-press` |
 | `turn-a-folder-of-agent-skills-into-workflows` | `tool:turn-my-agent-skills-into-workflows` |
 | `turn-caption-quotes-into-analysis-device-rows` | `tool:turn-caption-quotes-into-analysis-device-rows` |
 | `turn-frames-into-slides` | `tool:turn-frames-into-slides`, `tool:turn-frames-into-slides-from-a-request` |

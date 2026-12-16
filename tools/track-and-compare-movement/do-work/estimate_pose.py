@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
 """Find the people in a video and where their joints are, frame by frame, as a `pose.keypoints.v1` track.
 
-PURPOSE: the one script that knows a pose engine (ultralytics YOLO pose). Everything that reads a track (see
+PURPOSE: the public pose command. PT checkpoints retain ultralytics YOLO pose; an explicit .onnx checkpoint
+uses the existing perception/pose_estimate_onnx.py producer. Everything that reads a track (see
 align_dtw.py) reads the contract in read-data/pose_schema.py and never the engine, so another engine is another
 producer with the same output.
 
 INVARIANTS
   - Output is COCO-17 keypoints, [x, y, confidence] per joint, in pixels, per person (`persons[]`, each with a
     track_id that stays the same across frames) per frame (`t` seconds, `i` frame number).
-  - A track already written for the same video bytes and the same checkpoint is reused, never recomputed: pose
-    is expensive. The video's identity is a digest of every byte.
+  - The video's identity is a digest of every byte. PT keeps its existing source/checkpoint cache rule.
+    ONNX also binds the checkpoint bytes, confidence, frame budget, runtime and requested providers;
+    only the same bound request is reused without inference.
   - The checkpoint is the caller's: this script names no model. Given as its kept row ({"row": "model_weight:...", "owner": ...})
     or {"identity", "name"}, it is a local copy kept once by identity (files_road.local_copy, through the caller's --shell);
     a path is used as given.
@@ -23,15 +25,20 @@ The last line printed is {"result": {...}} or {"error": "what to change"}.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
+import math
 import os
+import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "read-data"))
 from pose_schema import COCO, canonicalize_pose_track  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "process-scripts" / "perception"))
+from pose_source import content_digest  # noqa: E402  shared full-source identity; re-exported for existing consumers
 
 
 def log(message):
@@ -43,20 +50,108 @@ def refuse(message, code=2):
     return code
 
 
-def content_digest(path):
-    """A digest of every byte of the file: two videos share one only when they are the same bytes."""
-    digest = hashlib.blake2b(digest_size=32)
-    with open(path, "rb") as handle:
-        for chunk in iter(lambda: handle.read(1 << 20), b""):
-            digest.update(chunk)
-    return "blake2b:" + digest.hexdigest()
-
-
 def cache_valid(previous, digest, checkpoint):
     """A written track is reusable only if it was made from the same video bytes by the same checkpoint."""
     video = previous.get("video", {})
     return isinstance(video, dict) and bool(digest) and video.get("content_digest") == digest \
         and previous.get("engine", {}).get("checkpoint") == checkpoint
+
+
+def run_onnx(args, checkpoint_identity, digest):
+    """Use the existing ONNX producer, with the public result and exact request/cache binding.
+
+    Its legacy cache is path-based for the checkpoint and does not bind confidence
+    or the frame budget. This public handoff only reuses its own fully bound result;
+    otherwise the same producer runs into a temporary output with --no-cache. A
+    refused run never replaces an existing track or either input file.
+    """
+    if args.device not in (None, "auto", "cpu"):
+        return refuse("an ONNX checkpoint supports device cpu or auto (the existing CoreML/CPU provider choice); "
+                      "mps and cuda are not ONNX provider selectors here")
+    if not math.isfinite(args.conf) or not 0 <= args.conf <= 1 or args.max_frames < 0:
+        return refuse("ONNX confidence must be finite and between 0 and 1; max-frames must be nonnegative")
+    output = Path(args.out)
+    if output.resolve() in (Path(args.video).resolve(), Path(args.checkpoint).resolve()):
+        return refuse("the pose output must be a different file from the source video and checkpoint")
+    try:
+        import onnxruntime as ort
+        import pose_onnx
+        from pose_estimate_onnx import _local_metadata_matches
+        from window_frames import stream_video_info
+    except ImportError as error:
+        return refuse(f"the ONNX pose runtime is missing: {error}; use the existing owned numpy/onnxruntime environment")
+
+    env = os.environ.copy()
+    if args.device == "cpu":
+        env["MATCH_ONNX_CPU_ONLY"] = "1"
+    providers = ["CPUExecutionProvider"] if env.get("MATCH_ONNX_CPU_ONLY") else pose_onnx.providers()
+    # Round-trip turns CoreML's (name, options) tuple into the persisted JSON shape.
+    request = json.loads(json.dumps({"schema": "pose.onnx.request.v1", "conf": args.conf, "iou": 0.7,
+                                    "max_frames": args.max_frames, "device": args.device or "auto",
+                                    "requested_providers": providers}))
+    checkpoint_digest = content_digest(args.checkpoint)
+    version = f"onnxruntime-{ort.__version__}"
+    try:
+        width, height, fps, _ = stream_video_info(args.video)
+    except RuntimeError as error:
+        return refuse(f"the ONNX source metadata could not be read: {error}; FFprobe is required")
+
+    def bound(track):
+        engine = track.get("engine", {})
+        video = track.get("video", {})
+        return (track.get("schema") == "pose.keypoints.v1"
+                and cache_valid(track, digest, args.checkpoint)
+                and engine.get("name") == "yolo11-pose-onnx"
+                and engine.get("version") == version
+                and engine.get("checkpoint_digest") == checkpoint_digest
+                and engine.get("checkpoint_identity") == checkpoint_identity
+                and engine.get("request") == request
+                and _local_metadata_matches(video, width, height, fps)
+                and isinstance(video.get("frames"), int) and video["frames"] > 0
+                and (not args.max_frames or video["frames"] <= args.max_frames)
+                and isinstance(track.get("persons"), list))
+
+    if output.exists() and not args.no_cache:
+        try:
+            previous = json.loads(output.read_text())
+            if bound(previous):
+                print(json.dumps({"result": {"out": args.out, "persons": len(previous["persons"]),
+                                             "frames": previous["video"]["frames"], "cached": True}}))
+                return 0
+        except (ValueError, KeyError, TypeError, AttributeError, OSError):
+            pass
+
+    producer = Path(__file__).resolve().parent / "process-scripts/perception/pose_estimate_onnx.py"
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".pose-onnx-", dir=output.parent) as temporary:
+        staged = Path(temporary) / "pose.json"
+        command = [sys.executable, str(producer), "--video", args.video, "--out", str(staged),
+                   "--checkpoint", args.checkpoint, "--conf", str(args.conf),
+                   "--max-frames", str(args.max_frames), "--no-cache"]
+        ran = subprocess.run(command, env=env, capture_output=True, text=True)
+        if ran.stderr:
+            print(ran.stderr, file=sys.stderr, end="" if ran.stderr.endswith("\n") else "\n")
+        if ran.returncode:
+            return refuse(f"the existing ONNX pose producer failed (exit {ran.returncode}); no track was replaced")
+        try:
+            track = json.loads(staged.read_text())
+            if content_digest(args.video) != digest or content_digest(args.checkpoint) != checkpoint_digest:
+                return refuse("source video or checkpoint bytes changed during ONNX estimation; no track was replaced")
+            if (track.get("schema") != "pose.keypoints.v1"
+                    or track.get("video", {}).get("content_digest") != digest
+                    or track.get("engine", {}).get("checkpoint") != args.checkpoint):
+                return refuse("the ONNX producer did not return a track bound to these inputs; no track was replaced")
+            track["engine"].update(checkpoint_identity=checkpoint_identity, checkpoint_digest=checkpoint_digest,
+                                   request=request)
+            if not bound(track):
+                return refuse("the ONNX producer returned an incompatible track; no track was replaced")
+            staged.write_text(json.dumps(canonicalize_pose_track(track), separators=(",", ":")))
+            os.replace(staged, output)
+        except (ValueError, KeyError, TypeError, AttributeError, OSError) as error:
+            return refuse(f"the ONNX result could not be kept: {error}; no track was replaced")
+    print(json.dumps({"result": {"out": args.out, "persons": len(track["persons"]),
+                                 "frames": track["video"]["frames"], "cached": False}}))
+    return 0
 
 
 def main():
@@ -81,6 +176,9 @@ def main():
     if not Path(args.checkpoint).is_file():
         return refuse(f"the pose checkpoint is not a file on this computer: {args.checkpoint}; give the path of a downloaded pose model")
     digest = content_digest(args.video)
+
+    if Path(args.checkpoint).suffix.lower() == ".onnx":
+        return run_onnx(args, checkpoint_identity, digest)
 
     if Path(args.out).exists() and not args.no_cache:
         try:

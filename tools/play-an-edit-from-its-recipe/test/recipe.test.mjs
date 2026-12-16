@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import { previewEncode as finalPreviewEncode } from '../../media-composition/do-work/render-an-edit.mjs';
 import { sendFile } from '../do-work/play-an-edit.mjs';
 import { dryRunOfFiles, previewSegments } from '../do-work/preview-segments.mjs';
-import { cacheFileOf, diffEdits, dryRunDiff, pathResolver, playPlan, previewEdit, segmentKeys } from '../do-work/recipe.mjs';
+import { cacheFileOf, diffEdits, dryRunDiff, localDigestsFileOf, pathResolver, playPlan, previewEdit, segmentKeys } from '../do-work/recipe.mjs';
 
 const previewEncode = (width, height) => ({ width: width / 2, height: height / 2, crf: 28 });
 const folder = mkdtempSync(join(tmpdir(), 'recipe-'));
@@ -188,4 +188,15 @@ test('a dry run reads the preview cache: a segment with a file there is reused, 
   assert.deepEqual(answer.preview.rerender.map(item => item.id), ['two']);
   assert.equal(answer.preview.cache, 'read');
   assert.equal(dryRunOfFiles({ editFile: parentFile, parentFile, cache, root: folder }).empty, true);
+});
+
+test('the digests of local inputs are kept in the cache folder, so a later pass does not read their bytes again', () => {
+  const parentFile = join(folder, 'kept-head.json'), childFile = join(folder, 'kept-next.json');
+  writeFileSync(parentFile, JSON.stringify(edit([clip('one', 'a.mp4'), clip('two', 'b.mp4')])));
+  writeFileSync(childFile, JSON.stringify(edit([clip('one', 'a.mp4'), clip('two', 'c.mp4')])));
+  const cache = mkdtempSync(join(tmpdir(), 'recipe-digests-'));
+  dryRunOfFiles({ editFile: childFile, parentFile, cache, root: folder });
+  assert.equal(existsSync(join(cache, 'local-input-digests.json')), false, 'the cache folder holds only what the recipe makes');
+  const kept = JSON.parse(readFileSync(localDigestsFileOf(cache), 'utf8'));
+  assert.deepEqual(kept.map(([path]) => path).sort(), ['a.mp4', 'b.mp4', 'c.mp4'].map(name => join(folder, name)).sort());
 });

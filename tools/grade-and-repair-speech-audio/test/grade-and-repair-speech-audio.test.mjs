@@ -104,6 +104,11 @@ test('a repair that changes a word is never used: a gentler one or the original 
   assert.equal(checked.status, 0, checked.stderr);
 });
 
+test('plain repairs are checked when words change even if acoustic measures pass', () => {
+  const checked = python(join(here, 'check_plain_candidate_selection.py'));
+  assert.equal(checked.status, 0, checked.stderr || checked.stdout);
+});
+
 test('a remaster is finished with one gain: its signal to noise is kept, its loudness is the target, the make-up is in dB', { skip }, () => {
   const checked = python(join(here, 'test_one_gain_finish.py'));
   assert.equal(checked.status, 0, checked.stderr);

@@ -316,25 +316,30 @@ export function resolveLookStack(name) {
  * RIFE/FILM AI-morph, or a renderer invented tomorrow is a DATA row with zero engine change.
  */
 export function createTransitionRenderers({ trPath, ff, V, A, W, H, FPS, materializeRef, execFileSync }) {
+  // These inputs are already the two complete overlap windows. acrossfade can reach EOF before
+  // emitting its buffered overlap when the whole input is the fade (FFmpeg 7.1.6: 250 ms -> silence).
+  // Fade the aligned windows in place with the existing default linear curve, then add them without
+  // amix's automatic gain normalization. Padding only carries an intentionally silent/short tail.
+  const overlapSound = dur => `[0:a]atrim=duration=${dur},asetpts=PTS-STARTPTS,apad=whole_dur=${dur},afade=t=out:st=0:d=${dur}:curve=tri[af0];`
+    + `[1:a]atrim=duration=${dur},asetpts=PTS-STARTPTS,apad=whole_dur=${dur},afade=t=in:st=0:d=${dur}:curve=tri[af1];`
+    + `[af0][af1]amix=inputs=2:duration=longest:normalize=0,atrim=duration=${dur}[a]`;
   return {
     // (aSeg, bSeg, dur, spec) writes a `dur`-second transition segment (canonical params), returns path.
     // aSeg/bSeg are already-normalized `dur`-second subclips (tail of A, head of B).
-    // AUDIO rides the visual crossfade: `acrossfade=d=dur` equal-powers the tail of A into the head of B
-    // over the same `dur` window (output len = dur+dur-dur = dur, matching the xfade), so the mix does not
-    // go silent during a transition. Every normalized subclip carries a stereo track (real or anullsrc, per
-    // video-compose's silent path), so [0:a]/[1:a] always exist and acrossfade never errors.
+    // AUDIO rides the visual crossfade over the same complete `dur` window. Every normalized subclip
+    // carries a stereo track (real or anullsrc, per video-compose's silent path), so silence stays explicit.
     xfade(a, b, dur, spec) {
       const out = trPath();
       const type = spec.spec || spec.type || 'fade';
       ff(['-i', a, '-i', b,
-        '-filter_complex', `[0:v][1:v]xfade=transition=${type}:duration=${dur}:offset=0[v];[0:a][1:a]acrossfade=d=${dur}[a]`,
+        '-filter_complex', `[0:v][1:v]xfade=transition=${type}:duration=${dur}:offset=0[v];${overlapSound(dur)}`,
         '-map', '[v]', '-map', '[a]', '-t', String(dur), ...V, ...A, out], `xfade ${type}`);
       return out;
     },
     expr(a, b, dur, spec) {
       const out = trPath();
       ff(['-i', a, '-i', b,
-        '-filter_complex', `[0:v][1:v]xfade=transition=custom:expr='${spec.expr}':duration=${dur}:offset=0[v];[0:a][1:a]acrossfade=d=${dur}[a]`,
+        '-filter_complex', `[0:v][1:v]xfade=transition=custom:expr='${spec.expr}':duration=${dur}:offset=0[v];${overlapSound(dur)}`,
         '-map', '[v]', '-map', '[a]', '-t', String(dur), ...V, ...A, out], 'xfade custom');
       return out;
     },

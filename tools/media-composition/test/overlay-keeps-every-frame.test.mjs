@@ -72,3 +72,35 @@ test('a video overlay over a spine of clips from different clocks keeps every fr
     rmSync(work, { recursive: true, force: true });
   }
 });
+
+// A slice is sought to the millisecond at or before its first frame, so the seek never takes that frame away: at every rate whose
+// frame times are not whole milliseconds (30, 30000/1001, 25, 24, 60 here) every slice start must keep its frame.
+for (const [rate, count] of [['30/1', 1092], ['30000/1001', 1091], ['25/1', 910], ['24/1', 874], ['60/1', 2184]]) {
+  test(`an overlay laid on in slices keeps all ${count} frames of a ${rate} cut`, { timeout: 300_000 }, () => {
+    const work = tempFolder(join(tmpdir(), 'overlay-slice-seeks-'));
+    try {
+      const at = name => join(work, name);
+      const ff = (...args) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
+      const [num, den] = rate.split('/').map(Number);
+      const seconds = count * den / num;
+      ff('-f', 'lavfi', '-i', `color=c=black:s=96x160:r=${rate}:d=${seconds}`, '-frames:v', String(count), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', at('base.mp4'));
+      ff('-f', 'lavfi', '-i', `color=black@0.0:s=96x160:r=${rate}:d=${seconds},format=rgba,drawbox=x=8:y=8:w=40:h=40:color=white@1:t=fill:replace=1`,
+        '-frames:v', String(count), '-c:v', 'prores_ks', '-profile:v', '4444', '-pix_fmt', 'yuva444p10le', at('overlay.mov'));
+      const edl = {
+        encode: { width: 96, height: 160, fps: rate, crf: 23, preset: 'veryfast' },
+        overlay_chunks: 3,
+        spine: { segments: [{ id: '00', kind: 'clip', source: at('base.mp4'), in: 0, out: seconds, frames: count, muted: true }] },
+        video_overlays: [{ source_path: at('overlay.mov'), start: 0 }],
+      };
+      mkdirSync(at('work'));
+      execFileSync(process.execPath, [join(root, 'do-work/render-an-edit.mjs'), '--edl', JSON.stringify(edl),
+        '--output', at('cut.mp4'), '--workdir', at('work')], { encoding: 'utf8' });
+      const box = execFileSync('ffmpeg', ['-v', 'error', '-i', at('cut.mp4'), '-fps_mode', 'passthrough', '-vf', 'crop=40:40:8:8,scale=1:1,format=gray',
+        '-f', 'rawvideo', '-'], { maxBuffer: 1 << 24 });
+      assert.equal(box.length, count, 'every frame is there');
+      assert.deepEqual([...box].map((v, n) => [n, v]).filter(([, v]) => v < 200).map(([n]) => n), [], 'the overlay is drawn on every frame');
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  });
+}

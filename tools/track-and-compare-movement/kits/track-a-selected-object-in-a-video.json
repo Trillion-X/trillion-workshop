@@ -5,7 +5,8 @@
   "no_lists_because": "It keeps no list: it reads video or pose files on the person's own computer and writes a new file or folder beside them.",
   "workflows": [],
   "tools": [
-    "tool:track-a-selected-object-in-a-video"
+    "tool:track-a-selected-object-in-a-video",
+    "tool:blur-faces-not-agreed"
   ],
   "instructions": [
     "1. Choose the clip, the stretch (up to 30 seconds) and the second you pointed at; get a frame at that second and turn the point you chose into x and y between 0 and 1, adding a point outside the object (include false) if something similar sits next to it.",

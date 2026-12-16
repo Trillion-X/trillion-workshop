@@ -5561,7 +5561,7 @@
     "status": "active",
     "label": "Blur and silence everyone who has not agreed to be filmed",
     "job": "Make a copy of a video with every face blurred and every word silenced except those of the people who agreed to be filmed, before it is posted or shared",
-    "description": "Give video, a video in the person's files, and agreed, pictures of each person who agreed to be filmed (a clear picture of their face; the person themself included). Every face in every frame is found; a face that matches someone who agreed stays as it is, and every other face, including one it cannot be sure of, is blurred past recognition. Give agreed_voices too, a recording of each of them speaking, and every word said by anyone else is silenced, judged half a second at a time; without it the sound is copied unchanged. The original video is never changed. The copy is kept in the person's files under Made by tools, named by name when given. Returns how many faces were seen, blurred and kept, how much speech was silenced, and any agreed picture in which no face was found. Faces are found with YuNet and recognized with SFace (OpenCV Zoo) and voices told apart with CAM++, on the tool's own computer; nothing leaves it.",
+    "description": "Give video, a video in the person's files, and agreed, pictures of each person who agreed to be filmed (a clear picture of their face; the person themself included). Faces detected in each frame are matched; a face that matches someone who agreed stays as it is, and every other face, including one it cannot be sure of, is blurred past recognition. Give agreed_voices too, a recording of each of them speaking, and every word said by anyone else is silenced, judged half a second at a time; without agreed voices every stretch of speech is silenced. The original video is never changed. The copy is kept in the person's files under Made by tools, named by name when given. Returns how many faces were seen, blurred and kept, how much speech was silenced, and any agreed picture in which no face was found. Faces are found with YuNet and recognized with SFace (OpenCV Zoo) and voices told apart with CAM++, on the tool's own computer; nothing leaves it. Optional person_tracks takes the existing selected-object tracker result.json and mask.mkv, bound to these exact source and mask bytes. The whole supplied silhouette is blurred without guessing where its head lies. The existing face and speech rules still apply elsewhere, and the copy is encoded normally. Missing, empty, unbound or misaligned masks are refused before output. Regenerate legacy masks, including older byte-bound results without decoded source_frame_range, with the existing tracker at the source frame rate. The writer preserves the source video/audio clock relationship while normalizing the common container origin. Coverage still needs visual review; blurring grants no consent. Audio decisions require at most one audio stream. When speech is silenced, the tool applies half-open decoded-sample masks to that exact stream and keeps other samples at their original precision as PCM in the MP4 editing intermediate; use the existing renderer for delivery encodings. It supports continuous mono/stereo audio clocks and refuses timestamp gaps, unknown layouts, multiple or alternate audio tracks, and compressed sound whose presented end cannot be bound exactly to decoded samples before publishing a copy. Proven codec padding outside the presented duration is excluded. Each mono/stereo channel is analyzed and masked separately so opposite-phase speech cannot cancel before a privacy decision, and a rejected channel does not silence another channel. The no-silencing writer still copies audio packets after all supported channels are checked. Agreed reference channels contribute to the same caller-supplied person reference; a reference must contain only that agreed speaker. This does not separate overlapping speakers within one channel. Interval edges round outward by at most one native audio sample, and audio starts are preserved within one native sample plus one microsecond of probe precision. A run that reaches the four-hour speech-analysis horizon is refused because the remaining sound has not been analyzed.",
     "input_schema": {
      "type": "object",
      "required": [
@@ -5622,6 +5622,31 @@
        "maxLength": 120,
        "description": "What to call the copy, like Serve practice without strangers",
        "x-free-text-because": "What to call the blurred copy this run makes: the name of the new file itself."
+      },
+      "person_tracks": {
+       "type": "array",
+       "maxItems": 50,
+       "items": {
+        "type": "object",
+        "required": [
+         "result",
+         "mask"
+        ],
+        "additionalProperties": false,
+        "properties": {
+         "result": {
+          "type": "string",
+          "format": "namespace-file",
+          "description": "The existing selected-object tracker result.json, with source_identity, mask_identity and its decoded source_frame_range."
+         },
+         "mask": {
+          "type": "string",
+          "format": "namespace-file",
+          "description": "That result’s lossless mask.mkv; every supplied foreground pixel is blurred."
+         }
+        }
+       },
+       "description": "Tracked people to conceal, using their existing bound result and mask in Files. Each track must use the constant source frame rate (1 to 30 fps), cover up to 30 seconds on exact source-frame boundaries, retain its aspect ratio, and have a nonempty mask in every covered frame. Legacy, empty or incompatible evidence is refused; source bytes, faces and speech outside these tracks retain the existing rules."
       }
      }
     },
@@ -5692,6 +5717,23 @@
         "video_bytes": {
          "type": "integer",
          "minimum": 1
+        },
+        "person_tracks": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "masked_person_frames": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "blurred_spans": {
+         "type": "array",
+         "items": {
+          "type": "array",
+          "items": {
+           "type": "number"
+          }
+         }
         }
        }
       },
@@ -5759,6 +5801,20 @@
          "campplus-voice-model"
         ],
         "at": "/opt/models/campplus-voice"
+       },
+       {
+        "package": "read-a-videos-shape",
+        "paths": [
+         "do-work"
+        ],
+        "at": "/opt/read-a-videos-shape"
+       },
+       {
+        "package": "content-identity",
+        "paths": [
+         "read-data"
+        ],
+        "at": "/opt/content-identity"
        }
       ]
      },
@@ -5766,7 +5822,7 @@
      "stdout": "json",
      "run": [
       "python3",
-      "do-work/blur-faces-not-agreed.py"
+      "/opt/media-composition/do-work/blur-faces-not-agreed.py"
      ],
      "stdin": {
       "fill": {
@@ -5890,6 +5946,10 @@
       },
       "tolerance": 0
      }
+    ],
+    "uses_tools": [
+     "trillion-workshop/content-identity",
+     "trillion-workshop/read-a-videos-shape"
     ]
    }
   },
@@ -6317,6 +6377,41 @@
         "/usr/local/bin",
         "/opt/local/bin"
        ]
+      },
+      "python3": {
+       "fetch": {
+        "macos-aarch64": {
+         "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-aarch64-apple-darwin-install_only.tar.gz",
+         "version": "3.12.16",
+         "blake3": "f2a7071462ed27b59d27daec8df408411adb3bae3195feb1791d3b39e982b286",
+         "executable": "bin/python3.12",
+         "checked_against": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS"
+        },
+        "macos-x86_64": {
+         "unverified": "No pinned download yet: the python-build-standalone release page was not readable from where this row was written, so no archive address or checksum was checked."
+        },
+        "linux-x86_64": {
+         "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-x86_64-unknown-linux-gnu-install_only.tar.gz",
+         "version": "3.12.16",
+         "blake3": "3e1c73bcd22f93f0ba3b0f54d176cc1a44998e82800576df0fc6b01da99d674d",
+         "bytes": 68163679,
+         "executable": "bin/python3.12",
+         "checked_against": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS"
+        },
+        "linux-aarch64": {
+         "unverified": "No pinned download yet: the python-build-standalone release page was not readable from where this row was written, so no archive address or checksum was checked."
+        }
+       },
+       "search": "python3",
+       "runtime_read_dirs": [
+        "../lib",
+        {
+         "from_program": "../lib/{executable_name}/site-packages"
+        }
+       ],
+       "runtime_programs": [
+        "../Resources/Python.app/Contents/MacOS/Python"
+       ]
       }
      },
      "kind": "container",
@@ -6366,11 +6461,19 @@
          "utils.js"
         ],
         "at": "/opt/node_modules/@noble/hashes"
+       },
+       {
+        "package": "read-a-videos-shape",
+        "paths": [
+         "do-work"
+        ],
+        "at": "/opt/read-a-videos-shape"
        }
       ]
      },
      "workdir": "/opt/media-composition",
-     "may_reach": [], "public_read": true,
+     "may_reach": [],
+     "public_read": true,
      "stdout": "json",
      "run": [
       "node",
@@ -6456,7 +6559,8 @@
       },
       "stand_in_programs": {
        "ffprobe": "case \"$*\" in *csv=s=x:p=0*) echo 320x180;; *width,height*csv=p=0*) echo 320,180;; *csv=p=0*) echo 7;; *) printf '{\"streams\":[{\"codec_type\":\"video\",\"width\":320,\"height\":180},{\"codec_type\":\"audio\"}],\"format\":{\"duration\":\"7\"}}\\n';; esac",
-       "ffmpeg": "for last; do :; done; case \"$last\" in -) head -c 9216 /dev/zero;; *) printf 'stand-in video' > \"$last\";; esac"
+       "ffmpeg": "for last; do :; done; case \"$last\" in -) head -c 9216 /dev/zero;; *) printf 'stand-in video' > \"$last\";; esac",
+       "python3": "printf '%s\\n' '{\"width\":320,\"height\":180,\"fps\":1,\"frames\":7,\"timestamps_s\":[0,1,2,3,4,5,6],\"fps_numerator\":1,\"fps_denominator\":1,\"first_timestamp_s\":0,\"container_start_s\":0}'"
       }
      }
     ]
@@ -6712,6 +6816,41 @@
         "/usr/local/bin",
         "/opt/local/bin"
        ]
+      },
+      "python3": {
+       "fetch": {
+        "macos-aarch64": {
+         "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-aarch64-apple-darwin-install_only.tar.gz",
+         "version": "3.12.16",
+         "blake3": "f2a7071462ed27b59d27daec8df408411adb3bae3195feb1791d3b39e982b286",
+         "executable": "bin/python3.12",
+         "checked_against": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS"
+        },
+        "macos-x86_64": {
+         "unverified": "No pinned download yet: the python-build-standalone release page was not readable from where this row was written, so no archive address or checksum was checked."
+        },
+        "linux-x86_64": {
+         "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-x86_64-unknown-linux-gnu-install_only.tar.gz",
+         "version": "3.12.16",
+         "blake3": "3e1c73bcd22f93f0ba3b0f54d176cc1a44998e82800576df0fc6b01da99d674d",
+         "bytes": 68163679,
+         "executable": "bin/python3.12",
+         "checked_against": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS"
+        },
+        "linux-aarch64": {
+         "unverified": "No pinned download yet: the python-build-standalone release page was not readable from where this row was written, so no archive address or checksum was checked."
+        }
+       },
+       "search": "python3",
+       "runtime_read_dirs": [
+        "../lib",
+        {
+         "from_program": "../lib/{executable_name}/site-packages"
+        }
+       ],
+       "runtime_programs": [
+        "../Resources/Python.app/Contents/MacOS/Python"
+       ]
       }
      },
      "kind": "container",
@@ -6761,11 +6900,19 @@
          "utils.js"
         ],
         "at": "/opt/node_modules/@noble/hashes"
+       },
+       {
+        "package": "read-a-videos-shape",
+        "paths": [
+         "do-work"
+        ],
+        "at": "/opt/read-a-videos-shape"
        }
       ]
      },
      "workdir": "/opt/media-composition",
-     "may_reach": [], "public_read": true,
+     "may_reach": [],
+     "public_read": true,
      "stdout": "json",
      "run": [
       "node",
@@ -6846,7 +6993,8 @@
       },
       "stand_in_programs": {
        "ffprobe": "case \"$*\" in *csv=s=x:p=0*) echo 320x180;; *width,height*csv=p=0*) echo 320,180;; *csv=p=0*) echo 7;; *) printf '{\"streams\":[{\"codec_type\":\"video\",\"width\":320,\"height\":180},{\"codec_type\":\"audio\"}],\"format\":{\"duration\":\"7\"}}\\n';; esac",
-       "ffmpeg": "for last; do :; done; case \"$last\" in -) head -c 9216 /dev/zero;; *) printf 'stand-in video' > \"$last\";; esac"
+       "ffmpeg": "for last; do :; done; case \"$last\" in -) head -c 9216 /dev/zero;; *) printf 'stand-in video' > \"$last\";; esac",
+       "python3": "printf '%s\\n' '{\"width\":320,\"height\":180,\"fps\":1,\"frames\":7,\"timestamps_s\":[0,1,2,3,4,5,6],\"fps_numerator\":1,\"fps_denominator\":1,\"first_timestamp_s\":0,\"container_start_s\":0}'"
       }
      }
     ]

@@ -11,7 +11,7 @@ from pathlib import Path
 import subprocess
 import sys
 sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
-from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
+from made_from import FFMPEG, identity_of_file_bytes, record_made_from  # noqa: E402
 
 os.environ['HF_HUB_OFFLINE'] = '1'
 os.environ['HF_HUB_DISABLE_IMPLICIT_TOKEN'] = '1'
@@ -24,7 +24,7 @@ def run():
     parser.add_argument('--end', type=float, required=True)
     parser.add_argument('--time', type=float, required=True)
     parser.add_argument('--points', required=True)
-    parser.add_argument('--fps', type=int, default=12)
+    parser.add_argument('--fps', type=float, default=12)
     parser.add_argument('--model', required=True)
     parser.add_argument('--device', default='mps')
     args = parser.parse_args()
@@ -39,18 +39,20 @@ def run():
     root = Path(args.output)
     if root.exists():
         raise ValueError('The output folder must be new: choose a folder that does not exist yet.')
+    source_identity = identity_of_file_bytes(args.video)
     root.mkdir(parents=True)
     frames_dir, masks_dir, previews_dir = [root/name for name in ['source-frames','masks','preview']]
     for folder in [frames_dir, masks_dir, previews_dir]:
         folder.mkdir()
-    subprocess.run([FFMPEG,'-v','error','-ss',str(args.start),'-i',args.video,'-t',str(args.end-args.start),'-vf',f'fps={args.fps},scale=720:720:force_original_aspect_ratio=decrease','-start_number','0',str(frames_dir/'%05d.png')],check=True)
+    source_frame_range = extract_frames(args.video, frames_dir, args.start, args.end, args.fps)
+    files = sorted(frames_dir.glob('*.png'))
+    if (not files or len(files) > 901
+            or source_frame_range is not None and len(files) != source_frame_range[1] - source_frame_range[0]):
+        raise ValueError('The selected video range could not be decoded on the requested frame grid.')
     import torch
     import numpy as np
     from PIL import Image
     from transformers import Sam2VideoModel, Sam2VideoProcessor
-    files = sorted(frames_dir.glob('*.png'))
-    if not files or len(files) > 901:
-        raise ValueError('The selected video range could not be decoded.')
     frames = [Image.open(file).convert('RGB') for file in files]
     width, height = frames[0].size
     selected = min(len(frames)-1, max(0, round((args.time-args.start)*args.fps)))
@@ -73,9 +75,70 @@ def run():
         raise ValueError('No object was found at the selected points. Choose another point or add a point inside the object.')
     subprocess.run([FFMPEG,'-v','error','-framerate',str(args.fps),'-i',str(masks_dir/'%05d.png'),'-c:v','ffv1','-pix_fmt','gray',str(root/'mask.mkv')],check=True)
     result={'start':args.start,'end':args.end,'fps':args.fps,'frames':len(frames),'width':width,'height':height,'selected_frame':selected,'pixels':[counts[i] for i in range(len(frames))],'model':args.model}
+    if source_frame_range is not None:
+        result['source_frame_range'] = source_frame_range
+    bind_result_to_bytes(result, args.video, root/'mask.mkv', source_identity)
     (root/'result.json').write_text(json.dumps(result))
+    record_made_from(root/'result.json', tool='tool:track-a-selected-object-in-a-video',
+                     recipe='tool:track-a-selected-object-in-a-video',
+                     inputs=[{'identity': source_identity, 'path': args.video},
+                             {'identity': result['mask_identity'], 'path': str(root/'mask.mkv')}])
     forget_extracted_frames(frames_dir, files)
     print(json.dumps({"result": result}))
+
+
+def extract_frames(video, frames_dir, start, end, fps):
+    """Select decoded source indices when the requested rate and boundaries match the source.
+
+    Input -ss follows the container clock, which can begin with earlier audio. It cannot bind a privacy mask to
+    zero-based decoded video frames. Generic resampled tracking retains its existing path and makes no such claim.
+    The consumer independently checks the complete decoded source grid; average-rate metadata alone is not that proof.
+    """
+    source_frame_range = exact_source_frame_range(video, start, end, fps)
+    scale = 'scale=720:720:force_original_aspect_ratio=decrease'
+    if source_frame_range is not None:
+        first, stop = source_frame_range
+        command = [FFMPEG, '-v', 'error', '-i', str(video), '-map', '0:v:0',
+                   '-vf', f"select='between(n,{first},{stop - 1})',{scale}", '-vsync', '0',
+                   '-frames:v', str(stop - first)]
+    else:
+        command = [FFMPEG, '-v', 'error', '-ss', str(start), '-i', str(video), '-map', '0:v:0',
+                   '-t', str(end - start), '-vf', f'fps={fps},{scale}']
+    subprocess.run(command + ['-start_number', '0', str(frames_dir / '%05d.png')], check=True)
+    return source_frame_range
+
+
+def exact_source_frame_range(video, start, end, fps):
+    """Return the half-open decoded frame range, or None for the existing resampling path."""
+    answer = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0',
+                             '-show_entries', 'stream=avg_frame_rate', '-of', 'json', str(video)],
+                            check=True, capture_output=True, text=True, timeout=30)
+    try:
+        stream, = json.loads(answer.stdout)['streams']
+        numerator, denominator = map(int, stream['avg_frame_rate'].split('/'))
+        source_fps = numerator / denominator
+    except (KeyError, TypeError, ValueError, ZeroDivisionError):
+        return None
+    if not math.isfinite(source_fps) or source_fps <= 0 or not math.isclose(source_fps, fps, rel_tol=1e-6):
+        return None
+    first, stop = round(start * source_fps), round(end * source_fps)
+    tolerance = min(.001, .1 / source_fps)
+    if (not 0 <= first < stop or abs(start - first / source_fps) > tolerance
+            or abs(end - stop / source_fps) > tolerance):
+        return None
+    return [first, stop]
+
+
+def bind_result_to_bytes(result, video, mask, source_identity):
+    """Keep the existing result shape, adding the canonical identities a mask consumer can check.
+
+    The source must still be the exact bytes read before frame extraction. A legacy result without these fields is not
+    sufficient evidence for a privacy mask; the consumer must ask the existing tracker to regenerate it.
+    """
+    if identity_of_file_bytes(video) != source_identity:
+        raise ValueError('The source video changed while it was tracked. Track the unchanged source again.')
+    result.update(source_identity=source_identity, mask_identity=identity_of_file_bytes(mask))
+    return result
 
 
 def forget_extracted_frames(frames_dir, files):

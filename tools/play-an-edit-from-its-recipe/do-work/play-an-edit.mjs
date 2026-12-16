@@ -61,7 +61,7 @@ import { listenForRows } from './row-listener.mjs';
 import { workflowExporter } from './exporter.mjs';
 import { pageModule } from './player-document.mjs';
 import { playableFragment, preparePreview, quietSound } from './preview-segments.mjs';
-import { cacheFileOf, captionLayerOf, captionSpecForLayer, dryRunDiff, mediaOf, namedFiles, pathResolver, playPlan, previewEdit, segmentKeys } from './recipe.mjs';
+import { cacheFileOf, captionLayerOf, captionSpecForLayer, dryRunDiff, keepLocalDigestsIn, mediaOf, namedFiles, pathResolver, playPlan, previewEdit, segmentKeys } from './recipe.mjs';
 import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 import { tasksOfRuns } from '../read-data/tasks-of-runs.mjs';
 
@@ -647,6 +647,7 @@ export async function loadHead(request, reads = { readHead, readSmallFromStream,
  */
 export async function previewOfVersion({ database, piece, ref, cache, filesCaller, checksOut = null }, reads) {
   mkdirSync(cache, { recursive: true });
+  keepLocalDigestsIn(cache);
   const state = await (await loadHead({ database, piece, ref, cache, filesCaller }, reads)).finish();
   try {
     touchPlayed(state.used);
