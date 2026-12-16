@@ -34,6 +34,9 @@ deleted in the same change. The first step, `when` (the wake starts there), read
 run's store; the session-end read moves to the new step `ends`; `ends`, `ask`, `keep` and `sign` are each handed the same
 `accounts`. Test: `test/proof-sessions-read-their-accounts-from-the-owner-map.test.mjs`. Applied by
 `do-work/correct-checks-read-bindings.mjs --correction proof-sessions-read-their-accounts-from-the-owner-map --database D --by ACTOR`.
+Its follow-up `proof-sessions-read-accounts-in-the-recipes-own-database.json` makes `when` name `input.kept_in.database` (the
+database that keeps the recipe, given to every run of a kept recipe) in place of `input.store.credential_name`, which this
+recipe's runs are not given (run 1797413521-7776084657000 was refused with tools_call_names_no_held_value at 3:32 AM CST).
 
 `keep-a-thing-skip-empty-send.json` moves the optional send decision before its
 native Python process. A missing, null, empty or literal `"null"` path follows
