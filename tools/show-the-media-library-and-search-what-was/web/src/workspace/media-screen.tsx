@@ -61,6 +61,8 @@ import { addSelectedToTrayAction } from '../../../../send-to-a-place/web/src/wor
 import { observedMediaKind, observedMediaType } from '../../../../recently-deleted-and-storage/file-type.mjs';
 import { mountNextStepCard, type NextStepMedia } from '../../../../ui/show/next-step-card/index.ts';
 import { mediaNextEdit, type NextEdit, type NextEditAction, type NextEditPick } from './media-next-edit-owner';
+import { askMyAI } from '../../../../turn-a-button-press-like-ask-my-ai/show/workspace/ask-my-ai.ts';
+import { queueJobProps } from '../../../../turn-a-button-press-like-ask-my-ai/show/workspace/queue-job.ts';
 
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 type Row = { identity: string; file: string | null; origin: string; name: string; title: string | null; path: string | null; media_kind: string | null; media_type: string | null; stored: boolean; captured_ms: number | null; duration: number | null; facts: Record<string, unknown> | null; edits: number | null; words: number | null };
@@ -94,6 +96,10 @@ function folderTree(rows: Row[]) {
 // The request that opens a recording in its own tab at a second (file-screen.tsx), by click, drag or preview.
 const fileTab = (item: { file: string | null; identity: string; name: string; path?: string | null; media_type: string | null; media_kind: string | null }, at = 0) =>
   openingFile({ id: item.file ?? item.identity, name: item.path || item.name, type: typeOf(item), at });
+// The job row the next edit suggestion asks the person's AI with (tools/turn-a-button-press-like-ask-my-ai
+// src/queued-work.json), and what it sends: the suggestion's title and each recording's name and Files identity.
+const ASK_NEXT_EDIT = 'edit-next-suggestion';
+const askContext = (pick: NextEditPick) => ({ title: pick.title, clips: pick.clips.map(clip => `${clip.title.slice(0, 24)} ${clip.identity}`).join('; ') });
 const open = (surface: Record<string, unknown>) => { const request = new CustomEvent(PLACEABLE_SURFACE_MIME, { cancelable: true, detail: surface }); window.dispatchEvent(request); return request.defaultPrevented; };
 
 export function mountMediaScreen(element: HTMLElement, _props: { surfaceInput?: Record<string, unknown> }): () => void {
@@ -179,11 +185,13 @@ export function mountMediaScreen(element: HTMLElement, _props: { surfaceInput?: 
         preview: poster || url ? { id: clip.identity, title: clip.title, type: typeOf(clip), ...(poster ? { poster } : {}), ...(url ? { url } : {}), ...(stripOf(clip.identity) ? { frames: stripOf(clip.identity)! } : {}) } : undefined,
       };
     });
+    // Ask my AI to edit these: drawn only when the queue road can carry it (queue-job.ts queueJobProps).
+    const asking = queueJobProps(ASK_NEXT_EDIT, askContext(pick));
     releaseNext = mountNextStepCard(next, {
       title: pick.title, reason: pick.reason, media,
-      actions: [{ id: 'edit', label: 'Edit these', primary: true }, ...(reply.count > 1 ? [{ id: 'another', label: 'Another' }] : []), { id: 'not-now', label: 'Not now' }],
+      actions: [{ id: 'edit', label: 'Edit these', primary: true }, ...(asking ? [{ id: 'ask', label: asking.label }] : []), ...(reply.count > 1 ? [{ id: 'another', label: 'Another' }] : []), { id: 'not-now', label: 'Not now' }],
       destination: reply.destination, destinations: reply.destinations,
-      onAction: id => { if (id === 'edit') void startEdit(pick); else void act({ action: id as 'another' | 'not-now' }); },
+      onAction: id => { if (id === 'edit') void startEdit(pick); else if (id === 'ask') void askToEdit(pick); else void act({ action: id as 'another' | 'not-now' }); },
       onDestination: id => void act({ action: 'destination', id }),
       onMedia: id => { const clip = pick.clips.find(item => item.identity === id); if (clip) open(fileTab(clip)); },
     });
@@ -193,6 +201,13 @@ export function mountMediaScreen(element: HTMLElement, _props: { surfaceInput?: 
   const showNext = (reply: NextEdit) => { nextEdit = reply; if (!disposed) drawNext(); };
   const readNext = () => owner.read().then(showNext, () => showNext({ state: 'failed' }));
   const act = (input: NextEditAction) => owner.act(input).then(showNext, error => notify('The suggestion could not change', { kind: 'error', detail: errorWords(error) }));
+  // Ask my AI to edit these: the suggestion handed to the person's AI, and its plan shown when the AI hands it back.
+  const askToEdit = async (pick: NextEditPick) => {
+    try {
+      const answer = await askMyAI({ job_id: ASK_NEXT_EDIT, context: askContext(pick), press_key: crypto.randomUUID() });
+      notify(pick.title, { kind: 'done', detail: answer.text, timeout: 0 });
+    } catch (error) { notify(pick.title, { kind: 'error', detail: errorWords(error) }); }
+  };
   // Edit these: each clip from its own bytes, in one editor tab named for the suggestion; then they count as started.
   const startEdit = async (pick: NextEditPick) => {
     try {

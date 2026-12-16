@@ -1,0 +1,20 @@
+{
+  "what_this_is": "How a page hands one button press to the person's AI and reads the answer back (src/workspace/queued-run.ts). `role` is the person's owner-places role whose database the run is kept in and whose table holds its step task; `start_tool` starts `owner-routes.json` queue.workflow with the press as `press_field` of its input; the start carries its input as one fact field of at most `fact_field_bytes` bytes (tool:workflow-run-start), less the `{\"press\":}` around it (`wrapper_bytes`). `show_tool` lists the run's step tasks; the task of `answer_step` (the `handle` step of workflow:hand-to-an-agent, run as the workflow's `hand` step) is the AI's, and its row is read from the role's table with `sql_tool`, every `look_again_ms`, until its status is `finished_state`, or one of `stopped_states` ends it. A run that stops before it makes any task (a press the engine refuses) is read from the engine's own run rows in the same database (`runs`: the row whose `event` column holds the start event), and one of its `stopped_states` ends the wait too. The words are what a page says when something stands in the way; a run that could not start says src/queued-work.json words.not_started, and a press too long for the field says its words.too_long.",
+  "role": "tasks",
+  "start_tool": "tool:workflow-run-start",
+  "show_tool": "tool:workflow-run-show",
+  "sql_tool": "tool:run-sql-in-my-database",
+  "press_field": "press",
+  "fact_field_bytes": 1024,
+  "wrapper_bytes": 16,
+  "answer_step": "hand/handle",
+  "runs": { "table": "wf_runs", "event": "claim", "status": "status", "stopped_states": ["failed", "cancelled", "expired"] },
+  "finished_state": "Done",
+  "stopped_states": ["Broken", "Not needed", "Withdrawn"],
+  "statement_timeout_ms": 5000,
+  "look_again_ms": 3000,
+  "words": {
+    "no_place": "This account does not say where its AI work is kept yet.",
+    "stopped": "Your AI stopped without finishing this."
+  }
+}

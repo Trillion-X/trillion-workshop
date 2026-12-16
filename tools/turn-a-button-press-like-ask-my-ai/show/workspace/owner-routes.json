@@ -1,8 +1,8 @@
 {
-  "_what": "Which road an owner answers, as DATA, for the shared shell. A road with shown: false is switched off: its control is not drawn and its code stays, so switching it on restores it. waits_for names what must exist before the road is switched on.",
+  "_what": "Which road an owner answers, as DATA, for the shared shell. A road with shown: false is switched off: its control is not drawn and its code stays, so switching it on restores it. waits_for names what must exist before the road is switched on. The queue road hands each press as one run of `workflow` (queued-run.ts), whose AI step's answer the page reads back.",
   "queue": {
-    "shown": false,
-    "waits_for": "a road that carries a job to the person's AIs and an owner answers (the queue road has no owner now)"
+    "shown": true,
+    "workflow": "workflow:hand-a-button-press-to-my-ai"
   },
   "previews": {
     "shown": false,
