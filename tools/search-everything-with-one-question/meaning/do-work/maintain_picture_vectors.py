@@ -93,6 +93,19 @@ def import_set(folder, version, recipe, every, width):
         yield identity, [rows[i]["t"] for i in indices], validated(matrix[indices], len(indices), width)
 
 
+def ensure_nearest_index(conn, cur, width):
+    """The index the nearest-frame reads use (Media's picture search, media-search.ts NEAREST_SQL): HNSW over this kind's
+    vectors at their width, built without blocking writes, once; a run where it exists does nothing. Why (Dec 16 2026):
+    the nearest 400 of 142,243 frames was a full scan, 2,234 ms, cancelled by the page's statement timeout."""
+    conn.commit()
+    conn.autocommit = True
+    try:
+        cur.execute(f"""create index concurrently if not exists media_index_vectors_picture_meaning_hnsw on media_index_vectors
+            using hnsw ((vec::vector({int(width)})) vector_cosine_ops) where result_kind = %s and dims = %s""", (KIND, int(width)))
+    finally:
+        conn.autocommit = False
+
+
 def run(args):
     from sql_here import connect
     recipe = f"open_clip {args.model} {args.weights}"
@@ -108,6 +121,7 @@ def run(args):
         if not cur.fetchone()[0]:
             return {"busy": True}
         try:
+            ensure_nearest_index(conn, cur, args.width)
             if args.import_set:
                 manifest = {x["identity"]: x["bytes"] for x in json.load(sys.stdin)}
                 count, group = 0, []
