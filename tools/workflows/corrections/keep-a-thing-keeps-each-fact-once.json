@@ -1,0 +1,29 @@
+{
+  "recipe": "workflow:keep-a-thing",
+  "source_key": "keep_a_thing_keeps_each_fact_once",
+  "why": "One writable store per fact (Brian, Dec 9 2026 1:58 PM CST; standing_rule:one-writable-store-per-fact, measured by grade_rule:one-writable-store-per-fact). The keep step wrote the caller's facts verbatim, so a thing kept its file identity twice (things.identity and facts.identity) and its version facts twice (versions.parents and ref_heads, and facts.version_parent, version_ref, version_expected, version_set, version_note, version_run). The copies went stale: on Dec 15 2026 thing:trillion_x_pursuits:plan:one-history-for-everything-that-changes held facts.identity 1f:d946d039 (its Dec 9 file) beside its current identity, and facts.version_parent one version behind its head. The keep still reads every one of these facts from its input (the route, the fast-forward refusal, the record's ref, parent, note, set and expected), and the identity still lands in things.identity and the version's identity; only the stored facts, of the thing and of the version content, leave them out, and a later keep drops a copy an earlier keep left.",
+  "steps": [
+    {
+      "step": "keep",
+      "original_step_sha256": "80d4345b9be62f5f1d71c4b6c02c33e67721576f6ce60d517b332e595472a158",
+      "corrected_step_sha256": "d4f8b5904043939081268e65e5c054d8c075ee701e495e475154ceca1eb00fe8",
+      "changes": [
+        {
+          "path": ["config", "input", "statements", "0", "sql"],
+          "text_before": "(x->'facts') || facts_add as new_facts",
+          "text_after": "((x->'facts') - array['identity', 'version_parent', 'version_ref', 'version_expected', 'version_set', 'version_note', 'version_run']) || facts_add as new_facts"
+        },
+        {
+          "path": ["config", "input", "statements", "0", "sql"],
+          "text_before": "jsonb_build_object('facts', (coalesce((select facts from cur), '{}'::jsonb) - 'version_pending') || (x->'facts') || facts_add",
+          "text_after": "jsonb_build_object('facts', (coalesce((select facts from cur), '{}'::jsonb) - 'version_pending' - array['identity', 'version_parent', 'version_ref', 'version_expected', 'version_set', 'version_note', 'version_run']) || ((x->'facts') - array['identity', 'version_parent', 'version_ref', 'version_expected', 'version_set', 'version_note', 'version_run']) || facts_add"
+        },
+        {
+          "path": ["config", "input", "statements", "0", "sql"],
+          "text_before": "facts = things.facts || excluded.facts ||",
+          "text_after": "facts = (things.facts - array['identity', 'version_parent', 'version_ref', 'version_expected', 'version_set', 'version_note', 'version_run']) || excluded.facts ||"
+        }
+      ]
+    }
+  ]
+}
