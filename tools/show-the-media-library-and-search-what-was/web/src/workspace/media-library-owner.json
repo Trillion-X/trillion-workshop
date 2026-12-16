@@ -1,11 +1,14 @@
 {
-  "_what": "Where the Media screen reads its library, search and pictures (media-library-read.ts, media-search.ts, media-pictures.ts, media-playback.ts): the person's own files, as their files owner keeps them. Every SQL statement carries `statement_timeout_ms` (the run-sql tool's own limit). The library starts from the newest names (ns_name by modified time, a sequential read once), takes one page of `limit` media files, and joins only those files' longest kept second; `total` is its own bounded count. Read by `tool` with `credential_name`. `files_tool` is the files owner (tool:your-files) for thumbnails and byte ranges (read_file_span, `span_bytes` a window: 128 KiB, the door refuses a reply over about 1 MiB). `search` is the picture search: `embed_tool` and `embed_operation` turn the words into a picture-space vector (the kept tool, a few seconds), the nearest `pool` frames are read from media_index_vectors, and the best frame of each file is kept, the `results` best files shown.",
+  "_what": "Where the Media screen reads its library, search and pictures (media-library-read.ts, media-search.ts, media-pictures.ts, media-playback.ts): the person's own files, as their files owner keeps them. Every SQL statement carries `statement_timeout_ms` (the run-sql tool's own limit). The library starts from the newest names (ns_name by modified time, a sequential read once), takes one page of `limit` media files, and joins only those files' longest kept second; `total` is its own bounded count. Read by `tool` with `credential_name`. `kinds` are the media type families the library lists (video, audio, image) and `media_types` the exact types it lists beside them (documents whose first page is their picture). `files_tool` is the files owner (tool:your-files) for byte ranges and the kept thumbnails: `thumbnail_kind` is the Files result a file's picture is kept as (field size_<thumbnail_size>, made once per identity by tool:live-namespace make-thumbnails.mjs), read `thumbnail_batch` files to one read_file_results_many call (read_file_span, `span_bytes` a window: 128 KiB, the door refuses a reply over about 1 MiB). `search` is the picture search: `embed_tool` and `embed_operation` turn the words into a picture-space vector (the kept tool, a few seconds), the nearest `pool` frames are read from media_index_vectors, and the best frame of each file is kept, the `results` best files shown.",
   "tool": "tool:run-sql-in-my-database",
   "credential_name": "own-rows-postgres-connection",
   "kinds": [
     "video",
     "audio",
     "image"
+  ],
+  "media_types": [
+    "application/pdf"
   ],
   "limit": 60,
   "views": {
@@ -18,7 +21,9 @@
     }
   },
   "files_tool": "tool:your-files",
+  "thumbnail_kind": "thumbnail",
   "thumbnail_size": 480,
+  "thumbnail_batch": 12,
   "thumbnail_retry_seconds": 300,
   "span_bytes": 131072,
   "most_playable_bytes": 268435456,
