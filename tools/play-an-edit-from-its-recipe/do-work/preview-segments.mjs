@@ -30,7 +30,7 @@ import { fileURLToPath } from 'node:url';
 import { makeHashCodeHexFromBytes, makeHashCodeHexFromJson } from '../../content-identity/read-data/identity.mjs';
 import { PREVIEW_MAX_MBPS, previewEncode } from '../../media-composition/do-work/render-an-edit.mjs';
 import { framesPerSecond, secondsOf } from '../../media-composition/do-work/edit-cuts.mjs';
-import { cacheFileOf, diffEdits, dryRunDiff, namedFileFingerprints, pathResolver, previewEdit, segmentKeys, withStreamAddresses } from './recipe.mjs';
+import { cacheFileOf, diffEdits, dryRunDiff, namedFileFingerprints, onCopies, pathResolver, previewEdit, segmentKeys, withStreamAddresses } from './recipe.mjs';
 import { soundAddress, streamState } from './files-road.mjs';
 import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 import { madeFromOf } from '../../content-identity/read-data/made-from.mjs';
@@ -156,7 +156,46 @@ export async function withSoundAddresses(graph, resolveFile, soundOf = soundAddr
 }
 
 /** The stream address of the first name the Files road serves to this edit, where the stream's state is asked; null with none. */
-const streamOf = resolveFile => [...(resolveFile.remote?.values() ?? [])].find(entry => entry.url)?.url ?? null;
+const streamOf = resolveFile => [...(resolveFile.remote?.values() ?? [])].find(entry => entry.url)?.url.split('?')[0] ?? null;
+
+/**
+ * The smaller copies of a version's recordings the Files stream serves the preview reader (live-namespace proxies.json
+ * `readers.preview`), asked once per recording each time a version is prepared: one HEAD of `?for=preview` says what the stream
+ * serves (`x-files-served`, `proxy-KIND IDENTITY` or `original`), and a recording with no copy yet is queued for one by that ask.
+ * Answers `remote` (the names, each copy read at its own address and known by its own identity, so a segment's key follows the
+ * bytes it reads) and `scales` (name -> {scale}: the copy's height over the original's). Why (Dec 15 2026): a 24.4 s segment of
+ * a 10-bit 4:2:2 4K recording took 5.33 s to render, 4.6 s of it decoding; from its 1080p 10-bit copy, 0.70 s.
+ */
+export const PREVIEW_READER = 'preview';
+const STREAMED = /^http:\/\/127\.0\.0\.1:\d+\/[^?]*1f:[0-9a-f]{64}$/;
+const heights = new Map();
+const heightOf = address => {
+  if (!heights.has(address)) {
+    heights.set(address, new Promise((done, fail) => execFile('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=height', '-of', 'csv=p=0', address],
+      { encoding: 'utf8' }, (error, text) => (error ? fail(error) : done(Number(text.trim().split('\n')[0]))))));
+    heights.get(address).catch(() => heights.delete(address));
+  }
+  return heights.get(address);
+};
+export async function previewCopies(remote, names, ask = fetch) {
+  const copied = new Map(remote ?? []), scales = new Map();
+  await Promise.all([...new Set(names)].map(async name => {
+    const entry = remote?.get(name);
+    if (!entry?.url || !STREAMED.test(entry.url)) return;
+    const address = `${entry.url}?for=${PREVIEW_READER}`;
+    const served = (await ask(address, { method: 'HEAD' }).catch(() => null))?.headers?.get('x-files-served') ?? 'original';
+    const [kind, identity] = served.split(' ');
+    if (!kind.startsWith('proxy-') || !/^1f:[0-9a-f]{64}$/.test(identity ?? '')) return;
+    const [copyHeight, originalHeight] = await Promise.all([heightOf(address), heightOf(entry.url)]);
+    if (!(copyHeight > 0 && originalHeight > 0)) return;
+    copied.set(name, { ...entry, url: address, identity });
+    scales.set(name, { scale: copyHeight / originalHeight, kind: kind.slice('proxy-'.length), identity });
+  }));
+  return { remote: copied, scales };
+}
+/** The recordings a spine's pictures read: each clip's and each split cell's `source`. */
+export const pictureNames = edl => (edl.spine?.segments ?? []).flatMap(segment => [segment.source, ...(Array.isArray(segment.sources) ? segment.sources.map(cell => (typeof cell === 'string' ? cell : cell?.source)) : [])])
+  .filter(name => typeof name === 'string');
 
 /**
  * Why a sound file made between `before` and `after` (files-road.mjs streamState) can not be the sound it was meant to hold, or
@@ -466,11 +505,16 @@ export async function preparePreview({ editFile, cache, out = null, root, remote
   const edit = JSON.parse(readFileSync(editFile, 'utf8'));
   const resolveFile = pathResolver(editFile, root, remote);
   const edl = previewEdit(edit, previewEncode);
-  const segments = edl.spine?.segments ?? [];
-  if (!segments.length) refuse('The edit has no spine segments to preview.');
+  if (!(edl.spine?.segments ?? []).length) refuse('The edit has no spine segments to preview.');
   mkdirSync(cache, { recursive: true });
   const started = Date.now();
-  const keyed = segmentKeys(edl, resolveFile);
+  // The pictures read the recordings' smaller copies where the stream keeps them; the sound always reads the recordings.
+  const copies = await previewCopies(remote, pictureNames(edl));
+  const pictures = pathResolver(editFile, root, copies.remote);
+  const pictured = onCopies(edl, copies.scales);
+  const segments = pictured.spine.segments;
+  const copiedAt = Date.now();
+  const keyed = segmentKeys(pictured, pictures);
   const keyedAt = Date.now();
   const files = keyed.map(item => join(cache, cacheFileOf(item.key)));
   const present = files.map(file => existsSync(file));
@@ -493,7 +537,7 @@ export async function preparePreview({ editFile, cache, out = null, root, remote
     const item = state[index];
     return once(item.file, async () => {
       if (item.reused || existsSync(item.file)) return item.file;
-      const took = await renderSpine(edl, [segments[index]], item.file, root, resolveFile);
+      const took = await renderSpine(pictured, [segments[index]], item.file, root, pictures);
       rendered.push({ id: item.id, key: item.key, bytes: statSync(item.file).size, seconds: took });
       return item.file;
     });
@@ -507,12 +551,14 @@ export async function preparePreview({ editFile, cache, out = null, root, remote
     const segmentsDone = Date.now();
     const soundMade = sound ? await sound.make() : { made: false };
     const soundDone = Date.now();
-    return joinPreview({ edit, state, sound, soundMade, seconds, out, cache, rendered, timing: { keys: keyedAt - started, probe_cached_segments: probedAt - keyedAt, render_segments: segmentsDone - began, sound: soundDone - segmentsDone }, began: soundDone, started });
+    return joinPreview({ edit, state, sound, soundMade, seconds, out, cache, rendered, timing: { copies: copiedAt - started, keys: keyedAt - copiedAt, probe_cached_segments: probedAt - keyedAt, render_segments: segmentsDone - began, sound: soundDone - segmentsDone }, began: soundDone, started });
   })());
   return {
     seconds,
     pieces: state.map(({ id, key, start: at, seconds: length }) => ({ id, key, start: at, seconds: length })),
     sound: sound ? { key: sound.key, file: sound.file } : null,
+    // Which recordings the pictures read as copies: name -> {kind, identity, scale}.
+    copies: Object.fromEntries(copies.scales),
     // The files a page plays this version from, made or not yet: kept by the cache budget while a page holds the version.
     used: [...state.flatMap(item => [item.file, fragmentOf(item.file)]), ...(sound ? [sound.file, fragmentOf(sound.file, seconds)] : [])],
     segment,

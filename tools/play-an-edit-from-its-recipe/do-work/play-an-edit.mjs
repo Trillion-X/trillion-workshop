@@ -531,6 +531,7 @@ export async function loadHead(request, reads = { readHead, readSmall, readSmall
       // What the page plays: each segment's picture by its key, start and length on the version's timeline, and whether it has sound.
       pieces: preview.pieces.map(({ key, start: at, seconds }) => ({ key, start: at, seconds })),
       sound: preview.sound !== null,
+      copies: preview.copies,
       // The flat file's making, filled in when finish() has made it.
       prepared: null,
       timing_ms: { read_version_and_files: read - started, prepare_plan: finished - read, total: finished - started, steps: { read_head_row: headRead - started, open_stream: streamOpened - headRead, read_edit_and_tables: read - streamOpened, key_pieces: preparedAt - preparing, dry_run_diff: diffed - preparedAt, layers: finished - diffed } },

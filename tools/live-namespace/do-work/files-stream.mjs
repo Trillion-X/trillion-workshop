@@ -603,7 +603,10 @@ export function needOf(words, list = proxies) {
 
 /** Whether a kept copy was made with `kind`'s settings now (make-proxies.mjs makes one with other settings again). */
 export const sameSettings = (value, kind) => value.height === kind.height && value.group_seconds === kind.group_seconds && value.crf === kind.crf
-  && value.preset === kind.preset;
+  && value.preset === kind.preset && (value.pix_fmt ?? PIX_FMT) === pixelFormatOf(kind);
+/** A copy's pixels: the kind's `pix_fmt` (a kind a grade reads keeps 10 bits, yuv420p10le), else 8-bit 4:2:0. */
+const PIX_FMT = 'yuv420p';
+export const pixelFormatOf = kind => kind.pix_fmt ?? PIX_FMT;
 
 /** The copy that meets a need, or null (the original). A need that names a kind (`kind`) is served that kind, and the original when
  * there is no such kind. Any other need is served the smallest kind at least `min_height` tall that is not a colour kind; a need that
