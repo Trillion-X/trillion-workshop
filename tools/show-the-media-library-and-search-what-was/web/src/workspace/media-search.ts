@@ -1,16 +1,21 @@
 // src/workspace/media-search.ts
 //
 // PURPOSE
-//   The Media screen's search: what the words show, read from the person's own media index. The words are turned into a
-//   picture-space vector (tool:words-as-picture-vector), the nearest kept frames are read (media_index_vectors), and the best
-//   frame of each file is kept, best first. Each file answers as one result with its moment at that frame's second, in the
-//   shape the screen's moments are drawn in (SearchAnswer, search-results.ts). It replaced GET /work/api/search, which
-//   nothing answers since the Worker retired.
+//   The Media screen's search, over three places of the person's own files: what the pictures show (the words turned into
+//   a picture-space vector by tool:words-as-picture-vector, the nearest kept frames read from media_index_vectors, the best
+//   frame of each file kept), what is said (the words found in each file's kept transcript, the Files result of kind
+//   `transcript`), and the file's own name. Each place answers its files; media-search-lanes.mjs makes them one answer, one
+//   result per file with every place that found it, in the shape the screen's moments are drawn in (SearchAnswer,
+//   search-results.ts). It replaced GET /work/api/search, which nothing answers since the Worker retired, and brings back
+//   the old one search's said-words and name places (old trillion src/workspace/media-screen.tsx@48caeaa747 :220-227).
 //
 // NON-NEGOTIABLE INVARIANTS
-//   1. Reading only. The pool of frames read and the number of files kept are DATA (media-library-owner.json `search`).
-//   2. No score cutoff: files are ranked by their best frame's score, and the best `results` of them are kept.
-//   3. A failed step throws with the tool's own words; a search that failed is never drawn as "nothing found".
+//   1. Reading only. The pool of frames read and the number of files each place keeps are DATA (media-library-owner.json
+//      `search`); every statement runs under owner.statement_timeout_ms.
+//   2. No score cutoff for pictures: files are ranked by their best frame's score. Words and names match exactly.
+//   3. A place that failed is named as unavailable with its own words; a search fails only when every place failed, and a
+//      failed search is never drawn as "nothing found".
+//   4. The words are matched as given (strpos), never as a pattern, so no character in them is read as a wildcard.
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 
@@ -18,8 +23,11 @@ import type { SearchAnswer, SearchResult } from '../../../../find-anything-from-
 import owner from './media-library-owner.json' with { type: 'json' };
 import { sqlRows, toolCall } from './media-door';
 import { noteLength } from './media-playback';
+import { answerFromLanes } from './media-search-lanes.mjs';
 
-const PLACE = { id: 'pictures', label: 'Pictures' };
+const PICTURES = { id: 'pictures', label: 'Pictures' };
+const SAID = { id: 'said', label: 'Said' };
+const NAMED = { id: 'name', label: 'Name' };
 const SOURCE = { id: 'media', label: 'Media' };
 
 // The nearest frames, the best frame of each file, then the newest name of only those files (one ns_name read, not a
@@ -35,6 +43,24 @@ select t.file, t.at_seconds, t.score, nm.name, f.media_type, (f.stored_at is not
 from top t join ns_file f on f.id = t.file left join names nm on nm.file = t.file
 order by t.score desc`;
 
+// The files whose kept transcript says the words, with the words around the first place they are said.
+const SAID_SQL = `with hits as (
+  select substring(r.scope from length('@account-files/results/') + 1) as file, r.value::jsonb->'value'->>'text' as text
+  from ns_record r where r.scope like '@account-files/results/%' and r.id = 'transcript' and strpos(lower(r.value), lower($1)) > 0 limit $2)
+select h.file, substring(h.text from greatest(strpos(lower(h.text), lower($1)) - 80, 1) for 200) as said, nm.name, f.media_type,
+  (f.stored_at is not null) as stored, f.byte_length, (select max(v.at_seconds) from media_index_vectors v where v.identity = h.file) as duration
+from hits h join ns_file f on f.id = h.file
+left join lateral (select n.name from ns_name n where n.file = h.file order by coalesce(n.modified_at_ms, 0) desc limit 1) nm on true`;
+
+// The media files whose name holds the words (the kinds and exact types the library lists).
+const NAMED_SQL = `select distinct on (n.file) n.file, n.name, f.media_type, (f.stored_at is not null) as stored, f.byte_length,
+  (select max(v.at_seconds) from media_index_vectors v where v.identity = n.file) as duration
+from ns_name n join ns_file f on f.id = n.file
+where strpos(lower(n.name), lower($1)) > 0 and (split_part(f.media_type, '/', 1) = any($2::text[]) or f.media_type = any($3::text[]))
+order by n.file, coalesce(n.modified_at_ms, 0) desc limit $4`;
+
+type Hit = { file: string; name: string | null; media_type: string | null; stored: boolean | string; byte_length: number | string | null; duration: number | string | null };
+
 type Nearest = { file: string; at_seconds: number | string; score: number | string; name: string | null; media_type: string | null; stored: boolean | string; byte_length: number | string | null; duration: number | string | null };
 
 const basename = (path: string) => path.slice(path.lastIndexOf('/') + 1) || path;
@@ -47,25 +73,46 @@ async function pictureVectorOf(question: string): Promise<number[]> {
   return vector;
 }
 
-/** The search answer for the words, one result per file, best frame first. */
-export async function searchPictures(question: string): Promise<SearchAnswer> {
+/** One result in the screen's shape: a file, the place that found it, and the moment it found. */
+function resultOf(hit: Hit, place: { id: string; label: string }, moment: { at: number; timed: boolean; said: string | null; score: number }): SearchResult {
+  if (hit.byte_length !== null) noteLength(hit.file, Number(hit.byte_length));
+  const path = hit.name ?? hit.file;
+  const mediaType = hit.media_type;
+  return {
+    id: hit.file, source: SOURCE.id, source_label: SOURCE.label, kind_label: null, title: basename(path), name: basename(path), detail: null,
+    identity: hit.file, file: hit.file, stored: hit.stored === true || hit.stored === 'true', bytes: null, media_kind: mediaType?.split('/')[0] ?? null, media_type: mediaType,
+    duration: hit.duration === null ? null : Number(hit.duration), path, url: null, open: null, found_in: [place.id],
+    places: [{ place: place.id, label: place.label, start: moment.at, said: moment.said, score: moment.score }],
+    moments: [{ start: moment.at, end: moment.at, timed: moment.timed, said: moment.said, places: [place.id] }],
+    start: moment.at, end: moment.at, timed: moment.timed, said: moment.said, score: moment.score,
+  };
+}
+
+/** What the pictures show: the best frame of each file nearest the words. */
+async function pictureLane(question: string): Promise<SearchResult[]> {
   const vector = await pictureVectorOf(question);
   const nearest = await sqlRows<Nearest>(NEAREST_SQL, [`[${vector.join(',')}]`, owner.search.pool, owner.search.results]);
-  const results: SearchResult[] = nearest.map(hit => {
-    if (hit.byte_length !== null) noteLength(hit.file, Number(hit.byte_length));
-    const at = Number(hit.at_seconds);
-    const score = Number(hit.score);
-    const path = hit.name ?? hit.file;
-    const mediaType = hit.media_type;
-    const mediaKind = mediaType?.split('/')[0] ?? null;
-    return {
-      id: hit.file, source: SOURCE.id, source_label: SOURCE.label, kind_label: null, title: basename(path), name: basename(path), detail: null,
-      identity: hit.file, file: hit.file, stored: hit.stored === true || hit.stored === 'true', bytes: null, media_kind: mediaKind, media_type: mediaType,
-      duration: hit.duration === null ? null : Number(hit.duration), path, url: null, open: null, found_in: [PLACE.id],
-      places: [{ place: PLACE.id, label: PLACE.label, start: at, said: null, score }],
-      moments: [{ start: at, end: at, timed: true, said: null, places: [PLACE.id] }],
-      start: at, end: at, timed: true, said: null, score,
-    };
-  });
-  return { question, places: [PLACE], sources: [SOURCE], results, unavailable: [], pending: [] };
+  return nearest.map(hit => resultOf(hit, PICTURES, { at: Number(hit.at_seconds), timed: true, said: null, score: Number(hit.score) }));
+}
+
+/** What is said: the files whose kept transcript holds the words. */
+async function saidLane(question: string): Promise<SearchResult[]> {
+  const hits = await sqlRows<Hit & { said: string | null }>(SAID_SQL, [question, owner.search.results]);
+  return hits.map(hit => resultOf(hit, SAID, { at: 0, timed: false, said: hit.said?.trim() ?? null, score: 1 }));
+}
+
+/** The file's own name holding the words. */
+async function namedLane(question: string): Promise<SearchResult[]> {
+  const hits = await sqlRows<Hit>(NAMED_SQL, [question, owner.kinds, owner.media_types, owner.search.results]);
+  return hits.map(hit => resultOf(hit, NAMED, { at: 0, timed: false, said: null, score: 1 }));
+}
+
+/** The search answer for the words: every place searched at once, one result per file, words and names first. */
+export async function searchMedia(question: string): Promise<SearchAnswer> {
+  const lanes = [{ place: PICTURES, run: pictureLane }, { place: SAID, run: saidLane }, { place: NAMED, run: namedLane }];
+  const settled = await Promise.allSettled(lanes.map(lane => lane.run(question)));
+  return answerFromLanes(question, lanes.map((lane, at) => {
+    const outcome = settled[at]!;
+    return outcome.status === 'fulfilled' ? { place: lane.place, source: SOURCE, found: outcome.value } : { place: lane.place, source: SOURCE, error: outcome.reason };
+  })) as SearchAnswer;
 }
