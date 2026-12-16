@@ -78,7 +78,22 @@ export function stashPageScript(maxChars) {
 export function videoStateScript() {
   return `${asciiJson.toString()};
 (function () {
-  var video = document.querySelector('video');
+  // The first video in the page, entering every open shadow root (a screen drawn into a shadow host keeps its player there).
+  var openShadowRoots = 0;
+  function firstVideo(scope) {
+    var found = scope.querySelector('video');
+    if (found) return found;
+    var nodes = scope.querySelectorAll('*');
+    for (var n = 0; n < nodes.length; n++) {
+      if (nodes[n].shadowRoot) {
+        openShadowRoots += 1;
+        found = firstVideo(nodes[n].shadowRoot);
+        if (found) return found;
+      }
+    }
+    return null;
+  }
+  var video = firstVideo(document);
   var frames = Array.prototype.slice.call(document.querySelectorAll('iframe'));
   if (!video) {
     // A video inside a same-origin frame is read too; a frame that is not same-origin is counted and not entered.
@@ -90,6 +105,7 @@ export function videoStateScript() {
     iframes: frames.length,
     iframeAddresses: frames.slice(0, 5).map(function (frame) { return String(frame.src || '').slice(0, 160); }),
     canvases: document.querySelectorAll('canvas').length,
+    openShadowRoots: openShadowRoots,
     bodyChildren: Array.prototype.slice.call(document.body ? document.body.children : [], 0, 8).map(function (node) { return node.tagName.toLowerCase() + (node.id ? '#' + node.id : ''); })
   };
   if (!video) return asciiJson({ found: false, shape: shape });

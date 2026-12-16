@@ -22,7 +22,7 @@ function fakeArc({ videos, text = 'Review', url = 'https://app.example.test/?scr
     if (verb === 'open') { calls.opened += 1; return { stdout: '7|9\n' }; }
     if (verb === 'close') { calls.closed += 1; return { stdout: '' }; }
     const javascript = rest[2];
-    if (javascript.includes("document.querySelector('video')")) {
+    if (javascript.includes("querySelector('video')")) {
       calls.videoLooks += 1;
       return { stdout: literal(videos[Math.min(calls.videoLooks - 1, videos.length - 1)]) };
     }
@@ -95,5 +95,12 @@ test('the in-page video piece also answers the page shape and looks inside same-
   assert.match(source, /querySelectorAll\('iframe'\)/);
   assert.match(source, /querySelectorAll\('canvas'\)/);
   assert.match(source, /contentDocument/);
+  assert.doesNotMatch(source, /\.play\(|\.pause\(|currentTime\s*=[^=]|\.click\(|fetch\(|setAttribute|dispatchEvent/);
+});
+
+test('the in-page video piece enters open shadow roots, where a screen drawn into a shadow host keeps its player', () => {
+  const source = videoStateScript();
+  assert.match(source, /\.shadowRoot/);
+  assert.match(source, /openShadowRoots/);
   assert.doesNotMatch(source, /\.play\(|\.pause\(|currentTime\s*=[^=]|\.click\(|fetch\(|setAttribute|dispatchEvent/);
 });
