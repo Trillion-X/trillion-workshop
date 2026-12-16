@@ -35,11 +35,23 @@ export async function atTheDoor<T>(call: () => Promise<T>): Promise<T> {
   }
 }
 
-/** The rows of one SQL read of the person's own database, under the statement time limit (media-library-owner.json). */
-export async function sqlRows<T>(sql: string, params: unknown[]): Promise<T[]> {
-  const ran = await atTheDoor(() => runWorkshopTool<{ rows?: T[] }>(owner.tool, { credential_name: owner.credential_name, sql, params, statement_timeout_ms: owner.statement_timeout_ms }));
-  if (!Array.isArray(ran.result?.rows)) throw new Error(ran.error || '');
-  return ran.result.rows;
+/** The rows of one SQL read of the person's own database, under the statement time limit (media-library-owner.json).
+ *  `settings` are SET LOCAL statements run first in the same transaction (the SQL tool's `statements`, which rolls back:
+ *  nothing is kept), such as how far a vector index reads; the read's own rows are answered. */
+export async function sqlRows<T>(sql: string, params: unknown[], settings: readonly string[] = []): Promise<T[]> {
+  if (!settings.length) {
+    const ran = await atTheDoor(() => runWorkshopTool<{ rows?: T[] }>(owner.tool, { credential_name: owner.credential_name, sql, params, statement_timeout_ms: owner.statement_timeout_ms }));
+    if (!Array.isArray(ran.result?.rows)) throw new Error(ran.error || '');
+    return ran.result.rows;
+  }
+  const statements = [...settings.map(setting => ({ sql: setting })), { sql, params }];
+  const ran = await atTheDoor(() => runWorkshopTool<{ rows?: { rows?: T[]; error?: string }[] }>(owner.tool, { credential_name: owner.credential_name, statements, statement_timeout_ms: owner.statement_timeout_ms }));
+  const answers = ran.result?.rows ?? [];
+  const refused = answers.find(answer => answer.error !== undefined);
+  if (refused) throw new Error(refused.error);
+  const read = answers.at(-1)?.rows;
+  if (!Array.isArray(read)) throw new Error(ran.error || '');
+  return read;
 }
 
 /** One operation of a tool, asked the way the page asks an AI's tool: its name and arguments under `call`, answered as the operation's own structured answer. */

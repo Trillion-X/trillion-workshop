@@ -31,10 +31,15 @@ const NAMED = { id: 'name', label: 'Name' };
 const SOURCE = { id: 'media', label: 'Media' };
 
 // The nearest frames, the best frame of each file, then the newest name of only those files (one ns_name read, not a
-// lookup per file). Every statement runs under owner.statement_timeout_ms.
+// lookup per file). Every statement runs under owner.statement_timeout_ms. The nearest frames are read through the picture
+// index media_index_vectors_picture_meaning_hnsw (an HNSW index on vec::vector(512) for result_kind picture-meaning, dims
+// 512), so the read names that expression and those rows; NEAREST_SETTINGS lets it read `pool` rows deep. Measured Dec 16
+// 2026: without the index the nearest 400 of 142,243 frames was a full scan, 2,234 ms, and on the signed-in page the read was
+// cancelled by its statement timeout.
 const NEAREST_SQL = `with hits as (
-  select m.identity as file, m.at_seconds, 1 - (m.vec <=> $1::vector) as score
-  from media_index_vectors m order by m.vec <=> $1::vector limit $2),
+  select m.identity as file, m.at_seconds, 1 - (m.vec::vector(512) <=> $1::vector(512)) as score
+  from media_index_vectors m where m.result_kind = 'picture-meaning' and m.dims = 512
+  order by m.vec::vector(512) <=> $1::vector(512) limit $2),
 best as (select distinct on (file) file, at_seconds, score from hits order by file, score desc),
 top as (select file, at_seconds, score from best order by score desc limit $3),
 names as (select distinct on (n.file) n.file, n.name from ns_name n join top t on t.file = n.file order by n.file, coalesce(n.modified_at_ms, 0) desc)
@@ -97,7 +102,7 @@ function resultOf(hit: Hit, place: { id: string; label: string }, moment: { at: 
 /** What the pictures show: the best frame of each file nearest the words. */
 async function pictureLane(question: string): Promise<SearchResult[]> {
   const vector = await pictureVectorOf(question);
-  const nearest = await sqlRows<Nearest>(NEAREST_SQL, [`[${vector.join(',')}]`, owner.search.pool, owner.search.results]);
+  const nearest = await sqlRows<Nearest>(NEAREST_SQL, [`[${vector.join(',')}]`, owner.search.pool, owner.search.results], [`set local hnsw.ef_search = ${Number(owner.search.pool)}`]);
   return nearest.map(hit => resultOf(hit, PICTURES, { at: Number(hit.at_seconds), timed: true, said: null, score: Number(hit.score) }));
 }
 

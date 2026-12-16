@@ -92,6 +92,20 @@ class TestVectors(unittest.TestCase):
             with self.assertRaises(ValueError):
                 worker.store_many(cur, rows, "v")
 
+    def test_nearest_index_is_built_outside_a_transaction_for_this_kind_and_width(self):
+        conn, cur = Mock(), Mock()
+        modes = []
+        type(conn).autocommit = property(lambda self: modes[-1] if modes else False, lambda self, value: modes.append(value))
+        cur.execute.side_effect = lambda sql, params=None: modes.append(("sql", sql, params))
+        worker.ensure_nearest_index(conn, cur, 512)
+        conn.commit.assert_called_once()
+        self.assertEqual(modes[0], True)
+        kind, sql, params = modes[1]
+        self.assertIn("create index concurrently if not exists media_index_vectors_picture_meaning_hnsw", sql)
+        self.assertIn("vec::vector(512)", sql)
+        self.assertEqual(params, (worker.KIND, 512))
+        self.assertEqual(modes[2], False)
+
 
 if __name__ == '__main__':
     unittest.main()
