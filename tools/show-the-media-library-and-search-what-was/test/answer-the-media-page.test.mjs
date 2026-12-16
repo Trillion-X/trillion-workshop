@@ -2,7 +2,7 @@
 // old-trillion-before-worker-retire ported: test/work-media.test.mjs ("a saved edit is person-scoped": saved, read
 // back with its clips and captions, each clip kept as edited on Recent; "unsupported methods do not reach Media
 // owners") and test/native-browser-media.test.mjs ("edit persistence ... retain the existing validation": the saved edit
-// keeps its clip). Their render, transcribe and next-edit halves need a Workshop run or the Namespace's owners, which
+// keeps its clip). Their render half needs a Workshop run or the Namespace's owners, which
 // this row cannot reach: those requests answer 503 with words, checked below. The row runs as the container runs it,
 // with no door; the saved edit is handed in, and the checked edit and the clips it used are answered, never stored.
 import test from 'node:test';
@@ -55,7 +55,8 @@ test('what needs a shared project, a Workshop run or the Namespace\'s owners ans
   // the old handler kept the clips as edited before starting it, and so are they answered here.
   const render = await answerOf(row, route('/media/render', 'POST', edit));
   assert.deepEqual(render.result, { status: 400, body: { error: 'That could not be started. Try again.' }, file_uses: [{ file: FILE, kind: 'edited' }] });
-  assert.equal((await answerOf(row, route('/media/next-edit'))).result.status, 503);
+  // The next-edit suggestion is no route of this tool: the Media screen owns it (test/media-next-edit.test.mjs).
+  assert.notEqual((await answerOf(row, route('/media/next-edit'))).result.status, 503);
 });
 
 test('the row opens no door: the file uses it answers are the caller\'s to record', async () => {
