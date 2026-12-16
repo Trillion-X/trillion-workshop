@@ -58,6 +58,7 @@ import { EDIT_PATH, askDatabase, readHead, writeDatabase } from './head.mjs';
 import { evictToBudget, touchPlayed } from './cache-budget.mjs';
 import { listenForRows } from './row-listener.mjs';
 import { workflowExporter } from './exporter.mjs';
+import { pageModule } from './player-document.mjs';
 import { playableFragment, preparePreview } from './preview-segments.mjs';
 import { cacheFileOf, captionLayerOf, captionSpecForLayer, dryRunDiff, mediaOf, namedFiles, pathResolver, playPlan, previewEdit, segmentKeys } from './recipe.mjs';
 import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
@@ -1089,6 +1090,8 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
     }
   }
   const page = readFileSync(join(HERE, 'player.html'));
+  // The same page as a module for a pane that mounts it (the workspace's review screen), so that pane plays with this server's page.
+  const pageScript = pageModule(page);
   // One line for each piece and ref the pages ask for: its state, the pages watching it, and the move being made (one at a time;
   // a move asked for while one runs is made after it). A load that failed is kept as failed until a ref of its piece moves or
   // RETRY_FAILED_MS pass (a lead may release a read allowance meanwhile, which no row change announces).
@@ -1271,6 +1274,9 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
         // One page: at the bare address it is the home view (every piece at once); naming a piece or a ref plays it.
         response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
         response.end(page);
+      } else if (url.pathname === '/page.mjs') {
+        response.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store' });
+        response.end(pageScript);
       } else if (url.pathname === '/prompt') {
         // The same page in its prompt view: big words to read on camera (a teleprompter mirrored from a phone), for the owner only.
         if (clientAccess) { response.writeHead(404); response.end(); return; }

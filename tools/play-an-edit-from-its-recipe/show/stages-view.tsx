@@ -1,9 +1,11 @@
-import {body,css,start} from '../do-work/player.html?document';
 import stageStyles from '../pages/stages.css?text';
 import {mount as stages} from '../../see-what-is-being-worked-on/task-page/show/mount-task-page';
 
 // Mount the player's own document in the pane, with its resources, events and
-// page lifetime scoped to the tab. Links remain workspace deep links.
+// page lifetime scoped to the tab. Links remain workspace deep links. The document
+// is read from the player this pane talks to (/page.mjs, player-document.mjs), never
+// copied into this build, so the page and its server are always one version.
+type PlayerPage = {body:string;css:string;start:(panel:Record<string,unknown>)=>Promise<void>};
 import {alignRecognizedWords} from '../../record-video-with-teleprompter/read-data/recording-session.ts';
 import {createElement as h} from 'react';
 import {createRoot} from 'react-dom/client';
@@ -110,18 +112,22 @@ export function mount(element:HTMLElement,{surfaceInput:input}:{surfaceInput:Rec
     host.className='flex-1 min-h-0 h-full overflow-auto';
     host.tabIndex=-1;
     const root=host.attachShadow({mode:'open'});
-    const style=document.createElement('style');
-    style.textContent=css.replaceAll(':root',':host').replace('html, body',':host').replaceAll('100dvh','100%');
-    const template=new DOMParser().parseFromString(body,'text/html');
-    const sheet=document.createElement('link');
-    sheet.rel='stylesheet';
     const base=new URL(src,location.origin);
     const resource=(path:string)=>new URL(path.replace(/^\/m\//,'m/'),base).href;
-    sheet.href='/standalone-workspace.css';
-    if(prompt)root.append(sheet);
-    else style.textContent=stageStyles.replaceAll(':root',':host')+style.textContent;
-    root.append(style,...template.body.childNodes);
     element.replaceChildren(host);
+    const draw=({body,css}:PlayerPage)=>{
+      const style=document.createElement('style');
+      style.textContent=css.replaceAll(':root',':host').replace('html, body',':host').replaceAll('100dvh','100%');
+      const template=new DOMParser().parseFromString(body,'text/html');
+      if(prompt){
+        const sheet=document.createElement('link');
+        sheet.rel='stylesheet';
+        sheet.href='/standalone-workspace.css';
+        root.append(sheet);
+      }
+      else style.textContent=stageStyles.replaceAll(':root',':host')+style.textContent;
+      root.append(style,...template.body.childNodes);
+    };
     const controller=new AbortController();
     const {signal}=controller;
     const cleanup=(stop:()=>void)=>{
@@ -174,10 +180,11 @@ export function mount(element:HTMLElement,{surfaceInput:input}:{surfaceInput:Rec
         else root.addEventListener(name,fn,{signal});
       }
     };
-    Promise.resolve().then(()=>{
+    (import(/* @vite-ignore */ resource('page.mjs')) as Promise<PlayerPage>).then(page=>{
       if(signal.aborted)return;
+      draw(page);
       if(prompt)cleanup(mountControls(root));
-      return start(panel);
+      return page.start(panel);
     }).catch((error:Error)=>{
       if(signal.aborted)return;
       console.error(error);

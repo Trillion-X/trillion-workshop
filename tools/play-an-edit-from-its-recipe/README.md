@@ -72,6 +72,12 @@ Started with `--feedback-database DB --person-header NAME`, the full view shows 
 
 Checked Dec 11 2026: `test/head.test.mjs` (a comment without the header keeps nothing, bad bodies are refused, a kept comment names the header's person). A real row was written to the owner's seeds table through `writeDatabase`, read back, sent again to show the same row came back, and deleted.
 
+## In the workspace: the page comes from the player it plays from
+
+The workspace's Review screen (`show/stages-view.tsx`, `tool:screen-video-review`) mounts this page in its pane. It reads the page from the player it talks to, `GET /page.mjs` (`do-work/player-document.mjs` `pageModule`: the body, the stylesheet and the module script of the same `player.html` the server answers at `/`), and never carries a copy in the workspace's own build. So the page and its server are always one version, whatever commit the workspace's pages were built from.
+
+Known bad (Dec 16 2026, 12:29 AM CST): the workspace's pages were built from the Workshop of Dec 15 1:52 AM CST, whose page asked for the whole `preview.mp4`; the player had moved on to piece-by-piece playback, rendered the whole never-made version first, and the link stayed at "Loading video…" for two minutes (render 110 s, answered at 12:31:54 AM CST).
+
 ## Where a piece is in its making: the task page's own Now and History
 
 Under the video, the full view shows the stages of the piece's making with the task page's own components (`tools/see-what-is-being-worked-on/task-page`). Jibran asked for this on Dec 11 2026: "take that verbatim and adapt it". Nothing of the task page is copied:
