@@ -224,6 +224,56 @@ export function clientAccessFor(binding, database) {
   if (binding.database !== database) refuse('The client access database must equal this player\'s database.');
   return Object.freeze({ client: binding.client, database: binding.database, team: binding.team, team_claim: binding.team_claim ?? 'team_ids' });
 }
+
+/**
+ * The --pass-grants policy, {database, grants: [{issuer, audience, keys, subjects}]}, as one pass check. During a move each issuer
+ * verifies its own subjects against its own keys, and a matching email at another issuer never grants access. A subject is a pass
+ * subject (it opens every piece) or {subject, pieces_whose_subject}: it opens only the pieces whose row names that subject
+ * (things.facts.subject), so a proof account opens its own test pieces and never a student's. The first issuer that grants the
+ * subject admits it; a pass some issuer verified but none grants is signed in and refused (granted: false).
+ */
+export function grantsChecker(policy, database, checkerOf = passChecker) {
+  if (policy?.database !== database || !Array.isArray(policy.grants) || !policy.grants.length) refuse('Expected grants for the selected database.');
+  const exact = value => typeof value === 'string' && value.length > 0 && value === value.trim();
+  const scopeOf = entry => (exact(entry) ? [entry, null]
+    : entry && typeof entry === 'object' && !Array.isArray(entry) && Object.keys(entry).sort().join() === 'pieces_whose_subject,subject'
+      && exact(entry.subject) && exact(entry.pieces_whose_subject) ? [entry.subject, entry.pieces_whose_subject] : null);
+  const seen = new Set();
+  const checks = policy.grants.map(({ issuer, audience, keys, subjects }) => {
+    const scopes = Array.isArray(subjects) ? subjects.map(scopeOf) : [];
+    if (![issuer, audience, keys].every(exact) || !issuer.startsWith('https://') || new URL(keys).origin !== new URL(issuer).origin
+      || seen.has(issuer) || !scopes.length || scopes.includes(null) || new Set(scopes.map(([subject]) => subject)).size !== scopes.length) {
+      refuse('Each issuer needs its own audience, public keys and subjects; a subject is a pass subject or {subject, pieces_whose_subject}, each once.');
+    }
+    seen.add(issuer);
+    const allowed = new Map(scopes);
+    const verify = checkerOf({ keys, issuer, audience });
+    return async authorization => {
+      const user = await verify(authorization);
+      if (!user) return user;
+      if (!allowed.has(user.subject)) return { ...user, granted: false };
+      const only = allowed.get(user.subject);
+      return only === null ? user : { ...user, piecesWhoseSubject: only };
+    };
+  });
+  return async authorization => {
+    let refused = null;
+    for (const check of checks) {
+      const user = await check(authorization);
+      if (user && user.granted !== false) return user;
+      refused ??= user;
+    }
+    return refused;
+  };
+}
+
+// What a grant scoped to one subject's pieces may reach: the page and its look (every grant), the paths that name a piece (only its
+// own pieces), and nothing of the owner's own (prompts, script lines, export, head moves). /m/ files come only from its pieces' lines.
+const EVERY_GRANT_PATHS = new Set(['/', '/page.mjs', '/look.css', '/stages.js', '/stages.css', '/feedback.json', '/access.json', '/home.json', '/home-events', '/feedback']);
+const PIECE_PATHS = new Set(['/plan.json', '/versions.json', '/events', '/progress.json', '/stages.json', '/final.mp4', '/tile.mp4', '/still.jpg', '/preview.mp4', '/piece.mp4', '/sound.mp4']);
+/** Whether a scoped grant (`pieces`: the set of pieces it opens) may reach this address; `pieceOf(url)` is the piece it names. */
+export const scopedMayReach = (url, pieces, pieceOf) => EVERY_GRANT_PATHS.has(url.pathname) || /^\/m\//.test(url.pathname)
+  || (PIECE_PATHS.has(url.pathname) && pieces.has(pieceOf(url)));
 /** The file a plan's layer address names: `m/<id>` as the page reads it (relative to the page, so a front door may serve it under a
  *  path), or `/m/<id>` as plans written before Dec 11 2026 named it; a remote address is itself. Null when no file is served by that id. */
 export const servedFileOf = (files, address) => (/^https?:\/\//.test(address) ? address : files.get(String(address).replace(/^\/?m\//, '')) ?? null);
@@ -775,9 +825,10 @@ export async function stillOfVersion(request, reads) {
 /**
  * What the home view shows of every piece, newest first: its name, its stage, the head its main is at, and its final when it has
  * one: the newest deliverable render the pursuit keeps in Files that is the head's own (the head's note names its identity, or the
- * render names the head among what it was made from). Read once until a ref moves.
+ * render names the head among what it was made from). Read once until a ref moves. `subject` is the piece row's facts.subject, the
+ * one a grant scoped to a subject's pieces opens (grantsChecker).
  */
-export const PIECES_SQL = `select substr(h.thing, 16) as piece, t.title, h.head, v.generation, v.made_at, fin.identity as final,
+export const PIECES_SQL = `select substr(h.thing, 16) as piece, t.title, t.facts->>'subject' as subject, h.head, v.generation, v.made_at, fin.identity as final,
   exists (select 1 from ref_heads a where a.thing = h.thing and a.head = h.head and (a.ref like 'release/accepted/%' or a.ref like 'approved/%')) as done,
   exists (select 1 from ref_heads r where r.thing = h.thing and r.head = h.head and r.ref like 'review/%') as checking
 from ref_heads h join versions v on v.id = h.head and v.thing = h.thing join things t on t.id = h.thing
@@ -805,7 +856,8 @@ export const nameOfPiece = row => (row.title && row.title !== `project_folder:${
 /** The home list from the rows: done first (accepted, approved, or exported: its final is kept), then in progress, then being checked. */
 export function piecesOfRows(rows) {
   const pieces = rows.map(row => ({ piece: row.piece, name: nameOfPiece(row), head: row.head, generation: Number(row.generation), made_at: row.made_at,
-    final: IDENTITY.test(row.final ?? '') ? row.final : null, stage: row.done || IDENTITY.test(row.final ?? '') ? 'done' : row.checking ? 'checking' : 'working' }));
+    final: IDENTITY.test(row.final ?? '') ? row.final : null, stage: row.done || IDENTITY.test(row.final ?? '') ? 'done' : row.checking ? 'checking' : 'working',
+    ...(typeof row.subject === 'string' && row.subject ? { subject: row.subject } : {}) }));
   return STAGES.flatMap(stage => pieces.filter(item => item.stage === stage));
 }
 
@@ -1188,7 +1240,11 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
     return line.working;
   }
 
-  const fileFor = id => { for (const line of lines.values()) if (line.state?.files.has(id)) return line.state.files.get(id); return null; };
+  // A served file by its id, from the lines of the pieces given (every line when `pieces` is null).
+  const fileFor = (id, pieces = null) => {
+    for (const line of lines.values()) if ((pieces === null || pieces.has(line.piece)) && line.state?.files.has(id)) return line.state.files.get(id);
+    return null;
+  };
   const first = await stateOf(piece, ref);
 
   // Hear each ref move as the owner's trigger records it (NOTIFY row_changes, payload the row's position), so an open page swaps
@@ -1293,6 +1349,10 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
       if (passCheck && !signedIn) { json(response, 401, { error: 'Sign in to see these videos.' }); return; }
       // Signed in, but nothing here is shared with this person: a refusal, never a request to sign in again.
       if (signedIn?.granted === false) { json(response, 403, { error: NOT_SHARED }); return; }
+      // A grant scoped to one subject's pieces (grantsChecker) reaches those pieces and the page that plays them, nothing else.
+      const scope = typeof signedIn?.piecesWhoseSubject === 'string'
+        ? new Set((await readPieces()).filter(item => item.subject === signedIn.piecesWhoseSubject).map(item => item.piece)) : null;
+      if (scope && !scopedMayReach(url, scope, pieceOf)) { json(response, 403, { error: NOT_SHARED }); return; }
       if (clientAccess && (!Array.isArray(signedIn.teams) || !signedIn.teams.includes(clientAccess.team))) {
         json(response, 403, { error: 'This account cannot review this client\'s work.' }); return;
       }
@@ -1377,11 +1437,12 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
         json(response,saved.length ? 200 : 409,saved[0] ?? {error:'This script changed. Reload before editing.'});
       } else if (url.pathname === '/access.json') {
         // Reach this point only through the same admission as the player. A
-        // client binding never serves the owner's recording script.
+        // client binding or a grant scoped to one subject's pieces never serves the owner's recording script.
         if (!signedIn) { json(response, 401, { access_refs: [] }); return; }
-        json(response, 200, { access_refs: typeof clientAccess === 'undefined' || clientAccess ? ['video.review'] : ['video.review', 'video.prompt'] });
+        json(response, 200, { access_refs: typeof clientAccess === 'undefined' || clientAccess || scope ? ['video.review'] : ['video.review', 'video.prompt'] });
       } else if (url.pathname === '/home.json') {
-        json(response, 200, { pieces: await readPieces() });
+        const pieces = await readPieces();
+        json(response, 200, { pieces: scope ? pieces.filter(item => scope.has(item.piece)) : pieces });
       } else if (url.pathname === '/home-events') {
         response.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
         response.write(': open\n\n');
@@ -1432,6 +1493,7 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
         try {
           const person = signedIn ? signedIn.person : request.headers[personHeader.toLowerCase()];
           const row = feedbackRow(asked, { person, host: request.headers['x-forwarded-host'] ?? request.headers.host ?? '', clientAccess });
+          if (scope && !scope.has(asked.piece)) { json(response, 403, { error: NOT_SHARED }); return; }
           if (clientAccess && !(await ask(database, VERSION_SQL, [`project_folder:${asked.piece}`, asked.version])).length) {
             json(response, 404, { error: 'This version is not part of this client\'s work.' }); return;
           }
@@ -1526,8 +1588,8 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
         // How long each piece took to answer, one JSON line for whoever measures the player.
         process.stderr.write(`${JSON.stringify({ served: { piece: of, head: shown.head, what: url.pathname.slice(1), key: url.searchParams.get('key'), at, slice: answer.slice ?? false, quiet: answer.quiet ?? false, ms: Date.now() - asked } })}\n`);
         sendFile(request, response, answer.file);
-      } else if (/^\/m\/[0-9a-f]{8}-\d+$/.test(url.pathname) && fileFor(url.pathname.slice(3))) {
-        sendFile(request, response, fileFor(url.pathname.slice(3)));
+      } else if (/^\/m\/[0-9a-f]{8}-\d+$/.test(url.pathname) && fileFor(url.pathname.slice(3), scope)) {
+        sendFile(request, response, fileFor(url.pathname.slice(3), scope));
       } else {
         response.writeHead(404);
         response.end();
@@ -1571,41 +1633,13 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const ref = args.get('ref') ?? 'main', cache = resolve(args.get('cache'));
     const feedbackDatabase = args.get('feedback-database') ?? null, personHeader = args.get('person-header') ?? null;
     if (feedbackDatabase !== null && !/^[a-z0-9_]+$/.test(feedbackDatabase)) refuse('--feedback-database is the held name of the database whose seeds table keeps the comments.');
-    // During a move each authority verifies its own subjects against its own keys.
-    // A matching email at another issuer never grants access.
     const grantsPath = args.get('pass-grants');
     let checkGrants = null;
     if (args.has('pass-grants')) {
       if (!grantsPath || ['pass-keys', 'pass-issuer', 'pass-audience', 'pass-admit', 'person-header', 'client-access'].some(key => args.has(key))) {
         refuse('--pass-grants needs a file and cannot be combined with another access policy.');
       }
-      const policy = JSON.parse(readFileSync(grantsPath, 'utf8'));
-      if (policy?.database !== database || !Array.isArray(policy.grants) || !policy.grants.length) refuse('Expected grants for the selected database.');
-      const exact = value => typeof value === 'string' && value.length && value === value.trim();
-      const seen = new Set();
-      const checks = policy.grants.map(({ issuer, audience, keys, subjects }) => {
-        if (![issuer, audience, keys].every(exact) || !issuer.startsWith('https://') || new URL(keys).origin !== new URL(issuer).origin ||
-            seen.has(issuer) || !Array.isArray(subjects) || !subjects.length || !subjects.every(exact)) {
-          refuse('Each issuer needs its own audience, public keys and subjects.');
-        }
-        seen.add(issuer);
-        const allowed = new Set(subjects);
-        const verify = passChecker({ keys, issuer, audience });
-        return async authorization => {
-          const user = await verify(authorization);
-          return user && (allowed.has(user.subject) ? user : { ...user, granted: false });
-        };
-      });
-      // The first issuer that grants the subject admits it; a pass some issuer verified but none grants is signed in and refused.
-      checkGrants = async authorization => {
-        let refused = null;
-        for (const check of checks) {
-          const user = await check(authorization);
-          if (user && user.granted !== false) return user;
-          refused ??= user;
-        }
-        return refused;
-      };
+      checkGrants = grantsChecker(JSON.parse(readFileSync(grantsPath, 'utf8')), database, passChecker);
     }
     const passKeys = args.get('pass-keys') ?? null;
     if (passKeys !== null && !/^https:\/\/[^\s]+$/.test(passKeys)) refuse('--pass-keys is the https address of the sign-in\'s public key list (its /api/auth/jwks).');

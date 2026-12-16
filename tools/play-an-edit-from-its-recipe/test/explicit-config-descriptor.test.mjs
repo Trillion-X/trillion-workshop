@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import Ajv from 'ajv';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
-import { VERSION_SQL, answerOfError, clientAccessFor, passChecker, startPlayer } from '../do-work/play-an-edit.mjs';
+import { VERSION_SQL, answerOfError, clientAccessFor, grantsChecker, passChecker, startPlayer } from '../do-work/play-an-edit.mjs';
 import { runFolderOfThisStep } from '../do-work/files-road.mjs';
 import { prepared } from './prepared.mjs';
 
@@ -21,7 +21,7 @@ assert.ok(source.includes(marker), 'exercise the actual CLI entry block');
 const cli = source.slice(source.indexOf(marker)).replaceAll('import.meta.url', JSON.stringify(moduleUrl.href));
 const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
 const execute = new AsyncFunction('process', 'resolve', 'fileURLToPath', 'readFileSync', 'existsSync',
-  'clientAccessFor', 'passChecker', 'startPlayer', 'previewOfVersion', 'readLabel', 'refuse', 'join', 'writeFileSync', 'renameSync', 'rmSync', 'answerOfError', 'runFolderOfThisStep', cli);
+  'clientAccessFor', 'grantsChecker', 'passChecker', 'startPlayer', 'previewOfVersion', 'readLabel', 'refuse', 'join', 'writeFileSync', 'renameSync', 'rmSync', 'answerOfError', 'runFolderOfThisStep', cli);
 const pair = generateKeyPairSync('ed25519');
 const jwk = { ...pair.publicKey.export({ format: 'jwk' }), kid: 'fixture-key' };
 const b64 = value => Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -38,7 +38,7 @@ async function launch(input, serve = false) {
   const process = { argv: ['node', fileURLToPath(moduleUrl), ...Object.entries(input).flatMap(([key, value]) => [`--${key.replaceAll('_', '-')}`, String(value)])],
     stdout: { write: text => output.push(text) }, exit: code => { exit = code; throw new Exit(); } };
   try {
-    await execute(process, resolve, fileURLToPath, readFileSync, existsSync, clientAccessFor,
+    await execute(process, resolve, fileURLToPath, readFileSync, existsSync, clientAccessFor, grantsChecker,
       options => { checked.push(options); return passChecker(options, async () => ({ keys: [jwk] })); },
       async (options, ...rest) => {
         started.push(options);
@@ -107,6 +107,16 @@ test('an issuer change preserves the exact subjects, rejects unrelated identitie
     }
     for (const wrong of [{ ...first, aud: b.audience }, { ...first, exp: 1 }, { ...second, iss: 'https://other.example' }]) {
       assert.equal(await both(token(wrong)), null);
+    }
+    // A subject scoped to the pieces about one subject is admitted with that scope; an unscoped subject opens every piece.
+    const scoped = await check([{ ...a, subjects: ['one', { subject: 'proof', pieces_whose_subject: 'thing:proof' }] }]);
+    assert.equal((await scoped(token(first))).piecesWhoseSubject, undefined);
+    assert.equal((await scoped(token({ ...first, sub: 'proof' }))).piecesWhoseSubject, 'thing:proof');
+    assert.equal((await scoped(token({ ...first, sub: 'thing:proof' }))).granted, false, 'the scope names pieces, never a pass subject');
+    for (const subjects of [[{ subject: 'proof' }], [{ subject: 'proof', pieces_whose_subject: '' }], [{ subject: 'proof', pieces_whose_subject: 'x', more: 1 }],
+      ['one', { subject: 'one', pieces_whose_subject: 'thing:proof' }], [' one'], []]) {
+      writeFileSync(file, JSON.stringify({ database: input.database, grants: [{ ...a, subjects }] }));
+      assert.equal((await launch(input)).exit, 1, JSON.stringify(subjects));
     }
     assert.equal(await (await check([b]))(token(first)), null);
     assert.equal((await (await check([a]))(token(first))).subject, 'one');
