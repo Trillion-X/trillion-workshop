@@ -88,3 +88,12 @@ test('reads example.com in Arc and closes its tab', async () => {
   const { stdout } = await run('osascript', ['-e', 'tell application "Arc" to return URL of (active tab of front window)']);
   assert.doesNotMatch(stdout, /^https:\/\/example\.com\/?$/);
 });
+
+test('the in-page video piece also answers the page shape and looks inside same-origin frames only', () => {
+  const source = videoStateScript();
+  assert.match(source, /shape/);
+  assert.match(source, /querySelectorAll\('iframe'\)/);
+  assert.match(source, /querySelectorAll\('canvas'\)/);
+  assert.match(source, /contentDocument/);
+  assert.doesNotMatch(source, /\.play\(|\.pause\(|currentTime\s*=[^=]|\.click\(|fetch\(|setAttribute|dispatchEvent/);
+});
