@@ -752,7 +752,7 @@
             "app"
           ],
           "properties": {
-            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["see-the-screen","read-the-screen-text","drive-the-screen","change-a-folder","open-links-in-their-apps"],"properties":{"see-the-screen":{"type":"object","description":"Take a picture of what this Mac's screens show.","required":[],"properties":{}},"read-the-screen-text":{"type":"object","description":"Read the words the apps on this Mac's screens show and where each one is, without taking a picture.","required":[],"properties":{}},"drive-the-screen":{"type":"object","description":"Move the pointer, click, scroll and press keys on this Mac's screens, in any app.","required":[],"properties":{}},"change-a-folder":{"type":"object","description":"Read, add, change and remove the files in one folder you choose.","required":["folder"],"properties":{"folder":{"type":"string","description":"An existing folder, by its full path"}}},"open-links-in-their-apps":{"type":"object","description":"Open a web or meeting link in the app this Mac opens that kind of link with.","required":[],"properties":{}}}},
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["see-the-screen","read-the-screen-text","drive-the-screen","change-a-folder","open-links-in-their-apps","open-a-local-app","read-a-folder"],"properties":{"see-the-screen":{"type":"object","description":"Take a picture of what this Mac's screens show.","required":[],"properties":{}},"read-the-screen-text":{"type":"object","description":"Read the words the apps on this Mac's screens show and where each one is, without taking a picture.","required":[],"properties":{}},"drive-the-screen":{"type":"object","description":"Move the pointer, click, scroll and press keys on this Mac's screens, in any app.","required":[],"properties":{}},"change-a-folder":{"type":"object","description":"Read, add, change and remove the files in one folder you choose.","required":["folder"],"properties":{"folder":{"type":"string","description":"An existing folder, by its full path"}}},"open-links-in-their-apps":{"type":"object","description":"Open a web or meeting link in the app this Mac opens that kind of link with.","required":[],"properties":{}},"open-a-local-app":{"type":"object","description":"Open one app you choose on this Mac and hand it a link or text to start with. Name the app to open a page in by its bundle identifier (Arc is company.thebrowser.Browser).","required":["app"],"properties":{"app":{"type":"string","description":"An app's bundle identifier"}}},"read-a-folder":{"type":"object","description":"Read the files in one folder you choose, and the folders inside it. Name the app's own folder (Arc is /Applications/Arc.app): the Mac reads it to open a link in it.","required":["folder"],"properties":{"folder":{"type":"string","description":"An existing folder, by its full path"}}}}},
             "action": {
               "type": "string",
               "enum": [
@@ -845,7 +845,9 @@
             "read-the-screen-text",
             "drive-the-screen",
             "change-a-folder",
-            "open-links-in-their-apps"
+            "open-links-in-their-apps",
+            "open-a-local-app",
+            "read-a-folder"
           ],
           "max_run_ms": 120000,
           "workdir": "/opt/drive-the-screen",

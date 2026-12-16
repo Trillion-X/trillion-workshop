@@ -10,7 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { clickInput, clickOn, makeScreenDriver, makeScreenTools, screenSettings } from '../read-data/drive-the-screen.mjs';
+import { clickInput, clickOn, makeScreenDriver, openArguments, makeScreenTools, screenSettings } from '../read-data/drive-the-screen.mjs';
 import { hardDenyList } from '../read-data/hard-deny.mjs';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 
@@ -153,6 +153,12 @@ test('an open with a url opens that address in the app, then brings the app to t
   const rehearsed = await clickOn(toolsOn(pretend()), settings, { action: 'open', app: 'Notes', url: 'https://example.com/a?b=1', dry_run: true }, { open });
   assert.equal(opened.length, 1, 'a rehearsal opens nothing');
   assert.deepEqual(rehearsed.opened, { url: 'https://example.com/a?b=1', in: 'Notes', done: false });
+});
+
+test('an app named by its bundle id is opened with -b, one named by its name with -a', () => {
+  assert.deepEqual(openArguments('company.thebrowser.Browser', 'https://example.com/'), ['-b', 'company.thebrowser.Browser', 'https://example.com/']);
+  assert.deepEqual(openArguments('Arc', 'https://example.com/'), ['-a', 'Arc', 'https://example.com/']);
+  assert.deepEqual(openArguments('Google Chrome', 'https://example.com/'), ['-a', 'Google Chrome', 'https://example.com/']);
 });
 
 test('a url is only an http or https address with a host, only for an open, and a failed open says so before anything is fronted', async () => {
