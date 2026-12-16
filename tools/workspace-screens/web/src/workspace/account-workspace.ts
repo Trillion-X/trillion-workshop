@@ -36,7 +36,7 @@ import { installScreenRunner } from '../../../../screens/web/src/workspace/scree
 import { screens } from './screen-mounts';
 import { offeredScreens, startScreenRecords, type ScreenRow } from '../../../../screens/web/src/workspace/offered-screens';
 import { mountWorkspace, newWorkspaceRoot, openSurface } from './mount-workspace';
-import { openRouted, routedRequests } from './routed-open.mjs';
+import { openRouted, refusalAtAddress, routedRequests } from './routed-open.mjs';
 import { readStartupRecords, showRecords } from '../../../../records-door/show/records';
 import { keepShowRules } from '../../../../decide-when-things-show/web/src/workspace/show-rules-live';
 import surfaces from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
@@ -88,16 +88,11 @@ unavailable.setAttribute('role', 'status');
 const NOT_AVAILABLE = 'This screen isn’t available in this workspace.';
 const NOT_SHARED = 'This isn’t shared with you.';
 // What the address's screen says when the owner of its access refused this signed-in person (offered-rows.ts `refused`):
-// the owner's own words, at once, instead of a page that draws nothing. Null when the address names no refused screen.
+// the owner's own words, at once, instead of a page that draws nothing (routed-open.mjs refusalAtAddress).
 let refusedHere: string | null = null;
-const refusalAtAddress = (refused: Refused[] = []): string | null => {
-  const refs = new Set(refused.flatMap(one => one.refs));
-  if (!refs.size) return null;
-  const rows = offeredScreens({ access_refs: [...refs] }, tools).filter(row => refs.has(String((row as { required_access_ref?: unknown }).required_access_ref)));
-  const asked = routedRequests(rows, location.pathname, location.search)[0] as { id?: string } | undefined;
-  const ref = rows.find(row => row.id === asked?.id) as { required_access_ref?: string } | undefined;
-  return ref ? refused.find(one => one.refs.includes(ref.required_access_ref!))?.words ?? NOT_SHARED : null;
-};
+const refusalHere = (refused: Refused[] = []): string | null => refused.length
+  ? refusalAtAddress(refused, offeredScreens({ access_refs: refused.flatMap(one => one.refs) }, tools), location.pathname, location.search, NOT_SHARED)
+  : null;
 keepPersonNotifications();
 
 
@@ -114,7 +109,7 @@ const catalog = createScreenCatalog({
   read: (path: string) => path === SCREEN_CATALOG_READS.viewer ? readOfferedAccess(rowsToolsOffer)
     : path === SCREEN_CATALOG_READS.pursuits ? readJson(path) : readPage(new URL(path, location.origin).searchParams.get('after')),
   offer: ({ viewer: current, tools: rows, pursuits }: { viewer: typeof viewer & { refused?: Refused[] }; tools: ScreenRow[]; pursuits: Record<string, unknown>[] }) => {
-    refusedHere = refusalAtAddress(current.refused);
+    refusedHere = refusalHere(current.refused);
     if (viewer.access_refs !== current.access_refs) {
       viewer.access_refs = current.access_refs;
       setOfferedRows(rowsToolsOffer, modules, current.access_refs);

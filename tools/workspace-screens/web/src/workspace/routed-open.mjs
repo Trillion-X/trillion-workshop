@@ -23,6 +23,17 @@ export function routedRequests(offered, pathname, search = '') {
     (input ? { id: row.id, surfaceInput: { ...(row.surface_input ?? {}), ...input } } : row));
 }
 
+/** What the address says when it names a screen whose access source refused this signed-in person (offered-rows.ts
+ *  `refused`: [{ refs, words }]): that source's own words, else `fallback`; null when the address names no refused screen.
+ *  `rows` are the screen rows as they would be offered with the refused refs granted. */
+export function refusalAtAddress(refused, rows, pathname, search, fallback) {
+  const refs = new Set(refused.flatMap(one => one.refs));
+  const held = rows.filter(row => refs.has(row.required_access_ref));
+  const asked = held.length ? routedRequests(held, pathname, search)[0] : undefined;
+  const row = asked && held.find(one => one.id === asked.id);
+  return row ? refused.find(one => one.refs.includes(row.required_access_ref))?.words ?? fallback : null;
+}
+
 /** Asks `open` for each routed request in turn until it is taken. `resolve` gives the requests the address names now;
  *  `settled` says the page has finished reading the screens offered. `open` answers true when the arrangement took it. */
 export function openRouted(resolve, open, settled, { now = () => Date.now(), later = fn => setTimeout(fn, OPEN_RETRY_MS), waitMs = OPEN_WAIT_MS } = {}) {
