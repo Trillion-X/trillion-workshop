@@ -80,21 +80,63 @@ test('the page plays the piece under its position first, then the rest forward f
   const avcc = new Uint8Array([0, 0, 0, 0, 0x61, 0x76, 0x63, 0x43, 1, 0x64, 0x00, 0x1e, 0, 0, 0, 0]);
   const context = {
     window: { MediaSource: Source }, EventTarget, Event, URL: { createObjectURL: () => 'blob:version' }, AbortController, TextDecoder, Uint8Array, queueMicrotask,
-    fetch: async url => { asked.push(url); const name = new TextEncoder().encode(`${' '.repeat(8)}${url}`); const body = new Uint8Array(avcc.length + name.length); body.set(avcc); body.set(name, avcc.length); return { ok: true, arrayBuffer: async () => body.buffer }; },
+    fetch: async url => { asked.push(url); const name = new TextEncoder().encode(`${' '.repeat(8)}${url}`); const body = new Uint8Array(avcc.length + name.length); body.set(avcc); body.set(name, avcc.length); return { ok: true, headers: new Headers(), arrayBuffer: async () => body.buffer }; },
   };
   vm.runInNewContext(`${script}\nthis.versionPlayer = versionPlayer;`, context);
-  const main = { src: '' };
+  const main = { src: '', paused: false };
   let swapped = 0;
-  const play = context.versionPlayer({ main, pieceUrl: (head, key) => `piece:${key}`, soundUrl: () => 'sound' });
+  const play = context.versionPlayer({ main, pieceUrl: (head, key) => `piece:${key}?h`, soundUrl: () => 'sound?h' });
   await play({ head: 'h', sound: true, pieces: [{ key: 'a', start: 0, seconds: 10 }, { key: 'b', start: 10, seconds: 10 }, { key: 'c', start: 20, seconds: 5 }] }, () => 12, () => {
     swapped++;
-    assert.deepEqual([...asked].sort(), ['piece:b', 'sound'], 'only the piece under the position and the sound are waited for before the swap');
+    assert.deepEqual([...asked].sort(), ['piece:b?h', 'sound?h&quiet=1'], 'only the piece under the position and the sound are waited for before the swap');
   });
   assert.equal(swapped, 1);
   assert.equal(main.src, 'blob:version');
   assert.equal(source.duration, 25);
   await new Promise(done => setTimeout(done, 20));
   assert.deepEqual(appended.map(([kind, offset]) => [kind, offset]).sort(), [['audio', 0], ['video', 0], ['video', 10], ['video', 20]], 'each placed at its start');
-  assert.deepEqual(appended.filter(([kind]) => kind === 'video').map(([, , name]) => name.slice(name.indexOf('piece:'))), ['piece:b', 'piece:c', 'piece:a'], 'the position first, then forward, then from the start');
+  assert.deepEqual(appended.filter(([kind]) => kind === 'video').map(([, , name]) => name.slice(name.indexOf('piece:'))), ['piece:b?h', 'piece:c?h', 'piece:a?h'], 'the position first, then forward, then from the start');
   assert.equal(source.ended, true, 'the stream ends once every piece is in');
+});
+
+test('a piece that slices is shown from where the position will be, the whole piece laid over it, and silence stands in for a sound being made', async () => {
+  const page = readFileSync(new URL('../do-work/player.html', import.meta.url), 'utf8');
+  const script = page.slice(page.indexOf('const PLAYABLE'), page.indexOf('// One comment keeps the target'));
+  const asked = [], appended = [];
+  class Buffer extends EventTarget {
+    mode = 'sequence'; timestampOffset = 0;
+    appendBuffer(bytes) { appended.push([this.kind, this.timestampOffset, new TextDecoder().decode(bytes).slice(16)]); queueMicrotask(() => this.dispatchEvent(new Event('updateend'))); }
+  }
+  let source = null;
+  class Source extends EventTarget {
+    readyState = 'open'; ended = false;
+    constructor() { super(); source = this; setTimeout(() => this.dispatchEvent(new Event('sourceopen'))); }
+    addSourceBuffer(type) { return Object.assign(new Buffer(), { kind: type.split('/')[0], type }); }
+    endOfStream() { this.ended = true; }
+  }
+  const avcc = new Uint8Array([0, 0, 0, 0, 0x61, 0x76, 0x63, 0x43, 1, 0x64, 0x00, 0x1e, 0, 0, 0, 0]);
+  const answer = (url, headers) => { const name = new TextEncoder().encode(url); const body = new Uint8Array(avcc.length + name.length); body.set(avcc); body.set(name, avcc.length); return { ok: true, headers: new Headers(headers), arrayBuffer: async () => body.buffer }; };
+  const context = {
+    window: { MediaSource: Source }, EventTarget, Event, URL: { createObjectURL: () => 'blob:version' }, AbortController, TextDecoder, Uint8Array, queueMicrotask, setTimeout, performance,
+    fetch: async url => {
+      asked.push(url);
+      // The slice asked from frame `at` answers 90 frames from there; the quiet sound is silence for now.
+      const at = /&at=(\d+)/.exec(url)?.[1];
+      if (at !== undefined) return answer(url, { 'x-piece-slice': '1', 'x-piece-frame': at, 'x-piece-frames': '90' });
+      if (url.endsWith('&quiet=1')) return answer(url, { 'x-sound-quiet': '1' });
+      return answer(url, {});
+    },
+  };
+  vm.runInNewContext(`${script}\nthis.versionPlayer = versionPlayer;`, context);
+  // Paused at 12 s: the slice is asked from the position itself (frame 60 of piece b at 30 fps).
+  const main = { src: '', paused: true };
+  const play = context.versionPlayer({ main, pieceUrl: (head, key) => `piece:${key}?h`, soundUrl: () => 'sound?h' });
+  await play({ head: 'h', sound: true, fps: 30, pieces: [{ key: 'a', start: 0, seconds: 10, slices: true }, { key: 'b', start: 10, seconds: 10, slices: true }] }, () => 12, () => {
+    assert.deepEqual([...asked].sort(), ['piece:b?h&at=60', 'sound?h&quiet=1'], 'only the slice and the sound (or its silence) before the swap');
+  });
+  await new Promise(done => setTimeout(done, 30));
+  const video = appended.filter(([kind]) => kind === 'video').map(([, offset, name]) => [offset, name]);
+  assert.deepEqual(video, [[12, 'piece:b?h&at=60'], [10, 'piece:b?h'], [0, 'piece:a?h']], 'the slice at its frame, then the whole piece over it at its start, then the rest');
+  assert.deepEqual(appended.filter(([kind]) => kind === 'audio').map(([, offset, name]) => [offset, name]), [[0, 'sound?h&quiet=1'], [0, 'sound?h']], 'silence first, the sound over it');
+  assert.equal(source.ended, true, 'the stream ends once every piece and the sound are in');
 });
