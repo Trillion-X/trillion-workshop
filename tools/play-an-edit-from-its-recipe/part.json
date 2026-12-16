@@ -24,6 +24,7 @@
           "surface_id": "video.review",
           "kind": "placeable-surface",
           "order": 30,
+          "sidebar_collection": "things-you-do-as-input",
           "access_source": "/_screens/video/access.json",
           "required_access_ref": "video.review",
           "surface_input": {
@@ -56,6 +57,7 @@
           "surface_id": "video.prompt",
           "kind": "placeable-surface",
           "order": 31,
+          "sidebar_collection": "things-you-do-as-input",
           "access_source": "/_screens/video/access.json",
           "required_access_ref": "video.prompt",
           "surface_input": {
