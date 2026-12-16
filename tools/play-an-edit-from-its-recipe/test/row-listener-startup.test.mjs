@@ -24,9 +24,23 @@ test('the actual Python listener uses the held connector, commits LISTEN, emits 
     assert.equal((child.stdout + child.stderr).includes(secret), false);
     const rows = records(record);
     assert.equal(rows[0].connect_name, 'fixture_client-connection');
-    assert.deepEqual(rows.filter(row => row.sql).map(row => row.sql), ['LISTEN row_changes']);
+    assert.deepEqual(rows.filter(row => row.sql).map(row => row.sql), ['SET idle_session_timeout = 0', 'LISTEN row_changes']);
+    assert.ok(rows.filter(row => 'wait_seconds' in row).every(row => row.wait_seconds === 30), 'each wait wakes to look for its parent');
     assert.equal(rows.find(row => row.committed)?.committed, true);
     assert.equal(rows.find(row => row.closed)?.closed, true);
+  } finally { rmSync(folder, { recursive: true, force: true }); }
+});
+
+test('a listener whose parent is gone ends cleanly and closes its session, so a session without an idle limit is never orphaned', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'listener-parent-'));
+  try {
+    const record = join(folder, 'calls.jsonl');
+    const child = spawnSync(python, ['-I', fixture, actual, 'parent-gone', record], { input: '', encoding: 'utf8', timeout: 5000 });
+    assert.equal(child.status, 0, child.stderr);
+    assert.deepEqual(child.stdout.trim().split('\n').map(JSON.parse), [{ listening: true }]);
+    const rows = records(record);
+    assert.equal(rows.find(row => row.closed)?.closed, true);
+    assert.equal(rows.find(row => 'exit_code' in row)?.exit_code, 0);
   } finally { rmSync(folder, { recursive: true, force: true }); }
 });
 
