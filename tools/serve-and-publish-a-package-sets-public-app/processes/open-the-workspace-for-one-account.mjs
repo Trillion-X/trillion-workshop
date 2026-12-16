@@ -81,7 +81,7 @@ export function workspaceLaunchPlan({ principalRef, workspace }) {
   // WHERE the ready file lands is the opener's fact, not this server's, and it
   // is required rather than defaulted. The first version computed it here from
   // a guessed layout, which is the failure that hides best: every customer sits
-  // on "Opening your workspace" forever while the front door polls a path
+  // under the opening cover forever while the front door polls a path
   // nothing ever writes, and every check upstream of it stays green. A default
   // would be that same guess wearing a fallback.
   const readyFileTemplate = requiredText(workspace?.ready_file, 'workspace.ready_file');

@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import { COVER_ELEMENT, COVER_GLOBAL, threadCoverHtml } from '../show/thread-cover/thread-cover.mjs';
+import { COVER_ELEMENT, COVER_GLOBAL, threadCoverHtml, threadCoverWaitingPage } from '../show/thread-cover/thread-cover.mjs';
 import setup from '../show/thread-cover/thread-cover.json' with { type: 'json' };
 
 const settings = {
@@ -93,4 +93,29 @@ test('with liftOnLoad the cover lifts at the latest lift_at_most after it began,
   assert.ok(bound, `a ${setup.timing_ms.lift_at_most} ms bound is set`);
   bound.handler();
   assert.deepEqual(page.told, ['ready']);
+});
+
+// While a page is still opening (a person's workspace booting), the server answers this page: the same cover, which asks
+// for its address again and loads it once it answers. Known bad (reported 2:48 PM CST Dec 16 2026): an unstyled
+// "Opening your workspace" page stood in for the cover.
+test('the waiting page is the cover on its paper, and it loads its address once that answers', async () => {
+  const page = threadCoverWaitingPage(setup);
+  assert.match(page, /^<!doctype html>/);
+  assert.ok(page.includes(`<${COVER_ELEMENT} role="status" aria-label="${setup.label}"`));
+  assert.ok(page.includes(`background:${setup.look.paper}`));
+  const check = page.slice(page.lastIndexOf('<script>') + '<script>'.length, page.lastIndexOf('</script>'));
+  const timers = [];
+  const answers = [{ ok: false, redirected: false }, { ok: true, redirected: false }];
+  const asked = [];
+  let reloaded = 0;
+  const location = { href: 'https://work.example/', origin: 'https://work.example', reload: () => { reloaded += 1; }, assign: () => {} };
+  const fetch = async (url) => { asked.push(url); return answers.shift(); };
+  vm.runInNewContext(check, { setTimeout: (handler, ms) => timers.push({ handler, ms }), fetch, location, URL });
+  assert.deepEqual(timers.map((timer) => timer.ms), [setup.wait_ms.check_again]);
+  await timers.shift().handler();
+  assert.equal(reloaded, 0, 'still opening: it waits again');
+  assert.deepEqual(timers.map((timer) => timer.ms), [setup.wait_ms.check_again]);
+  await timers.shift().handler();
+  assert.equal(reloaded, 1, 'it loads its address once that answers');
+  assert.deepEqual(asked, [location.href, location.href]);
 });

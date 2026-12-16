@@ -17,6 +17,7 @@ import { namedIconsPlugin } from '../../../../send-to-trillion-from-my-browser/s
 import { walkthroughsPlugin } from '../../scripts/walkthroughs-plugin.mjs';
 import { workspaceUtilitySource } from '../../../../screen-look/do-work/workspace-utility-source.mjs';
 import { lightThemeCss } from '../../../../check-bundle-package-boundaries/scripts/light-theme.mjs';
+import { threadCoverHtml } from '../../../../ui/show/thread-cover/thread-cover.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../../../../..');
@@ -142,7 +143,7 @@ export async function accountPages() {
 <html lang="en" data-theme="paper" data-account-session="/api/auth/get-session?disableCookieCache=true" data-sign-in="/sign-in">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Workspace</title><link rel="stylesheet" href="/standalone-workspace.css"></head>
-<body><p id="loading" role="status">Opening workspace…</p>
+<body>${threadCoverHtml()}
 <script type="module" src="/standalone-workspace.js"></script></body></html>`);
   return [...pages, {page: 'index.html', bytes}];
 }

@@ -565,9 +565,6 @@
       "path": "tools/ui/show/selection/useMediaPlacement.tsx"
     },
     {
-      "path": "tools/ui/show/server-rendered-page/pending-destination-html.mjs"
-    },
-    {
       "path": "tools/ui/show/split-dividers/mount-resizable-columns.tsx"
     },
     {

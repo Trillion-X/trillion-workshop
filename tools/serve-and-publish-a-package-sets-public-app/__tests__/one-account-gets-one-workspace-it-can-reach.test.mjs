@@ -140,7 +140,7 @@ test('a plan refuses to guess where workspaces live', () => {
 
 test('a plan refuses to guess where the opener puts its ready file', () => {
   // The failure a default would cause is the one that hides best: every
-  // customer sits on "Opening your workspace" while this server polls a path
+  // customer sits under the opening cover while this server polls a path
   // nothing ever writes, with every other check green.
   assert.throws(
     () => workspaceLaunchPlan({

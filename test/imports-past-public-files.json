@@ -4548,11 +4548,6 @@
       "to": "tools/ui/show/marketing-page/MarketingPagePrimitives.tsx"
     },
     {
-      "from": "tools/serve-and-publish-a-package-sets-public-app/processes/public-entry-server-source.mjs",
-      "spec": "../../ui/show/server-rendered-page/pending-destination-html.mjs",
-      "to": "tools/ui/show/server-rendered-page/pending-destination-html.mjs"
-    },
-    {
       "from": "tools/serve-and-publish-a-package-sets-public-app/processes/publish-current-document.mjs",
       "spec": "../../publish-content-for-discovery/do-work/prepare-current-document.mjs",
       "to": "tools/publish-content-for-discovery/do-work/prepare-current-document.mjs"

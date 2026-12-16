@@ -68,7 +68,6 @@
           "show/selection/movable-toolbar.test.mjs",
           "show/nested-navigation/NestedNavigationList.test.tsx",
           "show/source-citation/SourceCitation.test.tsx",
-          "show/server-rendered-page/pending-destination-html.test.mjs",
           "show/server-rendered-page/page-sections-html.test.mjs",
           "show/placement-history/PlacementHistoryMenu.test.tsx",
           "show/dropdown/Dropdown.test.tsx",

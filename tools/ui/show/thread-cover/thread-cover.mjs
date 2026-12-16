@@ -392,6 +392,23 @@ export function threadCoverPage(settings = setup, look = { faces: '', palette: {
     + `<style>${look.faces}:root{${variables}}html,body{margin:0;padding:0;background:transparent}</style></head><body>${threadCoverHtml(settings)}</body></html>`;
 }
 
+/** The cover as a whole page that waits for its own address: what a server answers while the page asked for is still
+ *  opening (a person's workspace booting). It asks for its address again every `wait_ms.check_again` and, once that
+ *  answers, loads it: the page it loads opens under the same cover (its first bytes draw it) and lifts it when ready,
+ *  so the person sees one cover from the first byte to their work. A move to another page of the same origin is
+ *  followed; any other answer keeps waiting. */
+export function threadCoverWaitingPage(settings = setup) {
+  const again = settings.wait_ms.check_again;
+  const check = 'async function checkDestination(){try{const response=await fetch(location.href,{credentials:"same-origin",cache:"no-store"});'
+    + 'if(response.redirected){const destination=new URL(response.url);if(destination.origin===location.origin){location.assign(destination.href);return}}'
+    + `if(response.ok){location.reload();return}}catch{}setTimeout(checkDestination,${again})}setTimeout(checkDestination,${again})`;
+  return '<!doctype html><html lang="en"><head><meta charset="utf-8"/>'
+    + '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>'
+    + `<title>${escapeHtml(settings.label)}</title>`
+    + `<style>html,body{margin:0;padding:0;background:${settings.look.paper}}</style></head>`
+    + `<body>${threadCoverHtml(settings)}<script>${check}</script></body></html>`;
+}
+
 /** Draws the cover over a page that already runs scripts (the Chrome extension's windows); returns `{ lift() }`. */
 export function mountThreadCover(doc = document, settings = setup) {
   if (!doc.getElementById(`${COVER_ELEMENT}-rules`)) {
