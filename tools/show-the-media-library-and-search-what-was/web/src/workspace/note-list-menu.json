@@ -1,7 +1,6 @@
 {
   "_what": "Words and date groups for the Notes list: the recency groups every recording row falls in, and the row-menu words for copying a public link and saving a PDF (src/workspace/note-list.ts).",
   "recency": {
-    "field_label": "When",
     "groups": [
       { "label": "Today", "within_days": 0 },
       { "label": "Last week", "within_days": 7 },

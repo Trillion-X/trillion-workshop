@@ -1,0 +1,22 @@
+{
+  "_what": "The one declaration of a file's fields, shared by every screen that lists files (Files: files-screen.tsx; Media: show-the-media-library-and-search-what-was media-screen.tsx). Each field is how it looks and how it is filtered, sorted and grouped; a screen picks the fields it shows (file-fields.mjs fileFields) and gives each its reader for that screen's rows. The facts kept about a file (captured, place, length, camera, the person's own fields) are declared beside this, in file-facts.json. A new file field is one row here.",
+  "fields": {
+    "preview": { "label": "Preview", "icon": "Image", "kind": "thumbnail", "width": 72 },
+    "title": { "label": "Title", "icon": "Type", "ruleKind": "text", "filterable": true, "sortable": true, "width": 280 },
+    "name": { "label": "Name", "icon": "FileText", "ruleKind": "text", "filterable": true, "sortable": true, "width": 320 },
+    "kind": { "label": "Kind", "icon": "Shapes", "kind": "tag", "ruleKind": "choice", "filterable": true, "groupable": true, "sortable": true, "width": 120 },
+    "extension": { "label": "Extension", "icon": "FileType", "ruleKind": "choice", "filterable": true, "groupable": true, "sortable": true, "width": 100 },
+    "media_type": { "label": "Type", "icon": "FileType", "kind": "tag", "ruleKind": "choice", "filterable": true, "groupable": true, "sortable": true, "width": 110 },
+    "size": { "label": "Size", "icon": "HardDrive", "ruleKind": "bytes", "filterable": true, "sortable": true, "width": 110 },
+    "modified": { "label": "Modified", "icon": "CalendarClock", "kind": "date", "ruleKind": "date", "filterable": true, "groupable": true, "sortable": true, "width": 170 },
+    "recency": { "label": "When", "icon": "CalendarClock", "kind": "tag", "ruleKind": "choice", "filterable": true, "groupable": true, "width": 140 },
+    "stored": { "label": "Original", "icon": "CloudCheck", "kind": "tag", "ruleKind": "choice", "filterable": true, "groupable": true, "width": 150 },
+    "origin": { "label": "Made by", "icon": "Sparkles", "kind": "tag", "ruleKind": "choice", "filterable": true, "groupable": true, "sortable": true, "width": 120 },
+    "folder": { "label": "Folder", "icon": "Folder", "kind": "tag", "ruleKind": "choice", "filterable": true, "groupable": true, "sortable": true, "width": 220 },
+    "version": { "label": "Version", "icon": "History", "kind": "tag", "ruleKind": "choice", "filterable": true, "groupable": true, "width": 130 },
+    "versions": { "label": "Versions", "icon": "Layers", "ruleKind": "number", "filterable": true, "sortable": true, "width": 100 },
+    "also_named": { "label": "Also kept in", "icon": "Copy", "ruleKind": "number", "filterable": true, "sortable": true, "width": 220 },
+    "words": { "label": "Words said", "icon": "MessageSquareText", "ruleKind": "number", "filterable": true, "sortable": true, "width": 110 },
+    "used": { "label": "Used", "icon": "Scissors", "kind": "tag", "ruleKind": "choice", "filterable": true, "groupable": true, "width": 110 }
+  }
+}

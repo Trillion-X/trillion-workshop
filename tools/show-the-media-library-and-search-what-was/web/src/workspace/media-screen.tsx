@@ -15,7 +15,8 @@
 //      a default filter: the first view is All media.
 //   3. Pictures are the owner's thumbnails (media-pictures.ts) drawn by the shared MediaPreview; a recording plays from
 //      its bytes read by range (media-playback.ts), HoverPreview for the preview (previewFields).
-//   4. Fields and views are DATA below; the editor is opened through the arrangement (surface trillion.media-edit)
+//   4. Fields are the one declaration of a file's fields shared with Files (browse-and-upload-my-files file-fields.json)
+//      and the facts beside it (file-facts.json); views are DATA below; the editor is opened through the arrangement (surface trillion.media-edit)
 //      with the clips and their seconds, so the Library never imports the editor. Every clip it sends has a real
 //      `out` (a measured length or a moment's end): a recording whose length is unknown is never sent or suggested.
 //   6. Delete and Archive (one action per state in src/namespace-set-aside.json, through set-aside.ts) take a recording
@@ -52,6 +53,7 @@ import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failur
 import type { SearchAnswer } from '../../../../find-anything-from-one-box/show/workspace/search-results';
 import { setAsideActions } from '../../../../recently-deleted-and-storage/set-aside';
 import { editedFact, factFields, findFactField, personFieldKinds } from '../../../../browse-and-upload-my-files/web/src/workspace/file-facts.mjs';
+import { fileFields } from '../../../../browse-and-upload-my-files/web/src/workspace/file-fields.mjs';
 import { addPersonField, personFields, readFactsFromFiles, setFacts } from '../../../../browse-and-upload-my-files/web/src/workspace/file-facts-store';
 import { copyPublicLink, openShareVia, shareAction } from '../../../../open-the-sharing-sheet-for-a-record-preview-the-copy/web/src/workspace/sharing-sheet';
 import { clipOf, editable, editTab, previewOf } from './media-clips.mjs';
@@ -202,23 +204,27 @@ export function mountMediaScreen(element: HTMLElement, _props: { surfaceInput?: 
     }, error => notify('The recording could not play', { kind: 'error', detail: errorWords(error) }));
   };
   const originLabel = (row: Row) => library?.origin_labels?.[row.origin] ?? row.origin;
+  // The fields Media shows, from the one declaration of a file's fields it shares with Files (file-fields.json), each
+  // with its reader for Media's rows; between them, the facts kept about each file (file-facts.json).
   const fields = (rows: Row[]): FieldDescriptor[] => [
-    { id: 'preview', label: 'Preview', icon: 'Image', kind: 'thumbnail', width: 72, read: () => '', render: (row: Row) => pictureFor(row) },
-    { id: 'title', label: 'Title', icon: 'Type', ruleKind: 'text', filterable: true, sortable: true, width: 280, read: (row: Row) => row.title ?? row.name },
-    { id: 'stored', label: 'Original', icon: 'CloudCheck', kind: 'tag', ruleKind: 'choice', filterable: true, groupable: true, width: 150, read: (row: Row) => (row.stored ? 'Ready here' : 'Original elsewhere'), values: { 'Ready here': { tone: 'success' }, 'Original elsewhere': { tone: 'warning' } } },
-    // Today / Last week / Previous 30 days / Past: the groups are DATA (note-list-menu.json), counted from now.
-    { id: 'recency', label: noteList.recency.field_label, icon: 'CalendarClock', kind: 'tag', ruleKind: 'choice', filterable: true, groupable: true, width: 140, hiddenByDefault: true, read: (row: Row) => recencyGroup(row.captured_ms, Date.now()), values: recencyValues() },
-    { id: 'name', label: 'File name', icon: 'FileText', ruleKind: 'text', filterable: true, sortable: true, width: 200, hiddenByDefault: true },
-    { id: 'origin', label: 'Made by', icon: 'Sparkles', kind: 'tag', ruleKind: 'choice', filterable: true, groupable: true, sortable: true, width: 120, read: originLabel },
-    // Its stored type, named by its file endings (MOV, MP4), each with how many files have it: a rule on it is answered
-    // over every media file (media-library-read.ts), so the header counts what matches across the whole library.
-    { id: TYPE_FIELD, label: 'Type', icon: 'FileType', kind: 'tag', ruleKind: 'choice', filterable: true, groupable: true, sortable: true, width: 110, hiddenByDefault: true,
-      read: (row: Row) => row.media_type ?? '', values: Object.fromEntries((typesByView.get(selectedMediaView) ?? []).map(type => [type.media_type, { label: `${typeLabel(type.media_type, TYPE_ENDINGS)} (${type.files.toLocaleString()})` }])) },
-    { id: 'folder', label: 'Folder', icon: 'Folder', kind: 'tag', ruleKind: 'choice', filterable: true, groupable: true, sortable: true, width: 220, read: folderOf, values: folderTree(rows) },
+    ...fileFields(['preview', 'title', 'stored', { id: 'recency', hidden: true }, { id: 'name', hidden: true, width: 200 }, 'origin', { id: TYPE_FIELD, hidden: true }, 'folder'], {
+      preview: { read: () => '', render: (row: Row) => pictureFor(row) },
+      title: { read: (row: Row) => row.title ?? row.name },
+      stored: { read: (row: Row) => (row.stored ? 'Ready here' : 'Original elsewhere'), values: { 'Ready here': { tone: 'success' }, 'Original elsewhere': { tone: 'warning' } } },
+      // Today / Last week / Previous 30 days / Past: the groups are DATA (note-list-menu.json), counted from now.
+      recency: { read: (row: Row) => recencyGroup(row.captured_ms, Date.now()), values: recencyValues() },
+      origin: { read: originLabel },
+      // Its stored type, named by its file endings (MOV, MP4), each with how many files have it: a rule on it is answered
+      // over every media file (media-library-read.ts), so the header counts what matches across the whole library.
+      [TYPE_FIELD]: { read: (row: Row) => row.media_type ?? '', values: Object.fromEntries((typesByView.get(selectedMediaView) ?? []).map(type => [type.media_type, { label: `${typeLabel(type.media_type, TYPE_ENDINGS)} (${type.files.toLocaleString()})` }])) },
+      folder: { read: folderOf, values: folderTree(rows) },
+    }) as FieldDescriptor[],
     // Length, when and where it was captured, its camera, and the person's own fields: the facts kept about the file.
     ...(factFields(rows, personFields()) as FieldDescriptor[]),
-    { id: 'words', label: 'Words said', icon: 'MessageSquareText', ruleKind: 'number', filterable: true, sortable: true, width: 110, read: (row: Row) => (row.words === null ? '' : String(row.words)), factValue: (row: Row) => row.words, sortValue: (row: Row) => row.words ?? -1 },
-    { id: 'used', label: 'Used', icon: 'Scissors', kind: 'tag', ruleKind: 'choice', filterable: true, groupable: true, width: 110, read: (row: Row) => ((row.edits ?? 0) > 0 ? 'In an edit' : 'Not used yet'), values: { 'In an edit': { tone: 'success' }, 'Not used yet': { tone: 'neutral' } } },
+    ...fileFields(['words', 'used'], {
+      words: { read: (row: Row) => (row.words === null ? '' : String(row.words)), factValue: (row: Row) => row.words, sortValue: (row: Row) => row.words ?? -1 },
+      used: { read: (row: Row) => ((row.edits ?? 0) > 0 ? 'In an edit' : 'Not used yet'), values: { 'In an edit': { tone: 'success' }, 'Not used yet': { tone: 'neutral' } } },
+    }) as FieldDescriptor[],
   ];
   // A moment: the frame at its second, what is said there, which recording, and when.
   const MOMENT_FIELDS: FieldDescriptor[] = [
