@@ -37,6 +37,12 @@ test('the server answers /page.mjs from player.html, and the Review screen impor
   const screen = read('show/stages-view.tsx');
   assert.doesNotMatch(screen, /player\.html/, 'no copy of the page is imported into the workspace build');
   assert.match(screen, /import\([^)]*resource\('page\.mjs'\)\)/);
+  // Known bad (Dec 16 2026, 2:18 AM CST): the pane's window had no MediaSource, so the page refused to play any version in the
+  // workspace and stayed at Loading video; every window.X the page reads must be handed to it.
+  const page = read('do-work/player.html').split('<script type="module">')[1];
+  const used = new Set([...page.matchAll(/window\.([A-Za-z_]\w*)/g)].map(match => match[1]).filter(name => !name.startsWith('__')));
+  const handed = screen.slice(screen.indexOf('window:{'));
+  for (const name of used) assert.match(handed, new RegExp(`[{,\\s]${name}[:,]`), `the pane's window hands the page ${name}`);
   const build = readFileSync(join(here, '../../workspace-screens/web/examples/standalone-workspace/build.mjs'), 'utf8');
   assert.doesNotMatch(build, /\?document/, 'the workspace build has no way left to copy a page in');
 });
