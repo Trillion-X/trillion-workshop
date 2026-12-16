@@ -264,7 +264,10 @@ test('a page plays the picture another making of the same recipe kept first, and
   try{
     f.remote=status.remote;
     const prepared=await preparePreview(f);armed=true;
+    // The flat file's making asks first; the page asks for the same segment while it is made.
+    const flat=prepared.finish();await new Promise(done=>setImmediate(done));
     assert.equal(await prepared.segment(0),kept,'The page is answered with the entry under its key');
+    await assert.rejects(flat,/segment cache entry.*already exists or appeared.*was not replaced/,'The flat file is refused: it never rests on bytes this run did not see made');
     assert.equal(hash(kept),hash(pictureOnly),'The other making\'s bytes are kept as they were');
     assert.deepEqual(readdirSync(f.cache).filter(name=>name.startsWith('preview-pictures-')),[],'No staging folder is left');
     proofs.push({case:'page-adopts-another-writers-picture',status_reads:status.reads(),kept_sha256:hash(kept)});
