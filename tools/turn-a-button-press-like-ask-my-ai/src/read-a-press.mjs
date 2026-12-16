@@ -8,12 +8,11 @@
 //
 // Non-negotiable invariants
 //   1. The job words come from src/queued-work.json, one row per job; a job with no row is refused in its own words.
-//   2. The identity (asked_id) is the BLAKE3 identity of the job id, its context and the press key; the steps are never
-//      part of it.
+//   2. The identity (asked_id) is the BLAKE3 identity of the job id, its context and the press key (the content-identity
+//      owner's makeHashCodeHexFromBytes, its first 24 hex characters); the steps are never part of it.
 //   3. Nothing is written and nothing is read but the rows.
 //
-import { blake3 } from '@noble/hashes/blake3.js';
-import { bytesToHex } from '@noble/hashes/utils.js';
+import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import settings from './queued-work.json' with { type: 'json' };
 
 const nonempty = value => typeof value === 'string' && value.trim().length > 0;
@@ -22,6 +21,8 @@ const object = value => Boolean(value) && typeof value === 'object' && !Array.is
 const oneLine = value => nonempty(value) && !/[\u0000-\u001f\u007f]/.test(value);
 const paragraphs = value => nonempty(value) && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value);
 const fill = (template, values) => template.replace(/\{(\w+)\}/g, (_, name) => values[name] ?? '');
+// The owner's identity is `1f:` and the hex; a press's identity is the first 24 hex characters after it.
+const IDENTITY_HEX = [3, 27];
 
 export class QueuedWorkError extends Error {
   constructor(message, status = 400) { super(message); this.status = status; }
@@ -50,7 +51,7 @@ export function readPress(press = {}, rules = settings) {
     else context[name] = value.trim();
   }
   if (problems.length) throw new QueuedWorkError(problems.join('; '));
-  const identity = bytesToHex(blake3(new TextEncoder().encode(JSON.stringify([row.id, row.context.map(name => context[name]), press.press_key])))).slice(0, 24);
+  const identity = makeHashCodeHexFromBytes(new TextEncoder().encode(JSON.stringify([row.id, row.context.map(name => context[name]), press.press_key]))).slice(...IDENTITY_HEX);
   const steps = stepsOf(press.steps, rules.steps);
   const job = fill(row.job, { ...context, label: row.label });
   return {
