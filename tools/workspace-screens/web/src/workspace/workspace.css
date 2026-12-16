@@ -20,6 +20,10 @@ html:has(.trillion-workspace), html:has(.trillion-workspace) body { overflow: hi
 }
 .trillion-workspace-sidebar { flex: none; height: 100%; }
 .trillion-workspace-arrangement { flex: 1 1 auto; min-width: 0; height: 100%; }
+/* What the address says when the screen it names is refused or not here (mount-workspace.ts `say`): the shared screen
+   state where the screens go, in place of an empty arrangement. */
+.trillion-workspace-said { flex: 1 1 auto; min-width: 0; height: 100%; overflow: auto; }
+.trillion-workspace-said[hidden], .trillion-workspace-arrangement[hidden] { display: none; }
 .trillion-files, .trillion-decisions, .trillion-guide { height: 100%; min-height: 0; overflow: auto; }
 /* Every pane: its ideas strip on top (screen-examples.ts), the screen filling the rest; the strip scrolls on its own
    when open so the screen under it keeps at least half the pane. */
