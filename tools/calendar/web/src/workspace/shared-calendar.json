@@ -420,14 +420,10 @@
     "composition": {
       "kept_at": "screen-arrangement-of::trillion.calendar-task::controls",
       "words": {
-        "arrange": "Arrange controls",
-        "done": "Done arranging",
         "layout": "Task details"
       },
       "properties_kept_at": "screen-arrangement-of::trillion.calendar-task::properties",
       "property_words": {
-        "arrange": "Arrange task fields",
-        "done": "Done arranging",
         "layout": "Task fields"
       },
       "property_arrangement": {
