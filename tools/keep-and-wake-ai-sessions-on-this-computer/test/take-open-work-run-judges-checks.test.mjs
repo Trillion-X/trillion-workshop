@@ -25,6 +25,7 @@ const settings = { ...settingsFile, headroom: OPEN, use_ai: 'claude', working_fo
 const base = { agents: [], settings, started: new Map(), headroom: MEASURED, chats: new Map(), agent_id: ME, computer: 'Mac', now: NOW };
 const CONTENT = 'workflow:make-one-piece-of-content-from-audience-to-publish';
 const OWN_JOB = 'workflow:do-a-job-no-workflow-fits-yet';
+const CORRECTION = 'workflow:make-a-correction-hold-everywhere';
 const CHECKS = ['Each beat has one decision', 'A clip names its kept run'];
 const SUBMIT = { type: 'object', required: ['decisions'], properties: { decisions: { type: 'array' } } };
 
@@ -100,12 +101,15 @@ test('an engine run\'s step is finished Done for its run to hear; a step from an
 });
 
 // Whether a step's run still waits on it, its road's waits_with command replaced by a stand-in that prints RUN_JSON.
-const waitedUnder = (runJson, step = 'decide') => {
+const answering = (runJson, roads = settings.tasks.checks_judged_by_their_run.roads) => {
   const command = ['/bin/sh', '-c', 'printf "%s" "$1"', 'wf', JSON.stringify(runJson)];
-  const roads = settings.tasks.checks_judged_by_their_run.roads.map(road => (road.waits_with ? { ...road, waits_with: { ...road.waits_with, command } } : road));
-  const configured = { ...settings, tasks: { ...settings.tasks, checks_judged_by_their_run: { ...settings.tasks.checks_judged_by_their_run, roads } } };
-  return stepNoLongerWaited({ told_as: { source: 'wf-step-answered', payload: { run: '/runs/one', workflow: CONTENT, step } } }, configured);
+  const stood = roads.map(road => (road.waits_with ? { ...road, waits_with: { ...road.waits_with, command } } : road));
+  return { ...settings, tasks: { ...settings.tasks, checks_judged_by_their_run: { ...settings.tasks.checks_judged_by_their_run, roads: stood } } };
 };
+const waitedUnder = (runJson, step = 'decide') =>
+  stepNoLongerWaited({ told_as: { source: 'wf-step-answered', payload: { run: '/runs/one', workflow: CONTENT, step } } }, answering(runJson));
+// An engine run's step: its payload's run is the run object, and wf runs run_id=... --anyone --json answers a list of rows.
+const engineStep = (step = 'say-each-rule') => ({ told_as: { source: 'workflow-step-answered', payload: { run: { run: '63ecf987', recipe: CORRECTION }, workflow: CORRECTION, step } } });
 
 test('the wf road asks the run whether it still waits on the step, with wf runs', () => {
   assert.deepEqual(settingsFile.tasks.checks_judged_by_their_run.roads[0].waits_with.command, ['wf', 'runs', '{run}']);
@@ -119,10 +123,26 @@ test('a step its run still waits on is taken; one it no longer waits on, or a ru
   assert.match(await waitedUnder({ status: 'completed', waiting: [] }), /the run is completed and waits on nothing/);
 });
 
+test('the engine road asks the run\'s row whether it still waits on the step, with wf runs run_id= --anyone --json', () => {
+  const engine = settingsFile.tasks.checks_judged_by_their_run.roads.find(road => road.source === 'workflow-step-answered');
+  assert.deepEqual(engine.waits_with.command, ['wf', 'runs', 'run_id={run}', '--anyone', '--json']);
+});
+
+test('an engine run that still waits on its step has it taken; a cancelled one parks it, read from the list wf runs answers', async () => {
+  const waiting = [{ for: 'anyone', step: 'say-each-rule' }];
+  assert.equal(await stepNoLongerWaited(engineStep(), answering([{ run_id: '63ecf987', status: 'paused', waiting }])), null);
+  // Dec 16 2026: 83 open find-the-facts steps whose runs were cancelled were open to any taker.
+  const cancelled = await stepNoLongerWaited(engineStep(), answering([{ run_id: '63ecf987', status: 'cancelled', waiting: [] }]));
+  assert.match(cancelled, /Run 63ecf987 no longer waits on step say-each-rule \(the run is cancelled and waits on nothing\)/);
+  const moved = await stepNoLongerWaited(engineStep(), answering([{ run_id: '63ecf987', status: 'paused', waiting: [{ for: 'anyone', step: 'find-every-place' }] }]));
+  assert.match(moved, /waits on find-every-place/);
+});
+
 test('an answer the taker cannot read, or a road with no waits_with, never parks a step', async () => {
   assert.equal(await waitedUnder({ status: 'paused' }), null, 'no waiting list: the AI\'s own checks still hold');
-  const engine = await stepNoLongerWaited({ told_as: { source: 'workflow-step-answered', payload: { run: 'r', step: 's' } } }, settings);
-  assert.equal(engine, null);
+  assert.equal(await stepNoLongerWaited(engineStep(), answering([])), null, 'no row for the run: the AI\'s own checks still hold');
+  const roads = [{ source: 'workflow-step-answered' }];
+  assert.equal(await stepNoLongerWaited(engineStep(), answering([{ status: 'cancelled', waiting: [] }], roads)), null);
 });
 
 test('open work is taken in the workflow order the settings name, after the person\'s own words', () => {

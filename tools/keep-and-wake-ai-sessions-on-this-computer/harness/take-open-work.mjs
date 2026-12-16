@@ -1092,14 +1092,18 @@ export function answerThroughItsRun(through, { read, answer, actor, words }) {
 /**
  * Whether the run a step task came from still waits on that exact step, asked through its road's waits_with command
  * (tasks.checks_judged_by_their_run.roads[].waits_with: command words with {run} and {step}, answering the run as JSON with
- * `status` and `waiting[].step`). → the words to park the task with when the run has ended or waits on other steps; null when
- * it waits on this step, when the road names no waits_with, or when the answer cannot be read (the AI's own checks then hold).
+ * `status` and `waiting[].step`, or as a list holding that one run). The run is the told_as payload's run: its id, or for an
+ * engine run the object whose `run` is its id. → the words to park the task with when the run has ended or waits on other
+ * steps; null when it waits on this step, when the road names no waits_with, or when the answer cannot be read (the AI's own
+ * checks then hold).
  * Dec 14 2026: about 69 open step tasks on the Mac named steps their run no longer waited on (idea#again of run 1796177021);
- * each cost three AI starts and was refused by the run's own guard.
+ * each cost three AI starts and was refused by the run's own guard. Dec 16 2026: engine runs' steps had no such check, and 83
+ * open steps of cancelled find-the-facts runs were open to any taker.
  */
 export function stepNoLongerWaited(read, settings) {
   const through = roadOf(read, settings)?.waits_with;
-  const { run, step } = read?.told_as?.payload ?? {};
+  const { run: told, step } = read?.told_as?.payload ?? {};
+  const run = typeof told === 'string' ? told : told?.run;
   if (!through || typeof run !== 'string' || typeof step !== 'string') return Promise.resolve(null);
   const [name, ...args] = through.command.map(part => fill(part, { run, step }));
   const program = isAbsolute(name) ? name : resolveProgram(name);
@@ -1112,6 +1116,7 @@ export function stepNoLongerWaited(read, settings) {
     child.on('close', code => {
       let kept = null;
       try { kept = code === 0 ? JSON.parse(said) : null; } catch { kept = null; }
+      if (Array.isArray(kept)) kept = kept.length === 1 ? kept[0] : null;
       if (!kept || !Array.isArray(kept.waiting)) return resolve(null);
       const waits = kept.waiting.map(item => item?.step);
       resolve(waits.includes(step) ? null : fill(settings.words.step_not_waited, {
