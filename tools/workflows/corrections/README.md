@@ -46,6 +46,16 @@ Its follow-up `proof-sessions-read-accounts-in-the-recipes-own-database.json` ma
 database that keeps the recipe, given to every run of a kept recipe) in place of `input.store.credential_name`, which this
 recipe's runs are not given (run 1797413521-7776084657000 was refused with tools_call_names_no_held_value at 3:32 AM CST).
 
+`checks-verdicts-refuse-a-kind-with-no-required-checks.json`, `checks-reverdicts-refuse-a-kind-with-no-required-checks.json`
+and `edit-names-the-piece-kind-its-required-checks-use.json` (Dec 16 2026, task finding-required-checks-with-no-measurer): from
+Dec 12 to Dec 16 no live content run wrote a verdict. The edit handed its made version with kind `short-video` (its schema's
+example, and its pattern refused `Video`), the required checks are kept under `Video`, so `checks#verdicts` matched no required
+check, wrote nothing, listed nothing as unmeasured and succeeded. The verdict writers now refuse a made version that names no
+kind or a kind with no required checks (the step fails to `checks#verdicts-unkept`, naming the kinds that have them), and the
+edit's kind is named as the required checks name it (a short video is `Video`). Test:
+`test/checks-verdicts-refuse-a-kind-with-no-required-checks.test.mjs`. Applied by
+`do-work/correct-checks-read-bindings.mjs --correction NAME --database D --by ACTOR`, one record at a time.
+
 `keep-a-thing-skip-empty-send.json` moves the optional send decision before its
 native Python process. A missing, null, empty or literal `"null"` path follows
 the existing keep steps directly. A real path still reaches the original sender.
