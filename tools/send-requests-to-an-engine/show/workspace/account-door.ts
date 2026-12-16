@@ -17,7 +17,7 @@
 //   4. No pass reaches the page or is written by this file anywhere.
 
 import door from './account-door.json' with { type: 'json' };
-import { frontDoorHeaders } from '../../../sign-in/show/workspace/account-pass';
+import { frontDoorHeaders } from '../../../sign-in/show/workspace/account-pass.ts';
 import type { PageAnswer } from './api';
 
 type Call = { method: string; request_key: string; input: unknown; pins?: string[] };
