@@ -177,23 +177,25 @@ async function inParallel(jobs, limit) {
   return results;
 }
 
-/** Keep a verified new picture and its existing made-from record without replacing another writer's cache entry. */
-function keepNewPicture(staged, file) {
-  const receipt = `${staged}.made-from.json`, heldReceipt = `${file}.made-from.json`;
-  let linkedReceipt = false;
+/**
+ * Keep a verified new picture and its made-from record without replacing another writer's cache entry. The picture is linked
+ * first, so only one writer can win its key; the winner's record then replaces whatever record was left at that name (the
+ * cache budget removes files one at a time, and a crash can stop between the two). Why (Dec 16 2026, review of 071383d1): the
+ * record linked first refused every later make of a key whose picture the budget had removed before its record.
+ */
+export function keepNewPicture(staged, file) {
   try {
-    if (existsSync(receipt)) { linkSync(receipt, heldReceipt); linkedReceipt = true; }
     linkSync(staged, file);
   } catch (error) {
-    // Only this run's link may be removed. The picture (if a concurrent writer already kept it) is left untouched.
-    if (linkedReceipt) {
-      const held = statSync(heldReceipt, { throwIfNoEntry: false }), own = statSync(receipt);
-      if (held?.dev === own.dev && held?.ino === own.ino) rmSync(heldReceipt, { force: true });
-    }
     if (error.code === 'EEXIST') refuse(`The segment cache entry ${file} already exists or appeared while its picture was rendered; it was not replaced. Read the newest cache before retrying, and move an unreadable entry aside through its owner.`);
     throw error;
   }
+  const receipt = `${staged}.made-from.json`;
+  if (existsSync(receipt)) renameSync(receipt, `${file}.made-from.json`);
 }
+
+/** True when a refusal says the key's cache entry was already there: another making of the same recipe got there first. */
+const keptByAnother = error => /^The segment cache entry .* already exists or appeared/.test(String(error?.message));
 
 /**
  * An explicitly muted clip/split spine has no implicit source sound, so its audio graph can still be made over a tiny black
@@ -411,7 +413,7 @@ async function composeSound({ edl, graph, master, seconds, resolveFile, root, ca
  * refused by name and nothing is kept. A placement whose source holds no sound stream is mixed as silence by video-compose and
  * kept as silent on purpose (stemIsHeard, `source-has-no-sound`).
  */
-async function composeStem({ edl, graph, seconds, resolveFile, root, work, out }) {
+async function composeStem({ edl, graph, seconds, resolveFile, root, work, out, unchanged }) {
   mkdirSync(join(work, 'pieces'), { recursive: true });
   const one = { encode: { width: 64, height: 112, fps: edl.encode.fps ?? framesPerSecond(edl.encode) }, sound_only: true, sound_seconds: seconds, spine: { segments: [] }, audio_graph: await withSoundAddresses(graph, resolveFile) };
   const source = sourceAddress(one.audio_graph.narration[0].artifact, resolveFile);
@@ -427,13 +429,15 @@ async function composeStem({ edl, graph, seconds, resolveFile, root, work, out }
   const [row] = graph.narration;
   const refused = refusedWhileMade(before, stream ? await streamState(stream) : null);
   const heard = !refused && stemIsHeard(part, row, seconds, source);
-  if (refused || !heard) {
-    rmSync(part, { force: true });
-    rmSync(`${part}.heard.json`, { force: true });
-    refuse(`The sound of placement ${row.name ?? row.text ?? row.artifact ?? ''} was not kept: ${refused ?? 'it is digital silence everywhere it plays, so its recording was never read'}.`);
+  const changed = !refused && heard && !unchanged();
+  if (refused || !heard || changed) {
+    for (const left of [part, `${part}.heard.json`, `${part}.made-from.json`]) rmSync(left, { force: true });
+    refuse(`The sound of placement ${row.name ?? row.text ?? row.artifact ?? ''} was not kept: ${refused ?? (changed ? 'a file it names changed while it was made' : 'it is digital silence everywhere it plays, so its recording was never read')}.`);
   }
   renameSync(part, out);
   renameSync(`${part}.heard.json`, `${out}.heard.json`);
+  // What made the stem (video-compose's receipt) is kept beside it under its own name, never left beside the part.
+  if (existsSync(`${part}.made-from.json`)) renameSync(`${part}.made-from.json`, `${out}.made-from.json`);
 }
 
 /**
@@ -488,8 +492,9 @@ export function masterToLoudness(summed, out, master) {
 }
 
 async function soundFromStems({ edl, graph, master, seconds, resolveFile, root, cache, work, out }) {
+  const stemKey = row => makeHashCodeHexFromJson({ protocol: 'stem/1', row, seconds, files: namedFileFingerprints({ narration: [row] }, resolveFile) });
   const stems = graph.narration.map(row => {
-    const key = makeHashCodeHexFromJson({ protocol: 'stem/1', row, seconds, files: namedFileFingerprints({ narration: [row] }, resolveFile) });
+    const key = stemKey(row);
     return { row, key, file: join(cache, `stem-${key.replace(':', '-')}.flac`) };
   });
   let made = 0;
@@ -504,7 +509,7 @@ async function soundFromStems({ edl, graph, master, seconds, resolveFile, root, 
     if (valid.has(stem.file)) return;
     const folder = join(work, `stem-${at}`);
     mkdirSync(folder, { recursive: true });
-    await composeStem({ edl, graph: { narration: [stem.row] }, seconds, resolveFile, root, work: folder, out: stem.file });
+    await composeStem({ edl, graph: { narration: [stem.row] }, seconds, resolveFile, root, work: folder, out: stem.file, unchanged: () => stemKey(stem.row) === stem.key });
     made += 1;
   }), SEGMENTS_AT_ONCE);
   const stemmed = Date.now();
@@ -588,23 +593,30 @@ function soundOfSpine(edl, seconds, resolveFile, cache, root) {
  */
 function soundOf(edit, edl, pictureSeconds, resolveFile, cache, root) {
   const graph = edit.audio_graph;
-  if (!spineIsExplicitlySilent(edl) || (graph && !(graph.narration ?? []).length && Object.keys(graph).length)) {
+  if (!spineIsExplicitlySilent(edl) || (graph && !(graph.narration ?? []).length && Object.entries(graph).some(([name, value]) => name !== 'narration' && (Array.isArray(value) ? value.length > 0 : value != null)))) {
     return soundOfSpine(edl, pictureSeconds, resolveFile, cache, root);
   }
   if (!graph || !(graph.narration ?? []).length) return null;
   const seconds = Math.ceil(pictureSeconds / SOUND_STEP_SECONDS) * SOUND_STEP_SECONDS;
   const master = Object.fromEntries(Object.entries(edit).filter(([name]) => name.startsWith('master_')));
-  const key = makeHashCodeHexFromJson({ protocol: 'sound/3', audio_graph: graph, master, seconds, files: namedFileFingerprints(graph, resolveFile) });
+  const binding = () => makeHashCodeHexFromJson({ protocol: 'sound/3', audio_graph: graph, master, seconds, files: namedFileFingerprints(graph, resolveFile) });
+  const key = binding();
   const file = join(cache, `sound-${key.replace(':', '-')}.m4a`);
   const make = () => once(file, async () => {
     try { if (existsSync(file) && probe(file) > 0) return { made: false, stems_made: null }; } catch { /* made again below */ }
-    const work = `${file}.work`;
+    const work = `${file}.work`, made = join(work, 'sound.m4a');
     mkdirSync(work, { recursive: true });
-    const stemsMade = independentPlacements(graph)
-      ? await soundFromStems({ edl, graph, master, seconds, resolveFile, root, cache, work, out: file })
-      : (await composeSound({ edl, graph, master, seconds, resolveFile, root, cache, work, out: file, audioArguments: ['-c:a', 'aac', '-b:a', '96k'] }), null);
-    rmSync(work, { recursive: true, force: true });
-    return { made: true, stems_made: stemsMade };
+    try {
+      const stemsMade = independentPlacements(graph)
+        ? await soundFromStems({ edl, graph, master, seconds, resolveFile, root, cache, work, out: made })
+        : (await composeSound({ edl, graph, master, seconds, resolveFile, root, cache, work, out: made, audioArguments: ['-c:a', 'aac', '-b:a', '96k'] }), null);
+      // Kept under its key only when the files it names still read as they did when the key was chosen.
+      if (binding() !== key) refuse("The edit's sound was not kept: a named input changed while it was rendered.");
+      renameSync(made, file);
+      return { made: true, stems_made: stemsMade };
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
   });
   return { file, key, make };
 }
@@ -749,8 +761,14 @@ export async function preparePreview({ editFile, cache, out = null, root, remote
     const item = state[index];
     const made = once(item.file, async () => {
       if (item.reused || existsSync(item.file)) return item.file;
-      const took = await keepRendered(item.file, staged => renderSpine(pictured, [segments[index]], staged, root, pictures));
-      rendered.push({ id: item.id, key: item.key, bytes: statSync(item.file).size, seconds: took });
+      try {
+        const took = await keepRendered(item.file, staged => renderSpine(pictured, [segments[index]], staged, root, pictures));
+        rendered.push({ id: item.id, key: item.key, bytes: statSync(item.file).size, seconds: took });
+      } catch (error) {
+        // Another making of the same recipe kept this key's picture first: a page plays that one (its key binds the same inputs);
+        // the flat file's own making (finish) still refuses it, so a final never rests on bytes this run did not see made.
+        if (!(page && keptByAnother(error))) throw error;
+      }
       return item.file;
     });
     return page ? awaitedBy(made) : made;
@@ -774,7 +792,13 @@ export async function preparePreview({ editFile, cache, out = null, root, remote
       frame: Math.round((part.in - segments[index].in) * fps),
       frames: part.frames,
       file: awaitedBy(once(file, async () => {
-        if (!existsSync(file)) await keepRendered(file, staged => renderSpine(pictured, [part], staged, root, pictures, { playable: true }));
+        if (!existsSync(file)) {
+          try {
+            await keepRendered(file, staged => renderSpine(pictured, [part], staged, root, pictures, { playable: true }));
+          } catch (error) {
+            if (!keptByAnother(error)) throw error;
+          }
+        }
         return file;
       })),
     };

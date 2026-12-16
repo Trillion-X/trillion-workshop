@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { previewEncode, renderEdl } from '../../media-composition/do-work/render-an-edit.mjs';
 import { filesNamedByLocation } from '../../continue-an-existing-cut/do-work/prepare-revision.mjs';
-import { previewSegments } from '../do-work/preview-segments.mjs';
+import { preparePreview, previewSegments } from '../do-work/preview-segments.mjs';
 import { cacheFileOf, namedFileFingerprints, pathResolver, previewEdit, segmentKeys } from '../do-work/recipe.mjs';
 
 const keep = process.env.PREVIEW_SOURCE_AUDIO_PROOF_DIR;
@@ -232,4 +232,75 @@ test('a picture cache entry kept by another writer during rendering is preserved
     assert.equal(hash(kept),hash(pictureOnly));assert.deepEqual(readdirSync(f.cache),[cacheFileOf(keyed.key)]);
     proofs.push({case:'concurrent-picture-owner-preserved',status_reads:reads,kept_sha256:hash(kept),prior_bytes_unchanged:true,no_borrowed_receipt_or_staging:true});
   }finally{await new Promise(done=>server.close(done));}
+});
+
+// A Files status stand-in: answers every status read clean and runs `onRead(reads)` first, so a test can act while a making runs.
+async function statusServer(onRead){
+  let reads=0;const server=createServer((request,response)=>{
+    if(request.url!=='/files/status')return response.writeHead(404).end();
+    reads++;onRead(reads);
+    response.writeHead(200,{'content-type':'application/json'}).end(JSON.stringify({failed:0,callers:{fixture:{read_cap_reached:false}}}));
+  });
+  await new Promise(done=>server.listen(0,'127.0.0.1',done));
+  const identity=`1f:${'f'.repeat(64)}`;
+  return {server,remote:new Map([['status-only',{identity,url:`http://127.0.0.1:${server.address().port}/files/${identity}`}]]),reads:()=>reads,close:()=>new Promise(done=>server.close(done))};
+}
+
+test('a receipt left beside a key by an earlier making does not stop its picture from being kept', {timeout:120000}, async()=>{
+  const edl=edit({muted:true}),f=fixture('leftover-receipt',edl);
+  const [keyed]=segmentKeys(previewEdit(edl,previewEncode),pathResolver(f.editFile,f.root)),kept=join(f.cache,cacheFileOf(keyed.key));
+  mkdirSync(f.cache,{recursive:true});writeFileSync(`${kept}.made-from.json`,'{"left":"by an earlier making that stopped"}\n');
+  const result=await previewSegments(f);
+  assert.ok(existsSync(kept),'The picture is kept under its key');
+  assert.equal(probe(kept).streams.find(row=>row.codec_type==='video').nb_frames,'18');
+  assert.notEqual(readFileSync(`${kept}.made-from.json`,'utf8'),'{"left":"by an earlier making that stopped"}\n','The receipt beside the picture is the one its making wrote');
+  proofs.push({case:'leftover-receipt-does-not-block-its-key',picture:retained(kept),result});
+});
+
+test('a page plays the picture another making of the same recipe kept first, and the flat file still refuses it', {timeout:120000}, async()=>{
+  const edl=edit({muted:true}),f=fixture('page-adopts-another-writer',edl);
+  const [keyed]=segmentKeys(previewEdit(edl,previewEncode),pathResolver(f.editFile,f.root)),kept=join(f.cache,cacheFileOf(keyed.key));
+  let armed=false;const status=await statusServer(()=>{if(armed&&!existsSync(kept))copyFileSync(pictureOnly,kept);});
+  try{
+    f.remote=status.remote;
+    const prepared=await preparePreview(f);armed=true;
+    assert.equal(await prepared.segment(0),kept,'The page is answered with the entry under its key');
+    assert.equal(hash(kept),hash(pictureOnly),'The other making\'s bytes are kept as they were');
+    assert.deepEqual(readdirSync(f.cache).filter(name=>name.startsWith('preview-pictures-')),[],'No staging folder is left');
+    proofs.push({case:'page-adopts-another-writers-picture',status_reads:status.reads(),kept_sha256:hash(kept)});
+  }finally{await status.close();}
+});
+
+test('an explicitly muted spine with an empty narration list has no sound to make', {timeout:120000}, async()=>{
+  const edl=edit({muted:true});edl.audio_graph={narration:[]};
+  const f=fixture('muted-empty-narration',edl),prepared=await preparePreview(f);
+  assert.equal(prepared.sound,null,'No silent sound file is rendered for nothing');
+  const result=await previewSegments(f),media=probe(result.out);
+  assert.equal(media.streams.filter(row=>row.codec_type==='audio').length,0);
+  proofs.push({case:'muted-empty-narration-has-no-sound',result});
+});
+
+for(const placements of [1,2])test(`a narration file changed while its sound is made is refused and nothing is kept under the old key (${placements} placement${placements>1?'s':''})`, {timeout:120000}, async()=>{
+  const folder=join(root,`narration-changed-${placements}`);mkdirSync(folder,{recursive:true});
+  const said=join(folder,'said.wav');copyFileSync(voice,said);
+  const edl=edit({muted:true});edl.audio_graph={narration:Array.from({length:placements},(_,at)=>({artifact:said,start:at*0.2,in:0,out:0.3,volume:0.5,role:'voice'}))};
+  const f=fixture(`narration-changed-${placements}`,edl);
+  let armed=false;const status=await statusServer(()=>{if(armed){armed=false;ff(['-f','lavfi','-i','sine=frequency=330:sample_rate=48000:duration=2',said]);}});
+  try{
+    f.remote=status.remote;
+    const prepared=await preparePreview(f);armed=true;
+    await assert.rejects(prepared.soundFile(),/named input changed while it was rendered|a file it names changed while it was made/);
+    assert.equal(existsSync(prepared.sound.file),false,'Nothing is kept under the key chosen from the old bytes');
+    assert.deepEqual(readdirSync(f.cache).filter(name=>name.startsWith('sound-')||name.startsWith('stem-')),[],`No sound, stem or work folder is left: ${readdirSync(f.cache).join(' ')}`);
+    proofs.push({case:`narration-changed-while-made-${placements}`,status_reads:status.reads(),refused:true});
+  }finally{await status.close();}
+});
+
+test('soundFile makes and keeps the narration sound under its key', {timeout:120000}, async()=>{
+  const edl=edit({muted:true});edl.audio_graph={narration:[{artifact:voice,start:0,in:0,out:0.6,volume:0.5,role:'voice'}]};
+  const f=fixture('sound-file',edl),prepared=await preparePreview(f),file=await prepared.soundFile();
+  assert.equal(file,prepared.sound.file);
+  assert.ok(heard(file).amplitude[220]>0.025,'The narration tone is in the kept sound');
+  assert.deepEqual(readdirSync(f.cache).filter(name=>name.endsWith('.work')),[],'Its work folder is removed');
+  proofs.push({case:'sound-file-kept',sound:retained(file)});
 });
