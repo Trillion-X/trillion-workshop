@@ -29,7 +29,7 @@ const most_wait_seconds = 30;
 const hostOf = (address) => new URL(address).hostname.toLowerCase().replace(/^www\./, '');
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 
-const most_video_wait_seconds = 30;
+const most_video_wait_seconds = 12;
 const video_looks = { fewest: 2, most: 5, usual: 2 };
 const video_gap_seconds = { fewest: 1, most: 10, usual: 3 };
 const within = (value, { fewest, most, usual }) => (Number.isInteger(value) ? Math.min(most, Math.max(fewest, value)) : usual);
