@@ -17,7 +17,7 @@ const content = {
 };
 
 // The owner's own rule rows, as read from ethos_for_who_runs_it on Dec 10 2026: main takes no variant (a sql check), and a frozen ref.
-const MAIN_RULE = { refs: 'main', undo: 'retract', movers: ['*'], for_kind: '*', checks: [{ check: 'never-takes-a-variant', runner: 'sql', why: 'A delivery variant is its own line.',
+const MAIN_RULE = { refs: 'main', movers: ['*'], for_kind: '*', checks: [{ check: 'never-takes-a-variant', runner: 'sql', why: 'A delivery variant is its own line.',
   spec: "select $merged::text as merged where exists (select 1 from public.ref_heads h where h.thing = $thing::text and h.ref like 'variant/%' and h.head = $merged::text)" }] };
 
 // workflow:keep-a-thing binds optional inputs (set, parent, ref, run, expected, note) with omit_if_missing; a binding that reaches
@@ -40,11 +40,13 @@ test('a record with no content, null content or a list is refused with its reaso
 });
 
 // The same id kept twice with its facts changed the second time (the lead's case, Dec 10 2026): the second keep is a version on top of the first.
+// workflow:keep-a-thing names the head it read as the parent of every replacement (a replacement with neither parent nor
+// expected is refused since Dec 12 2026); an identical retry needs neither.
 test('the same thing recorded twice, with facts changed the second time, makes a second version whose parent is the first', async () => {
-  const again = (facts: Record<string, unknown>) => runOp({ op: 'record', database: OWNER, by: 'actor:tester', thing: 'thing:ethos:render:twice', kind: 'render',
-    content: { ...content, facts }, why: 'kept by workflow:keep-a-thing' } as never, db.io);
+  const again = (facts: Record<string, unknown>, parent?: string | null) => runOp({ op: 'record', database: OWNER, by: 'actor:tester', thing: 'thing:ethos:render:twice', kind: 'render',
+    content: { ...content, facts }, why: 'kept by workflow:keep-a-thing', ...(parent === undefined ? {} : { parent }) } as never, db.io);
   const first = await again({ role: 'final', full_render_count: 1 });
-  const second = await again({ role: 'final', full_render_count: 2 });
+  const second = await again({ role: 'final', full_render_count: 2 }, first.version);
   assert.equal(first.status, 'done', JSON.stringify(first));
   assert.equal(second.status, 'done', JSON.stringify(second));
   assert.notEqual(second.version, first.version);

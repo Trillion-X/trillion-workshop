@@ -30,6 +30,11 @@
 //      the best common ancestors ends (read-data/history.ts paintDownToCommon). Several best common ancestors are merged first
 //      into one virtual base, kept as a version with note.virtual true (and the paths it left in conflict); its conflicts are
 //      answered in base.virtual_conflicts, and a place both final sides still disagree on is a conflict of the merge itself.
+//   7. A head only moves forward, for every op, kind and actor (One History V8, "no edit or save whose parent is not head"):
+//      every tell that changes a ref's head carries the fast-forward check (FAST_FORWARD), inside the same compare-and-set
+//      statement, so the new head descends from the head that was read. The one other move it lets through is the
+//      settling of a parked conflict: an open-conflict head replaced by a version with the same parents (resolve). A move
+//      backwards, onto another line, or to no head is refused by name and writes nothing; undo is a new version that reverts.
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import { spawnSync } from 'node:child_process';
@@ -84,7 +89,7 @@ type RefState = { ref: string; source: string; sequence: number; head: string | 
 type Check = { check: string; runner: string; spec: string; why: string; rule: string };
 type Tell = {
   database: string; thing: string; ref: string; change: string; read: number; before: string | null; after: string | null;
-  detail: Row; by: string; version?: string; retracts?: number; holdsUntilSeconds?: number; projection?: { kind: string; content: Json; version: string | null };
+  detail: Row; by: string; version?: string; holdsUntilSeconds?: number; projection?: { kind: string; content: Json; version: string | null };
   checks?: Check[]; checkValues?: Row; lock?: boolean;
 };
 
@@ -298,7 +303,7 @@ function tellStatement(tell: Tell): { sql: string; params: Json[] } {
   const told = toldOf(tell.read + 1);
   const params: Json[] = [sourceOf(tell.thing, tell.ref), told, tell.change, tell.ref,
     tell.before === null ? null : JSON.stringify(tell.before), tell.after === null ? null : JSON.stringify(tell.after),
-    JSON.stringify(tell.detail), NAMES.meanings[tell.change] ?? null, tell.retracts ?? null, tell.holdsUntilSeconds ?? null,
+    JSON.stringify(tell.detail), NAMES.meanings[tell.change] ?? null, tell.holdsUntilSeconds ?? null,
     JSON.stringify([
       { role: 'thing', scheme: 'thing', value: tell.thing },
       { role: 'actor', scheme: 'actor', value: tell.by },
@@ -330,19 +335,53 @@ function tellStatement(tell: Tell): { sql: string; params: Json[] } {
   }
   return {
     sql: `with moved as (
-        insert into public.statements (source, told, place, change, at, key, before, after, detail, meaning, retracts, holds_until)
-        select $1, $2, '${NAMES.place}', $3, now(), $4, $5::jsonb, $6::jsonb, $7::jsonb, $8, $9::bigint,
-          case when $10::integer is null then null else now() + make_interval(secs => $10::integer) end
+        insert into public.statements (source, told, place, change, at, key, before, after, detail, meaning, holds_until)
+        select $1, $2, '${NAMES.place}', $3, now(), $4, $5::jsonb, $6::jsonb, $7::jsonb, $8,
+          case when $9::integer is null then null else now() + make_interval(secs => $9::integer) end
         ${conditions.length ? `where ${conditions.join(' and ')}` : ''}
         on conflict (source, told) do nothing
         returning id),
       mentioned as (
         insert into public.mentions (statement, role, scheme, value)
-        select moved.id, m.role, m.scheme, m.value from moved, jsonb_to_recordset($11::jsonb) as m(role text, scheme text, value text)
+        select moved.id, m.role, m.scheme, m.value from moved, jsonb_to_recordset($10::jsonb) as m(role text, scheme text, value text)
         on conflict do nothing returning 1)${projection}
       select (select id from moved) as statement, (select count(*) from mentioned) as mentions, ${projected} as rows`,
     params,
   };
+}
+
+/**
+ * The fast-forward check every head-moving tell carries (invariant 7): it finds a row, and so refuses the tell, unless the
+ * asked head descends from the head that was read. The walk goes from the asked version down its parents only while a
+ * version's generation is above the read head's, so it reads the versions between the two heads and no deeper. The one other
+ * move it lets through settles a parked conflict: a head still holding an open conflict replaced by a version with the same
+ * parents (resolve). A move to no head (after null) finds a row too. An asked version the transaction did not write (its
+ * told number was taken by another actor first, so versionStatement skipped it) finds none: that tell loses its race by the
+ * compare-and-set and is read again and retried (invariant 2), never refused as a move backwards.
+ */
+const FAST_FORWARD: Check = {
+  check: 'fast-forward', runner: 'sql', rule: 'tool:merge-changes-from-branches#fast-forward',
+  why: 'A head only moves forward: the asked version is not made from the head this ref has now. Read the head, make the change from it (or merge it), and save that.',
+  spec: `select $before::text as head, $after::text as asked
+    where ($after::text is null or exists (select 1 from public.versions x where x.id = $after::text))
+    and not exists (
+      with recursive down(id, generation) as (
+          select v.id, v.generation from public.versions v where v.id = $after::text
+        union
+          select p.id, p.generation from down
+            join public.versions c on c.id = down.id
+            join public.versions p on p.id = any(c.parents)
+           where down.generation > (select b.generation from public.versions b where b.id = $before::text))
+      select 1 from down where down.id = $before::text)
+    and not exists (select 1 from public.versions b join public.versions a on a.id = $after::text
+      where b.id = $before::text and b.open_conflicts > 0 and a.parents = b.parents)`,
+};
+
+/** The tell with the fast-forward check added when it changes the head (a tell that keeps its head, a hold or a release, or
+ * makes a ref's first head, has nothing to descend from). */
+function withFastForward(tell: Tell): Tell {
+  if (tell.before === null || tell.before === tell.after) return tell;
+  return { ...tell, checks: [...(tell.checks ?? []), FAST_FORWARD], checkValues: { ...(tell.checkValues ?? {}), before: tell.before, after: tell.after } };
 }
 
 function checkStatements(checks: Check[], values: Row): { sql: string; params: Json[] }[] {
@@ -350,7 +389,8 @@ function checkStatements(checks: Check[], values: Row): { sql: string; params: J
 }
 
 /** Writes the versions and one tell in one transaction; answers what the tell did and the failing rows of each check. */
-async function writeTell(io: Io, tell: Tell, versions: Version[], run: string | null, readBackToo = false): Promise<{ statement: number | null; rows: number; versions: number; failing: { check: Check; rows: Row[] }[]; readBack?: Row }> {
+async function writeTell(io: Io, given: Tell, versions: Version[], run: string | null, readBackToo = false): Promise<{ statement: number | null; rows: number; versions: number; failing: { check: Check; rows: Row[] }[]; readBack?: Row }> {
+  const tell = withFastForward(given);
   const guard = { source: sourceOf(tell.thing, tell.ref), told: toldOf(tell.read + 1) };
   const sqlChecks = (tell.checks ?? []).filter(check => check.runner === 'sql');
   const statements = [
@@ -371,6 +411,12 @@ async function writeTell(io: Io, tell: Tell, versions: Version[], run: string | 
     versions: answers.slice(offset, offset + versions.length).reduce((sum, answer) => sum + Number(answer.row_count ?? 0), 0),
     failing: sqlChecks.map((check, index) => ({ check, rows: answers[offset + versions.length + index].rows })),
   };
+}
+
+/** The first check whose rows refused a tell that wrote no statement, as the answer's refused; null when it lost a race. */
+function refusedByCheck(wrote: { failing: { check: Check; rows: Row[] }[] }): Answer['refused'] | null {
+  const failing = wrote.failing.find(found => found.rows.length > 0);
+  return failing ? { why: failing.check.why, rule: failing.check.rule, check: failing.check.check, failing: failing.rows as Json[] } : null;
 }
 
 const READ_BACK_SQL = `select (select head from public.ref_heads where source = $1) as ref_head,
@@ -428,8 +474,8 @@ async function outsideChecks(io: Io, checks: Check[], values: Row): Promise<Answ
 
 type MoveAsk = {
   io: Io; database: string; thing: string; ref: string; to: string; kind: string; content: Json; versions: Version[];
-  by: string; run: string | null; why?: string; expected?: number; change?: string; froms?: string[]; rules: Rules; note?: Row;
-  retracts?: number; lock?: boolean; state?: RefState;
+  by: string; run: string | null; why?: string; expected?: number; froms?: string[]; rules: Rules; note?: Row;
+  lock?: boolean; state?: RefState;
 };
 
 async function moveRef(ask: MoveAsk): Promise<Answer> {
@@ -440,7 +486,7 @@ async function moveRef(ask: MoveAsk): Promise<Answer> {
     return { ...base, status: 'stale', stale: { expected: ask.expected, found: state.sequence, found_head: state.head }, wrote: { versions: 0, statements: 0, rows: 0 } };
   }
   if (state.held_now && state.holder !== by) return { ...base, status: 'refused', refused: { why: `${ref} is held by ${state.holder} until ${state.holds_until}.` } };
-  if (state.head === to && ask.change !== 'undone') return { ...base, status: 'same', sequence: state.sequence, read_back: await readBack(io, database, thing, ref, to) };
+  if (state.head === to) return { ...base, status: 'same', sequence: state.sequence, read_back: await readBack(io, database, thing, ref, to) };
   const refRules = ask.rules.ref(ask.kind, ref);
   const refused = moverRefused(refRules, by) ?? (ask.froms ? takeRefused(refRules, ask.froms) : null);
   if (refused) return { ...base, status: 'refused', refused };
@@ -450,17 +496,15 @@ async function moveRef(ask: MoveAsk): Promise<Answer> {
   if (outside) return { ...base, status: 'refused', refused: outside };
   const projected = ref === NAMES.projected_ref && isThingsRow(thing);
   const tell: Tell = {
-    database, thing, ref, change: ask.change ?? (state.sequence === 0 && !state.head ? 'made' : 'moved'), read: state.sequence,
-    before: state.head, after: to, by, version: to, retracts: ask.retracts, checks, checkValues: values, lock: ask.lock,
+    database, thing, ref, change: state.sequence === 0 && !state.head ? 'made' : 'moved', read: state.sequence,
+    before: state.head, after: to, by, version: to, checks, checkValues: values, lock: ask.lock,
     detail: { by, run: ask.run, expected: state.sequence, why: ask.why ?? null, gates: checks.map(check => check.check), ...(ask.note ?? {}) },
     projection: projected ? { kind: ask.kind, content: ask.content, version: to } : undefined,
   };
   const wrote = await writeTell(io, tell, ask.versions, ask.run, true);
   if (wrote.statement === null) {
-    const failing = wrote.failing.find(found => found.rows.length > 0);
-    if (failing) {
-      return { ...base, status: 'refused', refused: { why: failing.check.why, rule: failing.check.rule, check: failing.check.check, failing: failing.rows as Json[] }, wrote: { versions: wrote.versions, statements: 0, rows: 0 } };
-    }
+    const refused = refusedByCheck(wrote);
+    if (refused) return { ...base, status: 'refused', refused, wrote: { versions: wrote.versions, statements: 0, rows: 0 } };
     const now = (await readRefs(io, database, thing, [ref])).get(ref)!;
     const retry = ask.expected === undefined;
     return { ...base, status: 'stale', stale: { expected: state.sequence, found: now.sequence, found_head: now.head, ...(retry ? { retry } : {}) }, wrote: { versions: wrote.versions, statements: 0, rows: 0 } };
@@ -880,6 +924,10 @@ async function opResolve(ask: Ask, io: Io): Promise<Answer> {
   return { ...landed, closed: closed.status === 'done' ? ref : null };
 }
 
+/**
+ * Undo reverts the ref's last move with a new version: the content before that move, made from the head (invariant 7), so the
+ * undone version stays in the history and the head still only moves forward. A ref that was only made has nothing to revert to.
+ */
 async function opUndo(ask: Ask, io: Io): Promise<Answer> {
   const { database, thing, ref, by } = ask;
   const source = sourceOf(thing, ref);
@@ -888,29 +936,16 @@ async function opUndo(ask: Ask, io: Io): Promise<Answer> {
         and not exists (select 1 from public.statements r where r.retracts = s.id)
       order by s.told desc limit 1`, [source, NAMES.place]))[0];
   if (!last) return { status: 'refused', thing, ref, refused: { why: `${ref} has no move to undo.` } };
-  const state = (await readRefs(io, database, thing, [ref])).get(ref)!;
-  const rules = await readRules(io, database, ask.rules_from);
-  const current = (await readVersions(io, database, [last.head])).get(last.head)!;
-  const style = rules.ref(current.kind, ref).map(rule => rule.facts?.undo).find(Boolean) ?? NAMES.undo;
-  if (style === 'revert') {
-    if (!last.before) return { status: 'refused', thing, ref, refused: { why: `${ref} was made, not moved, so there is nothing to revert to.` } };
-    const earlier = (await readVersions(io, database, [last.before])).get(last.before)!;
-    const version: Version = { id: versionId(thing, current.kind, earlier.content, [current.id]), thing, kind: current.kind, content: earlier.content, parents: [current.id], note: { reverts: current.id } };
-    return moveRef({ io, database, thing, ref, to: version.id, kind: current.kind, content: earlier.content, versions: [version], by, run: ask.run ?? null, why: ask.why, rules, state });
-  }
-  // retract: the move is withdrawn; the ref's head is again whatever it was before (the projection follows).
-  const before: Version | undefined = last.before ? (await readVersions(io, database, [last.before])).get(last.before) : undefined;
-  const projected = ref === NAMES.projected_ref && isThingsRow(thing) && before;
-  const wrote = await writeTell(io, {
-    database, thing, ref, change: 'undone', read: state.sequence, before: last.head, after: last.before ?? null, by, retracts: Number(last.id),
-    version: before?.id, detail: { by, run: ask.run ?? null, expected: state.sequence, why: ask.why ?? null, retracts: Number(last.id) },
-    projection: projected ? { kind: before!.kind, content: before!.content, version: before!.id } : undefined,
-  }, [], ask.run ?? null);
-  if (wrote.statement === null) {
-    const now = (await readRefs(io, database, thing, [ref])).get(ref)!;
-    return { status: 'stale', thing, ref, stale: { expected: state.sequence, found: now.sequence, found_head: now.head } };
-  }
-  return { status: 'done', thing, ref, sequence: state.sequence + 1, version: before?.id ?? null, undone: last.head, wrote: { versions: 0, statements: 1, rows: wrote.rows }, read_back: await readBack(io, database, thing, ref, before?.id ?? null) };
+  if (!last.before) return { status: 'refused', thing, ref, refused: { why: `${ref} was made, not moved, so there is nothing to revert to.` } };
+  const [state, rules, versions] = await Promise.all([
+    readRefs(io, database, thing, [ref]).then(states => states.get(ref)!),
+    readRules(io, database, ask.rules_from),
+    readVersions(io, database, [last.head, last.before]),
+  ]);
+  const current = versions.get(last.head)!;
+  const earlier = versions.get(last.before)!;
+  const version: Version = { id: versionId(thing, current.kind, earlier.content, [current.id]), thing, kind: current.kind, content: earlier.content, parents: [current.id], note: { reverts: current.id } };
+  return moveRef({ io, database, thing, ref, to: version.id, kind: current.kind, content: earlier.content, versions: [version], by, run: ask.run ?? null, why: ask.why, rules, state });
 }
 
 async function opDiff(ask: Ask, io: Io): Promise<Answer> {
@@ -968,6 +1003,8 @@ async function copyAcross(ask: Ask, io: Io, asRef: string, why: string | null): 
     detail: { by, run: ask.run ?? null, expected: state.sequence, from: `${ownerOf(fromDb)}:${ref}`, why },
   }, copies, ask.run ?? null);
   if (wrote.statement === null) {
+    const refused = refusedByCheck(wrote);
+    if (refused) return { status: 'refused', thing, ref: asRef, refused, wrote: { versions: wrote.versions, statements: 0, rows: 0 } };
     const now = (await readRefs(io, intoDb, thing, [asRef])).get(asRef)!;
     return { status: 'stale', thing, ref: asRef, stale: { expected: state.sequence, found: now.sequence, found_head: now.head } };
   }
