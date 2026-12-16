@@ -39,7 +39,7 @@ import { keptAccount } from '../../../ui/show/page-storage/page-storage.ts';
 import { keptAnswerReplaced, keptAnswerServed, keptAnswersWelcome } from '../../../ui/show/request/kept-answers.ts';
 import readFingerprint from '../read-fingerprint.json' with { type: 'json' };
 import { fingerprintOf } from '../read-fingerprint.mjs';
-import { answerAtTheFrontDoor } from './account-door';
+import { answerAtTheFrontDoor } from './account-door.ts';
 import doorAddress from './account-door.json' with { type: 'json' };
 
 /** What a plan refusal names: the feature row of src/plan-comparison.json the request is (`{ id, label }`), or null
