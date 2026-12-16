@@ -1,0 +1,100 @@
+{
+  "recipe": "workflow:make-one-piece-of-content-from-audience-to-publish",
+  "source_key": "hook_can_be_said_in_his_voice_clone",
+  "why": "The person, Dec 16 2026 10:55 AM CST, about two short videos: \"this is not isnerting the voice clones to correct nad create a hook or tripple hooks\". The hook step already told the maker that a said hook is a script line said in the person voice clone (the Dec 11 2026 correction content-hook-step-scores-the-recorded-opening), and the edit already says every script beat of source voice with workflow:say-a-script-in-his-own-voice, but the hook answer's said_by offered no value for his voice clone (person-filmed, person-to-film, asking-voice, on-screen), so no run could choose it; both runs he reviewed chose a written hook. This adds voice as one optional said_by value and has script#slots refuse a script whose first beat does not carry a chosen voice hook as source voice. Nothing makes the voice clone required. Lead go-ahead 11:16 AM CST Dec 16 2026.",
+  "steps": [
+    {
+      "step": "titles-and-hooks",
+      "original_step_sha256": "84ccd8cf86bb4d723826ff53df084ec0702c7284f29465a761f091e97d2bb05c",
+      "corrected_step_sha256": "72681fe5b453a2060f3c79b199d267f072995784389106103535189f46af30b8",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "said (a script line said in the person voice clone, or a line to re-record)",
+          "text_after": "said (a script line said in the person voice clone, said_by voice, which the script carries as its first beat with source voice and the edit has said by workflow:say-a-script-in-his-own-voice; or a line to re-record, said_by person-to-film)"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "hooks",
+            "items",
+            "properties",
+            "said_by"
+          ],
+          "value_before": {
+            "enum": [
+              "person-filmed",
+              "person-to-film",
+              "asking-voice",
+              "on-screen"
+            ]
+          },
+          "value_after": {
+            "enum": [
+              "person-filmed",
+              "person-to-film",
+              "asking-voice",
+              "on-screen",
+              "voice"
+            ],
+            "description": "Who says or shows the hook. voice: the line is said in the person's own voice clone; the script carries it as its first beat with source voice, and the edit has it said by workflow:say-a-script-in-his-own-voice (edit#plan-voice-lines, edit#say-voice-lines). One option among the others, chosen when it is the strongest candidate or the format calls for it; never required."
+          }
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "submit",
+            "properties",
+            "hooks",
+            "items",
+            "properties",
+            "said_by"
+          ],
+          "value_before": {
+            "enum": [
+              "person-filmed",
+              "person-to-film",
+              "asking-voice",
+              "on-screen"
+            ]
+          },
+          "value_after": {
+            "enum": [
+              "person-filmed",
+              "person-to-film",
+              "asking-voice",
+              "on-screen",
+              "voice"
+            ],
+            "description": "Who says or shows the hook. voice: the line is said in the person's own voice clone; the script carries it as its first beat with source voice, and the edit has it said by workflow:say-a-script-in-his-own-voice (edit#plan-voice-lines, edit#say-voice-lines). One option among the others, chosen when it is the strongest candidate or the format calls for it; never required."
+          }
+        }
+      ]
+    },
+    {
+      "step": "script#slots",
+      "original_step_sha256": "7fea1fffdf5ab57a749dd3342aa2178cc2973e2ed9779da65a360767b4fe6dc2",
+      "corrected_step_sha256": "9c19e65ef34038b1ef322e4a0fbedf73ef74e8895297d0e230ce4319524c63dd",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "needs_speech = hook.get('said_by') in ('person-filmed', 'person-to-film', 'asking-voice') or any(",
+          "text_after": "if hook.get('said_by') == 'voice' and opening.get('source') != 'voice':\n                problems.append('Beat 1 must say the chosen hook %s in his voice clone (source voice).' % hook.get('id'))\n            needs_speech = hook.get('said_by') in ('person-filmed', 'person-to-film', 'asking-voice', 'voice') or any("
+        }
+      ]
+    }
+  ]
+}
