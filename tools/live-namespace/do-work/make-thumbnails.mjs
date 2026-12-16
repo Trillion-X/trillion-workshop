@@ -6,7 +6,8 @@
  *   Make the small picture of each of the person's files once per content identity and keep it as the file's Files result of kind
  *   thumbnails.json `result_kind` (one field per size, `size_<N>`, base64, beside `media_type`), the result tool:your-files
  *   `thumbnail` and every screen that shows a file (Media, Files) read. A video's frame, a picture drawn smaller, a sound's waveform,
- *   a document's first page: the makers are DATA (thumbnails.json `makers`).
+ *   a document's first page: the makers are DATA (thumbnails.json `makers`). A video also keeps a strip of frames across it beside
+ *   its picture (a maker's `strip`), which a tile scrubs under the pointer.
  *
  * Invariants
  *   - Decided once per identity: a file whose result is already kept is not read again; a file the maker could not draw is kept
@@ -50,6 +51,46 @@ export function argumentsOf(maker, input, at = 0) {
   return [...filled.slice(0, inputAt), '-ss', String(at), ...filled.slice(inputAt)];
 }
 
+/** A video's length in seconds from what ffmpeg says about its input ("Duration: 00:01:02.50"), or null. */
+export function durationIn(words) {
+  const found = /Duration:\s*(\d+):(\d{2}):(\d{2}(?:\.\d+)?)/.exec(String(words ?? ''));
+  const seconds = found ? Number(found[1]) * 3600 + Number(found[2]) * 60 + Number(found[3]) : NaN;
+  return seconds > 0 ? seconds : null;
+}
+
+/** The width and height a JPEG says it is drawn at (its start-of-frame marker), or null. */
+export function jpegSize(bytes) {
+  for (let at = 2; at + 9 < bytes.length;) {
+    if (bytes[at] !== 0xff) return null;
+    const marker = bytes[at + 1];
+    if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) return { height: bytes.readUInt16BE(at + 5), width: bytes.readUInt16BE(at + 7) };
+    at += 2 + bytes.readUInt16BE(at + 2);
+  }
+  return null;
+}
+
+/** The seconds a strip's `count` frames are taken at: the middle of each equal part of the video. */
+export const stripTimes = (duration, count) => Array.from({ length: count }, (_, index) => Math.round(((index + 0.5) * duration / count) * 1000) / 1000);
+
+/** ffmpeg's arguments for a strip: one seek per frame into the same stream, each frame drawn `width` x `height`, laid left to right. */
+export function stripArguments(input, times, width, height, quality) {
+  const inputs = times.flatMap(at => ['-ss', String(at), '-i', input]);
+  const frames = times.map((_, index) => `[${index}:v]trim=end_frame=1,scale=${width}:${height},setsar=1[f${index}]`);
+  const laid = `${times.map((_, index) => `[f${index}]`).join('')}hstack=inputs=${times.length}`;
+  return ['-nostdin', '-v', 'error', ...inputs, '-filter_complex', [...frames, laid].join(';'), '-frames:v', '1', '-f', 'image2pipe', '-c:v', 'mjpeg', '-q:v', String(quality), '-'];
+}
+
+/** What ffmpeg says about an input, whole (it names the length); it reads only the ranges the header needs. */
+function told(program, input) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(program, ['-hide_banner', '-nostdin', '-i', input], { stdio: ['ignore', 'ignore', 'pipe'] });
+    const err = [];
+    child.stderr.on('data', part => err.push(part));
+    child.on('error', reject);
+    child.on('close', () => resolve(Buffer.concat(err).toString()));
+  });
+}
+
 /** Run a program and answer its standard output as bytes; `stdin` (a readable) is piped in when given. */
 function picture(program, args, stdin) {
   return new Promise((resolve, reject) => {
@@ -81,6 +122,17 @@ async function keptOf(read, identities) {
     Object.assign(kept, answer?.results ?? {});
   }
   return kept;
+}
+
+/** A video's strip of frames beside its picture (thumbnails.json `strip`), as the fields kept with it; `frames_none` says why not. */
+async function stripOf({ count, width, quality }, program, input, still) {
+  const shape = jpegSize(still);
+  const duration = durationIn(await told(program, input));
+  if (!shape || !duration) return { frames_none: shape ? 'its length could not be read' : 'its picture has no size' };
+  const height = Math.max(2, Math.round(width * shape.height / shape.width / 2) * 2);
+  const made = await picture(program, stripArguments(input, stripTimes(duration, count), width, height, quality));
+  if (!made.bytes.length) return { frames_none: made.words || `the strip was not drawn (exit ${made.code})` };
+  return { frames: made.bytes.toString('base64'), frames_count: count, frames_width: width, frames_height: height };
 }
 
 /**
@@ -117,8 +169,9 @@ export async function makeThumbnail({ file, read, folder = proxyFolder() }) {
       await keep({ none: why });
       return { identity: file.identity, none: why };
     }
-    await keep({ [field]: made.bytes.toString('base64'), media_type: settings.media_type });
-    return { identity: file.identity, made: maker.name, bytes: made.bytes.length };
+    const strip = maker.strip ? await stripOf(maker.strip, program, input, made.bytes) : {};
+    await keep({ [field]: made.bytes.toString('base64'), media_type: settings.media_type, ...strip });
+    return { identity: file.identity, made: maker.name, bytes: made.bytes.length, ...(strip.frames ? { frames: strip.frames_count } : {}), ...(strip.frames_none ? { frames_none: strip.frames_none } : {}) };
   } finally {
     server.closeAllConnections();
     server.close();

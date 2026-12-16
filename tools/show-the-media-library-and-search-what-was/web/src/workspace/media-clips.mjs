@@ -30,9 +30,9 @@ export function editTab(items, clips, newId = () => globalThis.crypto.randomUUID
   return { id: 'trillion.media-edit', title, surfaceInput: { editId: newId(), title, clips } };
 }
 
-/** The shared hover preview's item for one record: its kept picture as the poster, its bytes when in hand, and the tab
- *  it opens when dragged. Null when there is nothing to show yet. */
-export function previewOf(item, { picture, url, type, open }) {
+/** The shared hover preview's item for one record: its kept picture as the poster, a video's kept strip of frames to
+ *  scrub, its bytes when in hand, and the tab it opens when dragged. Null when there is nothing to show yet. */
+export function previewOf(item, { picture, frames = null, url, type, open }) {
   if (!picture && !url) return null;
-  return { label: item.title ?? item.name, type, ...(picture ? { poster: picture } : {}), ...(url ? { url } : {}), ...(open ? { open } : {}) };
+  return { label: item.title ?? item.name, type, ...(picture ? { poster: picture } : {}), ...(frames ? { frames } : {}), ...(url ? { url } : {}), ...(open ? { open } : {}) };
 }
