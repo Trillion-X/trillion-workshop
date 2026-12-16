@@ -114,7 +114,7 @@
   #prompt-words { align-self: center; justify-self: center; max-width: 24ch; margin: 0; font-size: clamp(34px, 7.5vw, 104px); line-height: 1.22; font-weight: 600; letter-spacing: -.01em; overflow-wrap: anywhere; }
   #prompt-words p { margin: 0 0 .55em; }
   #prompt[data-mirrored="true"] #prompt-words { transform: scaleX(-1); }
-  #full:has(#media-status:not([hidden])) .bar, #full:has(#media-status:not([hidden])) #viewport {display:none}
+  #full:has(#media-status:not([hidden])) .bar, #full:has(#media-status:not([hidden])) #viewport, #full[data-refused] #making {display:none}
   #media-status {padding:16px 0;color:var(--text-secondary)}
   #full:has(#retry-player:not([hidden])) #media-status {font-size:0}
   #full:has(#retry-player:not([hidden])) #media-status:after {content:"Video unavailable. Tap retry above.";font-size:15px}
@@ -273,9 +273,13 @@ const $ = id => document.getElementById(id);
 const mediaUrl = path => typeof resolveMedia === 'function' ? resolveMedia(path) : path;
 const params = new URLSearchParams(location.search);
 const named = { piece: params.get('piece'), ref: params.get('ref') };
+// A failed read keeps what the server answered: its status, and its own words when it sent them (a 403 says the piece is
+// not shared with this person), else `words` and the status.
+const failedRead = async (response, words) => Object.assign(
+  new Error((await response.json().catch(() => ({}))).error ?? `${words} (${response.status}).`), { status: response.status });
 const homeList = async () => {
   const response = await fetch('home.json');
-  if (!response.ok) throw new Error(`The videos could not be read (${response.status}).`);
+  if (!response.ok) throw await failedRead(response, 'The videos could not be read');
   const answer = await response.json();
   if (!Array.isArray(answer.pieces)) throw new Error('The video list was incomplete.');
   return answer.pieces;
@@ -283,11 +287,19 @@ const homeList = async () => {
 
 // Initial metadata is part of choosing the picture. A failed read must not turn an unknown saved final into a preview
 // render or silently change the requested version. Keep that request and wait for an explicit retry of the same read.
+// A refusal (403) is final: retrying cannot change it, so its words take the status line, the view's controls go, and
+// nothing more is read (Dec 16 2026: a refused account saw "Video unavailable. Tap retry above.").
 async function readForView(read, retry = $('retry-player')) {
   for (;;) {
     retry.hidden = true;
     try { return await read(); }
-    catch {
+    catch (error) {
+      if (error?.status === 403) {
+        $('media-status').textContent = error.message;
+        $('media-status').hidden = false;
+        $('full').dataset.refused = '';
+        return new Promise(() => {});
+      }
       retry.hidden = false;
       retry.focus();
       await new Promise(done => retry.addEventListener('click', done, { once: true }));
@@ -418,7 +430,7 @@ const PLAYABLE = window.ManagedMediaSource ?? window.MediaSource;
 // A fragment's bytes. Its first sample is shown at zero (the server makes it so), so it is placed at its start on the timeline.
 async function fetchBytes(url, signal) {
   const response = await fetch(url, { signal });
-  if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error ?? `The piece could not be read (${response.status}).`);
+  if (!response.ok) throw await failedRead(response, 'The piece could not be read');
   return response.arrayBuffer();
 }
 // The H.264 configuration a fragment carries (its avcC box: profile, compatibility, level), named the way a MediaSource asks.
@@ -472,7 +484,7 @@ function versionPlayer({ main, pieceUrl, soundUrl }) {
     // The sound, or silence of its length while it is still being made (X-Sound-Quiet): the picture never waits for the sound,
     // and the sound is laid over the silence when it arrives.
     const sound = plan.sound ? fetch(`${soundUrl(plan.head)}&quiet=1`, { signal: control.signal }).then(async response => {
-      if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error ?? `The sound could not be read (${response.status}).`);
+      if (!response.ok) throw await failedRead(response, 'The sound could not be read');
       return { bytes: await response.arrayBuffer(), quiet: response.headers.get('X-Sound-Quiet') === '1' };
     }) : null;
     sound?.catch(() => {});
@@ -493,7 +505,7 @@ function versionPlayer({ main, pieceUrl, soundUrl }) {
       const last = Math.max(0, Math.floor((pieces[index].seconds - 1) * fps));
       const frame = Math.min(last, Math.max(0, Math.floor((ahead() - pieces[index].start) * fps)));
       return fetch(`${pieceUrl(plan.head, pieces[index].key)}&at=${frame}`, { signal: control.signal }).then(async response => {
-        if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error ?? `The piece could not be read (${response.status}).`);
+        if (!response.ok) throw await failedRead(response, 'The piece could not be read');
         const bytes = await response.arrayBuffer(), whole = response.headers.get('X-Piece-Slice') !== '1';
         if (whole) {
           if (!fetched.has(index)) fetched.set(index, Promise.resolve(bytes));
@@ -755,14 +767,14 @@ async function full() {
   const at = (path, more = '') => `${path}?${[query, more].filter(Boolean).join('&')}`;
   const readChoices = async () => {
     const response = await fetch(at('versions.json'));
-    if (!response.ok) throw new Error(`The versions could not be read (${response.status}).`);
+    if (!response.ok) throw await failedRead(response, 'The versions could not be read');
     const answer = await response.json();
     if (!Array.isArray(answer.refs) || !Array.isArray(answer.versions)) throw new Error('The version list was incomplete.');
     return answer;
   };
   const readPlan = async () => {
     const response = await fetch(at('plan.json'));
-    if (!response.ok) throw new Error(`The video could not be read (${response.status}).`);
+    if (!response.ok) throw await failedRead(response, 'The video could not be read');
     const answer = await response.json();
     if (!answer || typeof answer.piece !== 'string' || !answer.piece || !/^1f:[0-9a-f]{64}$/.test(answer.head ?? '')
       || !Number.isFinite(answer.width) || answer.width <= 0 || !Number.isFinite(answer.height) || answer.height <= 0

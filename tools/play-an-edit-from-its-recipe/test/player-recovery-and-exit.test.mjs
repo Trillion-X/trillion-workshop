@@ -80,7 +80,7 @@ const fragment = { ok: true, headers: new Headers({ 'x-piece-frame': '0' }),
   arrayBuffer: async () => new Uint8Array([0, 0, 0, 0, 0x61, 0x76, 0x63, 0x43, 1, 0x64, 0x00, 0x1e, 0, 0, 0, 0]).buffer };
 
 async function page({ final = false, readyState = 1, feedback = true, post = acknowledgment,
-  screen = 'full', search = '?piece=forehand', homeRead = null, planRead = null, origin = null } = {}) {
+  screen = 'full', search = '?piece=forehand', homeRead = null, planRead = null, versionsRead = null, origin = null } = {}) {
   const controls = Object.fromEntries([...html.matchAll(/id="([^"]+)"/g)].map(([, id]) => [id, new Control()]));
   controls.refs.tagName = controls.versions.tagName = 'SELECT';
   const form = new Control(), send = new Control(), top = new Control(), bar = new Control();
@@ -121,7 +121,7 @@ async function page({ final = false, readyState = 1, feedback = true, post = ack
       if (origin) return fetch(new URL(url, origin), options);
       if (url === 'home.json') return homeRead ? homeRead(++homeCount, pieces) : { ok: true, json: async () => ({ pieces }) };
       if (url.startsWith('plan.json?')) return planRead ? planRead(++planCount, plan) : { ok: true, json: async () => plan };
-      if (url.startsWith('versions.json?')) return { ok: true, json: async () => ({ refs: [], versions: [] }) };
+      if (url.startsWith('versions.json?')) return versionsRead ? versionsRead() : { ok: true, json: async () => ({ refs: [], versions: [] }) };
       if (url === 'feedback.json') return { ok: true, json: async () => ({ on: feedback }) };
       if (url === 'feedback') { const body = JSON.parse(options.body); posts.push(options.body); return post(body, posts.length); }
       if (url.startsWith('progress.json?')) return { ok: true, json: async () => ({ feedback: [] }) };
@@ -373,6 +373,28 @@ for (const [name, failed] of [
     assert.deepEqual(h.reads.filter(url => url.startsWith('plan.json?')), ['plan.json' + search, 'plan.json' + search]);
     assert.equal(h.context.window.__player.plan.head, identity('a'));
     assert.equal(h['retry-player'].hidden, true);
+  });
+}
+
+// A refusal is final: the player's own words take the status line, no retry is offered and nothing more is read, whichever
+// first read the player refuses (Dec 16 2026: a refused account saw "Video unavailable. Tap retry above." and a retry).
+const NOT_SHARED_WORDS = 'This piece is not shared with you.';
+const refusal = (body = { error: NOT_SHARED_WORDS }) => ({ ok: false, status: 403, json: async () => { if (!body) throw new SyntaxError('no body'); return body; } });
+for (const [name, options, words] of [
+  ['a refused plan', { planRead: () => refusal() }, NOT_SHARED_WORDS],
+  ['a refused version list', { search: '?piece=forehand&ref=main', versionsRead: () => refusal() }, NOT_SHARED_WORDS],
+  ['a refusal without words', { planRead: () => refusal(null) }, 'The video could not be read (403).'],
+]) {
+  test(`${name} shows the refusal words with no retry and reads nothing more`, async () => {
+    const h = await page(options);
+    assert.equal(h['media-status'].textContent, words);
+    assert.equal(h['media-status'].hidden, false);
+    assert.equal(h['retry-player'].hidden, true, 'retrying a refusal cannot change it');
+    assert.equal(h.full.dataset.refused, '', 'the refused view hides its stages');
+    assert.equal(h.failure, undefined);
+    const after = h.reads.slice(h.reads.findIndex(url => /^(plan|versions)\.json\?/.test(url)) + 1);
+    assert.deepEqual(after, [], 'nothing of the refused piece is read after the refusal');
+    assert.equal(h.media.length, 0);
   });
 }
 
