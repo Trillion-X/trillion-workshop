@@ -13,6 +13,7 @@ The screens of this tool's Media page.
 | File | Purpose |
 |------|---------|
 | `web/src/workspace/media-screen.tsx` | The Media screen (`tool:screen-media`): the person's recordings and the files their tools made, with the next-edit suggestion, the shared record views, the facts kept about each file and a search that turns the list into moments. Moved byte for byte from the web client (`moved-from.json`); it imports the web shell's files as it was written, and the client build answers those imports with the shell's files. |
+| `web/src/workspace/media-pictures.ts` | Each tile's picture: the thumbnail the files owner keeps under the file's identity (result kind `thumbnail`, made by tool:live-namespace `make-thumbnails.mjs`), read for every tile of a turn together, `thumbnail_batch` files to one `read_file_results_many` call; the page never asks for one to be made. |
 | `web/src/workspace/note-list.ts` | What the Notes list adds to a row's menu: the kept transcript as a PDF. Only the Media screen imports it. |
 | `web/src/workspace/recency-group.mjs` | The recency group a row falls in on the Notes list; its boundaries and words are DATA in the web shell's `note-list-menu.json`. Only the Media screen imports it. |
 | `web/src/workspace/media-edit-screen.tsx` | The Media edit screen (`tool:screen-media-edit`): the clips chosen from Media played and reviewed in the shared player, with the cut timeline and the side panels. Moved as the Media screen was. |

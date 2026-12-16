@@ -1,0 +1,38 @@
+{
+  "_what": "The small picture of each of the person's files, made once per content identity on a computer that holds the Files stream (make-thumbnails.mjs) and kept as the file's Files result of kind `result_kind`, one field per size (`size_<N>`, the picture as base64) beside `media_type`: the same result tool:your-files `thumbnail` answers when it is kept. Why here and not in the files session (Dec 15 2026, 11:00 PM CST): the session runs under the network-denying sandbox, so its own maker could not open the loopback address its program reads by range (folder.rs make_thumbnail answered namespace_source_unavailable for every file, and no thumbnail was ever kept). The maker reads the original by range through the Files stream (files-stream.mjs), never a whole local copy: a video's picture is one frame at `video_at_seconds` (the stream fetches only the ranges ffmpeg seeks to; a clip shorter than that gives its first frame), a picture is drawn smaller, a sound's waveform and a document's first page read the file up to `largest_whole_bytes` (a waveform needs every sample; a page reader needs the whole document). `makers` is an open list (each with its `version`: a picture kept by an older version of its maker is made again, so a change here reaches every picture): the first whose `media_type_prefixes` the file's type starts with makes it. `program` ffmpeg runs through the Workshop's ffmpeg runner and reads `{input}`, the stream address; a maker with `stdin: true` is handed the bytes on standard input. `{size}`, `{width}` and `{height}` are filled per file. `follow` makes the picture of each file that lands, read from the store's change feed (list_changes with wait), so a new file is decided once when it arrives; `backfill` walks the day folders newest first and makes what is missing.",
+  "result_kind": "thumbnail",
+  "size": 480,
+  "media_type": "image/jpeg",
+  "video_at_seconds": 1,
+  "largest_whole_bytes": 268435456,
+  "waveform": { "width": 480, "height": 270 },
+  "makers": [
+    {
+      "name": "frame",
+      "version": 1,
+      "media_type_prefixes": ["video/", "image/"],
+      "program": "ffmpeg",
+      "seek": true,
+      "arguments": ["-nostdin", "-v", "error", "-i", "{input}", "-frames:v", "1", "-vf", "scale={size}:{size}:force_original_aspect_ratio=decrease", "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "4", "-"]
+    },
+    {
+      "name": "waveform",
+      "version": 2,
+      "media_type_prefixes": ["audio/"],
+      "program": "ffmpeg",
+      "whole": true,
+      "arguments": ["-nostdin", "-v", "error", "-i", "{input}", "-filter_complex", "color=c=0xf3f1ec:s={width}x{height}[ground];[0:a]aformat=channel_layouts=mono,showwavespic=s={width}x{height}:colors=0x5f5b55:scale=sqrt[wave];[ground][wave]overlay=format=auto,format=yuvj420p", "-frames:v", "1", "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "4", "-"]
+    },
+    {
+      "name": "first-page",
+      "version": 1,
+      "media_type_prefixes": ["application/pdf"],
+      "program": "pdftoppm",
+      "whole": true,
+      "stdin": true,
+      "arguments": ["-jpeg", "-jpegopt", "quality=80", "-f", "1", "-l", "1", "-singlefile", "-scale-to", "{size}", "-"]
+    }
+  ],
+  "backfill": { "days_per_page": 500, "names_per_page": 500, "identities_per_ask": 200 },
+  "follow": { "changes_per_ask": 200 }
+}
