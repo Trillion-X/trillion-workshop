@@ -71,6 +71,19 @@ export function stashPageScript(maxChars) {
 })(${JSON.stringify(maxChars)});`;
 }
 
+/**
+ * The state of the page's first video element, read and nothing else: whether there is one, its currentTime, duration,
+ * readyState, and whether it is paused or ended. It starts, seeks and changes nothing.
+ */
+export function videoStateScript() {
+  return `${asciiJson.toString()};
+(function () {
+  var video = document.querySelector('video');
+  if (!video) return asciiJson({ found: false });
+  return asciiJson({ found: true, currentTime: video.currentTime, duration: Number.isFinite(video.duration) ? video.duration : null, readyState: video.readyState, paused: video.paused, ended: video.ended });
+})();`;
+}
+
 /** One piece of the kept text, from start up to end. */
 export function textPieceScript(start, end) {
   return `${asciiJson.toString()};
