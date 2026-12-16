@@ -1,5 +1,5 @@
 {
-  "_what": "The small picture of each of the person's files, made once per content identity on a computer that holds the Files stream (make-thumbnails.mjs) and kept as the file's Files result of kind `result_kind`, one field per size (`size_<N>`, the picture as base64) beside `media_type`: the same result tool:your-files `thumbnail` answers when it is kept. Why here and not in the files session (Dec 15 2026, 11:00 PM CST): the session runs under the network-denying sandbox, so its own maker could not open the loopback address its program reads by range (folder.rs make_thumbnail answered namespace_source_unavailable for every file, and no thumbnail was ever kept). The maker reads the original by range through the Files stream (files-stream.mjs), never a whole local copy: a video's picture is one frame at `video_at_seconds` (the stream fetches only the ranges ffmpeg seeks to; a clip shorter than that gives its first frame), a picture is drawn smaller, a sound's waveform and a document's first page read the file up to `largest_whole_bytes` (a waveform needs every sample; a page reader needs the whole document). `makers` is an open list (each with its `version`: a picture kept by an older version of its maker is made again, so a change here reaches every picture): the first whose `media_type_prefixes` the file's type starts with makes it. `program` ffmpeg runs through the Workshop's ffmpeg runner and reads `{input}`, the stream address; a maker with `stdin: true` is handed the bytes on standard input. `{size}`, `{width}` and `{height}` are filled per file. `follow` makes the picture of each file that lands, read from the store's change feed (list_changes with wait), so a new file is decided once when it arrives; `backfill` walks the day folders newest first and makes what is missing.",
+  "_what": "The small picture of each of the person's files, made once per content identity on a computer that holds the Files stream (make-thumbnails.mjs) and kept as the file's Files result of kind `result_kind`, one field per size (`size_<N>`, the picture as base64) beside `media_type`: the same result tool:your-files `thumbnail` answers when it is kept. Why here and not in the files session (Dec 15 2026, 11:00 PM CST): the session runs under the network-denying sandbox, so its own maker could not open the loopback address its program reads by range (folder.rs make_thumbnail answered namespace_source_unavailable for every file, and no thumbnail was ever kept). The maker reads the original by range through the Files stream (files-stream.mjs), never a whole local copy: a video's picture is one frame at `video_at_seconds` (the stream fetches only the ranges ffmpeg seeks to; a clip shorter than that gives its first frame), a picture is drawn smaller, a sound's waveform and a document's first page read the file up to `largest_whole_bytes` (a waveform needs every sample; a page reader needs the whole document). `makers` is an open list (each with its `version`: a picture kept by an older version of its maker is made again, so a change here reaches every picture): the first whose `media_type_prefixes` the file's type starts with makes it. `program` ffmpeg runs through the Workshop's ffmpeg runner and reads `{input}`, the stream address; a maker with `stdin: true` is handed the bytes on standard input. `{size}`, `{width}` and `{height}` are filled per file. A maker with `strip` also keeps a strip of `count` frames, each `width` pixels wide (its height from the picture's own shape), taken evenly across the video and laid left to right in one picture (field `frames`, with `frames_count`, `frames_width`, `frames_height`), which a tile scrubs as the pointer moves across it (the shared MediaPreview FrameScrub), as old trillion's browser-made strip was (12 frames, 160 wide: parts/ui/show/media-preview/made-preview.tsx@48caeaa747). Each frame is read by its own seek, so only the ranges those frames need are read; a video whose length cannot be read keeps its picture with `frames_none` and why. `follow` makes the picture of each file that lands, read from the store's change feed (list_changes with wait), so a new file is decided once when it arrives; `backfill` walks the day folders newest first and makes what is missing.",
   "result_kind": "thumbnail",
   "size": 480,
   "media_type": "image/jpeg",
@@ -8,9 +8,18 @@
   "waveform": { "width": 480, "height": 270 },
   "makers": [
     {
+      "name": "video-frame",
+      "version": 1,
+      "media_type_prefixes": ["video/"],
+      "program": "ffmpeg",
+      "seek": true,
+      "strip": { "count": 12, "width": 160, "quality": 5 },
+      "arguments": ["-nostdin", "-v", "error", "-i", "{input}", "-frames:v", "1", "-vf", "scale={size}:{size}:force_original_aspect_ratio=decrease", "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "4", "-"]
+    },
+    {
       "name": "frame",
       "version": 1,
-      "media_type_prefixes": ["video/", "image/"],
+      "media_type_prefixes": ["image/"],
       "program": "ffmpeg",
       "seek": true,
       "arguments": ["-nostdin", "-v", "error", "-i", "{input}", "-frames:v", "1", "-vf", "scale={size}:{size}:force_original_aspect_ratio=decrease", "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "4", "-"]

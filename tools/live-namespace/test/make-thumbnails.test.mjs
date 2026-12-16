@@ -2,12 +2,14 @@
 // (thumbnails.json), from arguments filled per file; a picture over the whole-read bound is decided as none without reading it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { argumentsOf, isDecided, makeMissing, makerFor, settings } from '../do-work/make-thumbnails.mjs';
+import { argumentsOf, durationIn, isDecided, jpegSize, makeMissing, makerFor, settings, stripArguments, stripTimes } from '../do-work/make-thumbnails.mjs';
 
 const field = `size_${settings.size}`;
 
 test('each media type finds its maker, and a type no maker takes finds none', () => {
-  assert.equal(makerFor('video/quicktime').name, 'frame');
+  assert.equal(makerFor('video/quicktime').name, 'video-frame');
+  assert.ok(makerFor('video/mp4').strip, 'a video also keeps a strip of frames');
+  assert.equal(makerFor('image/jpeg').strip, undefined);
   assert.equal(makerFor('image/jpeg').name, 'frame');
   assert.equal(makerFor('audio/wav').name, 'waveform');
   assert.equal(makerFor('application/pdf').name, 'first-page');
@@ -38,7 +40,7 @@ test('a kept picture or a kept none decides a file only for the maker and versio
 });
 
 test('only files not yet decided are made; a whole-read file over the bound is kept as none without reading it', async () => {
-  const kept = new Map([['1f:done', { [field]: 'AAAA', maker: 'frame', version: makerFor('video/mp4').version }]]);
+  const kept = new Map([['1f:done', { [field]: 'AAAA', maker: makerFor('video/mp4').name, version: makerFor('video/mp4').version }]]);
   const recorded = [];
   const read = async () => { throw new Error('no bytes are read in this test'); };
   read.call = async (name, args) => {
@@ -59,4 +61,22 @@ test('only files not yet decided are made; a whole-read file over the bound is k
   assert.equal(recorded[0].kind, settings.result_kind);
   assert.equal(recorded[0].value.maker, 'waveform');
   assert.equal(recorded[0].value.version, makerFor('audio/wav').version);
+});
+
+test('a video strip takes its frames at the middle of equal parts, one seek each, laid left to right', () => {
+  assert.deepEqual(stripTimes(12, 4), [1.5, 4.5, 7.5, 10.5]);
+  const args = stripArguments('in', [1.5, 4.5], 160, 90, 5);
+  assert.deepEqual(args.slice(3, 11), ['-ss', '1.5', '-i', 'in', '-ss', '4.5', '-i', 'in']);
+  const graph = args[args.indexOf('-filter_complex') + 1];
+  assert.match(graph, /\[0:v\]trim=end_frame=1,scale=160:90,setsar=1\[f0\]/);
+  assert.match(graph, /\[f0\]\[f1\]hstack=inputs=2$/);
+});
+
+test('a length and a picture size are read from what ffmpeg says and from the JPEG itself', () => {
+  assert.equal(durationIn('  Duration: 00:01:02.50, start: 0.000000, bitrate: 1 kb/s'), 62.5);
+  assert.equal(durationIn('  Duration: N/A, bitrate: N/A'), null);
+  // SOI, then a baseline start-of-frame marker: length 17, precision 8, height 270, width 480.
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, 0x01, 0x0e, 0x01, 0xe0, 0x03, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+  assert.deepEqual(jpegSize(jpeg), { width: 480, height: 270 });
+  assert.equal(jpegSize(Buffer.from([0xff, 0xd8, 0x00])), null);
 });

@@ -36,4 +36,8 @@ test('hovering shows the kept picture at once and the recording once its bytes a
   assert.deepEqual(previewOf(recording, { picture: 'data:image/jpeg;base64,AA', url: 'blob:one', type: 'video/quicktime', open }),
     { label: 'Serve', type: 'video/quicktime', poster: 'data:image/jpeg;base64,AA', url: 'blob:one', open });
   assert.equal(previewOf(recording, { picture: null, url: null, type: 'video/quicktime', open }), null);
+  // A video's kept strip of frames goes with its picture, so the preview scrubs before any bytes are read.
+  const frames = { source: 'data:image/jpeg;base64,BB', count: 12, width: 160, height: 90 };
+  assert.deepEqual(previewOf(recording, { picture: 'data:image/jpeg;base64,AA', frames, url: null, type: 'video/quicktime', open }),
+    { label: 'Serve', type: 'video/quicktime', poster: 'data:image/jpeg;base64,AA', frames, open });
 });

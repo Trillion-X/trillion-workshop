@@ -43,7 +43,7 @@ import { readMediaLibrary, readMediaTypes, type Narrowing } from './media-librar
 import { narrowingKey, narrowingOf, typeLabel } from './media-read-narrowing.mjs';
 import filePreviews from '../../../../recently-deleted-and-storage/workspace/file-previews.json';
 import { searchMedia } from './media-search';
-import { pictureOf } from './media-pictures';
+import { pictureOf, stripOf } from './media-pictures';
 import { canPlay, playableUrl } from './media-playback';
 import { MediaPlayer } from './media-player';
 import { mountSharedContent } from '../../../../ui/show/coss/shared-content';
@@ -173,7 +173,9 @@ export function mountMediaScreen(element: HTMLElement, _props: { surfaceInput?: 
     const url = playing.get(item.identity);
     if ('start' in item && url) return filePicture({ name: item.name, kind: item.media_kind, mediaType: item.media_type, identity: item.file, bytes: url, title: item.title ?? item.name, at: item.start });
     const picture = pictures.get(item.identity);
-    if (picture) return mediaPreviewContent({ renderer: 'image', source: picture, title: item.title ?? item.name, icon: tile.icon, typeLabel: item.stored ? tile.type_label : 'Original elsewhere' });
+    // A video's kept strip of frames scrubs under the pointer (old trillion src/workspace/media-screen.tsx@48caeaa747 :229).
+    const frames = stripOf(item.identity);
+    if (picture) return mediaPreviewContent({ renderer: 'image', source: picture, title: item.title ?? item.name, icon: tile.icon, typeLabel: item.stored ? tile.type_label : 'Original elsewhere', ...(frames ? { frames } : {}) });
     return filePicture({ name: item.name, kind: item.media_kind, mediaType: item.media_type, title: item.title ?? item.name, ...(item.stored ? {} : { typeLabel: 'Original elsewhere' }) });
   };
   // A recording's bytes are read by range the first time it is asked for; the list redraws when they are in hand.
@@ -242,7 +244,7 @@ export function mountMediaScreen(element: HTMLElement, _props: { surfaceInput?: 
     const playable = canPlay(item.identity);
     const url = playable ? playing.get(item.identity) : undefined;
     if (playable && !url) requestPlayable(item);
-    return previewOf(item, { picture: pictures.get(item.identity) ?? null, url: url ?? null, type: typeOf(item), open: fileTab(item, 'start' in item ? item.start : 0) });
+    return previewOf(item, { picture: pictures.get(item.identity) ?? null, frames: stripOf(item.identity), url: url ?? null, type: typeOf(item), open: fileTab(item, 'start' in item ? item.start : 0) });
   };
   // A recording's bytes, read once and kept for the page's life (media-playback.ts), for the editor.
   const bytesOf = (item: Row | Moment) => {
