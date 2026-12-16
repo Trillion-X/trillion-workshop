@@ -45,3 +45,13 @@ test('a recipe whose step changed since the record was made is refused', () => {
   changedSince.steps[1].config.context.note = 'changed elsewhere';
   assert.throws(() => correctedDefinition(changedSince, rule), /step_changed/);
 });
+
+test('the follow-up names the recipe\'s own database for the accounts read, once', () => {
+  const second = correction('proof-sessions-read-accounts-in-the-recipes-own-database');
+  const { changed, definition } = correctedDefinition(correctedDefinition(BEFORE, rule).definition, second);
+  assert.equal(changed, true);
+  const when = definition.steps.find(one => one.id === 'when');
+  assert.deepEqual(Object.keys(when.config.input).sort(), ['database', 'sql']);
+  assert.deepEqual(when.config.input.database, { $kind: 'binding', select: { from: 'input', path: 'kept_in.database' } });
+  assert.equal(correctedDefinition(definition, second).changed, false);
+});

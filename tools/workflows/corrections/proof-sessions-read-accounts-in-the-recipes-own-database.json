@@ -1,0 +1,43 @@
+{
+  "recipe": "workflow:keep-the-proof-sessions-signed-in",
+  "source_key": "proof_sessions_read_accounts_in_the_recipes_own_database",
+  "version": "1",
+  "why": "After proof-sessions-read-their-accounts-from-the-owner-map, the when step named its connection as input.store.credential_name, which this recipe's runs are not given (its input schema names no store), so the first run (1797413521-7776084657000, 3:32 AM CST Dec 16 2026) was refused with tools_call_names_no_held_value. Every run of a kept recipe is given kept_in.database, the owner database that keeps the recipe, which is also where its where_each_kind_lives map and proof_account rows are. The step now names that database.",
+  "steps": [
+    {
+      "step": "when",
+      "original_step_sha256": "57e372d05787b9c42f323ee239a18b85692eeca12af8041f000111b5cfd6dba8",
+      "corrected_step_sha256": "f348d473c2de610dc9140e8444baeec6b8ca8fa1a5860ac25162a59f13dc345a",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "credential_name"
+          ],
+          "value_before": {
+            "$kind": "binding",
+            "select": {
+              "from": "input",
+              "path": "store.credential_name"
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "database"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "input",
+              "path": "kept_in.database"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
