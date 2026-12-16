@@ -556,6 +556,7 @@
 .sectioned-panels-main { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-width: 0; min-height: 0; }
 .sectioned-panels-main:has(.sectioned-panels-close) { grid-template-rows: auto minmax(0, 1fr) auto; }
 .sectioned-panels-close { display: flex; justify-content: flex-end; padding: .5rem .75rem 0; }
+.sectioned-panels-back { display: none; margin-right: auto; }
 .sectioned-panels-pages { min-width: 0; min-height: 0; overflow: auto; }
 .sectioned-panels-steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; padding: .75rem 1rem 1rem; border-top: 1px solid var(--border-primary); }
 .sectioned-panels-step { display: grid; justify-items: start; gap: .125rem; height: auto; padding: .625rem .875rem; text-align: left; }
@@ -564,11 +565,17 @@
 .sectioned-panels-step-name { font-weight: 500; }
 .sectioned-panels-page { height: 100%; min-height: 0; }
 .sectioned-panels-page[hidden] { display: none; }
+/* Too narrow for the rail and a page side by side: one of them fills the shell. The rail shows until a page is
+   pressed, under the shell's bar (main moved above it with its page and steps put away); an opened page shows with
+   a Back control in that bar. */
 @container (max-width: 600px) {
   .sectioned-panels { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-  .sectioned-panels-navigation { border-right: 0; border-bottom: 1px solid var(--border-primary); display: flex; flex-wrap: wrap; gap: 1rem; }
-  .sectioned-panels-group { flex: 1 1 11rem; min-width: 0; }
-  .sectioned-panels-group + .sectioned-panels-group { margin-top: 0; }
+  .sectioned-panels-navigation { border-right: 0; }
+  .sectioned-panels:not([data-opened]) .sectioned-panels-main { order: -1; grid-template-rows: auto; }
+  .sectioned-panels:not([data-opened]) :is(.sectioned-panels-pages, .sectioned-panels-steps) { display: none; }
+  .sectioned-panels[data-opened] { grid-template-rows: minmax(0, 1fr); }
+  .sectioned-panels[data-opened] .sectioned-panels-navigation { display: none; }
+  .sectioned-panels[data-opened] .sectioned-panels-back { display: inline-flex; }
 }
 
 /* Shared record editing and the existing Coss notes popup. */

@@ -17,7 +17,8 @@ const PANELS: Record<string, () => React.ReactElement> = { ...PAGES };
 
 export function mountSettingsScreen(element: HTMLElement, props: { surfaceInput?: Record<string, unknown> } = {}) {
   // An item the data switches off (shown: false, waits_for names what its owner must answer) is kept, not drawn.
-  const items: Item[] = data.groups.flatMap(group => group.items.filter(item => item.shown !== false));
+  const groups = data.groups.map(group => ({ ...group, items: group.items.filter(item => item.shown !== false) }));
+  const items: Item[] = groups.flatMap(group => group.items);
   const pages = items.filter(item => !item.action);
   const requested = props.surfaceInput?.page;
   // The page opened first is the one asked for, else the DATA default, else the first page: a default that names an item
@@ -37,7 +38,7 @@ export function mountSettingsScreen(element: HTMLElement, props: { surfaceInput?
   function Settings() {
     const [page, setPage] = React.useState(initial);
     React.useEffect(() => answerSettingsPageRequests(id => { const found = pages.some(item => item.id === id); if (found) setPage(id); return found; }), []);
-    return <SectionedPanels label={data.title} groups={data.groups} value={page} onValueChange={setPage}
+    return <SectionedPanels label={data.title} groups={groups} value={page} opened={isPage(requested)} onValueChange={setPage}
       onClose={() => closeOwnScreen(element)} onAction={item => leave(item as Item)} words={data.words}
       renderPanel={id => <Page item={items.find(one => one.id === id)!} />} />;
   }
