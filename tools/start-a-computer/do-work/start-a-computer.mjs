@@ -89,6 +89,32 @@ const absolute = (path, what) => {
   return path;
 };
 
+/** A person id as an engine names one: the issuer's tag, `_`, the subject; plain characters only, so it is never shell. */
+const PERSON_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/;
+/** The persons an engine unit's row says it holds (`holds_persons`), each with the folder the engine keeps them in and the
+ * command that asks the engine to hold them on its own road: POST settings.json `persons.add_path` {"person": ID} on the
+ * unit's agent socket as the unit's own user, then that the folder is there. A row that names persons on a unit with no user,
+ * persons folder or agent socket is refused: an engine adds a person on no other road. */
+export function personsOf(unit) {
+  const persons = unit?.holds_persons;
+  if (persons === undefined) return [];
+  const where = `${unit.unit} names holds_persons`;
+  if (!Array.isArray(persons) || !persons.every(person => typeof person === 'string' && PERSON_ID.test(person)) || new Set(persons).size !== persons.length) {
+    throw refused(`${where} ${JSON.stringify(persons)}: a list of person ids (issuer tag, _, subject), each once.`);
+  }
+  const folder = unit.settings?.persons, socket = unit.settings?.agent_socket;
+  if (persons.length && !(typeof unit.user === 'string' && /^[a-z_][a-z0-9_-]{0,31}$/.test(unit.user) && typeof folder === 'string' && isAbsolute(folder) && typeof socket === 'string' && isAbsolute(socket))) {
+    throw refused(`${where}, and an engine holds a person only through its agent socket as its own user: the unit names user, settings.persons and settings.agent_socket.`);
+  }
+  const { add_path: path, ask_seconds: seconds, held_status: status } = SETTINGS.persons;
+  return persons.map(person => {
+    const at = `${folder.replace(/\/+$/, '')}/${person}`;
+    return { unit: unit.unit, person, folder: at, hold:
+      `code=$(runuser -u ${q(unit.user)} -- curl -s -m ${Number(seconds)} -o /dev/null -w '%{http_code}' --unix-socket ${q(socket)} -X POST -H 'content-type: application/json' --data ${q(JSON.stringify({ person }))} ${q(`http://engine${path}`)}); ` +
+      `[ "$code" = ${q(status)} ] && test -d ${q(at)} || { echo "the engine answered $code to holding ${person}" >&2; exit 3; }` };
+  });
+}
+
 // sshd answers only so many half-open connections at once (MaxStartups) and resets the rest, so a layout with many units
 // must not open every check at the same moment: at most this many commands run on a machine at a time.
 const AT_ONCE = 4;
@@ -195,6 +221,12 @@ export async function runsState(machine, given, run = onMachine, { pages } = {})
   // A unit that keeps its key sealed (`key_sealed_file`) is a difference while the computer lacks the sealed file or still holds the plain one.
   const keys = await keyState(machine, units, run);
   found.push(...keyDifferences(keys));
+  // A person an engine unit's row says it holds (`holds_persons`) and whose folder the engine does not keep is owed: the apply
+  // asks the engine to hold them (personsOf).
+  const wanted = units.flatMap(personsOf);
+  const kept = await Promise.all(wanted.map(({ folder }) => run(machine, `test -d ${q(folder)} || exit 3`).then(() => true, error => { if (error.code === 3) return false; throw error; })));
+  const personsOwed = wanted.filter((_, at) => !kept[at]);
+  found.push(...personsOwed.map(({ unit, folder }) => ({ path: folder, reason: `the computer row says ${unit} holds this person; its engine does not` })));
   for (const item of runs.unmanaged ?? []) {
     const gone = { path: item.user ? `user ${item.user}` : item.path, reason: 'unmanaged, kept, and missing on the computer' };
     const test = item.user ? `getent passwd ${q(item.user)} >/dev/null` : `test -e ${q(item.path)}`;
@@ -324,7 +356,7 @@ export async function runsState(machine, given, run = onMachine, { pages } = {})
       }
     }
   }
-  return { runs, rendered, live, found, modesOff, present, strays, remembered, usersPresent, containersPresent, journalUncapped, portsClosed, builds, stale, switches, keys, surplus, linksOff };
+  return { runs, rendered, live, found, modesOff, present, strays, remembered, usersPresent, containersPresent, journalUncapped, portsClosed, builds, stale, switches, keys, surplus, linksOff, personsOwed };
 }
 
 /** A unit's `source` with its fields filled from the unit: the git `repository` address the computer fetches from (any host;
@@ -695,7 +727,7 @@ export async function engineRollbackWrites(machine, runs, writes, live, run = on
 
 async function applyMarked(machine, given, run, held, deps, mark) {
   const applyStarted = Date.now();
-  const { runs, rendered, live, modesOff, present, strays, remembered, usersPresent, containersPresent, journalUncapped, portsClosed, builds, stale, switches, keys, surplus, linksOff } = await runsState(machine, given, run, deps);
+  const { runs, rendered, live, modesOff, present, strays, remembered, usersPresent, containersPresent, journalUncapped, portsClosed, builds, stale, switches, keys, surplus, linksOff, personsOwed } = await runsState(machine, given, run, deps);
   // A sealed key the computer lacks is made, and a plain key it still holds is removed once its unit runs from the sealed one: that unit restarts.
   const keysOwed = keys.filter(({ sealed, plain }) => !sealed || plain).map(({ unit }) => unit.unit);
   const writes = await engineRollbackWrites(machine, runs, rendered.filter(file => !isAsRendered(file, live[file.path]) || modesOff.has(file.path)), live, run);
@@ -769,7 +801,7 @@ async function applyMarked(machine, given, run, held, deps, mark) {
   const changed = new Set([...writes.flatMap(({ path }) => unitsOf(path)), ...missing.map(unit => unit.unit)]);
   const switching = switches.filter(group => group.reason || group.units.some(unit => changed.has(unit.unit)))
     .map(group => ({ group, target: group.units.find(unit => !group.active.includes(unit)) ?? group.units.at(-1) }));
-  if (!writes.length && !missing.length && !nodeMissing && !foldersMissing && !programsMissing && !triggersOff.length && !builds.length && !stale.length && !usersPresent.length && !containersPresent.length && !journalUncapped && !present.length && !portsClosed.length && !switching.length && !keysOwed.length && !surplus.length && !linksOff.length) return { written: [], restarted: [] };
+  if (!writes.length && !missing.length && !nodeMissing && !foldersMissing && !programsMissing && !triggersOff.length && !builds.length && !stale.length && !usersPresent.length && !containersPresent.length && !journalUncapped && !present.length && !portsClosed.length && !switching.length && !keysOwed.length && !surplus.length && !linksOff.length && !personsOwed.length) return { written: [], restarted: [] };
   // What this apply does, decided once here before anything changes: the receipt is this list with what the apply measured
   // (each build's commit, the boot checks), and a plan (computerRowPlan) is this list as it stands. Until Dec 15 2026 a plan
   // whose walk stopped at a boot check rebuilt its lists from the held-back commands by their shapes: it missed the pages
@@ -792,6 +824,7 @@ async function applyMarked(machine, given, run, held, deps, mark) {
     ...listed('sealed', missing.map(unit => unit.secret_name)),
     ...listed('built', toBuild.map(({ unit, from }) => ({ unit: unit.unit, from }))),
     ...listed('builds_removed', surplus.flatMap(({ builds: folder, commits }) => commits.map(commit => `${folder}/${commit}`))),
+    ...listed('held', personsOwed.map(({ unit, person }) => `${unit} ${person}`)),
   };
   deps.decided?.(intent);
   // Set-up makes what is missing (packages, node, accounts, folders); a computer whose accounts and node all exist needs
@@ -976,6 +1009,9 @@ async function applyMarked(machine, given, run, held, deps, mark) {
       checked.push(await applyCheckedFact(machine, run, { ...common, check: 'passed' }));
       booted.push(unit);
     }
+    // The persons the row says an engine holds and it does not are held now, once every engine this apply restarted answers:
+    // each on the engine's own road, then its folder read back. A person the engine refuses fails the apply as a boot check does.
+    for (const { hold } of personsOwed) await run(machine, hold).catch(error => { throw error.code === 3 ? refused(`${error.message}`.trim() || 'an engine did not hold a person its row names') : error; });
   } catch (error) {
     const unitsOfPut = path => (sealedBy.has(path) ? [sealedBy.get(path)] : unitsOf(path));
     error.rolled_back = await putBackTheFiles(machine, run, backups, { unitsOf: unitsOfPut, slotted, writes, created, enabled, containerOf: unit => containerOfUnit(runs.units.find(given => given.unit === unit)) });
