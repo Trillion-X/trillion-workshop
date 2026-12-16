@@ -1,0 +1,29 @@
+{
+  "recipe": "workflow:make-one-piece-checks",
+  "source_key": "checks_measures_cut_placement_on_every_version",
+  "why": "the person, Dec 9 2026 12:35 PM CST: 'several frames in here that are blips from another frame ... structurally impossible ... and the check system ... checks if these exist'; 1:40 PM CST on out-28: a swing cut mid-way and restarted, and a short A-B-A insert. The cutter refuses these (assemble-a-plan-into-a-cut runs cut-placement on every cut it makes), but versions are now made by operations on a recipe, which never run it, and the checks step never asked for it, so no verdict could say a version has a blip or a wrong cut. The checks step now measures cut-placement on the version preview with its edit, and cut-placement is a required Video check (tasks t8a-no-blip-frames and t8j-no-cut-in-the-wrong-place, Dec 16 2026).",
+  "steps": [
+    {
+      "step": "checks",
+      "original_step_sha256": "0c46e44c9cbfb893872ffffd00fc9d832299569ceb7aa59a62ed207ca2a83fed",
+      "changes": [
+        {
+          "path": ["config", "input", "do"],
+          "text_before": "failed, naming the elements, when any has none.\nEach result's evidence says what was run or read and what it showed.",
+          "text_after": "failed, naming the elements, when any has none.\n- cut-placement (the person, Dec 9 2026: blips from another frame, a movement cut part-way and restarted, a short A-B-A insert): run tool:check-a-rendered-video with only the check cut-placement on the version preview with the edit it was rendered from (--edit, its edit.json). passed when it passes; failed when it fails, naming each join's second (by tool:check-a-rendered-video); not-run, with the reason, when the version has no edit to read.\nEach result's evidence says what was run or read and what it showed."
+        }
+      ]
+    },
+    {
+      "step": "checks#again",
+      "original_step_sha256": "3adf184c565640db6742e13dbb6fc56ffdc9e11081dca087f7200a4596d185eb",
+      "changes": [
+        {
+          "path": ["config", "input", "do"],
+          "text_before": "failed, naming the elements, when any has none.\nEach result's evidence says what was run or read and what it showed.",
+          "text_after": "failed, naming the elements, when any has none.\n- cut-placement (the person, Dec 9 2026: blips from another frame, a movement cut part-way and restarted, a short A-B-A insert): run tool:check-a-rendered-video with only the check cut-placement on the version preview with the edit it was rendered from (--edit, its edit.json). passed when it passes; failed when it fails, naming each join's second (by tool:check-a-rendered-video); not-run, with the reason, when the version has no edit to read.\nEach result's evidence says what was run or read and what it showed."
+        }
+      ]
+    }
+  ]
+}
