@@ -515,3 +515,23 @@ test('a recorded version carries piece_id, continued_from and operations_identit
     await plain(OWNER, 'delete from public.things where id = $1', [piece]);
   }
 });
+
+test('rehearse: a whole scenario on its own throwaway server, a binding naming an earlier answer, and a race of two copies', async () => {
+  const { rehearse, statementsOf: listsOf } = await import('../do-work/merge.ts');
+  const named = (path: string[]) => ({ $kind: 'binding', select: { from: 'self', path } });
+  const by = 'ai:rehearsal-tester';
+  // The keys order the lists as a drawn gauntlet case arrives (stdin merged by key): 0 before 2 before 10.
+  const statements = listsOf({
+    10: [{ as: 'raced', times: 2, op: 'record', database: OWNER, thing: 'row:rehearsed', set: { copy: named(['copy']) }, parent: named(['answers', 'moved', 'version']), by }],
+    0: [{ databases: [OWNER] }, { let: { by } }],
+    2: [{ as: 'base', op: 'record', database: OWNER, thing: 'row:rehearsed', kind: 'kind-a', content: row, by: named(['let', 'by']) },
+      { as: 'moved', op: 'record', database: OWNER, thing: 'row:rehearsed', content: { ...row, title: 'moved' }, parent: named(['answers', 'base', 'version']), by },
+      { as: 'late', op: 'record', database: OWNER, thing: 'row:rehearsed', content: { ...row, title: 'late' }, parent: named(['answers', 'base', 'version']), by }],
+  });
+  const { answers, refs } = await rehearse(statements);
+  assert.equal((answers.late as { status: string }).status, 'stale', 'a save made from the first version, after the head moved, is stale');
+  assert.deepEqual((answers.raced as { status: string }[]).map(answer => answer.status).sort(), ['done', 'stale'], 'of two copies made from the head at once, one lands');
+  assert.equal(refs.length, 1);
+  assert.equal((refs[0] as { sequence: string }).sequence, '3', 'base, moved and one raced copy moved main');
+  assert.equal(Number((await plain(OWNER, "select count(*) as n from public.versions where thing = 'row:rehearsed'"))[0].n), 0, 'nothing reached the test owner database');
+});
