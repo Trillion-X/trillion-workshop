@@ -48,7 +48,7 @@ test('(+) record, branch, a record on each of two refs, then one merge with thre
   assert.equal((await op({ op: 'merge', thing: 'row:one', into: 'main', from: ['track/a', 'track/b'] })).status, 'same');
 });
 
-test('(-) a move with a stale expected answers stale, with expected and found, and writes zero statements', async () => {
+test('(-) a move with a stale expected answers stale, a move backwards is refused, and neither writes a statement', async () => {
   const history = await op({ op: 'history', thing: 'row:one', ref: 'main' });
   const sequence = (history.history as { sequence: string }[]).length;
   const before = await statementsOf('row:one');
@@ -57,10 +57,13 @@ test('(-) a move with a stale expected answers stale, with expected and found, a
   assert.equal(moved.status, 'stale');
   assert.deepEqual(moved.stale, { expected: sequence - 1, found: sequence, found_head: moved.stale?.found_head });
   assert.equal(await statementsOf('row:one'), before, 'zero statements written');
-  // The same move with the right expected moves main and the projection.
-  const done = await op({ op: 'move', thing: 'row:one', ref: 'main', to: versions, expected: sequence, why: 'go back' });
-  assert.equal(done.status, 'done');
-  assert.equal((await plain(OWNER, 'select head from public.things where id = $1', ['row:one']))[0].head, versions);
+  // The same move with the right expected is still a move backwards: a head only moves forward (invariant 7).
+  const headBefore = (await plain(OWNER, 'select head from public.things where id = $1', ['row:one']))[0].head;
+  const back = await op({ op: 'move', thing: 'row:one', ref: 'main', to: versions, expected: sequence, why: 'go back' });
+  assert.equal(back.status, 'refused', JSON.stringify(back));
+  assert.equal(back.refused?.check, 'fast-forward');
+  assert.equal(await statementsOf('row:one'), before, 'zero statements written');
+  assert.equal((await plain(OWNER, 'select head from public.things where id = $1', ['row:one']))[0].head, headBefore);
 });
 
 test('a branch by exact version can only point to a version of its own timeline', async () => {
@@ -206,14 +209,19 @@ test('a hold refuses other actors until its holder releases it', async () => {
   assert.equal((await op({ op: 'record', thing: 'row:four', set: { 'facts.a': 3 }, by: 'actor:b' })).status, 'done');
 });
 
-test('undo retracts the last move: the ref and the projection go back', async () => {
+test('undo reverts the last move with a new version made from the head: the content and the projection go back', async () => {
   const one = await op({ op: 'record', thing: 'row:five', kind: 'kind-a', content: row });
-  await op({ op: 'record', thing: 'row:five', set: { 'facts.a': 1 } });
+  const two = await op({ op: 'record', thing: 'row:five', set: { 'facts.a': 1 } });
   const undone = await op({ op: 'undo', thing: 'row:five', ref: 'main', why: 'wrong edit' });
-  assert.equal(undone.status, 'done');
-  assert.equal(undone.version, one.version);
+  assert.equal(undone.status, 'done', JSON.stringify(undone));
+  assert.notEqual(undone.version, one.version, 'the head moves forward to a new version');
+  assert.deepEqual(undone.parents, [two.version]);
   assert.equal(undone.read_back?.landed, true);
-  assert.equal((await plain(OWNER, 'select head from public.things where id = $1', ['row:five']))[0].head, one.version);
+  const [thing] = await plain(OWNER, 'select head, facts from public.things where id = $1', ['row:five']);
+  assert.equal(thing.head, undone.version);
+  assert.deepEqual(thing.facts, row.facts);
+  const [version] = await plain(OWNER, 'select note from public.versions where id = $1', [undone.version]);
+  assert.equal(version.note.reverts, two.version);
 });
 
 test('rule rows: the kind merge rule sums, and a ref rule check refuses a move with no statement written', async () => {
@@ -390,11 +398,11 @@ test('a record that names its parent is a fast-forward only: a stale parent is r
 // databases hold them: an accepted release is frozen (made once by branch, never moved, merged into or undone), and main
 // never takes a delivery variant (variant/<shape> lives beside main for good).
 export const RELEASE_ACCEPTED_IS_FROZEN = {
-  for_kind: '*', refs: 'release/accepted/*', movers: [], undo: 'revert', checks: [],
+  for_kind: '*', refs: 'release/accepted/*', movers: [], checks: [],
   why: 'An accepted version is kept as it was accepted: its release/accepted ref is made once by branch and nobody moves it.',
 };
 export const MAIN_NEVER_TAKES_A_VARIANT = {
-  for_kind: '*', refs: 'main', movers: ['*'], undo: 'retract',
+  for_kind: '*', refs: 'main', movers: ['*'],
   checks: [{
     check: 'never-takes-a-variant', runner: 'sql',
     spec: "select $merged::text as merged where exists (select 1 from public.ref_heads h where h.thing = $thing::text and h.ref like 'variant/%' and h.head = $merged::text) or exists (select 1 from public.versions v cross join lateral jsonb_array_elements_text(case when jsonb_typeof(v.note -> 'from') = 'array' then v.note -> 'from' else '[]'::jsonb end) as f(ref) where v.id = $merged::text and f.ref like 'variant/%')",

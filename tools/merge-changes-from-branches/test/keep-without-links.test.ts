@@ -17,7 +17,7 @@ const content = {
 };
 
 // The owner's own rule rows, as read from ethos_for_who_runs_it on Dec 10 2026: main takes no variant (a sql check), and a frozen ref.
-const MAIN_RULE = { refs: 'main', undo: 'retract', movers: ['*'], for_kind: '*', checks: [{ check: 'never-takes-a-variant', runner: 'sql', why: 'A delivery variant is its own line.',
+const MAIN_RULE = { refs: 'main', movers: ['*'], for_kind: '*', checks: [{ check: 'never-takes-a-variant', runner: 'sql', why: 'A delivery variant is its own line.',
   spec: "select $merged::text as merged where exists (select 1 from public.ref_heads h where h.thing = $thing::text and h.ref like 'variant/%' and h.head = $merged::text)" }] };
 
 // workflow:keep-a-thing binds optional inputs (set, parent, ref, run, expected, note) with omit_if_missing; a binding that reaches

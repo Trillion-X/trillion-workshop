@@ -23,6 +23,7 @@ program or broader execution authority.
 | `read-data/names.json` | every ref prefix, default ref, rule row kind and meaning the operations use (DATA, so the source names no ref and no kind) |
 | `what-this-tool-does-and-how-to-run-it.json` | the tool card: input and output of every op |
 | `test/operations.test.ts`, `test/owner-database.sql`, `test/database.ts` | every op on an embedded PostgreSQL holding the owner tables column for column, through the real run-sql tool |
+| `test/fast-forward-only.test.ts` | every head-moving op refuses a move whose version is not made from the head (move back, move across lines, fetch over a diverged ref, a stale record) and lets forward moves, a parked conflict's resolution and an undo by revert through |
 | `test/merge-base.test.ts` | criss-cross merges through one virtual base, and a base search that reads no deeper than it needs (T091) |
 | `test/contention.test.mjs` | 100 identical and 100 different merges into one ref at once, and a writer that dies between its versions and its move (T092) |
 | `read-data/golden-cases.json` | `cases`: the file state table and land_paths' result for each; `unit_cases`: the unit-map cases (T089) |
@@ -42,6 +43,17 @@ it may still supply `parent` or `expected` when the caller needs a fixed origin.
 
 `test/record-origin-guard.test.ts` covers missing origins, null and stale origins, valid replacements,
 identical retries, atomic changes, and races while recording a first or subsequent version.
+
+## A head only moves forward
+
+Every tell that changes a ref's head (record, move, merge, resolve, undo, fetch, offer), for every kind
+and actor, carries the fast-forward check (`FAST_FORWARD` in `do-work/merge.ts`, invariant 7) inside
+the same compare-and-set statement: the new head must descend from the head that was read. The walk
+reads only the versions between the two heads (by generation). A move backwards or onto another line
+is refused by name (`refused.check` is `fast-forward`) and writes no statement and no projection. The
+one other move it allows settles a parked conflict: an open-conflict head on its `conflict/` ref
+replaced by a version with the same parents. Undo is a new version that reverts the last move, so the
+undone version stays in the history. `test/fast-forward-only.test.ts` covers each op.
 
 ## Reads cross the network once
 
@@ -73,7 +85,7 @@ v33 and v34 on Dec 10 2026 were kept with `{}`) still has them; a fact the tool 
 
 A thing that is delivered keeps three kinds of refs beside `main`, all governed by `ref_rule` rows of its owner (One History plan V5,
 Dec 9 2026). `release/accepted/<the 8 hex after 1f: of the version>` is made once by `branch` from the accepted version and is
-frozen by `ref_rule:*:release-accepted-is-frozen` (`movers: []`, `undo: revert`): a record, move, merge or undo of it is refused
+frozen by `ref_rule:*:release-accepted-is-frozen` (`movers: []`): a record, move, merge or undo of it is refused
 and writes nothing. On creation, `branch` applies the matching owner rows' `checks` for each destination ref. SQL checks use the
 same statement that creates the refs. A failed check creates none of the requested refs. Branch checks can also use `$run` to
 name the run that requested the branch. `variant/<shape>` (another aspect or length) is a long-lived line: `ref_rule:*:main-never-takes-a-variant`

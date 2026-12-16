@@ -12,7 +12,6 @@
   "members_path": "members",
   "member_way": "tool:merge-changes-from-branches#open-a-member",
   "hold_seconds": 900,
-  "undo": "retract",
   "owner_suffix": "_for_who_runs_it",
   "place": "refs",
   "meanings": {
@@ -20,8 +19,7 @@
     "moved": "ref-moved",
     "held": "ref-held",
     "released": "ref-released",
-    "closed": "ref-closed",
-    "undone": "ref-undone"
+    "closed": "ref-closed"
   },
   "lineage": {"plans_folder": "plans", "piece": {"kind": "piece", "fact": "timeline"}},
   "base_window": 16,
