@@ -7,7 +7,9 @@ Mounted tabs receive `surface_instance_ref` derived from the durable layout pers
 `tools/screen-arrangement/show/ArrangedContents.tsx` supplies caller-owned shared controls to the existing
 embedded arrangement through an exact-ID local surface catalog. The caller keeps
 its records, callbacks, validation and copy; the arrangement keeps placement in
-the account's ordinary layout record. Both screens and controls therefore use
+the account's ordinary layout record. It draws no control of its own (no Arrange
+or Done button on any screen), and an arrangement a person
+already kept still places each piece. Both screens and controls therefore use
 the same split, resize, tab and persistence behavior. Controls take their natural
 content height, and nested arrangements measure only their own panes.
 

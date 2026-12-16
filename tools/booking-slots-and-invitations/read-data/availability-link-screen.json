@@ -13,8 +13,6 @@
     "view": {
       "keptAt": "screen-arrangement-of::trillion.calendar-settings::availability-links",
       "words": {
-        "arrange": "Arrange availability links",
-        "done": "Done arranging",
         "layout": "Availability links"
       },
       "arrangement": {
@@ -66,8 +64,6 @@
     "list": {
       "keptAt": "screen-arrangement-of::trillion.calendar-settings::availability-links::list",
       "words": {
-        "arrange": "Arrange link list",
-        "done": "Done arranging",
         "layout": "Availability links list"
       },
       "arrangement": {
@@ -133,8 +129,6 @@
     "detail": {
       "keptAt": "screen-arrangement-of::trillion.calendar-settings::availability-links::detail",
       "words": {
-        "arrange": "Arrange link details",
-        "done": "Done arranging",
         "layout": "Availability link details"
       },
       "arrangement": {
@@ -193,8 +187,6 @@
     "editor": {
       "keptAt": "screen-arrangement-of::trillion.calendar-settings::availability-links::editor",
       "words": {
-        "arrange": "Arrange link editor",
-        "done": "Done arranging",
         "layout": "Availability link editor"
       },
       "arrangement": {

@@ -46,8 +46,6 @@
   "composition": {
     "kept_at": "screen-arrangement-of::trillion.record-audio::meeting-start-settings",
     "words": {
-      "arrange": "Arrange recording settings",
-      "done": "Done arranging",
       "layout": "Recording settings"
     },
     "arrangement": {
@@ -91,8 +89,6 @@
     "policy_controls": {
       "kept_at": "screen-arrangement-of::trillion.record-audio::meeting-start-policy-controls",
       "words": {
-        "arrange": "Arrange meeting settings",
-        "done": "Done arranging",
         "layout": "Meeting settings"
       },
       "arrangement": {
