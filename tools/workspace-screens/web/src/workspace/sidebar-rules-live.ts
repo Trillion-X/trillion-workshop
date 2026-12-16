@@ -11,7 +11,8 @@ import { SCREEN_SUBJECT } from './sidebar-looks';
 //   left, a row first seen) and at the moment the clock passes one a rule names, so a row leaves New on its own when
 //   it stops being new and a list shown until a date goes at that date.
 //   It also keeps the moment each row was first offered to this person (the `sidebar-seen` record): the first time it
-//   is kept every row counts as long known, and a row that appears after that is seen from the moment it appears.
+//   is kept every row counts as long known, and a row that appears after that is seen from the moment it appears. The
+//   record is read from its owner once and written only for rows it does not hold (first-seen.mjs).
 //
 // NON-NEGOTIABLE INVARIANTS
 //   1. Nothing here names a list, a row or a fact; they are surfaces.json DATA.
@@ -25,7 +26,8 @@ import { SCREEN_SUBJECT } from './sidebar-looks';
 import { decideSidebarRules, hasSidebarRules } from '../../../../set-up-my-account/read-data/sidebar-rules.mjs';
 import { sidebarCollections, type DecidedRules, type ScreenRow, type SidebarList, type SidebarListsData } from '../../../../organize-the-sidebar/show/workspace/sidebar-lists';
 import { replaceProjectedGraph } from '../../../../sidebar/read-data/live-graph';
-import { readInputValue, subscribe, writeInputValue } from '../../../../records-door/show/records';
+import { readInputValue, readInputValueFromOwner, subscribe, updateInputValueDurably } from '../../../../records-door/show/records';
+import { firstSeenKeeper } from './first-seen.mjs';
 import { filterRowsByRules } from '../../../../formula-engine/show/record-filter';
 import { publishSurfaceChips, type SurfaceChip } from '../../../../ui/show/surface-chips/surface-chips';
 
@@ -45,14 +47,9 @@ const recordOf = (name: string): Record<string, unknown> | null => {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
 };
 
-/** Keep the first time each offered row was seen: every row long known the first time, a new row from now. */
-function keepFirstSeen(rows: readonly ScreenRow[], now: number) {
-  const seen = recordOf(SEEN);
-  const missing = rows.filter(row => !seen || !(row.id in seen));
-  if (!missing.length) return;
-  const at = seen ? now : LONG_KNOWN;
-  void writeInputValue(SEEN, { ...(seen ?? {}), ...Object.fromEntries(missing.map(row => [row.id, at])) });
-}
+// The first time each offered row was seen: every row long known the first time, a new row from now, written only for
+// rows the record does not hold yet (first-seen.mjs).
+const keepFirstSeen = firstSeenKeeper({ readOwner: () => readInputValueFromOwner(SEEN), update: transform => updateInputValueDurably(SEEN, transform), longKnown: LONG_KNOWN });
 
 /** Keep every projection of `first` under one owner: a catalog refresh preserves the last rule answer until its
  * replacement is ready, and a status-only refresh never replaces the lists with an undecided graph. */
@@ -85,7 +82,7 @@ export function keepSidebarRules(initialRows: readonly ScreenRow[], data: Data, 
     const mine = ++deciding;
     const now = Date.now();
     const offered = presentedRows();
-    keepFirstSeen(offered, now);
+    void keepFirstSeen(offered.map(row => row.id), now);
     const answer = await decideSidebarRules({ data, rows: offered, readRecord: recordOf, now, filterRows: filterRowsByRules });
     if (stopped || mine !== deciding) return;
     decided = answer;
