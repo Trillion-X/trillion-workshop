@@ -9,8 +9,8 @@ import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, writeFileSync, appendFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { kindFor, needOf, proxies, streamServer } from '../do-work/files-stream.mjs';
-import { drain, groupFrames, makeProxy, wantedOf } from '../do-work/make-proxies.mjs';
+import { kindFor, needOf, proxies, sameSettings, streamServer } from '../do-work/files-stream.mjs';
+import { copyArgs, drain, groupFrames, makeProxy, wantedOf } from '../do-work/make-proxies.mjs';
 import { noLimitBytes } from '../do-work/caller-read-budget.mjs';
 import { released } from './released-callers.mjs';
 
@@ -39,6 +39,22 @@ test('each reader is served the smallest copy that meets its need, and colour an
   assert.equal(groupFrames(119.88, proxies.kinds[0]), 4, 'the group is seconds of the original frame rate');
   assert.equal(groupFrames(59.94, proxies.kinds[0]), 2);
   assert.equal(groupFrames(29.97, proxies.kinds[0]), 1);
+});
+
+test('the preview reads a 10-bit 1080p copy by kind, made at its first ask, and a copy made with other pixels is made again', () => {
+  const kind = kindFor(needOf(words('for=preview')));
+  assert.deepEqual([kind?.name, kind?.height, kind?.pix_fmt, kind?.colour], ['1080p-grade', 1080, 'yuv420p10le', true]);
+  assert.ok(proxies.read_again.queue_for.includes('preview'), 'its copy is made at the first ask');
+  assert.equal(kindFor(needOf(words('for=faces'))), null, 'a colour kind is never picked by height: faces still read the original');
+  const args = copyArgs('in.mp4', 'out.mp4', kind, 23.976);
+  assert.equal(args[args.indexOf('-pix_fmt') + 1], 'yuv420p10le');
+  assert.equal(args[args.indexOf('-g') + 1], '24', 'a key frame each second of the original rate');
+  const plain = proxies.kinds.find(one => one.name === '540p');
+  assert.equal(copyArgs('in.mp4', 'out.mp4', plain, 30)[copyArgs('in.mp4', 'out.mp4', plain, 30).indexOf('-pix_fmt') + 1], 'yuv420p');
+  const kept = { height: 1080, group_seconds: 1, crf: 16, preset: 'veryfast', pix_fmt: 'yuv420p10le' };
+  assert.equal(sameSettings(kept, kind), true);
+  assert.equal(sameSettings({ ...kept, pix_fmt: 'yuv420p' }, kind), false, 'an 8-bit copy is made again as 10-bit');
+  assert.equal(sameSettings({ height: 540, group_seconds: 0.034, crf: 23, preset: 'veryfast' }, plain), true, 'a copy kept before pix_fmt was recorded is 8-bit');
 });
 
 function files(byIdentity, results) {

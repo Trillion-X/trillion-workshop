@@ -131,6 +131,29 @@ export function previewEdit(edl, previewEncode) {
   return preview;
 }
 
+/**
+ * A preview's spine read from the smaller copies the Files stream serves its preview reader (`copies`: a recording's name ->
+ * {scale}, the copy's height over the original's). A crop is given in the original's pixels, so each crop of a clip or a split
+ * cell that reads a copy is scaled to the copy, each edge on an even pixel (the nearest: a 4:2:0 copy is cropped on even
+ * pixels, and a crop left to round down drifted 2 copy pixels from the original's, SSIM 0.873 against 0.963, Dec 15 2026).
+ * A segment that reads no copy is handed back as it is. Every other geometry an edit names is a fraction of the frame.
+ */
+export function onCopies(edl, copies) {
+  const saved = edl.spine?.segments;
+  if (!copies?.size || !Array.isArray(saved)) return edl;
+  const scaled = (crop, scale) => Object.fromEntries(Object.entries(crop).map(([edge, value]) => [edge, Number.isFinite(value) ? Math.round((value * scale) / 2) * 2 : value]));
+  const onCopy = item => {
+    if (!item || typeof item !== 'object' || !copies.has(item.source) || !item.crop) return item;
+    return { ...item, crop: scaled(item.crop, copies.get(item.source).scale) };
+  };
+  const segments = saved.map(segment => {
+    const sources = Array.isArray(segment.sources) ? segment.sources.map(onCopy) : segment.sources;
+    const next = onCopy(segment);
+    return sources === segment.sources || sources.every((cell, at) => cell === segment.sources[at]) ? next : { ...next, sources };
+  });
+  return segments.every((segment, at) => segment === saved[at]) ? edl : { ...edl, spine: { ...edl.spine, segments } };
+}
+
 /** The recipe of one segment: what a render of that segment alone depends on. */
 export function segmentRecipe(edl, segment, resolveFile) {
   return {

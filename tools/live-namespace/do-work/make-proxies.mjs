@@ -30,7 +30,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { claimPreviewDrain, reserveCallerRead } from './caller-read-budget.mjs';
 import { settingsFile, vaultReader } from './vault-reader.mjs';
-import { proxies, proxyFolder, sameSettings, streamServer } from './files-stream.mjs';
+import { pixelFormatOf, proxies, proxyFolder, sameSettings, streamServer } from './files-stream.mjs';
 import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 
 const run = promisify(execFile);
@@ -50,7 +50,7 @@ export function copyArgs(input, out, kind, fps) {
   const group = String(groupFrames(fps, kind));
   return ['-v', 'error', '-y', '-i', input, '-map', '0:v:0', '-an', '-sn', '-dn', '-vf', `scale=-2:${kind.height}`, '-fps_mode', 'passthrough',
     '-c:v', 'libx264', '-preset', kind.preset, '-crf', String(kind.crf), '-g', group, '-keyint_min', group, '-sc_threshold', '0',
-    '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out];
+    '-pix_fmt', pixelFormatOf(kind), '-movflags', '+faststart', out];
 }
 
 /** Keep a made file in Files by the direct send road; answers {identity, name, bytes}. */
@@ -125,7 +125,7 @@ export async function makeProxy({ identity, kind = proxies.kinds[0], read, folde
       const shape = JSON.parse((await run(ffprobe, ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height',
         '-of', 'json', out])).stdout).streams?.[0] ?? {};
       value = { identity: keptFile.identity, name: keptFile.name, bytes: keptFile.bytes, height: shape.height, width: shape.width, fps,
-        group_seconds: kind.group_seconds, group_frames: groupFrames(fps, kind), crf: kind.crf, preset: kind.preset,
+        group_seconds: kind.group_seconds, group_frames: groupFrames(fps, kind), crf: kind.crf, preset: kind.preset, pix_fmt: pixelFormatOf(kind),
         made_by: 'tool:live-namespace make-proxies.mjs' };
       try { unlinkSync(out); } catch {}
     }
