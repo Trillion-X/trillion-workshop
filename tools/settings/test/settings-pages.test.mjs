@@ -36,6 +36,10 @@ test('Account & security is a tool screen drawn in the pane, and its tool offers
   assert.equal(offered.screen.surface.sidebar_collection, 'settings');
   assert.deepEqual(offered.screen.surface.route_paths, ['/?screen=account']);
   assert.equal(offered.screen.surface.surface_input.screen, account.id);
+  // Signing out and deleting the account must be findable on every device (asked for 2:10 PM CST Dec 16 2026: "no easy
+  // way to log out ... no easy way to access delete"), so the account screen is an everyday screen the Simple workspace
+  // keeps in the sidebar, not only a page inside Settings.
+  assert.equal(offered.screen.surface.everyday, true);
   assert.ok(existsSync(join(tools, offered.screen.module.package, offered.screen.module.entry)));
 });
 

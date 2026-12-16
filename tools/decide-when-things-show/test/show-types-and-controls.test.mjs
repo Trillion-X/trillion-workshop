@@ -56,8 +56,11 @@ test('the Simple workspace preset lists only the everyday screens, Settings as o
   assert.equal(listed({ id: 'pursuit:a', label: 'Popcorn', sidebar_collection: 'pursuits', source: { kind: 'pursuit-navigation' } }), true);
   assert.equal(listed({ id: 'pursuit:a:part:board', label: 'Board', source: { kind: 'pursuit-navigation', part_of_pursuit: true } }), true);
   assert.equal(listed({ id: 'trillion.workshop', label: 'Runs', sidebar_collection: 'things-trillion-uses' }), false);
-  assert.equal(listed({ id: 'trillion.account', label: 'Account & security', sidebar_collection: 'settings' }), false, 'each setting is reached inside Settings');
   assert.equal(listed({ id: 'trillion.spend', label: 'Spend', sidebar_collection: 'settings' }), false, 'each setting is reached inside Settings');
+  // The account screen is the one setting kept in the sidebar too: it is where a person signs out and deletes their
+  // account, which must be findable on every device (asked for 2:10 PM CST Dec 16 2026). Its offer marks it everyday;
+  // tools/settings/test/settings-pages.test.mjs holds the offer to that.
+  assert.equal(listed({ id: 'stand-in:account', everyday: true, sidebar_collection: 'settings' }), true);
   // A Marketplace tool added tomorrow, in no list of its own, is not listed: no code names it.
   assert.equal(listed({ id: 'tool:anything-new', label: 'Anything new', source: { kind: 'tool' } }), false);
 });
