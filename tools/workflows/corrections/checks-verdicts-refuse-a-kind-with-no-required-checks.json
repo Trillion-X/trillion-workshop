@@ -1,0 +1,23 @@
+{
+  "recipe": "workflow:make-one-piece-checks",
+  "source_key": "checks_verdicts_refuse_a_kind_with_no_required_checks",
+  "why": "Every live content run since Dec 12 2026 wrote no verdict (checks#verdicts answered written 0, verdicts [], no_result [] in all 12 runs of runs 1797273027 and 1797338226 from 18:26 UTC Dec 15 to 01:36 UTC Dec 16) because the edit hands its made version with kind short-video while piece_required_checks keeps the Video checks under kind Video: the kind matched no required check, so the step wrote nothing, listed nothing as unmeasured and succeeded, and no piece can pass the gate. Replayed in a rolled-back transaction on ethos_for_who_runs_it with the 01:36 UTC checks answer of run 1797338226: kind short-video wrote 0; kind Video wrote 20. checks#verdicts now refuses (on_failure to checks#verdicts-unkept) when the made version names no piece kind or a kind with no required checks, naming the kinds that have them. Task record:calendar-task:plan-one-piece-one-history:finding-required-checks-with-no-measurer.",
+  "steps": [
+    {
+      "step": "checks#verdicts",
+      "original_step_sha256": "9e1c1c9f41194ce18dc6e0f345eb4486bb879d42aa08d3fc3634b6f3670b900b",
+      "corrected_step_sha256": "faa8de83ba1507f7158c68eb869a7c49bcfd40073febed236d294cd5da3d448f",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "sql"
+          ],
+          "text_before": "(SELECT count(*) FROM k)::int AS kinds",
+          "text_after": "(SELECT CASE WHEN u.missing IS NULL THEN u.n\n      ELSE ('REFUSED: no verdict can be written: ' || u.missing || '. piece_required_checks keeps required checks for: '\n        || coalesce((SELECT string_agg(DISTINCT q.kind, ', ' ORDER BY q.kind) FROM public.piece_required_checks q WHERE q.required), 'no kind'))::int END\n    FROM (SELECT (SELECT count(*) FROM k)::int n,\n      CASE WHEN NOT EXISTS (SELECT 1 FROM k) THEN 'the made version names no piece kind'\n        ELSE (SELECT 'the piece kind ' || k.kind || ' has no required checks' FROM k\n          WHERE NOT EXISTS (SELECT 1 FROM public.piece_required_checks q WHERE q.kind = k.kind AND q.required) ORDER BY k.kind LIMIT 1) END missing) u) AS kinds"
+        }
+      ]
+    }
+  ]
+}

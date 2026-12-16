@@ -1,0 +1,65 @@
+{
+  "recipe": "workflow:make-one-piece-edit",
+  "source_key": "edit_names_the_piece_kind_its_required_checks_use",
+  "why": "Every live content run since Dec 12 2026 wrote no verdict (checks#verdicts answered written 0, verdicts [], no_result [] in all 12 runs of runs 1797273027 and 1797338226 from 18:26 UTC Dec 15 to 01:36 UTC Dec 16) because the edit hands its made version with kind short-video while piece_required_checks keeps the Video checks under kind Video: the kind matched no required check, so the step wrote nothing, listed nothing as unmeasured and succeeded, and no piece can pass the gate. Replayed in a rolled-back transaction on ethos_for_who_runs_it with the 01:36 UTC checks answer of run 1797338226: kind short-video wrote 0; kind Video wrote 20. The edit and edit#again answers told the maker to name the kind like short-video and their pattern refused Video, the kind the required checks, the gate decisions and the share door use; the example is now Video and the pattern takes the kind as the required checks name it. Task record:calendar-task:plan-one-piece-one-history:finding-required-checks-with-no-measurer.",
+  "steps": [
+    {
+      "step": "edit",
+      "original_step_sha256": "11e2cfdc46eb72ff663fd4e1aeef2a34f6c6fc51155b2efd3c97acb27d4272cc",
+      "corrected_step_sha256": "c918b903d752122bcad8959c1e178108eb10498ee9c67d0176035c9d37021215",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "made",
+            "items",
+            "properties",
+            "kind"
+          ],
+          "value_before": {
+            "type": "string",
+            "pattern": "^[a-z0-9:_./-]+$",
+            "description": "The kind of piece, whose required checks the gate reads (e.g. short-video)"
+          },
+          "value_after": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9:_./-]*$",
+            "description": "The kind of piece exactly as piece_required_checks names it, whose required checks the gate reads (a short video is Video); checks#verdicts refuses a kind that has no required checks"
+          }
+        }
+      ]
+    },
+    {
+      "step": "edit#again",
+      "original_step_sha256": "4ef8c059ed0a296b6d7f2090ce3ad344973c1fdde4eb2adb101c8de01805c70d",
+      "corrected_step_sha256": "7e624d27b1fe0f4369a0d940f4719625b0542ad71c4455d3240c496911e217c4",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "made",
+            "items",
+            "properties",
+            "kind"
+          ],
+          "value_before": {
+            "type": "string",
+            "pattern": "^[a-z0-9:_./-]+$",
+            "description": "The kind of piece, whose required checks the gate reads (e.g. short-video)"
+          },
+          "value_after": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9:_./-]*$",
+            "description": "The kind of piece exactly as piece_required_checks names it, whose required checks the gate reads (a short video is Video); checks#verdicts refuses a kind that has no required checks"
+          }
+        }
+      ]
+    }
+  ]
+}
