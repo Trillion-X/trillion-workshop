@@ -6,6 +6,7 @@
     {
       "step": "checks",
       "original_step_sha256": "0c46e44c9cbfb893872ffffd00fc9d832299569ceb7aa59a62ed207ca2a83fed",
+      "corrected_step_sha256": "58b463fdb96d44e8ee5cae4f9584e8d3b9e5dc29490efbead4222f289ddb81ae",
       "changes": [
         {
           "path": ["config", "input", "do"],
@@ -17,6 +18,7 @@
     {
       "step": "checks#again",
       "original_step_sha256": "3adf184c565640db6742e13dbb6fc56ffdc9e11081dca087f7200a4596d185eb",
+      "corrected_step_sha256": "04fb04e4e69d1df15431ad3098c0a41dd1196a9e4d912377993cd433a341e642",
       "changes": [
         {
           "path": ["config", "input", "do"],
