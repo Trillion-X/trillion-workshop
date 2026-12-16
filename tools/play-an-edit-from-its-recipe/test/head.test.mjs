@@ -17,6 +17,27 @@ const editA = JSON.stringify({ encode: { width: 1080, height: 1920, fps: '30/1' 
 const editB = JSON.stringify({ encode: { width: 1080, height: 1920, fps: '30/1' }, spine: { segments: [{ id: 'one', kind: 'clip', source: 'a.mp4', in: 0, out: 1, frames: 30 }, { id: 'two', kind: 'clip', source: 'b.mp4', in: 0.5, out: 1.5, frames: 30 }] } });
 const hex = char => `1f:${char.repeat(64)}`;
 
+test('a head the move\'s read found is read with no statement of its own: its files come from the difference to the version shown', async () => {
+  const asked = [];
+  const ask = async (database, sql, params) => { asked.push(params); return params[2].filter(name => name === 'new.mp4').map(key => ({ key, value: hex('9') })); };
+  const prefetched = { thing: 'project_folder:p', id: hex('b'), generation: 2, parents: [hex('a')], edit_identity: hex('e'), parent_edit: hex('d'),
+    keys: [EDIT_PATH, 'a.mp4', 'b.mp4', 'new.mp4'], changed: { [EDIT_PATH]: hex('e'), 'b.mp4': hex('c') } };
+  const known = { id: hex('a'), files: { 'a.mp4': hex('1'), 'b.mp4': hex('2'), 'gone.mp4': hex('3') } };
+  const head = await readHead({ database: 'd', piece: 'p', ref: hex('b'), prefetched, known }, ask);
+  assert.equal(asked.length, 0, 'the head row is not read again');
+  assert.deepEqual({ head: head.head, edit: head.editIdentity, parentEdit: head.parentEditIdentity, generation: head.generation }, { head: hex('b'), edit: hex('e'), parentEdit: hex('d'), generation: 2 });
+  assert.deepEqual(await head.readFiles(['a.mp4', 'b.mp4', 'gone.mp4', 'not a file', 'clip-one']), { 'a.mp4': hex('1'), 'b.mp4': hex('c') },
+    'kept, changed, removed, and strings the map does not hold, all without a read');
+  assert.equal(asked.length, 0);
+  assert.deepEqual(await head.readFiles(['a.mp4', 'new.mp4']), { 'a.mp4': hex('1'), 'new.mp4': hex('9') }, 'a held name never read of the shown version is read');
+  assert.deepEqual(asked, [[hex('b'), 'project_folder:p', ['new.mp4']]], 'and only that name');
+  // With no difference (no version was shown), the held names the edit names are read.
+  asked.length = 0;
+  const other = await readHead({ database: 'd', piece: 'p', ref: hex('b'), prefetched: { ...prefetched, changed: null }, known }, ask);
+  await other.readFiles(['a.mp4', 'not a file']);
+  assert.deepEqual(asked, [[hex('b'), 'project_folder:p', ['a.mp4']]]);
+});
+
 test('readHead finds the head of a ref, its saved edit and its parent\'s saved edit', async () => {
   const asked = [];
   const ask = (database, sql, params) => {
@@ -274,7 +295,15 @@ test('the player hears a ref move from the database, swaps only that ref, and re
     readSmall: identity => Buffer.from(identity === identityOf(editA) ? editA : editB),
     startStream: async () => ({ address: identity => identity, stop() {} }),
     preparePreview: prepared(async () => { const file = join(cache, `${Math.random()}.mp4`); writeFileSync(file, 'x'); return { out: file, segments: 2, segments_reused: 2, rendered: [], flat_reused: true, bytes: 1, mbps: 0.1 }; }),
-    ask: async (database, sql, params) => { asked.push({ sql, params }); return /max\(position\)/.test(sql) ? [{ top: 10 }] : rows; },
+    // The move's read answers the moved refs and, for each open line a ref of it moved, the head it is at now (readMovedHeads).
+    ask: async (database, sql, params) => {
+      asked.push({ sql, params });
+      if (/max\(position\)/.test(sql)) return [{ top: 10 }];
+      const open = params[1].map((thing, index) => ({ thing, ref: params[2][index], shown: params[3][index] }));
+      const heads = open.filter(line => rows.some(row => row.source === `ref:${line.thing}#${line.ref}` && row.ref === line.ref) && at[line.ref] !== line.shown)
+        .map(line => ({ kind: 'head', thing: line.thing, ref: line.ref, id: at[line.ref] }));
+      return [...rows.map(row => ({ kind: 'moved', ...row })), ...heads];
+    },
     listen: handlers => { heard = handlers; return { stop() { heard.stopped = true; } }; },
   };
   const { server, url } = await startPlayer({ database: 'd', piece: 'p', ref: 'main', cache }, reads);
@@ -291,7 +320,9 @@ test('the player hears a ref move from the database, swaps only that ref, and re
     assert.equal(await head('main'), hex('a'));
     const asking = asked.at(-1);
     assert.match(asking.sql, /place' = 'refs'/);
-    assert.equal(asking.params[1], 'ref:project_folder:%');
+    assert.match(asking.sql, /like 'ref:project_folder:%'/);
+    assert.deepEqual(asking.params[2].slice().sort(), ['main', 'try/x'], 'every open line is asked for its head in the same read');
+    assert.equal(asked.filter(one => !/max\(position\)/.test(one.sql)).length, 1, 'one read for the move');
 
     // A ref no page watches, the same ref name on another piece, and a notice that names no ref, move nothing.
     rows = [{ position: 12, ref: 'try/nobody-watches', source: 'ref:project_folder:p#try/nobody-watches' }];

@@ -68,10 +68,10 @@ test('the version is read under the run\'s label and the stream is told the run,
     readHead: () => ({ head: `1f:${'b'.repeat(64)}`, editIdentity, files: {},
       readFiles: async names => { asked.push(...names); return Object.fromEntries(names.filter(name => map[name]).map(name => [name, map[name]])); } }),
     readSmall: () => Buffer.from(edit4k),
-    startStream: async (identities, label, run) => { started.push({ identities, label, run }); return { address: identity => identity, stop() {} }; },
+    startStream: async (identities, label, run) => { started.push({ identities, label, run }); return { address: identity => identity, admit: more => started.at(-1).identities.push(...more), stop() {} }; },
   };
   await openVersion({ database: 'd', piece: 'dec04-forehand-start-the-racket-throw-behind-you', ref: 'main', cache, filesCaller: { label: `preview-${RUN}`, run: RUN } }, reads);
-  // The allowance is bounded by the recipe: the stream is opened for the edit and the one recording its span names, never another.
+  // The allowance is bounded by the recipe: the stream is opened for the edit and told the one recording its span names, never another.
   assert.ok(asked.includes('sources/C0240.MP4') && !asked.includes('sources/C0999.MP4'), JSON.stringify(asked));
   assert.deepEqual(started.map(one => one.identities.slice().sort()), [[editIdentity, source].sort()]);
   assert.deepEqual(started.map(({ label, run }) => ({ label, run })), [{ label: `preview-${RUN}`, run: RUN }]);

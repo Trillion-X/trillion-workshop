@@ -106,13 +106,6 @@ async function probeAll(files) {
   }));
 }
 
-/** Whether `file` holds a picture stream (a render whose picture reads were refused can hold sound alone). */
-function holdsPicture(file) {
-  try {
-    return execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v', '-show_entries', 'stream=index', '-of', 'csv=p=0', file], { encoding: 'utf8' }).trim() !== '';
-  } catch { return false; }
-}
-
 /**
  * Render the picture of `segments` (one segment, or the whole spine for a parity check) into `file`; the pieces video-compose
  * makes are in a folder removed after. A render is kept only when the Files stream refused no read while it was made and it
@@ -121,8 +114,11 @@ function holdsPicture(file) {
  * Why (Dec 11 2026): Ethos Part 4's segments were rendered after its label's 200 MB were spent; video-compose took the refused
  * reads for the end of the recordings and wrote a sound-only part, and the player died on an ffmpeg "Stream map '' matches no
  * streams" that named neither the refusal nor the label.
+ * With `playable`, `file` is the picture as the fragment a page appends (playableFragment's form), taken from the render in the
+ * same one copy, for a piece only ever played (a slice). Why (Dec 16 2026): a slice's picture was copied out, then copied again
+ * into a fragment, then probed: about 0.4 s of a 2.45 s first picture.
  */
-export async function renderSpine(edl, segments, file, root, resolveFile) {
+export async function renderSpine(edl, segments, file, root, resolveFile, { playable = false } = {}) {
   const label = segments.length === 1 ? `Segment ${segments[0].id}` : 'The whole spine';
   const stream = streamOf(resolveFile);
   const before = stream ? await streamState(stream) : null;
@@ -139,17 +135,27 @@ export async function renderSpine(edl, segments, file, root, resolveFile) {
     child.stderr.on('data', chunk => { heard = (heard + chunk).slice(-1500); });
     child.on('close', exit => done({ code: exit, said: heard }));
   });
+  // Where the render's time went, video-compose's own steps (its stages.jsonl), one JSON line for whoever measures the player.
+  const stages = existsSync(join(work, 'stages.jsonl')) ? readFileSync(join(work, 'stages.jsonl'), 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line)) : [];
+  process.stderr.write(`${JSON.stringify({ rendered: { segments: segments.map(segment => segment.id), seconds: (Date.now() - started) / 1000, stages: stages.map(step => [step.stage, step.seconds]) } })}\n`);
   rmSync(work, { recursive: true, force: true });
   const refused = refusedWhileMade(before, stream ? await streamState(stream) : null);
   if (refused) { dropPart(); refuse(`${label} was not kept: ${refused}`); }
   if (code !== 0) { dropPart(); refuse(`${label} could not be rendered: ${said.trim().split('\n').slice(-2).join(' ')}`); }
-  if (!holdsPicture(part)) { dropPart(); refuse(`${label} was not kept: its render holds no picture`); }
   // The picture alone: a segment's audio is a little longer than its frames (AAC padding), and the join would carry
-  // that surplus into every later segment's time. The narration is laid on after the join.
+  // that surplus into every later segment's time. The narration is laid on after the join. A render with no picture has no
+  // stream for `-map 0:v`, so this copy is also the check that it holds one.
   // Moved into place whole: a page may be served this segment the moment its file exists.
-  execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-i', part, '-map', '0:v', '-c:v', 'copy', '-an', `${file}.picture.mp4`]);
-  renameSync(madeFromOf(`${file}.picture.mp4`), madeFromOf(file));
-  renameSync(`${file}.picture.mp4`, file);
+  const picture = `${file}.picture.mp4`;
+  try {
+    await runFfmpeg(['-hide_banner', '-loglevel', 'error', '-y', '-i', part, '-map', '0:v', '-c:v', 'copy', '-an', ...(playable ? FRAGMENT_ARGS : []), picture]);
+  } catch (error) {
+    dropPart();
+    rmSync(picture, { force: true });
+    refuse(`${label} was not kept: its render holds no picture to take (${String(error.message).trim().split('\n').at(-1)})`);
+  }
+  renameSync(madeFromOf(picture), madeFromOf(file));
+  renameSync(picture, file);
   dropPart();
   return (Date.now() - started) / 1000;
 }
@@ -207,22 +213,33 @@ const streamOf = resolveFile => [...(resolveFile.remote?.values() ?? [])].find(e
  */
 export const PREVIEW_READER = 'preview';
 const STREAMED = /^http:\/\/127\.0\.0\.1:\d+\/[^?]*1f:[0-9a-f]{64}$/;
+/**
+ * The height of a file's picture: a fact of its identity, so it is asked of ffprobe once and kept (in this process, and in
+ * `<cache>/facts/height-<identity>` for every later process with the same cache). Why (Dec 16 2026): asked again by stream address
+ * in every new process, each ask read the file's index through Files, part of the 2.6 s a head spent finding its copies.
+ */
 const heights = new Map();
-const heightOf = address => {
-  if (!heights.has(address)) {
-    heights.set(address, new Promise((done, fail) => execFile('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=height', '-of', 'csv=p=0', address],
-      { encoding: 'utf8' }, (error, text) => (error ? fail(error) : done(Number(text.trim().split('\n')[0]))))));
-    heights.get(address).catch(() => heights.delete(address));
+export function heightOf(identity, address, cache = null) {
+  if (!heights.has(identity)) {
+    const kept = cache ? join(cache, 'facts', `height-${identity.replace(':', '-')}`) : null;
+    const known = kept && existsSync(kept) ? Number(readFileSync(kept, 'utf8')) : NaN;
+    heights.set(identity, known > 0 ? Promise.resolve(known) : new Promise((done, fail) => execFile('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=height', '-of', 'csv=p=0', address],
+      { encoding: 'utf8' }, (error, text) => (error ? fail(error) : done(Number(text.trim().split('\n')[0]))))).then(height => {
+      if (kept && height > 0) { mkdirSync(dirname(kept), { recursive: true }); writeFileSync(kept, String(height)); }
+      return height;
+    }));
+    heights.get(identity).catch(() => heights.delete(identity));
   }
-  return heights.get(address);
-};
-export async function previewCopies(remote, names, ask = fetch, grades = []) {
+  return heights.get(identity);
+}
+export async function previewCopies(remote, names, ask = fetch, grades = [], cache = null) {
   const copied = new Map(remote ?? []), scales = new Map(), graded = new Map(), ungraded = [];
   const servedAt = async (name, address) => {
     const served = (await ask(address, { method: 'HEAD' }).catch(() => null))?.headers?.get('x-files-served') ?? 'original';
     const [kind, identity] = served.split(' ');
     if (!kind.startsWith('proxy-') || !/^1f:[0-9a-f]{64}$/.test(identity ?? '')) return null;
-    const [copyHeight, originalHeight] = await Promise.all([heightOf(address), heightOf(remote.get(name).url)]);
+    const original = remote.get(name);
+    const [copyHeight, originalHeight] = await Promise.all([heightOf(identity, address, cache), heightOf(original.identity ?? original.url, original.url, cache)]);
     return copyHeight > 0 && originalHeight > 0 ? { kind: kind.slice('proxy-'.length), identity, scale: copyHeight / originalHeight } : null;
   };
   const streamed = name => { const entry = remote?.get(name); return entry?.url && STREAMED.test(entry.url) ? entry : null; };
@@ -518,14 +535,15 @@ function soundOf(edit, edl, pictureSeconds, resolveFile, cache, root) {
  * `seconds` cuts a sound to the picture's length, so the page's timeline ends where the version ends.
  */
 const FRAGMENT_ENDING = '.play.mp4';
-const fragmentOf = (file, seconds = null) => (seconds === null ? `${file}${FRAGMENT_ENDING}` : `${file}.${seconds}s${FRAGMENT_ENDING}`);
+const FRAGMENT_ARGS = ['-movflags', '+frag_keyframe+empty_moov+default_base_moof+negative_cts_offsets', '-f', 'mp4'];
+export const fragmentOf = (file, seconds = null) => (seconds === null ? `${file}${FRAGMENT_ENDING}` : `${file}.${seconds}s${FRAGMENT_ENDING}`);
 export function playableFragment(file, seconds = null) {
   const target = fragmentOf(file, seconds);
   return once(target, async () => {
     if (!existsSync(target)) {
       const part = `${target}.part.mp4`;
       await runFfmpeg(['-hide_banner', '-loglevel', 'error', '-y', '-i', file, ...(seconds === null ? [] : ['-t', String(seconds)]),
-        '-c', 'copy', '-movflags', '+frag_keyframe+empty_moov+default_base_moof+negative_cts_offsets', '-f', 'mp4', part]);
+        '-c', 'copy', ...FRAGMENT_ARGS, part]);
       renameSync(part, target);
       if (existsSync(madeFromOf(part))) renameSync(madeFromOf(part), madeFromOf(target));
     }
@@ -589,7 +607,7 @@ export async function preparePreview({ editFile, cache, out = null, root, remote
   // clip's own grade on it reads that one and renders no grade (graded copies, asked for once when missing); the sound always
   // reads the recordings.
   const grades = edl.spine.segments.map(segment => ({ name: segment.source, grade: gradeIdOf(segment, resolveFile) })).filter(asked => asked.grade);
-  const copies = await previewCopies(remote, pictureNames(edl), fetch, grades);
+  const copies = await previewCopies(remote, pictureNames(edl), fetch, grades, cache);
   askGradedCopies(copies.ungraded.filter(asked => copies.scales.has(asked.name)), edl, remote, resolveFile, cache);
   const pictures = pathResolver(editFile, root, copies.remote);
   const pictured = onCopies(onGraded(edl, copies.graded, segment => gradeIdOf(segment, resolveFile)), copies.scales);
@@ -597,31 +615,37 @@ export async function preparePreview({ editFile, cache, out = null, root, remote
   const copiedAt = Date.now();
   const keyed = segmentKeys(pictured, pictures);
   const keyedAt = Date.now();
+  // A segment file in the cache is whole: renderSpine moves it into place only after its render held a picture and no read was
+  // refused, so being there is the answer, and nothing is probed again. Why (Dec 16 2026): probing three made segments with ffprobe
+  // was 0.98 s of a 3.70 s head move.
   const files = keyed.map(item => join(cache, cacheFileOf(item.key)));
-  const present = files.map(file => existsSync(file));
-  const valid = await probeAll(files.filter((file, at) => present[at]));
   const fps = framesPerSecond(edl.encode);
-  let next = 0, start = 0;
+  let start = 0;
   const state = keyed.map((item, at) => {
     const length = secondsOf(segments[at], fps);
-    const piece = { ...item, file: files[at], reused: present[at] ? valid[next++] : false, start: Math.round(start * 1000) / 1000, seconds: length };
+    const piece = { ...item, file: files[at], reused: existsSync(files[at]), start: Math.round(start * 1000) / 1000, seconds: length };
     start += length;
     return piece;
   });
-  const probedAt = Date.now();
   const seconds = Math.round(start * 1000) / 1000;
   const sound = soundOf(edit, edl, seconds, resolveFile, cache, root);
   const rendered = [];
   const asked = [];
-  const segment = index => {
+  // The pictures a page is waiting on (a slice, a segment it asked for): finish() renders nothing else until they are made, so the
+  // first picture has the whole computer. Why (Dec 16 2026): a 3 s slice asked at once was made while finish() rendered the version's
+  // other segments four at a time, and the first new picture came 20.2 s after the head event instead of about 1 s.
+  const awaited = new Set();
+  const awaitedBy = made => { awaited.add(made); made.catch(() => {}).finally(() => awaited.delete(made)); return made; };
+  const segment = (index, { page = true } = {}) => {
     if (!asked.includes(index)) asked.push(index);
     const item = state[index];
-    return once(item.file, async () => {
+    const made = once(item.file, async () => {
       if (item.reused || existsSync(item.file)) return item.file;
       const took = await renderSpine(pictured, [segments[index]], item.file, root, pictures);
       rendered.push({ id: item.id, key: item.key, bytes: statSync(item.file).size, seconds: took });
       return item.file;
     });
+    return page ? awaitedBy(made) : made;
   };
   // The SLICE_SECONDS of segment `index` from its frame `at`, made now and kept under its own key (a clip that can not be shown in
   // parts has none: sliceOf): {file (a promise), frame (the segment frame it starts at), frames}. Null when there is none, or when the whole
@@ -634,26 +658,30 @@ export async function preparePreview({ editFile, cache, out = null, root, remote
     const part = sliceOf(segments[index], at, sliceFrames, fps);
     if (!part) return null;
     const [{ key }] = segmentKeys({ ...pictured, spine: { ...pictured.spine, segments: [part] } }, pictures);
-    const file = join(cache, cacheFileOf(key));
+    // A slice is only ever played, so it is kept as its fragment, made in the render's one copy (renderSpine `playable`).
+    const file = fragmentOf(join(cache, cacheFileOf(key)));
+    // The whole piece under the position is the one finish() makes first.
+    if (!asked.includes(index)) asked.push(index);
     return {
       frame: Math.round((part.in - segments[index].in) * fps),
       frames: part.frames,
-      file: once(file, async () => {
-        if (!existsSync(file)) await renderSpine(pictured, [part], file, root, pictures);
+      file: awaitedBy(once(file, async () => {
+        if (!existsSync(file)) await renderSpine(pictured, [part], file, root, pictures, { playable: true });
         return file;
-      }),
+      })),
     };
   };
   let finished = null;
   const finish = () => (finished ??= (async () => {
+    await Promise.allSettled([...awaited]);
     const began = Date.now();
-    const order = [...new Set([...asked, ...state.map(item => item.index)])];
-    await segment(order[0]);
-    await inParallel(order.slice(1).map(index => () => segment(index)), SEGMENTS_AT_ONCE);
+    const order = [...new Set([...asked, ...state.map((item, index) => index)])];
+    await segment(order[0], { page: false });
+    await inParallel(order.slice(1).map(index => () => segment(index, { page: false })), SEGMENTS_AT_ONCE);
     const segmentsDone = Date.now();
     const soundMade = sound ? await sound.make() : { made: false };
     const soundDone = Date.now();
-    return joinPreview({ edit, state, sound, soundMade, seconds, out, cache, rendered, timing: { copies: copiedAt - started, keys: keyedAt - copiedAt, probe_cached_segments: probedAt - keyedAt, render_segments: segmentsDone - began, sound: soundDone - segmentsDone }, began: soundDone, started });
+    return joinPreview({ edit, state, sound, soundMade, seconds, out, cache, rendered, timing: { copies: copiedAt - started, keys: keyedAt - copiedAt, render_segments: segmentsDone - began, sound: soundDone - segmentsDone }, began: soundDone, started });
   })());
   return {
     seconds,
