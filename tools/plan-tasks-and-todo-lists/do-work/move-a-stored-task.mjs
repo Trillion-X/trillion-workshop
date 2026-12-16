@@ -1,13 +1,15 @@
 // Move one existing stored task (take, release, hand on, finish, ...) without sending its full evidence through an HTTP input.
 // The action is any action of task-moves.json; absent means take. Move rules, whole-record conditional writes and history
 // remain their existing owners': take-a-task for a take, change-a-task for every other action.
+import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { isAbsolute, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { isDeepStrictEqual } from 'node:util';
+import { isDeepStrictEqual, promisify } from 'node:util';
 
 const TAKE = 'tool:take-a-task';
 const CHANGE = 'tool:change-a-task';
+const FILES = 'tool:your-files';
 const INPUTS = new Set(['computer', 'database', 'as', 'id', 'claim_key', 'action']);
 // The fields the move rows of task-moves.json read from the caller, each bounded: words up to 4000 characters, structures up to 8 KiB.
 const MOVE_WORDS = ['because', 'result', 'summary', 'words', 'taken_at', 'outcome'];
@@ -37,7 +39,7 @@ export function checkedInput(input) {
 const moveFields = request => Object.fromEntries([...MOVE_WORDS, ...MOVE_STRUCTURES].filter(field => request[field] !== undefined).map(field => [field, request[field]]));
 
 /** Dependencies are the actual installed pure move and table transport, injected only by tests. */
-export async function moveStoredTask(input, { runSql, recordsInTables, readFor, runTaskMove, takeATask, changeATask, now }) {
+export async function moveStoredTask(input, { runSql, recordsInTables, readFor, runTaskMove, takeATask, changeATask, callFiles, now }) {
   const request = checkedInput(input);
   const { as, id, claim_key: key } = request;
   const action = request.action ?? 'take';
@@ -45,6 +47,8 @@ export async function moveStoredTask(input, { runSql, recordsInTables, readFor, 
   const TOOL = action === 'take' ? TAKE : CHANGE;
   const resource = recordsInTables(runSql, {
     rest: async (address, method, call, requestKey) => {
+      // The one read a finish makes beyond the task rows: the Files identity its saved acceptance names, read by the Files owner.
+      if (address === '@tools' && method === 'tools:run' && call.tool === FILES && call.call?.name === 'read_file' && callFiles && action === 'finish') return callFiles(call);
       if (address !== '@tools' || method !== 'tools:run' || call.tool !== TOOL || requestKey !== key) {
         throw new Error('This adapter calls only the existing pure take-a-task or change-a-task operation in this process.');
       }
@@ -74,6 +78,14 @@ export async function moveStoredTask(input, { runSql, recordsInTables, readFor, 
   }
   // Registration and heartbeat changes must fence the transfer as well as the original task.
   const guards = [...records];
+  // A finish judges the record its saved acceptance names, which may be a record of any owner (another task, a Files
+  // identity). Its owner reads it here and hands it in beside the task, so the pure rule judges the actual consumer.
+  // It is observed, never written by this move, so it is not a write guard. An absent consumer stays absent and the
+  // rule refuses the finish as unavailable.
+  const target = action === 'finish' ? original.value.acceptance?.target : null;
+  if (target && word(target.type, 200) && word(target.id, 4096) && !seen.has(target.id)) {
+    records.push(...await readFor(resource, { ids: [{ type: target.type, id: target.id }] }));
+  }
   // A move of a task someone else holds names that holder, and a take of a task addressed to others names them, so the
   // history row says who took it, from whom, whom it was addressed to, and when.
   const holder = typeof original.value.taken_by === 'string' && original.value.taken_by !== as ? original.value.taken_by : null;
@@ -126,6 +138,16 @@ async function movedReceipt({ request, action, original, moved, beforeHash, reso
   return receipt;
 }
 
+/** One read of Files by its owner, tool:your-files, asked at this computer's door like any other caller of that tool. The
+ *  answer is the tool's own; a read the door cannot answer is an error, which the reader of the record takes as absent. */
+export async function filesAtTheDoor(call) {
+  const { stdout } = await promisify(execFile)('trillion', ['run-an-engine-operation', 'tools:run', JSON.stringify({ tool: call.tool, call: call.call })],
+    { maxBuffer: 64 * 1024 * 1024, timeout: 120000 });
+  const start = stdout.indexOf('{');
+  if (start < 0) throw new Error('The door answered the Files read with no JSON.');
+  return JSON.parse(stdout.slice(start));
+}
+
 /** The engine supplies source_tree; the caller cannot choose a program, reader or settings path. */
 export async function ownerDependencies(database) {
   const source = process.env.WORKSHOP_SOURCE;
@@ -139,7 +161,7 @@ export async function ownerDependencies(database) {
   const reader = sql.sqlReader();
   if (!reader) throw new Error('The existing SQL owner has no configured local reader on this computer.');
   const ask = sql.keptReader(reader);
-  return { ...transport, takeATask: moves.takeATask, changeATask: moves.changeATask, close: () => ask.close(), runSql: async (statement, params) => {
+  return { ...transport, takeATask: moves.takeATask, changeATask: moves.changeATask, callFiles: filesAtTheDoor, close: () => ask.close(), runSql: async (statement, params) => {
     // sql_here owns private credential access, transaction commit and its normal database checks.
     const answer = await ask({ database, sql: statement, params });
     if (answer.exit_code !== 0 || !Array.isArray(answer.result?.rows)) {

@@ -345,3 +345,76 @@ test('stored adapter rejects invalid long IDs and the pure owner rejects wrong n
     assert.equal(store.history.length, 0);
   }
 });
+
+// A finish judges the record its saved acceptance names, whoever owns it: another task, or a Files identity.
+const FINISH_OUTCOME = 'The acceptance target shows the outcome.';
+const FINISHED_AT = '2026-12-12T10:00:30Z';
+const heldWithAcceptance = target => ({ ...original(), asks: [], status: 'In progress', assignees: [actor], taken_by: actor, taken_at: '2026-12-12T10:00:00.000Z',
+  outcome: FINISH_OUTCOME, acceptance: { outcome: FINISH_OUTCOME, target, rules: [{ id: 'outcome', path: target.type === 'file' ? 'all_plans_match' : 'status',
+    equals: [target.type === 'file' ? true : 'Done'], count_at_most: 1, count_at_least: 1 }] } });
+const finishing = (target, key) => ({ ...request, action: 'finish', claim_key: key, taken_at: '2026-12-12T10:00:00.000Z', result: 'Read the target and it meets the rules.',
+  check: { outcome: FINISH_OUTCOME, target, checked_at: FINISHED_AT, evidence: [{ ref: target.id, observation: 'Read it back now.' }], obligations: [] } });
+const targetTask = { type: 'calendar-task', id: 'record:calendar-task:the-target-step' };
+const taskTargetStore = status => {
+  const store = account({ task: heldWithAcceptance(targetTask) });
+  store.rows.set(targetTask.id, { id: targetTask.id, type: 'calendar-task', value: { title: 'The target step', status } });
+  return store;
+};
+const fileTarget = { type: 'file', id: '1f:' + 'd5'.repeat(32) };
+const fileStore = content => {
+  const store = account({ task: heldWithAcceptance(fileTarget) });
+  const reads = [];
+  store.deps.callFiles = async call => {
+    reads.push(call);
+    if (content === undefined) throw new Error('The door has no such file.');
+    const bytes = Buffer.from(JSON.stringify(content));
+    return { result: { structuredContent: { content: bytes.toString('base64'), bytes_returned: bytes.length, truncated: false } } };
+  };
+  return Object.assign(store, { reads });
+};
+
+test('a task whose acceptance targets another task finishes once that task meets the rules', async () => {
+  const store = taskTargetStore('Done');
+  const result = await moveStoredTask(finishing(targetTask, 'finish-task-target'), store.deps);
+  assert.equal(result.moved, true);
+  assert.equal(store.rows.get(id).value.status, 'Done');
+  assert.equal(store.rows.get(id).value.check.consumer.id, targetTask.id);
+  assert.equal(store.rows.get(targetTask.id).value.status, 'Done', 'the target is only read, never written');
+});
+
+test('a task whose acceptance targets another task is refused while that task does not meet the rules, and nothing is written', async () => {
+  const store = taskTargetStore('In progress');
+  await assert.rejects(moveStoredTask(finishing(targetTask, 'finish-task-target-unmet'), store.deps), /not checked/);
+  assert.equal(store.rows.get(id).value.status, 'In progress');
+  assert.equal(store.written(), 0);
+});
+
+test('a task whose acceptance names a record that is not there stays unfinished', async () => {
+  const store = account({ task: heldWithAcceptance(targetTask) });
+  await assert.rejects(moveStoredTask(finishing(targetTask, 'finish-task-target-absent'), store.deps), /unavailable/);
+  assert.equal(store.written(), 0);
+});
+
+test('a task whose acceptance targets a Files identity finishes once the file meets the rules', async () => {
+  const store = fileStore({ all_plans_match: true });
+  const result = await moveStoredTask(finishing(fileTarget, 'finish-file-target'), store.deps);
+  assert.equal(result.moved, true);
+  assert.equal(store.rows.get(id).value.status, 'Done');
+  assert.equal(store.rows.get(id).value.check.consumer.id, fileTarget.id);
+  assert.equal(store.reads[0].call.arguments.name_or_identity, fileTarget.id);
+});
+
+test('a task whose acceptance targets a Files identity is refused when the file does not meet the rules or cannot be read', async () => {
+  for (const [content, key] of [[{ all_plans_match: false }, 'finish-file-unmet'], [undefined, 'finish-file-unread']]) {
+    const store = fileStore(content);
+    await assert.rejects(moveStoredTask(finishing(fileTarget, key), store.deps), /not checked|unavailable/);
+    assert.equal(store.rows.get(id).value.status, 'In progress');
+    assert.equal(store.written(), 0);
+  }
+});
+
+test('only a finish reads Files: a release of the same task asks the Files owner for nothing', async () => {
+  const store = fileStore({ all_plans_match: true });
+  await moveStoredTask({ ...request, action: 'release', claim_key: 'release-file-target', because: 'Giving it back.', taken_at: '2026-12-12T10:00:00.000Z' }, store.deps);
+  assert.equal(store.reads.length, 0);
+});
