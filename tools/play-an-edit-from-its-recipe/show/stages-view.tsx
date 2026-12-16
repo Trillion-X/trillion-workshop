@@ -158,7 +158,10 @@ export function mount(element:HTMLElement,{surfaceInput:input}:{surfaceInput:Rec
     const panel={
       document:{getElementById:root.getElementById.bind(root),createElement:document.createElement.bind(document),
         get activeElement(){return root.activeElement},set title(value:string){host.setAttribute('aria-label',value)}},
-      window:{localListener,sectionClass:buttonVariants({variant:'plain',size:'sm'}),matchWords:alignRecognizedWords,onLeave:(stop:()=>void)=>{
+      // The page plays a version as it arrives through MediaSource (ManagedMediaSource on Safari); the pane's window
+      // hands it the browser's own, or the page refuses with "This browser cannot play a video as it arrives."
+      window:{MediaSource:globalThis.MediaSource,ManagedMediaSource:(globalThis as {ManagedMediaSource?:typeof MediaSource}).ManagedMediaSource,
+        localListener,sectionClass:buttonVariants({variant:'plain',size:'sm'}),matchWords:alignRecognizedWords,onLeave:(stop:()=>void)=>{
         cleanup(stop);
         window.addEventListener('pagehide',stop,{signal});
         document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()},{signal});
