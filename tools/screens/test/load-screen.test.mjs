@@ -24,8 +24,14 @@ test('one grant controls discovery, direct descriptors and the exact compiled of
     if (path === '/elsewhere/access') return new Response(null, {status:403});
     return Response.json({access_refs:['one','other','foreign','audience:members']});
   });
-  assert.deepEqual(grants,{access_refs:['one']});
+  assert.deepEqual(grants,{access_refs:['one'], refused:[{refs:['other'], words:null}]});
   assert.deepEqual(reads,['/provider/access','/elsewhere/access']);
+  // A signed-in person a source refuses (403) keeps its own plain words for the address that names its screen; a source that
+  // says the person is not signed in (401) or has no such page (404) is no refusal (Dec 16 2026: the proof account on a review link).
+  const refusedBy = status => readOfferedAccess(declared, async path => path === '/elsewhere/access'
+    ? Response.json({error:'This piece is not shared with you.'}, {status}) : Response.json({access_refs:['one']}));
+  assert.deepEqual(await refusedBy(403), {access_refs:['one'], refused:[{refs:['other'], words:'This piece is not shared with you.'}]});
+  for (const status of [401, 404]) assert.deepEqual(await refusedBy(status), {access_refs:['one'], refused:[]});
   await assert.rejects(readOfferedAccess(declared,async () => Response.json({})),/Invalid screen access/);
   const surface = {id:'example', required_access_refs:['one','two'], audience:'members'};
   const row = {id:'tool:example', screen:{kind:'module',surface}};

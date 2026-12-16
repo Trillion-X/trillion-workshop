@@ -45,7 +45,7 @@ import { onKeptAnswerReplaced } from '../../../../ui/show/request/kept-answers.t
 import { liftOpeningCover } from '../../../../ui/show/thread-cover/thread-cover.mjs';
 // The screens every tool offers, read when the page was built (scripts/build-workspace.mjs).
 import screensToolsOffer, { rows as rowsToolsOffer, modules } from 'offered-screen-rows';
-import { readOfferedAccess, setOfferedRows } from '../../../../screens/web/src/workspace/offered-rows';
+import { readOfferedAccess, setOfferedRows, type Refused } from '../../../../screens/web/src/workspace/offered-rows';
 
 type Listed = { tools: { id: string; label?: string; job?: string; screen?: Record<string, unknown> }[]; next?: string | null };
 const listPath = (after: string | null) => `/work/api/door/tools:list?input=${encodeURIComponent(JSON.stringify(after ? { after } : {}))}`;
@@ -85,7 +85,19 @@ const workspace = mountWorkspace(root, offered, { catalogComplete: false, awaiti
 const requests = () => routedRequests(offered, location.pathname, location.search);
 const unavailable = document.createElement('p');
 unavailable.setAttribute('role', 'status');
-unavailable.textContent = 'This screen isn’t available in this workspace.';
+const NOT_AVAILABLE = 'This screen isn’t available in this workspace.';
+const NOT_SHARED = 'This isn’t shared with you.';
+// What the address's screen says when the owner of its access refused this signed-in person (offered-rows.ts `refused`):
+// the owner's own words, at once, instead of a page that draws nothing. Null when the address names no refused screen.
+let refusedHere: string | null = null;
+const refusalAtAddress = (refused: Refused[] = []): string | null => {
+  const refs = new Set(refused.flatMap(one => one.refs));
+  if (!refs.size) return null;
+  const rows = offeredScreens({ access_refs: [...refs] }, tools).filter(row => refs.has(String((row as { required_access_ref?: unknown }).required_access_ref)));
+  const asked = routedRequests(rows, location.pathname, location.search)[0] as { id?: string } | undefined;
+  const ref = rows.find(row => row.id === asked?.id) as { required_access_ref?: string } | undefined;
+  return ref ? refused.find(one => one.refs.includes(ref.required_access_ref!))?.words ?? NOT_SHARED : null;
+};
 keepPersonNotifications();
 
 
@@ -101,7 +113,8 @@ const catalog = createScreenCatalog({
   initial: {},
   read: (path: string) => path === SCREEN_CATALOG_READS.viewer ? readOfferedAccess(rowsToolsOffer)
     : path === SCREEN_CATALOG_READS.pursuits ? readJson(path) : readPage(new URL(path, location.origin).searchParams.get('after')),
-  offer: ({ viewer: current, tools: rows, pursuits }: { viewer: typeof viewer; tools: ScreenRow[]; pursuits: Record<string, unknown>[] }) => {
+  offer: ({ viewer: current, tools: rows, pursuits }: { viewer: typeof viewer & { refused?: Refused[] }; tools: ScreenRow[]; pursuits: Record<string, unknown>[] }) => {
+    refusedHere = refusalAtAddress(current.refused);
     if (viewer.access_refs !== current.access_refs) {
       viewer.access_refs = current.access_refs;
       setOfferedRows(rowsToolsOffer, modules, current.access_refs);
@@ -113,7 +126,8 @@ const catalog = createScreenCatalog({
     offered.splice(0, offered.length, ...rows);
     showRecords({ [surfaces.address_label]: [...offered] });
     workspace.reoffer(offered, { catalogComplete: catalogueComplete });
-    if (state.complete && awaitingAddress && !requests().length) root.prepend(unavailable);
+    const said = awaitingAddress && !requests().length ? refusedHere ?? (state.complete ? NOT_AVAILABLE : null) : null;
+    if (said) { unavailable.textContent = said; root.prepend(unavailable); }
     else unavailable.remove();
     if (state.complete || rows.length) liftCover();
   },
