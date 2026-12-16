@@ -6,7 +6,9 @@
 //   through the views ref_heads and ref_holds; the projected ref's head is the thing's `things` row. Run directly where the code
 //   is: `node do-work/merge.ts < request.json` with TOOL_CALL_COMMAND naming the command that runs a tool (the answer is
 //   printed as JSON); behind the engine for callers without the code, where the run's door on fd 3 carries its SQL calls
-//   (the card's run adds --door, using the existing generic records-door client).
+//   (the card's run adds --door, using the existing generic records-door client). `node do-work/merge.ts --rehearse <
+//   case.json` is the no-side-effect run of a whole scenario (rehearse): its ops run on a throwaway PostgreSQL holding the
+//   owner tables, so a gauntlet case (workflow:draw-a-gauntlets-cases) proves what each op answers without touching an owner.
 //
 // NON-NEGOTIABLE INVARIANTS
 //   1. Every write goes through tool:run-sql-in-my-database as `statements` with `then: commit`: one transaction per operation
@@ -1169,17 +1171,84 @@ export function doorIo(): Io {
     callTool: async (tool, input) => call(tool, input) as Promise<ToolAnswer> };
 }
 
+// ---------------------------------------------------------------- the no-side-effect run of a whole scenario
+
+type Statement = Record<string, Json>;
+type RehearsalScope = { let: Record<string, Json>; answers: Record<string, Json>; copy: number };
+
+/** A rehearsal's statement lists joined in the numeric order of their keys (a drawn gauntlet case arrives merged by key). */
+export function statementsOf(given: Record<string, Json>): Statement[] {
+  return Object.keys(given).filter(key => /^\d+$/.test(key)).sort((a, b) => Number(a) - Number(b))
+    .flatMap(key => (Array.isArray(given[key]) ? given[key] : [given[key]]) as Statement[]);
+}
+
+/**
+ * Runs a whole scenario through runOp on a throwaway PostgreSQL holding the owner tables (test/database.ts, the fixture the
+ * operation tests use, every request through the real tool:run-sql-in-my-database), on a port the system hands out free;
+ * no owner database is reached and the server and its folder are gone before the answer returns. Each statement is
+ * {databases: [names]} (the databases the server holds), {let: {name: value}} (names read in key order), {as, op, ...}
+ * (one ask, its answer kept under answers[as]) or {as, times: n, op, ...} (n copies at once, a race; answers[as] is the
+ * list). Any value may be a formula engine binding, evaluated over {let, answers, copy}. An ask that throws answers
+ * {status: 'threw', threw}; the next statements still run. Answers {answers, refs}: refs is ref_heads of every database.
+ * The answers are runOp's own; what a case must answer is its gauntlet's expect formula, kept beside the case.
+ */
+export async function rehearse(statements: Statement[]): Promise<{ answers: Record<string, Json>; refs: Json[] }> {
+  const databases = [...new Set(statements.flatMap(statement => (statement.databases ?? []) as string[]))];
+  if (databases.length === 0) throw new Error('A rehearsal names its databases first: {"databases": [...]}.');
+  const [{ startThrowaway }, engine, { createServer }] = await Promise.all([
+    import('../test/database.ts'), import('../../formula-engine/built-stored-bytes/formula-engine/formula_engine.js'), import('node:net')]);
+  engine.initSync({ module: readFileSync(new URL('../../formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm', import.meta.url)) });
+  const resolve = (value: Json, scope: RehearsalScope): Json => {
+    if (value !== null && typeof value === 'object' && !Array.isArray(value) && value.$kind === 'binding') {
+      return (engine.evaluate({ binding: value, input: scope }) as { value: Json }).value ?? null;
+    }
+    if (Array.isArray(value)) return value.map(item => resolve(item, scope));
+    if (value !== null && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, resolve(item, scope)]));
+    return value;
+  };
+  const port = await new Promise<number>((done, failed) => {
+    const server = createServer();
+    server.once('error', failed);
+    server.listen(0, '127.0.0.1', () => { const { port: free } = server.address() as { port: number }; server.close(() => done(free)); });
+  });
+  const db = await startThrowaway(databases, { port });
+  const scope: RehearsalScope = { let: {}, answers: {}, copy: 0 };
+  try {
+    for (const statement of statements) {
+      if (statement.databases) continue;
+      if (statement.let) {
+        for (const [name, value] of Object.entries(statement.let as Record<string, Json>)) scope.let[name] = resolve(value, scope);
+        continue;
+      }
+      const { as, times, ...ask } = statement;
+      if (typeof as !== 'string' || typeof ask.op !== 'string') throw new Error(`A statement is databases, let, or an ask with as and op: ${JSON.stringify(statement)}`);
+      const copies = times === undefined ? 1 : Number(resolve(times, scope));
+      const one = (copy: number): Promise<Answer> =>
+        runOp(resolve(ask, { ...scope, copy }) as Ask, db.io).catch((error: Error) => ({ status: 'threw', threw: error.message }) as unknown as Answer);
+      const answers = await Promise.all(Array.from({ length: copies }, (_, copy) => one(copy)));
+      scope.answers[as] = (times === undefined ? answers[0] : answers) as unknown as Json;
+    }
+    const refs = (await Promise.all(databases.map(database => db.plain(database,
+      'select $1::text as database, thing, ref, head, sequence::bigint as sequence from public.ref_heads order by thing, ref', [database]))))
+      .flat() as Json[];
+    return { answers: scope.answers, refs };
+  } finally {
+    await db.stop();
+  }
+}
+
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const chunks: Buffer[] = [];
   for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
   const ask = JSON.parse(Buffer.concat(chunks).toString('utf8'));
   try {
     const argumentsGiven = process.argv.slice(2);
-    const door = argumentsGiven[0] === '--door';
-    if (argumentsGiven.length > 1 || (argumentsGiven.length === 1 && argumentsGiven[0] !== '--door')) {
-      throw new Error('Run with --door for the handed descriptor, or no arguments for the configured local command.');
+    if (argumentsGiven.length > 1 || (argumentsGiven.length === 1 && !['--door', '--rehearse'].includes(argumentsGiven[0]))) {
+      throw new Error('Run with --door for the handed descriptor, --rehearse for a whole scenario on a throwaway database, or no arguments for the configured local command.');
     }
-    process.stdout.write(`${JSON.stringify(await runOp(ask, argumentsGiven.length === 1 ? doorIo() : engineIo()))}\n`);
+    const answer = argumentsGiven[0] === '--rehearse' ? await rehearse(statementsOf(ask))
+      : await runOp(ask, argumentsGiven[0] === '--door' ? doorIo() : engineIo());
+    process.stdout.write(`${JSON.stringify(answer)}\n`);
   } catch (error) {
     process.stdout.write(`${JSON.stringify({ status: 'refused', refused: { why: (error as Error).message } })}\n`);
     process.exitCode = 1;
