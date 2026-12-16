@@ -2,9 +2,8 @@
 //
 // The account door (show/workspace/account-door.ts) carries a computer named in a door address as the tools/call
 // argument `pins` (the engine's CALL_FIELDS), and sends no pin when none is named, as it always did. A refusal keeps the
-// engine's code as `refused.code`, where api.ts's readJson reads it. Built the way account-pass-quiet.test.mjs builds
-// its module: the file is transformed as TypeScript and its two imports are stood in for. A page served at a door
-// (answerAtTheFrontDoor) sends no pass of its own: the front door puts the person's pass on the call.
+// engine's code as `refused.code`, where api.ts's readJson reads it. The file is transformed as TypeScript and its two
+// imports are stood in for. The page sends no pass of its own: the front door puts the person's pass on the call.
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -14,7 +13,7 @@ const source = await readFile(new URL('../show/workspace/account-door.ts', impor
 const door = JSON.parse(await readFile(new URL('../show/workspace/account-door.json', import.meta.url), 'utf8'));
 const stood = source
   .replace(/^import door from .*$/m, `const door = ${JSON.stringify(door)};`)
-  .replace(/^import \{ pass, passRefused \} from .*$/m, 'const pass = async () => "pass-1"; const passRefused = () => {};');
+  .replace(/^import \{ frontDoorHeaders \} from .*$/m, 'const frontDoorHeaders = { "x-account-page": "1" };');
 const { code } = await transform(stood, { loader: 'ts', format: 'esm' });
 const load = () => import(`data:text/javascript;base64,${Buffer.from(`${code}\n// ${Math.random()}`).toString('base64')}`);
 
@@ -55,11 +54,11 @@ test('a door address that is not the door form is no call at all', async () => {
   assert.equal(callOf(`${ORIGIN}/work/api/records?computer=x`, {}), null);
 });
 
-test('answerAtTheDoor puts the pin in the tools/call arguments, and only when one is named', async () => {
-  const { answerAtTheDoor } = await load();
+test('answerAtTheFrontDoor puts the pin in the tools/call arguments, and only when one is named', async () => {
+  const { answerAtTheFrontDoor } = await load();
   const sent = answering({ structuredContent: { grants: [] } });
-  await answerAtTheDoor(`${ORIGIN}/work/api/door/sharing.list?computer=computer-7`, {});
-  await answerAtTheDoor(`${ORIGIN}/work/api/door/sharing.list`, {});
+  await answerAtTheFrontDoor(`${ORIGIN}/work/api/door/sharing.list?computer=computer-7`, {});
+  await answerAtTheFrontDoor(`${ORIGIN}/work/api/door/sharing.list`, {});
   assert.equal(sent[0].url, '/mcp', 'the door route, as the page asks it');
   assert.equal(sent[0].body.method, 'tools/call');
   assert.equal(sent[0].body.params.name, door.tool);
@@ -68,22 +67,15 @@ test('answerAtTheDoor puts the pin in the tools/call arguments, and only when on
 });
 
 test('a refusal keeps the engine code as refused.code beside its words', async () => {
-  const { answerAtTheDoor } = await load();
+  const { answerAtTheFrontDoor } = await load();
   answering({ isError: true, structuredContent: { code: 'current_workspace_rights_refused', cause: 'x' }, content: [{ type: 'text', text: 'refused' }] });
-  const answer = await answerAtTheDoor(`${ORIGIN}/work/api/door/sharing.keep?computer=computer-7`, { method: 'POST', body: '{}' });
+  const answer = await answerAtTheFrontDoor(`${ORIGIN}/work/api/door/sharing.keep?computer=computer-7`, { method: 'POST', body: '{}' });
   assert.equal(answer.status, 400);
   assert.equal(answer.body.refused.code, 'current_workspace_rights_refused');
   assert.equal(answer.body.error, 'refused');
 });
 
-test('the page\'s own sign-in puts its pass on the call', async () => {
-  const { answerAtTheDoor } = await load();
-  const sent = answering({ structuredContent: {} });
-  await answerAtTheDoor(`${ORIGIN}/work/api/door/tools:list`, {});
-  assert.equal(sent[0].headers.authorization, 'Bearer pass-1');
-});
-
-test('a page served at a door sends no pass of its own, with its cookie, and does not ask again on a refusal', async () => {
+test('the page sends no pass of its own, with its cookie, and does not ask again on a refusal', async () => {
   const { answerAtTheFrontDoor } = await load();
   const sent = [];
   globalThis.fetch = async (url, init) => {

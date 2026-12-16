@@ -18,9 +18,9 @@
 import { runWorkshopTool } from '../../../../send-requests-to-an-engine/show/workspace/workshop-tool-api';
 import type { Item, SourceState, Task } from './calendar-screen-core';
 import type { CalendarAccount } from './calendar-controls';
-import { pass } from '../../../../sign-in/show/workspace/account-pass';
+import { signedIn } from '../../../../sign-in/show/workspace/account-pass';
 import owners from './calendar-owners.json';
-import { createTaskQuery, personOfToken, personTasksQuery, taskOfRow } from './calendar-task-rows.mjs';
+import { createTaskQuery, personTasksQuery, taskOfRow } from './calendar-task-rows.mjs';
 import type { TaskOwner, TaskQuery } from './calendar-task-rows.d.mts';
 
 type Account = { id: string; user_id: string | null; toolkit: string | null; alias: string | null; status: string | null };
@@ -96,14 +96,13 @@ async function runTaskSql(query: TaskQuery): Promise<Record<string, unknown>[]> 
   return ran.result?.rows ?? [];
 }
 
-/** The signed-in person's id: the subject of his pass. Null when the pass names none, so nothing is read for him. */
-const signedInPerson = async (): Promise<string | null> => personOfToken(await pass());
+/** The signed-in person's id, from the page's one session read (sign-in account-pass.ts). */
+const signedInPerson = async (): Promise<string> => (await signedIn()).id;
 
-/** The person's open tasks: the rows that name him as an assignee or that he sent, newest first, at most `most_tasks`.
- *  No signed-in id answers the empty list, said as complete. */
+/** The person's open tasks: the rows that name him as an assignee or that he sent, newest first, at most `most_tasks`. */
 export async function readCalendarTasks(): Promise<{ tasks: Task[]; page: { complete: boolean; next_cursor: null }; collections: []; collections_page: { complete: boolean; next_cursor: null } }> {
   const person = await signedInPerson();
-  const rows = person ? await runTaskSql(personTasksQuery(tasksOwner, person)) : [];
+  const rows = await runTaskSql(personTasksQuery(tasksOwner, person));
   return {
     tasks: rows.map(row => taskOfRow(row, tasksOwner) as Task),
     page: { complete: rows.length < tasksOwner.most_tasks, next_cursor: null },
@@ -114,7 +113,6 @@ export async function readCalendarTasks(): Promise<{ tasks: Task[]; page: { comp
 /** A task the person typed: written sent by him and assigned to him, so the list shows it at once. */
 export async function createCalendarTask(input: { title: string; duration_minutes?: number; collection_id?: string | null; smart_list?: string | null }): Promise<{ task: Task }> {
   const person = await signedInPerson();
-  if (!person) throw new Error(tasksOwner.signed_out);
   const id = `record:calendar-task:${crypto.randomUUID()}`;
   const [row] = await runTaskSql(createTaskQuery(tasksOwner, person, input, id, new Date().toISOString()));
   if (!row) throw new Error(tasksOwner.not_kept);

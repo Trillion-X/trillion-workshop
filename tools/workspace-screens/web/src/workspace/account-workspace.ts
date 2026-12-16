@@ -1,32 +1,32 @@
 // src/workspace/account-workspace.ts
 //
 // PURPOSE
-//   The signed-in workspace as files any computer serves (/workspace, scripts/build-workspace.mjs writes its page): it
-//   signs in with the account's sign-in tool (account-pass.ts), answers every read at the account's one door
-//   (account-door.ts), offers one screen per tool of the account's own catalogue (tools:list, through toolSurfaces), and
-//   draws the one composition every whole workspace draws (mount-workspace.ts).
+//   The signed-in workspace a front door serves (examples/standalone-workspace/build.mjs writes its page): it reads the
+//   person's session once (sign-in account-pass.ts `signedIn`), answers every read at the account's one door through the
+//   front door's pass (account-door.ts), offers one screen per tool of the account's own catalogue (tools:list, through
+//   toolSurfaces), and draws the one composition every whole workspace draws (mount-workspace.ts).
 //
 // NON-NEGOTIABLE INVARIANTS
 //   1. Nothing here names a tool: the sidebar is the catalogue's answer, page by page; a tool added to it is a screen
 //      the next time the page reads it.
 //   2. The records the arrangement keeps (its layouts, sidebar, looks, the person's own show rules) are rows of one table
 //      in the person's own database (sql-records.ts, account-records.json), read and written through the SQL tool with
-//      the person's own rights; the saved ones are read once the pass is held, and they fill in place.
+//      the person's own rights; the saved ones are read once the session is read, and they fill in place.
 //   3. The screens tools offer in their part.json `offers` (Find anything, the message box, Look, ...) are read when the
 //      page is built (`offered-screen-rows`, scripts/build-workspace.mjs) and offered before the catalogue's, as the
 //      signed-in page's screens answer offered them.
-//   4. The workspace draws at once from what the build knows; the pass, the saved records and the catalogue fill in as
-//      they arrive (Workspace.reoffer). No door call is sent before the pass is held: the door waits for it.
+//   4. No door call is sent before the session is read; then the saved records and the catalogue fill in as they arrive
+//      (Workspace.reoffer).
 //   5. The authenticated list supplies the current screen declarations, including withdrawals.
 
 import { readJson, setPageDoor } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import './workspace.css';
 import { createScreenCatalog, SCREEN_CATALOG_READS } from './screen-catalog.mjs';
-import { answerAtTheDoor, answerAtTheFrontDoor } from '../../../../send-requests-to-an-engine/show/workspace/account-door';
+import { answerAtTheFrontDoor } from '../../../../send-requests-to-an-engine/show/workspace/account-door';
 import { answerHere } from './account-own-answers';
 import { notificationsAnswers } from './account-notifications';
 import { keepPersonNotifications } from '../../../../notifications/web/src/workspace/person-notifications';
-import { pass, takeCallback } from '../../../../sign-in/show/workspace/account-pass';
+import { signedIn } from '../../../../sign-in/show/workspace/account-pass';
 import { setLiveChangesOffered } from '../../../../records-door/show/store-changes';
 import { setWorkspaceRecordsSource } from '../../../../records-door/show/records-source';
 import { accountRecords } from '../../../../records-door/show/workspace/sql-records';
@@ -50,33 +50,13 @@ import { readOfferedAccess, setOfferedRows } from '../../../../screens/web/src/w
 type Listed = { tools: { id: string; label?: string; job?: string; screen?: Record<string, unknown> }[]; next?: string | null };
 const listPath = (after: string | null) => `/work/api/door/tools:list?input=${encodeURIComponent(JSON.stringify(after ? { after } : {}))}`;
 const listed = (after: string | null) => readJson<Listed>(listPath(after));
-// Hosted pages use the existing front door. A page that signs in independently
-// still uses its own account pass. Do not paint saved data before sign-in.
-const { accountSession, signIn } = document.documentElement.dataset;
-async function requireAccount() {
-  if (!accountSession) return takeCallback().then(() => pass());
-  const response = await fetch(accountSession, { cache: 'no-store', mode: 'same-origin' });
-  if (response.status !== 401 && !response.ok) throw Error('Account unavailable');
-  if (response.ok && (await response.json())?.user?.id) return;
-  if (!signIn) throw Error('Sign in unavailable');
-  const target = new URL(signIn, location.origin);
-  if (target.origin !== location.origin) throw Error('Sign in unavailable');
-  target.searchParams.set('next', location.pathname + location.search + location.hash);
-  location.replace(target);
-  return new Promise<never>(() => {});
-}
-if (accountSession) setLiveChangesOffered(false); // The account gateway exposes no Worker socket.
-const signedIn = requireAccount();
-if (accountSession) await signedIn;
-else signedIn.catch(() => {});
-const answer = accountSession ? answerAtTheFrontDoor : answerAtTheDoor;
+// The page's one session read (account-pass.ts): a person with no session goes to sign in before anything is painted.
+setLiveChangesOffered(false); // The account gateway exposes no Worker socket.
+await signedIn();
 
 const { statement, source } = accountRecords(runWorkshopTool);
 const notifications = notificationsAnswers(statement);
-setPageDoor(async (path, init) => {
-  await signedIn;
-  return answerHere(path, init) ?? await notifications(path, init) ?? answer(path, init);
-});
+setPageDoor(async (path, init) => answerHere(path, init) ?? await notifications(path, init) ?? answerAtTheFrontDoor(path, init));
 setWorkspaceRecordsSource(source);
 
 installScreenRunner(screens, surfaces.address_label);
@@ -118,7 +98,7 @@ const readPage = async (after: string | null) => {
   return { surfaces: catalogueRows(page.tools, screensToolsOffer), next: page.next };
 };
 const catalog = createScreenCatalog({
-  initial: accountSession ? {} : { viewer },
+  initial: {},
   read: (path: string) => path === SCREEN_CATALOG_READS.viewer ? readOfferedAccess(rowsToolsOffer)
     : path === SCREEN_CATALOG_READS.pursuits ? readJson(path) : readPage(new URL(path, location.origin).searchParams.get('after')),
   offer: ({ viewer: current, tools: rows, pursuits }: { viewer: typeof viewer; tools: ScreenRow[]; pursuits: Record<string, unknown>[] }) => {
@@ -153,6 +133,6 @@ let lifted = false;
 const liftCover = () => { if (!lifted) { lifted = true; document.getElementById('loading')?.remove(); void liftOpeningCover(); } };
 setTimeout(liftCover, COVER_MOST_MS);
 
-if (accountSession) void catalog.readViewer();
+void catalog.readViewer();
 void catalog.readPursuits();
 void readCatalogue();

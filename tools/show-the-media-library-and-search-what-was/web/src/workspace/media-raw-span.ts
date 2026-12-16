@@ -10,7 +10,8 @@
 // NON-NEGOTIABLE INVARIANTS
 //   1. The window is DATA (`raw_span.window_bytes`, at most `raw_span.most_bytes`); nothing here names a file or a kind.
 //   2. The body is read as bytes and never decoded. Its length must match what the headers say was asked for, or the span is refused.
-//   3. The fetch and the bearer come from the caller, so the reader is testable with a stand-in.
+//   3. The fetch and the headers that carry the person's pass (the front door's, sign-in account-pass.ts
+//      `frontDoorHeaders`) come from the caller, so the reader is testable with a stand-in.
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 
@@ -20,7 +21,7 @@ export type RawFetch = (path: string, init: RequestInit) => Promise<Response>;
 export type RawSpan = { bytes: Uint8Array<ArrayBuffer>; total: number; offset: number };
 
 /** One raw span of a file, or null when the answer is not a raw body (the caller falls back to the JSON window). */
-export async function readRawSpan(fetcher: RawFetch, bearer: string, identity: string, offset: number, length: number): Promise<RawSpan | null> {
+export async function readRawSpan(fetcher: RawFetch, door: Readonly<Record<string, string>>, identity: string, offset: number, length: number): Promise<RawSpan | null> {
   const asked = Math.min(length, owner.raw_span.most_bytes);
   const body = JSON.stringify({
     jsonrpc: '2.0', id: 1, method: 'tools/call',
@@ -28,7 +29,7 @@ export async function readRawSpan(fetcher: RawFetch, bearer: string, identity: s
   });
   const response = await fetcher(owner.raw_span.route, {
     method: 'POST',
-    headers: { authorization: `Bearer ${bearer}`, 'content-type': 'application/json', accept: 'application/octet-stream' },
+    headers: { ...door, 'content-type': 'application/json', accept: 'application/octet-stream' },
     body,
   });
   if (!response.ok) throw new Error('This recording could not be read.');

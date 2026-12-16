@@ -172,8 +172,6 @@ const doorOf = (path: string) => pageDoor
 async function fetchAnswer(path: string, init: RequestInit): Promise<PageAnswer> {
   const door = doorOf(path);
   if (door) return door(path, init).catch((error: unknown) => {
-    // The sign-in server is busy (account-pass.ts PassBusy): its words and wait go to the screen unchanged.
-    if ((error as { busy?: string } | null)?.busy) throw error;
     // The door gave up on an answer that did not come in its time (account-door.json most_ms): said as slow.
     if ((error as { name?: string } | null)?.name === 'TimeoutError') throw Object.assign(new TypeError(failureWords.slow), { status: 0, unreached: true, slow: true });
     if ((error as { name?: string } | null)?.name === 'AbortError') throw error;
