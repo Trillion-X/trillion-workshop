@@ -64,6 +64,67 @@ test('a broken rule is refused in plain words, never guessed', () => {
   assert.throws(() => new CompiledRule({ units: { identity: { way: 'derive' } } }), RuleError);
   assert.throws(() => new CompiledRule({ units: { a: { way: 'atomic', together: ['a', '**.b'] } } }), RuleError);
   assert.throws(() => new CompiledRule({ units: { 'a..b': 'atomic' } }), RuleError);
+  assert.throws(() => new CompiledRule({ units: { a: { way: 'atomic', derive_when: 'unit_changes' } } }), RuleError);
+  assert.throws(() => new CompiledRule(JSON.parse('{"units":{"a":{"way":"derive","tool":"replay","derive_when":"always"}}}')), RuleError);
+});
+
+test('derive can keep its edit and receipt when branches only change metadata', async () => {
+  const base = { edit: 'edit-1', receipt: 'receipt-1', title: 'first', tags: ['sport'] };
+  const sides = [
+    { ref: 'title', value: { ...base, title: 'updated' } },
+    { ref: 'tags', value: { ...base, tags: ['coaching'] } },
+  ];
+  const edit = { way: 'derive', tool: 'replay', together: ['receipt'] };
+  const rule: Rule = { units: { edit: { ...edit, derive_when: 'unit_changes' } } };
+
+  const unchanged = await mergeContent({ base, sides, rule });
+  assert.deepEqual(unchanged.conflicts, []);
+  assert.deepEqual(unchanged.content, { ...base, title: 'updated', tags: ['coaching'] });
+
+  let calls = 0;
+  const hooks: Hooks = { callTool: () => {
+    calls += 1;
+    return { values: { edit: 'edit-2', receipt: 'receipt-2' } };
+  } };
+  const changed = await mergeContent({ base, sides: [sides[0], { ...sides[1], value: { ...sides[1].value, edit: 'new' } }], rule, hooks });
+  assert.deepEqual(changed.conflicts, []);
+  assert.deepEqual(changed.content, { edit: 'edit-2', receipt: 'receipt-2', title: 'updated', tags: ['coaching'] });
+  assert.equal(calls, 1);
+
+  const defaults = await mergeContent({ base, sides, rule: { units: { edit } }, hooks });
+  assert.deepEqual(defaults.content, changed.content);
+  assert.equal(calls, 2);
+});
+
+test('derive retains the complete base group when its edit is unchanged', async () => {
+  const edit = { way: 'derive', tool: 'replay', derive_when: 'unit_changes' } as const;
+  const rule: Rule = { units: { edit: { ...edit, together: ['receipt'] } } };
+  const base = { edit: 'edit-1', receipt: 'receipt-1', title: 'first' };
+  const sides = [
+    { ref: 'a', value: { ...base, receipt: 'other', title: 'updated' } },
+    { ref: 'b', value: { ...base, title: 'updated' } },
+  ];
+  for (const order of permutations(sides)) {
+    const merged = await mergeContent({ base, sides: order, rule });
+    assert.deepEqual(merged.conflicts, []);
+    assert.deepEqual(merged.content, { ...base, title: 'updated' });
+  }
+
+  const historical = { edit: 'edit-1', title: 'first' };
+  const addedReceipt = await mergeContent({ base: historical, sides: [
+    { ref: 'a', value: { ...historical, receipt: 'other' } },
+    { ref: 'b', value: { ...historical, title: 'updated' } },
+  ], rule });
+  assert.deepEqual(addedReceipt.content, { ...historical, title: 'updated' });
+
+  const first = { id: 'a', edit: 'edit-a', receipt: 'receipt-a', title: 'a' };
+  const second = { id: 'b', edit: 'edit-b', receipt: 'receipt-b', title: 'b' };
+  const items = await mergeContent({ base: { items: [first, second] }, sides: [
+    { ref: 'a', value: { items: [{ ...first, receipt: 'other', title: 'updated a' }, second] } },
+    { ref: 'b', value: { items: [first, { ...second, title: 'updated b' }] } },
+  ], rule: { units: { items: { way: 'sequence', key: 'id' }, 'items[].edit': { ...edit, together: ['items[].receipt'] } } } });
+  assert.deepEqual(items.conflicts, []);
+  assert.deepEqual(items.content, { items: [{ ...first, title: 'updated a' }, { ...second, title: 'updated b' }] });
 });
 
 test('the most specific pattern wins, then the shape default', () => {

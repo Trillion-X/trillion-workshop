@@ -406,17 +406,31 @@ function settleTogether(walk: Walk, merged: { [key: string]: Json }, base: Value
   }
 }
 
-/** Invariant 3, derive: when the merge equals no side, each derived unit is computed by its tool from the merged content. */
+/** Invariant 3, derive: compute from merged content when the merge equals no side. Stateful units may opt in to recomputing only on a change to the unit. */
 async function settleDerived(walk: Walk, merged: { [key: string]: Json }, base: Value, sides: Side[]): Promise<void> {
   const derived = walk.rule.patterns.filter(pattern => pattern.spec.way === 'derive').sort((x, y) => byBytes(x.text, y.text));
   if (derived.length === 0) return;
-  if (sides.some(side => identityOf(side.value) === identityOf(merged))) return;
+  const mergedMatchesSide = sides.some(side => identityOf(side.value) === identityOf(merged));
   for (const pattern of derived) {
+    const group = walk.rule.groups.find(group => group.owner === pattern);
+    const retainBaseGroup = pattern.spec.derive_when === 'unit_changes' && group !== undefined;
+    if (mergedMatchesSide && !retainBaseGroup) continue;
     const together = [...new Set([pattern.text, ...(pattern.spec.together ?? [])])];
     const places = pattern.segs.every(seg => 'lit' in seg) ? [literalPath(pattern.segs, pattern.text)] : placesOf(pattern.segs, merged, walk.rule);
     for (const place of places) {
       const changed = sides.filter(side => identityOf(valueAt(side.value, place)) !== identityOf(valueAt(base, place)))
         .map(side => ({ ref: side.ref, value: valueAt(side.value, place) }));
+      if (pattern.spec.derive_when === 'unit_changes' && changed.length === 0) {
+        if (group) {
+          const prefixLength = commonPrefix(group.members).length;
+          for (const [index, member] of group.members.entries()) {
+            const path = [...place.slice(0, prefixLength), ...literalPath(member.slice(prefixLength), group.texts[index])];
+            putAt(merged, path, structuredClone(valueAt(base, path)));
+          }
+        }
+        continue;
+      }
+      if (mergedMatchesSide) continue;
       if (!walk.hooks.callTool) {
         putAt(merged, place, walk.conflict(place, valueAt(base, place), changed, 'derive', `No tool runner was given to compute this with ${pattern.spec.tool}.`));
         continue;

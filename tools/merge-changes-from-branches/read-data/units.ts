@@ -30,7 +30,7 @@ export type Json = null | boolean | number | string | Json[] | { [key: string]: 
 export type Value = Json | undefined;
 export type Seg = { key: string } | { at: string; by: string };
 export type Path = Seg[];
-export type UnitSpec = { way: string; key?: string; tool?: string; together?: string[]; precedence?: string[] };
+export type UnitSpec = { way: string; key?: string; tool?: string; together?: string[]; precedence?: string[]; derive_when?: 'unit_changes' };
 export type Rule = {
   for_kind?: string;
   units?: Record<string, string | UnitSpec>;
@@ -179,6 +179,9 @@ function normalSpec(text: string, given: string | UnitSpec): UnitSpec {
   }
   if (spec.way === 'derive' && !(typeof spec.tool === 'string' && spec.tool.length > 0)) {
     throw new RuleError(`The rule's unit "${text}" is derived but names no tool to compute it.`);
+  }
+  if ('derive_when' in spec && (spec.way !== 'derive' || spec.derive_when !== 'unit_changes')) {
+    throw new RuleError(`The rule's unit "${text}" can use derive_when: unit_changes only with the derive way.`);
   }
   for (const member of spec.together ?? []) {
     if (parsePattern(member).some(seg => 'any' in seg && seg.any === '**')) {
