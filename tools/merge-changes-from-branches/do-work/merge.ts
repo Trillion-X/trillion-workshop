@@ -1188,7 +1188,7 @@ export function statementsOf(given: Record<string, Json>): Statement[] {
  * no owner database is reached and the server and its folder are gone before the answer returns. Each statement is
  * {databases: [names]} (the databases the server holds), {let: {name: value}} (names read in key order), {as, op, ...}
  * (one ask, its answer kept under answers[as]) or {as, times: n, op, ...} (n copies at once, a race; answers[as] is the
- * list). Any value may be a formula engine binding, evaluated over {let, answers, copy}. An ask that throws answers
+ * list). Any value may be formula text {$formula: text}, evaluated by the formula engine over {let, answers, copy}. An ask that throws answers
  * {status: 'threw', threw}; the next statements still run. Answers {answers, refs}: refs is ref_heads of every database.
  * The answers are runOp's own; what a case must answer is its gauntlet's expect formula, kept beside the case.
  */
@@ -1198,9 +1198,13 @@ export async function rehearse(statements: Statement[]): Promise<{ answers: Reco
   const [{ startThrowaway }, engine, { createServer }] = await Promise.all([
     import('../test/database.ts'), import('../../formula-engine/built-stored-bytes/formula-engine/formula_engine.js'), import('node:net')]);
   engine.initSync({ module: readFileSync(new URL('../../formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm', import.meta.url)) });
+  // A reference is formula text ({$formula: "IF(let.stale, answers.base.version, answers.moved.version)"}), compiled and
+  // evaluated by the formula engine. Never a binding object: the workflow engine takes a {$kind: binding} it finds inside a
+  // value it compares as its own template (Dec 16 2026: run-one-drawn-gauntlet-case's match-case-call edge evaluated a case's
+  // IF and failed "op:core.eq failed: operator failed: op:core.if"), so a case could not carry one as data.
   const resolve = (value: Json, scope: RehearsalScope): Json => {
-    if (value !== null && typeof value === 'object' && !Array.isArray(value) && value.$kind === 'binding') {
-      return (engine.evaluate({ binding: value, input: scope }) as { value: Json }).value ?? null;
+    if (value !== null && typeof value === 'object' && !Array.isArray(value) && typeof value.$formula === 'string' && Object.keys(value).length === 1) {
+      return (engine.evaluate({ text: value.$formula, input: scope }) as { value: Json }).value ?? null;
     }
     if (Array.isArray(value)) return value.map(item => resolve(item, scope));
     if (value !== null && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, resolve(item, scope)]));

@@ -518,7 +518,7 @@ test('a recorded version carries piece_id, continued_from and operations_identit
 
 test('rehearse: a whole scenario on its own throwaway server, a binding naming an earlier answer, and a race of two copies', async () => {
   const { rehearse, statementsOf: listsOf } = await import('../do-work/merge.ts');
-  const named = (path: string[]) => ({ $kind: 'binding', select: { from: 'self', path } });
+  const named = (path: string[]) => ({ $formula: path.join('.') });
   const by = 'ai:rehearsal-tester';
   // The keys order the lists as a drawn gauntlet case arrives (stdin merged by key): 0 before 2 before 10.
   const statements = listsOf({
