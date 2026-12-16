@@ -16,7 +16,6 @@ export type TaskOwner = {
 
 export type TaskQuery = { sql: string; params: unknown[] };
 
-export function personOfToken(token: string | null | undefined): string | null;
 export function personTasksQuery(owner: TaskOwner, person: string): TaskQuery;
 export function createTaskQuery(owner: TaskOwner, person: string, input: { title: string; duration_minutes?: number; collection_id?: string | null; smart_list?: string | null }, id: string, nowIso: string): TaskQuery;
 export function taskOfRow(row: Record<string, unknown>, owner: TaskOwner): Record<string, unknown>;

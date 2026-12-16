@@ -21,7 +21,6 @@
     "default_status": "To do",
     "new_status": "To do",
     "default_minutes": 30,
-    "signed_out": "Sign in to keep a task.",
     "not_kept": "The task could not be kept. Try again.",
     "columns": {
       "id": "id", "title": "title", "description": "description", "priority": "priority", "labels": "labels",

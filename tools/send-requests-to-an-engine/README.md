@@ -50,5 +50,5 @@ package owns each capability you might need.
 | File | Purpose |
 |------|---------|
 | `show/workspace/api.ts` | A page's one way to read and change the person's data. A page that mounted a door (`setPageDoor`) reads through it; a page served at a door (`/pages/tool:<id>/...`) that mounted none reads every door address (`/work/api/door/<method>`) through `answerAtTheFrontDoor`. |
-| `show/workspace/account-door.ts`, `account-door.json` | One door address is one `do_one_thing_in_my_account` call at the page's own `/mcp`. `doorAnswerer(passOf)`: with the page's own sign-in (`ownPass`, account-pass.ts) it sends that pass and asks once more after a refusal; with `null` it sends none, and the front door the page is served at puts the person's pass on the call from their session cookie. |
-| `tests/account-door-pins.test.mjs` | Pins named in a door address, refusal codes, the own pass, and no pass at the front door. |
+| `show/workspace/account-door.ts`, `account-door.json` | One door address is one `do_one_thing_in_my_account` call at the page's own `/mcp`. `answerAtTheFrontDoor` sends no pass: it carries sign-in `account-pass.ts` `frontDoorHeaders`, and the front door the page is served at puts the person's pass on the call from their session cookie. |
+| `tests/account-door-pins.test.mjs` | Pins named in a door address, refusal codes, and no pass of the page's own at the front door. |

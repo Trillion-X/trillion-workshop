@@ -21,13 +21,14 @@ const rawAnswer = (bytes, offset = 0, total = TOTAL) => () => new Response(bytes
 test('a raw answer comes back as its bytes, with the total and the offset it was asked at', async () => {
   const bytes = new Uint8Array([0, 0, 0, 0x20, 0x66, 0x74, 0x79, 0x70]);
   const { fetcher, sent } = standIn(rawAnswer(bytes));
-  const span = await readRawSpan(fetcher, 'pass-1', IDENTITY, 0, 4 * 1024 * 1024);
+  const span = await readRawSpan(fetcher, { 'x-account-page': '1' }, IDENTITY, 0, 4 * 1024 * 1024);
   assert.deepEqual([...span.bytes], [...bytes]);
   assert.equal(span.total, TOTAL);
   assert.equal(span.offset, 0);
   assert.equal(sent[0].path, '/mcp');
   assert.equal(sent[0].init.headers.accept, 'application/octet-stream');
-  assert.equal(sent[0].init.headers.authorization, 'Bearer pass-1');
+  assert.equal(sent[0].init.headers['x-account-page'], '1');
+  assert.equal('authorization' in sent[0].init.headers, false);
   const call = sent[0].body.params.arguments.input.call.arguments;
   assert.deepEqual(call.bytes, { offset: 0, length: 4 * 1024 * 1024 });
   assert.equal(call.raw, true);
@@ -35,26 +36,26 @@ test('a raw answer comes back as its bytes, with the total and the offset it was
 
 test('a window larger than the raw limit is asked for at the limit', async () => {
   const { fetcher, sent } = standIn(rawAnswer(new Uint8Array(1)));
-  await readRawSpan(fetcher, 'p', IDENTITY, 0, 64 * 1024 * 1024);
+  await readRawSpan(fetcher, {}, IDENTITY, 0, 64 * 1024 * 1024);
   assert.equal(sent[0].body.params.arguments.input.call.arguments.bytes.length, 8 * 1024 * 1024);
 });
 
 test('a JSON answer is not raw: null, so the caller reads the JSON window', async () => {
   const { fetcher } = standIn(() => new Response('{"byte_slice":{}}', { status: 200, headers: { 'content-type': 'application/json' } }));
-  assert.equal(await readRawSpan(fetcher, 'p', IDENTITY, 0, 1024), null);
+  assert.equal(await readRawSpan(fetcher, {}, IDENTITY, 0, 1024), null);
 });
 
 test('an answer at another offset than asked is refused', async () => {
   const { fetcher } = standIn(rawAnswer(new Uint8Array(4), 99));
-  await assert.rejects(readRawSpan(fetcher, 'p', IDENTITY, 0, 1024), /changed while it was read/);
+  await assert.rejects(readRawSpan(fetcher, {}, IDENTITY, 0, 1024), /changed while it was read/);
 });
 
 test('a short body before the end of the file is refused', async () => {
   const { fetcher } = standIn(rawAnswer(new Uint8Array(0), 0));
-  await assert.rejects(readRawSpan(fetcher, 'p', IDENTITY, 0, 1024), /could not be read completely/);
+  await assert.rejects(readRawSpan(fetcher, {}, IDENTITY, 0, 1024), /could not be read completely/);
 });
 
 test('a refused request is an error, never an empty span', async () => {
   const { fetcher } = standIn(() => new Response('no', { status: 401 }));
-  await assert.rejects(readRawSpan(fetcher, 'p', IDENTITY, 0, 1024), /could not be read/);
+  await assert.rejects(readRawSpan(fetcher, {}, IDENTITY, 0, 1024), /could not be read/);
 });

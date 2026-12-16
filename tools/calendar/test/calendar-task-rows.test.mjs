@@ -1,5 +1,5 @@
 // The Calendar's task rows against a real PostgreSQL: the signed-in person's rows are found by assignee or sender, AI rows
-// stay out, a typed task is kept assigned and sent by him, and no token with no subject reads anything.
+// stay out, a typed task is kept assigned and sent by him.
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import net from 'node:net';
@@ -9,21 +9,20 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import { runSql } from '../../run-sql-in-my-database/do-work/run-sql.mjs';
-import { createTaskQuery, personOfToken, personTasksQuery, taskOfRow } from '../web/src/workspace/calendar-task-rows.mjs';
+import { createTaskQuery, personTasksQuery, taskOfRow } from '../web/src/workspace/calendar-task-rows.mjs';
 
 const fromTheSqlTool = createRequire(new URL('../../run-sql-in-my-database/package.json', import.meta.url));
 const EmbeddedPostgres = fromTheSqlTool('embedded-postgres').default ?? fromTheSqlTool('embedded-postgres');
 const owners = JSON.parse(readFileSync(new URL('../web/src/workspace/calendar-owners.json', import.meta.url), 'utf8'));
 const owner = owners.tasks;
 
-// A made-up subject for the stand-in pass; no real person's id appears in this file.
+// A made-up person id; no real person's id appears in this file.
 const PERSON = 'made-up-subject-7';
 const OTHER = 'made-up-subject-8';
 
 let server, connection = '';
 const run = async (sql, params) => (await runSql({ connection, input: { sql, params } })).rows;
 const freePort = () => new Promise(resolve => { const probe = net.createServer().listen(0, () => { const { port } = probe.address(); probe.close(() => resolve(port)); }); });
-const jwt = payload => ['e30', Buffer.from(JSON.stringify(payload)).toString('base64url'), 'sig'].join('.');
 
 before(async () => {
   const port = await freePort();
@@ -49,13 +48,6 @@ before(async () => {
     [PERSON, JSON.stringify({ source: { kind: 'composer' } })]);
 });
 after(async () => { await server?.stop(); });
-
-test('a token with a subject names its person; an opaque token or one with no subject names none', () => {
-  assert.equal(personOfToken(jwt({ sub: PERSON, exp: 1 })), PERSON);
-  assert.equal(personOfToken(jwt({ exp: 1 })), null);
-  assert.equal(personOfToken('opaque-token-without-dots'), null);
-  assert.equal(personOfToken(null), null);
-});
 
 test('the person sees the rows he is assigned or sent, not AI rows or other people, not done ones', async () => {
   const query = personTasksQuery(owner, PERSON);

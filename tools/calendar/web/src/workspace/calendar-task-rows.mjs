@@ -15,20 +15,6 @@
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 
-/** The person's id from a bearer token whose payload carries a `sub` (a JWT). An opaque token has none: null. */
-export function personOfToken(token) {
-  const parts = typeof token === 'string' ? token.split('.') : [];
-  if (parts.length !== 3) return null;
-  try {
-    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(parts[1].length / 4) * 4, '=');
-    const bytes = Uint8Array.from(atob(base64), character => character.charCodeAt(0));
-    const subject = JSON.parse(new TextDecoder().decode(bytes)).sub;
-    return typeof subject === 'string' && subject ? subject : null;
-  } catch {
-    return null;
-  }
-}
-
 /** The SELECT for one person's open tasks, newest first, limited. `assignees` is a JSON array of record ids. */
 export function personTasksQuery(owner, person) {
   const c = owner.columns;

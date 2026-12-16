@@ -16,7 +16,7 @@
 
 import owner from './media-library-owner.json' with { type: 'json' };
 import { filesRead } from './media-door';
-import { pass } from '../../../../sign-in/show/workspace/account-pass';
+import { frontDoorHeaders } from '../../../../sign-in/show/workspace/account-pass';
 import { readRawSpan } from './media-raw-span';
 
 type Span = { byte_length: number; bytes_returned: number; content: string };
@@ -35,7 +35,7 @@ const bytesOf = (base64: string) => Uint8Array.from(atob(base64), character => c
 // One window of a recording from `offset`: the raw body when raw_spans is on and the answer is raw, else the JSON window.
 async function windowOf(identity: string, offset: number): Promise<{ bytes: Uint8Array<ArrayBuffer>; total: number }> {
   if (owner.raw_spans) {
-    const raw = await readRawSpan(fetch, await pass(), identity, offset, owner.raw_span.window_bytes);
+    const raw = await readRawSpan(fetch, frontDoorHeaders, identity, offset, owner.raw_span.window_bytes);
     if (raw) return { bytes: raw.bytes, total: raw.total };
   }
   const span = await filesRead<Span>('read_file_span', { name_or_identity: identity, offset, length: owner.span_bytes });

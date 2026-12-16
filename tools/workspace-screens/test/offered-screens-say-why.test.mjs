@@ -7,7 +7,6 @@ import { readFileSync } from 'node:fs';
 const source = name => readFileSync(new URL(`../../${name}`, import.meta.url), 'utf8');
 const toolScreen = source('screens/web/src/workspace/tool-screen.tsx');
 const partsScreen = source('screens/web/src/workspace/parts-screen.tsx');
-const failure = source('say-why-a-call-failed/show/workspace/failure.ts');
 const words = JSON.parse(source('say-why-a-call-failed/show/workspace/failure-words.json'));
 
 test('an offered row opens through showOffered, and a throw while it opens is said with Try again', () => {
@@ -33,10 +32,9 @@ test('a conditions engine that did not load is said with its reason and Try agai
   assert.ok(partsScreen.includes("if (typeof state === 'object') return <ScreenState state={failedState(state.failed, () => setState('idle'), title)} />;"));
 });
 
-test('a refused read keeps its error in the failed state, so the reason (busy words included) reaches the person', () => {
+test('a refused read keeps its error in the failed state, so the reason reaches the person', () => {
   assert.ok(partsScreen.includes('const failed = (error: unknown) => store.fail({ error });'));
   assert.ok(partsScreen.includes('<ScreenState state={failedState(failure.error, host.retry, title)} />'));
-  assert.ok(failure.includes('if (busy) return busy;'), 'reasonOf no longer gives the sign-in server busy words first');
 });
 
 test('the words of a screen that cannot be shown are data, with the screen name in them', () => {
