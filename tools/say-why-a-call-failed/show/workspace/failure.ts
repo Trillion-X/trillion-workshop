@@ -4,7 +4,10 @@
 //   What a refused read means in this app, handed to the shared screen-state part (tools/ui/show/screen-state) by
 //   every screen. A feature the person's plan does not include (`PlanNeeded`, api.ts) is the plan state: a short title
 //   naming what a paid plan unlocks, read from that feature's row in src/plan-comparison.json, and one button that
-//   opens Plan. Any other refusal is the failed state with the screen's title and the reason in plain words:
+//   opens Plan. A refusal whose code says nothing of the person's is reachable yet (failure-words.json
+//   `nothing_reachable_codes`: no computer connected and nothing shared to them) is the empty state `asks.nothing_reachable`
+//   with their AI offered, since an account that holds nothing sees an empty screen, never a failure (Brian, Dec 16 2026).
+//   Any other refusal is the failed state with the screen's title and the reason in plain words:
 //   it tries again by itself first (a refusal that cannot change by asking again does not), then offers Try again and
 //   Ask your AI, which opens the AI the person chose (src/ask-your-ai.mjs, the shared OpenChoice) with words saying
 //   what failed, on which page, and what Trillion answered, so their AI can help.
@@ -72,6 +75,13 @@ export function askFor(name: keyof typeof words.asks): AskYourAi {
   return askYourAi(ask.prompt);
 }
 
+/** Whether a refusal is the engine's final word that nothing of the signed-in person's is reachable yet
+ *  (failure-words.json `nothing_reachable_codes`, matched on the refusal's `refused.code`). */
+export const nothingReachable = (error: unknown): boolean => {
+  const code = (error as { refused?: { code?: unknown } } | null)?.refused?.code;
+  return typeof code === 'string' && words.nothing_reachable_codes.includes(code);
+};
+
 /** The plan state for a plan refusal. */
 export function planState(error: PlanNeeded): EmptyScreenState {
   return {
@@ -87,6 +97,9 @@ export function failedState(error: unknown, retry: () => void, title: string, el
   if (error instanceof PlanNeeded) return planState(error);
   // A read the host says is not for this person: the host's own words, no retry and no plan button.
   if (error instanceof NotForPersonError) return { status: 'empty', icon: 'Lock', title: error.not_for_person.title, ...(error.not_for_person.description ? { description: error.not_for_person.description } : {}) };
+  // A read refused because nothing of the person's is reachable yet is that screen's empty state, with their AI offered
+  // to connect something: a final fact about the account, never "could not load" and never tried again by itself.
+  if (nothingReachable(error)) return { status: 'empty', icon: words.asks.nothing_reachable.icon, title: words.asks.nothing_reachable.title, ask: askFor('nothing_reachable') };
   return {
     status: 'failed', title, description: reasonOf(error),
     retry: { label: words.retry, run: retry },
