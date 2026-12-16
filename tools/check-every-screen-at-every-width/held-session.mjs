@@ -15,6 +15,7 @@
 //   readHeldSessions({ fd? }) -> Map(origin -> [cookie])   (cookie: { name, value, domain?, path?, secure?, httpOnly?, expires? })
 //   sessionFor(sessions, url) -> [cookie]
 //   heldSessionExpiries({}, host) -> { renew, origins: [{ origin, expires_at, days_left, cookies: [{ name, expires_at }] }] }   (times only; the refresh workflow reads it)
+//   originsOf(account) -> [origin]   (the account's sign-in origin, then each origin that answers its sessions from the same sign-in)
 import { createReadStream, readFileSync } from 'node:fs';
 
 export const HELD = Object.freeze({ descriptor: 4, limit: 65536 });
@@ -23,6 +24,11 @@ const ACCOUNTS = JSON.parse(readFileSync(new URL('./proof-accounts.json', import
 function refuse(code, message) {
   return Object.assign(new Error(message), { code });
 }
+
+// Every origin a proof account holds a session for: the one it signs in at, then each origin proof-accounts.json says answers
+// its sessions from that same sign-in (a site served through the same sign-in authority, such as a workspace address in front of
+// the gateway). One account, one code, one session; the session is checked at each origin before it is kept for it.
+export const originsOf = account => [account.origin, ...(account.same_sign_in_at ?? [])];
 
 // A held value a row mounts on a descriptor, read whole (the engine writes the mount once and closes it); null when nothing is
 // mounted there or it is longer than limit. Never printed.
@@ -69,8 +75,8 @@ export function sessionFor(sessions, url) {
 // short cache cookies the server issues again on every visit (better-auth.session_data lasts 5 minutes), so the latest end is the
 // session's. A cookie with no expires, or -1, ends with the browser and counts as no end. Answers each cookie's name and end, and
 // never a value, so the refresh workflow can mint the session again in time.
-// renew is true when a proof account of proof-accounts.json has no session or one that ends within renew_when_days_left: the
-// refresh workflow mints again only then.
+// renew is true when any origin of a proof account of proof-accounts.json has no session or one that ends within
+// renew_when_days_left: the refresh workflow mints again only then.
 export async function heldSessionExpiries(input = {}, host, { readHeld = readHeldSessions, now = Date.now(), accounts = ACCOUNTS } = {}) {
   const sessions = await readHeld();
   const origins = [...sessions].map(([origin, cookies]) => {
@@ -85,5 +91,5 @@ export async function heldSessionExpiries(input = {}, host, { readHeld = readHel
     const held = origins.find(one => one.origin === origin);
     return !held || (held.days_left !== null && held.days_left < accounts.renew_when_days_left);
   };
-  return { renew: accounts.accounts.some(account => soon(account.origin)), origins };
+  return { renew: accounts.accounts.some(account => originsOf(account).some(soon)), origins };
 }
