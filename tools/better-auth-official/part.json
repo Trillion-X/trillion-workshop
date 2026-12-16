@@ -23,6 +23,7 @@
           "id": "trillion.account",
           "surface_id": "trillion.account",
           "kind": "placeable-surface",
+          "everyday": true,
           "sidebar_settings": {
             "remove_from_list": false,
             "move_between_lists": false
