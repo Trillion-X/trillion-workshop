@@ -1547,6 +1547,7 @@
                 "resume",
                 "edit",
                 "plan",
+                "reopen",
                 "remove"
               ],
               "description": "The move, one of the rules' actions"
