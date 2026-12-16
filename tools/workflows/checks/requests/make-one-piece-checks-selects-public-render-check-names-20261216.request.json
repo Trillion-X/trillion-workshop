@@ -1,0 +1,21 @@
+{
+  "database": "trillion_x_pursuits_for_who_runs_it",
+  "by": "ai:ca36ca93-9964-4598-8a36-c6704b72dca9/agent-a8e7e23d61c4fbcee",
+  "task_id": "record:calendar-task:plan-one-piece-one-history:finding-required-checks-with-no-measurer",
+  "taken_at": "2026-12-16T14:32:28.677Z",
+  "claim_key": "close-one-piece-checks-take-20261216-1:take:record:calendar-task:plan-one-piece-one-history:finding-required-checks-with-no-measurer",
+  "correction_name": "make-one-piece-checks-selects-public-render-check-names",
+  "rule_sha256": "dff10f02da086650fce70db9266f0646fc87a5e1891088e2bdb29d81e5f7d7f8",
+  "step_hashes": [
+    {
+      "step": "checks",
+      "original": "8ea2d7536495658cf1ec865c13a5150318c4c24eb842ac946e2526ca0c0f4f02",
+      "corrected": "0c46e44c9cbfb893872ffffd00fc9d832299569ceb7aa59a62ed207ca2a83fed"
+    },
+    {
+      "step": "checks#again",
+      "original": "a35102b04f75dec19b932a054261bc052dd9c6b1e23a912652efab0dd5deea39",
+      "corrected": "3adf184c565640db6742e13dbb6fc56ffdc9e11081dca087f7200a4596d185eb"
+    }
+  ]
+}
