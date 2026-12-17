@@ -689,7 +689,7 @@ export async function previewOfVersion({ database, piece, ref, cache, filesCalle
     // the caption layer's own recipe, as the version holds it (caption-request.json), is read before any path on disk
     let versionRequest = null;
     if (state.recipe.caption) { try { versionRequest = JSON.parse((await state.recipe.caption.read()).toString('utf8')); } catch { versionRequest = null; } }
-    Object.assign(parts, overlayOfEdit(state.recipe.edit, `${state.preview}.overlay-spec.json`, undefined, versionRequest, parts.geometry ? JSON.parse(readFileSync(parts.geometry, 'utf8')) : null));
+    Object.assign(parts, overlayOfEdit(state.recipe.edit, `${state.preview}.overlay-spec.json`, undefined, versionRequest, parts.geometry ? JSON.parse(readFileSync(parts.geometry, 'utf8')) : null, state.recipe.resolveFile));
     // For a checks run (checksOut, its own folder): the picture the checks measure is the flat with every layer the page lays over it burned
     // in (version-parts.mjs compositeOfVersion), made once there under its recipe's identity; the flat in the shared cache is named beside it.
     let measured = { preview: state.preview, identity, bytes: bytes.length };
