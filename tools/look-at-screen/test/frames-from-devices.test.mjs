@@ -21,7 +21,7 @@ test('every camera row on this Mac opens through the app\'s camera relay, and ev
     assert.match(row.args[0], /^\{tools\}\/run-on-a-persons-computer\/camera-through-the-app\.mjs$/, row.kind);
     assert.equal(row.stream.args[0], row.args[0], row.kind);
   }
-  for (const row of senses.filter(one => one.stream)) assert.ok(row.stream.args.some(arg => arg.includes('{fps}')) && (row.stream.args.at(-1) === '-' || row.stream.program === 'node'), row.kind);
+  for (const row of senses.filter(one => one.stream && one.sense !== 'sound')) assert.ok(row.stream.args.some(arg => arg.includes('{fps}')) && (row.stream.args.at(-1) === '-' || row.stream.program === 'node'), row.kind);
 });
 
 test('a recording row streams and a still row is read per frame; each frame handed on is masked, the secret line painted', { skip: process.platform !== 'darwin' || !has || !ffmpeg }, () => {

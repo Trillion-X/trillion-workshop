@@ -19,6 +19,7 @@
    "at": "/opt/run-tools-in-my-signed-in-browser"
   }
  ],
+ "tool:act-on-a-deliberate-gesture-while-looking": [],
  "tool:add-a-customer": [
   {
    "package": "customer-follow-up",
@@ -41642,6 +41643,7 @@
    "at": "/opt/node_modules/@noble/hashes"
   }
  ],
+ "tool:name-what-each-device-sees-live": [],
  "tool:name-what-holds-a-drive": [
   {
    "package": "connected-drives",
@@ -72505,6 +72507,7 @@
    "at": "/opt/run-sql-in-my-database"
   }
  ],
+ "tool:steer-a-live-stream-by-voice-or-head": [],
  "tool:step-a-hostname-cut-over-through-the-engine": [
   {
    "package": "move-the-public-door",
