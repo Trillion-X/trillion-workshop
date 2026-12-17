@@ -1,0 +1,294 @@
+{
+  "version": 1,
+  "recipe": "workflow:answer-a-question-before-it-reaches-the-person",
+  "source_key": "question_action_may_be_a_command",
+  "why": "Run 1797529802-30981805604000 (Dec 17 2026, about 11:50 to 11:58 AM CST) asked the person to run a shell script by its absolute path. Its judge, voice and copy review passed, but its action is a command, not a page, so it named no link_pattern; build-action read no deep_link_patterns row, check-link answered verified false and the run ended at ended-no-verified-link without sending. The input now takes command {text, where_to_run}. When check-link is not verified, check-the-command runs: an ask with a link pattern, or with no command, still ends at ended-no-verified-link; a command is refused (ended-command-refused, never echoing it) unless it is one line, names an absolute path, every path it names is absolute and exists, and no pattern of the one secret list (tools/read-what-is-on-screen/read-data/rules.json secret_patterns in the run's Workshop tree) matches it. compose-text then joins the judged words and the command, verbatim in a code span, where it joined the link.",
+  "steps": [
+    {
+      "step": "check-the-command",
+      "added_step": {
+        "id": "check-the-command",
+        "kind": "ask",
+        "config": {
+          "name": "/usr/bin/python3",
+          "input": {
+            "argv": [
+              "-I",
+              "-c",
+              "\nimport json, os, re, shlex, socket, sys\n# An ask whose action is a command to run, not a page to open: input.command {text, where_to_run}. It stands in for the deep\n# link only when the ask names no link pattern; an ask with a link pattern still needs its link verified. The command is\n# refused unless it is one line, names at least one absolute path, every path it names is absolute and exists on this\n# computer, and no secret pattern matches it. The secret patterns are the one list in the run's own Workshop tree\n# (tools/read-what-is-on-screen/read-data/rules.json secret_patterns). A refused command is never repeated in the answer.\ntry:\n    command = json.loads(sys.argv[1] or \"{}\")\nexcept ValueError:\n    command = {}\nlink_pattern = sys.argv[2] if len(sys.argv) > 2 else \"\"\ncommand = command if isinstance(command, dict) else {}\ntext, where = command.get(\"text\"), command.get(\"where_to_run\")\nanswer = {\"route\": \"no-link\", \"verified\": False, \"checked_on\": socket.gethostname()}\nif link_pattern or text is None:\n    answer[\"says\"] = \"the ask names a link pattern, or no command, so it needs a verified deep link\"\n    print(json.dumps(answer))\n    sys.exit(0)\nrefused = []\nif not isinstance(text, str) or not text.strip():\n    refused.append(\"the command is empty\")\n    text = \"\"\nif \"\\n\" in text or \"\\r\" in text:\n    refused.append(\"the command is more than one line\")\nif not isinstance(where, str) or not where.strip() or \"\\n\" in where:\n    refused.append(\"the command does not say, in one line, where to run it (where_to_run)\")\nplace = os.environ.get(\"WF_WORKSHOP_PLACE\", \"\")\nrules = os.path.join(place, \"tools\", \"read-what-is-on-screen\", \"read-data\", \"rules.json\")\ntry:\n    patterns = json.load(open(rules))[\"secret_patterns\"]\nexcept (OSError, ValueError, KeyError):\n    patterns = None\n    refused.append(f\"the secret patterns could not be read from {rules}, so the command was not checked for secrets\")\nif patterns is not None and any(re.search(pattern, text) for pattern in patterns):\n    refused.append(\"the command carries something a secret pattern matches\")\ntry:\n    words = shlex.split(text) if not refused else []\nexcept ValueError as error:\n    words = []\n    refused.append(f\"the command does not split into words ({error})\")\nif not refused:\n    absolute = [word for word in words if word.startswith(\"/\")]\n    relative = [word for word in words if \"/\" in word and not word.startswith(\"/\") and \"://\" not in word]\n    missing = [word for word in absolute if not os.path.exists(word)]\n    if relative:\n        refused.append(\"the command names a path that is not absolute: \" + \", \".join(relative))\n    if not absolute:\n        refused.append(\"the command names no absolute path\")\n    if missing:\n        refused.append(f\"the command names a path that does not exist on {answer['checked_on']}: \" + \", \".join(missing))\nanswer.update(route=\"refused\" if refused else \"command\", verified=not refused, secret_patterns=rules)\nif refused:\n    answer[\"refused_because\"] = refused\nelse:\n    fence = \"`\" * (max((len(run) for run in re.findall(r\"`+\", text)), default=0) + 1)\n    pad = \" \" if text.startswith(\"`\") or text.endswith(\"`\") else \"\"\n    answer[\"action_text\"] = f\"Run this on {where.strip()}:\\n{fence}{pad}{text}{pad}{fence}\"\nprint(json.dumps(answer))\n",
+              {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "command"
+                },
+                "transform": [
+                  {
+                    "op": "op:core.if_null",
+                    "args": {
+                      "fallback": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "literal",
+                          "value": {}
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "op": "op:core.stringify",
+                    "args": {
+                      "format": "json"
+                    }
+                  }
+                ]
+              },
+              {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "link_pattern"
+                },
+                "transform": [
+                  {
+                    "op": "op:core.if_null",
+                    "args": {
+                      "fallback": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "literal",
+                          "value": ""
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "context": {
+            "step_id": "check-the-command",
+            "title": "Check a command the ask carries instead of a deep link: one line, absolute paths that exist, no secret"
+          }
+        }
+      },
+      "corrected_step_sha256": "6829268744c2e3e5a3700ab6683f5339c509daa2ef9702bcbca7c4182586aba9"
+    },
+    {
+      "step": "ended-command-refused",
+      "added_step": {
+        "id": "ended-command-refused",
+        "kind": "return",
+        "config": {
+          "value": {
+            "sent": false,
+            "reason": "the command this ask carries was refused; the send did not run",
+            "refused_because": {
+              "$kind": "binding",
+              "select": {
+                "key": "check-the-command",
+                "from": "steps",
+                "path": "output.refused_because"
+              },
+              "omit_if_missing": true
+            }
+          }
+        }
+      },
+      "corrected_step_sha256": "a87a72169c5ce04c1b8053dfcaa75261fdab683f1d796a1a510874dd1480dafb"
+    },
+    {
+      "step": "compose-text",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "params",
+            "1"
+          ],
+          "value_before": {
+            "$kind": "binding",
+            "select": {
+              "key": "build-action",
+              "from": "steps",
+              "path": "output.rows.0.url"
+            }
+          },
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "literal",
+              "value": null
+            },
+            "transform": [
+              {
+                "op": "op:core.coalesce",
+                "args": {
+                  "values": [
+                    {
+                      "$kind": "binding",
+                      "select": {
+                        "key": "build-action",
+                        "from": "steps",
+                        "path": "output.rows.0.url"
+                      },
+                      "omit_if_missing": true
+                    },
+                    {
+                      "$kind": "binding",
+                      "select": {
+                        "key": "check-the-command",
+                        "from": "steps",
+                        "path": "output.action_text"
+                      },
+                      "omit_if_missing": true
+                    }
+                  ]
+                }
+              }
+            ],
+            "resolve_nested_bindings": true
+          }
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "title"
+          ],
+          "value_before": "Join the words and the deep link",
+          "value_after": "Join the words and the deep link, or the checked command"
+        }
+      ],
+      "original_step_sha256": "6577c2c89e3cfeea19593ed4e3c068984119f7e46fb03c78990e19e7ab1561be",
+      "corrected_step_sha256": "b11785f265016fad1aa9aeecdf6b3bb22188b77e6a75d30ab1a36b25bb11a34a"
+    },
+    {
+      "step": "check-link",
+      "edges_changed": [
+        {
+          "before": {
+            "to": "ended-no-verified-link",
+            "from": "check-link",
+            "kind": "on_result",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.rows.0.verified"
+              },
+              "transform": [
+                {
+                  "op": "op:core.equals",
+                  "args": {
+                    "value": true
+                  }
+                },
+                {
+                  "op": "op:core.not"
+                }
+              ]
+            }
+          },
+          "after": {
+            "to": "check-the-command",
+            "from": "check-link",
+            "kind": "on_result",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.rows.0.verified"
+              },
+              "transform": [
+                {
+                  "op": "op:core.equals",
+                  "args": {
+                    "value": true
+                  }
+                },
+                {
+                  "op": "op:core.not"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "after": {
+            "from": "check-the-command",
+            "kind": "on_result",
+            "to": "compose-text",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.route"
+              },
+              "transform": [
+                {
+                  "op": "op:core.equals",
+                  "args": {
+                    "value": "command"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "after": {
+            "from": "check-the-command",
+            "kind": "on_result",
+            "to": "ended-command-refused",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.route"
+              },
+              "transform": [
+                {
+                  "op": "op:core.equals",
+                  "args": {
+                    "value": "refused"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "after": {
+            "from": "check-the-command",
+            "kind": "on_result",
+            "to": "ended-no-verified-link",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.route"
+              },
+              "transform": [
+                {
+                  "op": "op:core.equals",
+                  "args": {
+                    "value": "no-link"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "after": {
+            "from": "check-the-command",
+            "kind": "on_failure",
+            "to": "ended-command-refused"
+          }
+        }
+      ]
+    }
+  ]
+}

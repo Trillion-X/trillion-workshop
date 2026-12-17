@@ -768,3 +768,14 @@ for that one run, App Store Connect, the listing's TestFlight groups) and answer
 number, build id and TestFlight readback from the script's `build.json`; `uploaded` goes to the new return `released-to-testflight`.
 The Mac programs, edges and checks are the original's. Applied by
 `do-work/correct-checks-read-bindings.mjs --correction release-takes-an-ios-platform --database D --by ACTOR`.
+
+`question-action-may-be-a-command.json` (Dec 17 2026): run 1797529802-30981805604000 of
+`workflow:answer-a-question-before-it-reaches-the-person` asked the person to run a shell script; its judge, voice and copy review
+passed, but its action was a command, not a page, so it named no `link_pattern`, `check-link` answered not verified and the run
+ended at `ended-no-verified-link` without sending. The input now takes `command` (`text`, `where_to_run`). When `check-link` is
+not verified, `check-the-command` runs: an ask with a link pattern, or with no command, still ends at `ended-no-verified-link`; a
+command is refused at `ended-command-refused` (never echoed) unless it is one line, names an absolute path, every path it names is
+absolute and exists on the computer that checks it, and no pattern of the one secret list
+(`tools/read-what-is-on-screen/read-data/rules.json` `secret_patterns`, read from the run's own Workshop tree, `WF_WORKSHOP_PLACE`)
+matches it. `compose-text` joins the judged words and the command, verbatim in a code span, where it joined the link. Applied by
+`do-work/correct-checks-read-bindings.mjs --correction question-action-may-be-a-command --database D --by ACTOR`.
