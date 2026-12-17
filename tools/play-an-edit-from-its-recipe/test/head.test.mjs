@@ -892,7 +892,7 @@ test('where a version is in its making: each required check by its newest verdic
   assert.equal(checkState({ passed: null }), 'not-reached');
   assert.equal(checkState({ passed: false, status: 'not-run' }), 'not-run');
   assert.equal(checkState({ passed: false, status: 'failed' }), 'failed');
-  assert.equal(runIdOf('/Users/x/.trillion/otfh/runs/1795574956-47809501412000-workflow_publish-swing-clips'), '1795574956-47809501412000-workflow_publish-swing-clips');
+  assert.equal(runIdOf('/state/wf/runs/1795574956-47809501412000-workflow_publish-swing-clips'), '1795574956-47809501412000-workflow_publish-swing-clips');
   assert.equal(runIdOf('not a run'), null);
   assert.equal(timeOfUuid7('msg_01a2623f-9e29-72c0-9562-0dda16f9b10e'), new Date(parseInt('01a2623f9e29', 16)).toISOString());
   assert.equal(timeOfUuid7('msg_01a2623f-9e29-42c0-9562-0dda16f9b10e'), null, 'only a UUIDv7 carries its time');

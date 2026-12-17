@@ -14,7 +14,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 export const EXPORT_WORKFLOW = 'workflow:accept-a-version-and-render-its-final';
-const WF = process.env.WF_PROGRAM ?? join(homedir(), '.trillion', 'otfh', 'bin', 'wf');
+const WF = process.env.WF_PROGRAM ?? join(homedir(), '.local', 'bin', 'wf');
 const RUN_ID = /runs\/([0-9]+-[0-9]+-[A-Za-z0-9_.-]+)\s*$/m;
 const VERSION_ID = /^1f:[0-9a-f]{64}$/;
 const SHARE_STEP = 'share';
