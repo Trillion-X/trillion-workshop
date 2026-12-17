@@ -15,6 +15,8 @@
 #   engine's `delivery_contract` (Ming Tiny) the text may hold its sound tags ([Laughter], [Sigh], ...) and `delivery`
 #   one control (ming_delivery); the text is said `sentences_per_call` sentences a call, joined by `pause_seconds`.
 #       -> { out, seconds, sample_rate, took_seconds, first_sound_seconds, peak, delivery? }
+#   { "ends": { recording, text, hear_model, floor_db, window_seconds, fade_seconds, language? } }
+#       -> { cut, at_seconds?, was_seconds?, why?, heard, took_seconds }   the recording cut in place (invariant 6)
 #   { "reference": { recording, out, hear_model, window, fade_seconds } }
 #       -> { out, text, start, end, seconds }
 #
@@ -45,6 +47,15 @@
 #      Freefall voice server, would otherwise hold the lock as long as that program runs and every other speech program
 #      would wait on it (Dec 17 2026 7:30-7:44 AM CST: the voice server's warm Kokoro program held it and a coaching
 #      run's Ming lines waited 12 minutes at 0% CPU).
+#   6. What is said ends with the text's last word. A voice can go on after the words it was given (Dec 17 2026: the
+#      clive-ming voice said the reply "ready" and was heard as "Ready and now."), so an `ends` request hears the made
+#      sound once with `hear_model` (mlx-whisper word timings), finds the text's words in order among the heard words
+#      (ending_of), and cuts the recording in place where the one that is its last word falls under `floor_db` (a heard
+#      word's end runs early), never past the next heard word, with a `fade_seconds` fade. A text whose last word is not
+#      heard is kept whole and the answer says why; nothing is cut on a guess. An `ends` request is answered by a program
+#      of its own (read-data/speak.mjs hearEnd), never the one holding a speech model: mlx-whisper run in the process
+#      that had just said a line with Ming-3.0-TTS Tiny ended it with a segmentation fault (Dec 17 2026 10:45 AM CST),
+#      while the same hearing in a program of its own answered in 70-90 ms once warm (whisper-small-mlx, load 40).
 #
 # AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import fcntl
@@ -242,6 +253,69 @@ def say(request):
             'peak': round(float(np.abs(audio).max()), 3)}
 
 
+def plain_words(text):
+    """The words of a text as a hearing compares them: lowercase letters and digits, apostrophes kept."""
+    return [word for word in (re.sub(r"[^\w']", '', piece.lower()) for piece in str(text).split()) if word]
+
+
+def ending_of(audio, rate, text, heard, ends):
+    """Where the sound of `text` ends: its words found in order among `heard` ([{word, start, end}], seconds), and the
+    first moment after the heard end of the one that is its last word where the sound falls under ends.floor_db (in
+    ends.window_seconds windows). A heard end runs early and the next heard word's start runs early with it, so the
+    search goes on up to the next heard word's end; when the sound never falls quiet before it (the words run together),
+    the heard end itself is the cut. Answers (seconds or None, why). Pure."""
+    said = plain_words(text)
+    found = [(plain_words(word['word']) or [''])[0] for word in heard]
+    at, last = 0, None
+    for word in said:
+        while at < len(found) and found[at] != word:
+            at += 1
+        if at == len(found):
+            return None, 'the word "' + word + '" of the text was not heard in its sound'
+        last, at = at, at + 1
+    if last is None:
+        return None, 'the text has no words'
+    end = float(heard[last]['end'])
+    stop = min(len(audio), int((float(heard[last + 1]['end']) if last + 1 < len(heard) else len(audio) / rate) * rate))
+    window = max(1, int(float(ends['window_seconds']) * rate))
+    floor = 10 ** (float(ends['floor_db']) / 20)
+    edge = int(end * rate)
+    while edge + window <= stop:
+        piece = audio[edge:edge + window]
+        if float(np.sqrt(np.mean(piece * piece))) < floor:
+            return edge / rate, None
+        edge += window
+    return (end, None) if last + 1 < len(heard) else (len(audio) / rate, None)
+
+
+def ends(request):
+    """An `ends` request: the recording cut in place where its text's last word ends (invariant 6)."""
+    audio, rate = sf.read(request['recording'], dtype='float32', always_2d=True)
+    cut, ended = end_on_last_word(audio.mean(axis=1), rate, request['text'], request)
+    if ended['cut']:
+        sf.write(request['recording'], cut, rate, subtype='PCM_16')
+    return ended
+
+
+def end_on_last_word(audio, rate, text, ends):
+    """The sound cut where the text's last word ends (invariant 6), and what was done, for the answer."""
+    import mlx_whisper
+    began = time.time()
+    hearing = audio if rate == 16000 else np.interp(np.arange(0, len(audio), rate / 16000), np.arange(len(audio)), audio).astype(np.float32)
+    heard = mlx_whisper.transcribe(hearing, path_or_hf_repo=ends['hear_model'], word_timestamps=True,
+                                   condition_on_previous_text=False, language=ends.get('language'))
+    words = [word for segment in heard['segments'] for word in segment.get('words', [])]
+    at, why = ending_of(audio, rate, text, words, ends)
+    took = round(time.time() - began, 3)
+    if at is None or at >= len(audio) / rate:
+        return audio, {'cut': False, 'why': why or 'nothing follows the last word', 'heard': heard.get('text', '').strip(), 'took_seconds': took}
+    cut = audio[:int(at * rate)].copy()
+    fade = min(len(cut), max(1, int(float(ends['fade_seconds']) * rate)))
+    cut[-fade:] *= np.linspace(1, 0, fade, dtype=np.float32)
+    return cut, {'cut': True, 'at_seconds': round(at, 3), 'was_seconds': round(len(audio) / rate, 3),
+                 'heard': heard.get('text', '').strip(), 'took_seconds': took}
+
+
 def reference(request):
     import mlx_whisper
     heard = mlx_whisper.transcribe(request['recording'], path_or_hf_repo=request['hear_model'], word_timestamps=True,
@@ -289,7 +363,9 @@ def answer(request):
             return {'ok': True, **say(request['say'])}
         if 'reference' in request:
             return {'ok': True, **reference(request['reference'])}
-        return {'ok': False, 'error': 'the request asks for neither say nor reference'}
+        if 'ends' in request:
+            return {'ok': True, **ends(request['ends'])}
+        return {'ok': False, 'error': 'the request asks for none of say, reference and ends'}
     except Exception as error:  # every failure goes back as words, so the caller falls back to its next voice
         return {'ok': False, 'error': str(error) or type(error).__name__}
 
