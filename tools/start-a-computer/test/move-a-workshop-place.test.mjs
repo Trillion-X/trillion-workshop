@@ -16,7 +16,7 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { liveTrees, moversRunning, processesUse, standingSwitches, usersOf } from '../do-work/move-a-workshop-place.mjs';
+import { liveTrees, moversRunning, processesUse, standingSwitches, switchesFell, usersOf } from '../do-work/move-a-workshop-place.mjs';
 import { fileURLToPath } from 'node:url';
 
 // The mover's lock is the list of running processes of this computer, so a pin shared by two test runs (two agents, two
@@ -719,4 +719,25 @@ test('the wake list is read once more before a move is put back, and two failed 
   assert.deepEqual(calls, [['trillion', 'list-the-tool-wakes', '--pin', 'pin'], ['trillion', 'list-the-tool-wakes', '--pin', 'pin']]);
   const failing = () => ({ status: null, stdout: '', stderr: '', error: new Error('spawnSync trillion ETIMEDOUT') });
   assert.throws(() => standingSwitches('trillion', 'pin', { run: failing }), error => error.refused && /could not be read in 2 reads/.test(error.message) && /ETIMEDOUT/.test(error.message));
+});
+
+test('a switch someone switched off during the move is named as switched off, never as fallen, so the move is not put back for it', () => {
+  const wake = (id, on) => ({ tool: 'tool:fixture', id, switched_on: on, switch_stands: on, on: { fact: { kind: 'k' } } });
+  const standing = ['kept', 'chosen-off', 'fell', 'off-before', 'off-then-on'].map(id => ({ tool: 'tool:fixture', id }));
+  const since = 1_000;
+  const listed = {
+    wakes: [wake('kept', true), wake('chosen-off', false), wake('fell', false), wake('off-before', false), wake('off-then-on', false)],
+    switch_history: [
+      { tool: 'tool:fixture', id: 'off-before', on: false, by: 'jwt:someone', at_ms: 999 },
+      { tool: 'tool:fixture', id: 'chosen-off', on: false, by: 'jwt:a-person', at_ms: 1_500 },
+      { tool: 'tool:fixture', id: 'off-then-on', on: false, by: 'jwt:a-person', at_ms: 1_600 },
+      { tool: 'tool:fixture', id: 'off-then-on', on: true, by: 'jwt:a-person', at_ms: 1_700 },
+      { tool: 'tool:other', id: 'fell', on: false, by: 'jwt:a-person', at_ms: 1_800 },
+    ],
+  };
+  assert.deepEqual(switchesFell(standing, listed, since), {
+    fell: [{ tool: 'tool:fixture', wake: 'fell' }, { tool: 'tool:fixture', wake: 'off-before' }, { tool: 'tool:fixture', wake: 'off-then-on' }],
+    switched_off: [{ tool: 'tool:fixture', wake: 'chosen-off', by: 'jwt:a-person', at_ms: 1_500 }],
+  }, 'only the newest note since the first read counts, and only of the same tool and wake');
+  assert.deepEqual(switchesFell(standing, { wakes: listed.wakes }, since).switched_off, [], 'a list with no switch history names no switch as switched off');
 });
