@@ -74526,6 +74526,23 @@
    "at": "/opt/run-sql-in-my-database"
   },
   {
+   "package": "plan-tasks-and-todo-lists",
+   "paths": [
+    "what-this-tool-does-and-how-to-run-it.json"
+   ],
+   "at": "/opt/plan-tasks-and-todo-lists"
+  },
+  {
+   "package": "browse-and-upload-my-files",
+   "paths": [
+    "do-work/send-a-file-to-a-namespace.mjs",
+    "do-work/send-retry.mjs",
+    "do-work/send-window.mjs",
+    "send-settings.json"
+   ],
+   "at": "/opt/browse-and-upload-my-files"
+  },
+  {
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
@@ -74580,11 +74597,30 @@
   {
    "package": "plan-tasks-and-todo-lists",
    "paths": [
+    "calendar-task-messages.mjs",
+    "calendar-tasks.json",
+    "do-work/give-the-tasks-a-workflow-makes.mjs",
+    "do-work/move-a-stored-task.mjs",
     "run-a-task-move.mjs",
+    "sort-mail-into-task-lists.mjs",
     "task-moves.json",
     "task-moves.mjs"
    ],
    "at": "/opt/plan-tasks-and-todo-lists"
+  },
+  {
+   "package": "records-door",
+   "paths": [
+    "do-work/export-runner.mjs",
+    "do-work/run-an-export.mjs",
+    "read-data/byte-pages.mjs",
+    "read-data/large-file.json",
+    "read-data/raw-pieces.mjs",
+    "read-data/records-door.mjs",
+    "read-data/settled-write.mjs",
+    "read-data/values-door.mjs"
+   ],
+   "at": "/opt/records-door"
   },
   {
    "package": "run-sql-in-my-database",
@@ -74596,7 +74632,11 @@
   {
    "package": "workflows",
    "paths": [
-    "read-data/answer-schema.mjs"
+    "do-work/run-a-function.mjs",
+    "read-data/answer-schema.mjs",
+    "read-data/host-actions.mjs",
+    "read-data/large-file.json",
+    "read-data/whole-file.mjs"
    ],
    "at": "/opt/workflows"
   },

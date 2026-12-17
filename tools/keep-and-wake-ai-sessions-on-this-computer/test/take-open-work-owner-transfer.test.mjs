@@ -84,7 +84,14 @@ async function fixture(t, { immutableRuns = false } = {}) {
     return answer;
   };
   const raw = Object.assign(async () => { throw new Error('No legacy task or messaging route is allowed.'); }, { resource });
-  const currentCall = () => taskCaller(raw, settings, { now: () => time, computer: 'Fixture' });
+  // The taker runs the task tools in its own process (run-a-task-move.mjs toolsHere); each run is seen as a move here.
+  const here = new Map(Object.entries(tools).map(([tool, fn]) => [tool, async (args, context) => {
+    moves.push({ tool, input: args.input, key: args.task.request_key });
+    const answer = await fn(args, context);
+    if (tool === settings.tasks.take_tool && lostTakeReply) { lostTakeReply = false; throw new Error('Reply lost after the immutable tool request was accepted.'); }
+    return answer;
+  }]));
+  const currentCall = () => taskCaller(raw, settings, { now: () => time, computer: 'Fixture', here });
   const task = () => direct('@own-records', 'records:read', { id: ID });
   const read = async call => (await call('/handoffs/read', { handoff_id: ID })).handoff;
   const take = (call, item, key = 'first-transfer') => call('/handoffs/take', { handoff_id: ID, agent_id: ME, request_key: key,

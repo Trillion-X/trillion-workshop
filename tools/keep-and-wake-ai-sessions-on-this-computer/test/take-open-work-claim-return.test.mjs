@@ -76,7 +76,10 @@ function fixture({ afterStart, afterFinalRead, beforeAnswerWrite, missingFence =
     throw new Error(`Unexpected synthetic operation ${address} ${method}`);
   };
   const raw = Object.assign(async () => { throw new Error('No real or legacy account transport is allowed'); }, { resource });
-  const call = taskCaller(raw, settings, { now: () => new Date(NOW), computer: 'Fixture' });
+  // The taker runs its task tools in its own process (toolsHere); here each such run is the synthetic tool run above.
+  const here = new Map([settings.tasks.take_tool, settings.tasks.move_tool, settings.tasks.finish_tool].map(tool => [tool,
+    async ({ input, task }) => (await resource('@tools', 'tools:run', { tool, input }, task.request_key)).result]));
+  const call = taskCaller(raw, settings, { now: () => new Date(NOW), computer: 'Fixture', here });
   const worker = async (path, body) => {
     const reply = await call(path, body);
     if (path === '/handoffs/take' && missingFence && reply.handoff) delete reply.handoff.taken_at;

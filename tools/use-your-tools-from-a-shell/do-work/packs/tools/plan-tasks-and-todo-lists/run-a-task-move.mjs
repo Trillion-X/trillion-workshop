@@ -17,12 +17,14 @@
 //                                     records:read takes the id, and `type` labels the record for a rule that names one
 //   { types: [type] }                 every record of these types (whoever may take work, as the caller's settings name them)
 // The bounds are the rows' own: at most `most` records are handed in (task-moves.json most_tasks_read).
+import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 
 const RULES = JSON.parse(readFileSync(new URL('./task-moves.json', import.meta.url), 'utf8'));
 const RECORDS = '@own-records';
 const TOOLS = '@tools';
+const PACKAGE = 'plan-tasks-and-todo-lists';
 
 // Every record of `type` (whose `where` fields equal, and that fits one alternative of `matching`), page after page, at
 // most `most` of them. With `order`
@@ -339,12 +341,56 @@ async function toolResult(resource, tool, input, key, { reads = 5, waitSeconds =
   return output?.result ?? output;
 }
 
+/** The tools of this package a computer that holds its code runs in its own process, read from the package's own tool rows
+ *  (what-this-tool-does-and-how-to-run-it.json): each row whose invoke runs one export of a module of this package through
+ *  the workflows' run-a-function, as Map tool id -> that function (its module loaded at its first call). Code on this
+ *  computer runs directly (the engine only runs a tool for a caller without the code); the rows stay the one place that
+ *  says which function each tool is. */
+export function toolsHere({ rows = JSON.parse(readFileSync(new URL('./what-this-tool-does-and-how-to-run-it.json', import.meta.url), 'utf8')), folder = new URL('./', import.meta.url) } = {}) {
+  const found = new Map();
+  const loaded = new Map();
+  const functionOf = (file, name) => async (...args) => {
+    if (!loaded.has(file.href)) loaded.set(file.href, import(file.href));
+    const fn = (await loaded.get(file.href))[name];
+    if (typeof fn !== 'function') throw new Error(`${file.pathname} has no function ${name}.`);
+    return fn(...args);
+  };
+  const walk = value => {
+    if (Array.isArray(value)) { value.forEach(walk); return; }
+    if (!value || typeof value !== 'object') return;
+    const run = value.invoke?.run;
+    const own = (value.invoke?.files?.package_files ?? []).find(entry => entry?.package === PACKAGE && typeof entry.at === 'string');
+    if (typeof value.id === 'string' && Array.isArray(run) && run.length === 4 && String(run[1]).endsWith('/do-work/run-a-function.mjs')
+      && own && String(run[2]).startsWith(`${own.at}/`)) {
+      found.set(value.id, functionOf(new URL(String(run[2]).slice(own.at.length + 1), folder), String(run[3])));
+      return;
+    }
+    Object.values(value).forEach(walk);
+  };
+  walk(rows);
+  return found;
+}
+
+/** `resource` with every tools:run of a tool in `here` (Map tool id -> function, toolsHere) answered in this process: the
+ *  function is called as run-a-function calls it, with { input, task: { request_key } } (the call's key, or a new one as the
+ *  engine gives a run) and the caller's clock (`now`, the clock its own moves are dated by), and its answer or refusal is
+ *  given in the engine's own shape, so toolResult reads both as before. Every other call goes on to `resource`. */
+export function runningHere(resource, here, { now = null } = {}) {
+  return async (address, method, call, key) => {
+    const run = address === TOOLS && method === 'tools:run' ? here.get(call?.tool) : null;
+    if (!run) return resource(address, method, call, key);
+    try { return { state: 'completed', output: { result: await run({ input: call.input ?? {}, task: { request_key: key ?? randomUUID() } }, now ? { now } : {}) } }; }
+    catch (error) { return { state: 'failed', error: error?.message ?? String(error) }; }
+  };
+}
+
 /** The transport task moves go through for a store: `store` names the held connection of the database whose tables keep
  *  the records (`{ credential_name }`), and each statement is one run of the rules' `rows_in_tables.sql_tool` through
  *  `resource`, or through `runSql` (sql, params) -> rows when the caller runs that tool's SQL on its own computer (a kept
  *  reader of tools/run-sql-in-my-database, as move-a-stored-task does); with no store, `resource` itself (an account whose
  *  records door keeps them). */
-export function tasksIn(resource, store, { rules = RULES, runSql: here = null } = {}) {
+export function tasksIn(given, store, { rules = RULES, runSql: here = null, toolsHere = null, now = null } = {}) {
+  const resource = toolsHere ? runningHere(given, toolsHere, { now }) : given;
   if (!store?.credential_name) return resource;
   if (here) return recordsInTables(here, { rest: resource, rules });
   const tool = rules.rows_in_tables.sql_tool;

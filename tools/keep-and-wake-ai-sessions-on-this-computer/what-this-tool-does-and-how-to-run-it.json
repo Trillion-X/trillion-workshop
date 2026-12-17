@@ -1128,6 +1128,13 @@
                   "read-data/sql-here.json"
                 ],
                 "at": "/opt/run-sql-in-my-database"
+              },
+              {
+                "package": "plan-tasks-and-todo-lists",
+                "paths": [
+                  "what-this-tool-does-and-how-to-run-it.json"
+                ],
+                "at": "/opt/plan-tasks-and-todo-lists"
               }
             ]
           }

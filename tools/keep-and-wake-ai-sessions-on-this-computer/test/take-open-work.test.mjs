@@ -844,7 +844,10 @@ async function jobFixture() {
   const task = () => held.get(ID).value;
   const configured = { ...settingsFile, use_ai: 'claude', headroom: OPEN, state_folder: tempFolder(join(tmpdir(), 'synthetic-worker-')), working_folder: tmpdir(), triage: undefined, work_mcp: undefined, retry_unfinished_minutes: [0, 0], tasks: { ...settingsFile.tasks, recovery_after_seconds: 0 } };
   const raw = Object.assign(async () => { throw new Error('Legacy HTTP is forbidden in this fixture'); }, { resource });
-  const wrap = () => taskCaller(raw, configured, { now: () => time, computer: 'Fixture' });
+  // The taker runs its task tools in its own process (toolsHere); here each such run is the synthetic tool run above.
+  const here = new Map([configured.tasks.take_tool, configured.tasks.move_tool, configured.tasks.finish_tool].map(tool => [tool,
+    async ({ input, task }) => (await resource('@tools', 'tools:run', { tool, input }, task.request_key)).result]));
+  const wrap = () => taskCaller(raw, configured, { now: () => time, computer: 'Fixture', here });
   const call = wrap();
   const pass = (spawnRun, more = {}) => runPass({ settings: configured, call, computer: 'Fixture', now: () => time, locate: () => '/synthetic/ai', spawnRun, ...more });
   const child = action => {
@@ -1073,19 +1076,6 @@ test('an explicit reviewed resume starts a fresh bounded cycle without changing 
   assert.equal(f.task().status, 'Done');
 });
 
-test('task late take reply is recovered with the original key before another process starts', async () => {
-  const f = await jobFixture(); const original = f.raw.resource; let lose = true;
-  f.raw.resource = async (...args) => { const result = await original(...args); if (args[1] === 'tools:run' && args[2].tool === settingsFile.tasks.take_tool && lose) { lose = false; throw new Error('Synthetic transport lost reply'); } return result; };
-  const call = f.wrap();
-  const first = await f.pass(() => { throw new Error('Uncertain claim must not start'); }, { call });
-  assert.equal(first.started.length, 0);
-  assert.equal(startedRecords(f.configured.state_folder).all().get('calendar-task:synthetic').claim_pending, true);
-  const next = await f.pass(() => f.child(() => f.finish()), { call }); await Promise.all(next.runs);
-  const takes = f.calls.filter(row => row.method === 'tools:run' && row.input.tool === settingsFile.tasks.take_tool);
-  assert.equal(takes[0].key, takes[1].key);
-  assert.equal(startedRecords(f.configured.state_folder).all().get('calendar-task:synthetic').claim_pending ?? false, false);
-});
-
 test('task blocked work resumes by its shared action only when its continuation is due', async () => {
   const f = await jobFixture();
   Object.assign(f.task(), { status: 'Waiting', taken_by: f.as, taken_at: '2026-11-07T12:00:00.000Z', continuation: { owner: f.as, action: 'Read synthetic dependency', after: '2026-11-07T12:01:00.000Z', reason: 'Waiting for fixture' } });
@@ -1118,17 +1108,6 @@ test('task self-release cannot bypass the executor attempt bound', async () => {
   }
   assert.equal(starts, f.configured.tasks.max_attempts);
   assert.equal(f.task().status, 'Waiting');
-});
-
-test('task asynchronous tool claims are read to completion before the child starts', async () => {
-  const f = await jobFixture(); const original = f.raw.resource; let pending, reads = 0;
-  f.raw.resource = async (address, method, input, key) => {
-    if (method === 'tools:run' && input.tool === settingsFile.tasks.take_tool) { pending = await original(address, method, input, key); return { task_id: 'synthetic-task', state: 'working' }; }
-    if (method === 'tools:read') { reads += 1; return { task_id: 'synthetic-task', state: 'completed', output: pending.result }; }
-    return original(address, method, input, key);
-  };
-  const pass = await f.pass(() => { assert.equal(reads, 1); return f.child(() => f.finish()); }, { call: f.wrap() });
-  assert.equal((await Promise.all(pass.runs))[0].finished, true);
 });
 
 for (const source of ['wf-step-answered', 'workflow-step-answered']) {
