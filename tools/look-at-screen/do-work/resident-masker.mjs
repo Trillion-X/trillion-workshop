@@ -22,7 +22,7 @@
 // - A hung masker always ends and is always replaced: a request not answered within its wait (the measured p99 per
 //   picture times a safety factor, resident.answer_wait) ends the serving masker, which drops its socket and its Vision
 //   process, and the caller that waited that long drops the socket, starts its own masker and records a finding.
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { readFileSync, statSync, unlinkSync } from 'node:fs';
 import { createConnection, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -38,7 +38,14 @@ const HERE = fileURLToPath(import.meta.url);
 const RESIDENT = RULES.mask.resident;
 /** The BLAKE3 identity of the code and rules a resident masker runs, the files read as this process sees them. */
 export const maskerIdentity = makeHashCodeHexFromJson([HERE, MASKER, RULES_FILE].map(file => makeHashCodeHexFromBytes(readFileSync(file))));
-export const socketPath = (tmp = tmpdir()) => join(tmp, `${RESIDENT.socket_name}-${maskerIdentity.slice(3, 3 + RESIDENT.identity_hex)}.sock`);
+// The one folder every caller of this user finds the masker in, whatever TMPDIR its process was given: on a Mac the user's
+// own temporary folder (getconf DARWIN_USER_TEMP_DIR, about 50 bytes), since an engine run's TMPDIR is its run folder, too
+// long for a socket (104 bytes at most) and different for every run, so no two runs would share one masker.
+const userFolder = () => {
+  if (process.platform !== 'darwin') return tmpdir();
+  try { return execFileSync('/usr/bin/getconf', ['DARWIN_USER_TEMP_DIR'], { encoding: 'utf8' }).trim() || tmpdir(); } catch { return tmpdir(); }
+};
+export const socketPath = (folder = userFolder()) => join(folder, `${RESIDENT.socket_name}-${maskerIdentity.slice(3, 3 + RESIDENT.identity_hex)}.sock`);
 /** How long a request for `pictures` pictures may go unanswered before its masker counts as hung. */
 export const answerWaitMs = (pictures, wait = RESIDENT.answer_wait) => wait.per_picture_p99_ms * wait.safety_factor * Math.max(1, pictures);
 export { secretPatterns };

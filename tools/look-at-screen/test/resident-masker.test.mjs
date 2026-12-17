@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createConnection, createServer } from 'node:net';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { answerWaitMs, maskerIdentity, maskPictures, serve, socketPath } from '../do-work/resident-masker.mjs';
@@ -65,6 +66,15 @@ test('a masker that holds its socket and never answers is replaced within the me
     await until(() => !existsSync(stuck));
     assert.equal(existsSync(stuck), false);
   } finally { silent.close(); try { execFileSync('/usr/bin/pkill', ['-f', folder]); } catch {} rmSync(folder, { recursive: true, force: true }); }
+});
+
+test('every caller of this user finds the same masker socket, short enough to bind, whatever TMPDIR its process has', { skip: process.platform !== 'darwin' }, () => {
+  const where = env => JSON.parse(execFileSync(process.execPath, [new URL('../do-work/resident-masker.mjs', import.meta.url).pathname, 'where'], { env: { ...process.env, ...env }, encoding: 'utf8' }));
+  // An engine run's TMPDIR is its own run folder, about 200 bytes long (Dec 17 2026 9:23 AM CST: connect EINVAL).
+  const long = `${tmpdir()}/an-engine/computer/persons/${'p'.repeat(56)}/tool-runs/${'r'.repeat(64)}`;
+  const plain = where({});
+  assert.equal(where({ TMPDIR: long }).socket, plain.socket);
+  assert.ok(Buffer.byteLength(plain.socket) <= 104, plain.socket);
 });
 
 const DRAW = new URL('./draw-lines.js', import.meta.url).pathname;
