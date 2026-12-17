@@ -61,6 +61,14 @@ Their root, the same day: `piece_kinds` already declares `short-video` (the kind
 make both writers read the required checks of the kind and of every kind it `is_a` (`kreq`, one row per check), keeping the
 refusal of a kind with none, and `edit-hands-in-short-video-as-its-kinds-row-says.json` puts the edit's kind schema back to its
 exact earlier steps. Test: `test/checks-verdicts-read-required-checks-through-piece-kinds.test.mjs`.
+`checks-results-name-every-required-check.json` (Dec 17 2026, same task): with the writers right, content run
+1797338226-78975553431000 still wrote 9 of the 22 required Video checks at 12:09:57 UTC, because its `checks` answer named
+only 9 and `checks#verdicts` lists the rest as `no_result`: nothing told the answerer which checks are required and nothing
+refused an answer that left them out. `checks#piece` now also answers `required_checks` (the kind the edit handed in, else the
+newest gate decision, else `Video`, read through `piece_kinds` as the writers read it), `checks` and `checks#again` are handed
+that list, and `checks#checks` / `checks#again#checks` hold "Every required check has a result", so an answer that leaves one
+out is refused with the missing ids and every required check gets a verdict row (measured, judged, or not-run naming what it
+lacks). Test: `test/checks-results-name-every-required-check.test.mjs` (PGlite for the SQL, the engine for the hold).
 
 `keep-a-thing-skip-empty-send.json` moves the optional send decision before its
 native Python process. A missing, null, empty or literal `"null"` path follows
