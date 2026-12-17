@@ -193,6 +193,61 @@ process.stdout.write(JSON.stringify([m.supportRoot(where), m.supportPlace('{supp
   assert.deepEqual(JSON.parse(ran.stdout), [root, join(root, 'hearing/sessions.json'), join(root, 'cli/key')]);
 });
 
+test('a tool\'s place takes what the older install kept there, once, by rename; a place that holds something keeps it', async t => {
+  const { supportPlaceMovedFrom } = await import('../read-data/support-folder.mjs');
+  const person = home(t);
+  keepSite(join(person, '.local/state/example/cli'), { cli: 'example', site_name: 'Example' });
+  const where = { home: person, env: {}, platform: 'linux' };
+  const root = join(person, '.local/state/example');
+  // Nothing older: nothing moves, and the place is answered.
+  assert.deepEqual(supportPlaceMovedFrom('{support}/listening', '~/.example/listening', where), { place: join(root, 'listening'), moved: false, left: null });
+  // The older folder, with a cursor in it, is moved whole; the second ask finds it moved.
+  mkdirSync(join(person, '.example/keep-written-files'), { recursive: true });
+  writeFileSync(join(person, '.example/keep-written-files/sent.json'), '{"sent":1}');
+  assert.deepEqual(supportPlaceMovedFrom('{support}/keep-written-files', '~/.example/keep-written-files', where), { place: join(root, 'keep-written-files'), moved: true, left: null });
+  assert.equal(readFileSync(join(root, 'keep-written-files/sent.json'), 'utf8'), '{"sent":1}');
+  assert.equal(existsSync(join(person, '.example/keep-written-files')), false);
+  assert.equal(supportPlaceMovedFrom('{support}/keep-written-files', '~/.example/keep-written-files', where).moved, false);
+  // A place the new code already made and left empty takes the older one.
+  mkdirSync(join(root, 'work-consumer'), { recursive: true });
+  mkdirSync(join(person, '.example/work-consumer'), { recursive: true });
+  writeFileSync(join(person, '.example/work-consumer/claude.json'), '[1]');
+  assert.equal(supportPlaceMovedFrom('{support}/work-consumer', '~/.example/work-consumer', where).moved, true);
+  assert.equal(readFileSync(join(root, 'work-consumer/claude.json'), 'utf8'), '[1]');
+  // A place that already holds state keeps it, and the older one stays and is named.
+  mkdirSync(join(root, 'take-open-work'), { recursive: true });
+  writeFileSync(join(root, 'take-open-work/resting.json'), 'new');
+  mkdirSync(join(person, '.example/take-open-work'), { recursive: true });
+  writeFileSync(join(person, '.example/take-open-work/resting.json'), 'old');
+  assert.deepEqual(supportPlaceMovedFrom('{support}/take-open-work', '~/.example/take-open-work', where),
+    { place: join(root, 'take-open-work'), moved: false, left: join(person, '.example/take-open-work') });
+  assert.equal(readFileSync(join(root, 'take-open-work/resting.json'), 'utf8'), 'new');
+  // A file moves as a folder does.
+  writeFileSync(join(person, '.example/installed-programs.json'), '{}');
+  assert.equal(supportPlaceMovedFrom('{support}/installed-programs.json', '~/.example/installed-programs.json', where).moved, true);
+  assert.equal(readFileSync(join(root, 'installed-programs.json'), 'utf8'), '{}');
+});
+
+test('many first runs of a tool at once: exactly one moves its older place, and none fails', async t => {
+  const person = home(t);
+  keepSite(join(person, '.local/state/example/cli'), { cli: 'example', site_name: 'Example' });
+  mkdirSync(join(person, '.example/listening'), { recursive: true });
+  writeFileSync(join(person, '.example/listening/on.json'), 'true');
+  const script = `const m = await import(${JSON.stringify(new URL('../read-data/support-folder.mjs', import.meta.url).href)});
+process.stdout.write(JSON.stringify(m.supportPlaceMovedFrom('{support}/listening', '~/.example/listening', { platform: 'linux', env: {} })));`;
+  const runs = Array.from({ length: 8 }, () => new Promise(done => {
+    const child = spawn(process.execPath, ['--input-type=module', '-e', script], { env: { HOME: person, PATH: process.env.PATH } });
+    let out = '', err = '';
+    child.stdout.on('data', bytes => { out += bytes; });
+    child.stderr.on('data', bytes => { err += bytes; });
+    child.on('exit', code => done({ code, out, err }));
+  }));
+  const answers = await Promise.all(runs);
+  for (const { code, err } of answers) assert.equal(code, 0, err);
+  assert.equal(answers.filter(({ out }) => JSON.parse(out).moved).length, 1);
+  assert.equal(readFileSync(join(person, '.local/state/example/listening/on.json'), 'utf8'), 'true');
+});
+
 test('with no older folder, or a link that is not this command\'s, nothing is moved or changed', t => {
   const person = home(t);
   const mac = { rules: filled(), home: person, env: {}, platform: 'darwin' };

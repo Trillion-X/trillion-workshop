@@ -129,6 +129,38 @@ export function namesOfStateFolder(folder, { rules = places, home = homedir(), e
   return {};
 }
 
+/** Moves `from` to `into` by rename; across disks no rename can be made, so it is copied (sockets, which mean nothing once moved,
+ *  are left) and the old one removed. */
+const move = (from, into) => {
+  try { renameSync(from, into); } catch (error) {
+    if (error.code !== 'EXDEV') throw error;
+    cpSync(from, into, { recursive: true, preserveTimestamps: true, verbatimSymlinks: true, filter: path => !lstatSync(path).isSocket() });
+    rmSync(from, { recursive: true, force: true });
+  }
+};
+// Many runs start at once (a mover's readbacks, a task taker, a carrier's announce): each may find the older folder and try to
+// move it. A rename is atomic, so exactly one moves each thing; for the others the thing is gone (ENOENT) or already there
+// (EEXIST, ENOTEMPTY), and that is the move done by another run, never a failure (Dec 17 2026 7:29 AM CST: a second run's
+// readdirSync of the folder the first had just renamed threw, and the Mac's place move was put back).
+const doneByAnother = error => ['ENOENT', 'EEXIST', 'ENOTEMPTY'].includes(error?.code);
+
+/** A tool's place in the support folder (`path`, in the settings' shape), with what an older install kept at `older` (the home
+ *  folder's own notation, `~/.<cli>/<name>`) moved into it once, by rename, before it is answered: so the first run of a tool's new
+ *  code finds the state its old code kept (cursors, held tasks, keys) and none is lost or begun again. A place that already holds
+ *  something keeps it, and the older one is left where it was and named in `left`; an older one that is not there moves nothing.
+ *  Answers { place, moved, left }. */
+export function supportPlaceMovedFrom(path, older, { home = homedir(), env = process.env, platform = process.platform, rules = places } = {}) {
+  const place = supportPlace(path, { home, env, platform, rules }), from = homePath(older, home);
+  const there = at => { try { lstatSync(at); return true; } catch { return false; } };
+  if (resolvePath(from) === resolvePath(place) || !there(from)) return { place, moved: false, left: null };
+  mkdirSync(dirname(place), { recursive: true, mode: 0o700 });
+  // A folder the new code already made and left empty is no state of its own: the older one is moved over it.
+  const empty = at => { try { return lstatSync(at).isDirectory() && readdirSync(at).length === 0; } catch { return false; } };
+  if (there(place) && !empty(place)) return { place, moved: false, left: from };
+  try { move(from, place); } catch (error) { if (!doneByAnother(error)) throw error; return { place, moved: false, left: there(from) ? from : null }; }
+  return { place, moved: true, left: null };
+}
+
 /** Moves each folder an older install kept its state in (`support.moved_from`) into `state_folder`, once, by rename, so no key,
  *  sign-in or held task is lost: the whole folder when `state_folder` is not there yet, else each thing in it that `state_folder` does
  *  not hold (a thing both hold stays where it was and is named in the answer's `left`). A folder emptied is removed, and so is each
@@ -138,18 +170,6 @@ export function namesOfStateFolder(folder, { rules = places, home = homedir(), e
 export function moveOlderState({ rules = places, home = homedir(), env = process.env, platform = process.platform } = {}) {
   const to = expand(rules.state_folder, home, { rules, env, platform });
   const folderAt = path => { try { return lstatSync(path).isDirectory(); } catch { return false; } };
-  const move = (from, into) => {
-    try { renameSync(from, into); } catch (error) {
-      if (error.code !== 'EXDEV') throw error;
-      cpSync(from, into, { recursive: true, preserveTimestamps: true, verbatimSymlinks: true, filter: path => !lstatSync(path).isSocket() });
-      rmSync(from, { recursive: true, force: true });
-    }
-  };
-  // Many runs start at once (a mover's readbacks, a task taker, a carrier's announce): each may find the older folder and try to
-  // move it. A rename is atomic, so exactly one moves each thing; for the others the thing is gone (ENOENT) or already there
-  // (EEXIST, ENOTEMPTY), and that is the move done by another run, never a failure (Dec 17 2026 7:29 AM CST: a second run's
-  // readdirSync of the folder the first had just renamed threw, and the Mac's place move was put back).
-  const doneByAnother = error => ['ENOENT', 'EEXIST', 'ENOTEMPTY'].includes(error?.code);
   const rows = [];
   for (const way of rules.support.moved_from) {
     const from = supportWay(way, { home, env });
