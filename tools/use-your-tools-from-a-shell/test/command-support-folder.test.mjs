@@ -222,6 +222,21 @@ test('a tool\'s place takes what the older install kept there, once, by rename; 
   assert.deepEqual(supportPlaceMovedFrom('{support}/take-open-work', '~/.example/take-open-work', where),
     { place: join(root, 'take-open-work'), moved: false, left: join(person, '.example/take-open-work') });
   assert.equal(readFileSync(join(root, 'take-open-work/resting.json'), 'utf8'), 'new');
+  // A held place takes each thing it lacks from the older one, one by one; a thing both hold stays in both places, as found
+  // (Dec 17 2026: record-every-message's place held 7,559 cursors and 20 more were only in ~/.trillion/record-every-message).
+  mkdirSync(join(root, 'record-every-message'), { recursive: true });
+  writeFileSync(join(root, 'record-every-message/a.json'), 'new a');
+  mkdirSync(join(person, '.example/record-every-message'), { recursive: true });
+  writeFileSync(join(person, '.example/record-every-message/a.json'), 'old a');
+  writeFileSync(join(person, '.example/record-every-message/b.json'), 'old b');
+  assert.deepEqual(supportPlaceMovedFrom('{support}/record-every-message', '~/.example/record-every-message', where),
+    { place: join(root, 'record-every-message'), moved: true, things: ['b.json'], left: join(person, '.example/record-every-message') });
+  assert.equal(readFileSync(join(root, 'record-every-message/a.json'), 'utf8'), 'new a');
+  assert.equal(readFileSync(join(root, 'record-every-message/b.json'), 'utf8'), 'old b');
+  assert.equal(readFileSync(join(person, '.example/record-every-message/a.json'), 'utf8'), 'old a');
+  assert.equal(existsSync(join(person, '.example/record-every-message/b.json')), false);
+  assert.deepEqual(supportPlaceMovedFrom('{support}/record-every-message', '~/.example/record-every-message', where),
+    { place: join(root, 'record-every-message'), moved: false, left: join(person, '.example/record-every-message') }, 'once: nothing more to take');
   // With no older place named, the older place is the installed command's home dot-folder: ~/.<cli>/<name>.
   mkdirSync(join(person, '.example/agent-receiver'), { recursive: true });
   writeFileSync(join(person, '.example/agent-receiver/inbox.json'), '[]');
