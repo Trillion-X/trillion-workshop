@@ -9,7 +9,7 @@ import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { SETTINGS, addressed, answerOf, routeCall, talk } from '../do-work/talk.mjs';
+import { SETTINGS, actorRows, addressed, answerOf, routeCall, talk } from '../do-work/talk.mjs';
 
 const AIS = [
   { name: 'Clive', voice: 'record:voice:clive', route: 'claude-code-session', values: { session: 's-1' } },
@@ -79,6 +79,41 @@ test('one whole turn: heard, given to the named AI by its program, said back and
     assert.equal(readFileSync(result.sound, 'utf8'), 'WAVE-stand-in');
     assert.match(readdirSync(join(folder, 'answers'))[0], /^1f-[0-9a-f]{64}\.wav$/);
     for (const stage of ['hear_ms', 'answer_ms', 'speak_ms', 'whole_ms']) assert.equal(typeof result.times[stage], 'number');
+  } finally {
+    hearing.close();
+    speaking.close();
+  }
+});
+
+test('with no ais in the request, the actor rows are read, and each actor answers in the voice its own row names', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'talk-'));
+  const audio = join(folder, 'piece.wav');
+  writeFileSync(audio, 'RIFF-stand-in');
+  const rows = join(folder, 'actors.json');
+  const row = (name, voice) => ({ id: `ai:${name.toLowerCase()}`, name, voice, route: 'stand-in', values: { name } });
+  writeFileSync(rows, JSON.stringify([row('Ada', 'record:voice:clive'), row('Theo', 'record:voice:daniel'), { voice: 'record:voice:x' }]));
+  let line = 'Hey Ada, say hello.';
+  const hearing = await serve((request, response) => { request.resume(); request.on('end', () => { response.setHeader('content-type', 'application/json'); response.end(JSON.stringify({ text: line })); }); });
+  const asked = [];
+  const speaking = await serve((request, response) => { let body = ''; request.on('data', chunk => { body += chunk; }); request.on('end', () => { asked.push(JSON.parse(body)); response.end(Buffer.from(`WAVE-${asked.length}`)); }); });
+  const settings = {
+    ...SETTINGS,
+    actors: { argv: ['cat', rows], timeout_ms: 10000 },
+    routes: { ...SETTINGS.routes, 'stand-in': { argv: ['node', '-e', 'process.stdout.write("Hello from {name}.")'], needs: ['name'], answer: { from: 'stdout' } } },
+  };
+  const urls = { hear_url: `http://127.0.0.1:${hearing.address().port}/x`, speak_url: `http://127.0.0.1:${speaking.address().port}/x` };
+  try {
+    assert.deepEqual((await actorRows(settings)).map(r => r.name), ['Ada', 'Theo']);  // a row with no name is left out
+    const ada = await talk({ audio, output: join(folder, 'answers'), ...urls }, settings);
+    line = 'Hey Theo, say hello.';
+    const theo = await talk({ audio, output: join(folder, 'answers'), ...urls }, settings);
+    assert.deepEqual([ada.to, ada.voice, theo.to, theo.voice], ['Ada', 'record:voice:clive', 'Theo', 'record:voice:daniel']);
+    assert.deepEqual(asked.map(a => [a.input, a.voice]), [['Hello from Ada.', 'record:voice:clive'], ['Hello from Theo.', 'record:voice:daniel']]);
+    writeFileSync(rows, JSON.stringify([row('Ada', 'record:voice:lewis')]));  // a changed row speaks on the next turn
+    line = 'Hey Ada, again.';
+    assert.equal((await talk({ audio, output: join(folder, 'answers'), ...urls }, settings)).voice, 'record:voice:lewis');
+    await assert.rejects(actorRows({ ...settings, actors: { argv: ['node', '-e', 'process.exit(4)'], timeout_ms: 10000 } }), /The actor rows could not be read: node ended with 4/);
+    await assert.rejects(talk({ audio, output: folder, ...urls }, { ...settings, actors: { argv: [], timeout_ms: 10000 } }), /Name the AIs that may be talked to/);
   } finally {
     hearing.close();
     speaking.close();
