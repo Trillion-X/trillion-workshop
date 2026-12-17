@@ -41,6 +41,9 @@
 //   8. A reader that keeps reading in the app (the app named first in `readers_first`) hosts the camera relay
 //      (camera-relay.mjs), so every program of the person's reads a camera under the app's one Camera answer; the
 //      relay ends when the reader stops.
+//   9. A reader started with an empty key (the Mac app's `native: true` child beside its engine, which holds the account
+//      and hands the app no key) reads and sends nothing and never takes the reading lock; it says so once and hosts
+//      only the camera relay.
 //
 import { bearerControl, namespaceClient } from '../browse-and-upload-my-files/do-work/namespace-client.mjs';
 import { loadChunking } from '../browse-and-upload-my-files/do-work/content-chunks.mjs';
@@ -224,7 +227,7 @@ export function installedGate({ settings = null, home = homedir(), read = readFi
 // running is not stopped here (only the helper stops programs).
 const gatedPiece = (on, make, idle) => { let made = on() ? make() : null; return { look: (...args) => (on() ? (made ??= make()).look(...args) : idle) }; };
 const hearingOnce = rows => { let row; return () => (row === undefined ? (row = hearingHere(rows.hearing ?? [])) : row); };
-export function startReading({ rows = rowsOf(), key = null, origin, account = accountCaller(origin, key), keep = fileKeeper(account, rows.files_folder, { origin, key }), hearing = hearingOnce(rows), hear = async recording => { const row = hearing(); return row ? hearWith(row, recording) : null; }, keepWords = origin && key ? (identity, { produced_by: producedBy, ...value }) => resultsOver(bearerControl({ origin, authorization: async () => `Bearer ${key}` })).put(identity, value, producedBy ?? hearing()?.produced_by ?? 'this computer') : null, see = (picture, type, { caption = true, caption_timeout_seconds: timeout } = {}) => observeVisual(picture, type, { captionRow: rows.visual_caption, captionAlways: true, caption: rows.visual_caption && caption ? (pixels, words) => captionWith(timeout ? { ...rows.visual_caption, timeout_seconds: timeout } : rows.visual_caption, pixels, words) : null }), keepSeen = origin && key ? (identity, value) => resultsOver(bearerControl({ origin, authorization: async () => `Bearer ${key}` }), 'visual-observation').put(identity, value, 'Vision OCR on this Mac') : null, shared = sharedFolder(), stateFolder = shared, adoptFrom = null, program = programOf(), timers = true, log = line => process.stderr.write(`${line}\n`), places = null, call = origin && key ? toolCaller(origin, key) : null, readers = call ? readersWith({ tool: serviceReader(toolRunOver(call)) }) : undefined, look, cameraRelay = startCameraRelay, gate = installedGate(), keepers = timers ? gatedPiece(() => gate('keepers'), () => startKeepers({ rows, key, origin, log }), []) : { look: () => [] }, listener = timers ? gatedPiece(() => gate('listener'), () => startListening({ rows, key, origin, log }), false) : { look: () => false }, offer = timers ? () => (gate('offer') ? offerInBrowsers({ stateFile: join(shared, 'offered-in-browsers.json'), log }) : []) : () => [] } = {}) {
+export function startReading({ rows = rowsOf(), key = null, reachesAccount = true, origin,account = accountCaller(origin, key), keep = fileKeeper(account, rows.files_folder, { origin, key }), hearing = hearingOnce(rows), hear = async recording => { const row = hearing(); return row ? hearWith(row, recording) : null; }, keepWords = origin && key ? (identity, { produced_by: producedBy, ...value }) => resultsOver(bearerControl({ origin, authorization: async () => `Bearer ${key}` })).put(identity, value, producedBy ?? hearing()?.produced_by ?? 'this computer') : null, see = (picture, type, { caption = true, caption_timeout_seconds: timeout } = {}) => observeVisual(picture, type, { captionRow: rows.visual_caption, captionAlways: true, caption: rows.visual_caption && caption ? (pixels, words) => captionWith(timeout ? { ...rows.visual_caption, timeout_seconds: timeout } : rows.visual_caption, pixels, words) : null }), keepSeen = origin && key ? (identity, value) => resultsOver(bearerControl({ origin, authorization: async () => `Bearer ${key}` }), 'visual-observation').put(identity, value, 'Vision OCR on this Mac') : null, shared = sharedFolder(), stateFolder = shared, adoptFrom = null, program = programOf(), timers = true, log = line => process.stderr.write(`${line}\n`), places = null, call = origin && key ? toolCaller(origin, key) : null, readers = call ? readersWith({ tool: serviceReader(toolRunOver(call)) }) : undefined, look, cameraRelay = startCameraRelay, gate = installedGate(), keepers = timers ? gatedPiece(() => gate('keepers'), () => startKeepers({ rows, key, origin, log }), []) : { look: () => [] }, listener = timers ? gatedPiece(() => gate('listener'), () => startListening({ rows, key, origin, log }), false) : { look: () => false }, offer = timers ? () => (gate('offer') ? offerInBrowsers({ stateFile: join(shared, 'offered-in-browsers.json'), log }) : []) : () => [] } = {}) {
   const lock = join(shared, 'reading.lock');
   // The places are the rows of the person's list `inputs` (inputs.mjs) as placesOf finds them; the file's rows are only
   // where the list starts.
@@ -235,7 +238,14 @@ export function startReading({ rows = rowsOf(), key = null, origin, account = ac
   const finding = computerSources({ rows, account, stateFile: join(stateFolder, 'computer-sources.json'), workdir: join(stateFolder, 'computer-sources-work'), computerId: computerIdOf(join(shared, 'computer.json'), seed), program, carriers: () => reading.status(), connectionsUrl: origin ? `${origin.replace(/\/$/, '')}/connections` : null, log, ...(look ? { look } : {}) });
   let elsewhere = false;
   let busy = 0;
+  // A reader started with no key (the app's native child, invariant 9) reaches no account, so it never takes the reading:
+  // what it read could go nowhere, and a reader that holds a key keeps reading.
+  let saidKeyless = false;
   const mine = () => {
+    if (!reachesAccount) {
+      if (!saidKeyless) { saidKeyless = true; elsewhere = true; log('This computer: this program holds no account key, so it reads no places; it hosts the camera relay.'); }
+      return false;
+    }
     const held = holdReading(lock, process.pid, { program: programOf(), first: rows.readers_first ?? [], busy: busy > 0, reach: reachOf(rows) });
     if (held !== !elsewhere) { elsewhere = !held; log(held ? 'This computer: reading its places.' : 'This computer: another Trillion program is reading its places.'); }
     return held;
@@ -286,7 +296,7 @@ if (startedAsThisProgram() && (keepReading || process.argv.includes('--once'))) 
   const option = name => { const at = process.argv.indexOf(name); return at > 0 ? process.argv[at + 1] : undefined; };
   const given = Object.fromEntries([['stateFolder', option('--state')], ['shared', option('--shared')]].filter(([, value]) => value));
   if (option('--inputs')) given.places = JSON.parse(readFileSync(option('--inputs'), 'utf8'));
-  const reader = startReading({ key, rows, origin: process.env.TRILLION_ORIGIN ?? rows.origin, timers: keepReading, ...given });
+  const reader = startReading({ key, reachesAccount: Boolean(key), rows, origin: process.env.TRILLION_ORIGIN ?? rows.origin, timers: keepReading, ...given });
   if (keepReading) {
     // Reads until it is told to stop or the program that started it is gone (its parent becomes another process),
     // and gives the reading lock back either way. The check below is also what keeps this process running.
