@@ -33,6 +33,8 @@ if (mode === 'timeout') setInterval(() => {}, 1000);
   const settings = speakSettings();
   settings.programs = [{id:'disposable-child', check:[process.execPath], run:[process.execPath,child,mode,log]}];
   settings.most_seconds = mode === 'timeout' ? 1 : 10;
+  // The disposable child makes silent PCM and hears nothing, so no line here is ended on its last word (settings.ends).
+  settings.ends = null;
   const reference = path.join(root, 'reference.wav');
   writeFileSync(reference, 'fixture reference is never passed to a model');
   const clone = settings.engines.find(x => x.takes === 'reference');
