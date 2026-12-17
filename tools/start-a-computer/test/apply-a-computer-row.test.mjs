@@ -553,7 +553,7 @@ test('a real apply probe waits for both complete response bodies before the firs
   assert.equal(readlinkSync(present), 'new-target');
 });
 
-test('apply probe refuses an exited child, stale log, and unhealthy, retried or unfinished samples', async t => {
+test('apply probe refuses an exited child and a stale log, and names unhealthy, retried or unfinished samples as down before', async t => {
   const tree = mkdtempSync(join(tmpdir(), 'apply-probe-fixture-'));
   t.after(() => rmSync(tree, { recursive: true, force: true }));
   const entry = probeEntry(tree);
@@ -568,11 +568,93 @@ test('apply probe refuses an exited child, stale log, and unhealthy, retried or 
   const invalid = [sample(urls[0], { status: 503 }), sample(urls[1], { error: 'TimeoutError' }),
     sample(urls[2], { status: 200, retried: 'UND_ERR_SOCKET' }), sample(urls[3], { status: 200 })].join('\n');
   writeFileSync(entry, `import { appendFileSync } from 'node:fs';\nappendFileSync(process.argv[3], ${JSON.stringify(invalid)});\nsetInterval(() => {}, 20);\n`);
-  await assert.rejects(startApplyProbe({ tree, urls, log: join(tree, 'bad.jsonl'), deadlineMs: 500 }), error => {
-    assert.match(error.message, /startup deadline/);
-    for (const url of urls) assert.ok(error.message.includes(url));
-    return true;
-  });
+  // An address that gave no clean answer by the deadline was already not answering: it is named, and it does not block the apply.
+  const probe = await startApplyProbe({ tree, urls, log: join(tree, 'bad.jsonl'), deadlineMs: 500 });
+  assert.deepEqual(probe.down_before, urls);
+  await probe.stop().catch(() => {}); // the fixture writes no final summary; admission is what is checked here
+});
+
+test('apply probe answers, after the apply, which addresses gave a clean answer since then', async t => {
+  const tree = mkdtempSync(join(tmpdir(), 'apply-probe-fixture-'));
+  t.after(() => rmSync(tree, { recursive: true, force: true }));
+  const entry = probeEntry(tree);
+  mkdirSync(dirname(entry), { recursive: true });
+  const urls = ['https://was-down.example.test/', 'https://was-up.example.test/', 'https://stays-down.example.test/'];
+  const sample = (url, at, result) => JSON.stringify({ at, ms: 12, lag_ms: 0, url, ...result });
+  const before = [sample(urls[0], '2026-12-17T06:00:00Z', { error: 'TimeoutError' }), sample(urls[1], '2026-12-17T06:00:00Z', { status: 200 }),
+    sample(urls[2], '2026-12-17T06:00:00Z', { status: 502 })];
+  const after = [sample(urls[0], '2026-12-17T06:01:00Z', { status: 200 }), sample(urls[1], '2026-12-17T06:01:00Z', { error: 'ECONNREFUSED' }),
+    sample(urls[2], '2026-12-17T06:01:00Z', { status: 503 })];
+  const totals = JSON.stringify({ started: '2026-12-17T06:00:00Z', stopped: '2026-12-17T06:01:01Z', sent: 6, ok: 3, failed: 3, retried: 0, slow: 0 });
+  writeFileSync(entry, `import { appendFileSync } from 'node:fs';\nappendFileSync(process.argv[3], ${JSON.stringify(`${before.join('\n')}\n`)});\n` +
+    `process.on('SIGTERM', () => { appendFileSync(process.argv[3], ${JSON.stringify(`${after.join('\n')}\n`)}); process.stdout.write(${JSON.stringify(totals)}); process.exit(0); });\nsetInterval(() => {}, 20);\n`);
+  const probe = await startApplyProbe({ tree, urls, log: join(tree, 'after.jsonl'), deadlineMs: 500 });
+  assert.deepEqual(probe.down_before, [urls[0], urls[2]]);
+  const summary = await probe.stop({ after: Date.parse('2026-12-17T06:00:30Z') });
+  assert.deepEqual(summary.answered_after, [urls[0]]);
+});
+
+// The four cases of the ruling (Dec 17 2026): each address is judged by what it did before and after the apply.
+const judged = ({ downBefore, answeredAfter }) => {
+  const made = world({ recorded: OLD });
+  made.deps.startProbe = async args => {
+    made.seen.probes.push(args);
+    return { down_before: downBefore, stop: async ({ after } = {}) => { made.seen.stopped++; made.seen.after = after; return { ...probeTotals, failures: [], slow_requests: [], answered_after: answeredAfter }; } };
+  };
+  return made;
+};
+const ONE = 'https://one.example.com/', TWO = 'https://two.example.com/';
+
+test('an address that was down before the apply and answers after it is brought up, and the apply passes', async () => {
+  const { deps, seen } = judged({ downBefore: [ONE], answeredAfter: [ONE, TWO] });
+  const { code, summary } = await applyARow(request(), {}, deps);
+  assert.equal(code, 0);
+  assert.deepEqual(summary.probe.addresses.brought_up, [ONE]);
+  assert.deepEqual([summary.probe.addresses.taken_down, summary.probe.addresses.still_down], [[], []]);
+  assert.deepEqual([seen.writes.length, seen.applied.length], [1, 1]);
+  assert.equal(seen.after, Date.parse('2026-11-22T06:00:00Z'));
+});
+
+test('an address that answered before the apply and not after it refuses the apply, and the old row is put back and applied again', async () => {
+  const { deps, seen, log } = judged({ downBefore: [], answeredAfter: [TWO] });
+  const original = structuredClone(seen.stored);
+  const { code, summary } = await applyARow(request(), {}, deps);
+  assert.equal(code, 1);
+  assert.deepEqual(summary.probe.addresses.taken_down, [ONE]);
+  assert.match(summary.apply_error, /one\.example\.com.*put back and applied again/);
+  assert.equal(summary.row_put_back, true);
+  assert.deepEqual(summary.put_back_apply, { exit: 0 });
+  assert.deepEqual(seen.stored.runs.units, original.runs.units);
+  assert.equal(seen.applied.length, 2);
+  assert.equal(JSON.parse(readFileSync(join(log, 'row/computer.json'), 'utf8')).runs.units[1].source.commit, OLD);
+});
+
+test('an address that was down before the apply and is still down after it is a finding, never a pass, and nothing is put back', async () => {
+  const { deps, seen } = judged({ downBefore: [ONE], answeredAfter: [TWO] });
+  const { code, summary } = await applyARow(request(), {}, deps);
+  assert.equal(code, 7);
+  assert.deepEqual(summary.probe.addresses.still_down, [ONE]);
+  assert.match(summary.probe_error, /answered neither before nor after the apply: https:\/\/one\.example\.com\//);
+  assert.deepEqual([seen.writes.length, seen.applied.length], [1, 1]);
+  assert.equal(seen.stored.runs.units[1].source.commit, NEW);
+});
+
+test('every address answering before and after the apply passes as before', async () => {
+  const { deps, seen } = judged({ downBefore: [], answeredAfter: [ONE, TWO] });
+  const { code, summary } = await applyARow(request(), {}, deps);
+  assert.equal(code, 0);
+  assert.deepEqual(summary.probe.addresses, { down_before: [], brought_up: [], taken_down: [], not_brought_up: [], still_down: [] });
+  assert.deepEqual([seen.writes.length, seen.applied.length], [1, 1]);
+});
+
+test('an address the edits add that does not answer after the apply was not brought up: the row is put back and applied again', async () => {
+  const { deps, seen } = judged({ downBefore: ['https://three.example.com/'], answeredAfter: [ONE, TWO] });
+  const added = { at: 'runs.units[unit=two.example.service].hosts', to: ['three.example.com'] };
+  const { code, summary } = await applyARow(request({ edits: [edit, added] }), {}, deps);
+  assert.equal(code, 1);
+  assert.deepEqual(summary.probe.addresses.not_brought_up, ['https://three.example.com/']);
+  assert.equal(seen.applied.length, 2);
+  assert.equal(seen.stored.runs.units[1].hosts, undefined);
 });
 
 test('apply probe admits a name that is up but has no page at / (404), as the probe itself counts it up', async t => {

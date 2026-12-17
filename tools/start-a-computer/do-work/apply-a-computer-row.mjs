@@ -548,7 +548,7 @@ async function applyHeld(request, { dryRun, plan, differences, stagePrebuilt }, 
     try { if (applyStarted) await deps.sleep(deps.targets.probe?.stop_after_ms ?? 0); }
     catch (error) { probeFailure = `The probe's after-apply wait failed: ${error.message}`; }
     try {
-      probed = await probe.stop();
+      probed = await probe.stop({ after: ended });
       if (applyStarted) await checkCarrier(engineProbe, deps, siteSetting);
       if (!completeProbeSummary(probed)) throw new Error('the probe did not report complete measurement totals.');
       if (engineProbe && (probed.ok !== probed.sent || probed.failed || probed.retried || probed.resource_checked !== probed.sent)) {
@@ -570,7 +570,37 @@ async function applyHeld(request, { dryRun, plan, differences, stagePrebuilt }, 
           : applyStarted && code === undefined && { apply_outcome: 'unknown_needs_readback', child_exit: failure?.child_exit, log_folder: log }),
     });
   }
-  const { failures, slow_requests, ...totals } = completeProbeSummary(probed) ? probed : {};
+  // Each address is judged by what it did before and after the apply. One that answered before and not after was taken away by the
+  // apply, and one the edits add that does not answer after was not brought up: either puts the row back and applies it again. One
+  // the old row already named that answered neither before nor after is a finding, never a pass. (Dec 17 2026.)
+  const downBefore = new Set(probe.down_before ?? []);
+  let addresses;
+  if (!scope && code === 0 && completeProbeSummary(probed)) {
+    const asked = probe.urls ?? urls; // the addresses the probe itself asked
+    const answered = new Set(probed.answered_after ?? asked);
+    const oldHosts = hostsOf(computer);
+    const before = new Set(oldHosts.length ? oldHosts.map(host => `https://${host}/`) : [`https://${computer.address}/`]);
+    addresses = {
+      down_before: asked.filter(url => downBefore.has(url)),
+      brought_up: asked.filter(url => downBefore.has(url) && answered.has(url)),
+      taken_down: asked.filter(url => !downBefore.has(url) && !answered.has(url)),
+      not_brought_up: asked.filter(url => downBefore.has(url) && !before.has(url) && !answered.has(url)),
+      still_down: asked.filter(url => downBefore.has(url) && before.has(url) && !answered.has(url)),
+    };
+    if (addresses.taken_down.length || addresses.not_brought_up.length) {
+      const broken = [...addresses.taken_down, ...addresses.not_brought_up];
+      writeFileSync(join(rowFolder, 'computer.json'), `${JSON.stringify(computer, null, 1)}\n`);
+      let reapplied;
+      try {
+        putBack = { row_put_back: written ? (await deps.store.write(row.name, computer)).read_back_equal === true : true };
+        const report = await deps.runApply({ tree, requestFile: applyRequest, held, out: join(log, 'put-back.out'), err: join(log, 'put-back.err') });
+        reapplied = { exit: report.exit };
+      } catch (error) { reapplied = { error: error.message }; }
+      code = 1;
+      refusal = { apply_error: `after the apply these addresses did not answer: ${broken.join(', ')}; the row was put back and applied again`, put_back_apply: reapplied };
+    } else if (addresses.still_down.length) probeFailure = [probeFailure, `These addresses answered neither before nor after the apply: ${addresses.still_down.join(', ')}.`].filter(Boolean).join(' ');
+  }
+  const { failures, slow_requests, answered_after, ...totals } = completeProbeSummary(probed) ? probed : {};
   const elsewhere = !scope && code === 0 && !probeFailure ? await namesAnsweringElsewhere(row, deps.addressesOf) : [];
   return {
     code: elsewhere.length ? 6 : code || (probeFailure ? PROBE_EVIDENCE_UNCONFIRMED : 0),
@@ -585,7 +615,7 @@ async function applyHeld(request, { dryRun, plan, differences, stagePrebuilt }, 
       ...(probeFailure && { probe_outcome: 'evidence_unconfirmed', probe_error: probeFailure }),
       ...(scope && { unit: scope.unit, renderer: request.workshop_commit, last_whole_render: row.runs.rendered_from_workshop, engine_scope: engineProof }),
       ...(preparation && { prebuilt_preparation: preparation }),
-      probe: { urls, ...totals, ...(engineProbe?.pin && applyStarted && !probeFailure && { pinned_before_and_after: engineProbe.pin }) },
+      probe: { urls, ...totals, ...(addresses && { addresses }), ...(engineProbe?.pin && applyStarted && !probeFailure && { pinned_before_and_after: engineProbe.pin }) },
       log_folder: log,
     },
   };
@@ -842,9 +872,26 @@ function completeProbeSummary(value) {
     Number.isFinite(Date.parse(value.started)) && Date.parse(value.stopped) >= Date.parse(value.started);
 }
 
-/** Admit the apply only after each URL produces a clean, completed response in this run's own probe log. Clean is the probe's own
- * rule for an answer that is up (probe-while-applying.mjs: no error and under 500): a name with no page at / answers 404 and is up,
- * and refusing it kept every apply of a computer that serves one from starting (Nov 24 2026). */
+/** Whether one probe log line is a clean, completed answer: the probe's own rule for an answer that is up (probe-while-applying.mjs:
+ *  no error and under 500), so a name with no page at / answers 404 and is up (Nov 24 2026); an engine probe also needs its resource. */
+const cleanSample = (sample, expectedResource) => Number.isInteger(sample.status) && sample.status >= 200 && sample.status < 500 &&
+  !Object.hasOwn(sample, 'error') && !Object.hasOwn(sample, 'retried') &&
+  (expectedResource === undefined || (sample.status === 200 && sample.resource_ok === true));
+
+/** The probe log's well-formed lines for `urls`. */
+const probeSamples = (text, urls) => text.split('\n').flatMap(line => {
+  let sample;
+  try { sample = JSON.parse(line); } catch { return []; }
+  return isObject(sample) && urls.has(sample.url) && typeof sample.at === 'string' && Number.isFinite(Date.parse(sample.at)) &&
+    Number.isFinite(sample.ms) && sample.ms >= 0 && Number.isFinite(sample.lag_ms) && sample.lag_ms >= 0 ? [sample] : [];
+});
+
+/** Start the probe and wait, up to the startup deadline, for each URL's first clean, completed response in this run's own log. A URL
+ * that gave none by the deadline is answered as `down_before`: it was already not answering, so the apply cannot take it away and it
+ * does not block the apply (Dec 17 2026, 12:19 AM CST: after a server a site passed through was deleted, the apply that served the
+ * site from its own computer was refused because that very name, and a retired one, were down before it).
+ * `stop({ after })` also answers which URLs gave at least one clean answer at or after `after` (`answered_after`), so the
+ * caller judges each URL by what it did before and after the apply. A probe that exits before the deadline still refuses. */
 export async function startApplyProbe({ tree, urls, log, deadlineMs, expectedResource, everyMs }) {
   const script = join(tree, 'tools/start-a-computer/do-work/probe-while-applying.mjs');
   if (!existsSync(script)) throw new Error('the archived Workshop commit has no apply probe.');
@@ -855,31 +902,25 @@ export async function startApplyProbe({ tree, urls, log, deadlineMs, expectedRes
   // Exclusive create makes stale lines unusable even if a caller accidentally reuses the run folder.
   const fd = openSync(log, 'wx+', 0o600);
   let child, closed, out = '';
+  const required = new Set(urls), pending = new Set(required);
   try {
     child = spawn(process.execPath, [script, '--log', log, ...(everyMs === undefined ? [] : ['--every-ms', String(everyMs)]), ...(expectedResource === undefined ? [] : ['--expected-resource', expectedResource]), ...urls], { stdio: ['ignore', 'pipe', 'inherit'] });
     child.stdout.on('data', chunk => { out += chunk; });
     closed = new Promise(done => child.once('close', (code, signal) => done({ code, signal })));
     await new Promise((done, fail) => child.once('spawn', done).on('error', fail));
-    const required = new Set(urls), pending = new Set(required);
     const bytes = Buffer.alloc(4096), decode = new StringDecoder('utf8');
     let rest = '';
     for (;;) {
       if (child.exitCode !== null || child.signalCode !== null) {
         throw new Error(`the probe exited (${child.signalCode ?? child.exitCode}) before each URL completed a clean response; see ${log}.`);
       }
-      if (performance.now() >= until) throw new Error(`the probe did not complete a clean response before its startup deadline for: ${[...pending].join(', ')}; see ${log}.`);
+      if (performance.now() >= until) break;
       const count = readSync(fd, bytes, 0, bytes.length, null);
       rest += decode.write(bytes.subarray(0, count));
       const lines = rest.split('\n');
       rest = lines.pop();
-      for (const line of lines) {
-        let sample;
-        try { sample = JSON.parse(line); } catch { continue; }
-        if (!isObject(sample) || !required.has(sample.url) || typeof sample.at !== 'string' || !Number.isFinite(Date.parse(sample.at)) ||
-            !Number.isFinite(sample.ms) || sample.ms < 0 || !Number.isFinite(sample.lag_ms) || sample.lag_ms < 0) continue;
-        if (Number.isInteger(sample.status) && sample.status >= 200 && sample.status < 500 &&
-            !Object.hasOwn(sample, 'error') && !Object.hasOwn(sample, 'retried') &&
-            (expectedResource === undefined || (sample.status === 200 && sample.resource_ok === true))) pending.delete(sample.url);
+      for (const sample of probeSamples(lines.join('\n'), required)) {
+        if (cleanSample(sample, expectedResource)) pending.delete(sample.url);
         else pending.add(sample.url);
       }
       if (rest.length > 65536) throw new Error(`the probe log has an oversized unfinished line; see ${log}.`);
@@ -891,7 +932,7 @@ export async function startApplyProbe({ tree, urls, log, deadlineMs, expectedRes
     await closed;
     throw error;
   } finally { closeSync(fd); }
-  return { async stop() {
+  return { urls, down_before: urls.filter(url => pending.has(url)), async stop({ after } = {}) {
     const asked = child.kill('SIGTERM');
     // A last request can take two five-second attempts; do not wait forever when the child cannot finish.
     const bounded = setTimeout(() => child.kill('SIGKILL'), 12000);
@@ -902,7 +943,11 @@ export async function startApplyProbe({ tree, urls, log, deadlineMs, expectedRes
     let summary;
     try { summary = JSON.parse(out); } catch { throw new Error(`the probe produced no valid final summary; see ${log}.`); }
     if (!completeProbeSummary(summary)) throw new Error(`the probe did not report complete measurement totals; see ${log}.`);
-    return summary;
+    if (after === undefined) return summary;
+    // Any clean answer after the apply counts: the request the stop itself cuts off logs an error that says nothing of the address.
+    const answered = new Set(probeSamples(readFileSync(log, 'utf8'), required)
+      .filter(sample => Date.parse(sample.at) >= after && cleanSample(sample, expectedResource)).map(sample => sample.url));
+    return { ...summary, answered_after: urls.filter(url => answered.has(url)) };
   } };
 }
 
