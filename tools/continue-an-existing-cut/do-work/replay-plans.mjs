@@ -56,7 +56,7 @@ export function factsOfPlan(base, plan) {
   refuseWhatThePersonDidNotAsk(plan.said, plan.ops, changes, { approved: plan.approved, checks: plan.checks, reviews: plan.reviews, base: plan.base });
   // and every word the person said that the plan takes out is named by their own cited words
   refuseRemovedSpeechThePersonDidNotName({ wordsFolder: plan.words_folder, base, edl, said: plan.said, ops: plan.ops, lengthOf: fileLengthOfRow(pathResolver(join(workPlace(), 'edit.json'), workPlace())) });
-  const facts = { ref: plan.ref, names: new Map(), renumbersAfter: Infinity, appendsTo: new Set(), movesTimeFrom: Infinity, placesAt: [] };
+  const facts = { ref: plan.ref, names: new Map(), renumbersAfter: Infinity, overlaysRenumberAfter: Infinity, appendsTo: new Set(), movesTimeFrom: Infinity, placesAt: [] };
   const name = (what, key) => facts.names.set(`${what} ${key}`, what);
   const starts = new Map(timelineOfEdit(base).segments.map(row => [row.span, row.start]));
   for (const change of changes) {
@@ -64,6 +64,7 @@ export function factsOfPlan(base, plan) {
     if (target.span !== undefined) name('span', target.span);
     if (target.overlay !== undefined && !target.added) name('overlay', target.overlay);
     if (target.added) facts.appendsTo.add('overlays');
+    if (target.removed) facts.overlaysRenumberAfter = Math.min(facts.overlaysRenumberAfter, target.overlay);
     if (target.field !== undefined) name('field', target.field);
     if (target.narration !== undefined && target.narration !== null) name('narration row', target.narration);
     if (target.narration_added !== undefined) facts.appendsTo.add('narration');
@@ -93,6 +94,8 @@ export function plansAgainstEachOther(base, plans) {
       for (const [x, y] of [[a, b], [b, a]]) {
         const renumbered = [...y.names.keys()].filter(key => key.startsWith('narration row ') && Number(key.slice(14)) > x.renumbersAfter);
         if (renumbered.length) reasons.push(`${x.ref} takes out or splits narration row ${x.renumbersAfter}, which renumbers ${renumbered.join(', ')} that ${y.ref} names.`);
+        const shifted = [...y.names.keys()].filter(key => key.startsWith('overlay ') && Number(key.slice(8)) > x.overlaysRenumberAfter);
+        if (shifted.length) reasons.push(`${x.ref} takes out overlay ${x.overlaysRenumberAfter}, which renumbers ${shifted.join(', ')} that ${y.ref} names.`);
         const moved = y.placesAt.filter(place => place.at >= x.movesTimeFrom - EPS);
         if (moved.length) reasons.push(`${x.ref} changes the cut's time from ${x.movesTimeFrom} s, and ${y.ref} places ${moved.map(place => `${place.what} at ${place.at} s`).join(', ')}.`);
       }
