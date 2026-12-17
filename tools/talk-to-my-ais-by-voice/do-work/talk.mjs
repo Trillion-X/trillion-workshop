@@ -5,6 +5,7 @@
 //   Carries one spoken piece from any of the person's devices (an iPhone, a Watch, Freefall on a Mac, a web page) to
 //   one of the person's AIs, and that AI's answer back as sound the device plays. One run is one turn:
 //     node tools/talk-to-my-ais-by-voice/do-work/talk.mjs REQUEST.json      (or the request as JSON on standard input)
+//       [--actors "<command printing the person's actor rows as one JSON array>"]
 //   REQUEST: { audio, output, ais: [{ name, aliases?, voice?, route, values }], last?, hear_url?, speak_url?,
 //              wait_seconds? }
 //   It prints one last line { "result": { heard, to, words, reply, sound, voice, next, times } } or { "error": "..." }.
@@ -24,7 +25,9 @@
 //      needs and the voice they answer in (`voice`, a public.voice row id, or null for the speech service's default).
 //      A request may hand them in as `ais`; otherwise they are read from where the rows live, by the program
 //      `actors.argv` of read-data/talk.json, which prints them as one JSON array. Each answer is said in the voice its
-//      own row names at that moment, so a changed row speaks on the next turn. Adding an AI, a name or a voice is
+//      own row names at that moment, so a changed row speaks on the next turn. Whoever runs this file names the
+//      person's own reader with --actors (run by /bin/sh -c, the same shape as the voice server's --rows), so where the
+//      rows live and how they are read is the person's DATA, never this shared tool's. Adding an AI, a name or a voice is
 //      adding or changing a row, never code, and no count of AIs or voices is built in.
 //   3. Who is addressed: a name (or alias) said first, after any call word (\"hey\"), is that AI, and the name is taken
 //      off the words it is given; else the AI the device talked to last (`last.name`); else the row marked default.
@@ -197,8 +200,13 @@ export async function talk(request, settings = SETTINGS) {
 
 const isMain = process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
 if (isMain) {
-  const source = process.argv[2] && process.argv[2] !== '-' ? readFileSync(process.argv[2], 'utf8') : readFileSync(0, 'utf8');
-  talk(JSON.parse(source))
+  const args = process.argv.slice(2);
+  const at = args.indexOf('--actors');
+  const actors = at >= 0 ? args.splice(at, 2)[1] : null;
+  if (at >= 0 && !actors) throw new Error('--actors needs the command that prints the actor rows');
+  const settings = actors ? { ...SETTINGS, actors: { ...SETTINGS.actors, argv: ['/bin/sh', '-c', actors] } } : SETTINGS;
+  const source = args[0] && args[0] !== '-' ? readFileSync(args[0], 'utf8') : readFileSync(0, 'utf8');
+  talk(JSON.parse(source), settings)
     .then(result => { process.stdout.write(`${JSON.stringify({ result })}\n`); })
     .catch(error => {
       const kept = Object.fromEntries(['heard', 'to', 'reply', 'given'].filter(key => error[key] !== undefined).map(key => [key, error[key]]));
