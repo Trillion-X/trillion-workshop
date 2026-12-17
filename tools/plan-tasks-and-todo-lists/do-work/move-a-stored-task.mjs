@@ -81,9 +81,14 @@ export async function moveStoredTask(input, { runSql, recordsInTables, readFor, 
   // A finish judges the record its saved acceptance names, which may be a record of any owner (another task, a Files
   // identity). Its owner reads it here and hands it in beside the task, so the pure rule judges the actual consumer.
   // It is observed, never written by this move, so it is not a write guard. An absent consumer stays absent and the
-  // rule refuses the finish as unavailable.
-  const target = action === 'finish' ? original.value.acceptance?.target : null;
-  if (target && word(target.type, 200) && word(target.id, 4096) && !seen.has(target.id)) {
+  // rule refuses the finish as unavailable. A plan reads the saved acceptance's target and the one it gives, so the pure
+  // rule can judge at plan whether either can never hold (task-moves.json unchanging_targets): a saved one that can never
+  // hold may then be replaced, and a given one that can never hold is refused.
+  const targets = action === 'finish' ? [original.value.acceptance?.target]
+    : action === 'plan' ? [original.value.acceptance?.target, given.acceptance?.target] : [];
+  for (const target of targets) {
+    if (!target || !word(target.type, 200) || !word(target.id, 4096) || seen.has(target.id)) continue;
+    seen.add(target.id);
     records.push(...await readFor(resource, { ids: [{ type: target.type, id: target.id }] }));
   }
   // A move of a task someone else holds names that holder, and a take of a task addressed to others names them, so the
