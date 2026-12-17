@@ -460,11 +460,9 @@ export function argumentsFor(command, { words, flags }, { me, held = {}, request
           ...(assignees.length ? { assignees } : {}),
           ...(flags.priority !== undefined ? { priority: priorityOf(flags.priority) } : {}),
           ...(flags.outcome !== undefined ? { outcome: flags.outcome } : acceptance ? { outcome: acceptance.outcome } : {}),
-          ...(flags.in !== undefined ? { source: validateSource({ kind: rules.tasks.turn_source_kind, ref: flags.in }) }
+          ...(flags.in !== undefined ? { source: validateSource({ kind: taskRules.turns.source_kind, ref: flags.in }) }
             : flags['source-file'] ? { source: validateSource(readJsonFile(flags['source-file'], 'source', '{"kind":"repository","ref":"..."}')) } : {}),
           ...(flags['obligations-file'] ? { obligations: validateObligations(readJsonFile(flags['obligations-file'], 'obligations', '[{"id":"...","outcome":"..."}]')) } : {}),
-          // A turn says what its answer looks like, so the AI that takes it can finish it with its reply.
-          ...(chat ? { asks: rules.tasks.turn_asks } : {}),
           ...(acceptance ? { acceptance } : {}),
         },
         read: { ids: assignees.map(recordRef) },
@@ -2381,7 +2379,7 @@ async function taskCommand(client, context, { command, call, flags, requestKey, 
         try { said = JSON.parse(printResult(await kept(readResult(resultFilesClient(client), before.result, settings)), stdout)); } catch (error) { if (!(error instanceof SyntaxError)) throw error; }
       }
       if (!object(said) || typeof said.in !== 'string') throw new CommandError(fill(settings.words.not_a_turn, { id: call.after }), { status: 1 });
-      call.input.source ??= { kind: settings.tasks.turn_source_kind, ref: said.in };
+      call.input.source ??= { kind: taskRules.turns.source_kind, ref: said.in };
       if (!call.input.assignees && typeof said.to === 'string') { call.input.assignees = [said.to]; call.read.ids.push(recordRef(said.to)); }
     }
     const seconds = call.wait === undefined ? null : Number(call.wait);
@@ -2398,7 +2396,7 @@ async function taskCommand(client, context, { command, call, flags, requestKey, 
     }, { seconds, sleep: context.wait });
     if (done) {
       // A finished turn says its reply, as the AI said it, then where the conversation goes on.
-      const turnSaid = done.source?.kind === settings.tasks.turn_source_kind && typeof done.result === 'string' && !flags.json
+      const turnSaid = done.source?.kind === taskRules.turns.source_kind && typeof done.result === 'string' && !flags.json
         ? (() => { try { const said = JSON.parse(done.result); return object(said) && typeof said.reply === 'string' ? said : null; } catch { return null; } })() : null;
       if (turnSaid) return `${turnSaid.reply}\n\n${fill(settings.words.turn_next, { id: done.id, ai: turnSaid.ai ?? '', on: turnSaid.on ?? '', cli: cliName() })}\n`;
       return print('show-a-task', { tasks: [done], more: false });

@@ -616,6 +616,8 @@ function newTask(input, sentBy, producer, now, rules) {
   if (input.outcome !== undefined) value.outcome = words(input.outcome, 'outcome', rules.limits.words_chars);
   if (input.obligations !== undefined) value.obligations = obligationsOf(input.obligations, rules);
   if (input.asks !== undefined) value.asks = asksOf(input.asks, rules);
+  // A turn says what its answer looks like even when its giver did not (task-moves.json turns).
+  else if (value.source?.kind === rules.turns.source_kind) value.asks = asksOf(rules.turns.asks, rules);
   if (input.giver_waits_seconds !== undefined) value.giver_waits_until = giverWaitsUntil(input.giver_waits_seconds, now, rules);
   if (input.acceptance !== undefined) value.acceptance = acceptanceOf(input.acceptance, value, rules);
   return value;
