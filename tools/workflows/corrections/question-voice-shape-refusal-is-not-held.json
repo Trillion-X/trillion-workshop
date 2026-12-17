@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "recipe": "workflow:answer-a-question-before-it-reaches-the-person",
+  "source_key": "question_voice_shape_refusal_is_not_held",
+  "why": "Run 1797531642-92497463983000 (Dec 17 2026): an answer to voice/current-copy#review/review gave a check reason of 27 characters, under the review shape's 30. The engine refused it as it refuses every answer that misses its shape, but the refusal surfaced as a failure of the voice action, and voice on_failure went to ended-held, so the run ended completed as if the voice judge had held the words and no corrected answer could be handed in. ended-held is now reached only when voice failed for another reason (the voice judge refusing the words); a failure whose words say an answer does not fit what it asks for has no on_failure path, so the run ends failed and names the refused answer.",
+  "steps": [
+    {
+      "step": "voice",
+      "edges_changed": [
+        {
+          "before": {
+            "to": "ended-held",
+            "from": "voice",
+            "kind": "on_failure"
+          },
+          "after": {
+            "to": "ended-held",
+            "from": "voice",
+            "kind": "on_failure",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "error"
+              },
+              "transform": [
+                {
+                  "op": "op:core.contains",
+                  "args": {
+                    "value": "does not fit what it asks for"
+                  }
+                },
+                {
+                  "op": "op:core.not"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
