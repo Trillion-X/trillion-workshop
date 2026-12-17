@@ -24,6 +24,10 @@ except ImportError as e:  # pragma: no cover
     HAVE, WHY = False, f'needs torch, numpy and Pillow ({e})'
 
 
+# the recording a window is read from, by its Files identity: the made clip's record names it
+WIDE = '1f:' + 'ab12cd34' * 8
+
+
 def load():
     spec = importlib.util.spec_from_file_location('upscale_a_window', HERE.parent / 'do-work' / 'upscale-a-window.py')
     module = importlib.util.module_from_spec(spec)
@@ -62,7 +66,7 @@ class UpscaleAWindow(unittest.TestCase):
 
     def ask(self, bar=False):
         self.step.model_of = lambda settings, shell, device=None: (Twice(bar), 'cpu', torch.float32)
-        req = {'windows': [{'identity': '1f:wide', 'part': '0.500+1.000/abc', 'in': 0.5, 'out': 1.5, 'fps': 10, 'crop': 'crop=202:360:219:0',
+        req = {'windows': [{'identity': WIDE, 'part': '0.500+1.000/abc', 'in': 0.5, 'out': 1.5, 'fps': 10, 'crop': 'crop=202:360:219:0',
                             'size': [202, 360], 'samples': [{'t': 0.2, 'box': [20, 40, 160, 300]}, {'t': 0.8, 'box': [20, 40, 160, 300]}]}],
                'frame': {'width': 216, 'height': 384}, 'settings': {'model': {'identity': '1f:model', 'name': 'm'}, 'model_identity': '1f:model',
                'scale': 2, 'dtype': 'float32', 'scaler': 'lanczos', 'encode': ['-c:v', 'libx264', '-crf', '12'], 'frame': [216, 384]},
@@ -86,9 +90,14 @@ class UpscaleAWindow(unittest.TestCase):
         probe = json.loads(subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-count_frames', '-show_entries',
                                            'stream=width,height,nb_read_frames', '-of', 'json', path], capture_output=True, text=True).stdout)['streams'][0]
         self.assertEqual((probe['width'], probe['height'], int(probe['nb_read_frames'])), (216, 384, 10))
-        self.assertEqual(original, 'upscaled-wide-0.500-1.500.mp4')
+        self.assertEqual(original, 'upscaled-ab12cd34-0.500-1.500.mp4')
+        # the clip's record names the recording it was read from and the window's seconds of it (the encoder read a pipe)
+        record = json.loads(Path(path + '.made-from.json').read_text())
+        self.assertEqual([item['identity'] for item in record['inputs']], [WIDE])
+        self.assertEqual((record['recording'], record['source_in'], record['source_out']), (WIDE, 0.5, 1.5))
+        self.assertTrue(record['tool'] and record['recipe'].startswith('1f:'), 'the tool and recipe the encoder recorded are kept')
         row = self.rows[0]
-        self.assertEqual((row['identity'], row['fact'], row['part']), ('1f:wide', 'upscaled_window', '0.500+1.000/abc'))
+        self.assertEqual((row['identity'], row['fact'], row['part']), (WIDE, 'upscaled_window', '0.500+1.000/abc'))
         self.assertEqual(row['fingerprint'], self.step.measured_facts.fingerprint(json.loads(json.dumps({
             'model': {'identity': '1f:model', 'name': 'm'}, 'model_identity': '1f:model', 'scale': 2, 'dtype': 'float32', 'scaler': 'lanczos',
             'encode': ['-c:v', 'libx264', '-crf', '12'], 'frame': [216, 384]}))))
@@ -105,7 +114,7 @@ class UpscaleAWindow(unittest.TestCase):
         self.assertEqual(len(self.kept), 1, 'a made clip is kept whatever it measures')
 
     def test_a_short_source_cannot_be_recorded_as_a_complete_window(self):
-        window = {'identity': '1f:wide', 'part': '1.500+1.000/short', 'in': 1.5, 'out': 2.5, 'fps': 10,
+        window = {'identity': WIDE, 'part': '1.500+1.000/short', 'in': 1.5, 'out': 2.5, 'fps': 10,
                   'crop': 'crop=202:360:219:0', 'size': [202, 360], 'samples': []}
         settings = {'scale': 2, 'encode': ['-c:v', 'libx264', '-crf', '12'], 'scaler': 'lanczos'}
         with self.assertRaisesRegex(RuntimeError, 'was not complete'):

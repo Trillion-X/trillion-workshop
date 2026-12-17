@@ -33,7 +33,7 @@ import sys
 import time
 from pathlib import Path
 sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
-from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
+from made_from import FFMPEG, made_from_of, record_made_from  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 HERE = Path(__file__).resolve().parent
 TOOLS = HERE.parents[1]
@@ -128,7 +128,18 @@ def draw(net, device, dtype, source, w, settings, frame, out):
     if enc.returncode or dec.returncode or k != n:
         raise RuntimeError(f'the clip of {w["identity"]} {w["part"]} was not complete '
                            f'({k} of {n} frames; decoder exit {dec.returncode}; encoder exit {enc.returncode})')
+    record_the_window(out, w)
     return k, kept, {key: round(v, 1) for key, v in took.items()}
+
+
+def record_the_window(out, w):
+    """The encoder read its frames from a pipe, so the record ffmpeg left beside the clip names no input. It is written again, with
+    the same tool and recipe, naming the recording the window was read from (its Files identity) and the window's seconds of it, so
+    every reader of the clip (the cutter, the render check) knows which recording and which moment it shows. Why (Dec 17 2026): two
+    windows of one recording carried "inputs": [] and were read as two recordings at their join."""
+    left = json.loads(made_from_of(out).read_text(encoding='utf-8'))
+    record_made_from(out, tool=left['tool'], recipe=left['recipe'], inputs=[{'identity': w['identity']}], output=left.get('output'),
+                     recording=w['identity'], source_in=float(w['in']), source_out=float(w['out']), crop=w['crop'])
 
 
 def judge(made, kept, w, frame, detail):
