@@ -305,7 +305,9 @@ const taskRef = id => ({ type: taskRules.task_kind, id: recordIdOf(id, 'A task')
 /** The words a task asks for, as the rows read them: its outcome, else its description, else its title. */
 const wordsOf = task => [task.outcome, task.description, task.title].find(words => typeof words === 'string' && words.trim() !== '') ?? '';
 /** The states a task ends in (the rows' terminal states): `give-a-task --wait` returns once a task is in one of them. */
-const finishedStates = taskRules.states.filter(state => state.terminal).map(state => state.key);
+// A settled state counts as finished (task-moves.json: Done is settled and may be reopened; Broken and Not needed are
+// settled and terminal), so --wait ends on Done. A pack made before `settled` marks its finished states terminal.
+const finishedStates = taskRules.states.filter(state => state.settled || state.terminal).map(state => state.key);
 /** The state a take moves a task into (the rows' `take` transition), so list-who-can-take-a-task counts the tasks each one holds. */
 const takenState = taskRules.transitions.find(edge => edge.action === 'take').to;
 const recordRef = id => ({ type: recordIdOf(id, 'A record').split(':')[0], id });
@@ -409,6 +411,8 @@ export function argumentsFor(command, { words, flags }, { me, held = {}, request
           ...(flags.in !== undefined ? { source: validateSource({ kind: rules.tasks.turn_source_kind, ref: flags.in }) }
             : flags['source-file'] ? { source: validateSource(readJsonFile(flags['source-file'], 'source', '{"kind":"repository","ref":"..."}')) } : {}),
           ...(flags['obligations-file'] ? { obligations: validateObligations(readJsonFile(flags['obligations-file'], 'obligations', '[{"id":"...","outcome":"..."}]')) } : {}),
+          // A turn says what its answer looks like, so the AI that takes it can finish it with its reply.
+          ...(chat ? { asks: rules.tasks.turn_asks } : {}),
           ...(acceptance ? { acceptance } : {}),
         },
         read: { ids: assignees.map(recordRef) },

@@ -311,6 +311,16 @@ function sourceOf(value, rules) {
   if (!object(value)) throw new Error('source needs kind and ref.');
   return { kind: words(value.kind, 'source.kind', rules.limits.id_chars), ref: words(value.ref, 'source.ref', rules.limits.words_chars) };
 }
+// What a right answer to a task looks like, given with the task: { submit }, the JSON schema its answer fits (the same
+// `asks` a task a workflow's waiting step became carries). A taker that answers it writes its answer on the task and
+// finishes against the task itself (keep-and-wake-ai-sessions-on-this-computer finishWithAnswer), so a task whose whole
+// outcome is a reply, a chat turn given by say-words-to-an-ai-chat, can finish with that reply. Why (Dec 17 2026): no
+// such task could finish, so every chat turn through the account stayed To do and its giver's --wait got no reply.
+function asksOf(value, rules) {
+  if (!object(value) || !object(value.submit) || Object.keys(value).length !== 1) throw new Error('asks needs submit: the JSON schema a right answer fits, and nothing else.');
+  if (JSON.stringify(value).length > rules.limits.asks_chars) throw new Error(`asks must be at most ${rules.limits.asks_chars} characters as JSON.`);
+  return { submit: value.submit };
+}
 function obligationsOf(value, rules) {
   if (!Array.isArray(value) || !value.length || value.length > rules.completion.max_obligations) throw new Error('obligations must be a bounded nonempty list.');
   const ids = new Set();
@@ -542,6 +552,7 @@ function newTask(input, sentBy, producer, now, rules) {
   else if (input.source !== undefined) value.source = sourceOf(input.source, rules);
   if (input.outcome !== undefined) value.outcome = words(input.outcome, 'outcome', rules.limits.words_chars);
   if (input.obligations !== undefined) value.obligations = obligationsOf(input.obligations, rules);
+  if (input.asks !== undefined) value.asks = asksOf(input.asks, rules);
   if (input.acceptance !== undefined) value.acceptance = acceptanceOf(input.acceptance, value, rules);
   return value;
 }
