@@ -5,7 +5,7 @@
 // say-each-rule steps while one run started per pass at a load of 0.3 to 0.6 per core of 4.5.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { giverWaits, measureFootprint, oneMoreFits, plan, takingOrderOf } from '../harness/take-open-work.mjs';
+import { giverWaits, oneMoreFits, plan, takingOrderOf } from '../harness/take-open-work.mjs';
 import settingsFile from '../harness/take-open-work.json' with { type: 'json' };
 
 const NOW = '2026-12-17T12:34:11.000Z';
@@ -138,18 +138,4 @@ test('a computer that never measured a run starts one, so the next pass can meas
   const { start, left } = plan({ ...base, footprint: null, open: batch(5) });
   assert.equal(start.length, 1);
   assert.equal(left['no run is measured on this computer yet, so one starts and the next pass measures it'], 4);
-});
-
-test('the footprint is the mean of each running run with every descendant, from one ps table; none running is null', () => {
-  const table = () => [
-    '100 1 409600 10.0', '101 100 81920 5.0', '102 101 40960 0.0', // run 100: 400 + 80 + 40 MB, 15% CPU
-    '200 1 204800 1.0', // run 200: 200 MB, 1% CPU
-    '300 1 999999 99.0', // not a run of this taker
-  ].join('\n');
-  const measured = measureFootprint([100, 200], { table, cores: 18 });
-  assert.equal(measured.runs, 2);
-  assert.equal(measured.memory_bytes, ((400 + 80 + 40) * MB + 200 * MB) / 2);
-  assert.equal(measured.load_per_core, (16 / 100 / 18) / 2);
-  assert.equal(measureFootprint([], { table, cores: 18 }), null);
-  assert.equal(measureFootprint([undefined, 999], { table, cores: 18 }), null);
 });

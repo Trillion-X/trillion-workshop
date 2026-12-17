@@ -25,9 +25,10 @@
 //      anything runs, a task with a record is never planned again, and the account's take-by-id is the claim.
 //   2. A run starts only while the computer has headroom, measured at the pass: the load average of the last minute per
 //      core below headroom.most_load_per_core and free memory at least headroom.least_free_memory_bytes (settings, the
-//      computer's row overrides them). A pass starts every run the measured headroom holds at the measured footprint of
-//      a run, and none while the system's memory pressure is above the levels headroom.start_at_memory_pressure names,
-//      read again before each start. What the person said themselves goes first, newest first. What
+//      computer's row overrides them). A pass admits, one at a time and synchronously, every run the measured headroom
+//      holds at the cost of a run learned from the load (footprintAfter: the rise of the 1-minute load per run started,
+//      a percentile of its samples), counting too every run started too recently for the load to show it, and none
+//      while the system's memory pressure is above the levels headroom.start_at_memory_pressure names. No count caps it. What the person said themselves goes first, newest first. What
 //      they said themselves is decided by src/own-work.mjs: an arrival from the person, or a priority at or above
 //      src/inbound-words.json from_person, whatever priority the rule that handed it gave it.
 //   2a. A workflow step (a task whose id starts with tasks.step_task_prefix) that carries no asks is never started: no AI
@@ -269,31 +270,76 @@ export function memoryPressureHolds(level, limits) {
   return `memory pressure ${limits.memory_pressure_levels?.[String(level)] ?? `level ${level}`}`;
 }
 
-/** What one run of this taker costs the computer, measured now: the mean resident memory (bytes) and CPU (as load per core)
- * of the process trees of the runs going now (`pids`, each with every descendant), from one `ps` table. Null when none of
- * them is running, so nothing is guessed. */
-export function measureFootprint(pids, { table = () => execFileSync('ps', ['-axo', 'pid=,ppid=,rss=,%cpu='], { encoding: 'utf8' }), cores = availableParallelism() } = {}) {
+/** The mean resident memory (bytes) of the process trees of the runs going now (`pids`, each with every descendant), from
+ * one `ps` table. Null when none of them is running, so nothing is guessed. Memory only: a run's CPU is not read from its
+ * live tree, as the short-lived programs each of its tool calls starts (hooks, a python3 or node per call) have ended before
+ * any ps sees them (footprintAfter reads the load they add instead). */
+export function measureRunMemory(pids, { table = () => execFileSync('ps', ['-axo', 'pid=,ppid=,rss='], { encoding: 'utf8' }) } = {}) {
   const wanted = [...new Set(pids.filter(pid => Number.isInteger(pid) && pid > 0))];
   if (!wanted.length) return null;
-  const rows = table().split('\n').map(line => line.trim().split(/\s+/).map(Number)).filter(row => row.length === 4 && row.every(Number.isFinite));
+  const rows = table().split('\n').map(line => line.trim().split(/\s+/).map(Number)).filter(row => row.length === 3 && row.every(Number.isFinite));
   const children = new Map();
   for (const [pid, ppid] of rows) children.set(ppid, [...(children.get(ppid) ?? []), pid]);
-  const of = new Map(rows.map(([pid, , rss, cpu]) => [pid, { rss, cpu }]));
-  const trees = wanted.filter(pid => of.has(pid)).map(root => {
-    let memory = 0, cpu = 0;
+  const rss = new Map(rows.map(([pid, , kb]) => [pid, kb * 1024]));
+  const trees = wanted.filter(pid => rss.has(pid)).map(root => {
+    let memory = 0;
     for (const seen = new Set(), stack = [root]; stack.length;) {
       const pid = stack.pop();
       if (seen.has(pid)) continue;
       seen.add(pid);
-      memory += (of.get(pid)?.rss ?? 0) * 1024; cpu += of.get(pid)?.cpu ?? 0;
+      memory += rss.get(pid) ?? 0;
       stack.push(...(children.get(pid) ?? []));
     }
-    return { memory, cpu };
+    return memory;
   });
-  if (!trees.length) return null;
-  return { memory_bytes: trees.reduce((sum, tree) => sum + tree.memory, 0) / trees.length,
-    load_per_core: trees.reduce((sum, tree) => sum + tree.cpu, 0) / trees.length / 100 / cores, runs: trees.length };
+  return trees.length ? trees.reduce((sum, memory) => sum + memory, 0) / trees.length : null;
 }
+
+/** The value at `fraction` of the sorted values (nearest rank), or null for none. Pure. */
+const percentileOf = (values, fraction) => {
+  const sorted = values.filter(Number.isFinite).sort((a, b) => a - b);
+  return sorted.length ? sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil(fraction * sorted.length) - 1))] : null;
+};
+
+/** What one run costs, learned from the load itself (settings.footprint), and the state to keep for the next pass. Pure.
+ *  kept:     the footprint file's last content ({ starts, samples, memory_bytes }); anything else counts as nothing kept
+ *  measured: the headroom measured at this pass ({ load_per_core });  memory: measureRunMemory of the runs going, or null
+ *  now:      ms;  rules: settings.footprint ({ settle_seconds, percentile, most_samples })
+ * Every pass that starts runs keeps a start mark (startMark: its time, the load before it, how many it started). Once a mark is
+ * settle_seconds old, the load has had time to show what those runs add: one sample is the rise of the 1-minute load per core
+ * since the mark, divided by every run started from the mark up to now (all of them add to that rise), never below zero. The
+ * cost of a run is the `percentile` of the last most_samples samples, so it counts everything a run makes the computer do,
+ * the short-lived programs of its tool calls too. → { footprint: { load_per_core, memory_bytes, sample_count, at } or null
+ * while no sample was taken, kept: what to write back }. Why (Dec 17 2026): the cost read from live ps trees was 0.0059
+ * per core a run; 66 runs started at once at 11:52 AM CST took the Mac from about 30 to a load of 420 by 12:02 PM CST,
+ * about 0.21 per core a run. */
+export function footprintAfter({ kept, measured, memory, now, rules }) {
+  const starts = Array.isArray(kept?.starts) ? kept.starts.filter(mark => Number.isFinite(Date.parse(mark?.at))) : [];
+  const samples = Array.isArray(kept?.samples) ? kept.samples.filter(sample => Number.isFinite(sample?.rise_per_run)) : [];
+  const settled = mark => now - Date.parse(mark.at) >= rules.settle_seconds * 1000;
+  for (const mark of starts.filter(settled)) {
+    const runs = starts.filter(other => Date.parse(other.at) >= Date.parse(mark.at)).reduce((sum, other) => sum + other.runs, 0);
+    samples.push({ rise_per_run: Math.max(0, measured.load_per_core - mark.load_per_core) / runs, runs, at: new Date(now).toISOString() });
+  }
+  const recent = samples.slice(-rules.most_samples);
+  const memory_bytes = memory ?? (Number.isFinite(kept?.memory_bytes) ? kept.memory_bytes : null);
+  const load_per_core = percentileOf(recent.map(sample => sample.rise_per_run), rules.percentile);
+  const at = new Date(now).toISOString();
+  return {
+    footprint: load_per_core === null || memory_bytes === null ? null : { load_per_core, memory_bytes, sample_count: recent.length, at },
+    kept: { starts: starts.filter(mark => !settled(mark)), samples: recent, memory_bytes, ...(load_per_core === null ? {} : { load_per_core, sample_count: recent.length }), at },
+  };
+}
+
+/** The kept footprint state with one more start mark: `runs` runs started now (`now`, ms) at the measured load. Pure. */
+export const startMark = (kept, { measured, runs, now }) => ({ ...kept,
+  starts: [...(kept.starts ?? []), { at: new Date(now).toISOString(), load_per_core: measured.load_per_core, runs }] });
+
+/** How many runs going now started too recently for the 1-minute load to show them: started (taken_at, else started_at)
+ * less than settle_seconds before `now` (ms), and not ended. plan counts each at the footprint on top of the measured load.
+ * Pure. */
+export const runsTheLoadDoesNotShowYet = (records, settleSeconds, now) => [...records].filter(record => !record.ended_at
+  && now - Date.parse(record.taken_at ?? record.started_at) < settleSeconds * 1000).length;
 
 /** Whether one more run fits the measured headroom: the load it adds stays below most_load_per_core and the free memory it
  * leaves stays at or above least_free_memory_bytes and never below zero. Pure. */
@@ -304,7 +350,7 @@ export function oneMoreFits(left, footprint, limits) {
 
 /** Why the measured headroom (measureHeadroom) holds every start back now, or null when a run may start: the memory
  * pressure (memoryPressureHolds), else 'the computer has no headroom now' when the load or free memory is past its limit
- * (hasHeadroom). The one rule plan() applies at a pass and runPass before each start. Pure. */
+ * (hasHeadroom). The rule plan() applies to the whole pass before it admits any run. Pure. */
 export const startHeldBy = (measured, limits) => memoryPressureHolds(measured.memory_pressure, limits)
   ?? (hasHeadroom(measured, limits) ? null : 'the computer has no headroom now');
 
@@ -749,8 +795,9 @@ export async function finishTurn(call, settings, { job, read, out, outPath, logP
  *   settings: take-open-work.json
  *   started:  Map handoff_id → local record ({ mode, source_id, ended_at })
  *   headroom: the computer's headroom measured now (measureHeadroom)
- *   footprint: what one run costs, measured (measureFootprint: { memory_bytes, load_per_core }), or null when none was
- *             ever measured on this computer
+ *   footprint: what one run costs, learned from the load (footprintAfter: { memory_bytes, load_per_core }), or null while
+ *             no run's cost has been measured on this computer
+ *   unseen:   runs going that started too recently for the load to show them (runsTheLoadDoesNotShowYet)
  *   chats:    Map source_id → { cwd, idle, bytes } for chat sessions found on this computer
  *   agent_id: this computer's agent id;  computer: its name;  now: ISO time
  *   runnable(row): whether a settings row's program is installed where Trillion looks (default: every row is)
@@ -778,7 +825,7 @@ export function takingOrderOf(settings, now = new Date().toISOString()) {
  * chat. Dec 14 2026: 2,244 open steps were chats' own workflow:do-a-job-no-workflow-fits-yet jobs. Pure. */
 export const onlyItsOwnChat = (item, settings) => (settings.tasks?.workflow_order?.only_its_own_chat ?? []).includes(workflowOf(item));
 
-export function plan({ open, agents, settings, started, headroom, footprint = null, chats, agent_id, computer, now, triaged = null, runnable = () => true, liveChats = new Set() }) {
+export function plan({ open, agents, settings, started, headroom, footprint = null, unseen = 0, chats, agent_id, computer, now, triaged = null, runnable = () => true, liveChats = new Set() }) {
   // What the person said themselves (a share from their phone, their own message: priority at or above
   // src/inbound-words.json from_person) goes first (takingOrder).
   const own = isOwnWork;
@@ -923,8 +970,11 @@ export function plan({ open, agents, settings, started, headroom, footprint = nu
   // place; other work stops at max_concurrent. workflow_order and everything else keep their order. Why (Dec 17 2026, the
   // coordinator): a spoken turn waited To do behind 428 say-each-rule steps while one run started per pass at a load of
   // 0.3 to 0.6 per core of 4.5; 428 runs at about 400 MB each would need 190 GB of a 128 GB Mac, so each start counts.
+  // The runs started too recently for the 1-minute load to show them (unseen, runsTheLoadDoesNotShowYet) are counted at the
+  // footprint on top of the measured load, so passes a minute apart never each admit the same room again. Why (Dec 17 2026):
+  // 66 runs started at 11:52 AM CST while the load still read 1.42 per core; it reached 23 per core ten minutes later.
   const start = [];
-  const remaining = { ...headroom };
+  const remaining = { ...headroom, load_per_core: headroom.load_per_core + (footprint ? footprint.load_per_core * unseen : 0) };
   let batchRunning = running;
   for (const job of ready) {
     const why = held ?? (!job.giver_waits && batchRunning >= cap ? 'this computer is already running its allowed tasks'
@@ -1430,7 +1480,10 @@ export async function recoverOwnedRuns({ settings, call, log = () => {}, now = (
  * disappears before releasing the private pipe, EOF exits the gate without running the program. */
 export function spawnAfterReceipt(program, args, options, keep) {
   const child = spawn('/bin/sh', ['-c', 'IFS= read -r ready <&3 || exit 125\n[ "$ready" = go ] || exit 125\nexec 3<&-\nexec "$@"', 'task-launch', program, ...args],
-    { ...options, stdio: [...options.stdio, 'pipe'] });
+    // Its own process group (detached), so a restart of this taker (launchd ends the taker's whole group) leaves the run
+    // going; the next taker keeps it by its live pid (a record is lost only when its pid has ended) and recovers it from its
+    // kept result when it ends. Why (Dec 17 2026): two place moves, at 11:47 AM and 12:05 PM CST, each ended every run going.
+    { ...options, detached: true, stdio: [...options.stdio, 'pipe'] });
   if (!child.pid) return child;
   const gate = child.stdio[3];
   gate.on('error', () => {});
@@ -1445,7 +1498,7 @@ export function spawnAfterReceipt(program, args, options, keep) {
   return child;
 }
 
-export async function runPass({ settings, call, computer, log = () => {}, now = () => new Date(), spawnRun = spawnAfterReceipt, knownAgents = null, onlyHandoffId = null, alreadyPublished = false, listed = null, locate = resolveProgram, checkConnection = preflightTrillion, measure = measureHeadroom, measureRun = measureFootprint }) {
+export async function runPass({ settings, call, computer, log = () => {}, now = () => new Date(), spawnRun = spawnAfterReceipt, knownAgents = null, onlyHandoffId = null, alreadyPublished = false, listed = null, locate = resolveProgram, checkConnection = preflightTrillion, measure = measureHeadroom, measureRun = measureRunMemory }) {
   const folder = home(settings.state_folder);
   const records = startedRecords(folder);
   const ai = chosenAi(settings);
@@ -1549,11 +1602,16 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
   }
   const current = records.all();
   const headroom = measure();
-  // What one run costs, measured from the runs going now; the last measure is kept for a pass with none going.
+  // What one run costs, learned from the rise of the load after earlier starts (footprintAfter), kept in the state folder's
+  // footprint file with its samples and the start marks still settling; a run's memory from the runs going now.
   const footprintFile = join(folder, 'footprint.json');
-  const measuredRun = measureRun([...current.values()].filter(record => !record.ended_at).map(record => record.pid));
-  if (measuredRun) { mkdirSync(folder, { recursive: true }); writeFileSync(footprintFile, JSON.stringify({ ...measuredRun, at: nowIso })); }
-  const footprint = measuredRun ?? (() => { try { return JSON.parse(readFileSync(footprintFile, 'utf8')); } catch { return null; } })();
+  const keepFootprint = state => { mkdirSync(folder, { recursive: true }); writeFileSync(footprintFile, JSON.stringify(state)); };
+  const learned = footprintAfter({ kept: (() => { try { return JSON.parse(readFileSync(footprintFile, 'utf8')); } catch { return null; } })(),
+    measured: headroom, memory: measureRun([...current.values()].filter(record => !record.ended_at).map(record => record.pid)),
+    now: now().getTime(), rules: settings.footprint });
+  keepFootprint(learned.kept);
+  const footprint = learned.footprint;
+  const unseen = runsTheLoadDoesNotShowYet(current.values(), settings.footprint.settle_seconds, now().getTime());
   const chats = findChats(settings, new Set(selected.map(item => turnOf(settings, item) ?? item.input?.arrived?.source_id).filter(Boolean)), now().getTime());
   // What the triage step (harness/triage-open-work.mjs) sorted, when this computer sorts work before running it.
   const triaged = settings.triage && !call.tasks ? readTriaged(folder) : null;
@@ -1577,8 +1635,8 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
   }
   if (programChanged) await republish();
   const liveChats = liveActorChats(settings, new Set(selected.flatMap(item => [...(item.assignees ?? []), ...(item.taken_by ? [item.taken_by] : [])])), now().getTime());
-  const planned = plan({ open: selected, agents, settings, started: new Map([...current].filter(([id]) => !attempts.has(id))), headroom, footprint, chats, agent_id, computer, now: nowIso, triaged, runnable, liveChats });
-  log({ did: 'planned', open: selected.length, headroom, footprint, starting: planned.start.map(job => job.handoff_id), left: planned.left });
+  const planned = plan({ open: selected, agents, settings, started: new Map([...current].filter(([id]) => !attempts.has(id))), headroom, footprint, unseen, chats, agent_id, computer, now: nowIso, triaged, runnable, liveChats });
+  log({ did: 'planned', open: selected.length, headroom, footprint, unseen, starting: planned.start.map(job => job.handoff_id), left: planned.left });
   // A workflow step with no asks is left for its workflow's owner, and said once: its mark in the state folder's unasked/.
   for (const item of selected.filter(row => unaskedStep(row, settings))) {
     if (markOnce(join(folder, 'unasked'), item.handoff_id)) log({ did: 'left a workflow step with no asks for its owner', handoff_id: item.handoff_id, title: item.title ?? null });
@@ -1625,16 +1683,12 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
   };
   let connectionChecked = null;
   // The planned starts are claimed at once, each by its own async run of the steps below, so a pass takes the time of one
-  // claim, not one claim after another (Dec 17 2026: 186 planned starts were claimed about 15 s apart). Each start still
-  // reads the headroom first (startHeldBy), and its login is taken in one synchronous step, so two never take the same one.
+  // claim, not one claim after another (Dec 17 2026: 186 planned starts were claimed about 15 s apart). What starts was
+  // admitted by plan, one run at a time and synchronously, each at its cost on top of the measured load and every run the
+  // load does not show yet; nothing is measured again in here, where every start would read the load before any had begun
+  // (Dec 17 2026: 66 starts each read 1.42 per core, and the load reached 23 per core). Its login is taken in one synchronous
+  // step, so two never take the same one.
   await Promise.all(planned.start.map(async job => {
-    // The headroom is read again before each start, as runs started this pass may have raised it (startHeldBy): at a memory
-    // pressure the settings do not start at (headroom.start_at_memory_pressure), or a 1-minute load at most_load_per_core,
-    // or free memory under least_free_memory_bytes, this start waits, the runs going finish, and the log says which held
-    // it, never a silent skip. A later pass starts it once the computer has room again.
-    const measuredNow = measure();
-    const heldNow = startHeldBy(measuredNow, settings.headroom);
-    if (heldNow) { log({ did: 'start held back', because: heldNow, headroom: measuredNow, ai: job.ai_id, handoff_id: job.handoff_id }); return; }
     job.attempt = attempts.get(job.handoff_id) ?? 1;
     job.executor_starts = executions.get(job.handoff_id) ?? 0;
     // A later attempt may need a larger context/model for the same exact chat.
@@ -1939,6 +1993,8 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
       return { handoff_id: job.handoff_id, code, finished, ...(!finished ? { released } : {}) };
     }));
   }));
+  // This pass's starts are a start mark: once the load has settled, the rise it shows is what they cost (footprintAfter).
+  if (begun.length) keepFootprint(startMark(learned.kept, { measured: headroom, runs: begun.length, now: now().getTime() }));
   return { agent_id, started: begun, left: planned.left, runs };
 }
 

@@ -3,7 +3,7 @@
 // about 15 s each, behind one reader that answers one request at a time.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { rmSync } from 'node:fs';
+import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
@@ -39,6 +39,8 @@ test('a pass claims its planned starts at once, so it takes the time of one clai
     if (path === '/handoffs/consumer-progress' || path === '/handoffs/keep-progress') return { progress: null };
     return { handoff: tasks.find(task => task.handoff_id === body?.handoff_id) ?? tasks[0] };
   }, { tasks: true });
+  // One learned sample of what a run costs (footprintAfter), so the plan admits by it.
+  writeFileSync(join(folder, 'footprint.json'), JSON.stringify({ samples: [{ rise_per_run: 0.01, runs: 1, at: NOW }], memory_bytes: 400 * 1024 ** 2 }));
   const command = [process.execPath, '-e', ''];
   const lines = [];
   const began = Date.now();
@@ -47,7 +49,7 @@ test('a pass claims its planned starts at once, so it takes the time of one clai
     working_folder: folder, work_mcp: null, triage: null },
   call, computer: 'Fixture', now: () => new Date(NOW), locate: () => process.execPath,
   measure: () => ({ load_per_core: 0, free_memory_bytes: 128 * 1024 ** 3, memory_pressure: 1 }),
-  measureRun: () => ({ memory_bytes: 400 * 1024 ** 2, load_per_core: 0.01 }), log: line => lines.push(line) });
+  measureRun: () => 400 * 1024 ** 2, log: line => lines.push(line) });
   const took = Date.now() - began;
   assert.equal(pass.started.length, 6);
   assert.equal(most, 6, 'every planned claim was in flight together');

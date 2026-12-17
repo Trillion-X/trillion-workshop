@@ -1,11 +1,11 @@
 // A start waits on the memory pressure level the operating system itself acts on (macOS kern.memorystatus_vm_pressure_level:
 // 1 normal, 2 warn, 4 critical), kept as DATA in take-open-work.json headroom.start_at_memory_pressure: a run starts only
-// while the level is one named there, the level is read again before each start, and each start held back is logged with
+// while the level is one named there, read once a pass before any run is admitted, and each start held back is left with
 // the level ('memory pressure warn'), never skipped silently. Why (Dec 17 2026, the coordinator): least_free_memory_bytes
 // stays 0 on the Mac, and a fixed byte number is a guess; the pressure level is the signal the system uses itself.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { rmSync } from 'node:fs';
+import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
@@ -58,14 +58,11 @@ test('at normal pressure a pass starts what the headroom holds; at warn or criti
   }
 });
 
-test('a pass re-reads the pressure before each start: once it reads warn, no further run starts and each held start is logged', async t => {
-  const folder = tempFolder(join(tmpdir(), 'memory-pressure-'));
-  t.after(() => rmSync(folder, { recursive: true, force: true }));
-  // The taker of a computer named Fixture is ai:take-open-work-fixture.
-  const FIXTURE = 'ai:take-open-work-fixture';
+// A fixture state folder whose footprint file holds one learned sample (footprintAfter), so plan admits by it.
+const learnedFootprint = folder => writeFileSync(join(folder, 'footprint.json'), JSON.stringify({ samples: [{ rise_per_run: RUN.load_per_core, runs: 1, at: NOW }], memory_bytes: RUN.memory_bytes }));
+const fixtureCall = (FIXTURE, takes) => {
   let tasks = batch(3, FIXTURE);
-  const takes = [];
-  const call = Object.assign(async (path, body) => {
+  return Object.assign(async (path, body) => {
     if (path === '/handoffs/open-page') return { work: tasks, agents: [], next_after: null };
     if (path === '/handoffs/take') {
       takes.push(body?.handoff_id ?? body?.id);
@@ -74,54 +71,39 @@ test('a pass re-reads the pressure before each start: once it reads warn, no fur
     if (path === '/handoffs/consumer-progress' || path === '/handoffs/keep-progress') return { progress: null };
     return { handoff: tasks.find(task => task.handoff_id === (body?.handoff_id ?? body?.id)) ?? tasks[0] };
   }, { tasks: true });
-  // The plan reads normal; the first start reads normal; then the runs it started push the level to warn.
-  const levels = [1, 1, 2, 2];
-  const measure = () => at(levels.length > 1 ? levels.shift() : levels[0]);
-  const command = [process.execPath, '-e', ''];
-  const lines = [];
-  const pass = await runPass({ settings: { ...settings, state_folder: folder, tasks_store: 'fixture-store', use_ai: 'codex', ai_order: ['codex'],
-    ais: [{ id: 'codex', label: 'fixture', command }], chats: [], ai_auth: null, working_folder: folder, work_mcp: null, triage: null },
-  call, computer: 'Fixture', now: () => new Date(NOW), locate: () => process.execPath, measure, measureRun: () => RUN, log: line => lines.push(line) });
-  const planned = lines.find(line => line.did === 'planned');
-  assert.equal(planned.starting.length, 3, 'the plan, at normal, starts all three');
-  assert.equal(pass.started.length, 1, 'only the start read at normal went');
-  const held = lines.filter(line => line.did === 'start held back');
-  assert.equal(held.length, 2);
-  assert.ok(held.every(line => line.because === 'memory pressure warn' && line.handoff_id), 'each held start names the level and its task');
-  assert.equal(takes.length, 1, 'a held start never claims its task');
+};
+const passIn = (folder, call, measure, lines) => runPass({ settings: { ...settings, state_folder: folder, tasks_store: 'fixture-store', use_ai: 'codex',
+  ai_order: ['codex'], ais: [{ id: 'codex', label: 'fixture', command: [process.execPath, '-e', ''] }], chats: [], ai_auth: null, working_folder: folder,
+  work_mcp: null, triage: null }, call, computer: 'Fixture', now: () => new Date(NOW), locate: () => process.execPath, measure,
+  measureRun: () => RUN.memory_bytes, log: line => lines.push(line) });
+
+test('the headroom is read once a pass, before any run is admitted, never again inside the starts that run at once', async t => {
+  // Dec 17 2026: with a read inside each start of the Promise.all, all 66 starts read 1.42 per core before any had begun.
+  const folder = tempFolder(join(tmpdir(), 'memory-pressure-'));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  learnedFootprint(folder);
+  const takes = [], lines = [];
+  let reads = 0;
+  const pass = await passIn(folder, fixtureCall('ai:take-open-work-fixture', takes), () => { reads += 1; return at(1); }, lines);
+  assert.equal(reads, 1, 'one headroom read for the whole pass');
+  assert.equal(pass.started.length, 3, 'all three admitted by the plan started');
+  assert.equal(lines.filter(line => line.did === 'start held back').length, 0);
   await Promise.allSettled(pass.runs);
 });
 
-test('the same re-read holds a start when the 1-minute load reaches most_load_per_core, and says so', async t => {
+test('a pass that reads warn, or a 1-minute load at most_load_per_core, admits none and says why for each', async t => {
   assert.equal(startHeldBy(at(1, LIMITS.most_load_per_core - 0.01), LIMITS), null);
   assert.equal(startHeldBy(at(1, LIMITS.most_load_per_core), LIMITS), 'the computer has no headroom now');
   assert.equal(startHeldBy(at(2, LIMITS.most_load_per_core), LIMITS), 'memory pressure warn', 'the pressure is named first');
-  const folder = tempFolder(join(tmpdir(), 'load-knee-'));
-  t.after(() => rmSync(folder, { recursive: true, force: true }));
-  const FIXTURE = 'ai:take-open-work-fixture';
-  let tasks = batch(3, FIXTURE);
-  const takes = [];
-  const call = Object.assign(async (path, body) => {
-    if (path === '/handoffs/open-page') return { work: tasks, agents: [], next_after: null };
-    if (path === '/handoffs/take') {
-      takes.push(body?.handoff_id);
-      tasks = tasks.map(task => task.handoff_id === body?.handoff_id ? { ...task, state: 'taken', status: 'In progress', taken_by: FIXTURE, taken_at: NOW } : task);
-    }
-    if (path === '/handoffs/consumer-progress' || path === '/handoffs/keep-progress') return { progress: null };
-    return { handoff: tasks.find(task => task.handoff_id === body?.handoff_id) ?? tasks[0] };
-  }, { tasks: true });
-  // The plan reads a load well below the limit; by the second start the runs going pushed the 1-minute load to it.
-  const loads = [1, 1, LIMITS.most_load_per_core, LIMITS.most_load_per_core];
-  const lines = [];
-  const command = [process.execPath, '-e', ''];
-  const pass = await runPass({ settings: { ...settings, state_folder: folder, tasks_store: 'fixture-store', use_ai: 'codex', ai_order: ['codex'],
-    ais: [{ id: 'codex', label: 'fixture', command }], chats: [], ai_auth: null, working_folder: folder, work_mcp: null, triage: null },
-  call, computer: 'Fixture', now: () => new Date(NOW), locate: () => process.execPath, measure: () => at(1, loads.length > 1 ? loads.shift() : loads[0]),
-  measureRun: () => RUN, log: line => lines.push(line) });
-  assert.equal(pass.started.length, 1);
-  const held = lines.filter(line => line.did === 'start held back');
-  assert.equal(held.length, 2);
-  assert.ok(held.every(line => line.because === 'the computer has no headroom now' && line.headroom.load_per_core === LIMITS.most_load_per_core));
-  assert.equal(takes.length, 1);
-  await Promise.allSettled(pass.runs);
+  for (const [measured, words] of [[at(2), 'memory pressure warn'], [at(1, LIMITS.most_load_per_core), 'the computer has no headroom now']]) {
+    const folder = tempFolder(join(tmpdir(), 'load-knee-'));
+    t.after(() => rmSync(folder, { recursive: true, force: true }));
+    learnedFootprint(folder);
+    const takes = [], lines = [];
+    const pass = await passIn(folder, fixtureCall('ai:take-open-work-fixture', takes), () => measured, lines);
+    assert.equal(pass.started.length, 0);
+    assert.equal(takes.length, 0, 'a held pass never claims');
+    assert.equal(lines.find(line => line.did === 'planned').left[words], 3);
+    await Promise.allSettled(pass.runs);
+  }
 });
