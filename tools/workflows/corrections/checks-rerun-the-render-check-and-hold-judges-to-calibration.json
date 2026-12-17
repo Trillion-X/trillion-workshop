@@ -1,0 +1,126 @@
+{
+ "recipe": "workflow:make-one-piece-checks-fix-once",
+ "source_key": "checks_rerun_the_render_check_and_hold_judges_to_calibration",
+ "why": "The fix round regathers with the same program as checks#gather (commit a59b10a0f2 of the agency checkout builds render_check and judges), so it runs the render check of the rows bound to tool:check-a-rendered-video and holds a judged check to a calibrated grade_rule, as workflow:make-one-piece-checks does since 9:32 AM CST Dec 17 2026 (run 1797516878-20766389812000).",
+ "steps": [
+  {
+   "step": "checks#after-reclips",
+   "original_step_sha256": "d3b7cf3783abc0e6fe2dca4a7247ea789e8cf0bc061ffc05e3ddba1d1da88bce",
+   "corrected_step_sha256": "17919392795759b92fbc38c794c9d7ed629056d3ed4eb4cfee6a7d5cbe38872c",
+   "changes": [
+    {
+     "path": [
+      "config",
+      "value",
+      "render_check_ready"
+     ],
+     "value_after": {
+      "$kind": "binding",
+      "select": {
+       "key": "checks#regather",
+       "from": "steps",
+       "path": "output.render_check_ready"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "step": "checks#rerender-check",
+   "corrected_step_sha256": "ae5e2baad2a75fc0de5c64541108f5b47dbf2f996f962486d157d24689622f8d",
+   "added_step": {
+    "id": "checks#rerender-check",
+    "kind": "ask",
+    "config": {
+     "name": "python3",
+     "input": {
+      "$kind": "binding",
+      "select": {
+       "key": "checks#regather",
+       "from": "steps",
+       "path": "output.render_check"
+      }
+     },
+     "context": {
+      "step_id": "checks#rerender-check"
+     }
+    }
+   }
+  },
+  {
+   "step": "checks#rerender-check",
+   "edges_changed": [
+    {
+     "after": {
+      "to": "checks#rerender-check",
+      "from": "checks#after-reclips",
+      "kind": "on_result",
+      "config": {
+       "$kind": "binding",
+       "select": {
+        "from": "input",
+        "path": "output.render_check_ready"
+       },
+       "transform": [
+        {
+         "op": "op:core.equals",
+         "args": {
+          "value": true
+         }
+        }
+       ]
+      }
+     }
+    },
+    {
+     "after": {
+      "to": "checks#recheck",
+      "from": "checks#rerender-check",
+      "kind": "always"
+     }
+    }
+   ]
+  },
+  {
+   "step": "checks#reverdicts",
+   "original_step_sha256": "d451be8cd4561cea01ce6ac348d732a960aed2689616e079d8d8898253f2b9ae",
+   "corrected_step_sha256": "39c8547d46e28fda6c7b7bd5810376f2cdb77a8aa227f510a78ce84097ef0459",
+   "changes": [
+    {
+     "path": [
+      "config",
+      "input",
+      "sql"
+     ],
+     "text_before": "AND (req.ab->>'judge' IS NULL OR r.x->>'by'=req.ab->>'judge')",
+     "text_after": "AND (req.ab->>'judge' IS NULL OR (r.x->>'by'=req.ab->>'judge' AND EXISTS (SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof($6::jsonb->'judges')='array' THEN $6::jsonb->'judges' ELSE '[]'::jsonb END) j WHERE j->>'rule'=req.ab->>'judge' AND j->'calibrated'='true'::jsonb)))"
+    },
+    {
+     "path": [
+      "config",
+      "input",
+      "sql"
+     ],
+     "text_before": "'not run: no result from its calibrated judge '||(req.ab->>'judge')",
+     "text_after": "'not run: '||coalesce((SELECT j->>'not_run' FROM jsonb_array_elements(CASE WHEN jsonb_typeof($6::jsonb->'judges')='array' THEN $6::jsonb->'judges' ELSE '[]'::jsonb END) j WHERE j->>'rule'=req.ab->>'judge' AND j->>'not_run' IS NOT NULL LIMIT 1),'no result from its calibrated judge')||' ('||(req.ab->>'judge')||')'"
+    }
+   ]
+  },
+  {
+   "step": "checks#recheck",
+   "original_step_sha256": "4bf715cb8712b90e2092f4f7347c4defc0859b0ca1e16025d4f67752890fbf8e",
+   "corrected_step_sha256": "ddaa9a8dcbd6d4a0eae667bb89c0d452d4ff4f1f67ab6202863e835e6e0f7003",
+   "changes": [
+    {
+     "path": [
+      "config",
+      "input",
+      "do"
+     ],
+     "text_before": "never passed. Each result names by:",
+     "text_after": "never passed. The render check's results are steps.checks#rerender-check.output.results (tool:check-a-rendered-video, one per check its rows bind) and are given as they are; steps.checks#regather.output.judges says which judge is calibrated, and a check whose judge is not is given as not-run with its why; steps.checks#regather.output.failures (captions never shown) is a failure of every check that reads that layer. Each result names by:"
+    }
+   ]
+  }
+ ]
+}
