@@ -323,7 +323,72 @@ class TestIncompleteMeasurements(unittest.TestCase):
             checked = subprocess.run(argv, capture_output=True, text=True)
             self.assertEqual(checked.returncode, 1, checked.stderr)
             self.assertEqual(json.loads(checked.stdout), {'out_of_view_frames': 0, 'unpicked_shots': ['s'],
-                                                         'undetected_frames': 1, 'passes': False})
+                                                         'undetected_frames': 1, 'unmeasured_shots': [],
+                                                         'refused_shots': {'s': 'no layout was picked'}, 'passes': False})
+
+
+class TestRetainedShotFacts(unittest.TestCase):
+    """The six synthetic framing.json records of task finding-framing-unknown-measurement-passes (WS4, Dec 13 2026): blob 46960bcb
+    passed five of them because gate read only the summary. Each retained shot's own facts now decide, and a summary saying
+    passes cannot outvote a shot that says it is clipped, unpicked, unmeasured, not fitting or missing measurements."""
+
+    VALID = {'id': 'valid', 'picked': 'full-bleed-9x16', 'frames': 5, 'out_of_view_frames': 0, 'undetected_frames': 0,
+             'window': [1000, 0, 1215, 2160],
+             'candidates': [{'layout': 'full-bleed-9x16', 'fits': True, 'out_of_view_frames': 0, 'undetected_frames': 0},
+                            {'layout': 'follow-and-widen', 'fits': False, 'out_of_view_frames': 3, 'undetected_frames': 0}]}
+    PASSING_SUMMARY = {'out_of_view_frames': 0, 'unpicked_shots': [], 'undetected_frames': 0, 'passes': True}
+
+    def judge(self, shot):
+        with tempfile.TemporaryDirectory() as out:
+            ftm._write(os.path.join(out, 'framing.json'), {'gate': dict(self.PASSING_SUMMARY), 'shots': [shot]})
+            try:
+                return ftm.gate({'out': out}), 0
+            except SystemExit as raised:
+                return None, raised.code
+
+    def test_a_valid_shot_passes_and_a_rejected_alternative_is_not_counted_as_clipping(self):
+        result, code = self.judge(dict(self.VALID))
+        self.assertEqual(code, 0)
+        self.assertTrue(result['passes'])
+        self.assertEqual((result['out_of_view_frames'], result['undetected_frames'], result['unmeasured_shots']), (0, 0, []))
+
+    def test_each_stale_summary_record_is_refused_with_its_own_reason(self):
+        cases = {
+            'shot clipping 2': (dict(self.VALID, out_of_view_frames=2), 'frames are out of view'),
+            'picked null': (dict(self.VALID, picked=None), 'no layout was picked'),
+            'frames 0': (dict(self.VALID, frames=0), 'no frame of the shot was measured'),
+            'picked candidate fits false': (dict(self.VALID, candidates=[dict(self.VALID['candidates'][0], fits=False,
+                                                                              out_of_view_frames=2)]), 'does not fit'),
+            'explicit unknown 1': (dict(self.VALID, undetected_frames=1), 'sampled frames have no subject measurement'),
+            'picked layout not among candidates': (dict(self.VALID, picked='stacked'), 'is not among its candidates'),
+        }
+        for name, (shot, why) in cases.items():
+            with self.subTest(name):
+                with tempfile.TemporaryDirectory() as out:
+                    ftm._write(os.path.join(out, 'framing.json'), {'gate': dict(self.PASSING_SUMMARY), 'shots': [shot]})
+                    with self.assertRaises(SystemExit) as raised:
+                        ftm.gate({'out': out})
+                    self.assertEqual(raised.exception.code, 1)
+                    self.assertIn(why, ftm._shot_facts(shot)[3])
+
+    def test_missing_measurements_are_counted_apart_from_observed_clipping(self):
+        unmeasured = dict(self.VALID, id='unmeasured', frames=0)
+        unknown = dict(self.VALID, id='unknown', undetected_frames=2)
+        clipped = dict(self.VALID, id='clipped', out_of_view_frames=3)
+        with tempfile.TemporaryDirectory() as out:
+            ftm._write(os.path.join(out, 'framing.json'), {'gate': dict(self.PASSING_SUMMARY),
+                                                         'shots': [dict(self.VALID), unmeasured, unknown, clipped]})
+            with self.assertRaises(SystemExit):
+                ftm.gate({'out': out})
+        facts = {shot['id']: ftm._shot_facts(shot) for shot in (unmeasured, unknown, clipped)}
+        self.assertEqual(facts['unmeasured'][:3], (0, 0, True))
+        self.assertEqual(facts['unknown'][:3], (0, 2, False))
+        self.assertEqual(facts['clipped'][:3], (3, 0, False))
+
+    def test_a_summary_only_record_is_still_judged_by_its_summary(self):
+        with tempfile.TemporaryDirectory() as out:
+            ftm._write(os.path.join(out, 'framing.json'), {'gate': dict(self.PASSING_SUMMARY)})
+            self.assertTrue(ftm.gate({'out': out})['passes'])
 
 
 class LoadGate(unittest.TestCase):
