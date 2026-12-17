@@ -400,6 +400,22 @@ function seconds(op, keys, index) {
 }
 
 /** The overlay a name points at: its index in video_overlays, or its id when the entries carry one. */
+/** An overlay entry is shown only when it ends after it starts; an operation never leaves one that does not (an entry with no end plays to the cut's end). */
+function shownFor(start, end, index) {
+  if (end !== undefined && end !== null && !(end > start)) refuse(`ops[${index}] would leave an overlay from ${start} s to ${end} s, which is never shown: its end must come after its start.`);
+}
+
+/** Refuse unless the overlay entry plays the file op.was_identity names (read where the edit's files are read). */
+function overlayFileIs(entry, op, index, context) {
+  if (!IDENTITY.test(op.was_identity ?? '')) refuse(`ops[${index}].was_identity must be a Files identity.`);
+  const path = entry.source_path && context?.resolveFile && !isAbsolute(entry.source_path) ? context.resolveFile(entry.source_path) : entry.source_path;
+  const seen = typeof path === 'string' && existsSync(path) ? identityOfFile(path) : null;
+  if (seen !== op.was_identity) refuse(`ops[${index}]: overlay ${op.overlay} is ${seen ?? 'a missing file'}, not the ${op.was_identity} the operation names.`);
+}
+
+/** The prior edit's index of the overlay now at `at` (a remove takes entries out; with none it is `at`). */
+const priorOverlay = (context, at) => context?.overlayOrigin?.[at] ?? at;
+
 function overlayAt(rows, name, index) {
   if (Number.isSafeInteger(name) && name >= 0) {
     if (name >= rows.length) refuse(`ops[${index}].overlay ${name} is past the last of ${rows.length} overlays.`);
@@ -1210,52 +1226,76 @@ const EDIT_OPERATIONS = {
       return { target: { narration: context.origin[op.row] }, before, after: kept };
     },
   },
-  /** Add one overlay entry (a file by its identity, or captions drawn by the installed renderer) from start, over part of the cut. */
+  /** Add one overlay entry (a file by its identity, or captions drawn by the installed renderer) from start, to end when given, over part of the cut. */
   'add-overlay': {
-    fields: ['op', 'why', 'artifact', 'artifact_identity', 'start', 'captions'],
+    fields: ['op', 'why', 'artifact', 'artifact_identity', 'start', 'end', 'captions'],
     apply(edl, op, index, context) {
       if ((op.captions === undefined) === (op.artifact === undefined)) refuse(`ops[${index}] gives either artifact (with artifact_identity) or captions, one of them.`);
       if (!finite(op.start) || op.start < 0) refuse(`ops[${index}].start must be the cut second the overlay starts at.`);
       const length = timelineOfEdit(edl).length_s;
       if (finite(length) && op.start >= length) refuse(`ops[${index}].start ${op.start} s is at or after the end of the cut (${length} s).`);
+      seconds(op, ['end'], index);
+      shownFor(op.start, op.end, index);
       let source = null, drawn = null;
       if (op.captions !== undefined) {
         if (op.artifact_identity !== undefined) refuse(`ops[${index}].artifact_identity goes with artifact, not captions.`);
-        drawn = drawCaptions(edl, op.captions, index, context, { start: op.start });
+        drawn = drawCaptions(edl, op.captions, index, context, { start: op.start, end: op.end });
         source = drawn.overlay;
       } else source = pinnedMedia(op.artifact, op.artifact_identity, `ops[${index}].artifact`);
       if (!Array.isArray(edl.video_overlays)) edl.video_overlays = [];
-      const after = { source_path: source.path, start: op.start };
+      const after = { source_path: source.path, start: op.start, ...(op.end !== undefined ? { end: op.end } : {}) };
       edl.video_overlays.push(after);
+      context.overlayOrigin?.push(null);
       return { target: { overlay: edl.video_overlays.length - 1, added: true }, before: null, after, overlay_identity: { before: null, after: source.identity }, ...(drawn ? { captions: drawn.receipt } : {}) };
     },
   },
   'replace-overlay': {
-    fields: ['op', 'why', 'overlay', 'was_identity', 'artifact', 'artifact_identity', 'start', 'captions'],
+    fields: ['op', 'why', 'overlay', 'was_identity', 'artifact', 'artifact_identity', 'start', 'end', 'captions'],
     apply(edl, op, index, context) {
       const rows = edl.video_overlays;
       if (!Array.isArray(rows)) refuse(`ops[${index}]: this edit has no video_overlays.`);
       const at = overlayAt(rows, op.overlay, index), before = rows[at];
-      if (op.was_identity !== undefined) {
-        if (!IDENTITY.test(op.was_identity)) refuse(`ops[${index}].was_identity must be a Files identity.`);
-        const seen = existsSync(before.source_path ?? '') ? identityOfFile(before.source_path) : null;
-        if (seen !== op.was_identity) refuse(`ops[${index}]: overlay ${op.overlay} is ${seen ?? 'a missing file'}, not the ${op.was_identity} the operation names.`);
-      }
+      if (op.was_identity !== undefined) overlayFileIs(before, op, index, context);
       if ((op.captions === undefined) === (op.artifact === undefined)) refuse(`ops[${index}] gives either artifact (with artifact_identity) or captions, one of them.`);
-      seconds(op, ['start'], index);
+      seconds(op, ['start', 'end'], index);
+      // The entry it leaves is shown: it ends after it starts (Dec 17 2026: an entry left at start 20.833333, end 18.5 was never shown)
+      const start = op.start ?? before.start ?? 0, end = op.end ?? before.end;
+      shownFor(start, end, index);
       let source = null, drawn = null;
       if (op.captions !== undefined) {
         if (op.artifact_identity !== undefined) refuse(`ops[${index}].artifact_identity goes with artifact, not captions.`);
-        // The layer is drawn for where it sits on the cut: from the start given (else the entry's), to the entry's end when it has one.
-        drawn = drawCaptions(edl, op.captions, index, context, { start: op.start ?? before.start ?? 0, end: before.end });
+        // The layer is drawn for where it sits on the cut: from the start given (else the entry's), to the end given (else the entry's).
+        drawn = drawCaptions(edl, op.captions, index, context, { start, end });
         source = drawn.overlay;
       } else source = pinnedMedia(op.artifact, op.artifact_identity, `ops[${index}].artifact`);
       const after = clone(before);
       after.source_path = source.path;
       if (op.start !== undefined) after.start = op.start;
+      if (op.end !== undefined) after.end = op.end;
       if (same(after, before)) refuse(`ops[${index}] changes nothing in overlay ${op.overlay}.`);
       rows[at] = after;
-      return { target: { overlay: at }, before, after, overlay_identity: { before: op.was_identity ?? null, after: source.identity }, ...(drawn ? { captions: drawn.receipt } : {}) };
+      return { target: { overlay: priorOverlay(context, at) }, before, after, overlay_identity: { before: op.was_identity ?? null, after: source.identity }, ...(drawn ? { captions: drawn.receipt } : {}) };
+    },
+  },
+  /**
+   * Take one entry out of video_overlays, named by its index (or id), with was_identity: the Files identity of the file it plays, so
+   * only that layer can go. Every other overlay stays the same bytes. Why (Dec 17 2026): with no operation that removes an overlay,
+   * the retired white-pill captions of a short were hidden by a replace-overlay that started them past their own
+   * end (20.833333 s to 18.5 s), an entry that is never shown and that every check reading the caption layer then failed on.
+   */
+  'remove-overlay': {
+    fields: ['op', 'why', 'overlay', 'was_identity'],
+    apply(edl, op, index, context) {
+      const rows = edl.video_overlays;
+      if (!Array.isArray(rows)) refuse(`ops[${index}]: this edit has no video_overlays.`);
+      const at = overlayAt(rows, op.overlay, index), before = rows[at];
+      if (op.was_identity === undefined) refuse(`ops[${index}] needs was_identity: the Files identity of the overlay file it takes out.`);
+      overlayFileIs(before, op, index, context);
+      if (context.overlayOrigin?.[at] === null) refuse(`ops[${index}]: overlay ${op.overlay} was added by this batch; leave its add-overlay out instead.`);
+      const prior = priorOverlay(context, at);
+      rows.splice(at, 1);
+      context.overlayOrigin?.splice(at, 1);
+      return { target: { overlay: prior, removed: true }, before, after: null, overlay_identity: { before: op.was_identity, after: null } };
     },
   },
   /**
@@ -1557,8 +1597,10 @@ export function applyEditOperations(base, ops, context = {}) {
   const edl = clone(base), changes = [], spans = new Set(), rows = new Set(), overlays = new Set(), named = new Set();
   // origin[k] is the prior edit's index of the narration row now at k (a remove takes rows out); shifted rows only moved.
   const origin = (base.audio_graph?.narration ?? []).map((_, k) => k), shifted = new Set();
+  // overlayOrigin[k] is the prior edit's index of the overlay now at k (null for one this batch adds); a remove-overlay takes entries out.
+  const overlayOrigin = (base.video_overlays ?? []).map((_, k) => k);
   let added = 0;
-  const ctx = { ...context, origin, held: heldByTheEdit(base) };
+  const ctx = { ...context, origin, overlayOrigin, held: heldByTheEdit(base) };
   ops.forEach((op, index) => {
     if (!object(op) || !EDIT_OPERATIONS[op.op]) refuse(`ops[${index}].op must be one of ${EDIT_OPERATION_KINDS.join(', ')}.`);
     // every operation may carry cites: the person's words that ask for it (refuseWhatThePersonDidNotAsk reads them)
@@ -1568,7 +1610,8 @@ export function applyEditOperations(base, ops, context = {}) {
     const [seen, key, name] = change.target.span !== undefined ? [spans, change.target.span, 'span']
       : change.target.overlay !== undefined ? [overlays, change.target.overlay, 'overlay']
       : change.target.field !== undefined ? [named, change.target.field, 'field'] : [rows, change.target.narration, 'narration row'];
-    if (key !== undefined) {
+    // an overlay this batch adds has no prior entry to name twice
+    if (key !== undefined && !(seen === overlays && change.target.added)) {
       if (seen.has(key)) refuse(`${name} ${key} is named by more than one operation; give one operation each.`);
       seen.add(key);
     }
@@ -1582,7 +1625,7 @@ export function applyEditOperations(base, ops, context = {}) {
   });
   const carried_over = changes.some(change => change.op === 'append-clip')
     ? preserveAppendedPrefix(base, edl, { origin, added })
-    : carriedOver(base, edl, spans, rows, overlays, { origin, shifted, added, fields: named });
+    : carriedOver(base, edl, spans, rows, overlays, { origin, overlayOrigin, shifted, added, fields: named });
   return { edl, changes, carried_over };
 }
 
@@ -1614,11 +1657,14 @@ export function carriedOver(base, edl, spans, rows, overlays = new Set(), moved 
   });
   const equal = (a, b) => identityOfEntry(a ?? null) === identityOfEntry(b ?? null);
   const overlaysBefore = base.video_overlays ?? [], overlaysAfter = edl.video_overlays ?? [];
-  if (overlaysBefore.length + (moved.added ?? 0) !== overlaysAfter.length) refuse('The edit has a different number of video overlays.');
+  // overlayOrigin maps each overlay now in the edit to its prior index (null: added); without a remove it is the prior order, then the added.
+  const overlayOrigin = moved.overlayOrigin ?? [...overlaysBefore.map((_, k) => k), ...Array(moved.added ?? 0).fill(null)];
+  if (overlayOrigin.length !== overlaysAfter.length) refuse('The edit has a different number of video overlays.');
   const kept_overlays = overlaysBefore.flatMap((row, index) => {
     if (overlays.has(index)) return [];
-    const identity = identityOfEntry(row);
-    if (identityOfEntry(overlaysAfter[index]) !== identity) refuse(`overlay ${index} changed though no operation names it.`);
+    const identity = identityOfEntry(row), at = overlayOrigin.indexOf(index);
+    if (at < 0) refuse(`overlay ${index} is gone though no operation removes it.`);
+    if (identityOfEntry(overlaysAfter[at]) !== identity) refuse(`overlay ${index} changed though no operation names it.`);
     return [{ overlay: index, identity }];
   });
   for (const key of new Set([...Object.keys(base), ...Object.keys(edl)])) if (!FIELDS_OF_THEIR_OWN_OPERATIONS.includes(key) && !named.has(key) && !equal(base[key], edl[key])) refuse(`the edit's ${key} changed though no operation names it.`);

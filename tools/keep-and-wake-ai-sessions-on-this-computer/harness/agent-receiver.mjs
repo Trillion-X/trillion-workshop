@@ -30,9 +30,9 @@ import { createServer } from 'node:http';
 import { isDeepStrictEqual } from 'node:util';
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
-import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { deliveryHolds, signDelivery } from '../src/agent-delivery.mjs';
+import { placeOf } from './support-place.mjs';
 import { receiverInbox } from './receiver-inbox.mjs';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { accountOrigin, requireAccountKey } from './account-key.mjs';
@@ -47,7 +47,7 @@ const agentId = need('agent-id');
 if (args.work && args.wake) throw new Error('Choose --work or --wake, not both.');
 if (args.wake && !args['source-id']) throw new Error('--wake needs the exact --source-id.');
 const takesWork = Boolean(args.work || args.wake);
-const inbox = receiverInbox(join(homedir(), '.trillion', 'agent-receiver', agentId.replace(/[^A-Za-z0-9_-]/g, '_')));
+const inbox = receiverInbox(join(placeOf('{support}/agent-receiver'), agentId.replace(/[^A-Za-z0-9_-]/g, '_')));
 const log = entry => process.stdout.write(`${JSON.stringify({ at: new Date().toISOString(), agent_id: agentId, ...entry })}\n`);
 // What this receiver can never act on: the event stays settled instead of pending, so it is not read again.
 class NotForThisReceiver extends Error {}

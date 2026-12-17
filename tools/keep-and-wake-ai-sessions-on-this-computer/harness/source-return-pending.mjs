@@ -2,11 +2,11 @@
 // or pings. One queued request keeps its event key; a later explicit recheck gets
 // a fresh key if an earlier delivery was refused.
 import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { placeOf } from './support-place.mjs';
 
-export const sourceReturnFolder = () => join(homedir(), '.trillion', 'source-return-pending');
+export const sourceReturnFolder = () => placeOf('{support}/source-return-pending');
 const valid = item => /^h_[A-Za-z0-9]+$/.test(item?.handoff_id)
   && /^(?:codex|claude-code):[0-9a-f-]{36}$/.test(item?.source_id)
   && /^[A-Za-z0-9_-]{1,100}$/.test(item?.transcript_message_id)

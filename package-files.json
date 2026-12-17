@@ -14743,7 +14743,8 @@
     "harness/request-source-return-check.mjs",
     "harness/retry-source-return-request.mjs",
     "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.json",
-    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs"
+    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs",
+    "harness/support-place.mjs"
    ],
    "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   },
@@ -21064,7 +21065,8 @@
     "harness/request-source-return-check.mjs",
     "harness/retry-source-return-request.mjs",
     "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.json",
-    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs"
+    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs",
+    "harness/support-place.mjs"
    ],
    "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   },
@@ -25925,7 +25927,8 @@
     "harness/request-source-return-check.mjs",
     "harness/retry-source-return-request.mjs",
     "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.json",
-    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs"
+    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs",
+    "harness/support-place.mjs"
    ],
    "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   },
@@ -26174,7 +26177,8 @@
     "harness/request-source-return-check.mjs",
     "harness/retry-source-return-request.mjs",
     "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.json",
-    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs"
+    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs",
+    "harness/support-place.mjs"
    ],
    "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   },
@@ -30257,7 +30261,8 @@
     "harness/request-source-return-check.mjs",
     "harness/retry-source-return-request.mjs",
     "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.json",
-    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs"
+    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs",
+    "harness/support-place.mjs"
    ],
    "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   },
@@ -33616,7 +33621,8 @@
     "harness/request-source-return-check.mjs",
     "harness/retry-source-return-request.mjs",
     "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.json",
-    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs"
+    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs",
+    "harness/support-place.mjs"
    ],
    "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   },
@@ -33799,7 +33805,8 @@
     "harness/request-source-return-check.mjs",
     "harness/retry-source-return-request.mjs",
     "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.json",
-    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs"
+    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs",
+    "harness/support-place.mjs"
    ],
    "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   },
@@ -43070,7 +43077,8 @@
     "harness/request-source-return-check.mjs",
     "harness/retry-source-return-request.mjs",
     "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.json",
-    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs"
+    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs",
+    "harness/support-place.mjs"
    ],
    "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   },
@@ -52294,7 +52302,8 @@
     "harness/request-source-return-check.mjs",
     "harness/retry-source-return-request.mjs",
     "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.json",
-    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs"
+    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs",
+    "harness/support-place.mjs"
    ],
    "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   },
@@ -54271,7 +54280,8 @@
     "harness/request-source-return-check.mjs",
     "harness/retry-source-return-request.mjs",
     "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.json",
-    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs"
+    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs",
+    "harness/support-place.mjs"
    ],
    "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   },
@@ -62691,7 +62701,8 @@
     "harness/request-source-return-check.mjs",
     "harness/retry-source-return-request.mjs",
     "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.json",
-    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs"
+    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs",
+    "harness/support-place.mjs"
    ],
    "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   },
@@ -70355,7 +70366,8 @@
     "harness/request-source-return-check.mjs",
     "harness/retry-source-return-request.mjs",
     "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.json",
-    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs"
+    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs",
+    "harness/support-place.mjs"
    ],
    "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   },

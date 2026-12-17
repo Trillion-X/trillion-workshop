@@ -198,9 +198,9 @@
     "first": 500,
     "most": 60000
   },
-  "cursor_folder": "~/.trillion/record-every-message",
+  "cursor_folder": "{support}/record-every-message",
   "history": {
-    "cursor_folder": "~/.trillion/ai-chat-history",
+    "cursor_folder": "{support}/ai-chat-history",
     "read_bytes": 4194304,
     "row_bytes": 8388608
   },
