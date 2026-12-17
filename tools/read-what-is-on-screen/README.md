@@ -40,4 +40,4 @@ Reads what the person is doing on their Mac, as text, from the front window's ac
 
 **Depends on:** `tools/workflows` (the command that runs a function, `do-work/run-a-function.mjs`), `tools/content-identity`; `/usr/bin/swift` (Xcode command line tools) on the Mac.
 
-**Depended on by:** nothing is imported from here.
+**Depended on by:** `tools/look-at-screen` reads `read-data/rules.json` `secret_patterns` (public in `part.json`) and paints every picture's matching lines solid before any model sees it, so this one list covers words and pictures. The key-name pattern takes an env-style name (`OPENAI_API_KEY=`): `(?:\b|_)` before the name, because `_` is a word character and `\b` alone never matched there (found Dec 17 2026 6:20 AM CST).

@@ -15,12 +15,18 @@
 //   preflight is asked before anything is captured, and a capture the system refuses is told the same way.
 // - Size, format and the most one answer may hold are DATA (read-data/rules.json); a request may ask for smaller
 //   pictures, never larger, and the pictures are made smaller until the answer fits what a run may return.
+// - Every picture is masked before it is made smaller or returned: each text line matching one of the person's secret
+//   patterns (the one list, tools/read-what-is-on-screen/read-data/rules.json secret_patterns) is painted solid on this
+//   Mac by do-work/mask-secrets-in-a-picture.js. A mask that fails ends the look with an error and no picture.
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 export const rules = JSON.parse(readFileSync(new URL('../read-data/rules.json', import.meta.url), 'utf8'));
+export const secretPatterns = JSON.parse(readFileSync(new URL(`../${rules.mask.secret_patterns_from}`, import.meta.url), 'utf8')).secret_patterns;
+const MASKER = fileURLToPath(new URL('./mask-secrets-in-a-picture.js', import.meta.url));
 
 // The system's screen-capture preflight and its display count, from one call into AppKit and CoreGraphics.
 const ASK_THE_SYSTEM = 'ObjC.import("AppKit"); ObjC.import("CoreGraphics"); ObjC.bindFunction("CGPreflightScreenCaptureAccess", ["bool", []]); '
@@ -42,6 +48,12 @@ export const systemCommands = {
   windows: owner => JSON.parse(execFileSync('/usr/bin/osascript', ['-l', 'JavaScript', '-e', LIST_WINDOWS, owner], { encoding: 'utf8' })),
   // -l: only the window with this id, as it is drawn now, even when another window covers it; -o: without its shadow.
   captureWindow: (id, file) => { execFileSync('/usr/sbin/screencapture', ['-x', '-o', '-l', String(id), file]); },
+  // Paints every secret line of these pictures solid, in place, in one process; answers what it painted.
+  mask: (files, folder) => {
+    const request = join(folder, 'mask-request.json');
+    writeFileSync(request, JSON.stringify({ pictures: files, patterns: secretPatterns, level: rules.mask.level, pad: rules.mask.pad }));
+    return JSON.parse(execFileSync('/usr/bin/osascript', ['-l', 'JavaScript', MASKER, request], { encoding: 'utf8' })).masked;
+  },
   shrink: (from, to, longEdge, format) => { execFileSync('/usr/bin/sips', ['-Z', String(longEdge), '-s', 'format', format === 'jpg' ? 'jpeg' : format, from, '--out', to], { stdio: 'ignore' }); },
   size: file => {
     const said = execFileSync('/usr/bin/sips', ['-g', 'pixelWidth', '-g', 'pixelHeight', file], { encoding: 'utf8' });
@@ -99,9 +111,10 @@ export function look(input, commands, { tmp = tmpdir() } = {}) {
     if (!allowed) return { needs_access: 'screen-recording', said: rules.words.needs_access };
     const names = Array.from({ length: Math.max(1, displays) }, (_, at) => join(folder, `display-${at + 1}.png`));
     commands.capture(names, input?.cursor === true);
+    const masked = commands.mask(names, folder);
     const pictures = fitted(names, longEdge, commands, folder);
     if (!pictures) return { error: rules.words.too_many_displays };
-    return { looked_at: new Date().toISOString(), pictures: pictures.map((picture, at) => ({ display: at + 1, main: at === 0, ...picture })), said: rules.words.done };
+    return { looked_at: new Date().toISOString(), pictures: pictures.map((picture, at) => ({ display: at + 1, main: at === 0, masked: masked[at].boxes.length, ...picture })), said: rules.words.done };
   });
 }
 
@@ -118,9 +131,10 @@ export function lookAtWindow(input, commands, { tmp = tmpdir() } = {}) {
     if (!front) return { no_window: owner, said: rules.words.no_window };
     const file = join(folder, 'window.png');
     commands.captureWindow(front.id, file);
+    const [masked] = commands.mask([file], folder);
     const [picture] = fitted([file], longEdge, commands, folder) ?? [];
     if (!picture) return { error: rules.words.too_large };
-    return { looked_at: new Date().toISOString(), window: { id: front.id, name: front.name, owner }, picture, said: rules.words.window_done };
+    return { looked_at: new Date().toISOString(), window: { id: front.id, name: front.name, owner }, picture: { masked: masked.boxes.length, ...picture }, said: rules.words.window_done };
   });
 }
 
