@@ -5,23 +5,20 @@
 //   string of a screen read tools/drive-the-screen/read-data/drive-the-screen.mjs answers with, once the person has turned redaction on.
 //
 // Non-negotiable invariants
-//   1. Redaction patterns and words are DATA (tools/drive-the-screen/read-data/ask-payload.json); the secret patterns are the one list
-//      it names (tools/read-what-is-on-screen/read-data/rules.json secret_patterns), never a copy here. Redaction is the person's choice (their own
-//      file) and off until they choose.
+//   1. Redaction patterns and words are DATA (tools/drive-the-screen/read-data/ask-payload.json); the secret patterns are the one list,
+//      imported from its owner (tools/read-what-is-on-screen/read-data/secret-patterns.mjs), never a copy here. Redaction is the
+//      person's choice (their own file) and off until they choose.
 //
 import { readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { secretPatterns } from '../../read-what-is-on-screen/read-data/secret-patterns.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const expand = (place, home = os.homedir()) => String(place).replace(/^~(?=\/|$)/, home);
 const fill = (template, values) => String(template ?? '').replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? ''));
-export const askSettings = () => {
-  const settings = JSON.parse(readFileSync(path.join(HERE, 'ask-payload.json'), 'utf8'));
-  const secrets = JSON.parse(readFileSync(path.join(HERE, settings.secret_patterns_from), 'utf8')).secret_patterns;
-  return { ...settings, secrets };
-};
+export const askSettings = () => ({ ...JSON.parse(readFileSync(path.join(HERE, 'ask-payload.json'), 'utf8')), secrets: secretPatterns() });
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
 const readJson = file => { try { return JSON.parse(readFileSync(file, 'utf8')); } catch { return null; } };
 
