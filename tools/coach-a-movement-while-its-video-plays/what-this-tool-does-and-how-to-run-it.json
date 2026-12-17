@@ -1,0 +1,112 @@
+{
+  "kind": "package-set-records",
+  "record_set": "coach-a-movement-while-its-video-plays-tool-rows",
+  "what_this_is": "The Workshop row for tools/coach-a-movement-while-its-video-plays: a program the person's AI runs on the person's own computer to coach a movement live while its video plays and to time each spoken cue from contact.",
+  "records": [
+    {
+      "payload": {
+        "uses_tools": [
+          "trillion-workshop/track-and-compare-movement"
+        ],
+        "kind": "ai-tool-descriptor",
+        "id": "tool:coach-a-movement-while-its-video-plays",
+        "label": "Coach a movement out loud while its video plays, and time each cue from contact (runs on your computer)",
+        "job": "Watch my swing video as it plays and say a coaching cue in my own voice right after each swing, and tell me how many milliseconds after contact it spoke",
+        "description": "Plays a video at its own pace and reads each person's pose frame by frame with the live coach's pose model. Each frame adds one salience value read from a short trailing slice of the pose log (the live coach's own salience signal), and a peak the next frames stay below is a swing; its contact is read by the live coach's contact finder from the frames up to now, measured with its court measures, and its fault chosen by its fault rules. Before the clock starts, every cue the coach can say is written once by the live coach's cue writer and voiced once in the person's voice clone, one per fault key (measure, sign, magnitude word; the writer is given no number), and kept under its BLAKE3 identity in the cue bank folder, so a later session reads it instead of making it again. At each swing the cue for its key sounds at once. Writes timings.json with, per swing, the contact time, detect_ms (contact on screen to swing found), measure_ms, lookup_ms and lag_contact_to_first_sound_ms, plus per-frame pose time, late frames and the cue bank made and reused; and a recording of the picture as shown with the cues at the times they sounded.",
+        "status": "active",
+        "read_only": false,
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "video",
+            "coach_dir",
+            "config",
+            "voice_ref",
+            "voice_ref_text",
+            "out"
+          ],
+          "properties": {
+            "video": {
+              "type": "string",
+              "description": "The video, a local path or a Files byte-range link, put where {video} is."
+            },
+            "coach_dir": {
+              "type": "string",
+              "description": "The live coach engine folder holding coach.py (show-up-video-tennis tools/live)."
+            },
+            "config": {
+              "type": "string",
+              "description": "The live coach configuration (live_config.json): pose model, salience, contact, measures, fault rules, cue writer and voice."
+            },
+            "voice_ref": {
+              "type": "string",
+              "description": "A clean recording of the person's voice for the clone."
+            },
+            "voice_ref_text": {
+              "type": "string",
+              "description": "The words said in voice_ref."
+            },
+            "out": {
+              "type": "string",
+              "description": "The folder to write timings.json, shown.mp4 and the recording into."
+            },
+            "bank": {
+              "type": "string",
+              "description": "Where voiced cues are kept by identity; OUT/../cue-bank when absent."
+            },
+            "ref": {
+              "type": "string",
+              "description": "A reference player's reference_profile.json; absent means the coach coaches the person's own court measures."
+            },
+            "confirm_frames": {
+              "type": "integer",
+              "description": "Posed frames after a salience peak that must stay below it before it counts as a swing; 2 by default."
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "frames",
+            "played_s",
+            "swings"
+          ],
+          "properties": {
+            "frames": {"type": "integer"},
+            "played_s": {"type": "number"},
+            "late_frames": {"type": "integer"},
+            "pose_ms": {"type": "object"},
+            "cue_bank_made": {"type": "integer"},
+            "cue_bank_reused": {"type": "integer"},
+            "swings": {"type": "array", "items": {"type": "object"}},
+            "lag_ms": {"type": ["object", "null"]},
+            "recording": {"type": ["string", "null"]}
+          }
+        },
+        "invoke": {
+          "kind": "on-your-computer",
+          "repository": "https://github.com/Trillion-X/trillion-workshop",
+          "get_it": [
+            "git clone https://github.com/Trillion-X/trillion-workshop.git",
+            "python3 -m pip install opencv-python ultralytics blake3"
+          ],
+          "run": "python3 trillion-workshop/tools/coach-a-movement-while-its-video-plays/do-work/coach-while-it-plays.py --video {video} --coach-dir {coach_dir} --config {config} --voice-ref {voice_ref} --voice-ref-text {voice_ref_text} --out {out} --bank {bank} --confirm-frames {confirm_frames}",
+          "needs": [
+            "The live coach engine folder (show-up-video-tennis tools/live) with its pose model, contact finder, measures, cue writer and voice server, and the Python environment it runs in.",
+            "A local Ollama serving the cue_backend model named in the configuration, for the cue writer; it is called only while the cue bank is made.",
+            "ffmpeg on PATH for the recording."
+          ],
+          "say": "Run it on the person's computer with their own video and voice recording. Report the lag per swing from timings.json and the stages between contact and first sound (detect_ms, measure_ms, lookup_ms), the late frames and the pose time per frame, and whether the cue bank was made or read. A swing the coach stayed silent on carries its reason in note."
+        },
+        "maker": "maker:coach-a-movement-while-its-video-plays",
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "provenance": {
+          "source": "adopted from github.com/Trillion-X/live-coaching-from-video (commit 2c2c8d0 and the streaming change after it) by run 1797509121-1701823126000-workflow_adopt-a-named-tool-or-repository; it calls the live coach engine in show-up-video-tennis tools/live in place. Pose engine: ultralytics YOLO (AGPL-3.0); voice: F5-TTS (code MIT)."
+        }
+      }
+    }
+  ]
+}
