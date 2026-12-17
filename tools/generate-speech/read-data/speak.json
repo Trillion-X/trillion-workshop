@@ -23,6 +23,7 @@
   "engines": [
     {
       "id": "ming3-tts-tiny",
+      "holds_the_model_slot": true,
       "label": "Ming-3.0-TTS Tiny BF16",
       "model": "mlx-community/Ming-3.0-tts-tiny-bf16",
       "takes": "reference",
@@ -98,6 +99,7 @@
     },
     {
       "id": "kokoro",
+      "holds_the_model_slot": false,
       "label": "Kokoro",
       "model": "mlx-community/Kokoro-82M-bf16",
       "takes": "speaker",
