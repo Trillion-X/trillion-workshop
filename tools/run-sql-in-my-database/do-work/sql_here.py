@@ -356,42 +356,46 @@ def _holds_page_words(conn):
 
 def _set_autocommit(conn, value):
     """The driver's own setter, past KeptConnection's: the gate on autocommit (page words kept unjudged) is for sessions that can write,
-    and _read_only_session only calls this for a read-only session on a database it found holds none."""
+    and _reading only calls this for a connection opened read-only on a database it found holds none."""
     import psycopg2.extensions as ext
     ext.connection.autocommit.__set__(conn, value)
 
 
-def _read_only_session(conn):
-    """Put CONN in a read-only autocommit session for one read and say True, or say False and leave it as it was. A read that cannot
-    write needs no transaction around it: BEGIN, the statement and COMMIT are three round trips to a far server (0.75 to 1.6 s a
-    query against 0.2 s for the statement alone, Dec 10 2026), and one without. The page-words gate judges writes at commit(), so a
-    read-only session keeps nothing unjudged; but a connection to a database that holds page words keeps the gate's own road, which
-    refuses autocommit. Whether the database holds page words is decided once for the connection (on first use) and kept on it."""
-    import psycopg2.extensions as ext
-    if conn.autocommit or conn.info.transaction_status != ext.TRANSACTION_STATUS_IDLE:
-        return False
+def _page_words_free(conn):
+    """Whether CONN's database holds no page words, decided once for the connection (on first use) and kept on it. A database that
+    cannot be asked is taken to hold them (fail closed), so its reads keep the gate's road."""
     free = getattr(conn, "page_words_free", None)
     if free is None:
         try:
             free = not _holds_page_words(conn)
-        except Exception:  # fail closed: a database that cannot be asked keeps the gate's road
+        except Exception:
             free = False
         finally:
             if not conn.closed:
                 conn.rollback()
         conn.page_words_free = free
-    if not free:
-        return False
-    conn.set_session(readonly=True)
-    _set_autocommit(conn, True)
-    return True
+    return free
 
 
-def _end_read_only_session(conn):
-    """Back to the kept connection's ordinary session, so the next request on it gets a transaction as always."""
-    if not conn.closed:
-        _set_autocommit(conn, False)
-        conn.set_session(readonly=False)
+def _reading(name, conn):
+    """A kept connection of NAME that only reads, for a read that asks read_only, or None to keep the gate's road. A read that
+    cannot write needs no transaction around it, and none of the settings either: BEGIN, the statement and COMMIT were three round
+    trips to a far server (0.75 to 1.6 s a query against 0.2 s for the statement alone, Dec 10 2026), and switching one kept
+    connection to a read-only session and back for each read was still two (330 to 430 ms a read against 177 to 228 ms for the
+    statement alone, Dec 17 2026 10:30 AM CST). So reads have a kept connection of their own, opened with
+    default_transaction_read_only on and put in autocommit once: each read is its statement's one round trip, and the server
+    refuses any write on it. Only for a database that holds no page words (the page-words gate judges writes at commit(), and a
+    database that holds them keeps the gate's road, which refuses autocommit), decided once on CONN, and only when CONN is idle
+    outside autocommit, so a caller's own transaction is never stepped around."""
+    import psycopg2.extensions as ext
+    if conn.autocommit or conn.info.transaction_status != ext.TRANSACTION_STATUS_IDLE or not _page_words_free(conn):
+        return None
+    given = rules()
+    reader = connect(name, options="-c idle_in_transaction_session_timeout=60000 "
+                                   f"-c idle_session_timeout={given['server_idle_session_ms']} -c default_transaction_read_only=on")
+    if not reader.autocommit:
+        _set_autocommit(reader, True)
+    return reader
 
 
 def _refuse_where_page_words(conn, how):
@@ -926,11 +930,12 @@ def run_request(request, whole):
             conn.commit() if commit else conn.rollback()
             return _told_statements(told, whole, failed=False) if whole else 0
         if whole:
-            if request.get("read_only") is True and _read_only_session(conn):
+            reader = _reading(name, conn) if request.get("read_only") is True else None
+            if reader is not None:
                 try:
-                    columns, found, count = _columns_and_rows(conn, request["sql"], request.get("params"))
+                    columns, found, count = _columns_and_rows(reader, request["sql"], request.get("params"))
                 finally:
-                    _end_read_only_session(conn)
+                    reader.close()
             else:
                 columns, found, count = _columns_and_rows(conn, request["sql"], request.get("params"))
                 conn.commit()
