@@ -1,0 +1,23 @@
+{
+ "recipe": "workflow:make-one-piece-checks-fix-once",
+ "source_key": "checks_recheck_says_answered_by",
+ "why": "The checks steps say how a required check is answered through threshold.answered_by (rows written Dec 17 2026 8:54 AM CST in ethos_for_who_runs_it.piece_required_checks, run 1797516878-20766389812000); superseded_by is retired from the rows and these words.",
+ "steps": [
+  {
+   "step": "checks#recheck",
+   "original_step_sha256": "99c4f15c36bf34b3a6349f30df1e0b6dcc4d2549d15b4bb67799dd10a1c78f24",
+   "corrected_step_sha256": "4bf715cb8712b90e2092f4f7347c4defc0859b0ca1e16025d4f67752890fbf8e",
+   "changes": [
+    {
+     "path": [
+      "config",
+      "input",
+      "do"
+     ],
+     "text_before": "a required check whose threshold.bar names superseded_by may be given by that check's result.",
+     "text_after": "a required check is answered by the results its row's threshold.answered_by names ({tool or judge, checks}): give each listed check's own result under its own id with by naming that tool or judge, never a copy under the required check's id; the verdict fails when any listed result fails and passes only when all pass, and a judged check whose judge is not calibrated is not run (uncalibrated), never passed."
+    }
+   ]
+  }
+ ]
+}
