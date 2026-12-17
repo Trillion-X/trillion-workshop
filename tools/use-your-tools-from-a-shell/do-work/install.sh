@@ -48,7 +48,7 @@ chmod 755 "$work/program/$program_file"
 home_state=$(INSTALLING_PROGRAM="$work/program/$program_file" INSTALLING_CLI="$cli" INSTALLING_SITE_NAME="$site_name" node --input-type=module -e '
 const { pathToFileURL } = await import("node:url");
 const program = await import(pathToFileURL(process.env.INSTALLING_PROGRAM).href);
-process.stdout.write(program.stateFolderForInstall({ cli: process.env.INSTALLING_CLI, site_name: process.env.INSTALLING_SITE_NAME }));
+process.stdout.write(await program.stateFolderForInstall({ cli: process.env.INSTALLING_CLI, site_name: process.env.INSTALLING_SITE_NAME }));
 ')
 program="$home_state/program"
 

@@ -219,11 +219,24 @@ export function moveOlderState({ rules = settings, home = homedir(), env = proce
   return rows;
 }
 
+/** After moveOlderState moved a folder that held an installed carrier (`carry.state`), that carrier's unit still names the folder
+ *  that moved, so the carrier is installed again from the new place (carryThisComputer, under this computer's init row), run as the
+ *  command's link. A carrier that cannot be installed again is said on standard error; the move stands. */
+export async function carryAgainAfterMove(moved, { rules = settings, home = homedir(), carry = carryThisComputer } = {}) {
+  if (moved.length === 0 || !existsSync(join(expand(rules.state_folder, home, { rules }), rules.carry.state))) return null;
+  const program = [appNodeToRunUnder({ rules }) ?? process.execPath, expand(rules.install.link, home, { rules })];
+  try { return await carry({ state: stateOf({ rules, home }) }, { rules, home, program }); } catch (error) {
+    process.stderr.write(`${fill(rules.words.not_carried, { why: error.message })}\n`);
+    return null;
+  }
+}
+
 /** For the install line, which downloaded this program and runs it once before putting it in place: speaks for `site`, moves an older
- *  install's state into place (moveOlderState) and answers the state folder, where the line then puts the program and the site file. */
-export function stateFolderForInstall(site, { rules = settings, home = homedir(), env = process.env, platform = process.platform } = {}) {
+ *  install's state into place (moveOlderState, then carryAgainAfterMove) and answers the state folder, where the line then puts the
+ *  program and the site file. */
+export async function stateFolderForInstall(site, { rules = settings, home = homedir(), env = process.env, platform = process.platform } = {}) {
   speakFor(site, rules);
-  moveOlderState({ rules, home, env, platform });
+  await carryAgainAfterMove(moveOlderState({ rules, home, env, platform }), { rules, home });
   return expand(rules.state_folder, home, { rules, env, platform });
 }
 
@@ -2615,6 +2628,7 @@ export async function main(argv, seams = {}) {
     const real = path => { try { return realpathSync(path); } catch { return path; } };
     const runsFrom = path => !relative(path, real(HERE)).startsWith('..');
     if (moved.length > 0 && !moved.some(row => runsFrom(row.from)) && existsSync(expand(settings.install.folder))) installProgram();
+    await carryAgainAfterMove(moved);
   }
   const parsed = parseArgs(argv);
   const [command = 'help', ...spoken] = parsed.words;

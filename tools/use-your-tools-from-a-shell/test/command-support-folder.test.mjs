@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync,
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { expand, installedCli, installedSites, moveOlderState, namesOfStateFolder, siteOf, speakFor, supportFolder } from '../do-work/command.mjs';
+import { carryAgainAfterMove, expand, installedCli, installedSites, moveOlderState, namesOfStateFolder, siteOf, speakFor, supportFolder } from '../do-work/command.mjs';
 import settings from '../do-work/command.json' with { type: 'json' };
 
 const unfilled = () => structuredClone(settings);
@@ -127,6 +127,22 @@ test('an older install\'s state moves into the support folder once, by rename, w
   assert.equal(readFileSync(join(to, 'key'), 'utf8'), 'key bytes');
   assert.ok(existsSync(join(to, 'run-untils.json')));
   assert.equal(readFileSync(join(older, 'key'), 'utf8'), 'an older key');
+});
+
+test('a carrier that ran from the moved folder is installed again from the new place, run as the command\'s link', async t => {
+  const person = home(t);
+  const rules = filled();
+  const state = expand(rules.state_folder, person, { rules });
+  const asked = [];
+  const carry = async (context, options) => { asked.push({ site: context.state.site(), program: options.program }); return { installed: true }; };
+  assert.equal(await carryAgainAfterMove([], { rules, home: person, carry }), null, 'nothing moved: nothing installed again');
+  mkdirSync(join(state, rules.carry.state), { recursive: true });
+  writeFileSync(join(state, rules.site_file), JSON.stringify({ origin: 'https://acme.test', site_name: 'Acme Co', cli: 'acmeco' }));
+  assert.deepEqual(await carryAgainAfterMove([{ outcome: 'moved' }], { rules, home: person, carry }), { installed: true });
+  assert.equal(asked[0].site, 'https://acme.test');
+  assert.equal(asked[0].program.at(-1), join(person, '.local/bin/acmeco'));
+  const failing = async () => { throw new Error('no init row'); };
+  assert.equal(await carryAgainAfterMove([{ outcome: 'moved' }], { rules, home: person, carry: failing }), null, 'a carrier that cannot be installed again leaves the move standing');
 });
 
 test('with no older folder, or a link that is not this command\'s, nothing is moved or changed', t => {
