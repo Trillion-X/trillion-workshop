@@ -82,24 +82,3 @@ gather never ran can use the guarded pending-implementation update instead.
 An older lip-sync helper may omit an explicit stream run field. Legacy unbound
 releases remain usable. Newly run-bound releases require the corresponding helper
 forwarding fix; this correction does not replace a held Workshop installation.
-
-## Answer each required check through its row's answered_by
-
-Each required check row of `piece_required_checks` names who answers it in
-`threshold.answered_by`: `{tool, checks}` for a measurer (for example
-captions-stay-centered-in-the-frame is `{tool: tool:check-a-rendered-video,
-checks: [caption-centering]}`, and content-never-ends-on-a-sales-card is
-`{tool: tool:measure-a-cut-against-its-limits, checks: [no-web-address-on-screen,
-no-offer-call-to-action-on-screen]}`), or `{judge: grade_rule:<id>, checks}` for a
-check only a calibrated model judge can answer. A row without answered_by is answered
-by its own id. `threshold.bar.superseded_by` was one case of this and is removed.
-
-`checks-verdicts-read-answered-by.json` (checks#verdicts) and
-`checks-reverdicts-read-answered-by.json` (checks#reverdicts of the fix-once loop)
-write a verdict only from results whose check is listed and whose `by` is that tool
-or judge: it fails when any listed result fails, passes only when every listed check
-passed, and otherwise is listed in `no_result` with the binding and why. A result an
-AI typed under another `by` is never taken. `checks-say-answered-by.json` and
-`checks-recheck-says-answered-by.json` change the checks steps' words to match.
-Rows written Dec 17 2026 8:54 AM CST (23 rows of ethos_for_who_runs_it, kind Video),
-superseded_by removed 9:02 AM CST; run 1797516878-20766389812000.

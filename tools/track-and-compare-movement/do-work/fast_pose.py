@@ -11,15 +11,49 @@ The checkpoint is the caller's: this script names no model. A checkpoint given a
 copy kept once by identity (files_road.local_copy: fetched from Files through the caller's --shell only when no copy with those
 bytes is here); a path is used as given.
 Last line: {"result": {...}} or {"error": "..."}.
+OnePerson is the reader and its tracker, importable: a caller that has frames as they come (a video while it plays) hands
+them in one or a few at a time and gets the same frames this program writes.
 """
-import argparse, json, subprocess, sys, time
+import argparse
+import json
+import subprocess
 import sys
+import time
 sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
 from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 NAMES = ["nose", "l_eye", "r_eye", "l_ear", "r_ear", "l_shoulder", "r_shoulder", "l_elbow", "r_elbow",
          "l_wrist", "r_wrist", "l_hip", "r_hip", "l_knee", "r_knee", "l_ankle", "r_ankle"]
 BATCH = 16
+
+
+class OnePerson:
+    """One person's joints in frames handed in as they come: the largest body in the first frame with one, then in each
+    frame the body whose box centre is nearest the last one. Pictures are BGR arrays at the decode size; points come back
+    in source pixels (scale sx, sy) with the frame's own second (index / fps)."""
+
+    def __init__(self, checkpoint, device, imgsz, fps, sx=1.0, sy=1.0):
+        from ultralytics import YOLO
+        self.model, self.device, self.imgsz, self.fps, self.sx, self.sy = YOLO(checkpoint), device, imgsz, fps, sx, sy
+        self.prev = None
+
+    def read(self, images, start):
+        """The frames with a person among images, the first of which is frame number start."""
+        frames = []
+        for k, r in enumerate(self.model.predict(images, device=self.device, verbose=False, imgsz=self.imgsz)):
+            if r.keypoints is None or r.keypoints.data.shape[0] == 0:
+                continue
+            pts = r.keypoints.data.cpu().numpy()
+            boxes = r.boxes.xyxy.cpu().numpy()
+            cs = [((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, b[3] - b[1]) for b in boxes]
+            if self.prev is None:
+                j = max(range(len(cs)), key=lambda i: cs[i][2])
+            else:
+                j = min(range(len(cs)), key=lambda i: abs(cs[i][0] - self.prev[0]) + abs(cs[i][1] - self.prev[1]) - 0.5 * cs[i][2])
+            self.prev = cs[j]
+            frames.append({"t": round((start + k) / self.fps, 4), "i": start + k,
+                           "kp": [[float(x * self.sx), float(y * self.sy), float(c)] for x, y, c in pts[j]]})
+        return frames
 
 
 def probe(video):
@@ -47,36 +81,17 @@ def main():
         return 2
     try:
         import numpy as np
-        from ultralytics import YOLO
-    except Exception as e:
+        sw, sh, fps = probe(a.video)
+        h = a.height
+        w = int(round(sw * h / sh / 2) * 2)
+        person = OnePerson(a.checkpoint, a.device, min(1280, max(w, h)), fps, sw / w, sh / h)
+    except ImportError as e:
         print(json.dumps({"error": f"numpy and ultralytics are needed: {e}"}))
         return 2
-    sw, sh, fps = probe(a.video)
-    h = a.height
-    w = int(round(sw * h / sh / 2) * 2)
-    sx, sy = sw / w, sh / h
-    model = YOLO(a.checkpoint)
     dec = subprocess.Popen([FFMPEG, "-v", "error", "-i", a.video, "-vf", f"scale={w}:{h}", "-f", "rawvideo",
                             "-pix_fmt", "bgr24", "-"], stdout=subprocess.PIPE)
-    frames, batch, n, prev = [], [], 0, None
+    frames, batch, n = [], [], 0
     t0 = time.time()
-
-    def read_batch(images, start):
-        nonlocal prev
-        for k, r in enumerate(model.predict(images, device=a.device, verbose=False, imgsz=min(1280, max(w, h)))):
-            if r.keypoints is None or r.keypoints.data.shape[0] == 0:
-                continue
-            pts = r.keypoints.data.cpu().numpy()
-            boxes = r.boxes.xyxy.cpu().numpy()
-            cs = [((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, b[3] - b[1]) for b in boxes]
-            if prev is None:
-                j = max(range(len(cs)), key=lambda i: cs[i][2])
-            else:
-                j = min(range(len(cs)), key=lambda i: abs(cs[i][0] - prev[0]) + abs(cs[i][1] - prev[1]) - 0.5 * cs[i][2])
-            prev = cs[j]
-            frames.append({"t": round((start + k) / fps, 4), "i": start + k,
-                           "kp": [[float(x * sx), float(y * sy), float(c)] for x, y, c in pts[j]]})
-
     while True:
         raw = dec.stdout.read(w * h * 3)
         if not raw:
@@ -84,10 +99,10 @@ def main():
         batch.append(np.frombuffer(raw, np.uint8).reshape(h, w, 3))
         n += 1
         if len(batch) == BATCH:
-            read_batch(batch, n - BATCH)
+            frames += person.read(batch, n - BATCH)
             batch = []
     if batch:
-        read_batch(batch, n - len(batch))
+        frames += person.read(batch, n - len(batch))
     track = {"schema": "pose.keypoints.v1",
              "engine": {"name": "ultralytics-pose-batched", "checkpoint": a.checkpoint,
                         "checkpoint_identity": checkpoint_identity, "decode_height": h},

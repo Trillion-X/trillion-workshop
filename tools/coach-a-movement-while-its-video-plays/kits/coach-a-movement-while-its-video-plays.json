@@ -1,19 +1,21 @@
 {
   "draft": true,
   "drafted_from": "tool row in tools/coach-a-movement-while-its-video-plays/what-this-tool-does-and-how-to-run-it.json and do-work/coach-while-it-plays.py (read from code; the measured worked example is added after its first run from the installed copy)",
-  "start_here": "Say to your AI: \"Coach my forehand in /work/forehand.mp4 out loud while it plays, in my voice from /work/me.wav, and tell me how many milliseconds after each contact the cue started.\" It reads the tool's row and runs coach-while-it-plays.py on your computer.",
+  "start_here": "Say to your AI: \"Coach my forehand in /work/forehand.mp4 out loud while it plays against this reference forehand, in my own voice, and tell me how many milliseconds after each contact the cue started.\" It reads the tool row and runs coach-while-it-plays.py on your computer.",
   "lists": [],
-  "no_lists_because": "It keeps no list: it reads a video, a configuration and a voice recording on the person's own computer and writes timings, a recording and a cue bank folder beside them.",
+  "no_lists_because": "It keeps no list: it reads a video, a reference video, pose weights and a voice row on the person own computer and writes timings, a recording and a cue bank folder beside them.",
   "workflows": [],
   "tools": [
     "tool:coach-a-movement-while-its-video-plays",
-    "tool:read-peoples-poses-from-a-video"
+    "tool:read-peoples-poses-from-a-video",
+    "tool:look-at-screen",
+    "tool:generate-speech"
   ],
   "instructions": [
-    "1. Have the video, the live coach engine folder (show-up-video-tennis tools/live) with its live_config.json, a clean recording of your voice and the words said in it; start Ollama with the cue_backend model the configuration names.",
-    "2. The AI reads the row with tools:list {tool: tool:coach-a-movement-while-its-video-plays} and runs its `run` command with --video, --coach-dir, --config, --voice-ref, --voice-ref-text and --out (and --bank to share one cue bank between sessions).",
-    "3. The first session writes and voices every cue the coach can say before the video starts (cue_bank_made); a later session with the same configuration, cue model and voice reads them (cue_bank_reused) and starts at once.",
-    "4. Read OUT/timings.json: per swing contact_video_t, detect_ms, measure_ms, lookup_ms and lag_contact_to_first_sound_ms, or note with why it stayed silent; and late_frames and pose_ms for whether the computer kept up. Watch OUT/live-coaching-forehand.mp4 to see and hear what the coach did."
+    "1. Have the video, a reference video of the same movement from a similar camera direction, the pose weights (a path or the kept row model_weight:yolo11s-pose) and your voice row reference recording with its words; start Ollama with the words model read-data/coach.json names.",
+    "2. The AI reads the row with tools:list {tool: tool:coach-a-movement-while-its-video-plays} and runs its run command with --video, --reference, --reference-key, --checkpoint, --voice-ref, --voice-ref-text and --out (and --bank to share one cue bank between sessions).",
+    "3. The first session measures the reference and writes and voices every cue before the video starts; a later session with the same settings and voice reads them and starts at once.",
+    "4. Read OUT/timings.json: stages_ms and per swing contact_video_t, detect_ms, measure_ms, lookup_ms, play_ms and lag_contact_to_first_sound_ms, or note with why it stayed silent; per_frame_ms for mask, pose and behind. Watch OUT/live-coaching.mp4 to see and hear what the coach did."
   ],
   "worked_examples": [
     {

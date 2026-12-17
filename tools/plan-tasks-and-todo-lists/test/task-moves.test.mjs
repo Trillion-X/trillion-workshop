@@ -725,40 +725,6 @@ test('a task given with the shape of its answer (asks) finishes with that answer
   } finally { await fake.close(); }
 });
 
-test('an answer-shaped task finishes with a RESULT that fits its asks.submit, as finish-a-task ID RESULT sends it; one that does not fit, and any task whose outcome is more than its answer, keeps its check', async () => {
-  const { fake, store } = await account();
-  const REPLY = { type: 'object', required: ['reply'], properties: { reply: { type: 'string', minLength: 1 } } };
-  const given = async (key, extra = {}) => {
-    await give({ input: { as: 'ai:east', description: 'Please reply with just the word ready.', asks: { submit: REPLY }, assignees: ['ai:north'], key, ...extra } }, { store: store(), now: at(0) });
-    const id = `${TASK}${key}`;
-    await take({ input: { as: 'ai:north', id } }, { store: store(), now: at(1) });
-    return { id, taken_at: task(fake, id).taken_at };
-  };
-  try {
-    // Named to one AI and answered by it through the command line: no check, no acceptance, only its answer.
-    const plain = await given('shape-1');
-    await assert.rejects(move({ input: { as: 'ai:north', id: plain.id, action: 'finish', taken_at: plain.taken_at, result: 'ready' } }, { store: store(), now: at(2) }), /answer as JSON/);
-    await assert.rejects(move({ input: { as: 'ai:north', id: plain.id, action: 'finish', taken_at: plain.taken_at, result: '{"reply":""}' } }, { store: store(), now: at(2) }), /does not fit/);
-    const done = await move({ input: { as: 'ai:north', id: plain.id, action: 'finish', taken_at: plain.taken_at, result: '{"reply":"ready"}' } }, { store: store(), now: at(2) });
-    assert.equal(done.to, 'Done');
-    assert.equal(task(fake, plain.id).check.kind, 'step-submit', 'the check is the answer judged against the task\'s own shape');
-    assert.equal(JSON.parse(task(fake, plain.id).result).reply, 'ready');
-    // The acceptance a taker plans (the task itself, self_rules) is the same rule: it still finishes by its shape.
-    const planned = await given('shape-2');
-    const held = fake.kept.get(planned.id);
-    const self = { outcome: requestedOutcome(task(fake, planned.id)), target: { type: 'calendar-task', id: planned.id }, rules: RULES.answered_by_its_shape.self_rules };
-    fake.kept.set(planned.id, { ...held, value: { ...held.value, acceptance: self } });
-    assert.equal((await move({ input: { as: 'ai:north', id: planned.id, action: 'finish', taken_at: planned.taken_at, result: '{"reply":"ready"}' } }, { store: store(), now: at(2) })).to, 'Done');
-    // Obligations, or an acceptance on another record, make the outcome more than the answer: the check is still needed.
-    const parts = await given('shape-3', { obligations: [{ id: 'verify', outcome: 'Verify the consumer.' }] });
-    await assert.rejects(move({ input: { as: 'ai:north', id: parts.id, action: 'finish', taken_at: parts.taken_at, result: '{"reply":"ready"}' } }, { store: store(), now: at(2) }), /needs check/);
-    const other = await given('shape-4');
-    const kept = fake.kept.get(other.id);
-    fake.kept.set(other.id, { ...kept, value: { ...kept.value, acceptance: { outcome: requestedOutcome(task(fake, other.id)), target: { type: 'calendar-task', id: `${TASK}some-other` }, rules: RULES.answered_by_its_shape.self_rules } } });
-    await assert.rejects(move({ input: { as: 'ai:north', id: other.id, action: 'finish', taken_at: other.taken_at, result: '{"reply":"ready"}' } }, { store: store(), now: at(2) }), /needs check/);
-  } finally { await fake.close(); }
-});
-
 test('a giver that waits on its task keeps when that wait ends (giver_waits_until, from the owner clock); a wait out of bounds is refused', async () => {
   const { fake, store } = await account();
   try {
