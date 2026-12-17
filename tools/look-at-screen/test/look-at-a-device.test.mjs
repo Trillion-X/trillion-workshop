@@ -44,8 +44,11 @@ test('the phone camera row fills the camera name from the device row, and the st
   const answer = await lookAtDevice({ device: phone, sense: 'camera' }, commands, { tmp });
   assert.equal(answer.device, 'iphone'); assert.equal(answer.sense, 'camera');
   assert.equal(answer.picture.masked, 1); assert.equal(answer.picture.width, 1179);
-  assert.equal(commands.calls.stills[0].program, 'ffmpeg');
-  assert.ok(commands.calls.stills[0].args.includes("My iPhone Camera:none"));
+  // A camera on this Mac opens through the app's camera relay, under the app's one Camera answer.
+  assert.equal(commands.calls.stills[0].program, 'node');
+  assert.match(commands.calls.stills[0].args[0], /\/tools\/run-on-a-persons-computer\/camera-through-the-app\.mjs$/);
+  assert.ok(commands.calls.stills[0].args.includes('My iPhone Camera'));
+  assert.ok(!commands.calls.stills[0].args.some(arg => arg.includes('{')), 'every placeholder is filled');
   assert.deepEqual(commands.calls.order, ['still', 'mask', 'shrink']);
   assert.deepEqual(readdirSync(tmp), []);
 });

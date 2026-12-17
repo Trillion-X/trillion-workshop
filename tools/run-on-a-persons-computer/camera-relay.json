@@ -1,0 +1,21 @@
+{
+  "_what": "The camera relay the computer reader hosts (computer/camera-relay.mjs), so any program of the person's on this Mac reads a camera under the one Camera answer macOS keeps for the app, never under a chat host's or a loose program's. It runs only in a reader whose program is the app named first in computer-sources.json `readers_first` (the app's own child, which macOS charges to the app). `socket` is its name in this user's own temporary folder (mode 0600). A caller sends one JSON line { device, size?, fps? } and reads an MJPEG stream back until it hangs up; `device` is the camera's own name (`device_pattern`), `size` one of `sizes` and `fps` at most `most_fps`. The relay starts `command` with the first program found in `programs`, filling {device} {size} {fps_in} {fps} {quality}. Before a camera is first opened it reads Camera's answer for the app (`status_command`, an AVFoundation status read that never asks); when macOS was never asked it opens the app's ask address once: the guide address of the computer-sources.json gate `ask.gate` with its last part replaced by `ask.path`, which makes the app raise macOS's own Camera prompt (the app's PermissionGuide ask.capture). It then waits up to `ask_wait_seconds` for the answer, reading it every `ask_read_seconds`.",
+  "socket": "camera-relay.sock",
+  "device_pattern": "^[A-Za-z0-9 .'()_-]{1,80}$",
+  "sizes": ["640x480", "1280x720", "1920x1080"],
+  "most_fps": 30,
+  "defaults": { "size": "1280x720", "fps_in": 30, "fps": 10, "quality": 5 },
+  "programs": ["/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg"],
+  "command": ["-hide_banner", "-loglevel", "error", "-f", "avfoundation", "-framerate", "{fps_in}", "-video_size", "{size}", "-i", "{device}:none", "-r", "{fps}", "-f", "mjpeg", "-q:v", "{quality}", "-"],
+  "status_command": ["/usr/bin/osascript", "-l", "JavaScript", "-e", "$.NSClassFromString('AVCaptureDevice').authorizationStatusForMediaType($('vide'))"],
+  "status_words": { "0": "not-asked", "1": "restricted", "2": "denied", "3": "granted" },
+  "ask": { "gate": "full-disk-access", "path": "ask/camera" },
+  "ask_wait_seconds": 120,
+  "ask_read_seconds": 1,
+  "words": {
+    "bad_request": "Send one JSON line: { device, size?, fps? }, with the camera's own name.",
+    "no_program": "No camera reader is installed here (ffmpeg); install it with Homebrew.",
+    "not_granted": "The app may not use the camera ({status}); turn it on in System Settings > Privacy & Security > Camera.",
+    "no_relay": "No camera relay is running here ({code}): open the app."
+  }
+}
