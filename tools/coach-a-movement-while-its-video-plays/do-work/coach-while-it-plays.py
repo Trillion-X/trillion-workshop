@@ -30,7 +30,6 @@ import socket
 import statistics
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 import urllib.request
@@ -64,10 +63,16 @@ class Masker:
         tool = workshop / "look-at-screen"
         self.program = tool / "do-work" / "resident-masker.mjs"
         rules = json.loads((tool / "read-data" / "rules.json").read_text())["mask"]
-        self.patterns_file = (tool / rules["secret_patterns_from"]).resolve()
         self.level, self.pad = rules["level"], rules["pad"]
-        self.socket = str(Path(tempfile.gettempdir()) / rules["resident"]["socket_name"])
-        self.answer_within_s = rules["resident"]["start_wait_ms"] / 1000
+        # the masker's own client says where it listens (its socket carries the identity of its code) and how long one picture
+        # may wait, and the one list of secret patterns is the masker owner's, read from it once
+        where = json.loads(subprocess.run(["node", str(self.program), "where"], capture_output=True, text=True, check=True).stdout)
+        self.socket = where["socket"]
+        self.answer_within_s = where["wait_ms_per_picture"] / 1000
+        patterns_module = tool.parent / "read-what-is-on-screen" / "read-data" / "secret-patterns.mjs"
+        self.patterns = json.loads(subprocess.run(
+            ["node", "--input-type=module", "-e", f"import {{ secretPatterns }} from {json.dumps(patterns_module.as_uri())};"
+             "console.log(JSON.stringify(secretPatterns()))"], capture_output=True, text=True, check=True).stdout)
 
     def start(self, picture: Path):
         done = subprocess.run(["node", str(self.program), "mask", str(picture)], capture_output=True, text=True)
@@ -86,7 +91,7 @@ class Masker:
 
     def mask(self, picture: Path) -> list:
         line = json.dumps({"pictures": [str(picture)], "level": self.level, "pad": self.pad,
-                           "patterns": json.loads(self.patterns_file.read_text())["secret_patterns"]})
+                           "patterns": self.patterns})
         try:
             answer = self.ask(line)
         except (ConnectionRefusedError, FileNotFoundError):

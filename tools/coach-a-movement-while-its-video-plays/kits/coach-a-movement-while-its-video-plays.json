@@ -9,6 +9,7 @@
     "tool:coach-a-movement-while-its-video-plays",
     "tool:read-peoples-poses-from-a-video",
     "tool:look-at-screen",
+    "tool:read-what-is-on-screen",
     "tool:generate-speech"
   ],
   "instructions": [
