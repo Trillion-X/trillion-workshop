@@ -1,0 +1,15 @@
+#!/usr/bin/env python3
+"""A stand-in device's accessibility tree: two labelled buttons and a text field on one display; the app `empty` shows none."""
+import json
+import sys
+
+app = sys.argv[1] if len(sys.argv) > 1 else ""
+elements = [] if app == "empty" else [
+    {"role": "AXButton", "title": "Save", "frame": {"x": 100, "y": 50, "width": 60, "height": 24}},
+    {"role": "AXButton", "description": "Share", "frame": {"x": 200, "y": 50, "width": 60, "height": 24}},
+    {"role": "AXTextField", "value": "Search", "frame": {"x": 300, "y": 40, "width": 200, "height": 30}},
+    {"role": "AXGroup", "title": "Not a control", "frame": {"x": 0, "y": 0, "width": 800, "height": 600}},
+    {"role": "AXButton", "title": "", "frame": {"x": 10, "y": 10, "width": 20, "height": 20}},
+]
+print(json.dumps({"displays": [{"index": 0, "x": 0, "y": 0, "width": 800, "height": 600, "scale": 1, "main": True}],
+                  "elements": elements}))

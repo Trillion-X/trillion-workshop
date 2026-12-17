@@ -191,6 +191,8 @@ def main():
                 tiers[row["id"]] = json.loads((done.stdout.strip().splitlines() or [""])[-1])
             except ValueError:
                 tiers[row["id"]] = {"error": (done.stderr or done.stdout)[-800:]}
+            if done.returncode and "error" not in tiers[row["id"]]:
+                tiers[row["id"]] = {"error": (done.stderr or done.stdout)[-800:]}
     finally:
         picture.unlink(missing_ok=True)
         job.unlink(missing_ok=True)

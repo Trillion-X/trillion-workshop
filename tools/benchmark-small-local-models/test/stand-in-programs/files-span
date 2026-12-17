@@ -1,0 +1,15 @@
+#!/usr/bin/env python3
+"""A stand-in Files reader: `files-span FOLDER IDENTITY OFFSET LENGTH` prints one byte range of FOLDER/IDENTITY the way
+tool:your-files read_file_span (raw) answers it, and counts each call in FOLDER/calls."""
+import base64
+import json
+import sys
+from pathlib import Path
+
+folder, identity, offset, length = Path(sys.argv[1]), sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
+data = (folder / identity).read_bytes()
+with open(folder / "calls", "a") as calls:
+    calls.write(f"{offset} {length}\n")
+print("Answered by a stand-in.")
+print(json.dumps({"byte_slice": {"base64": base64.b64encode(data[offset:offset + length]).decode(), "identity": identity,
+                                 "length": len(data[offset:offset + length]), "offset": offset, "total": len(data)}}))

@@ -198,7 +198,9 @@ def main():
             try:
                 got = json.loads((done.stdout.strip().splitlines() or [""])[-1])
             except ValueError:
-                results[row["id"]] = {"error": (done.stderr or done.stdout)[-600:]}
+                got = {}
+            if "out" not in got:
+                results[row["id"]] = {"error": got.get("error") or (done.stderr or done.stdout)[-600:]}
                 continue
             results[row["id"]], texts[row["id"]] = got["out"], got["texts"]
     finally:

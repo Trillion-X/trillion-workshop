@@ -333,6 +333,58 @@ class Decider(Case):
         self.assertIn("hf download someone/absent", last["error"])
 
 
+class Timing(Case):
+    """The timing steps on a stand-in device (stand-in-programs/screen-tree and screen-picture) and a stand-in Files reader
+    (stand-in-programs/files-span); no model is loaded, so only the parts that need none are checked by value."""
+
+    def device(self):
+        return {"id": "stand-in", "tree": [str(PROGRAMS / "screen-tree"), "{app}"], "capture": [str(PROGRAMS / "screen-picture"), "{path}"]}
+
+    def test_the_accessibility_tree_tier_finds_every_labelled_control_with_no_model(self):
+        r = self.ok("time_screen_grounding_models.py", {"device": self.device(), "app": "Notes", "candidates": [],
+                                                        "scratch": str(self.dir / "scratch")}, isolated=True)
+        self.assertEqual(r["targets"], ["Save", "Share", "Search"])
+        tree = r["tiers"]["accessibility-tree"]
+        self.assertEqual((tree["hit_rate"], tree["n"], tree["model"]), (1, 3, None))
+        self.assertGreater(tree["steps_per_second"], 0)
+        self.assertEqual(list((self.dir / "scratch").iterdir()), [])  # the picture is removed at the end
+
+    def test_an_app_with_no_labelled_controls_is_refused(self):
+        code, last = self.run_script("time_screen_grounding_models.py", {"device": self.device(), "app": "empty", "candidates": [],
+                                                                        "scratch": str(self.dir / "scratch")}, isolated=True)
+        self.assertEqual(code, 2)
+        self.assertIn("shows no labelled controls", last["error"])
+
+    def recording(self, seconds=1.0):
+        import struct
+        import wave
+        path = self.dir / "files" / "1f:abc"
+        path.parent.mkdir()
+        with wave.open(str(path), "wb") as w:
+            w.setnchannels(1), w.setsampwidth(2), w.setframerate(16000)
+            w.writeframes(b"".join(struct.pack("<h", (i * 97) % 2000 - 1000) for i in range(int(16000 * seconds))))
+        return path
+
+    def test_a_recording_is_read_in_byte_ranges_and_a_wrong_runner_is_named(self):
+        path = self.recording()
+        reader = [str(PROGRAMS / "files-span"), str(path.parent), "{identity}", "{offset}", "{length}"]
+        r = self.ok("time_speech_to_text_models.py", {
+            "recordings": [{"identity": "1f:abc", "windows": [[0, 0.5], [0.5, 0.5]]}], "files_reader": reader, "span_bytes": 8192,
+            "candidates": [{"id": "nope", "runner": "nope", "model": "someone/none"}], "scratch": str(self.dir / "scratch")}, isolated=True)
+        self.assertEqual([w["seconds"] for w in r["windows"]], [0.5, 0.5])
+        self.assertIn("is not one of earlybird", r["candidates"]["nope"]["error"])
+        calls = (path.parent / "calls").read_text().split("\n")[:-1]
+        self.assertEqual(len(calls), 1 + -(-path.stat().st_size // 8192))  # the size probe, then each range
+        self.assertEqual(list((self.dir / "scratch").iterdir()), [])
+
+    def test_word_error_counts_each_word_once(self):
+        sys.path.insert(0, str(WORK))
+        sys.path.insert(0, str(READ))
+        import time_speech_to_text_models as speech
+        self.assertEqual(speech.wer("Dish it out, like there's competition", "dish it out like theres competition"), (1, 6))
+        self.assertEqual(speech.wer("a b c", ""), (3, 3))
+
+
 class Settings(Case):
     """The person's own paths, models and words come from their list:settings row, read by the shared reader
     (tools/settings); the request's own fields win."""

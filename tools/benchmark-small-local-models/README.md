@@ -35,7 +35,7 @@ The person's paths, models, vocabulary and questions are their `list:settings` r
 | `do-work/time_screen_grounding_models.py` | Finding a named control on one device, cheapest first: the device's accessibility tree (no model), then each GUI-grounding vision model row on the whole picture and on a foveated crop. The device is the request's commands (`tree`, `capture`), never this Mac by assumption; the tree's own frames are the truth. Ms per step, steps per second, hit rate, peak memory. |
 | `ports/*.json` | One port contract per script: the source it was copied from, what it keeps and what changed. |
 | `what-this-tool-does-and-how-to-run-it.json` | Eight rows, all run on the person's computer. |
-| `test/test_benchmark.py`, `test/benchmark-small-local-models.test.mjs` | Every script on made-up inputs with stand-in models (`test/stubs`, `test/stand-in-decider`) and stand-in ffprobe and frame tool (`test/stand-in-programs`). |
+| `test/test_benchmark.py`, `test/benchmark-small-local-models.test.mjs` | Every script on made-up inputs with stand-in models (`test/stubs`, `test/stand-in-decider`) and stand-in ffprobe and frame tool, a stand-in device's tree and capture (`screen-tree`, `screen-picture`) and a stand-in Files byte-range reader (`files-span`) in `test/stand-in-programs`. |
 
 ## Dependencies
 
