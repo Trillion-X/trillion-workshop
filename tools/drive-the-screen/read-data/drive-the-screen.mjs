@@ -39,7 +39,7 @@
 //      screen is read, and the resolved target, its app, the app in front and the app's windows before anything is done or
 //      rehearsed. A refusal names its rule. An AI never gives itself a Mac permission, types a password, confirms a payment
 //      or answers an authentication sheet.
-//  10. A target may be a point ({ at: { x, y } }, global points from a fresh look): it resolves to the smallest element under
+//  10. A target may be a point ({ at: { x, y } }, global points from a fresh look, or { at: { nx, ny } }, 0-1000 across and down the main display): it resolves to the smallest element under
 //      the point, which the deny list judges like any other target. `record_captures: true` keeps the BLAKE3 identity of a
 //      screen capture taken before and after the drive.
 //
@@ -265,6 +265,8 @@ function grade(spec, value) {
 export function targetSpec(target) {
   if (typeof target === 'string') return { match: { label: target } };
   if (target && typeof target === 'object' && Number.isFinite(target.at?.x) && Number.isFinite(target.at?.y)) return { at: { x: target.at.x, y: target.at.y }, ...(target.source ? { source: target.source } : {}) };
+  // A point read off a picture of the screen in the 0-1000 space (Open-Skydive src/main/capture.js, MIT): nx, ny across and down the display.
+  if (target && typeof target === 'object' && Number.isFinite(target.at?.nx) && Number.isFinite(target.at?.ny)) return { at: { nx: target.at.nx, ny: target.at.ny }, ...(target.source ? { source: target.source } : {}) };
   if (target && typeof target === 'object' && target.match && typeof target.match === 'object') return target;
   return null;
 }
@@ -275,7 +277,7 @@ const insideADisplay = (center, displays) => !center || displays.some(d => cente
 export function locate(settings, observation, target, { needs = [], sources = null } = {}) {
   const spec = targetSpec(target);
   if (!spec) return [];
-  if (spec.at) return underPoint(observation, spec.at);
+  if (spec.at) return underPoint(observation, Number.isFinite(spec.at.nx) ? fromNormalized(spec.at, observation.displays[0]) : spec.at);
   const wanted = spec.source ? [spec.source] : sources;
   const order = settings.elements.source_order;
   const scored = [];
@@ -303,6 +305,12 @@ export function locate(settings, observation, target, { needs = [], sources = nu
   });
   return scored.map(row => ({ ...row.element, score: row.ranked.score }));
 }
+
+/** A point in the 0-1000 space of a display (0,0 its top left, 1000,1000 its bottom right) as global points; off the display when none. */
+const NORMAL_SCALE = 1000;
+const fromNormalized = (at, display) => display && at.nx >= 0 && at.nx <= NORMAL_SCALE && at.ny >= 0 && at.ny <= NORMAL_SCALE
+  ? { x: display.x + (at.nx * display.width) / NORMAL_SCALE, y: display.y + (at.ny * display.height) / NORMAL_SCALE }
+  : { x: Number.NaN, y: Number.NaN };
 
 /** The elements under a point, smallest first, each acting at the point itself; none when the point is on no display. With no
  *  element there, the bare point (source `point`), so a click on empty space still goes where it was aimed. */

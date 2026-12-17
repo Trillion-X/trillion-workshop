@@ -51,9 +51,7 @@ export const systemCommands = {
   // One still from a device by the program its row in read-data/device-senses.json names, given up on after `waitMs`.
   takeStill: (program, args, waitMs) => { execFileSync(program, args, { timeout: waitMs, killSignal: 'SIGKILL', stdio: 'ignore' }); },
   // Paints every secret line of these pictures solid, in place, through the one resident masker; answers what it painted.
-  // streams[at] names the source of files[at] (a display, a window, a device's sense), so the masker reads again only the
-  // rows that changed since that source's last picture.
-  mask: (files, streams = []) => Promise.all(files.map((file, at) => maskPictures([file], { stream: streams[at] }))).then(answers => answers.flat()),
+  mask: files => maskPictures(files),
   shrink: (from, to, longEdge, format) => { execFileSync('/usr/bin/sips', ['-Z', String(longEdge), '-s', 'format', format === 'jpg' ? 'jpeg' : format, from, '--out', to], { stdio: 'ignore' }); },
   size: file => {
     const said = execFileSync('/usr/bin/sips', ['-g', 'pixelWidth', '-g', 'pixelHeight', file], { encoding: 'utf8' });
@@ -111,7 +109,7 @@ export async function look(input, commands, { tmp = tmpdir() } = {}) {
     if (!allowed) return { needs_access: 'screen-recording', said: rules.words.needs_access };
     const names = Array.from({ length: Math.max(1, displays) }, (_, at) => join(folder, `display-${at + 1}.png`));
     commands.capture(names, input?.cursor === true);
-    const masked = await commands.mask(names, names.map((_, at) => `screen:display-${at + 1}`));
+    const masked = await commands.mask(names);
     const pictures = fitted(names, longEdge, commands, folder);
     if (!pictures) return { error: rules.words.too_many_displays };
     return { looked_at: new Date().toISOString(), pictures: pictures.map((picture, at) => ({ display: at + 1, main: at === 0, masked: masked[at].boxes.length, ...picture })), said: rules.words.done };
@@ -131,7 +129,7 @@ export async function lookAtWindow(input, commands, { tmp = tmpdir() } = {}) {
     if (!front) return { no_window: owner, said: rules.words.no_window };
     const file = join(folder, 'window.png');
     commands.captureWindow(front.id, file);
-    const [masked] = await commands.mask([file], [`window:${front.id}`]);
+    const [masked] = await commands.mask([file]);
     const [picture] = fitted([file], longEdge, commands, folder) ?? [];
     if (!picture) return { error: rules.words.too_large };
     return { looked_at: new Date().toISOString(), window: { id: front.id, name: front.name, owner }, picture: { masked: masked.boxes.length, ...picture }, said: rules.words.window_done };
@@ -162,7 +160,7 @@ export async function lookAtDevice(input, commands, { tmp = tmpdir(), senses = d
     const args = row.args.map(arg => arg.replace(/\{(\w+)\}/g, (_, name) => (name === 'file' ? file : String(device[name]))));
     try { commands.takeStill(row.program, args, row.wait_ms); } catch { return { device: device.kind, sense, cannot: row.cannot }; }
     if (!existsSync(file)) return { device: device.kind, sense, cannot: row.cannot };
-    const [masked] = await commands.mask([file], [`${device.kind}:${sense}`]);
+    const [masked] = await commands.mask([file]);
     const [picture] = fitted([file], longEdge, commands, folder) ?? [];
     if (!picture) return { error: rules.words.too_large };
     return { looked_at: new Date().toISOString(), device: device.kind, sense, picture: { masked: masked.boxes.length, ...picture } };
