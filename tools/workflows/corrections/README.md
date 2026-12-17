@@ -723,3 +723,18 @@ entries for the layers of the piece's kept order (the same direct read as `edit#
 and a name the row does not hold. A format with no `layer_plan` reads no rows and both rules hold. Test:
 `test/edit-reads-the-formats-style-row.test.mjs`. Applied by
 `do-work/correct-checks-read-bindings.mjs --correction edit-reads-the-formats-style-row --database D --by ACTOR`.
+
+`edit-fix-continues-the-head.json` and `checks-programs-run-from-their-file.json` (Dec 17 2026, task t8k-workflow-cannot-be-skipped;
+the person, Dec 9 2026 about 1:45 PM CST: "it could skip the workflow which again shouldnt be structurally possible"): after failed
+checks, `edit#fix` of `workflow:make-one-piece-checks-fix-once` rebuilt the cut with tool:assemble-a-plan-into-a-cut and handed in
+rendered files (`cuts[].file`), `checks#regather` measured that file with a 23 KB copy of an older gather program that cannot measure
+a version, and `checks#reverdicts` wrote the verdicts under the version before the fix. Now `edit#fix` continues the piece's head with
+continue-cut.mjs `--phase make-a-version`, each operation citing a failed check, and hands in `cuts [{version, ref}]`, `made` and
+`prior` (no file property is left in its hand-in); `edit#fix#keep` keeps that version (keep_handed_version, the piece from
+`input.piece_id`, else the edit's made piece); the new `checks#reversion-preview` makes its preview; `checks#regather` runs the same
+gather program as `checks#gather`; `checks#reverdicts` writes under `edit#fix`'s made version. The gather and version-preview programs
+name the person's databases and folders, so they moved byte for byte out of the checks row into the person's own hooks lib
+(`gather_what_a_versions_checks_measure.py`, `make_a_versions_check_preview.py`, with their own test there), and each of the four steps
+runs its file's committed bytes through `committed_hooks.py`; the records name each program only by its first line and its end. Test:
+`test/edit-fix-continues-the-head.test.mjs`. Applied by `do-work/correct-checks-read-bindings.mjs --correction NAME --database D --by
+ACTOR`, checks-programs-run-from-their-file first.
