@@ -14738,6 +14738,16 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
+   "package": "keep-and-wake-ai-sessions-on-this-computer",
+   "paths": [
+    "harness/request-source-return-check.mjs",
+    "harness/retry-source-return-request.mjs",
+    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.json",
+    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs"
+   ],
+   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
+  },
+  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
@@ -14765,16 +14775,6 @@
     "blake3"
    ],
    "at": "/opt/conversations/read-data"
-  },
-  {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "harness/request-source-return-check.mjs",
-    "harness/retry-source-return-request.mjs",
-    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.json",
-    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   }
  ],
  "tool:count-real-rulings": [
@@ -21059,6 +21059,16 @@
    "at": "/opt/content-identity"
   },
   {
+   "package": "keep-and-wake-ai-sessions-on-this-computer",
+   "paths": [
+    "harness/request-source-return-check.mjs",
+    "harness/retry-source-return-request.mjs",
+    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.json",
+    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs"
+   ],
+   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
+  },
+  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
@@ -21089,16 +21099,6 @@
     "blake3"
    ],
    "at": "/opt/save-what-you-watch-and-read/read-data"
-  },
-  {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "harness/request-source-return-check.mjs",
-    "harness/retry-source-return-request.mjs",
-    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.json",
-    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   }
  ],
  "tool:find-on-the-screen": [
@@ -25920,6 +25920,16 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
+   "package": "keep-and-wake-ai-sessions-on-this-computer",
+   "paths": [
+    "harness/request-source-return-check.mjs",
+    "harness/retry-source-return-request.mjs",
+    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.json",
+    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs"
+   ],
+   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
+  },
+  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
@@ -25947,16 +25957,6 @@
     "blake3"
    ],
    "at": "/opt/conversations/read-data"
-  },
-  {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "harness/request-source-return-check.mjs",
-    "harness/retry-source-return-request.mjs",
-    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.json",
-    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   }
  ],
  "tool:import-markdown-as-editable-document": [
@@ -26169,6 +26169,16 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
+   "package": "keep-and-wake-ai-sessions-on-this-computer",
+   "paths": [
+    "harness/request-source-return-check.mjs",
+    "harness/retry-source-return-request.mjs",
+    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.json",
+    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs"
+   ],
+   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
+  },
+  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
@@ -26196,16 +26206,6 @@
     "blake3"
    ],
    "at": "/opt/conversations/read-data"
-  },
-  {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "harness/request-source-return-check.mjs",
-    "harness/retry-source-return-request.mjs",
-    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.json",
-    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   }
  ],
  "tool:insert-frame-holds-into-a-filmcraft-project-copy": [],
@@ -30252,6 +30252,16 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
+   "package": "keep-and-wake-ai-sessions-on-this-computer",
+   "paths": [
+    "harness/request-source-return-check.mjs",
+    "harness/retry-source-return-request.mjs",
+    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.json",
+    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs"
+   ],
+   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
+  },
+  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
@@ -30279,16 +30289,6 @@
     "blake3"
    ],
    "at": "/opt/conversations/read-data"
-  },
-  {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "harness/request-source-return-check.mjs",
-    "harness/retry-source-return-request.mjs",
-    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.json",
-    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   }
  ],
  "tool:keep-what-my-devices-report-about-themselves": [
@@ -33611,6 +33611,16 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
+   "package": "keep-and-wake-ai-sessions-on-this-computer",
+   "paths": [
+    "harness/request-source-return-check.mjs",
+    "harness/retry-source-return-request.mjs",
+    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.json",
+    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs"
+   ],
+   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
+  },
+  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
@@ -33638,16 +33648,6 @@
     "blake3"
    ],
    "at": "/opt/conversations/read-data"
-  },
-  {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "harness/request-source-return-check.mjs",
-    "harness/retry-source-return-request.mjs",
-    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.json",
-    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   }
  ],
  "tool:list-the-courses-a-learner-is-on": [
@@ -33794,6 +33794,16 @@
    "at": "/opt/content-identity"
   },
   {
+   "package": "keep-and-wake-ai-sessions-on-this-computer",
+   "paths": [
+    "harness/request-source-return-check.mjs",
+    "harness/retry-source-return-request.mjs",
+    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.json",
+    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs"
+   ],
+   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
+  },
+  {
    "packages": [
     "node_modules/@noble/hashes"
    ],
@@ -33816,16 +33826,6 @@
     "blake3"
    ],
    "at": "/opt/conversations/read-data"
-  },
-  {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "harness/request-source-return-check.mjs",
-    "harness/retry-source-return-request.mjs",
-    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.json",
-    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   }
  ],
  "tool:list-the-latest-items-of-a-feed": [
@@ -43065,6 +43065,16 @@
    "at": "/opt/content-identity"
   },
   {
+   "package": "keep-and-wake-ai-sessions-on-this-computer",
+   "paths": [
+    "harness/request-source-return-check.mjs",
+    "harness/retry-source-return-request.mjs",
+    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.json",
+    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs"
+   ],
+   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
+  },
+  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
@@ -43095,16 +43105,6 @@
     "blake3"
    ],
    "at": "/opt/save-what-you-watch-and-read/read-data"
-  },
-  {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "harness/request-source-return-check.mjs",
-    "harness/retry-source-return-request.mjs",
-    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.json",
-    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   }
  ],
  "tool:offer-changes-between-a-copied-tool-and-its-source": [
@@ -52289,6 +52289,16 @@
    "at": "/opt/content-identity"
   },
   {
+   "package": "keep-and-wake-ai-sessions-on-this-computer",
+   "paths": [
+    "harness/request-source-return-check.mjs",
+    "harness/retry-source-return-request.mjs",
+    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.json",
+    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs"
+   ],
+   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
+  },
+  {
    "packages": [
     "node_modules/@noble/hashes"
    ],
@@ -52311,16 +52321,6 @@
     "blake3"
    ],
    "at": "/opt/conversations/read-data"
-  },
-  {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "harness/request-source-return-check.mjs",
-    "harness/retry-source-return-request.mjs",
-    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.json",
-    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   }
  ],
  "tool:read-an-office-file": [],
@@ -54266,6 +54266,16 @@
    "at": "/opt/content-identity"
   },
   {
+   "package": "keep-and-wake-ai-sessions-on-this-computer",
+   "paths": [
+    "harness/request-source-return-check.mjs",
+    "harness/retry-source-return-request.mjs",
+    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.json",
+    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs"
+   ],
+   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
+  },
+  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
@@ -54296,16 +54306,6 @@
     "blake3"
    ],
    "at": "/opt/conversations/read-data"
-  },
-  {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "harness/request-source-return-check.mjs",
-    "harness/retry-source-return-request.mjs",
-    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.json",
-    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   }
  ],
  "tool:read-my-saved-x-posts": [
@@ -62686,6 +62686,16 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
+   "package": "keep-and-wake-ai-sessions-on-this-computer",
+   "paths": [
+    "harness/request-source-return-check.mjs",
+    "harness/retry-source-return-request.mjs",
+    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.json",
+    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs"
+   ],
+   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
+  },
+  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
@@ -62713,16 +62723,6 @@
     "blake3"
    ],
    "at": "/opt/conversations/read-data"
-  },
-  {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "harness/request-source-return-check.mjs",
-    "harness/retry-source-return-request.mjs",
-    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.json",
-    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   }
  ],
  "tool:resync-an-elestio-pipeline": [
@@ -70350,6 +70350,16 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
+   "package": "keep-and-wake-ai-sessions-on-this-computer",
+   "paths": [
+    "harness/request-source-return-check.mjs",
+    "harness/retry-source-return-request.mjs",
+    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.json",
+    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs"
+   ],
+   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
+  },
+  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
@@ -70377,16 +70387,6 @@
     "blake3"
    ],
    "at": "/opt/conversations/read-data"
-  },
-  {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "harness/request-source-return-check.mjs",
-    "harness/retry-source-return-request.mjs",
-    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.json",
-    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   }
  ],
  "tool:show-my-trading-center": [
@@ -74591,6 +74591,29 @@
    "at": "/opt/judge-words"
   },
   {
+   "package": "keep-and-wake-ai-sessions-on-this-computer",
+   "paths": [
+    "harness/account-call.mjs",
+    "harness/account-key.json",
+    "harness/account-key.mjs",
+    "harness/ai-auth.mjs",
+    "harness/answer-shape.mjs",
+    "harness/chosen-ai.mjs",
+    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.json",
+    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs",
+    "harness/take-open-work.json",
+    "harness/take-open-work.mjs",
+    "harness/tool-config-switches.mjs",
+    "harness/triage-open-work.mjs",
+    "harness/vault-value.mjs",
+    "harness/wake-handlers/take-open-work.mjs",
+    "harness/wake-sessions.json",
+    "src/inbound-words.json",
+    "src/own-work.mjs"
+   ],
+   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
+  },
+  {
    "package": "move-records-through-declared-states",
    "paths": [
     "do-work/move-records-through-declared-states.mjs"
@@ -74648,29 +74671,6 @@
     "node_modules/@noble/hashes"
    ],
    "at": "/opt/node_modules/@noble/hashes"
-  },
-  {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "harness/account-call.mjs",
-    "harness/account-key.json",
-    "harness/account-key.mjs",
-    "harness/ai-auth.mjs",
-    "harness/answer-shape.mjs",
-    "harness/chosen-ai.mjs",
-    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.json",
-    "harness/support-folder-of-keep-and-wake-ai-sessions/read-data/support-folder.mjs",
-    "harness/take-open-work.json",
-    "harness/take-open-work.mjs",
-    "harness/tool-config-switches.mjs",
-    "harness/triage-open-work.mjs",
-    "harness/vault-value.mjs",
-    "harness/wake-handlers/take-open-work.mjs",
-    "harness/wake-sessions.json",
-    "src/inbound-words.json",
-    "src/own-work.mjs"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   }
  ],
  "tool:take-me-there": [
