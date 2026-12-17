@@ -1,0 +1,11 @@
+{
+  "what_this_is": "How a take is recorded on a Mac: the take's length, how long to wait for the first sample, the check's wait, where the built reader is kept and which programs build it.",
+  "seconds": { "default": 3, "min": 0.5, "max": 20 },
+  "wait_seconds": { "default": 5, "min": 1, "max": 30 },
+  "check_wait_seconds": 3,
+  "start_allowance_seconds": 10,
+  "build_timeout_ms": 180000,
+  "cache_name": "read-silently-mouthed-words-from-headphone-motion",
+  "swiftc": "/usr/bin/swiftc",
+  "codesign": "/usr/bin/codesign"
+}

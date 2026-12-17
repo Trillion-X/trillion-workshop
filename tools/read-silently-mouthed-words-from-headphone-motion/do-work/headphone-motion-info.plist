@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>tools.read-silently-mouthed-words-from-headphone-motion.headphone-motion</string>
+	<key>CFBundleName</key>
+	<string>headphone-motion</string>
+	<key>NSMotionUsageDescription</key>
+	<string>Reads your headphones' head motion while you mouth words, so they can become text.</string>
+</dict>
+</plist>
