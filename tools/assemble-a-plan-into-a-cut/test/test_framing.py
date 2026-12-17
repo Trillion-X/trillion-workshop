@@ -264,6 +264,9 @@ class Framing(unittest.TestCase):
         self.assertNotIn('crop_rect', c)
         self.assertEqual(c['reframe'], {'aspect_w': 1080, 'aspect_h': 1920})
         self.assertEqual(c['framing']['upscaled']['identity'], '1f:made')
+        # the made clip is a new file: the span names the recording it shows and that recording's second, so every reader of the
+        # edit reads two windows of one recording as one recording (Dec 17 2026, a join of two windows read as two recordings)
+        self.assertEqual((c['framing']['recording'], c['framing']['source_in']), ('1f:hd', 10.0))
         self.assertEqual((ident['http://stream/1f:made'], sizes['http://stream/1f:made']), ('1f:made', (1080, 1920)))
         self.assertFalse((self.work / 'upscale-wanted.json').exists())
         self.assertTrue(any(f == framing.UPSCALED and i == '1f:hd' and '/' in part for f, i, part in self.parts))

@@ -193,12 +193,17 @@ def upscale_window(c, candidate, size, frame, rules, ident):
             'fps': fps, 'crop': crop, 'size': [w2, h2], 'samples': samples, 'look': c.get('grade') or ''}
 
 
-def placed_upscaled(c, candidate, value, frame):
-    """the clip read from its made upscaled clip (the window at the frame's size from second 0): no crop, a cover at the frame"""
+def placed_upscaled(c, candidate, value, frame, recording):
+    """the clip read from its made upscaled clip (the window at the frame's size from second 0): no crop, a cover at the frame.
+    The made clip is a new file, so the span names the recording it shows (framing.recording) and that recording's second it starts
+    at (framing.source_in): every reader of the edit (the render check's cut placement and one-recording checks) then reads two
+    windows of one recording as one recording. Why (Dec 17 2026): two upscaled windows of one recording, 23.023-25.323 s and
+    25.317-27.784 s, were read as "joins another recording" at their join, which showed one continuous swing."""
     out = {k: v for k, v in c.items() if k not in ('crop_rect', 'reframe')}
     out.update({'source': f"upscaled:{value['identity']}", 'in': 0.0, 'out': round(float(value['seconds']), 4),
                 'reframe': {'aspect_w': frame['width'], 'aspect_h': frame['height']}})
-    out['framing'] = {'layout': candidate['layout'], 'zoom': candidate.get('zoom'),
+    out['framing'] = {'layout': candidate['layout'], 'zoom': candidate.get('zoom'), 'recording': recording,
+                      **({'source_in': c['in']} if isinstance(c.get('in'), (int, float)) else {}),
                       'upscaled': {'identity': value['identity'], 'name': value.get('name'), 'from': [c.get('in'), c.get('out')]}}
     return out
 
@@ -581,7 +586,7 @@ def frame_clips(p, clips, ident, req, rules, work, probe=clip_geometry.picture_f
                 x = min(like['pan'], key=lambda tx: abs(tx[0] - t))[1]
                 like = {**like, 'window': [x, *like['window'][1:]], 'pan': None}
             if like and like.get('upscaled'):
-                held = placed_upscaled(c, like, like['upscaled'], frame)
+                held = placed_upscaled(c, like, like['upscaled'], frame, recording_of(c))
                 held['still'] = {**c['still'], 'at': round(float(c['still']['at']) - float(by_id[c['shot_match']['like']]['in']), 4)}
                 placed_of[c['id']] = {k: v for k, v in held.items() if k not in ('in', 'out')}
             else:
@@ -601,7 +606,7 @@ def frame_clips(p, clips, ident, req, rules, work, probe=clip_geometry.picture_f
                'candidates': [{k: x.get(k) for k in ('layout', 'fits', 'zoom', 'out_of_view_frames', 'window', 'why', 'pan', 'extent', 'detail', 'upscale')
                                if x.get(k) is not None} for x in candidates]}
         if chosen and chosen.get('upscaled'):
-            placed_of[c['id']] = placed_upscaled(c, chosen, chosen['upscaled'], frame)
+            placed_of[c['id']] = placed_upscaled(c, chosen, chosen['upscaled'], frame, recording_of(c))
             decisions.append({**row, 'layout': chosen['layout'], 'zoom': chosen.get('zoom'), 'upscaled': chosen['upscale'],
                               'why': f"the first layout in the rule's order with every measured frame in view at zoom {chosen.get('zoom')}, "
                                      f"drawn by the upscaler: {chosen['upscale']['why']}"})
