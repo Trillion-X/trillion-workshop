@@ -40,6 +40,11 @@
 #      every TMPDIR) and waits for it, so a second process starts loading only when the first has ended (the system lets go
 #      of the lock when its holder ends, however it ends). After every line the MLX buffer cache is cleared and limited to
 #      1 GiB, so what stays is the weights.
+#      Only a model whose engine row in read-data/speak.json says `holds_the_model_slot` takes the lock (a `say` request
+#      carries it; a request without it holds the slot): a small model kept loaded in a resident program, Kokoro 82M in the
+#      Freefall voice server, would otherwise hold the lock as long as that program runs and every other speech program
+#      would wait on it (Dec 17 2026 7:30-7:44 AM CST: the voice server's warm Kokoro program held it and a coaching
+#      run's Ming lines waited 12 minutes at 0% CPU).
 #
 # AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import fcntl
@@ -73,10 +78,11 @@ def hold_the_one_model_slot():
     HELD.append(handle)
 
 
-def model(name, strict=False):
+def model(name, strict=False, holds_slot=True):
     key = (name, strict)
     if key not in MODELS:
-        hold_the_one_model_slot()
+        if holds_slot:
+            hold_the_one_model_slot()
         if strict:
             from mlx_audio.tts import load
             MODELS[key] = load(name, strict=True)
@@ -205,7 +211,7 @@ def say(request):
         request = {**request, 'text': text}
     else:
         kwargs = {}
-    tts = model(request['model'], strict=bool(contract))
+    tts = model(request['model'], strict=bool(contract), holds_slot=request.get('holds_the_model_slot', True) is not False)
     if contract:
         if int(tts.sample_rate) != contract['sample_rate']:
             raise ValueError('model sample rate differs from its registered contract')
