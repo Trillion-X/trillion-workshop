@@ -12,6 +12,7 @@ import { PGlite } from '@electric-sql/pglite';
 import settings from '../do-work/command.json' with { type: 'json' };
 import { main, speakFor, stateOf } from '../do-work/command.mjs';
 import { taskRowRun } from '../test-fixtures/task-records.mjs';
+import { storeTables } from '../../plan-tasks-and-todo-lists/test/store-tables.mjs';
 
 speakFor({ cli: 'example', site_name: 'Example' });
 const KEY = `nm_${'ab'.repeat(32)}`;
@@ -48,6 +49,8 @@ test('--store names the database once; give, take, hand-on, the person\'s take a
     details jsonb, made_at timestamptz, changed_at timestamptz);
     create table users (id text primary key, name text, kind text, can jsonb, live jsonb, details jsonb);
     insert into users (id, name, kind, can) values ('person:someone', 'Someone', 'person', '["any"]');`);
+  // Every other table the task rules keep records in (task-moves.json rows_in_tables), made from the rules themselves.
+  await db.exec(storeTables());
   const door = await tableDoor(db);
   try {
     const folder = tempFolder(join(tmpdir(), 'example-cli-tables-'));

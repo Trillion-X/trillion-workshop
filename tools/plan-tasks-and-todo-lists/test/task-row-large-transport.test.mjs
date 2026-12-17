@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { PGlite } from '@electric-sql/pglite';
 import { recordsInTables } from '../run-a-task-move.mjs';
 import { takeATask } from '../task-moves.mjs';
+import { storeTables } from './store-tables.mjs';
 
 const ID = 'record:calendar-task:large-existing-original', WORKER = 'ai:existing-worker';
 const NOW = '2026-12-04T12:00:00.000Z', LIMIT = 1_114_112;
@@ -17,6 +18,8 @@ async function fixture(t) {
     create table users (id text primary key, name text, kind text, can jsonb, live jsonb, details jsonb, moved_from jsonb);
     create table task_changes (id bigint generated always as identity primary key, task_id text, at timestamptz,
       kind text, status text, title text, superseded_because text);`);
+  // Every other table the task rules keep records in (task-moves.json rows_in_tables), made from the rules themselves.
+  await db.exec(storeTables());
   let beforeWrite = null, loseReply = false, bounded = false;
   const statements = [];
   const sql = async (text, params) => {

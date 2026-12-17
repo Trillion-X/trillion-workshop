@@ -4,6 +4,7 @@ import {test} from 'node:test';
 import {PGlite} from '@electric-sql/pglite';
 import {makeHashCodeHexFromBytes as identityOf} from '../../content-identity/read-data/identity.mjs';
 import {correctedDefinition, correctedInputSchema, correction} from '../do-work/correct-checks-read-bindings.mjs';
+import { storeTables } from '../../plan-tasks-and-todo-lists/test/store-tables.mjs';
 
 const original = JSON.parse(fs.readFileSync(new URL('./fixtures/plan-keeper-before-bounded-input.json', import.meta.url), 'utf8'));
 const rule = correction('keep-plan-bytes-inside-the-workflow');
@@ -57,6 +58,8 @@ test('only the local return binding reads the entire rendered text', () => {
 async function seeded() {
   const db=new PGlite();
   await db.exec('create table things (id text primary key,kind text,title text,head text,facts jsonb); create table calendar_tasks (id text primary key,title text,status text,changed_at timestamptz,notes text,handover text,evidence text,blocked_by jsonb,waiting_on text,taken_by text,manual_order integer);');
+  // Every other table the task rules keep records in (task-moves.json rows_in_tables), made from the rules themselves.
+  await db.exec(storeTables());
   const plan='thing:fixture:plan:bounded';
   const head='1f:'+'1'.repeat(64);
   await db.query('insert into things values ($1,$2,$3,$4,$5)',[plan,'plan','Full plan héllo 🌍',head,{tasks:'fixture:task:*',file_name:'complete-plan.md'}]);
