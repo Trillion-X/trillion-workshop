@@ -702,3 +702,14 @@ and idea#parse#checks), so `changeAtPath` now grows a list by one value when the
 is given. Runs started on the earlier revision keep the definition.json they started with. Test:
 `test/content-steps-answer-the-creator-vocabulary.test.mjs`. Applied by
 `do-work/correct-checks-read-bindings.mjs --correction content-steps-answer-the-creator-vocabulary --database D --by ACTOR`.
+
+`checks-judge-crops-by-picture-detail.json` (Dec 17 2026, run 1797338226): `piece_required_checks` `no-upscaled-low-quality-sources`
+(Video) can name a format in `threshold.bar.detail_measure.measured_instead_for`; for that format a crop is judged by the measured
+detail on the person (`format_references` `reference.framing.detail`: floor, band_from, blockiness_max, brisque_max), not by the
+1.25x cap (the person, Dec 2 2026: "i meant zoom... not sure if pixel density is same"). The gather still handed clip-quality
+`max_scale` 1.25 and never asked for `picture_detail`, so a Dec 4 short failed 9 of 9 clips on the cap alone, and a ruling to widen
+every clip came from it. When that row names the visual format, `checks#gather` now drops `max_scale` from the clip-quality rule
+(`tool:check-clip-scale-and-bitrate` takes it as optional and keeps the bit-rate floor) and adds the check `picture-detail` (measure
+`picture_detail`) from the format's detail rule; a format row with no floor is named in `not_run`. Test:
+`test/checks-judge-crops-by-picture-detail.test.mjs`. Applied by
+`do-work/correct-checks-read-bindings.mjs --correction checks-judge-crops-by-picture-detail --database D --by ACTOR`.

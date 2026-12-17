@@ -13,3 +13,11 @@ under the floor; the floor is the 1080p number for a 1920 x 1080 source and grow
 fails, so a person looks. The answer names each failed clip and its numbers, and the part of the cut it fills as `start_s` and `end_s`
 (the geometry's `at` and `at + secs`, in the cut's own seconds) when the geometry says it; the checks' verdict writers keep those as the
 verdict's `evidence.spans`, which the review player draws on its scrub bar.
+
+`max_scale` is optional; `min_source_mbps_1080p` is required. A rule with no `max_scale` holds only the bit-rate floor and answers
+`max_scale: null`, and the answer's `worst_scale` still names the most enlarged clip. The caller leaves it out for a format whose row
+judges a crop by measured detail instead: `no-upscaled-low-quality-sources` (Video) `threshold.bar.detail_measure.measured_instead_for`
+names that format, and the measure runs `picture_detail` with the format's `reference.framing.detail` floor (the person, Dec 2
+2026: "i meant zoom... not sure if pixel density is same"). Known bad, Dec 17 2026: `workflow:make-one-piece-checks` always passed
+`max_scale` 1.25, so a short failed 9 of 9 clips on scale alone while the row named the detail measure for its format, and a
+ruling to widen every clip came from that cap.

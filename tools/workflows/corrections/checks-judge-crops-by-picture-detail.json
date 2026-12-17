@@ -1,0 +1,30 @@
+{
+  "recipe": "workflow:make-one-piece-checks",
+  "step": "checks#gather",
+  "why": "piece_required_checks no-upscaled-low-quality-sources (Video) can name a format in threshold.bar.detail_measure.measured_instead_for: for that format a crop is judged by the measured detail on the person against format_references reference.framing.detail (a floor set from native verticals; the person, Dec 2 2026: 'i meant zoom... not sure if pixel density is same'), not by max_value 1.25. The gather always handed clip-quality max_scale 1.25 and never asked for picture_detail, so a Dec 4 short (run 1797338226) failed 9 of 9 clips on the cap alone and a ruling to widen every clip came from it (question run 1797511939, 6:51 AM CST Dec 17 2026). When that row names the visual format, clip-quality now holds only the bit-rate floor and the measure runs a picture-detail check from the format's detail rule.",
+  "source_key": "checks_judge_crops_by_picture_detail",
+  "files_read": {
+    "prefix": "checks",
+    "cap_bytes": 170000000
+  },
+  "original_step_sha256": "6b8b3343ec3d5666cc55b4648a12b7ccaf8c0072a95d74333dd8986b291e7d51",
+  "replacements": [
+    {
+      "before": "clip_quality, clip_why = None, None\n",
+      "after": "clip_quality, clip_why, clip_detail_for = None, None, None\n"
+    },
+    {
+      "before": "            clip_quality = {'geometry': given['geometry'], 'rule': {'max_scale': scale, 'min_source_mbps_1080p': float(floor)}}\n",
+      "after": "            clip_quality = {'geometry': given['geometry'], 'rule': {'max_scale': scale, 'min_source_mbps_1080p': float(floor)}}\n            # the format whose crops this row judges by measured detail instead of the scale cap (threshold.bar.detail_measure)\n            clip_detail_for = (((t or {}).get('bar') or {}).get('detail_measure') or {}).get('measured_instead_for')\n"
+    },
+    {
+      "before": "visual = chosen or f\"format:{suffix}\"\n",
+      "after": "visual = chosen or f\"format:{suffix}\"\n# no-upscaled-low-quality-sources (Video): for the format its row names in threshold.bar.detail_measure.measured_instead_for, a\n# crop is judged by the measured detail on the person, never by the 1.25x scale cap (the person, Dec 2 2026: \"i meant zoom... not\n# sure if pixel density is same\"): clip-quality keeps only the source bit-rate floor, and the measure runs picture_detail with\n# the format's reference.framing.detail. Known bad (Dec 17 2026): a Dec 4 short failed 9 of 9 clips on the cap alone.\ndetail_check, detail_why = None, None\nif clip_quality is not None and clip_detail_for == visual:\n    clip_quality['rule'].pop('max_scale', None)\n    clip_quality['scale_judged_by'] = 'picture-detail'\n    try:\n        got = call(db, \"SELECT reference->'framing'->'detail' AS d FROM public.format_references WHERE format_id = $1\", [visual])\n        d = got[0]['d'] if got else None\n        d = json.loads(d) if isinstance(d, str) else d\n        if not isinstance(d, dict) or not isinstance(d.get('floor'), (int, float)):\n            detail_why = f'{db} format_references {visual} gives no reference.framing.detail.floor'\n        else:\n            detail_check = {'id': 'picture-detail', 'measure': 'picture_detail', 'at_most': 0,\n                            **{k: d[k] for k in ('floor', 'band_from', 'blockiness_max', 'brisque_max') if d.get(k) is not None},\n                            'why': f'no-upscaled-low-quality-sources for {visual}: format_references {visual} reference.framing.detail'}\n    except Exception as error:\n        detail_why = f'could not read {visual} reference.framing.detail in {db}: {str(error)[:200]}'\n"
+    },
+    {
+      "before": "checks = []\nfor c in settings['checks']:\n",
+      "after": "checks = []\nif detail_why:\n    not_run.append({'id': 'picture-detail', 'why': detail_why})\nfor c in settings['checks'] + ([detail_check] if detail_check else []):\n"
+    }
+  ],
+  "corrected_step_sha256": "478d3615b8639d941ae347b3ed9d444bc9bfff7fd255d02710e28a257768adec"
+}

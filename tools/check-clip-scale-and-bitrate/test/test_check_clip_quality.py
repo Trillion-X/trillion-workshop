@@ -62,6 +62,25 @@ class Check(unittest.TestCase):
         with self.assertRaises(ValueError):
             C.check({'clips': []}, {'max_scale': 1.25})
 
+    def test_with_no_cap_only_the_bitrate_floor_is_held(self):
+        # a format whose row judges a crop by measured detail (detail_measure.measured_instead_for): the Dec 4 inside-out short's
+        # 2.6667x clip of a 96.8 Mbps 4K source passes here, and the 3.9 Mbps 1080p clip still fails its floor
+        out = C.check({'clips': [clip('hook', scale=2.6667, mbps=96.776), clip('slow', scale=2.0, mbps=3.9, w=1920, h=1080)]},
+                      {'min_source_mbps_1080p': 4})
+        self.assertEqual([f['clip'] for f in out['failed']], ['slow'])
+        self.assertEqual(len(out['failed'][0]['reasons']), 1)
+        self.assertNotIn('enlarged', out['failed'][0]['reasons'][0])
+        self.assertEqual(out['worst_scale'], {'clip': 'hook', 'effective_scale': 2.6667})
+        self.assertIsNone(out['max_scale'])
+
+    def test_a_cap_that_is_not_a_number_is_refused(self):
+        for cap in (None, '1.25', True):
+            with self.assertRaises(ValueError):
+                C.check({'clips': []}, {'max_scale': cap, 'min_source_mbps_1080p': 4})
+
+    def test_the_cap_held_is_named(self):
+        self.assertEqual(C.check({'clips': [clip('00')]}, RULE)['max_scale'], 1.25)
+
 
 if __name__ == '__main__':
     unittest.main()
