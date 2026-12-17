@@ -262,8 +262,7 @@
             ],
             "right": "44/60",
             "finished_called_finished": "16/30",
-            "cut_called_finished": "2/30",
-            "chosen": true
+            "cut_called_finished": "2/30"
           },
           {
             "model": "livekit/turn-detector (words)",
@@ -282,6 +281,49 @@
             ],
             "cold_ms": 493.778,
             "right": "29/60 (chance)"
+          },
+          {
+            "model": "smart-turn v3.2 through Freefall audio/turn.py (numpy features), after 0 ms quiet",
+            "warm_ms": [
+              10.245,
+              11.161
+            ],
+            "cold_ms": 11.691,
+            "load_ms": 161.2,
+            "right": "45/60",
+            "cut_called_finished": "2/30"
+          },
+          {
+            "model": "the policy: asked at 0, 20, 50, 100, 200 ms of quiet, finished above 0.5, else the 800 ms hangover",
+            "ask_ms": [
+              10.081,
+              11.464
+            ],
+            "finished_line_ended_ms": [
+              10.975,
+              800
+            ],
+            "finished_left_to_hangover": "6/30",
+            "cut_ended_early": "7/30",
+            "chosen": true
+          },
+          {
+            "model": "the same policy, finished above 0.7",
+            "finished_line_ended_ms": [
+              29.913,
+              800
+            ],
+            "finished_left_to_hangover": "7/30",
+            "cut_ended_early": "6/30"
+          },
+          {
+            "model": "the same policy, finished above 0.85",
+            "finished_line_ended_ms": [
+              110.386,
+              800
+            ],
+            "finished_left_to_hangover": "14/30",
+            "cut_ended_early": "4/30"
           }
         ],
         "hearing": [
@@ -356,7 +398,8 @@
             "device_latency_ms": 13.0,
             "chosen": true
           }
-        ]
+        ],
+        "turn_note": "ms pairs are p50 and p95. The voice is Kokoro reading his words, not his own voice; re-measure on his recorded lines once each spoken line keeps its audio identity (plan T1)."
       }
     },
     "turn": {
