@@ -523,7 +523,7 @@ class PictureDecisions:
     def __init__(self, detections, agreed=True, altered_embedding=(1., 0.)):
         tree = ast.parse(SOURCE.read_text())
         nodes = [node for node in tree.body if isinstance(node, ast.FunctionDef)
-                 and node.name in ('blur', 'main_picture')]
+                 and node.name in ('blur', 'blur_one_picture', 'main_picture')]
         self.namespace = {'np': np, 'Image': Image, 'ImageFilter': ImageFilter,
                           'os': os, 'json': json, 'sys': sys}
         exec(compile(ast.Module(nodes, []), str(SOURCE), 'exec'), self.namespace)

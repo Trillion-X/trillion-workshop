@@ -32,6 +32,10 @@ Reads the tool's input as one JSON object on stdin:
 Writes the copy to OUT (the tool's output) unless `out` says otherwise.
 Prints one JSON line, { result: { frames, seconds, width, height, faces, blurred, kept,
 agreed_faces, pictures_without_a_face, agreed_voices, silenced, silenced_seconds, video_bytes } }, which the tool keeps as its result.
+
+--picture: one still picture in (`picture` in place of `video`), the same picture out (main_picture).
+--frames: live frames, one picture input per line of stdin and one answer per line of stdout, with the models loaded once
+(main_frames); a frame that fails answers { error } alone and is never passed on unblurred.
 """
 import importlib.util
 import json
@@ -40,6 +44,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 from fractions import Fraction
 from pathlib import Path
 
@@ -856,17 +861,9 @@ def agreed_prints(faces, paths):
     return (np.array(agreed) if agreed else np.zeros((0, 128))), without
 
 
-def main_picture():
-    """A still picture in, the same picture out: every face not agreed is blurred, and the whole picture is blurred when
-    find-who saw an unknown person in it (a still's one span covers 0 to 0). Reads the same input as the video run, with
-    picture in place of video, and prints the result the picture row declares."""
-    asked = json.load(sys.stdin)
-    models = {**MODELS, **(asked.get('models') or {})}
-    out = asked.get('out') or PICTURE_OUT
-    os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
-    faces = Faces(models['detector'], models['recognizer'])
-    match = float(asked.get('match') or 0.363)
-    agreed, without = agreed_prints(faces, asked.get('agreed') or [])
+def blur_one_picture(faces, agreed, without, match, asked, out):
+    """One picture in, one picture out: every face not agreed is blurred, and the whole picture is blurred when find-who saw
+    an unknown person in it (a still's one span covers 0 to 0). Answers the result the picture row declares."""
     original = np.asarray(Image.open(asked['picture']).convert('RGB'))
     picture = original.copy()  # Earlier masks must never change another face's recognition input.
     height, width = picture.shape[:2]
@@ -881,14 +878,50 @@ def main_picture():
     unknown = bool(asked.get('unknown_spans'))
     if unknown:
         blur(picture, [0, 0, width, height])
+    os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     Image.fromarray(picture).save(out, quality=95)
-    print(json.dumps({'result': {
+    return {
         'width': width, 'height': height, 'faces': len(found), 'blurred': blurred, 'kept': kept,
         'agreed_faces': int(len(agreed)), 'pictures_without_a_face': without,
         'blurred_spans': [[0, 0]] if (blurred or unknown) else [], 'unknown_spans': [[0, 0]] if unknown else [],
         'picture_bytes': os.path.getsize(out),
-    }}))
+    }
+
+
+def main_picture():
+    """A still picture in, the same picture out. Reads the same input as the video run, with picture in place of video, and
+    prints the result the picture row declares."""
+    asked = json.load(sys.stdin)
+    models = {**MODELS, **(asked.get('models') or {})}
+    faces = Faces(models['detector'], models['recognizer'])
+    agreed, without = agreed_prints(faces, asked.get('agreed') or [])
+    print(json.dumps({'result': blur_one_picture(faces, agreed, without, float(asked.get('match') or 0.363), asked, asked.get('out') or PICTURE_OUT)}))
+
+
+def main_frames():
+    """Live frames, one at a time, with YuNet and SFace loaded once: each line of standard input is one picture's input (the
+    picture row's input: picture, out, agreed, match, unknown_spans, and models on the first line only), and each answer is
+    one line, { result } as the picture row declares plus ms, or { error } for that frame alone, which the caller turns
+    into no frame. The agreed pictures' prints are made once for each set of agreed pictures, not once per frame."""
+    faces = prints = None
+    for line in sys.stdin:
+        if not line.strip():
+            continue
+        try:
+            asked = json.loads(line)
+            started = time.perf_counter()
+            if faces is None:
+                models = {**MODELS, **(asked.get('models') or {})}
+                faces = Faces(models['detector'], models['recognizer'])
+            agreed_paths = tuple(asked.get('agreed') or [])
+            if prints is None or prints[0] != agreed_paths:
+                prints = (agreed_paths, *agreed_prints(faces, list(agreed_paths)))
+            result = blur_one_picture(faces, prints[1], prints[2], float(asked.get('match') or 0.363), asked, asked['out'])
+            answer = {'result': {**result, 'ms': round((time.perf_counter() - started) * 1000, 1)}}
+        except Exception as error:  # one frame's failure is that frame's answer; the frame is never passed on unblurred
+            answer = {'error': f'{type(error).__name__}: {error}'}
+        print(json.dumps(answer), flush=True)
 
 
 if __name__ == '__main__':
-    main_picture() if '--picture' in sys.argv else main()
+    main_frames() if '--frames' in sys.argv else main_picture() if '--picture' in sys.argv else main()
