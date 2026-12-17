@@ -26,7 +26,7 @@ test('work handed to nobody is claimed oldest first, one per pass while the comp
   const { start, ready, left } = plan({ ...base, open: [job('h3'), job('h1'), job('h2')] });
   assert.deepEqual(ready.map(item => item.handoff_id), ['h1', 'h2', 'h3']);
   assert.deepEqual(start, ready.slice(0, 1), 'one run starts per pass');
-  assert.equal(left['one run starts per pass'], 2);
+  assert.equal(left['no run is measured on this computer yet, so one starts and the next pass measures it'], 2);
   const [first] = start;
   assert.equal(first.mode, 'claim');
   assert.equal(first.agent_id, 'take-open-work-mac');
@@ -133,7 +133,7 @@ test('never twice: a job started here, one handed to a named agent, one held by 
   const started = new Map([['h1', { handoff_id: 'h1', mode: 'claim', ended_at: NOW }]]);
   const { ready, left } = plan({ ...base, settings: { ...settings, headroom: OPEN }, started, open });
   assert.deepEqual(ready.map(item => item.handoff_id), ['h5', 'h7']);
-  assert.deepEqual(left, { 'one run starts per pass': 1, 'already started here': 1, 'handed to a named agent': 1, 'being worked on': 1, 'something is in the way': 1, 'waits for other work': 1 });
+  assert.deepEqual(left, { 'no run is measured on this computer yet, so one starts and the next pass measures it': 1, 'already started here': 1, 'handed to a named agent': 1, 'being worked on': 1, 'something is in the way': 1, 'waits for other work': 1 });
 });
 
 test('with no shape in tasks.take_unassigned_when (as shipped), this worker takes only the tasks that name its own agent id; the shape {} takes every task naming nobody', () => {
@@ -210,7 +210,7 @@ test('a step addressed to the actor that started its run is taken by the compute
   ];
   const { ready, left } = plan({ ...base, agent_id: me, open, settings: here });
   assert.deepEqual(ready.map(item => item.handoff_id), ['s1', 's2', 's3']);
-  assert.deepEqual(left, { 'one run starts per pass': 2, 'handed to a named agent': 3, 'handed to nobody': 1 });
+  assert.deepEqual(left, { 'no run is measured on this computer yet, so one starts and the next pass measures it': 2, 'handed to a named agent': 3, 'handed to nobody': 1 });
   assert.deepEqual(ready.map(item => [item.mode, item.acting_for]), [['claim', 'ai:claude-code-0a95cb9afc5c-on-macbook-pro-4'], ['claim', 'ai:terminal-on-macbook-pro-4'], ['claim', 'person-account']]);
   assert.equal(plan({ ...base, agent_id: me, open: [addressed('s8', me)], settings: here }).start[0].acting_for, undefined, 'a task naming this worker is taken as itself');
   // Acting for nobody (as shipped), the same steps are all left.
@@ -253,7 +253,7 @@ test('a step addressed to a chat is taken for it only once that chat has stalled
   assert.deepEqual([...live].sort(), ['ai:claude-code-0a95cb9afc5c-on-mac', 'ai:lane-uploads-on-mac', 'ai:opencode-1234567890ab-on-mac']);
   const { ready, left } = plan({ ...base, agent_id: 'ai:take-open-work-mac', open, settings: here, liveChats: live });
   assert.deepEqual(ready.map(item => [item.handoff_id, item.acting_for]), [['stalled', 'ai:claude-code-26d266e884cf-on-mac'], ['gone', 'ai:claude-code-c85e9335c962-on-mac']]);
-  assert.deepEqual(left, { 'its chat is still live': 3, 'one run starts per pass': 1 });
+  assert.deepEqual(left, { 'its chat is still live': 3, 'no run is measured on this computer yet, so one starts and the next pass measures it': 1 });
   // Once the live chat stops writing for chat_idle_minutes, its step is taken.
   chatFile('0a95cb9afc5c', here.chat_idle_minutes + 1);
   assert.equal(liveActorChats(here, new Set(['ai:claude-code-0a95cb9afc5c-on-mac']), nowMs).size, 0);

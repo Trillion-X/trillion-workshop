@@ -70,6 +70,7 @@ import { consumerProgress, moveFor, requestedOutcome, seeWhoCanTakeWork, taskHas
 import { answerIssue, uncheckable, UnsupportedSchema } from './answer-shape.mjs';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { acquireAiAuth, loginsOf, restingLogins } from './ai-auth.mjs';
+import { keptReader, sqlReader } from '../../run-sql-in-my-database/do-work/sql-reader.mjs';
 
 const fill = (template, values) => String(template ?? '').replace(/\{(\w+)\}/g, (whole, name) => (Object.hasOwn(values, name) ? String(values[name]) : whole));
 // The value at a dotted path of a task ('told_as.source', 'asks.submit'), or undefined.
@@ -250,6 +251,39 @@ export const unaskedStep = (item, settings) => Boolean(item?.task) && typeof set
 
 /** The computer's headroom now: the load average of the last minute per core and the free memory in bytes. */
 export const measureHeadroom = () => ({ load_per_core: loadavg()[0] / availableParallelism(), free_memory_bytes: freemem() });
+
+/** What one run of this taker costs the computer, measured now: the mean resident memory (bytes) and CPU (as load per core)
+ * of the process trees of the runs going now (`pids`, each with every descendant), from one `ps` table. Null when none of
+ * them is running, so nothing is guessed. */
+export function measureFootprint(pids, { table = () => execFileSync('ps', ['-axo', 'pid=,ppid=,rss=,%cpu='], { encoding: 'utf8' }), cores = availableParallelism() } = {}) {
+  const wanted = [...new Set(pids.filter(pid => Number.isInteger(pid) && pid > 0))];
+  if (!wanted.length) return null;
+  const rows = table().split('\n').map(line => line.trim().split(/\s+/).map(Number)).filter(row => row.length === 4 && row.every(Number.isFinite));
+  const children = new Map();
+  for (const [pid, ppid] of rows) children.set(ppid, [...(children.get(ppid) ?? []), pid]);
+  const of = new Map(rows.map(([pid, , rss, cpu]) => [pid, { rss, cpu }]));
+  const trees = wanted.filter(pid => of.has(pid)).map(root => {
+    let memory = 0, cpu = 0;
+    for (const seen = new Set(), stack = [root]; stack.length;) {
+      const pid = stack.pop();
+      if (seen.has(pid)) continue;
+      seen.add(pid);
+      memory += (of.get(pid)?.rss ?? 0) * 1024; cpu += of.get(pid)?.cpu ?? 0;
+      stack.push(...(children.get(pid) ?? []));
+    }
+    return { memory, cpu };
+  });
+  if (!trees.length) return null;
+  return { memory_bytes: trees.reduce((sum, tree) => sum + tree.memory, 0) / trees.length,
+    load_per_core: trees.reduce((sum, tree) => sum + tree.cpu, 0) / trees.length / 100 / cores, runs: trees.length };
+}
+
+/** Whether one more run fits the measured headroom: the load it adds stays below most_load_per_core and the free memory it
+ * leaves stays at or above least_free_memory_bytes and never below zero. Pure. */
+export function oneMoreFits(left, footprint, limits) {
+  return left.load_per_core + footprint.load_per_core < limits.most_load_per_core
+    && left.free_memory_bytes - footprint.memory_bytes >= Math.max(limits.least_free_memory_bytes, 0);
+}
 
 /** Whether measured headroom (measureHeadroom) is within settings.headroom: below most_load_per_core, at least least_free_memory_bytes. Pure. */
 export function hasHeadroom(measured, limits) {
@@ -692,16 +726,19 @@ export async function finishTurn(call, settings, { job, read, out, outPath, logP
  *   settings: take-open-work.json
  *   started:  Map handoff_id → local record ({ mode, source_id, ended_at })
  *   headroom: the computer's headroom measured now (measureHeadroom)
+ *   footprint: what one run costs, measured (measureFootprint: { memory_bytes, load_per_core }), or null when none was
+ *             ever measured on this computer
  *   chats:    Map source_id → { cwd, idle, bytes } for chat sessions found on this computer
  *   agent_id: this computer's agent id;  computer: its name;  now: ISO time
  *   runnable(row): whether a settings row's program is installed where Trillion looks (default: every row is)
- * → { ready: every job that could start, in taking order; start: the first of them while the computer has headroom
+ * → { ready: every job that could start, in taking order; start: those of them, in that order, that the measured headroom
+ *     holds, each counted at the measured footprint (oneMoreFits), and that max_concurrent allows
  *     ([{ handoff_id, mode, agent_id, command, cwd, prompt, source_id? }]); left: { reason: count } }
  */
 // The workflow a task is a step of: the one its told_as names, else the task's own workflow field. Null for other work.
 const workflowOf = item => item?.told_as?.payload?.workflow ?? item?.workflow ?? null;
 /** Whether the giver of this task waits on it now: its giver_waits_until (kept by the tasks owner from a give with --wait)
- * is still ahead of `now` (ISO). Such a task is taken on its own lane (tasks.giver_waits, DATA). Pure. */
+ * is still ahead of `now` (ISO). Such a task is taken on its own lane (plan). Pure. */
 export const giverWaits = (item, now) => typeof item?.giver_waits_until === 'string' && Date.parse(item.giver_waits_until) > Date.parse(now);
 /** The taking order with the settings' workflow order (tasks.workflow_order.first, DATA, first listed first): a task whose
  * giver waits on it now comes first (giverWaits), then the person's own words, then the steps of the listed workflows in
@@ -718,7 +755,7 @@ export function takingOrderOf(settings, now = new Date().toISOString()) {
  * chat. Dec 14 2026: 2,244 open steps were chats' own workflow:do-a-job-no-workflow-fits-yet jobs. Pure. */
 export const onlyItsOwnChat = (item, settings) => (settings.tasks?.workflow_order?.only_its_own_chat ?? []).includes(workflowOf(item));
 
-export function plan({ open, agents, settings, started, headroom, chats, agent_id, computer, now, triaged = null, runnable = () => true, liveChats = new Set() }) {
+export function plan({ open, agents, settings, started, headroom, footprint = null, chats, agent_id, computer, now, triaged = null, runnable = () => true, liveChats = new Set() }) {
   // What the person said themselves (a share from their phone, their own message: priority at or above
   // src/inbound-words.json from_person) goes first (takingOrder).
   const own = isOwnWork;
@@ -726,11 +763,9 @@ export function plan({ open, agents, settings, started, headroom, chats, agent_i
   const cap = settings.max_concurrent ?? Infinity;
   if (cap !== Infinity && (!Number.isInteger(cap) || cap < 0)) throw new Error('max_concurrent must be a nonnegative integer.');
   // Started receipts outlive the helper. Recovery has already marked dead workers ended, so a still-open receipt
-  // reserves its slot even after this coordinator restarts. One start per pass alone is not a concurrency cap.
-  // A run started for a waiting giver (giver_waits) is on its own lane and holds no batch slot.
+  // reserves its slot even after this coordinator restarts.
+  // A run started for a waiting giver (giver_waits) is on its own lane and holds no max_concurrent slot.
   const running = [...started.values()].filter(record => !record.ended_at && !record.giver_waits).length;
-  const room = hasRoom && running < cap ? 1 : 0;
-  const waitedRoom = hasRoom ? settings.tasks?.giver_waits?.most_per_pass ?? 0 : 0;
   const sourceOwners = new Map(agents.filter(card => card.takes_work && card.source_id).map(card => [card.source_id, card.agent_id]));
   const busyChats = new Set([...started.values()].filter(record => (record.mode === 'chat' || record.mode === 'turn') && record.source_id && !record.ended_at).map(record => record.source_id));
   // The AI that takes unnamed work now: the first chosen AI whose program is installed (null when none is).
@@ -858,13 +893,27 @@ export function plan({ open, agents, settings, started, headroom, chats, agent_i
     if (job.mode === 'chat') busyChats.add(source_id);
     if (job.mode === 'turn' && !job.fresh) busyChats.add(job.source_id);
   }
-  // Two lanes: the tasks a giver waits on now start together (up to tasks.giver_waits.most_per_pass), beside the one batch run.
-  const waited = ready.filter(job => job.giver_waits);
-  const batch = ready.filter(job => !job.giver_waits);
-  waited.slice(waitedRoom).forEach(() => leave(!hasRoom ? 'the computer has no headroom now' : 'more waited-on tasks than one pass starts'));
-  batch.slice(room).forEach(() => leave(room ? 'one run starts per pass'
-    : !hasRoom ? 'the computer has no headroom now' : 'this computer is already running its allowed tasks'));
-  return { start: [...waited.slice(0, waitedRoom), ...batch.slice(0, room)], ready, left };
+  // What starts: the ready jobs in taking order, each while the measured headroom holds one more run at the measured
+  // footprint (oneMoreFits: load below its limit, free memory never below least_free_memory_bytes nor below zero), every
+  // run started here counted against what is left. No number caps it. A computer that never measured a run starts one, so
+  // the next pass measures it. A task a giver waits on now (giverWaits, first in the taking order) needs no max_concurrent
+  // place; other work stops at max_concurrent. workflow_order and everything else keep their order. Why (Dec 17 2026, the
+  // coordinator): a spoken turn waited To do behind 428 say-each-rule steps while one run started per pass at a load of
+  // 0.3 to 0.6 per core of 4.5; 428 runs at about 400 MB each would need 190 GB of a 128 GB Mac, so each start counts.
+  const start = [];
+  const remaining = { ...headroom };
+  let batchRunning = running;
+  for (const job of ready) {
+    const why = !hasRoom ? 'the computer has no headroom now'
+      : !job.giver_waits && batchRunning >= cap ? 'this computer is already running its allowed tasks'
+      : footprint ? (oneMoreFits(remaining, footprint, settings.headroom) ? null : 'the computer has no headroom for one more run now')
+      : start.length ? 'no run is measured on this computer yet, so one starts and the next pass measures it' : null;
+    if (why) { leave(why); continue; }
+    start.push(job);
+    if (!job.giver_waits) batchRunning += 1;
+    if (footprint) { remaining.free_memory_bytes -= footprint.memory_bytes; remaining.load_per_core += footprint.load_per_core; }
+  }
+  return { start, ready, left };
 }
 
 /** What the triage step sorted here: Map handoff_id → { outcome, then, reason } (harness/triage-open-work.mjs writes it). */
@@ -1279,7 +1328,17 @@ export async function recoverOwnedRuns({ settings, call, log = () => {}, now = (
         release_pending: Boolean(taken.handoff), ...(taken.handoff ? { taken_at: taken.handoff.taken_at } : {}) });
       const released = !taken.handoff || await releaseHeld(call, settings, recovered);
       records.update(record.handoff_id, { claim_pending: false, ended_at: nowIso, release_pending: !released, ...(released ? { released_at: nowIso } : {}) });
-    } catch (error) { log({ did: 'claim recovery pending', handoff_id: record.handoff_id, error: String(error?.message ?? error) }); }
+    } catch (error) {
+      // A take the task's own rule refuses (the task is settled, or no longer held) claimed nothing, as a first take refused so
+      // is settled (runPass): the receipt ends with that refusal instead of asking again on every pass. Why (Dec 17 2026): one
+      // receipt of a Not needed step logged 'claim recovery pending' 751 times, about every 80 s, for days.
+      if (error?.refused === true) {
+        records.update(record.handoff_id, { claim_pending: false, ended_at: nowIso, refused: String(error.message) });
+        log({ did: 'claim recovery settled: the task refuses the take', handoff_id: record.handoff_id, error: String(error.message) });
+        continue;
+      }
+      log({ did: 'claim recovery pending', handoff_id: record.handoff_id, error: String(error?.message ?? error) });
+    }
   }
   // Recover orphaned claims before listing the backlog: a large account may fail
   // that read while these dead runs still occupy every available slot.
@@ -1364,7 +1423,7 @@ export function spawnAfterReceipt(program, args, options, keep) {
   return child;
 }
 
-export async function runPass({ settings, call, computer, log = () => {}, now = () => new Date(), spawnRun = spawnAfterReceipt, knownAgents = null, onlyHandoffId = null, alreadyPublished = false, listed = null, locate = resolveProgram, checkConnection = preflightTrillion, measure = measureHeadroom }) {
+export async function runPass({ settings, call, computer, log = () => {}, now = () => new Date(), spawnRun = spawnAfterReceipt, knownAgents = null, onlyHandoffId = null, alreadyPublished = false, listed = null, locate = resolveProgram, checkConnection = preflightTrillion, measure = measureHeadroom, measureRun = measureFootprint }) {
   const folder = home(settings.state_folder);
   const records = startedRecords(folder);
   const ai = chosenAi(settings);
@@ -1468,6 +1527,11 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
   }
   const current = records.all();
   const headroom = measure();
+  // What one run costs, measured from the runs going now; the last measure is kept for a pass with none going.
+  const footprintFile = join(folder, 'footprint.json');
+  const measuredRun = measureRun([...current.values()].filter(record => !record.ended_at).map(record => record.pid));
+  if (measuredRun) { mkdirSync(folder, { recursive: true }); writeFileSync(footprintFile, JSON.stringify({ ...measuredRun, at: nowIso })); }
+  const footprint = measuredRun ?? (() => { try { return JSON.parse(readFileSync(footprintFile, 'utf8')); } catch { return null; } })();
   const chats = findChats(settings, new Set(selected.map(item => turnOf(settings, item) ?? item.input?.arrived?.source_id).filter(Boolean)), now().getTime());
   // What the triage step (harness/triage-open-work.mjs) sorted, when this computer sorts work before running it.
   const triaged = settings.triage && !call.tasks ? readTriaged(folder) : null;
@@ -1491,8 +1555,8 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
   }
   if (programChanged) await republish();
   const liveChats = liveActorChats(settings, new Set(selected.flatMap(item => [...(item.assignees ?? []), ...(item.taken_by ? [item.taken_by] : [])])), now().getTime());
-  const planned = plan({ open: selected, agents, settings, started: new Map([...current].filter(([id]) => !attempts.has(id))), headroom, chats, agent_id, computer, now: nowIso, triaged, runnable, liveChats });
-  log({ did: 'planned', open: selected.length, headroom, starting: planned.start.map(job => job.handoff_id), left: planned.left });
+  const planned = plan({ open: selected, agents, settings, started: new Map([...current].filter(([id]) => !attempts.has(id))), headroom, footprint, chats, agent_id, computer, now: nowIso, triaged, runnable, liveChats });
+  log({ did: 'planned', open: selected.length, headroom, footprint, starting: planned.start.map(job => job.handoff_id), left: planned.left });
   // A workflow step with no asks is left for its workflow's owner, and said once: its mark in the state folder's unasked/.
   for (const item of selected.filter(row => unaskedStep(row, settings))) {
     if (markOnce(join(folder, 'unasked'), item.handoff_id)) log({ did: 'left a workflow step with no asks for its owner', handoff_id: item.handoff_id, title: item.title ?? null });
@@ -1897,14 +1961,80 @@ export function readSettings() {
   const rows = Object.entries(readOwnConfig(join(home(settings.state_folder), 'resting.json')));
   const resting = Object.fromEntries(rows.map(([id, row]) => [id, typeof row === 'string' ? row : row?.until]));
   const resting_because = Object.fromEntries(rows.filter(([, row]) => row?.because).map(([id, row]) => [id, row.because]));
-  return { ...settings, tasks_store: computerSettings().tasks_store ?? null, use_ai: chosenAiOnThisComputer(), ai_order: aiOrder(), ...restsByLogin(settings.ai_auth, resting, resting_because), trouble: kept('trouble.json') };
+  return { ...settings, tasks_store: computerSettings().tasks_store ?? null, local_sql_reader: sqlReader(), use_ai: chosenAiOnThisComputer(), ai_order: aiOrder(), ...restsByLogin(settings.ai_auth, resting, resting_because), trouble: kept('trouble.json') };
 }
 
 // The worker keeps scheduling/attempt receipts only. The shared task owner (tools/plan-tasks-and-todo-lists) remains the
 // only queue and the only authority for claims and transitions: each tool runs over the records it names, and the writes
 // it answers are kept by run-a-task-move.mjs, each conditioned on the value it was read at. This transport adapter leaves
 // legacy direct callers unchanged.
-export function taskCaller(call, settings, { now = () => new Date(), computer = computerName() } = {}) {
+// The task store's SQL is run on this computer when it names its own SQL reader (tools/run-sql-in-my-database sql-reader.mjs
+// local_reader, this computer's run-sql settings): one reader process kept for the helper's life, opened once, its answers
+// those of the engine's run of tool:run-sql-in-my-database. A computer that names none keeps the engine road. Why (Dec 17
+// 2026): every statement of this taker went door -> engine -> SQL tool, about 10.8 s a page of open work whose statement
+// ran in 0.49 s, so a pass read its 543 open tasks in 107.6 s and each start waited about 10 s for its claim write.
+// The reader is the computer's setting, read into settings.local_sql_reader by readSettings, never chosen by a caller.
+const keptSqlReaders = new Map();
+const localSqlReader = argv => {
+  if (!Array.isArray(argv) || !argv.length) return null;
+  const key = JSON.stringify(argv);
+  if (!keptSqlReaders.has(key)) keptSqlReaders.set(key, keptReader(argv));
+  return keptSqlReaders.get(key);
+};
+/** What the helper keeps of its open-work reads, one per store and worker, for its life (taskCaller is made again each pass). */
+const openRead = new Map();
+/**
+ * The kept open tasks of one store and worker (`key`), for the selection `selection` (what the worker may take, as JSON); a new
+ * selection starts over. Each complete read adds its cursor, the newest changed_at it saw (never older than the one before);
+ * since() is the cursor of the read before the last once two reads are complete, else null (read every open page).
+ *   fill(records, { first })  a page of a full read (first: its first page, which starts the read over)
+ *   finish()                  the full read is complete
+ *   apply(changed, openStates, every) the rows changed since since() that this worker may take: an open one is kept as it is
+ *                             now, any other is dropped; so is every kept one among `every` (each row changed since, of
+ *                             any kind) that is not among them
+ *   rows()                    the kept open tasks
+ *   forget(id)                a task the store no longer holds
+ * Pure apart from `map`.
+ */
+export function keptOpenRead(map, key, selection) {
+  let kept = map.get(key);
+  if (!kept || kept.selection !== selection) {
+    const tasks = new Map();
+    const cursors = [];
+    let reading = null;
+    const newest = rows => rows.reduce((at, row) => (typeof row.changed_at === 'string' && (at === null || Date.parse(row.changed_at) > Date.parse(at)) ? row.changed_at : at), null);
+    const close = seen => { const last = cursors.at(-1) ?? null; const at = newest([...(seen ?? []), ...(last ? [{ changed_at: last }] : [])]); cursors.push(at ?? last); };
+    kept = {
+      selection,
+      since: () => (cursors.length >= 2 && cursors.at(-2) !== null ? cursors.at(-2) : null),
+      fill(records, { first }) { if (first || !reading) reading = new Map(); for (const row of records) reading.set(row.id, row); },
+      finish() { if (!reading) return; tasks.clear(); for (const [id, row] of reading) tasks.set(id, row); close([...reading.values()]); reading = null; },
+      apply(changed, openStates, every = changed) {
+        const fits = new Set(changed.map(row => row.id));
+        for (const row of every) if (!fits.has(row.id)) tasks.delete(row.id);
+        for (const row of changed) { if (openStates.includes(row.value?.status)) tasks.set(row.id, row); else tasks.delete(row.id); }
+        close([...changed, ...every]);
+      },
+      rows: () => [...tasks.values()],
+      forget(id) { tasks.delete(id); reading?.delete(id); },
+    };
+    map.set(key, kept);
+  }
+  return kept;
+}
+
+/** (sql, params) -> rows for the task store through this computer's own SQL reader (`ask`), or null when it has none. */
+export function sqlHere(store, ask) {
+  if (!ask) return null;
+  return async (sql, params) => {
+    const answer = await ask({ credential_name: store.credential_name, sql, params });
+    if (answer?.exit_code !== 0) throw new Error(`tool:run-sql-in-my-database on this computer failed: ${String(answer?.error ?? 'no answer').slice(0, 300)}`);
+    if (!Array.isArray(answer.result?.rows)) throw new Error('tool:run-sql-in-my-database on this computer answered no rows.');
+    return answer.result.rows;
+  };
+}
+
+export function taskCaller(call, settings, { now = () => new Date(), computer = computerName(), localSql = localSqlReader(settings.local_sql_reader) } = {}) {
   const rules = settings.tasks;
   if (!rules) return call;
   if (typeof call.resource !== 'function') throw new Error('The task worker needs the addressed resource transport.');
@@ -1913,7 +2043,8 @@ export function taskCaller(call, settings, { now = () => new Date(), computer = 
   // Where the tasks are kept: this computer's settings name the held connection of the database whose tables keep them
   // (`tasks_store`), else the account's records door keeps them. In tables, this worker's own record is a `user` row.
   const store = settings.tasks_store ? { credential_name: settings.tasks_store } : null;
-  const operation = tasksIn((address, method, input, key = randomUUID()) => call.resource(address, method, input, key), store);
+  const operation = tasksIn((address, method, input, key = randomUUID()) => call.resource(address, method, input, key), store,
+    { runSql: store ? sqlHere(store, localSql) : null });
   // What a pass reads of the store (invariant 8): the ids are the one runPass plans by ('ai:') and the one the shared
   // moves are made as. An account's records door does not filter, so there the whole list is read and plan() decides.
   const matching = store ? tasksThisWorkerMayTake(settings, [`ai:${takerCard(settings, computer).agent_id}`, workerId]) : null;
@@ -2040,8 +2171,39 @@ export function taskCaller(call, settings, { now = () => new Date(), computer = 
         { status: { in: takeoverStates }, taken_by: { in: [id] } },
         { status: { in: takeoverStates }, assignees: { contains: [id] } },
       ])];
+      // In tables, what a pass read is kept for the helper's life (openRead) and a later pass reads only the rows changed since
+      // the cursor of the read before the last, so a write still committing during one read is seen by the next; a changed row
+      // that left the open states is dropped. The first two reads, and every read after what this worker may take changed
+      // (an owner went inactive), read every open page. Why (Dec 17 2026): every pass read all 543 open tasks again though
+      // about 7 rows a minute change (CLAUDE.md rule 21: decide once when something changes, never on every read).
+      const kept = store ? keptOpenRead(openRead, `${home(settings.state_folder)}\n${store.credential_name}\n${workerId}`, JSON.stringify(selected ?? null)) : null;
+      if (kept && !body.after && kept.since() !== null) {
+        // Every row changed since (its id and status only), and those of them this worker may take (whole): a kept task that
+        // changed and no longer fits (handed on to someone else) is dropped, never left as this worker's.
+        const changedSince = async only => {
+          const rows = [];
+          let after = null;
+          do {
+            const page = await operation('@own-records', 'records:list', { type: rules.kind, limit: 100, changed_after: kept.since(), ...only, ...(after ? { after } : {}) });
+            if (!Array.isArray(page?.records)) throw new Error('The account did not return its task records.');
+            rows.push(...page.records);
+            after = page.next ?? null;
+          } while (after);
+          return rows;
+        };
+        const every = await changedSince({ fields: ['status'] });
+        const fitting = selected ? await changedSince({ matching: selected }) : every;
+        kept.apply(fitting, openStates, every);
+        const work = [];
+        for (const row of kept.rows()) {
+          taskProgress.set(row.id, row.changed_at);
+          work.push(shown(await resumeDue({ id: row.id, ...row.value })));
+        }
+        return { work: work.filter(Boolean), agents: [], next_after: null };
+      }
       const page = await operation('@own-records', 'records:list', { type: rules.kind, where: { status: openStates[cursor.state] }, limit: 100, ...(selected ? { matching: selected } : {}), ...(cursor.after ? { after: cursor.after } : {}) });
       if (!Array.isArray(page?.records)) throw new Error('The account did not return its task records.');
+      kept?.fill(page.records, { first: cursor.state === 0 && !cursor.after });
       const work = [];
       for (const row of page.records) {
         taskProgress.set(row.id, row.changed_at);
@@ -2049,6 +2211,7 @@ export function taskCaller(call, settings, { now = () => new Date(), computer = 
       }
       const next = page.next ? { state: cursor.state, after: page.next }
         : cursor.state + 1 < openStates.length ? { state: cursor.state + 1, after: null } : null;
+      if (!next) kept?.finish();
       return { work: work.filter(Boolean), agents: [], next_after: next ? JSON.stringify(next) : null };
     }
     if (path === '/handoffs/read') {
@@ -2135,6 +2298,8 @@ export function taskCaller(call, settings, { now = () => new Date(), computer = 
       } catch (error) {
         // A declared rule refusal cannot have claimed the task. Transport loss and pending tasks remain uncertain.
         if (/The rule for .take.|cannot be given .take.|No task .* is among the records/.test(error?.message ?? '')) error.refused = true;
+        // A task removed from the store leaves no changed row behind: its refused take is how the kept read learns it is gone.
+        if (/No task .* is among the records/.test(error?.message ?? '')) for (const read of openRead.values()) read.forget(body.handoff_id);
         throw error;
       }
     }
