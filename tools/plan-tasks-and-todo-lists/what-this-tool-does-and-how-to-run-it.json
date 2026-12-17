@@ -573,6 +573,12 @@
               },
               "description": "What a right answer looks like: a taker answers it on the task and finishes against the task itself, so a task whose whole outcome is a reply (a chat turn) can finish with that reply"
             },
+            "giver_waits_seconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3600,
+              "description": "How many seconds whoever gives it waits on it now; kept as giver_waits_until, so a taker takes it at once instead of behind work nobody waits on"
+            },
             "outcome": {
               "type": "string",
               "minLength": 1,
