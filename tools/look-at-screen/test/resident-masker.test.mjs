@@ -6,7 +6,7 @@ import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { maskPictures, serve } from '../do-work/resident-masker.mjs';
 
@@ -22,9 +22,11 @@ test('one loaded masker answers every picture, fails closed on a picture it cann
     await until(() => existsSync(socket));
     const pictures = [1, 2, 3].map(at => { const file = join(folder, `blank-${at}.png`); writeFileSync(file, BLANK); execFileSync('/usr/bin/sips', ['-z', '64', '64', file], { stdio: 'ignore' }); return file; });
     for (const picture of pictures) {
+      const before = readFileSync(picture);
       const [masked] = await maskPictures([picture], { socket });
       assert.equal(masked.picture, resolve(picture));
       assert.deepEqual(masked.boxes, []);
+      assert.deepEqual(readFileSync(picture), before);  // nothing to paint: the picture is left byte for byte as it was
     }
     const broken = join(folder, 'not-a-picture.png');
     writeFileSync(broken, 'these bytes are not a picture');
