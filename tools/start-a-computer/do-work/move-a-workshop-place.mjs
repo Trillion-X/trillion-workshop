@@ -539,17 +539,23 @@ export function wakesOn(fact) {
 }
 
 /** The switches that stand on the engine now (`CLI list-the-tool-wakes --pin PIN`): each { tool, id, needs_input, kind } (the fact kind it wakes on). */
-export function standingSwitches(command, pin) {
-  const ran = spawnSync(command, ['list-the-tool-wakes', '--pin', pin], { encoding: 'utf8', timeout: 300_000, maxBuffer: 256 * 1024 * 1024 });
-  const printed = String(ran.stdout ?? '');
-  let listed;
-  try {
-    listed = JSON.parse(printed.slice(printed.indexOf('{')));
-  } catch {
-    listed = null;
+// A failed read is read once more before the move is put back: on Dec 17 2026 two Mac moves were put back on one failed
+// read each (place_moves 7576, a Node crash at 7:30 AM CST, and 7579, no answer in time at 8:03 AM CST), while the same
+// list read whole at 7:38 AM CST.
+export function standingSwitches(command, pin, { run = spawnSync, reads = 2 } = {}) {
+  let ran, listed;
+  for (let read = 1; read <= reads; read += 1) {
+    ran = run(command, ['list-the-tool-wakes', '--pin', pin], { encoding: 'utf8', timeout: 300_000, maxBuffer: 256 * 1024 * 1024 });
+    const printed = String(ran.stdout ?? '');
+    try {
+      listed = JSON.parse(printed.slice(printed.indexOf('{')));
+    } catch {
+      listed = null;
+    }
+    if (ran.status === 0 && Array.isArray(listed?.wakes)) break;
   }
   if (ran.status !== 0 || !Array.isArray(listed?.wakes)) {
-    throw refused(`the engine's wake list could not be read, so whether a switch would stop standing cannot be told: ${(ran.error?.message ?? String(ran.stderr)).trim().split('\n').pop()}`);
+    throw refused(`the engine's wake list could not be read in ${reads} reads, so whether a switch would stop standing cannot be told: ${(ran.error?.message ?? String(ran.stderr)).trim().split('\n').pop()}`);
   }
   return listed.wakes.filter(wake => wake.switched_on && wake.switch_stands)
     .map(wake => ({ tool: wake.tool, id: wake.id, needs_input: wake.needs_input ?? [], kind: wake.on?.fact?.kind, wakes_on: wakesOn(wake.on?.fact) }));
