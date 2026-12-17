@@ -84,7 +84,7 @@ export function captionLayerOf(edit, request) {
 
 /**
  * A caption request's spec fitted to the layer it is drawn for: the canvas must be the edit's frame; a length that differs from the
- * layer's by at most one frame per second of the layer is set to the layer's (each caption's `out` held inside it), and a larger
+ * layer's by at most one frame per second of the layer is set to the layer's (each event's `out` or `until` held inside it), and a larger
  * difference is refused (Dec 11 2026: inside-out's request said 19 s for its 18.5 s layer, and the player refused the whole piece).
  */
 export function captionSpecForLayer(spec, layer, encode) {
@@ -98,7 +98,9 @@ export function captionSpecForLayer(spec, layer, encode) {
     throw new Error(`The saved caption recipe lasts ${spec.duration_s} s, its layer ${length} s: more than one frame per second (${slack.toFixed(3)} s) apart.`);
   }
   if (spec.duration_s === length) return spec;
-  return { ...spec, duration_s: length, events: spec.events.map(event => (Number.isFinite(event?.out) && event.out > length ? { ...event, out: length } : event)) };
+  // An event ends at its out, or at its until for the events that hold until a time; either is held inside the layer.
+  const held = event => Object.fromEntries(['out', 'until'].filter(end => Number.isFinite(event?.[end]) && event[end] > length).map(end => [end, length]));
+  return { ...spec, duration_s: length, events: spec.events.map(event => ({ ...event, ...held(event) })) };
 }
 
 export function withStreamAddresses(value, resolveFile) {

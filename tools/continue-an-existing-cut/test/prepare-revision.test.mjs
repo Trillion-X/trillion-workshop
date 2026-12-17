@@ -933,12 +933,40 @@ test('replace-overlay refuses captions with words without times, a spec longer t
   assert.throws(() => draw([captionLine({ times: [0.1, 0.4] })]), /time each of its words/);
   assert.throws(() => draw([captionLine({ out: 9 })]), /ends after the cut/);
   assert.throws(() => draw([captionLine()], { duration_s: 12 }), /the spec lasts 12 s, the cut 7.5 s/);
-  assert.throws(() => draw([{ id: 'p', type: 'pill' }]), /no boxed_words caption/);
+  assert.throws(() => draw([]), /spec.events is empty/);
   const request = captionRequest(at);
   writeFileSync(join(at, 'overlay-request.json'), '{"changed": true}');
   assert.throws(() => draw(null, null, request), /not the file its identity names/);
   assert.throws(() => applyEditOperations(base, [{ op: 'replace-overlay', overlay: 0, captions: { workshop, ...captionRequest(at) }, why: 'w' }]), /needs an output folder/);
   assert.equal(existsSync(join(at, 'drawn')), false);
+});
+
+/** An end card as the project draws it: a soft backing that ends at its out and two lines of words that end at their until, no caption. */
+const endCard = (extra = {}) => [
+  { type: 'soft_backing', id: 'end-card-backing', box: [150, 936, 750, 1104], alpha: 0.42, feather: 56, at: 0, out: 2.5, fade_s: 0.2 },
+  { type: 'wordtext', id: 'end-card-site', text: 'ethosschooloftennis.com', font: 'text_semibold', size: 48, colour: 'white', pos: [146, 950], at: 0, until: 2.5, sound: null, ...extra },
+  { type: 'wordtext', id: 'end-card-book', text: 'Book a call', font: 'display_bold', size: 56, colour: 'white', pos: [292, 1022], at: 0, until: 2.5, sound: null }];
+
+test('replace-overlay draws any pinned overlay request through the captions route: an end card with no caption passes, and an event that ends after the cut is refused', t => {
+  const at = opsFolder(t), base = twoOverlays(at), workshop = overlayWorkshop(at, 'end card');
+  const replace = (events, spec, context) => applyEditOperations(base, [{ op: 'replace-overlay', overlay: 0, start: 5, captions: { workshop, ...captionRequest(at, events, spec) }, why: 'w' }], context);
+  const dry = replace(endCard(), {}, { dryRun: true });
+  assert.equal(dry.changes[0].captions.drawn, null, 'a dry run draws nothing');
+  assert.equal(dry.edl.video_overlays[0].start, 5);
+  const drawn = replace(endCard(), {}, { out: join(at, 'drawn'), geometryOf: wholeFrame });
+  assert.equal(readFileSync(drawn.edl.video_overlays[0].source_path, 'utf8'), 'end card3', 'the renderer is handed every event of the request');
+  assert.throws(() => replace(endCard({ until: 9 }), {}, { dryRun: true }), /event end-card-site ends after the cut \(7.5 s\)/);
+  assert.throws(() => replace([endCard()[0], { ...endCard()[1], until: 'later' }], {}, { dryRun: true }), /event end-card-site ends after the cut/);
+  assert.throws(() => replace([{ ...endCard()[0], out: 8 }], {}, { dryRun: true }), /event end-card-backing ends after the cut/);
+  assert.throws(() => replace(endCard(), { duration_s: 12 }, { dryRun: true }), /the spec lasts 12 s, the cut 7.5 s/);
+  assert.throws(() => replace(['not an event'], {}, { dryRun: true }), /holds an entry that is not an event/);
+});
+
+test('add-overlay draws an end card from its start and refuses one whose words end after what is left of the cut', t => {
+  const at = opsFolder(t), base = twoOverlays(at), workshop = overlayWorkshop(at, 'end card');
+  const add = (events, start, spec = { duration_s: 2.5 }) => applyEditOperations(base, [{ op: 'add-overlay', start, captions: { workshop, ...captionRequest(at, events, spec) }, why: 'w' }], { dryRun: true });
+  assert.equal(add(endCard(), 5).edl.video_overlays.at(-1).start, 5);
+  assert.throws(() => add(endCard(), 5.5, { duration_s: 1.5 }), /event end-card-backing ends after the cut/);
 });
 
 test('captions are drawn with the edit\'s clip geometry as it stands, and from where an added layer starts on the cut', t => {

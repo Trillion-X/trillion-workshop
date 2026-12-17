@@ -121,7 +121,7 @@ test('a player can use a released successor for its own piece and refuses a labe
   await assert.rejects(openVersion({ ...request, filesCaller: `${readLabel('other')}:run2` }, reads), /must belong to forehand/);
 });
 
-test('a saved caption recipe serves its layer, drawn with the version\'s clip geometry, and reuses it across revisions until the recipe or the geometry changes', async () => {
+test('a saved caption recipe (or an end card, any overlay request) serves its layer, drawn with the version\'s clip geometry, and reuses it across revisions until the recipe or the geometry changes', async () => {
   const cache = mkdtempSync(join(tmpdir(), 'player-captions-'));
   const mapPath = 'src/rebuild/timeline/caption-request.json';
   const edit = JSON.stringify({ ...JSON.parse(editA), video_overlays: [{ source_path: 'captions/overlay.mov', start: 0, end: 2 }] });
@@ -129,10 +129,14 @@ test('a saved caption recipe serves its layer, drawn with the version\'s clip ge
     id: 'caption', canvas: [1080, 1920], duration_s, events: [{ type: 'boxed_words', text: said }],
   } });
   const old = text('first'), centered = text('second'), wrong = text('second', 100);
+  // An end card is drawn from its recipe the same way: no caption in it, a soft backing that ends at its out and words that end at their until.
+  const endCard = JSON.stringify({ settings: { look: {} }, spec: { id: 'end-card', canvas: [1080, 1920], duration_s: 2.05, events: [
+    { type: 'soft_backing', id: 'end-card-backing', box: [150, 936, 750, 1104], at: 0, out: 2.05 },
+    { type: 'wordtext', id: 'end-card-site', text: 'ethosschooloftennis.com', at: 0, until: 2.05 }] } });
   const bars = { frame: { width: 1080, height: 1920 }, clips: [{ id: 'wide', at: 0, secs: 2, output: { x: 0, y: 656, w: 1080, h: 608 } }] };
   const filled = { frame: { width: 1080, height: 1920 }, clips: [{ id: 'close', at: 0, secs: 2, output: { x: 0, y: 0, w: 1080, h: 1920 } }] };
-  const recipes = new Map([[hex('a'), old], [hex('b'), old], [hex('c'), centered], [hex('d'), wrong], [hex('e'), centered]]);
-  const saved = new Map([edit, old, centered, wrong].map(item => [identityOf(item), item]));
+  const recipes = new Map([[hex('a'), old], [hex('b'), old], [hex('c'), centered], [hex('d'), wrong], [hex('e'), centered], [hex('f'), endCard]]);
+  const saved = new Map([edit, old, centered, wrong, endCard].map(item => [identityOf(item), item]));
   const made = [];
   const reads = {
     readHead: ({ ref }) => {
@@ -151,7 +155,8 @@ test('a saved caption recipe serves its layer, drawn with the version\'s clip ge
     drawCaption: async ({ spec, out }) => {
       assert.deepEqual(spec.canvas, [1080, 1920]);
       assert.equal(spec.geometry_at_s, 0, 'the layer starts the cut');
-      const x = `${spec.events[0].text}:${spec.geometry.clips[0].id}`;
+      for (const event of spec.events) for (const end of ['out', 'until']) if (event[end] !== undefined) assert.ok(event[end] <= spec.duration_s, `${event.id} ends inside the layer`);
+      const x = `${spec.events.find(event => event.text).text}:${spec.geometry.clips[0].id}`;
       made.push(x);
       writeFileSync(join(out, 'overlay.mov'), x);
     },
@@ -159,7 +164,7 @@ test('a saved caption recipe serves its layer, drawn with the version\'s clip ge
   const { server, url } = await startPlayer({ database: 'd', piece: 'p', cache }, reads);
   try {
     const plan = ref => fetch(`${url}plan.json?ref=${encodeURIComponent(ref)}`);
-    for (const [ref, x] of [['main', 'first:wide'], [hex('b'), 'first:wide'], [hex('c'), 'second:wide'], [hex('e'), 'second:close']]) {
+    for (const [ref, x] of [['main', 'first:wide'], [hex('b'), 'first:wide'], [hex('c'), 'second:wide'], [hex('e'), 'second:close'], [hex('f'), 'ethosschooloftennis.com:wide']]) {
       const version = await (await plan(ref)).json();
       assert.deepEqual(version.local_only.filter(item => item.missing), []);
       const response = await fetch(new URL(version.overlays[0].media, url), { headers: { Range: 'bytes=0-63' } });
@@ -167,7 +172,7 @@ test('a saved caption recipe serves its layer, drawn with the version\'s clip ge
       assert.equal(response.headers.get('content-type'), 'video/webm');
       assert.equal(await response.text(), x);
     }
-    assert.deepEqual(made, ['first:wide', 'second:wide', 'second:close']);
+    assert.deepEqual(made, ['first:wide', 'second:wide', 'second:close', 'ethosschooloftennis.com:wide']);
     const wrongTime = await plan(hex('d'));
     assert.equal(wrongTime.status, 500);
     assert.match(await wrongTime.text(), /lasts 100 s, its layer 2 s: more than one frame per second/);

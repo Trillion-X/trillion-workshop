@@ -312,7 +312,8 @@ function playableOverlay(source, cache, identity) {
  * A version can name its caption layer by its saved text recipe instead of keeping a rendered movie (captionLayerOf: whatever other
  * overlays it holds). The layer is drawn with the version's clip geometry (`geometry`, clip_geometry.py's {frame, clips}), so each caption
  * box is placed by the framing of the shot under it (render-a-motion-graphics-overlay boxed_words), and with its length fitted to the
- * layer (captionSpecForLayer); the preview is kept under the caption recipe, that geometry and that length together.
+ * layer (captionSpecForLayer); the preview is kept under the caption recipe, that geometry and that length together. The recipe is any
+ * overlay request the renderer draws (captions, an end card, a lower third), the same requests continue-an-existing-cut draws.
  * `faces` (the computer's own, from --faces) names, for a face file the recipe names that this computer may not hold (a Mac
  * system face on a Linux server), the open-licence face drawn in its place; the preview is kept under that choice too.
  */
@@ -325,8 +326,8 @@ export function withFaces(settings, faces) {
 async function savedCaptionPreview({ cache, caption, recipe, encode, overlay, draw, geometry, faces = null }) {
   const settings = withFaces(recipe.settings, faces);
   if (!settings || !Array.isArray(recipe.spec?.events) || recipe.spec.events.length === 0 ||
-      recipe.spec.events.some(event => event?.type !== 'boxed_words')) {
-    refuse('The saved caption recipe needs inline settings and timed boxed words.');
+      recipe.spec.events.some(event => typeof event?.type !== 'string')) {
+    refuse('The saved overlay recipe needs inline settings and events the renderer draws.');
   }
   const spec = captionSpecForLayer(recipe.spec, overlay, encode);
   const placed = makeHashCodeHexFromBytes(Buffer.from(JSON.stringify({ geometry, length: spec.duration_s, ...(faces ? { faces } : {}) }))).slice(3, 19);
